@@ -21,6 +21,17 @@ export const SanitizeProposed: QuartzTransformerPlugin = () => ({
     const sanitize = rehypeSanitize()
     return [() => (tree: Root, file) => {
       if (!file.data.slug?.startsWith("proposed/")) return
+      // OFM has already parsed body tags. Keep proposed tags as readable text,
+      // without adding unapproved pages to shared tag listings or search tags.
+      if (file.data.frontmatter) file.data.frontmatter.tags = []
+      file.data.links = file.data.links?.filter((slug) => !slug.startsWith("tags/"))
+      visit(tree, "element", (node) => {
+        const classes = node.properties.className
+        if (node.tagName === "a" && Array.isArray(classes) && classes.includes("tag-link")) {
+          node.tagName = "span"
+          delete node.properties.href
+        }
+      })
       const clean = sanitize(tree)
       // Default sanitation prefixes IDs to prevent DOM clobbering. Keep local
       // heading links and Quartz's table of contents pointed at those safe IDs.

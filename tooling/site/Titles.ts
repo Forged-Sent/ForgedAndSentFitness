@@ -17,6 +17,9 @@ export const DocumentTitles: QuartzTransformerPlugin = () => ({
         tree.children.unshift({ type: "heading", depth: 1, children: [{ type: "text", value: file.data.frontmatter.title }] })
       }
       if (file.data.frontmatter) file.data.frontmatter.title = file.data.frontmatter.title.replaceAll("<", "‹").replaceAll(">", "›")
+      const proposal = file.data.slug?.match(/^proposed\/pr-(\d+)\//)
+      if (proposal && file.data.frontmatter)
+        file.data.frontmatter.title = `Proposed PR #${proposal[1]}: ${file.data.frontmatter.title}`
     }]
   },
 })

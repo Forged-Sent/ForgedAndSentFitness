@@ -3,19 +3,18 @@
 from __future__ import annotations
 
 import argparse
-import base64
 from datetime import datetime, timezone
 import json
 from pathlib import Path, PurePosixPath
 import re
 import subprocess
-from urllib.parse import quote
 
 REPOSITORY = "Forged-Sent/ForgedAndSentFitness"
 FIELDS = ("number,title,author,isDraft,headRefName,headRefOid,isCrossRepository,"
           "headRepository,headRepositoryOwner,createdAt,updatedAt,url,labels,"
           "reviewDecision,mergeable,statusCheckRollup,changedFiles")
 MAX_PAGE_BYTES = 1_000_000
+BLOB_BATCH_SIZE = 25
 
 
 def same_repository(pr: dict) -> bool:
@@ -40,6 +39,50 @@ def gh(*args: str):
     return json.loads(result.stdout)
 
 
+def collect_documents(pr: dict) -> None:
+    """Fetch pinned text in bounded batches, without checking out PR code."""
+    number = int(pr["number"])
+    sha = pr["headRefOid"]
+    if not re.fullmatch(r"[0-9a-f]{40}", sha):
+        raise ValueError("invalid headRefOid")
+    batches = gh("api", "--paginate", "--slurp", f"repos/{REPOSITORY}/pulls/{number}/files?per_page=100")
+    files = [file for batch in batches for file in batch]
+    if len(files) != pr["changedFiles"]:
+        raise ValueError("incomplete changed-files response (GitHub caps this at 3,000 files)")
+    documents = []
+    for file in files:
+        name = file["filename"]
+        if not doc_path(name):
+            continue
+        change = {"path": name, "status": file["status"]}
+        if file.get("previous_filename"):
+            change["previous_filename"] = file["previous_filename"]
+        pr["changed_docs"].append(change)
+        if file["status"] in {"added", "modified", "renamed", "copied"} and name.endswith(".md"):
+            documents.append(file)
+    owner, name = REPOSITORY.split("/")
+    for start in range(0, len(documents), BLOB_BATCH_SIZE):
+        batch = documents[start:start + BLOB_BATCH_SIZE]
+        fields = " ".join(
+            f"b{i}: object(expression: {json.dumps(sha + ':' + file['filename'])}) "
+            "{ ... on Blob { oid byteSize isBinary isTruncated text } }"
+            for i, file in enumerate(batch))
+        query = f"query {{ repository(owner: {json.dumps(owner)}, name: {json.dumps(name)}) {{ {fields} }} }}"
+        response = gh("api", "graphql", "-f", "query=" + query)
+        if response.get("errors") or not (response.get("data") or {}).get("repository"):
+            raise ValueError("GitHub could not return the pinned document batch")
+        for i, file in enumerate(batch):
+            blob = response["data"]["repository"].get(f"b{i}") or {}
+            text = blob.get("text")
+            if (blob.get("oid") != file["sha"] or blob.get("isBinary") is not False
+                    or blob.get("isTruncated") is not False or not isinstance(text, str)
+                    or blob.get("byteSize", MAX_PAGE_BYTES + 1) > MAX_PAGE_BYTES):
+                raise ValueError(f"{file['filename']}: changed during collection, oversized, or not complete UTF-8 text")
+            if len(text.encode("utf-8")) != blob["byteSize"]:
+                raise ValueError(f"{file['filename']}: incomplete UTF-8 text")
+            pr["documents"][file["filename"]] = text.lstrip("\ufeff")
+
+
 def collect() -> dict:
     prs = gh("pr", "list", "--repo", REPOSITORY, "--state", "open",
              "--limit", "10000", "--json", FIELDS)
@@ -50,31 +93,14 @@ def collect() -> dict:
         pr["changed_docs"] = []
         if not same_repository(pr):
             continue
-        number = int(pr["number"])
-        sha = pr["headRefOid"]
-        if not re.fullmatch(r"[0-9a-f]{40}", sha):
-            raise ValueError(f"PR #{number}: invalid headRefOid")
-        batches = gh("api", "--paginate", "--slurp", f"repos/{REPOSITORY}/pulls/{number}/files?per_page=100")
-        files = [file for batch in batches for file in batch]
-        if len(files) != pr["changedFiles"]:
-            raise ValueError(f"PR #{number}: incomplete changed-files response")
-        for file in files:
-            name = file["filename"]
-            if not doc_path(name):
-                continue
-            pr["changed_docs"].append({"path": name, "status": file["status"]})
-            if file.get("previous_filename"):
-                pr["changed_docs"][-1]["previous_filename"] = file["previous_filename"]
-            if file["status"] not in {"added", "modified", "renamed", "copied"} or not name.endswith(".md"):
-                continue
-            blob = gh("api", f"repos/{REPOSITORY}/contents/{quote(name, safe='/')}?ref={sha}")
-            if (blob.get("type") != "file" or blob.get("encoding") != "base64"
-                    or blob.get("sha") != file["sha"] or blob.get("size", 0) > MAX_PAGE_BYTES):
-                raise ValueError(f"PR #{number} {name}: changed during collection, oversized, or not a regular text file")
-            data = base64.b64decode(blob["content"], validate=False)
-            if len(data) > MAX_PAGE_BYTES:
-                raise ValueError(f"PR #{number} {name}: exceeds page size limit")
-            pr["documents"][name] = data.decode("utf-8-sig")
+        try:
+            collect_documents(pr)
+        except (ValueError, subprocess.CalledProcessError) as error:
+            # A failed proposal must not freeze publication of trusted main.
+            # Do not expose gh's command/stderr (which may include response data).
+            pr["proposal_error"] = ("GitHub document request failed" if isinstance(error, subprocess.CalledProcessError)
+                                    else str(error))
+            pr["documents"] = {}
     return {"repository": REPOSITORY,
             "generated_at": datetime.now(timezone.utc).isoformat(), "pull_requests": prs}
 

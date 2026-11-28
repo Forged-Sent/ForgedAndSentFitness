@@ -90,6 +90,43 @@ def portable_fonts(output: Path) -> None:
         stylesheet.write_text(text.replace("https://forged-sent.github.io" + SITE_PATH, prefix), encoding="utf-8")
 
 
+def reset_generated(folder: Path, work: Path) -> None:
+    if folder.is_symlink() or folder.resolve().parent != work.resolve():
+        raise ValueError("Unsafe generated output path")
+    if folder.exists():
+        shutil.rmtree(folder)
+    folder.mkdir(parents=True)
+
+
+def stage_content(root: Path, content: Path, data: dict, fixtures: Path | None = None) -> dict:
+    summary = prepare(root, content, data)
+    proposals = prepare_proposals(content, data, root / "docs")
+    # Per-PR validation may have discovered errors. Refresh both LIVE and the
+    # dashboard from that result, without touching source files.
+    prepare(root, content, data)
+    write_register(root / "docs", content, proposals, fixtures)
+    summary.update(proposed_pages=len(proposals),
+                   proposal_errors={str(pr["number"]): pr["proposal_error"] for pr in data["pull_requests"]
+                                    if pr.get("proposal_error")})
+    return summary
+
+
+def exclude_broken_proposals(data: dict, broken: list[dict]) -> bool:
+    """Attribute rendered link failures to their PR; main failures stay fatal."""
+    errors = {}
+    for item in broken:
+        match = re.match(r"^proposed/pr-(\d+)/", item["page"])
+        if match:
+            errors.setdefault(int(match[1]), []).append(
+                f"{item['page']}: {item['reason']}: {item['link']}")
+    excluded = False
+    for pr in data["pull_requests"]:
+        if pr["number"] in errors and not pr.get("proposal_error"):
+            pr["proposal_error"] = "; ".join(errors[pr["number"]])
+            excluded = True
+    return excluded
+
+
 def build(quartz: Path, snapshot: Path, decision_fixtures: Path | None = None) -> dict:
     start = time.monotonic()
     actual = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=quartz, text=True).strip()
@@ -98,18 +135,11 @@ def build(quartz: Path, snapshot: Path, decision_fixtures: Path | None = None) -
     work = ROOT / "build/docs-site"
     content, output = work / "content", work / "public"
     for folder in (content, output):
-        if folder.is_symlink() or folder.resolve().parent != work.resolve():
-            raise ValueError("Unsafe generated output path")
-        if folder.exists():
-            shutil.rmtree(folder)
-        folder.mkdir(parents=True)
+        reset_generated(folder, work)
     data = json.loads(snapshot.read_text(encoding="utf-8"))
-    summary = prepare(ROOT, content, data)
-    proposals = prepare_proposals(content, data)
-    summary["proposed_pages"] = len(proposals)
     if decision_fixtures and os.environ.get("GITHUB_ACTIONS"):
         raise ValueError("Decision fixtures are local verification only; forbidden in Actions")
-    write_register(ROOT / "docs", content, proposals, decision_fixtures)
+    summary = stage_content(ROOT, content, data, decision_fixtures)
     config = ROOT / "tooling/site"
     for name in ("quartz.config.ts", "quartz.layout.ts"):
         shutil.copyfile(config / name, quartz / name)
@@ -140,9 +170,6 @@ def build(quartz: Path, snapshot: Path, decision_fixtures: Path | None = None) -
              "--output", (security_root / "public").as_posix(), "--concurrency", "1"], quartz)
         check_canaries(security_root / "public")
     print("PASS: actual Quartz security canaries", flush=True)
-    run(["node", "quartz/bootstrap-cli.mjs", "build", "--directory", content.as_posix(),
-         "--output", output.as_posix(), "--concurrency", "1"], quartz)
-    check_output(output)
     run([sys.executable, "tooling/architecture/build_explorer.py", "--write"])
     # The Atlas is the one exception to the docs-only boundary, but excluded
     # archive/template documents must not reappear inside its embedded catalog.
@@ -160,15 +187,28 @@ def build(quartz: Path, snapshot: Path, decision_fixtures: Path | None = None) -
                             symbols=sum(len(f["symbols"]) for f in catalog["files"]),
                             links=sum(len(f["deps"]) for f in catalog["files"]))
     atlas_tools["write"](ROOT, work / "atlas", catalog)
-    (output / "atlas").mkdir(exist_ok=True)
-    shutil.copyfile(work / "atlas/Architecture-Atlas.html", output / "atlas/index.html")
-    for page in output.rglob("*.html"):
-        text = page.read_text(encoding="utf-8")
-        if "</head>" not in text:
-            raise ValueError(f"No head in {page}")
-        page.write_text(text.replace("</head>", ROBOTS + "</head>", 1), encoding="utf-8")
-    portable_fonts(output)
-    summary.update(audit(output))
+    for attempt in range(2):
+        run(["node", "quartz/bootstrap-cli.mjs", "build", "--directory", content.as_posix(),
+             "--output", output.as_posix(), "--concurrency", "1"], quartz)
+        check_output(output)
+        (output / "atlas").mkdir(exist_ok=True)
+        shutil.copyfile(work / "atlas/Architecture-Atlas.html", output / "atlas/index.html")
+        for page in output.rglob("*.html"):
+            text = page.read_text(encoding="utf-8")
+            if "</head>" not in text:
+                raise ValueError(f"No head in {page}")
+            page.write_text(text.replace("</head>", ROBOTS + "</head>", 1), encoding="utf-8")
+        portable_fonts(output)
+        result = audit(output)
+        if attempt == 0 and exclude_broken_proposals(data, result["broken_internal_links"]):
+            # Rebuild indexes too, so excluded pages cannot survive in search,
+            # folder listings, the register or the downloadable artifact.
+            for folder in (content, output):
+                reset_generated(folder, work)
+            summary = stage_content(ROOT, content, data, decision_fixtures)
+            continue
+        summary.update(result)
+        break
     summary.update({"quartz_sha": actual, "build_seconds": round(time.monotonic() - start, 2)})
     (work / "report.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(summary, indent=2))

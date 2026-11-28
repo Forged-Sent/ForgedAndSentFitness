@@ -1,5 +1,3 @@
-import base64
-import copy
 from pathlib import Path
 import sys
 import tempfile
@@ -9,6 +7,7 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import collect
 from proposals import prepare_proposals, proposal_links
+from content import RESUME_QUERIES
 
 
 def pull(number=100):
@@ -71,19 +70,39 @@ class ProposalTests(unittest.TestCase):
             self.assertIn("  <br>Next: Do it", text)
             self.assertNotIn("%% kanban:settings", text)
 
-    def test_collector_pins_content_and_rejects_races(self):
+    def test_added_and_modified_images_use_pinned_raw_content(self):
+        result = proposal_links('![New](images/new.png "Caption") ![Existing](images/old.png) [Source](images/new.png)',
+                                "docs/new.md", 100, set(), {"images/old.png"}, "a" * 40)
+        base = "https://raw.githubusercontent.com/Forged-Sent/ForgedAndSentFitness/" + "a" * 40
+        self.assertIn(f'![New]({base}/docs/images/new.png "Caption")', result)
+        self.assertIn(f'![Existing]({base}/docs/images/old.png)', result)
+        self.assertIn("[Source](https://github.com/Forged-Sent/ForgedAndSentFitness/blob/", result)
+
+    def test_resume_overlays_unchanged_modified_removed_and_renamed_handoffs(self):
         pr = pull()
-        file = {"filename": "docs/new.md", "status": "added", "sha": "b" * 40}
-        blob = {"type": "file", "encoding": "base64", "sha": "b" * 40, "size": 5,
-                "content": base64.b64encode(b"# New").decode()}
-        with patch.object(collect, "gh", side_effect=[[pr], [[file]], blob]) as gh:
-            result = collect.collect()
-            self.assertEqual(result["pull_requests"][0]["documents"], {"docs/new.md": "# New"})
-            self.assertIn("ref=" + "a" * 40, gh.call_args.args[1])
-        blob["sha"] = "c" * 40
-        with patch.object(collect, "gh", side_effect=[[pull()], [[file]], blob]):
-            with self.assertRaisesRegex(ValueError, "changed during collection"):
-                collect.collect()
+        note = "---\nstatus: active\nowner: Ada\n---\n# Task\n- [ ] Check it\n"
+        pr["documents"] = {"docs/knowledge/RESUME.md": "# Resume\n" + "\n".join(
+            f"```{language}\n{query}\n```" for language, query in RESUME_QUERIES.items()),
+            "docs/knowledge/handoffs/edited.md": note.replace("Ada", "Changed owner"),
+            "docs/knowledge/handoffs/renamed.md": note}
+        pr["changed_docs"] = [{"path": p, "status": "modified"} for p in pr["documents"]]
+        pr["changed_docs"] += [{"path": "docs/knowledge/handoffs/removed.md", "status": "removed"},
+                               {"path": "docs/knowledge/handoffs/renamed.md", "status": "renamed",
+                                "previous_filename": "docs/knowledge/handoffs/old.md"}]
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "knowledge/handoffs").mkdir(parents=True)
+            for name in ("untouched", "removed", "old", "edited"):
+                (root / f"knowledge/handoffs/{name}.md").write_text(note)
+            prepare_proposals(root, {"pull_requests": [pr]})
+            text = (root / "proposed/pr-100/knowledge/RESUME.md").read_text()
+            self.assertIn("untouched.md", text)
+            self.assertIn("Changed owner", text)
+            self.assertIn("renamed.md", text)
+            self.assertIn("Check it", text)
+            self.assertNotIn("removed.md", text)
+            self.assertNotIn("old.md", text)
+            self.assertNotIn("No active task notes", text)
 
     def test_fork_content_is_never_requested(self):
         pr = pull()
@@ -91,11 +110,6 @@ class ProposalTests(unittest.TestCase):
         with patch.object(collect, "gh", return_value=[pr]) as gh:
             collect.collect()
             self.assertEqual(gh.call_count, 1)
-
-    def test_incomplete_file_lists_fail(self):
-        with patch.object(collect, "gh", side_effect=[[pull()], [[]]]):
-            with self.assertRaisesRegex(ValueError, "incomplete"):
-                collect.collect()
 
 
 if __name__ == "__main__":

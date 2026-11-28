@@ -45,6 +45,21 @@ class WorkflowTests(unittest.TestCase):
         self.assertIn("github.event_name == 'schedule'", self.workflow)
         self.assertEqual(self.workflow.count("python-version: '3.13'"), 3)
 
+    def test_pr_head_tests_have_no_publishing_authority_or_outputs(self):
+        workflow = (ROOT / ".github/workflows/docs-site-tests.yml").read_text(encoding="utf-8")
+        self.assertIn("\n  pull_request:", workflow)
+        self.assertIn("ref: ${{ github.event.pull_request.head.sha }}", workflow)
+        self.assertIn("persist-credentials: false", workflow)
+        self.assertIn("python3 -m unittest discover -s tooling/site -p 'test_*.py' -v", workflow)
+        self.assertEqual(re.findall(r"(?m)^  (\S+): (read|write)$", workflow), [("contents", "read")])
+        for forbidden in ("pull_request_target", "secrets.", "upload-artifact", "deploy-pages", "actions/cache", "continue-on-error"):
+            self.assertNotIn(forbidden, workflow)
+        for action in re.findall(r"(?m)^\s+- uses: (\S+)", workflow):
+            self.assertRegex(action, r"^[\w/-]+@[0-9a-f]{40}$")
+
+    def test_metadata_events_wait_for_the_scheduled_refresh(self):
+        self.assertIn("types: [opened, synchronize, reopened, closed]", self.workflow)
+
 
 if __name__ == "__main__":
     unittest.main()

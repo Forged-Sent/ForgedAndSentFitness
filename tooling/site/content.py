@@ -72,6 +72,13 @@ def live_page(snapshot: dict, prefix: str = "../") -> str:
                      f"{cell(pr.get('reviewDecision') or 'No review decision')} |")
     if not snapshot["pull_requests"]:
         lines += ["", "No open pull requests."]
+    errors = [pr for pr in snapshot["pull_requests"] if pr.get("proposal_error")]
+    if errors:
+        lines += ["", "## Proposal previews needing attention", ""]
+        for pr in errors:
+            number = int(pr["number"])
+            lines.append(f"- [PR #{number}]({REPO_URL}/pull/{number}): **Preview unavailable.** "
+                         f"{cell(pr['proposal_error'])}. Its pages are omitted; main and other valid proposals still publish.")
     lines += ["", f"[Decision register]({prefix}decisions/index.md) · "
               f"[Earlier product decisions]({prefix}reviews/2026-11-10-prototype-to-flutter/01-DECISIONS.md)", ""]
     return "\n".join(lines)

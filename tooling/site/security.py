@@ -57,6 +57,10 @@ def check_output(output: Path) -> None:
                 raise ValueError(f"{slug}: search {field}: raw HTML in search index")
         if any("<" in tag for tag in item.get("tags", [])):
             raise ValueError(f"{slug}: search tags: raw HTML in search index")
+        proposal = re.match(r"^proposed/pr-(\d+)/", slug)
+        if proposal and (not item.get("title", "").startswith(f"Proposed PR #{proposal[1]}: ")
+                         or item.get("tags")):
+            raise ValueError(f"{slug}: search must label proposals and omit their tags")
 
 
 def write_canaries(content: Path) -> None:
@@ -73,6 +77,8 @@ aliases: ../../index
 
 ## Section
 
+#canary-body-tag #shared-main-tag
+
 [Local](#section) [Next](next.md#target)
 
 ```mermaid
@@ -88,7 +94,7 @@ CANARY --> SAFE
     data = {"generated_at": "security test", "pull_requests": prs}
     (content / "knowledge").mkdir(parents=True)
     (content / "knowledge/LIVE.md").write_text(live_page(data), encoding="utf-8")
-    (content / "index.md").write_text("# Security verification only\n", encoding="utf-8")
+    (content / "index.md").write_text("# Security verification only\n\n#shared-main-tag\n", encoding="utf-8")
     prepare_proposals(content, data)
 
 
@@ -104,6 +110,11 @@ def check_canaries(output: Path) -> None:
             raise ValueError(f"{name}: metadata became an autolink or tag")
     if (output / "tags/canary-tag.html").exists():
         raise ValueError("metadata generated a tag page")
+    if (output / "tags/canary-body-tag.html").exists():
+        raise ValueError("proposed body generated a tag page")
+    shared_tag = (output / "tags/shared-main-tag.html").read_text(encoding="utf-8")
+    if "Canary" in shared_tag:
+        raise ValueError("proposed page appeared in a shared main tag listing")
     index = json.loads((output / "static/contentIndex.json").read_text(encoding="utf-8"))
-    if "Canary" not in index["proposed/pr-900001/attack"]["title"]:
+    if not index["proposed/pr-900001/attack"]["title"].startswith("Proposed PR #900001: Canary"):
         raise ValueError("proposed canary missing from actual search index")
