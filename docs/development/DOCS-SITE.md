@@ -14,6 +14,18 @@ The workflow has no permissions by default. Only collection reads pull requests.
 
 Pushes to `main`, a schedule every fifteen minutes, and manual runs on `main` build and deploy. Pull request events build a downloadable `docs-site-preview` artifact and never deploy. They use `pull_request_target` so the workflow, scripts and configuration come from `main`; no PR executable is checked out. Consequently the first version of this workflow cannot run before it is merged, and later PR changes to site tooling require local testing before merge. A preview artifact is a snapshot, not a live deployment.
 
+## Proposed documents
+
+Every open PR whose head repository is exactly this repository and which changes `docs/` appears in `/proposed/`, ordered by creation time newest first. Added, modified, copied and renamed Markdown pages are under `/proposed/pr-<number>/`, with an unremovable layout banner: **Proposed in pull request #&lt;number&gt;. Not approved. Not on main.** Deleted pages and asset-only changes are identified through their PR, not presented as current documents. Fork content is never fetched. Each content fetch uses the captured full head SHA and verifies the changed file's blob SHA; races, API failures, incomplete file lists and pages over 1 MB fail the build.
+
+Links between changed pages stay in their PR namespace. Links to unchanged included docs go to the main site; other references go to GitHub at the captured head. Proposed wikilinks and embeds become ordinary links to avoid mixing documents from different proposals. The original PR frontmatter is shown as code, never interpreted as Quartz configuration or aliases.
+
+The fifteen-minute schedule refreshes the deployed proposal list; normally a PR push appears within fifteen minutes plus build/deploy time (target: under thirty minutes). GitHub can delay scheduled workflows, so this is not a guaranteed deadline. A PR event itself produces only a preview artifact. Closed or merged PRs disappear on the next successful build.
+
+### Known exposure
+
+Quartz normally permits raw HTML. Proposed HTML passes through `rehype-sanitize` 6.0.0 with its default GitHub-style allowlist after all other HTML transformations. Scripts, event handlers, styles, forms, iframes, dangerous URL protocols and DOM-clobbering identifiers cannot pass through unchanged. Proposed Mermaid stays readable code. Tests exercise these restrictions on every build. Ordinary links and permitted remote images can still lead to or contact external sites; proposed prose can be misleading. Noindex is not access control. Main's documents and the Atlas remain trusted repository content, including the Atlas's own JavaScript.
+
 ## Workstation build
 
 Use Python 3.11+, Git, Node 22+ and npm 10.9.2+, and the GitHub CLI authenticated for read access. From an isolated checkout:

@@ -10,6 +10,7 @@ export default (() => {
       ["Architecture", "architecture/SYSTEM"],
       ["Plan", "knowledge/WORK-BOARD-VIEW"],
       ["Feature contracts", "features/README"],
+      ["Proposed", "proposed/"],
       ["Architecture Atlas", "atlas/"],
       ["Home", ""],
     ]

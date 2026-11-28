@@ -1,5 +1,6 @@
 import { QuartzConfig } from "./quartz/cfg"
 import * as Plugin from "./quartz/plugins"
+import { ProposedSafety, SanitizeProposed } from "./site/Proposed"
 
 const config: QuartzConfig = {
   configuration: {
@@ -32,12 +33,14 @@ const config: QuartzConfig = {
   plugins: {
     transformers: [
       Plugin.FrontMatter(),
+      ProposedSafety(),
       Plugin.SyntaxHighlighting({ keepBackground: false }),
       Plugin.ObsidianFlavoredMarkdown({ enableInHtmlEmbed: false, enableCheckbox: false }),
       Plugin.GitHubFlavoredMarkdown(),
       Plugin.TableOfContents(),
       Plugin.CrawlLinks({ markdownLinkResolution: "relative", prettyLinks: false }),
       Plugin.Description(),
+      SanitizeProposed(),
     ],
     filters: [],
     emitters: [

@@ -1,0 +1,47 @@
+import { QuartzComponent, QuartzComponentConstructor } from "../quartz/components/types"
+import { QuartzTransformerPlugin } from "../quartz/plugins/types"
+import rehypeSanitize from "rehype-sanitize"
+import { visit } from "unist-util-visit"
+import { Root } from "hast"
+
+export const ProposedSafety: QuartzTransformerPlugin = () => ({
+  name: "ProposedSafety",
+  markdownPlugins() {
+    return [() => (tree, file) => {
+      if (!file.data.slug?.startsWith("proposed/")) return
+      // Proposed diagrams remain source code; they never reach Mermaid's runtime.
+      visit(tree, "code", (node) => { if (node.lang === "mermaid") node.lang = "text" })
+    }]
+  },
+})
+
+export const SanitizeProposed: QuartzTransformerPlugin = () => ({
+  name: "SanitizeProposed",
+  htmlPlugins() {
+    const sanitize = rehypeSanitize()
+    return [() => (tree: Root, file) => {
+      if (!file.data.slug?.startsWith("proposed/")) return
+      const clean = sanitize(tree)
+      // Default sanitation prefixes IDs to prevent DOM clobbering. Keep local
+      // heading links and Quartz's table of contents pointed at those safe IDs.
+      visit(clean, "element", (node) => {
+        const href = node.properties.href
+        if (typeof href === "string" && href.startsWith("#"))
+          node.properties.href = "#user-content-" + href.slice(1)
+      })
+      if (file.data.toc) file.data.toc = file.data.toc.map((item) => ({ ...item, slug: "user-content-" + item.slug }))
+      return clean
+    }]
+  },
+})
+
+export default (() => {
+  const Banner: QuartzComponent = ({ fileData }) => {
+    const match = fileData.slug?.match(/^proposed\/pr-(\d+)\//)
+    if (!match) return <></>
+    return <aside class="proposal-banner" role="note">Proposed in pull request #{match[1]}. Not approved. Not on main.
+      {" "}<a href={`https://github.com/Forged-Sent/ForgedAndSentFitness/pull/${match[1]}`}>Review pull request</a></aside>
+  }
+  Banner.css = ".proposal-banner{border:2px solid var(--secondary);padding:1rem;margin:1rem 0;font-weight:600}"
+  return Banner
+}) satisfies QuartzComponentConstructor
