@@ -193,6 +193,7 @@ adb -s <device id> shell monkey -p com.forgedandsent.forged_and_sent -c android.
 
 Its rules:
 
+- **Answer the prompt within 20 seconds.** The rest is running while the prompt is open, and the test stops if less than 25 seconds of it are left to leave the app and lock the phone in.
 - **Start with the app not installed.** It must be the first rest ever started on that install, because that is when the phone asks. The test says so and stops if notifications are already allowed.
 - **Run it only on an emulator or simulator, or on a device whose app data may be lost.** It ends by uninstalling the app.
 - **The clock.** Like the workout restart test it moves the app's clock to the next lifting day. The phone's alarm is set by the phone's clock, so the app tells the keeper how far apart the two are (`restAlertClockAheadProvider`, set only when `startApp` is given a clock). In the app as the phone starts it there is nothing to tell.

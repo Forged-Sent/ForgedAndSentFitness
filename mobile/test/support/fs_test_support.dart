@@ -371,6 +371,15 @@ class FakeRestAlerts implements RestAlerts {
   /// When true, the phone cannot be reached: every call throws.
   bool broken = false;
 
+  /// When true, the phone takes no new alert: [schedule] takes back the
+  /// one it held under that number, as the real adapter does before it
+  /// sets a new one, and throws.
+  bool scheduleFails = false;
+
+  /// What the phone does between two of the app's readings: called once,
+  /// just after [waiting] was read.
+  void Function()? afterWaitingRead;
+
   /// The alerts waiting for their moment, with that moment.
   final Map<int, DateTime> waitingAt = <int, DateTime>{};
 
@@ -410,6 +419,10 @@ class FakeRestAlerts implements RestAlerts {
     _reach();
     calls.add('schedule $id');
     shownIds.remove(id);
+    if (scheduleFails) {
+      waitingAt.remove(id);
+      throw StateError('The test let the phone take no alert.');
+    }
     waitingAt[id] = atUtc;
   }
 
@@ -432,7 +445,11 @@ class FakeRestAlerts implements RestAlerts {
   @override
   Future<Set<int>> waiting() async {
     _reach();
-    return <int>{...waitingAt.keys};
+    final held = <int>{...waitingAt.keys};
+    final then = afterWaitingRead;
+    afterWaitingRead = null;
+    then?.call();
+    return held;
   }
 
   @override

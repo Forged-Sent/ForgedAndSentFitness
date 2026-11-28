@@ -37,11 +37,18 @@ int restAlertId(String exerciseId) {
 /// **One source.** Each [sync] reads the stored rest timers and makes the
 /// phone hold exactly one alert for each that is running, at the stored
 /// instant it reaches zero: the same instant the timer on the page counts
-/// down to. Nothing is remembered here about what was scheduled, so the
-/// same call puts things right after the app was killed and started
-/// again. An alert the phone holds for a rest that is no longer running
-/// is taken back: paused, put back to its full length, its workout
-/// finished.
+/// down to. The store and the phone are the only record, so the same
+/// call puts things right after the app was killed and started again. An
+/// alert the phone holds for a rest that is no longer running is taken
+/// back: paused, put back to its full length, its workout finished.
+///
+/// **An alert the phone already holds for the same end is left alone.**
+/// While it runs, the keeper remembers which stored end it set each
+/// waiting alert for, and does not set it a second time: a call to the
+/// phone that fails then cannot lose an alarm that was good. This is a
+/// saving, not a record; after a relaunch it is empty and each alert is
+/// set once more. If the phone would not take an alert at all, the keeper
+/// still wakes after the end and gives that alert itself.
 ///
 /// **A rest that ran out.** Its alert, once shown, is the one he is meant
 /// to see, and is left alone. It goes when he starts that rest again,
@@ -105,6 +112,14 @@ class RestAlertKeeper {
 
   /// Wakes the keeper a moment after the earliest stored end.
   Timer? _wake;
+
+  /// The stored end each waiting alert was set for by this keeper, while
+  /// the phone still holds it.
+  final Map<int, DateTime> _setFor = <int, DateTime>{};
+
+  /// The alerts the phone would not take, with the stored end each was
+  /// meant for. The keeper gives these itself when it wakes.
+  final Map<int, DateTime> _missed = <int, DateTime>{};
   bool _disposed = false;
 
   /// How long after a stored end the keeper looks whether the phone has
@@ -180,7 +195,7 @@ class RestAlertKeeper {
       final id = restAlertId(exerciseId);
       keep.add(id);
       if (endsAtUtc.isAfter(now)) {
-        due[id] = endsAtUtc.subtract(ahead);
+        due[id] = endsAtUtc;
         if (next == null || endsAtUtc.isBefore(next)) next = endsAtUtc;
       } else {
         over[id] = endsAtUtc;
@@ -188,28 +203,56 @@ class RestAlertKeeper {
     }
 
     final waiting = await _alerts.waiting();
-    for (final id in <int>{...waiting, ...await _alerts.shown()}) {
+    // Read after [waiting]: an alert the phone gives between the two
+    // readings is then seen as shown, and is not given a second time.
+    final shown = await _alerts.shown();
+    for (final id in <int>{...waiting, ...shown}) {
       if (!allowed || !keep.contains(id)) await _alerts.cancel(id);
     }
+    _setFor.removeWhere(
+      (id, _) => !allowed || !keep.contains(id) || !waiting.contains(id),
+    );
+    _missed.removeWhere((id, _) => !allowed || !keep.contains(id));
     _wake?.cancel();
     _wake = null;
     if (!allowed || _disposed) return;
-    for (final alert in due.entries) {
-      await _alerts.schedule(alert.key, alert.value);
+    // The wake-up first: if the phone cannot be reached below, the keeper
+    // still looks again after the end.
+    if (next != null) {
+      _wake = Timer(next.difference(now) + wakeAfter, () => sync());
     }
-    // Over, and the phone has not alerted yet: the app is running, so he
-    // is alerted now and the waiting alert is taken back. Unless it is too
-    // late to be of use: then the waiting alert goes and nothing is shown.
-    for (final MapEntry(key: id, value: endedAtUtc) in over.entries) {
-      if (!waiting.contains(id)) continue;
-      if (now.difference(endedAtUtc) <= lateLimit) {
-        await _alerts.show(id);
-      } else {
-        await _alerts.cancel(id);
+
+    for (final MapEntry(key: id, value: endsAtUtc) in due.entries) {
+      // The phone holds this alert for this end already.
+      if (_setFor[id] == endsAtUtc) continue;
+      try {
+        await _alerts.schedule(id, endsAtUtc.subtract(ahead));
+        _setFor[id] = endsAtUtc;
+        _missed.remove(id);
+      } on Object {
+        // The phone took no alert. The others are still set, and this one
+        // is given by the keeper when it wakes.
+        _setFor.remove(id);
+        _missed[id] = endsAtUtc;
       }
     }
-    if (next != null && !_disposed) {
-      _wake = Timer(next.difference(now) + wakeAfter, () => sync());
+    // Over, and the phone has not alerted: the app is running, so he is
+    // alerted now and the waiting alert is taken back. Unless it is too
+    // late to be of use: then the waiting alert goes and nothing is shown.
+    // An alert the phone has shown is never given again.
+    for (final MapEntry(key: id, value: endedAtUtc) in over.entries) {
+      if (shown.contains(id)) {
+        _missed.remove(id);
+        continue;
+      }
+      final stillWaiting = waiting.contains(id);
+      if (!stillWaiting && _missed[id] != endedAtUtc) continue;
+      if (now.difference(endedAtUtc) <= lateLimit) {
+        await _alerts.show(id);
+      } else if (stillWaiting) {
+        await _alerts.cancel(id);
+      }
+      _missed.remove(id);
     }
   }
 

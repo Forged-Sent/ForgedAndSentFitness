@@ -1,11 +1,14 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:forged_and_sent/src/app/open_local_store_native.dart';
 import 'package:forged_and_sent/src/features/settings/data/settings_repository.dart';
 import 'package:forged_and_sent/src/features/workout/application/rest_alert_keeper.dart';
 import 'package:forged_and_sent/src/features/workout/data/workout_repository.dart';
 
 import '../../support/fs_test_support.dart';
+import 'workout_repository_contract.dart' show newSession;
 
 /// The one thing the keeper reads from the workout store: the rests that
 /// are running. A test sets them as the store would hold them.
@@ -380,6 +383,105 @@ void main() {
       expect(phone.waitingAt, isEmpty);
     });
 
+    test('the database file closed and opened again, the phone having '
+        'lost its alarm: the one alert is set for the stored end', () async {
+      final folder = await Directory.systemTemp.createTemp('fs-alert-test-');
+      addTearDown(() async {
+        if (await folder.exists()) await folder.delete(recursive: true);
+      });
+      final end = now.toUtc().add(const Duration(seconds: 150));
+
+      final first = await openLocalStoreIn(folder, background: false);
+      await first.workouts.startSession(
+        newSession('s1', now, owner: first.ownerId),
+      );
+      await first.workouts.setRest(
+        's1-squat',
+        baseSeconds: 150,
+        endsAtUtc: end,
+      );
+      final before = RestAlertKeeper(
+        alerts: phone,
+        workouts: first.workouts,
+        settings: first.settings,
+        ownerId: first.ownerId,
+        clock: clock,
+      );
+      await before.sync();
+      expect(phone.waitingAt, <int, DateTime>{restAlertId('s1-squat'): end});
+      before.dispose();
+      await first.close();
+
+      // Killed. A new process, the same file, and a phone that holds
+      // nothing any more.
+      phone = FakeRestAlerts(permitted: true);
+      clock.time = now.add(const Duration(seconds: 40));
+      final reopened = await openLocalStoreIn(folder, background: false);
+      addTearDown(reopened.close);
+      final after = RestAlertKeeper(
+        alerts: phone,
+        workouts: reopened.workouts,
+        settings: reopened.settings,
+        ownerId: reopened.ownerId,
+        clock: clock,
+      );
+      addTearDown(after.dispose);
+      await after.sync();
+      await after.sync();
+
+      expect(phone.waitingAt, <int, DateTime>{restAlertId('s1-squat'): end});
+      expect(phone.calls, <String>['schedule ${restAlertId('s1-squat')}']);
+      expect(phone.shownIds, isEmpty);
+    });
+
+    test('refused, the database file closed and opened again: a rest '
+        'started then asks nothing and sets nothing', () async {
+      final folder = await Directory.systemTemp.createTemp('fs-alert-test-');
+      addTearDown(() async {
+        if (await folder.exists()) await folder.delete(recursive: true);
+      });
+      phone = FakeRestAlerts(answer: false);
+
+      final first = await openLocalStoreIn(folder, background: false);
+      await first.workouts.startSession(
+        newSession('s1', now, owner: first.ownerId),
+      );
+      await first.workouts.setRest(
+        's1-squat',
+        baseSeconds: 120,
+        endsAtUtc: inTwoMinutes,
+      );
+      final before = RestAlertKeeper(
+        alerts: phone,
+        workouts: first.workouts,
+        settings: first.settings,
+        ownerId: first.ownerId,
+        clock: clock,
+      );
+      await before.sync(mayAsk: true);
+      expect(phone.asks, 1);
+      before.dispose();
+      await first.close();
+
+      phone = FakeRestAlerts(answer: true);
+      final reopened = await openLocalStoreIn(folder, background: false);
+      addTearDown(reopened.close);
+      final after = RestAlertKeeper(
+        alerts: phone,
+        workouts: reopened.workouts,
+        settings: reopened.settings,
+        ownerId: reopened.ownerId,
+        clock: clock,
+      );
+      addTearDown(after.dispose);
+      await after.sync(mayAsk: true);
+
+      expect(phone.asks, 0, reason: 'He was asked before the app was killed.');
+      expect(phone.calls, isEmpty);
+      expect(phone.waitingAt, isEmpty);
+      expect(await after.watchOff().first, isTrue);
+    });
+
     test('an alert the phone holds for a rest the store no longer has is '
         'taken back at launch', () async {
       rests.ends = <String, DateTime>{'squat': inTwoMinutes};
@@ -488,6 +590,92 @@ void main() {
         expect(phone.waitingAt, isEmpty);
       },
     );
+
+    test('an alert the phone already holds for the same end is not set '
+        'again, so a phone that takes no new alert cannot lose it', () async {
+      rests.ends = <String, DateTime>{'squat': inTwoMinutes};
+      final keeper = keeperOn();
+      await keeper.sync();
+      phone.calls.clear();
+
+      // He comes back to the app; the phone would refuse a new alarm now.
+      phone.scheduleFails = true;
+      await keeper.sync();
+      await keeper.sync();
+
+      expect(phone.calls, isEmpty);
+      expect(phone.waitingAt, <int, DateTime>{squat: inTwoMinutes});
+    });
+
+    test(
+      'an alert he cleared from the phone while it waited is set again',
+      () async {
+        rests.ends = <String, DateTime>{'squat': inTwoMinutes};
+        final keeper = keeperOn();
+        await keeper.sync();
+
+        phone.waitingAt.clear();
+        await keeper.sync();
+
+        expect(phone.waitingAt, <int, DateTime>{squat: inTwoMinutes});
+      },
+    );
+
+    test('one alert the phone will not take does not stop the others, and '
+        'is tried again', () async {
+      rests.ends = <String, DateTime>{'squat': inTwoMinutes};
+      final keeper = keeperOn();
+      phone.scheduleFails = true;
+      await keeper.sync();
+      expect(phone.waitingAt, isEmpty);
+
+      phone.scheduleFails = false;
+      rests.ends = <String, DateTime>{
+        'squat': inTwoMinutes,
+        'plank': inTwoMinutes.add(const Duration(seconds: 30)),
+      };
+      await keeper.sync();
+
+      expect(phone.waitingAt, <int, DateTime>{
+        squat: inTwoMinutes,
+        plank: inTwoMinutes.add(const Duration(seconds: 30)),
+      });
+    });
+
+    testWidgets('an alert the phone would not take is given by the app when '
+        'the rest is over: once', (tester) async {
+      rests.ends = <String, DateTime>{'squat': inTwoMinutes};
+      final keeper = keeperOn();
+      phone.scheduleFails = true;
+      await keeper.sync();
+      expect(phone.waitingAt, isEmpty);
+      expect(phone.shownIds, isEmpty);
+
+      clock.time = now.add(const Duration(seconds: 123));
+      await tester.pump(const Duration(seconds: 123));
+      expect(phone.shownIds, <int>{squat});
+
+      clock.time = now.add(const Duration(seconds: 140));
+      await keeper.sync();
+      expect(phone.calls.where((call) => call == 'show $squat'), hasLength(1));
+    });
+
+    test('the phone gives the alert between the keeper\'s two readings: '
+        'the keeper does not give it a second time', () async {
+      rests.ends = <String, DateTime>{'squat': inTwoMinutes};
+      final keeper = keeperOn();
+      await keeper.sync();
+      phone.calls.clear();
+
+      // The rest is over. The keeper reads what is waiting, and at that
+      // moment the phone's alarm goes off.
+      clock.time = now.add(const Duration(seconds: 121));
+      phone.afterWaitingRead = () => phone.fire(squat);
+      await keeper.sync();
+
+      expect(phone.calls, isEmpty);
+      expect(phone.shownIds, <int>{squat});
+    });
 
     test('a phone that cannot be reached breaks nothing, and the next try '
         'puts things right', () async {

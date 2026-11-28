@@ -131,19 +131,29 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     // ignore: avoid_print
     print("DEVICE TEST: answer the phone's prompt (Allow)");
-    for (var i = 0; i < 120 && !await alerts.allowed(); i++) {
+    // The rest is running while the prompt is open, so the answer has to
+    // come soon: twenty seconds, and enough of the rest must be left after
+    // it to leave the app and lock the phone in.
+    for (var i = 0; i < 40 && !await alerts.allowed(); i++) {
       await Future<void>.delayed(const Duration(milliseconds: 500));
     }
     expect(
       await alerts.allowed(),
       isTrue,
-      reason: 'The prompt was not answered with Allow within a minute.',
+      reason: 'The prompt was not answered with Allow within 20 seconds.',
     );
     await keeper.settled();
 
     // One alert, for this rest. The timer on the page is running.
-    await expectAlerts(waiting: <int>{id});
     final phoneEnd = await restEndOnPhone();
+    expect(
+      phoneEnd.difference(DateTime.now()),
+      greaterThan(const Duration(seconds: 25)),
+      reason:
+          'Too little of the rest is left to leave the app and lock the '
+          'phone in. Remove the app and start the test again.',
+    );
+    await expectAlerts(waiting: <int>{id});
     // ignore: avoid_print
     print(
       'DEVICE TEST: rest alert set, id $id, for $phoneEnd by the phone clock. '
