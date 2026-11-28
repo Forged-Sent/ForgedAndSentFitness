@@ -1,0 +1,148 @@
+"""Prepare disposable Quartz content without changing the Markdown sources."""
+from __future__ import annotations
+
+import html
+from pathlib import Path, PurePosixPath
+import posixpath
+import re
+import shutil
+from urllib.parse import quote, unquote, urlsplit
+
+from collect import REPOSITORY
+
+REPO_URL = f"https://github.com/{REPOSITORY}"
+EXCLUDED = ("knowledge/archive/", "knowledge/handoffs/TEMPLATE.md")
+ASSETS = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".pdf", ".base"}
+
+
+def allowed(path: str) -> bool:
+    parts = PurePosixPath(path).parts
+    return bool(parts) and not any(p.startswith(".") for p in parts) and not any(
+        path == p or path.startswith(p) for p in EXCLUDED)
+
+
+def cell(value: object) -> str:
+    # GitHub titles/labels are data, including Markdown delimiters and raw HTML.
+    text = html.escape(str(value), quote=True).replace("\n", " ").replace("\r", " ")
+    return re.sub(r"([\\`*_{}\[\]()|!])", r"\\\1", text)
+
+
+def frontmatter(text: str) -> dict[str, str]:
+    if not text.startswith("---\n"):
+        return {}
+    header, sep, _ = text[4:].partition("\n---\n")
+    if not sep:
+        return {}
+    return {k.strip(): v.strip().strip('\"\'') for line in header.splitlines()
+            if ":" in line for k, v in [line.split(":", 1)]}
+
+
+def live_page(snapshot: dict) -> str:
+    lines = ["# Needs your attention", "",
+             f"GitHub snapshot: {cell(snapshot['generated_at'])}. Generated on every site build.", "",
+             "Local branches and uncommitted workstation edits are not visible to CI.", "",
+             "| Pull request | Author | Checks | Labels | Review |",
+             "|---|---|---|---|---|"]
+    for pr in snapshot["pull_requests"]:
+        checks = []
+        for check in pr.get("statusCheckRollup") or []:
+            name = check.get("name") or check.get("context") or "Unnamed check"
+            state = check.get("conclusion") or check.get("state") or check.get("status") or "unknown"
+            checks.append(f"{name}: {state}")
+        number = int(pr["number"])
+        lines.append(f"| [#{number}: {cell(pr['title'])}]({REPO_URL}/pull/{number})"
+                     f"{' (draft)' if pr.get('isDraft') else ''} | {cell(pr['author']['login'])} | "
+                     f"{cell('; '.join(checks) or 'No checks reported')} | "
+                     f"{cell(', '.join(label['name'] for label in pr.get('labels', [])) or 'None')} | "
+                     f"{cell(pr.get('reviewDecision') or 'No review decision')} |")
+    if not snapshot["pull_requests"]:
+        lines += ["", "No open pull requests."]
+    lines += ["", "[Product decisions](../reviews/2026-11-10-prototype-to-flutter/01-DECISIONS.md)", ""]
+    return "\n".join(lines)
+
+
+def plugin_views(text: str, path: str, pages: dict[str, str]) -> str:
+    """Render the repository's two known plugin queries; fail on unknown queries."""
+    if "kanban-plugin: board" in text:
+        text = re.sub(r"%% kanban:settings[\s\S]*?%%", "", text)
+        # Tab-indented Kanban continuations otherwise become code blocks.
+        text = re.sub(r"(?m)^\t", "  ", text)
+    if not re.search(r"(?m)^```(?:dataview|tasks)\s*$", text):
+        return text
+    if path != "knowledge/RESUME.md":
+        raise ValueError(f"{path}: unsupported Dataview/Tasks query; add a readable site view")
+    notes = [(name, body, frontmatter(body)) for name, body in pages.items()
+             if name.startswith("knowledge/handoffs/") and name.endswith(".md")]
+    active = sorted((n for n in notes if n[2].get("status") == "active"),
+                    key=lambda n: (n[2].get("updated", ""), n[0]), reverse=True)[:10]
+    table = ["| Task note | Owner | Next action | Updated |", "|---|---|---|---|"]
+    for name, _, meta in active:
+        table.append(f"| [{cell(PurePosixPath(name).stem)}]({posixpath.relpath(name, 'knowledge')}) | "
+                     f"{cell(meta.get('owner', ''))} | {cell(meta.get('next_action', ''))} | "
+                     f"{cell(meta.get('updated', ''))} |")
+    if not active:
+        table.append("| No active task notes | | | |")
+    tasks = []
+    for name, body, _ in sorted(notes):
+        for task in re.findall(r"(?m)^\s*- \[ \] (.+)$", body):
+            tasks.append(f"- [{cell(PurePosixPath(name).stem)}]({posixpath.relpath(name, 'knowledge')}): {cell(task)}")
+    text = re.sub(r"(?m)^```dataview\n[\s\S]*?^```", lambda _: "\n".join(table), text)
+    return re.sub(r"(?m)^```tasks\n[\s\S]*?^```", lambda _: "\n".join(tasks[:15]) or "No open steps in task notes.", text)
+
+
+def links(text: str, path: str, included: set[str]) -> str:
+    """Keep doc-relative links; route omitted/outside-docs references to GitHub."""
+    def replace(match: re.Match) -> str:
+        raw = match.group(1)
+        if raw.startswith(("#", "http:", "https:", "mailto:", "//")):
+            return match.group(0)
+        parsed = urlsplit(raw)
+        if parsed.scheme:
+            return match.group(0)
+        target = posixpath.normpath(posixpath.join(posixpath.dirname(path), unquote(parsed.path)))
+        if target == "HOME.md":
+            target = "index.md"
+        if target in included or any(p.startswith(target.rstrip("/") + "/") for p in included):
+            relative = posixpath.relpath(target, posixpath.dirname(path) or ".")
+            return "](" + quote(relative, safe="/.-") + ("#" + parsed.fragment if parsed.fragment else "") + ")"
+        repo_path = posixpath.normpath("docs/" + target)
+        url = f"{REPO_URL}/blob/main/{quote(repo_path, safe='/')}"
+        return "](" + url + ("#" + parsed.fragment if parsed.fragment else "") + ")"
+    def wiki(match: re.Match) -> str:
+        prefix, name, rest = match.groups()
+        target = name.removesuffix(".md") + ".md"
+        choices = [p for p in included if p == target or p.endswith("/" + target)]
+        if len(choices) == 1:
+            name = posixpath.relpath(choices[0], posixpath.dirname(path) or ".").removesuffix(".md")
+        return prefix + "[[" + name + rest + "]]"
+    # Leave fenced examples untouched.
+    chunks = re.split(r"(?m)(^```[^\n]*\n[\s\S]*?^```[^\n]*$)", text)
+    return "".join(chunk if i % 2 else re.sub(r"(!?)\[\[([^#|\]]+)([^\]]*)\]\]", wiki,
+                                           re.sub(r"\]\(([^\s)]+)\)", replace, chunk))
+                   for i, chunk in enumerate(chunks))
+
+
+def prepare(root: Path, destination: Path, snapshot: dict) -> dict:
+    docs = root / "docs"
+    pages: dict[str, str] = {}
+    assets = []
+    for file in sorted(docs.rglob("*")):
+        path = file.relative_to(docs).as_posix()
+        if file.is_symlink() or not allowed(path) or not file.is_file():
+            continue
+        if file.suffix == ".md" and path != "knowledge/LIVE.md":
+            pages[path] = file.read_text(encoding="utf-8")
+        elif file.suffix.lower() in ASSETS:
+            assets.append((path, file))
+    pages["knowledge/LIVE.md"] = live_page(snapshot)
+    pages["index.md"] = pages.pop("HOME.md")
+    included = set(pages) | {name for name, _ in assets}
+    for name, body in pages.items():
+        output = destination / name
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output.write_text(links(plugin_views(body, name, pages), name, included), encoding="utf-8")
+    for name, file in assets:
+        output = destination / name
+        output.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(file, output)
+    return {"source_pages": len(pages), "assets": len(assets)}

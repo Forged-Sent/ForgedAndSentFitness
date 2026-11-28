@@ -1,0 +1,122 @@
+name: Documentation site
+on:
+  push:
+    branches: [main]
+  pull_request_target:
+    branches: [main]
+    types: [opened, synchronize, reopened, closed, edited, labeled, unlabeled]
+  schedule:
+    - cron: '11,26,41,56 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+concurrency:
+  group: docs-site-${{ github.event_name == 'pull_request_target' && github.event.pull_request.number || 'main' }}
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
+      checks: read
+      statuses: read
+    outputs:
+      source_sha: ${{ steps.source.outputs.sha }}
+    steps:
+      # Trusted main on ALL events, including PR previews. No PR checkout.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: main
+          persist-credentials: false
+      - id: source
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Read GitHub without modifying any checkout
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tooling/site/collect.py --output build/docs-site/snapshot.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: docs-input
+          path: build/docs-site/snapshot.json
+          if-no-files-found: error
+          retention-days: 3
+
+  tests:
+    needs: collect
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-26, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ needs.collect.outputs.source_sha }}
+          persist-credentials: false
+      - run: python3 -m unittest discover -s tooling/site -p 'test_*.py' -v
+
+  build:
+    needs: [collect, tests]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ needs.collect.outputs.source_sha }}
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: jackyzha0/quartz
+          ref: 4923affa7722dfc751f1074348e6dad214fe0c08 # v4.5.2
+          path: build/site-quartz
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: docs-input
+          path: build/docs-site
+      - name: Install Quartz from its pinned lockfile
+        working-directory: build/site-quartz
+        run: npm ci --no-audit --no-fund
+      - name: Build docs and the single-file Atlas
+        run: python3 tooling/site/build.py --quartz build/site-quartz --snapshot build/docs-site/snapshot.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: docs-site-preview
+          path: |
+            build/docs-site/public/
+            build/docs-site/report.json
+          if-no-files-found: error
+          retention-days: 7
+      - uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4.0.0
+        if: github.event_name != 'pull_request_target'
+        with:
+          path: build/docs-site/public
+
+  deploy:
+    needs: build
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4.0.5
