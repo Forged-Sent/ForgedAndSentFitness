@@ -1,7 +1,6 @@
 """Prepare disposable Quartz content without changing the Markdown sources."""
 from __future__ import annotations
 
-import html
 from pathlib import Path, PurePosixPath
 import posixpath
 import re
@@ -13,6 +12,18 @@ from collect import REPOSITORY
 REPO_URL = f"https://github.com/{REPOSITORY}"
 EXCLUDED = ("knowledge/archive/", "knowledge/handoffs/TEMPLATE.md")
 ASSETS = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".pdf", ".base"}
+RESUME_QUERIES = {
+    "dataview": '''TABLE WITHOUT ID file.link AS "Task note", owner AS "Owner", next_action AS "Next action", updated AS "Updated"
+WHERE contains(file.path, "knowledge/handoffs/") AND status = "active" AND file.name != "TEMPLATE"
+SORT updated DESC, file.name ASC
+LIMIT 10''',
+    "tasks": '''not done
+path includes knowledge/handoffs/
+path does not include TEMPLATE
+group by filename
+sort by path
+limit 15''',
+}
 
 
 def allowed(path: str) -> bool:
@@ -22,9 +33,13 @@ def allowed(path: str) -> bool:
 
 
 def cell(value: object) -> str:
-    # GitHub titles/labels are data, including Markdown delimiters and raw HTML.
-    text = html.escape(str(value), quote=True).replace("\n", " ").replace("\r", " ")
-    return re.sub(r"([\\`*_{}\[\]()|!])", r"\\\1", text)
+    # Entities protect Markdown parsing; word joiners also stop OFM's later
+    # text-node replacements. In particular, PR titles must not become comments,
+    # tags, embeds, highlights or autolinks in the generated attention tables.
+    text = str(value).replace("\n", " ").replace("\r", " ")
+    punctuation = set('\\`*_{}[]()|!%#=~^$:.<>"\'&')
+    return "".join(f"&#{ord(c)};" + ("\u2060" if c in "[]!#=~^$" else "")
+                   if c in punctuation else c for c in text)
 
 
 def frontmatter(text: str) -> dict[str, str]:
@@ -37,7 +52,7 @@ def frontmatter(text: str) -> dict[str, str]:
             if ":" in line for k, v in [line.split(":", 1)]}
 
 
-def live_page(snapshot: dict) -> str:
+def live_page(snapshot: dict, prefix: str = "../") -> str:
     lines = ["# Needs your attention", "",
              f"GitHub snapshot: {cell(snapshot['generated_at'])}. Generated on every site build.", "",
              "Local branches and uncommitted workstation edits are not visible to CI.", "",
@@ -57,20 +72,29 @@ def live_page(snapshot: dict) -> str:
                      f"{cell(pr.get('reviewDecision') or 'No review decision')} |")
     if not snapshot["pull_requests"]:
         lines += ["", "No open pull requests."]
-    lines += ["", "[Product decisions](../reviews/2026-11-10-prototype-to-flutter/01-DECISIONS.md)", ""]
+    lines += ["", f"[Decision register]({prefix}decisions/index.md) · "
+              f"[Earlier product decisions]({prefix}reviews/2026-11-10-prototype-to-flutter/01-DECISIONS.md)", ""]
     return "\n".join(lines)
 
 
-def plugin_views(text: str, path: str, pages: dict[str, str]) -> str:
+def plugin_views(text: str, path: str, pages: dict[str, str], kanban: bool = False) -> str:
     """Render the repository's two known plugin queries; fail on unknown queries."""
-    if "kanban-plugin: board" in text:
+    if kanban or "kanban-plugin: board" in text:
         text = re.sub(r"%% kanban:settings[\s\S]*?%%", "", text)
         # Tab-indented Kanban continuations otherwise become code blocks.
-        text = re.sub(r"(?m)^\t", "  ", text)
-    if not re.search(r"(?m)^```(?:dataview|tasks)\s*$", text):
+        text = re.sub(r"(?m)^\t", "  <br>", text)
+    starts = list(re.finditer(r"(?m)^(?:`{3,}|~{3,})[ \t]*(dataviewjs|dataview|tasks)[ \t]*$", text))
+    if not starts:
         return text
-    if path != "knowledge/RESUME.md":
-        raise ValueError(f"{path}: unsupported Dataview/Tasks query; add a readable site view")
+    query_pattern = r"(?m)^(`{3,}|~{3,})[ \t]*(dataviewjs|dataview|tasks)[ \t]*\n([\s\S]*?)^\1[ \t]*$"
+    queries = list(re.finditer(query_pattern, text))
+    if len(queries) != len(starts):
+        raise ValueError(f"{path}: plugin query: missing closing fence")
+    for query in queries:
+        language, body = query[2], query[3]
+        if (path != "knowledge/RESUME.md" or language not in RESUME_QUERIES
+                or body.split() != RESUME_QUERIES[language].split()):
+            raise ValueError(f"{path}: unsupported {language} query; add a readable site view")
     notes = [(name, body, frontmatter(body)) for name, body in pages.items()
              if name.startswith("knowledge/handoffs/") and name.endswith(".md")]
     active = sorted((n for n in notes if n[2].get("status") == "active"),
@@ -86,8 +110,8 @@ def plugin_views(text: str, path: str, pages: dict[str, str]) -> str:
     for name, body, _ in sorted(notes):
         for task in re.findall(r"(?m)^\s*- \[ \] (.+)$", body):
             tasks.append(f"- [{cell(PurePosixPath(name).stem)}]({posixpath.relpath(name, 'knowledge')}): {cell(task)}")
-    text = re.sub(r"(?m)^```dataview\n[\s\S]*?^```", lambda _: "\n".join(table), text)
-    return re.sub(r"(?m)^```tasks\n[\s\S]*?^```", lambda _: "\n".join(tasks[:15]) or "No open steps in task notes.", text)
+    return re.sub(query_pattern, lambda match: "\n".join(table) if match[2] == "dataview"
+                  else "\n".join(tasks[:15]) or "No open steps in task notes.", text)
 
 
 def links(text: str, path: str, included: set[str]) -> str:
@@ -136,7 +160,10 @@ def prepare(root: Path, destination: Path, snapshot: dict) -> dict:
             assets.append((path, file))
     pages["knowledge/LIVE.md"] = live_page(snapshot)
     pages["index.md"] = pages.pop("HOME.md")
-    included = set(pages) | {name for name, _ in assets}
+    # Quartz full-page transclusion inserts its own H1 in addition to LIVE's H1.
+    # Inline this generated view under HOME's existing heading in the staged copy.
+    pages["index.md"] = pages["index.md"].replace("![[LIVE]]", live_page(snapshot, "").split("\n", 1)[1].lstrip())
+    included = set(pages) | {name for name, _ in assets} | {"decisions/index.md"}
     for name, body in pages.items():
         output = destination / name
         output.parent.mkdir(parents=True, exist_ok=True)

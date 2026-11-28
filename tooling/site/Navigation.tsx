@@ -6,7 +6,7 @@ export default (() => {
     const root = pathToRoot(fileData.slug!)
     const items = [
       ["Needs your attention", "knowledge/LIVE"],
-      ["Decisions", "reviews/2026-11-10-prototype-to-flutter/01-DECISIONS"],
+      ["Decisions", "decisions/"],
       ["Architecture", "architecture/SYSTEM"],
       ["Plan", "knowledge/WORK-BOARD-VIEW"],
       ["Feature contracts", "features/README"],

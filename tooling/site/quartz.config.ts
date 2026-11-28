@@ -1,6 +1,7 @@
 import { QuartzConfig } from "./quartz/cfg"
 import * as Plugin from "./quartz/plugins"
 import { ProposedSafety, SanitizeProposed } from "./site/Proposed"
+import { DocumentTitles } from "./site/Titles"
 
 const config: QuartzConfig = {
   configuration: {
@@ -33,6 +34,7 @@ const config: QuartzConfig = {
   plugins: {
     transformers: [
       Plugin.FrontMatter(),
+      DocumentTitles(),
       ProposedSafety(),
       Plugin.SyntaxHighlighting({ keepBackground: false }),
       Plugin.ObsidianFlavoredMarkdown({ enableInHtmlEmbed: false, enableCheckbox: false }),

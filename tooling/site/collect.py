@@ -63,6 +63,8 @@ def collect() -> dict:
             if not doc_path(name):
                 continue
             pr["changed_docs"].append({"path": name, "status": file["status"]})
+            if file.get("previous_filename"):
+                pr["changed_docs"][-1]["previous_filename"] = file["previous_filename"]
             if file["status"] not in {"added", "modified", "renamed", "copied"} or not name.endswith(".md"):
                 continue
             blob = gh("api", f"repos/{REPOSITORY}/contents/{quote(name, safe='/')}?ref={sha}")

@@ -1,13 +1,14 @@
 """Site fixture tests: stdlib only, portable across all three runner OSes."""
 import json
+import html
 from pathlib import Path
 import sys
 import tempfile
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from content import allowed, links, live_page, plugin_views, prepare
-from build import audit
+from content import RESUME_QUERIES, allowed, cell, links, live_page, plugin_views, prepare
+from build import audit, portable_fonts
 
 
 class ContentTests(unittest.TestCase):
@@ -30,18 +31,24 @@ class ContentTests(unittest.TestCase):
             "author": {"login": "author"}, "labels": [{"name": "<b>"}],
             "statusCheckRollup": [{"name": "ci-gate", "conclusion": "FAILURE"}]}]})
         self.assertNotIn("<script>", page)
-        self.assertIn("ci-gate: FAILURE", page)
-        self.assertIn("&lt;b&gt;", page)
+        self.assertIn("ci-gate: FAILURE", html.unescape(page))
+        self.assertIn("<b>", html.unescape(page))
+        self.assertNotIn("%%", cell("a %% b"))
+        self.assertNotIn("www.", cell("www.example.com"))
 
     def test_plugin_fallbacks_are_real_data(self):
         note = "---\nstatus: active\nowner: Ada\nnext_action: Read\nupdated: 2026-11-28\n---\n- [ ] Check it\n"
-        result = plugin_views("```dataview\nquery\n```\n```tasks\nquery\n```", "knowledge/RESUME.md",
+        queries = "\n".join(f"```{language}\n{query}\n```" for language, query in RESUME_QUERIES.items())
+        result = plugin_views(queries, "knowledge/RESUME.md",
                               {"knowledge/handoffs/task.md": note})
         self.assertIn("Ada", result)
         self.assertIn("Check it", result)
         self.assertNotIn("```", result)
         with self.assertRaisesRegex(ValueError, "unknown.md"):
             plugin_views("```tasks\nquery\n```", "unknown.md", {})
+        for query in ("```tasks\nquery\n```", "~~~dataviewjs\nquery\n~~~"):
+            with self.assertRaisesRegex(ValueError, "unsupported"):
+                plugin_views(query, "knowledge/RESUME.md", {})
 
     def test_prepare_does_not_change_sources_or_copy_code(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -55,6 +62,10 @@ class ContentTests(unittest.TestCase):
             self.assertFalse((root / "content/unsafe.js").exists())
             self.assertFalse((root / "content/knowledge/archive").exists())
             self.assertEqual((root / "docs/HOME.md").read_text(), "# Home\n![[LIVE]]")
+            home = (root / "content/index.md").read_text()
+            self.assertNotIn("![[", home)
+            self.assertIn("GitHub snapshot", home)
+            self.assertIn("](decisions/index.md)", home)
 
     def test_audit_checks_subpath_files_and_anchors(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -64,6 +75,19 @@ class ContentTests(unittest.TestCase):
             result = audit(root)
             self.assertEqual(result["html_pages"], 2)
             self.assertEqual(len(result["broken_internal_links"]), 2)
+
+    def test_fonts_use_local_assets_and_missing_css_urls_are_reported(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "index.html").write_text('<link href="./index.css" rel="stylesheet">')
+            css = root / "index.css"
+            css.write_text('src:url(https://forged-sent.github.io/ForgedAndSentFitness/static/font.ttf)')
+            portable_fonts(root)
+            self.assertIn("url(./static/font.ttf)", css.read_text())
+            self.assertEqual(audit(root)["broken_internal_links"][0]["page"], "index.css")
+            (root / "static").mkdir()
+            (root / "static/font.ttf").write_bytes(b"fixture")
+            self.assertEqual(audit(root)["broken_internal_links"], [])
 
 
 if __name__ == "__main__":

@@ -1,0 +1,19 @@
+[
+  {
+    "path": "decisions/2026-11-28-open-fixture.md",
+    "text": "---\nkind: decision\ndecision_id: 2026-11-28-open-fixture\ntitle: Open fixture question\nstatus: open\ndecided_on: \ndecided_by: maintainer\nrecorded_from: test fixture, not a real conversation\naffects: FNS-005\nsupersedes: none\n---\n\n## Question\nWhat should the fixture demonstrate?\n\n## Answer\nOnly the decision register rendering and validation.\n\n## Consequences\nThis is not a project decision or approval.\n\n## Source\nSynthetic unit-test fixture.\n"
+  },
+  {
+    "path": "decisions/2026-11-28-s4a-o2-workout-logs-sync.md",
+    "text": "---\nkind: decision\ndecision_id: 2026-11-28-s4a-o2-workout-logs-sync\ntitle: Workout logs sync in S4a\nstatus: decided\ndecided_on: 2026-11-28\ndecided_by: maintainer\nrecorded_from: test fixture, not a real conversation\naffects: FNS-005, FNS-006\nsupersedes: none\n---\n\n## Question\nWhat should the fixture demonstrate?\n\n## Answer\nOnly the decision register rendering and validation.\n\n## Consequences\nThis is not a project decision or approval.\n\n## Source\nSynthetic unit-test fixture.\n"
+  },
+  {
+    "path": "decisions/2026-11-27-superseded-fixture.md",
+    "text": "---\nkind: decision\ndecision_id: 2026-11-27-superseded-fixture\ntitle: Superseded fixture\nstatus: superseded\ndecided_on: 2026-11-27\ndecided_by: maintainer\nrecorded_from: test fixture, not a real conversation\naffects: FNS-005\nsupersedes: none\n---\n\n## Question\nWhat should the fixture demonstrate?\n\n## Answer\nOnly the decision register rendering and validation.\n\n## Consequences\nThis is not a project decision or approval.\n\n## Source\nSynthetic unit-test fixture.\n"
+  },
+  {
+    "path": "proposed/pr-999/decisions/2026-11-28-unmerged-fixture.md",
+    "proposal": 999,
+    "text": "---\nkind: decision\ndecision_id: 2026-11-28-unmerged-fixture\ntitle: Unmerged fixture\nstatus: decided\ndecided_on: 2026-11-28\ndecided_by: maintainer\nrecorded_from: test fixture, not a real conversation\naffects: FNS-005\nsupersedes: none\n---\n\n## Question\nWhat should the fixture demonstrate?\n\n## Answer\nOnly the decision register rendering and validation.\n\n## Consequences\nThis is not a project decision or approval.\n\n## Source\nSynthetic unit-test fixture.\n"
+  }
+]

@@ -1,0 +1,108 @@
+import copy
+import html
+import json
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from decisions import FIELDS, load_records, parse_record, render, write_register
+
+FIXTURES = Path(__file__).with_name("fixtures.json")
+
+
+class DecisionTests(unittest.TestCase):
+    def setUp(self):
+        self.fixtures = json.loads(FIXTURES.read_text(encoding="utf-8"))
+        self.text = self.fixtures[1]["text"]
+
+    def test_four_tables_and_proposal_separation(self):
+        records = [parse_record(f["text"], f["path"], f.get("proposal")) for f in self.fixtures]
+        page = render(records)
+        self.assertIn("## Needs your answer", page)
+        self.assertIn("## Decided", page)
+        self.assertIn("## Superseded", page)
+        self.assertIn("## Proposed, waiting for your merge", page)
+        main, proposed = page.split("## Proposed, waiting for your merge")
+        self.assertNotIn("Unmerged fixture", main)
+        self.assertIn("Unmerged fixture", proposed)
+        self.assertIn("FNS-005, FNS-006", page)
+        self.assertIn("../proposed/pr-999/decisions/", proposed)
+
+    def test_decided_newest_first(self):
+        newer = parse_record(self.text, "decisions/new.md")
+        older = parse_record(self.text.replace("decided_on: 2026-11-28", "decided_on: 2026-11-27").replace("title: Workout logs", "title: Older workout logs"), "decisions/old.md")
+        page = render([older, newer])
+        self.assertLess(page.index("](../decisions/new.md)"), page.index("](../decisions/old.md)"))
+
+    def test_no_directory_is_a_valid_empty_register(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            write_register(root / "docs", root / "output", [])
+            page = (root / "output/decisions/index.md").read_text()
+            self.assertIn("There are no records yet", page)
+            self.assertEqual(page.count("| Decision | Affects"), 4)
+            self.assertFalse((root / "docs/decisions").exists())
+
+    def test_missing_fields_identify_file_and_field(self):
+        for field in FIELDS:
+            with self.subTest(field=field):
+                lines = [line for line in self.text.splitlines() if not line.startswith(field + ":")]
+                with self.assertRaisesRegex(ValueError, "broken.md: " + field):
+                    parse_record("\n".join(lines) + "\n", "broken.md")
+
+    def test_invalid_values_and_sections(self):
+        for before, after, field in [
+            ("status: decided", "status: approved", "status"),
+            ("status: decided", "status: open", "decided_on"),
+            ("decided_on: 2026-11-28", "decided_on: 2026-02-30", "decided_on"),
+            ("decided_on: 2026-11-28", "decided_on:", "decided_on"),
+            ("affects: FNS-005, FNS-006", "affects: FNS-005,", "affects"),
+            ("affects: FNS-005, FNS-006", "affects: [FNS-005]", "affects"),
+            ("## Question", "## Other", "Question"),
+            ("title: Workout logs sync in S4a", "title: one\ntitle: two", "title"),
+            ("decision_id: 2026-11-28", "decision_id: 2026-99-99", "decision_id"),
+        ]:
+            with self.subTest(field=field, after=after):
+                self.assertIn(before, self.text)
+                with self.assertRaisesRegex(ValueError, "bad.md: " + field):
+                    parse_record(self.text.replace(before, after), "bad.md")
+
+    def test_open_empty_date_and_quoted_scalars(self):
+        text = self.text.replace("status: decided", "status: open").replace("decided_on: 2026-11-28", 'decided_on: ""')
+        self.assertEqual(parse_record(text, "open.md").values["decided_on"], "")
+        quoted = self.text.replace("title: Workout logs sync in S4a", "title: 'Title with ''quotes'''")
+        self.assertEqual(parse_record(quoted, "quoted.md").values["title"], "Title with 'quotes'")
+
+    def test_duplicate_ids_fail_within_source_but_pr_may_modify_main(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "decisions").mkdir()
+            (root / "decisions/one.md").write_text(self.text)
+            proposal = {"path": "docs/decisions/one.md", "slug": "proposed/pr-1/decisions/one.md", "number": 1, "text": self.text}
+            self.assertEqual(len(load_records(root, [proposal])), 2)
+            moved = {**proposal, "path": "docs/decisions/moved.md", "slug": "proposed/pr-1/decisions/moved.md"}
+            with self.assertRaisesRegex(ValueError, "moved.md: decision_id: duplicate"):
+                load_records(root, [moved])
+            moved["removed_paths"] = ["decisions/one.md"]
+            self.assertEqual(len(load_records(root, [moved])), 2)
+            (root / "decisions/two.md").write_text(self.text)
+            with self.assertRaisesRegex(ValueError, "two.md: decision_id: duplicate"):
+                load_records(root, [])
+
+    def test_malformed_proposal_fails(self):
+        with tempfile.TemporaryDirectory() as folder:
+            proposal = {"path": "docs/decisions/bad.md", "slug": "proposed/pr-1/decisions/bad.md", "number": 1, "text": "not a record"}
+            with self.assertRaisesRegex(ValueError, "pr-1/decisions/bad.md: kind"):
+                load_records(Path(folder), [proposal])
+
+    def test_metadata_cannot_inject_register_markup(self):
+        record = parse_record(self.text.replace("title: Workout logs sync in S4a", "title: <script>alert(1)</script>|evil"), "safe.md")
+        page = render([record])
+        self.assertNotIn("<script>", page)
+        self.assertIn("|evil", html.unescape(page))
+
+
+if __name__ == "__main__":
+    unittest.main()

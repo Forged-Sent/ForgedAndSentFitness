@@ -33,7 +33,9 @@ def proposal_links(text: str, source: str, number: int, changed: set[str], main:
         target = posixpath.normpath(posixpath.join(posixpath.dirname(source), unquote(parsed.path)))
         suffix = "#" + parsed.fragment if parsed.fragment else ""
         if target in changed:
-            return quote(posixpath.relpath(f"proposed/pr-{number}/" + target[5:], folder), safe="/.-") + suffix
+            # The sanitizer prefixes heading IDs on the target proposed page.
+            fragment = "#user-content-" + parsed.fragment if parsed.fragment else ""
+            return quote(posixpath.relpath(f"proposed/pr-{number}/" + target[5:], folder), safe="/.-") + fragment
         canonical = target[5:] if target.startswith("docs/") else ""
         if canonical == "HOME.md":
             canonical = "index.md"
@@ -85,13 +87,18 @@ def prepare_proposals(destination: Path, snapshot: dict) -> list[dict]:
             metadata = ""
             if header:
                 metadata = "\n## Source metadata\n\n" + "\n".join("    " + line for line in header.splitlines()) + "\n"
-            body = plugin_views(body, name[5:], {p[5:]: b for p, b in documents.items()})
+            body = plugin_views(body, name[5:], {p[5:]: b for p, b in documents.items()},
+                                kanban="kanban-plugin: board" in header)
             body = proposal_links(body, name, number, names, main, pr["headRefOid"])
             output = destination / slug
             output.parent.mkdir(parents=True, exist_ok=True)
             output.write_text("---\ntitle: " + json.dumps(title, ensure_ascii=False) + "\n---\n\n" + body + metadata, encoding="utf-8")
             index.append(f"- [{cell(title)}](pr-{number}/{quote(name[5:], safe='/')})")
-            entries.append({"path": name, "text": original, "number": number, "slug": slug})
+            removed = [change["path"][5:] for change in pr["changed_docs"] if change["status"] == "removed"]
+            removed += [change["previous_filename"][5:] for change in pr["changed_docs"]
+                        if change["status"] == "renamed" and change.get("previous_filename", "").startswith("docs/")]
+            entries.append({"path": name, "text": original, "number": number, "slug": slug,
+                            "removed_paths": removed})
         if not documents:
             index.append("No added or changed Markdown pages; this PR changes only assets or removes documents.")
         index.append("")

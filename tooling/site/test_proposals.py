@@ -58,6 +58,18 @@ class ProposalTests(unittest.TestCase):
         self.assertIn("](next.md)", result)
         self.assertIn("](../../../../architecture/SYSTEM.md)", result)
         self.assertNotIn("![[", result)
+        anchored = proposal_links("[Next](next.md#target)", "docs/requirements.md", 100,
+                                  {"docs/next.md"}, set(), "a" * 40)
+        self.assertIn("next.md#user-content-target", anchored)
+
+    def test_proposed_kanban_retains_plain_list_fallback(self):
+        pr = pull()
+        pr["documents"] = {"docs/new.md": "---\nkanban-plugin: board\n---\n# Board\n- [ ] Task\n\tNext: Do it\n%% kanban:settings\n{}\n%%"}
+        with tempfile.TemporaryDirectory() as folder:
+            prepare_proposals(Path(folder), {"pull_requests": [pr]})
+            text = (Path(folder) / "proposed/pr-100/new.md").read_text()
+            self.assertIn("  <br>Next: Do it", text)
+            self.assertNotIn("%% kanban:settings", text)
 
     def test_collector_pins_content_and_rejects_races(self):
         pr = pull()

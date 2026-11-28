@@ -5,16 +5,22 @@ from __future__ import annotations
 import argparse
 from html.parser import HTMLParser
 import json
+import os
 from pathlib import Path
+import posixpath
+import re
 import runpy
 import shutil
 import subprocess
 import sys
 import time
+import tempfile
 from urllib.parse import unquote, urljoin, urlsplit
 
 from content import allowed, prepare
 from proposals import prepare_proposals
+from decisions import write_register
+from security import check_canaries, check_output, write_canaries
 
 ROOT = Path(__file__).resolve().parents[2]
 QUARTZ_SHA = "4923affa7722dfc751f1074348e6dad214fe0c08"  # v4.5.2
@@ -50,10 +56,15 @@ def audit(output: Path) -> dict:
         parser.feed(file.read_text(encoding="utf-8"))
         pages[file.relative_to(output).as_posix()] = parser
     broken = []
-    for name, parser in pages.items():
+    documents = dict(pages)
+    for stylesheet in output.rglob("*.css"):
+        parser = Links()
+        parser.urls = re.findall(r"url\([\"']?([^\s)\"']+)", stylesheet.read_text(encoding="utf-8"))
+        documents[stylesheet.relative_to(output).as_posix()] = parser
+    for name, parser in documents.items():
         for raw in parser.urls:
             url = urlsplit(urljoin("https://site.invalid" + SITE_PATH + name, raw))
-            if url.netloc != "site.invalid":
+            if url.netloc not in {"site.invalid", "forged-sent.github.io"} or url.scheme not in {"http", "https"}:
                 continue
             if url.path == SITE_PATH.rstrip("/"):
                 target = ""
@@ -71,7 +82,15 @@ def audit(output: Path) -> dict:
     return {"html_pages": len(pages), "broken_internal_links": broken}
 
 
-def build(quartz: Path, snapshot: Path) -> dict:
+def portable_fonts(output: Path) -> None:
+    """Quartz self-hosts fonts but emits production-absolute CSS URLs."""
+    for stylesheet in output.rglob("*.css"):
+        prefix = posixpath.relpath(".", stylesheet.relative_to(output).parent.as_posix()) + "/"
+        text = stylesheet.read_text(encoding="utf-8")
+        stylesheet.write_text(text.replace("https://forged-sent.github.io" + SITE_PATH, prefix), encoding="utf-8")
+
+
+def build(quartz: Path, snapshot: Path, decision_fixtures: Path | None = None) -> dict:
     start = time.monotonic()
     actual = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=quartz, text=True).strip()
     if actual != QUARTZ_SHA:
@@ -88,11 +107,14 @@ def build(quartz: Path, snapshot: Path) -> dict:
     summary = prepare(ROOT, content, data)
     proposals = prepare_proposals(content, data)
     summary["proposed_pages"] = len(proposals)
+    if decision_fixtures and os.environ.get("GITHUB_ACTIONS"):
+        raise ValueError("Decision fixtures are local verification only; forbidden in Actions")
+    write_register(ROOT / "docs", content, proposals, decision_fixtures)
     config = ROOT / "tooling/site"
     for name in ("quartz.config.ts", "quartz.layout.ts"):
         shutil.copyfile(config / name, quartz / name)
     (quartz / "site").mkdir(exist_ok=True)
-    for name in ("Navigation.tsx", "Proposed.tsx", "proposed.test.mjs", "package.json", "package-lock.json"):
+    for name in ("Navigation.tsx", "Proposed.tsx", "Titles.ts", "proposed.test.mjs", "package.json", "package-lock.json"):
         shutil.copyfile(config / name, quartz / "site" / name)
     npm = shutil.which("npm.cmd" if sys.platform == "win32" else "npm")
     if not npm:
@@ -109,8 +131,18 @@ def build(quartz: Path, snapshot: Path) -> dict:
         if package.is_dir() and package.name != "rehype-sanitize" and not package.name.startswith("."):
             shutil.copytree(package, runtime / "node_modules" / package.name, dirs_exist_ok=True)
     run(["node", "--import", "tsx", "--test", "site/proposed.test.mjs"], quartz)
+    # Exercise the real pinned Quartz pipeline, including raw-HTML parsing and
+    # search-index emission. Canary content is isolated and never published.
+    with tempfile.TemporaryDirectory(prefix="security-", dir=work) as security_dir:
+        security_root = Path(security_dir)
+        write_canaries(security_root / "content")
+        run(["node", "quartz/bootstrap-cli.mjs", "build", "--directory", (security_root / "content").as_posix(),
+             "--output", (security_root / "public").as_posix(), "--concurrency", "1"], quartz)
+        check_canaries(security_root / "public")
+    print("PASS: actual Quartz security canaries", flush=True)
     run(["node", "quartz/bootstrap-cli.mjs", "build", "--directory", content.as_posix(),
          "--output", output.as_posix(), "--concurrency", "1"], quartz)
+    check_output(output)
     run([sys.executable, "tooling/architecture/build_explorer.py", "--write"])
     # The Atlas is the one exception to the docs-only boundary, but excluded
     # archive/template documents must not reappear inside its embedded catalog.
@@ -135,10 +167,13 @@ def build(quartz: Path, snapshot: Path) -> dict:
         if "</head>" not in text:
             raise ValueError(f"No head in {page}")
         page.write_text(text.replace("</head>", ROBOTS + "</head>", 1), encoding="utf-8")
+    portable_fonts(output)
     summary.update(audit(output))
     summary.update({"quartz_sha": actual, "build_seconds": round(time.monotonic() - start, 2)})
     (work / "report.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(summary, indent=2))
+    if summary["broken_internal_links"]:
+        raise ValueError("Broken internal links; see build/docs-site/report.json")
     return summary
 
 
@@ -146,8 +181,9 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--quartz", type=Path, required=True)
     parser.add_argument("--snapshot", type=Path, required=True)
+    parser.add_argument("--decision-fixtures", type=Path, help="local screenshot fixtures; never used by CI")
     args = parser.parse_args()
-    build(args.quartz.resolve(), args.snapshot.resolve())
+    build(args.quartz.resolve(), args.snapshot.resolve(), args.decision_fixtures)
     return 0
 
 
