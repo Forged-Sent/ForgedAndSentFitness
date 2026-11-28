@@ -18,6 +18,7 @@ import '../../../design/fs_tokens.dart';
 import '../../../design/fs_typography.dart';
 import '../../../design/fs_typography_workout.dart';
 import '../../today/presentation/today_page.dart' show notSavedNotice;
+import '../application/rest_alert_keeper.dart';
 import '../data/workout_library.dart';
 import '../domain/prescription.dart';
 import '../domain/workout_session.dart';
@@ -31,6 +32,15 @@ const String workoutNewDayNotice =
 
 /// What the page says when a change could not be stored.
 const String workoutSaveFailedNotice = 'That did not save. Try again.';
+
+/// What the page says, quietly, while a workout is in progress and the
+/// phone does not allow the rest timer's alert: he was asked once and said
+/// no, or turned the app's notifications off. The timer itself works as
+/// it always has. The app does not ask again; this line is where he
+/// learns it, and how to change it.
+const String restAlertsOffNotice =
+    'Rest alerts are off. To be alerted when a rest is over, turn on '
+    'notifications for this app in the phone’s settings.';
 
 /// The names the page keeps a change by while it is not stored. A set's
 /// and an exercise's ids are in theirs, so each is told apart.
@@ -353,6 +363,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
   Widget build(BuildContext context) {
     final state = ref.watch(workoutViewModelProvider(widget.day));
     final view = state.value;
+    final alertsOff = ref.watch(restAlertsOffProvider).value ?? false;
     final colors = FsColors.of(context);
 
     final bar = Padding(
@@ -489,6 +500,12 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
                 _Notice(
                   'Started ${clockTime(session!.startedAtWallClock)}. '
                   'Log each set, then rest.',
+                  color: colors.textMuted,
+                ),
+              if (view.live && alertsOff)
+                _Notice(
+                  restAlertsOffNotice,
+                  key: const ValueKey<String>('fs-rest-alerts-off'),
                   color: colors.textMuted,
                 ),
               const SizedBox(height: 12),

@@ -306,6 +306,28 @@ class DriftWorkoutRepository implements WorkoutRepository {
   }
 
   @override
+  Future<Map<String, DateTime>> restEnds(String ownerId) async {
+    final rows = await _db
+        .customSelect(
+          'SELECT e.id AS id, e.rest_ends_at_utc_ms AS ends '
+          'FROM workout_exercises e '
+          'JOIN workout_sessions s ON s.id = e.session_id '
+          'WHERE s.owner_id = ? AND s.finished_at_utc_ms IS NULL '
+          'AND e.rest_ends_at_utc_ms IS NOT NULL',
+          variables: <Variable<Object>>[Variable<String>(ownerId)],
+          readsFrom: {_db.workoutExercises, _db.workoutSessions},
+        )
+        .get();
+    return <String, DateTime>{
+      for (final row in rows)
+        row.read<String>('id'): DateTime.fromMillisecondsSinceEpoch(
+          row.read<int>('ends'),
+          isUtc: true,
+        ),
+    };
+  }
+
+  @override
   Future<FinishOutcome> finishSession(String sessionId, DateTime now) {
     return _db.transaction(() async {
       final row = await (_db.select(

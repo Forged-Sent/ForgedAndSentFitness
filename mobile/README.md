@@ -158,6 +158,59 @@ flutter test integration_test/upgrade_from_s3_after_install_test.dart -d <device
 
 The first is the workout restart test's first half as the S3 build has it: it starts today's workout and logs two sets. The second starts this build on the same file: the workout is still there with its two sets, its sixth and seventh exercises are not drawn as a group (the update gives a session no mark it was not started with), and it can be logged and finished. Both move their clock to the next lifting day. Start with the app not installed; it ends by uninstalling the app.
 
+## The rest alert test
+
+One file proves on a device that the phone alerts him when a rest is over: the phone's own prompt at the first rest, one alarm held by the system, the notification posted while the app is in the background and the screen is off, and the alert taken back by Reset and by Pause.
+
+```sh
+flutter test integration_test/rest_alert_test.dart -d <device id>
+```
+
+**It needs a hand from outside the app, twice.** A test cannot answer the phone's prompt, press Home or lock the screen. Run these from a second terminal when the test prints the line named:
+
+```sh
+# "DEVICE TEST: answer the phone's prompt (Allow)": tap Allow on the emulator's screen.
+# Without a hand on the screen: find the button, then tap its middle.
+adb -s <device id> shell uiautomator dump /sdcard/ui.xml
+adb -s <device id> exec-out cat /sdcard/ui.xml        # look for text="Allow" and its bounds
+adb -s <device id> shell input tap <x> <y>
+
+# "DEVICE TEST: rest alert set ... until <time>": leave the app and lock the screen.
+adb -s <device id> shell dumpsys alarm                # one alarm for com.forgedandsent.forged_and_sent
+adb -s <device id> shell input keyevent KEYCODE_HOME
+adb -s <device id> shell input keyevent KEYCODE_SLEEP
+
+# After the rest's end: the phone's own record. This, not the test, is the
+# proof that the alert was posted, and when.
+adb -s <device id> shell dumpsys notification --noredact
+adb -s <device id> logcat -b events -d | grep -E "notification_enqueue|notification_alert"
+
+# After <time>: wake, unlock and bring the app back. The test carries on.
+adb -s <device id> shell input keyevent KEYCODE_WAKEUP
+adb -s <device id> shell wm dismiss-keyguard
+adb -s <device id> shell monkey -p com.forgedandsent.forged_and_sent -c android.intent.category.LAUNCHER 1
+```
+
+Its rules:
+
+- **Start with the app not installed.** It must be the first rest ever started on that install, because that is when the phone asks. The test says so and stops if notifications are already allowed.
+- **Run it only on an emulator or simulator, or on a device whose app data may be lost.** It ends by uninstalling the app.
+- **The clock.** Like the workout restart test it moves the app's clock to the next lifting day. The phone's alarm is set by the phone's clock, so the app tells the keeper how far apart the two are (`restAlertClockAheadProvider`, set only when `startApp` is given a clock). In the app as the phone starts it there is nothing to tell.
+- **What it does not prove.** The rest in this test is one minute, and for about that long after he leaves the app its process still runs and gives the alert itself, two seconds after zero. After about a minute in the background Android freezes the process, and only the phone's own alarm is left. To see that alarm deliver the alert, build the test as an app and start it from the launcher, with no test host attached. Either kill the process, as below, or give the test a rest long enough for Android to freeze it, three minutes for example: the comment on `restSeconds` in the test file says how.
+
+  ```sh
+  flutter build apk --debug -t integration_test/rest_alert_test.dart
+  adb -s <device id> install build/app/outputs/flutter-apk/app-debug.apk
+  adb -s <device id> shell monkey -p com.forgedandsent.forged_and_sent -c android.intent.category.LAUNCHER 1
+  # tap Allow, press Home and lock as above, then:
+  adb -s <device id> shell am kill com.forgedandsent.forged_and_sent
+  # read the same records after the rest's end, then:
+  adb -s <device id> uninstall com.forgedandsent.forged_and_sent
+  ```
+
+  `flutter test` cannot do this itself: when the app's process dies it force-stops the app, and a force-stop removes the app's alarms. What was measured this way on 2026-11-28 is in the [feature contract](../docs/features/workout-logging/feature.md), in the section on the alert.
+- **Not run on iOS.** The steps above are for Android. Nothing here has been run on a simulator or an iPhone.
+
 ## Where each of P07's acceptance items is tested
 
 | # | Acceptance item | Test |

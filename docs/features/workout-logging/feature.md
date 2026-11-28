@@ -8,8 +8,8 @@ source_ref: claude/s3-workout-logging
 source_sha: fa4f0d767b967f2091e77ea3e8613e0ce14c2b84
 approved_by: Chad (GitHub Chadillac12), 2026-11-22, https://github.com/Forged-Sent/ForgedAndSentFitness/pull/85#issuecomment-7077562958
 test_plan: plan schedule and prescription rules, workout repository rules against the Drift and in-memory stores, kill and reopen on a real SQLite file, schema migration from versions 1 and 2 to version 3, Train and workout page widget tests including the prayer gate and screen-reader labels, Finish held while a set he entered is not stored, the pause flush, the release-build clock guard, golden images at 390x844 in dark and light, one emulator run of start, two sets, kill, relaunch, finish
-verified_tests: mobile/test/features/workout/workout_plan_test.dart, mobile/test/features/workout/prescription_test.dart, mobile/test/features/workout/workout_library_test.dart, mobile/test/features/workout/drift_workout_repository_test.dart, mobile/test/features/workout/memory_workout_repository_test.dart, mobile/test/features/workout/train_page_test.dart, mobile/test/features/workout/workout_page_test.dart, mobile/test/features/workout/workout_flush_test.dart, mobile/test/features/workout/workout_golden_test.dart, mobile/test/storage/migration_test.dart, mobile/test/app/start_clock_test.dart, mobile/integration_test/workout_restart_1_start_test.dart, mobile/integration_test/workout_restart_2_finish_test.dart
-implementation_paths: mobile/lib/src/features/workout, mobile/lib/src/storage/app_database.dart, mobile/lib/src/storage/app_database.steps.dart, mobile/drift_schemas, mobile/lib/src/design/fs_dialog.dart, mobile/lib/src/design/fs_number_field.dart, mobile/lib/src/design/fs_chevron_row.dart, mobile/lib/src/design/fs_marks.dart, mobile/lib/src/design/fs_typography_workout.dart, mobile/lib/src/core/time_text.dart, mobile/lib/main.dart, mobile/assets/content
+verified_tests: mobile/test/features/workout/workout_plan_test.dart, mobile/test/features/workout/prescription_test.dart, mobile/test/features/workout/workout_library_test.dart, mobile/test/features/workout/drift_workout_repository_test.dart, mobile/test/features/workout/memory_workout_repository_test.dart, mobile/test/features/workout/train_page_test.dart, mobile/test/features/workout/workout_page_test.dart, mobile/test/features/workout/workout_flush_test.dart, mobile/test/features/workout/workout_golden_test.dart, mobile/test/storage/migration_test.dart, mobile/test/app/start_clock_test.dart, mobile/integration_test/workout_restart_1_start_test.dart, mobile/integration_test/workout_restart_2_finish_test.dart, mobile/test/features/workout/rest_alert_keeper_test.dart, mobile/test/features/workout/rest_alert_test.dart, mobile/test/alerts/local_notification_rest_alerts_test.dart, mobile/test/alerts/rest_alerts_import_test.dart, mobile/test/features/settings/settings_repository_test.dart
+implementation_paths: mobile/lib/src/features/workout, mobile/lib/src/storage/app_database.dart, mobile/lib/src/storage/app_database.steps.dart, mobile/drift_schemas, mobile/lib/src/design/fs_dialog.dart, mobile/lib/src/design/fs_number_field.dart, mobile/lib/src/design/fs_chevron_row.dart, mobile/lib/src/design/fs_marks.dart, mobile/lib/src/design/fs_typography_workout.dart, mobile/lib/src/core/time_text.dart, mobile/lib/main.dart, mobile/assets/content, mobile/lib/src/alerts
 verification: see the pull request that adds this page for the commands and their output
 ---
 
@@ -51,7 +51,7 @@ A man opens Train and sees today and this week from the Forged program. He opens
 - **The prayer (Q11):** the start button shows the workout prayer with **Amen** and **Not now**. Amen starts the session. Not now, and Android back (decision 2 above), close it and start nothing. A tap outside the box does nothing.
 - In progress: one row per set with a box for reps (or seconds) and, where the lift takes one, a box for the weight in pounds. Last time's value for the same set stands under the set's number. A mark fills once the set is logged. An exercise with nothing to count has one "Done?" tick.
 - **Last time (U3):** found by the movement, on the most recent earlier day he logged reps for it. Never by where the exercise stood in the plan. Each set keeps the position it was logged in: a set he left empty that day has nothing beside it today, and the sets after it are not moved up.
-- **Rest timer:** per exercise, starting at the rest its prescription writes. Start, Pause, Resume, Reset, and 15 seconds less or more. At zero it reads "GO". It makes no sound.
+- **Rest timer:** per exercise, starting at the rest its prescription writes. Start, Pause, Resume, Reset, and 15 seconds less or more. At zero it reads "GO". The page itself makes no sound; the phone alerts him at zero with a notification if he allows it (a proposed addition, below).
 - **Clock:** the time since Amen, in a bar that stays at the top.
 - **Finish:** nothing is finished while a set he entered is not stored (see the failure states below). The workout is then checked as the store holds it, not as the page last drew it: a set with reps and no weight, where the lift needs one, must be fixed first; the page outlines it. Sets that will not be counted are listed, and he may finish without them: a set with nothing entered, and a set with a weight and no reps or seconds (decision 6 above). Finishing locks the workout into a summary: when it was finished, pounds moved, sets logged, and each logged set as text. A set entered halfway has a line too, which says it was not counted and what it is missing: "Not counted: 140 lb, no reps". A set left empty has no line. Nothing in a finished workout can be changed, on the screen or in the store.
 - **The Workout box on Today** is checked by finishing a workout and by nothing else. A tap on it opens Train.
@@ -90,7 +90,7 @@ The emulator test has to run on a lifting day whatever day it really is, so `sta
 **Known gaps, on the [work board](../../knowledge/WORK.md)**
 
 - A workout that is never finished stays "in progress" on Train for good.
-- The rest timer makes no sound.
+- The rest timer's alert comes late on Android when he left the app or locked the phone more than about a minute before zero: 41 to 45 seconds late, measured. On time there needs an exact-alarm permission, which is the maintainer's call (the proposed addition below).
 - When "That did not save" appears above the set rows, the box he is typing in loses the keyboard and shows what is stored.
 
 **What must not change**
@@ -148,7 +148,7 @@ The project's rule is that product behavior is not inferred from the prototype. 
 - Reps are whole numbers. The prototype accepts one decimal place.
 - Volume leaves out body weight, because the app stores none.
 - The summary counts "sets logged" and has no PR count; PRs are a later step.
-- The rest timer makes no sound, and nothing tells him it ended while the phone is locked. An alert at zero is a board row, required before any pilot.
+- The rest timer's page makes no sound. Since the proposed addition below, the phone alerts him at zero with a notification, also when it is locked or he is in another app. A rest is started by hand, as in the prototype: logging a set neither starts nor ends one.
 - Two lines are reworded because the prototype's point at a plan form that S3 does not have: "Rest day. The optional 4th training day is off." and, once the calendar has run past the plan, "You have reached the end of this plan." The second is the maintainer's wording of 2026-11-20: the line is shown whether or not he logged anything, so it does not say he finished.
 - Train's row says "In progress · Tap to continue" for a started session, and "Finished · Tap to view" for a finished one.
 - Lines between exercises are solid, not dashed.
@@ -232,6 +232,75 @@ Not done in this step: the challenge point values, which differed and are scorin
 - On the Android emulator, 2026-11-23: `integration_test/workout_superset_test.dart`; the three-part upgrade test, which now also checks that the workout the new build starts keeps its mark and shows its group, on a file that went from version 2 to version 4; and `integration_test/upgrade_from_s3_after_install_test.dart`, this build installed over the S3 build with a workout in progress: version 3 to version 4, the workout kept, drawn with no group, and finished.
 
 **Not verified:** a phone; iOS beyond CI's simulator build; the group with a screen reader on a device. The other three programs are not bundled; their marks are the same shape in `seed/` (always a pair), but no test here reads them. Two Codex reviews were run on this change, each followed by one fix round; the last fix round has not been reviewed.
+
+## Proposed addition, written after the approval: the rest timer alerts at zero
+
+**This section is not part of what the maintainer approved on 2026-11-22.** It was added afterwards, with the change that builds it, to his decision of 2026-11-28: the rest timer alerts at zero, also when the phone is locked or the app is in the background, with a scheduled local notification; one notification permission and one new dependency are accepted for it; the pull request proposes the package and his merge decides it. It is **proposed** until he approves it.
+
+**What he sees.** He starts a rest timer. When it reaches zero his phone alerts him with a notification that reads "Rest is over", with the sound and vibration his phone gives notifications. It comes when the phone is locked, when he is in another app, and when this app is open. The page is as before: at zero the timer reads "GO", and the page itself makes no sound.
+
+**What starts and ends a rest is unchanged.** A rest starts with its Start button, as before and as in the prototype. Logging a set neither starts a rest nor ends one, so the alert follows the timer he sees and nothing else. Whether logging a set should start or end a rest is a question for the maintainer, asked in the pull request.
+
+**The rules**
+
+- **One source.** The alert's moment is the stored instant the rest timer already counts down to (`rest_ends_at_utc_ms`). `RestAlertKeeper` (`application/rest_alert_keeper.dart`) reads the running rests from the store in one query (`WorkoutRepository.restEnds`) and has the phone hold exactly one alert for each, at that instant. It remembers nothing about what it scheduled: every time it runs it compares the store with what the phone holds. It runs after every rest timer button, after Finish, when the app starts and when he comes back to the app.
+- **One alert for each exercise that is resting.** Each exercise has its own timer, so each has its own alert, held under a number worked out from the exercise's id.
+- **A rest that ends another way takes its alert with it:** Pause, Reset, and Finish, which stops every rest of the workout. 15 seconds less or more moves the alert with the timer. Starting a rest again after it ran out clears the old alert and sets one new one.
+- **A rest that ran out** keeps its alert on the phone until he clears it, starts that rest again, puts the timer back or finishes the workout.
+- **Killed and started again during a rest:** at start the app puts the phone's alerts in line with the store, before any page is opened. There is still one alert, at the stored end. If the phone dropped the alert when the app was stopped, it is set again. A rest that ended and was alerted while the app was gone is not alerted a second time.
+- **An alert more than a minute late is not given by the app.** If he opens the app and a rest is over with its alert still waiting, the app gives it then, once, if the rest ended less than a minute ago. If it ended longer ago (the phone was restarted and lost its alarm), the app takes the waiting alert back and shows none: he is in the app, and the page reads "GO".
+- **The permission is asked for when he first starts a rest timer,** by the phone's own prompt, and only once that timer change is stored. Never at app launch, when the workout page opens or when a workout starts. **Once:** that he was asked is stored, before the prompt is shown, as one row of the settings table that was already there (`rest_alert_asked`); no schema change.
+- **If he says no,** nothing is scheduled, the timer works on screen exactly as before, and he is not asked again, also after the app was killed. He learns that alerts are off from one line at the top of the workout page while a workout is in progress, under "Started 6:00 PM. Log each set, then rest.", in the same small muted text: "Rest alerts are off. To be alerted when a rest is over, turn on notifications for this app in the phone's settings." No dialog, no button, nothing that repeats. The same line stands if he later turns the app's notifications off in the phone's settings, and goes when he turns them on; the app looks again each time he comes back to it.
+- **What the notification says:** "Rest is over", and nothing else. No exercise, weight, reps or number, nothing about his body, nothing from the journal. The capability takes a number and a moment and has no parameter for text, so no caller can add any. On Android the phone's settings also show the channel's name and description: "Rest timer", "An alert when a rest is over."
+- **With the app open at zero** he is alerted the same way: the notification, which the phone shows as a banner over the app. So that this does not wait for a late alarm (see below), the keeper wakes itself two seconds after the earliest stored end; if the phone has not shown that rest's alert yet, the app has it shown then, in place of the waiting one, so he is alerted once.
+- **The web preview has no alert** and says nothing about one. The app's adapter is not compiled into the web build, and the app calls nothing of the package there. Flutter still registers the package's own web part in the web build, as it does for every plugin that has one, and ships that part's one script file (`notifications_service_worker.js`, 3 KB) among the assets of every build, the Android one too; registering only names a class, and nothing loads the script unless the package is initialized, which the app never does on the web (web build read on 2026-11-28).
+- **Not built:** a sound or vibration of the app's own; a switch in the app to turn alerts off (the phone's settings do that); an exact-alarm permission (next paragraph); setting alerts again after the phone restarts (a rest lasts minutes, and the app puts them right when it is next opened).
+
+**Android: how close to zero the alert comes. As built, not close enough when the phone has been locked for more than about a minute.** The phone is asked with an alarm. The build declares **no exact-alarm permission**, so on Android 12 and later the alarm is an inexact one (`setAndAllowWhileIdle`), which Android delivers when it suits it. While the app's process runs, the keeper gives the alert itself two seconds after zero. But Android freezes the process of an app that is in the background: in the measurement below, 67 seconds after he left the app. From then on only the alarm is left, and it came 41 to 45 seconds late. So:
+
+- The app is open, or he left it less than about a minute before zero: the alert comes two seconds after zero.
+- He left the app, or locked the phone, more than about a minute before zero, which is the ordinary case for a rest of two or three minutes: the alert comes late. Measured: 41 to 45 seconds late.
+
+An alert on time in the second case needs an exact alarm, and that needs one of two Android permissions with Play policy attached. **Whether to declare one, and which, is the maintainer's call;** the pull request sets out both, under "Your call". The adapter already asks the phone whether exact alarms are allowed and uses one when they are, so the decision is a line in the manifest and not new code (for `SCHEDULE_EXACT_ALARM`, also a way to send him to the phone's settings page, which is not built).
+
+Measured on 2026-11-28 on the emulator `FS_S1_Restart_API_36` (Android 16, API 36), from the system's own log of posted notifications. Each time the app was sent to the background and the screen switched off straight after the rest was started; the lock screen was showing, except in the last two rows.
+
+| Case | Rest | The rest ended | The alert was posted | After zero |
+|---|---|---|---|---|
+| This build, the app open | 60 s | 04:16:55.3 | 04:16:57.5 | 2.2 s |
+| This build under `flutter test`, in the background, locked | 60 s | 04:14:11.9 | 04:14:14.0 | 2.1 s |
+| This build started from the launcher, in the background, locked, the process left alone | 60 s | 04:11:55.6 | 04:11:57.6 | 2.1 s |
+| The same, with a rest of three minutes. Android froze the process at 04:04:17.8, 67 seconds after he left the app, and thawed it to deliver the alarm | 180 s | 04:06:00.6 | 04:06:41.8 | **41.2 s** |
+| This build, the app's process killed after the screen was locked: only the phone's alarm is left | 60 s | 04:09:34.2 | 04:10:19.1 | **44.9 s** |
+| A build with `SCHEDULE_EXACT_ALARM` declared and not granted, process killed | 60 s | 03:41:53.0 | 03:42:36.1 | 43.1 s |
+| The same build with that permission granted through `adb`, process killed | 60 s | 03:39:45.0 | 03:39:45.6 | 0.6 s |
+
+Android gave each inexact alarm a window of three quarters of the time that was left when it was set (43 of 57 seconds; 132 of 176 seconds for the rest of three minutes). It delivered the alarm at the end of the window on the rests of a minute, and 41 seconds into it on the rest of three minutes. Android's own documentation promises less: an inexact alarm "never goes off before the supplied trigger time" and is invoked "within one hour". So 41 to 45 seconds is what was seen, not a limit. The last two rows come from a build made only to measure, earlier the same night, with the emulator's lock screen switched off (screen off only), and count from the alarm's whole second; their manifest line is not in the repository.
+
+**Tests**
+
+- The keeper (`rest_alert_keeper_test.dart`, with a fake phone): one alert at the stored end, however often it runs; an alert moved with its timer; each way a rest ends early; asked only after a start, stored before the prompt, never twice, also after a relaunch; a refusal schedules nothing; notifications turned on or off later in the phone's settings; a relaunch with the alert kept, lost, already shown, cleared, still waiting within a minute of the end, and still waiting long after it; the wake-up after the end, once; an older reading of the store never undoing a newer one; a phone or a store that cannot be reached.
+- The app (`rest_alert_test.dart`, widget tests): Start schedules one alert for the stored end; 15 seconds more or less; two exercises at once; logging a set changes neither timer nor alert; Pause, Resume, Reset, Finish and a new start; nothing asked at launch or when a workout starts; asked at the first rest; a refusal leaves the timer running and asks no more, with the one line on the page; kill and relaunch during a rest and after it; the alert with the app open, on the workout page and on another tab; a platform with no alerts.
+- Both stores (`workout_repository_contract.dart`): which rests count as running, per owner, and that Finish ends them. The settings stores (`settings_repository_test.dart`): asked is false, then true, and still true after the database file is closed and reopened.
+- The adapter (`local_notification_rest_alerts_test.dart`, at the package's method channel): the one line of text and nothing else; the stored instant in UTC, moved up to a whole second and never down; an inexact alarm unless the phone allows exact ones; one alert under one number; nothing asked except by `ask`.
+- The boundary (`rest_alerts_import_test.dart`): only the adapter imports `flutter_local_notifications` or `timezone`, and only the file that picks it on a phone imports the adapter.
+- No golden image changed.
+- On the Android emulator, 2026-11-28: `integration_test/rest_alert_test.dart`, which needs a hand from outside the app (`mobile/README.md`, "The rest alert test"): the phone's prompt at the first rest, one alarm held by the system, the alert posted with the app in the background and the lock screen showing, Reset clearing it, the alert with the app open, Pause taking a waiting alert back. The four restart pairs, the added-set pair and the superset test passed on the same emulator afterwards.
+
+**Host files changed, and why**
+
+- `mobile/android/app/src/main/AndroidManifest.xml`: the plugin's `ScheduledNotificationReceiver`, not exported. Without it a scheduled alert is never shown. The plugin's boot receiver and `RECEIVE_BOOT_COMPLETED` are left out. The plugin's own manifest adds `POST_NOTIFICATIONS` and `VIBRATE` to the built app; this app's manifest names no permission.
+- `mobile/android/app/build.gradle.kts`: core library desugaring (`desugar_jdk_libs` 2.1.4), which the plugin's build requires.
+- `mobile/ios/Runner/AppDelegate.swift`: the app is made the notification center's delegate, which the plugin needs to show an alert while the app is open. **Never compiled or run on this change's workstation.**
+
+**Not verified**
+
+- **iOS, all of it.** The alert has not been seen on an iPhone or on a simulator: not in the background, not on a locked screen, not with the app open. The iOS permission prompt has not been seen. The two `Package.resolved` files were not checked on a Mac (the plugin's Swift package names no remote package, so they should not change). CI's `ios-simulator` job proves only that the app builds.
+- A physical Android phone, and any Android version other than 16. Makers' own battery savers (the package's page names Xiaomi and Huawei) can keep scheduled notifications from showing; none was tried.
+- The refusal, and the line that says alerts are off, on a device: host tests only. The same for kill and relaunch during a rest.
+- The sound and the vibration themselves: the emulator's record shows the alert was posted and that the system alerted for it, not what he hears.
+- Battery saver, Doze after the phone has lain still for a long time, and a rest across a change of the phone's clock or time zone.
+- The package is pinned at 22.3.3, not the newest (23.0.4, which needs Android SDK platform 37; the workstation has up to 36). 22.3.3 lacks two later fixes: scheduling on an iPhone set to a calendar other than the Gregorian one, and a deprecated Android alarm call.
 
 ## Boundaries and evidence
 

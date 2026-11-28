@@ -7,6 +7,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:forged_and_sent/src/alerts/rest_alerts.dart';
 import 'package:forged_and_sent/src/app/forged_sent_app.dart';
 import 'package:forged_and_sent/src/app/local_store.dart';
 import 'package:forged_and_sent/src/core/clock.dart';
@@ -342,12 +343,114 @@ LocalStore testStore({
   );
 }
 
+/// The phone's part in the rest timer's alert, in a test: it holds what
+/// the app asked for and does nothing on its own. A test plays the phone
+/// with [fire], and plays him with [answer] and [permitted].
+class FakeRestAlerts implements RestAlerts {
+  FakeRestAlerts({
+    this.supported = true,
+    this.permitted = false,
+    this.answer = true,
+  });
+
+  @override
+  final bool supported;
+
+  /// Whether the phone shows the app's alerts now.
+  bool permitted;
+
+  /// What he answers when the phone asks.
+  bool answer;
+
+  /// How often the phone's prompt was shown.
+  int asks = 0;
+
+  /// When set, the prompt stays open until [Completer.complete] is called.
+  Completer<void>? prompt;
+
+  /// When true, the phone cannot be reached: every call throws.
+  bool broken = false;
+
+  /// The alerts waiting for their moment, with that moment.
+  final Map<int, DateTime> waitingAt = <int, DateTime>{};
+
+  /// The alerts shown and not cleared.
+  final Set<int> shownIds = <int>{};
+
+  /// Everything the app asked of the phone, in order: `schedule 7`,
+  /// `show 7`, `cancel 7`.
+  final List<String> calls = <String>[];
+
+  /// The phone's part: the moment of [id] came and its alert was shown.
+  void fire(int id) {
+    expect(waitingAt.remove(id), isNotNull, reason: 'No alert $id waits.');
+    shownIds.add(id);
+  }
+
+  void _reach() {
+    if (broken) throw StateError('The test cut the phone off.');
+  }
+
+  @override
+  Future<bool> allowed() async {
+    _reach();
+    return permitted;
+  }
+
+  @override
+  Future<bool> ask() async {
+    _reach();
+    asks++;
+    if (prompt != null) await prompt!.future;
+    return permitted = answer;
+  }
+
+  @override
+  Future<void> schedule(int id, DateTime atUtc) async {
+    _reach();
+    calls.add('schedule $id');
+    shownIds.remove(id);
+    waitingAt[id] = atUtc;
+  }
+
+  @override
+  Future<void> show(int id) async {
+    _reach();
+    calls.add('show $id');
+    waitingAt.remove(id);
+    shownIds.add(id);
+  }
+
+  @override
+  Future<void> cancel(int id) async {
+    _reach();
+    calls.add('cancel $id');
+    waitingAt.remove(id);
+    shownIds.remove(id);
+  }
+
+  @override
+  Future<Set<int>> waiting() async {
+    _reach();
+    return <int>{...waitingAt.keys};
+  }
+
+  @override
+  Future<Set<int>> shown() async {
+    _reach();
+    return <int>{...shownIds};
+  }
+}
+
 /// What a test holds on to after starting the app.
 class AppHarness {
-  AppHarness({required this.store, required this.clock});
+  AppHarness({required this.store, required this.clock, this.restAlerts});
 
   final LocalStore store;
   final TestClock clock;
+
+  /// The phone's rest alerts, if the test gave the app any.
+  final RestAlerts? restAlerts;
 
   String get ownerId => store.ownerId;
 
@@ -386,7 +489,7 @@ class AppHarness {
 
 /// Stops the app and starts it again on the same store, as the phone does
 /// after it killed the app: nothing the screens held in memory survives,
-/// only what the store kept.
+/// only what the store kept, and what the phone holds of its rest alerts.
 Future<AppHarness> relaunchApp(
   WidgetTester tester,
   AppHarness app, {
@@ -399,13 +502,15 @@ Future<AppHarness> relaunchApp(
     store: app.store,
     clock: app.clock,
     themeMode: themeMode,
+    restAlerts: app.restAlerts,
   );
 }
 
 /// Starts the app on a screen of [size] and waits for it to settle.
 ///
 /// The app gets a [testStore], a clock fixed at [referenceTime] and event
-/// ids `e1`, `e2`, ... unless the test passes its own.
+/// ids `e1`, `e2`, ... unless the test passes its own. It has no rest
+/// alerts, as in the web preview, unless the test passes [restAlerts].
 Future<AppHarness> pumpApp(
   WidgetTester tester, {
   Size size = phone,
@@ -417,6 +522,7 @@ Future<AppHarness> pumpApp(
   LocalStore? store,
   TestClock? clock,
   DevotionalLibrary? library,
+  RestAlerts? restAlerts,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -427,6 +533,7 @@ Future<AppHarness> pumpApp(
   final harness = AppHarness(
     store: store ?? testStore(),
     clock: clock ?? TestClock(),
+    restAlerts: restAlerts,
   );
   var issued = 0;
   await tester.pumpWidget(
@@ -434,6 +541,8 @@ Future<AppHarness> pumpApp(
       overrides: [
         localStoreProvider.overrideWithValue(harness.store),
         clockProvider.overrideWithValue(harness.clock),
+        if (restAlerts != null)
+          restAlertsProvider.overrideWithValue(restAlerts),
         eventIdProvider.overrideWithValue(() => 'e${++issued}'),
         devotionalLibraryProvider.overrideWith(
           (ref) async => library ?? loadBundledLibrary(),

@@ -26,6 +26,16 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+        <!-- The rest timer's alert (flutter_local_notifications). The phone
+             wakes this receiver at the moment a rest ends, and it shows the
+             notification; without it a scheduled alert is never shown. Not
+             exported: only the system alarm this app set reaches it.
+             The plugin's boot receiver is left out on purpose: a rest lasts
+             ten minutes at most, and the app puts its alerts right when it
+             is next opened. -->
+        <receiver
+            android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver"
+            android:exported="false" />
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data

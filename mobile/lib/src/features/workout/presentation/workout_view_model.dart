@@ -8,6 +8,7 @@ import '../../../core/clock.dart';
 import '../../../core/date_text.dart';
 import '../../../core/event_id.dart';
 import '../../../core/local_date.dart';
+import '../application/rest_alert_keeper.dart';
 import '../data/workout_library.dart';
 import '../data/workout_repository.dart';
 import '../domain/prescription.dart';
@@ -266,6 +267,10 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
   /// [build], before anything can be asked of this view model.
   late WorkoutWrites _writes;
 
+  /// Keeps the phone's rest alerts in line with the stored rest timers.
+  /// The store's, not this page's, like [_writes]; set with it.
+  late RestAlertKeeper _alerts;
+
   /// The last rest timer change made on this page, by exercise id.
   final Map<String, _Rest> _rest = <String, _Rest>{};
 
@@ -275,6 +280,7 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
   @override
   Future<WorkoutView> build() async {
     _writes = ref.watch(workoutWritesProvider);
+    _alerts = ref.watch(restAlertKeeperProvider);
     final today = ref.watch(todayDateProvider);
     final store = ref.watch(localStoreProvider);
     // The stored session comes first. A started workout holds its own copy
@@ -543,6 +549,9 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
         base: current.base,
         endsAtUtc: now.add(Duration(seconds: left)),
       ),
+      // The one moment he may be asked to allow the alert, and then only
+      // if he was never asked before: see [RestAlertKeeper].
+      started: true,
     );
   }
 
@@ -587,9 +596,19 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
     );
   }
 
-  Future<bool> _setRest(SessionExercise exercise, _Rest rest) {
+  /// Stores the timer whole, then has the phone's alert follow it: one
+  /// alert for a running timer, at the stored instant it reaches zero, and
+  /// none for a timer that is paused or put back.
+  Future<bool> _setRest(
+    SessionExercise exercise,
+    _Rest rest, {
+    bool started = false,
+  }) {
     _rest[exercise.id] = rest;
     final workouts = _workouts;
+    // Taken now: by the time the write has had its turn he may have left
+    // the page. See [_write].
+    final alerts = _alerts;
     return _write(
       () => workouts.setRest(
         exercise.id,
@@ -603,6 +622,10 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
       if (!saved && identical(_rest[exercise.id], rest)) {
         _rest.remove(exercise.id);
       }
+      // From what the store holds now, whether or not this change reached
+      // it. Not waited for: the phone's prompt can stay open for as long
+      // as he likes, and the timer is stored either way.
+      unawaited(alerts.sync(mayAsk: started && saved));
       return saved;
     });
   }
@@ -624,8 +647,11 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
     // The finish time is the moment of the tap, not the moment its turn
     // comes behind the writes still queued.
     final workouts = _workouts;
+    final alerts = _alerts;
     final now = ref.read(clockProvider).now();
     final saved = await _write(() => workouts.finishSession(session.id, now));
+    // A rest left running stops with the workout, and its alert with it.
+    unawaited(alerts.sync());
     if (saved && ref.mounted) {
       // The tap read the clock; make the day on screen agree with it.
       ref.read(todayDateProvider.notifier).refresh();

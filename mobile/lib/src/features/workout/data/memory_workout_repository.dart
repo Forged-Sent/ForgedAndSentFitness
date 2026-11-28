@@ -286,6 +286,16 @@ class MemoryWorkoutRepository implements WorkoutRepository {
   });
 
   @override
+  Future<Map<String, DateTime>> restEnds(String ownerId) async =>
+      <String, DateTime>{
+        for (final session in _sessions)
+          if (session.ownerId == ownerId && !session.finished)
+            for (final exercise in session.exercises)
+              if (exercise.restEndsAtUtc != null)
+                exercise.id: exercise.restEndsAtUtc!,
+      };
+
+  @override
   Future<FinishOutcome> finishSession(String sessionId, DateTime now) =>
       _inTurn(() async {
         final index = _sessions.indexWhere((s) => s.id == sessionId);
