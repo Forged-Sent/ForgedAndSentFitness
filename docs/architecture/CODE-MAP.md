@@ -431,14 +431,19 @@ flowchart LR
 ### mobile/lib/src/alerts/local_notification_rest_alerts.dart
 
 - class LocalNotificationRestAlerts
+- fn tagFor()
+- fn payloadFor()
+- fn _isOurs()
 - fn _setUp()
 - fn supported()
 - fn allowed()
 - fn ask()
+- fn onTime()
+- fn openOnTimeSetting()
 - fn schedule()
 - fn show()
-- fn _showNow()
-- fn cancel()
+- fn takeBack()
+- fn clear()
 
 ### mobile/lib/src/alerts/open_rest_alerts.dart
 
@@ -456,9 +461,12 @@ flowchart LR
 
 - fn allowed()
 - fn ask()
+- fn onTime()
+- fn openOnTimeSetting()
 - fn schedule()
 - fn show()
-- fn cancel()
+- fn takeBack()
+- fn clear()
 - class UnsupportedRestAlerts
 - fn supported()
 
@@ -918,11 +926,15 @@ flowchart LR
 - fn restAlertId()
 - class RestAlertKeeper
 - fn watchOff()
+- fn watchLate()
+- fn openOnTimeSetting()
 - fn sync()
 - fn settled()
 - fn dispose()
 - fn _sync()
+- fn _same()
 - fn _setOff()
+- fn _setLate()
 
 ### mobile/lib/src/features/workout/data/drift_workout_repository.dart
 
