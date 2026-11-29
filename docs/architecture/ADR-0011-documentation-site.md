@@ -1,4 +1,4 @@
-# ADR-0010: Read-only documentation site with isolated proposals
+# ADR-0011: Read-only documentation site with isolated proposals
 
 Status: Implementation requested by the maintainer; hosted deployment NOT VERIFIED.
 Date: 2026-11-28.
@@ -11,7 +11,7 @@ The maintainer requested a public read-only GitHub Pages view of this public rep
 
 Use Quartz 4.5.2 in a separate checkout pinned to `4923affa7722dfc751f1074348e6dad214fe0c08`, with repository configuration and Python generators under `tooling/site/`. Keep the website workflow separate from the required `ci-gate`. The publisher always executes code from a recorded main SHA, including on `pull_request_target`. It treats same-repository PR Markdown as untrusted data fetched at a captured head SHA, excludes forks, strips PR frontmatter from configuration, sanitizes proposed HTML and keeps proposed diagrams as code. Mandatory banners and search labels identify proposals; their tags never enter main's tag listings.
 
-Run proposed tooling's unit tests in a separate, unprivileged `pull_request` workflow with read-only contents permission and no secrets, shared caches, publishing artifacts or deployment authority. This workflow cannot feed the publisher. Fetch proposal text in bounded GraphQL batches and omit a whole PR preview when its input or rendered internal links are invalid, reporting the error in the proposal index, LIVE and build report. Main-source validation and security checks continue to fail closed.
+Run proposed tooling's Python tests and the full offline site build in a separate, unprivileged `pull_request` workflow with read-only contents permission and no secrets, shared caches, publishing artifacts or deployment authority. This includes the JavaScript sanitizer tests, actual Quartz security canaries and the Atlas. This workflow cannot feed the publisher. Fetch proposal text in bounded GraphQL batches and omit a whole PR preview when its input, rendered internal links or page-attributed security checks are invalid, reporting the error in the proposal index, LIVE and build report. Main-source validation, security canaries and renderer/tooling failures continue to fail closed.
 
 Only the Pages deployment job receives `pages: write` and `id-token: write`. Main pushes, the fifteen-minute schedule and manual main runs may deploy; PR events may only build preview artifacts. The maintainer must enable Pages and verify the first deployment. This change does not enable Pages, change protections, configure secrets or merge itself.
 

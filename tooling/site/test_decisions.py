@@ -40,7 +40,7 @@ class DecisionTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
             write_register(root / "docs", root / "output", [])
-            page = (root / "output/decisions/index.md").read_text()
+            page = (root / "output/decisions/index.md").read_text(encoding="utf-8")
             self.assertIn("There are no records yet", page)
             self.assertEqual(page.count("| Decision | Affects"), 4)
             self.assertFalse((root / "docs/decisions").exists())
@@ -79,7 +79,7 @@ class DecisionTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
             (root / "decisions").mkdir()
-            (root / "decisions/one.md").write_text(self.text)
+            (root / "decisions/one.md").write_text(self.text, encoding="utf-8")
             proposal = {"path": "docs/decisions/one.md", "slug": "proposed/pr-1/decisions/one.md", "number": 1, "text": self.text}
             self.assertEqual(len(load_records(root, [proposal])), 2)
             moved = {**proposal, "path": "docs/decisions/moved.md", "slug": "proposed/pr-1/decisions/moved.md"}
@@ -87,7 +87,7 @@ class DecisionTests(unittest.TestCase):
                 load_records(root, [moved])
             moved["removed_paths"] = ["decisions/one.md"]
             self.assertEqual(len(load_records(root, [moved])), 2)
-            (root / "decisions/two.md").write_text(self.text)
+            (root / "decisions/two.md").write_text(self.text, encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "two.md: decision_id: duplicate"):
                 load_records(root, [])
 

@@ -47,7 +47,7 @@ class ProposalTests(unittest.TestCase):
     def test_newest_first(self):
         with tempfile.TemporaryDirectory() as folder:
             prepare_proposals(Path(folder), {"pull_requests": [pull(99), pull(100)]})
-            text = (Path(folder) / "proposed/index.md").read_text()
+            text = (Path(folder) / "proposed/index.md").read_text(encoding="utf-8")
             self.assertLess(text.index("#100"), text.index("#99"))
 
     def test_changed_links_stay_in_namespace_other_links_use_main(self):
@@ -66,7 +66,7 @@ class ProposalTests(unittest.TestCase):
         pr["documents"] = {"docs/new.md": "---\nkanban-plugin: board\n---\n# Board\n- [ ] Task\n\tNext: Do it\n%% kanban:settings\n{}\n%%"}
         with tempfile.TemporaryDirectory() as folder:
             prepare_proposals(Path(folder), {"pull_requests": [pr]})
-            text = (Path(folder) / "proposed/pr-100/new.md").read_text()
+            text = (Path(folder) / "proposed/pr-100/new.md").read_text(encoding="utf-8")
             self.assertIn("  <br>Next: Do it", text)
             self.assertNotIn("%% kanban:settings", text)
 
@@ -93,9 +93,9 @@ class ProposalTests(unittest.TestCase):
             root = Path(folder)
             (root / "knowledge/handoffs").mkdir(parents=True)
             for name in ("untouched", "removed", "old", "edited"):
-                (root / f"knowledge/handoffs/{name}.md").write_text(note)
+                (root / f"knowledge/handoffs/{name}.md").write_text(note, encoding="utf-8")
             prepare_proposals(root, {"pull_requests": [pr]})
-            text = (root / "proposed/pr-100/knowledge/RESUME.md").read_text()
+            text = (root / "proposed/pr-100/knowledge/RESUME.md").read_text(encoding="utf-8")
             self.assertIn("untouched.md", text)
             self.assertIn("Changed owner", text)
             self.assertIn("renamed.md", text)

@@ -16,9 +16,9 @@ class ServeTests(unittest.TestCase):
     def test_real_server_only_serves_generated_files(self):
         with tempfile.TemporaryDirectory() as folder, patch.object(serve, "ROOT", Path(folder)):
             root = Path(folder)
-            (root / "index.html").write_text("home")
-            (root / "page.html").write_text("page")
-            (root / ".secret").write_text("secret")
+            (root / "index.html").write_text("home", encoding="utf-8")
+            (root / "page.html").write_text("page", encoding="utf-8")
+            (root / ".secret").write_text("secret", encoding="utf-8")
             server = ThreadingHTTPServer(("127.0.0.1", 0), serve.Handler)
             thread = Thread(target=server.serve_forever, daemon=True)
             thread.start()

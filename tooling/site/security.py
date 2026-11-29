@@ -4,9 +4,11 @@ from __future__ import annotations
 from html.parser import HTMLParser
 import json
 from pathlib import Path
+import posixpath
 import re
+from urllib.parse import unquote, urlsplit
 
-from content import live_page
+from content import links as main_links, live_page
 from proposals import prepare_proposals
 
 
@@ -17,11 +19,14 @@ class ProposalHTML(HTMLParser):
         self.errors = []
         self.links = []
         self.text = []
+        self.ids = set()
 
     def handle_starttag(self, tag, attrs):
         if tag == "article":
             self.in_article = True
         attrs = dict(attrs)
+        if "id" in attrs:
+            self.ids.add(attrs["id"])
         if tag == "a":
             self.links.append(attrs.get("href", ""))
         if not self.in_article:
@@ -29,7 +34,8 @@ class ProposalHTML(HTMLParser):
         if tag in {"script", "style", "iframe", "form", "object", "embed", "svg", "math"}:
             self.errors.append(f"unexpected {tag} in proposed article")
         for key, value in attrs.items():
-            if key.startswith("on") or key in {"style", "srcdoc"}:
+            if key.startswith("on") or key in {"style", "srcdoc", "action", "method", "enctype",
+                                             "form", "formaction", "formmethod", "formenctype", "formtarget"}:
                 self.errors.append(f"unexpected {key} on {tag}")
             if key in {"href", "src", "action"} and re.match(r"(?i)\s*(javascript|vbscript|data):", value or ""):
                 self.errors.append(f"unsafe {key} on {tag}")
@@ -42,25 +48,30 @@ class ProposalHTML(HTMLParser):
         self.text.append(text)
 
 
-def check_output(output: Path) -> None:
+def check_output(output: Path) -> list[dict]:
+    """Return page-attributed failures; the caller decides isolation vs failure."""
+    errors = []
     for path in sorted((output / "proposed").rglob("*.html")):
         parser = ProposalHTML()
         parser.feed(path.read_text(encoding="utf-8"))
         if parser.errors:
-            raise ValueError(f"{path}: proposed HTML: {'; '.join(parser.errors)}")
+            errors.append({"page": path.relative_to(output).as_posix(), "link": "",
+                           "reason": "proposed HTML: " + "; ".join(parser.errors)})
     index = json.loads((output / "static/contentIndex.json").read_text(encoding="utf-8"))
     for slug, item in index.items():
         # Quartz search uses innerHTML for these fields. Description already
         # escapes body text; titles must remain plain text too.
         for field in ("title", "content"):
             if "<" in item.get(field, ""):
-                raise ValueError(f"{slug}: search {field}: raw HTML in search index")
+                errors.append({"page": slug + ".html", "link": "",
+                               "reason": f"search {field}: raw HTML in search index"})
         if any("<" in tag for tag in item.get("tags", [])):
-            raise ValueError(f"{slug}: search tags: raw HTML in search index")
+            errors.append({"page": slug + ".html", "link": "", "reason": "search tags: raw HTML in search index"})
         proposal = re.match(r"^proposed/pr-(\d+)/", slug)
         if proposal and (not item.get("title", "").startswith(f"Proposed PR #{proposal[1]}: ")
                          or item.get("tags")):
-            raise ValueError(f"{slug}: search must label proposals and omit their tags")
+            errors.append({"page": slug + ".html", "link": "", "reason": "search must label proposals and omit their tags"})
+    return errors
 
 
 def write_canaries(content: Path) -> None:
@@ -74,32 +85,54 @@ aliases: ../../index
 
 <script>CANARY</script><iframe srcdoc="CANARY"></iframe><style>CANARY</style>
 <img src="x" onerror="CANARY"><a href="javascript:CANARY">bad URL</a>
+<span action="javascript:CANARY" method="post" enctype="text/plain">Form attribute canary</span>
 
 ## Section
 
 #canary-body-tag #shared-main-tag
 
 [Local](#section) [Next](next.md#target)
+[[Release v1.2 notes#Some Heading]]
+[Reference][next-ref]
+
+[next-ref]: next.md#target "Reference title"
 
 ```mermaid
 flowchart LR
 CANARY --> SAFE
 ```
-''', "docs/next.md": "# Next\n\n## Target\n\nSafe text.\n"}
+''', "docs/next.md": "# Next\n\n## Target\n\nSafe text.\n",
+                "docs/Release v1.2 notes.md": "# Release v1.2 notes\n\n## Some Heading\n\nSafe text.\n"}
         prs.append({"number": number, "title": title, "author": {"login": "canary"},
                     "headRefOid": "a" * 40, "isCrossRepository": False,
                     "headRepositoryOwner": {"login": "Forged-Sent"},
                     "headRepository": {"name": "ForgedAndSentFitness"},
                     "documents": docs, "changed_docs": [{"path": p, "status": "added"} for p in docs]})
+    rejected = dict(prs[0], number=900003, title="Control-character canary",
+                    documents={"docs/control.md": "# Control \x7f\x80\n"},
+                    changed_docs=[{"path": "docs/control.md", "status": "added"}])
+    prs.append(rejected)
     data = {"generated_at": "security test", "pull_requests": prs}
     (content / "knowledge").mkdir(parents=True)
     (content / "knowledge/LIVE.md").write_text(live_page(data), encoding="utf-8")
-    (content / "index.md").write_text("# Security verification only\n\n#shared-main-tag\n", encoding="utf-8")
+    (content / "index.md").write_text(main_links('''# Security verification only
+
+#shared-main-tag
+
+[Root](../README.md "Title") [Reference][root]
+
+[root]: ../README.md "Reference title"
+
+<a href="../README.md">HTML link</a>
+''', "index.md", {"index.md", "knowledge/LIVE.md"}), encoding="utf-8")
     prepare_proposals(content, data)
+    (content / "knowledge/LIVE.md").write_text(live_page(data), encoding="utf-8")
 
 
 def check_canaries(output: Path) -> None:
-    check_output(output)
+    errors = check_output(output)
+    if errors:
+        raise ValueError("Quartz security canary failed: " + json.dumps(errors))
     for name in ("knowledge/LIVE.html", "proposed/index.html"):
         parser = ProposalHTML()
         parser.feed((output / name).read_text(encoding="utf-8"))
@@ -118,3 +151,25 @@ def check_canaries(output: Path) -> None:
     index = json.loads((output / "static/contentIndex.json").read_text(encoding="utf-8"))
     if not index["proposed/pr-900001/attack"]["title"].startswith("Proposed PR #900001: Canary"):
         raise ValueError("proposed canary missing from actual search index")
+    parser = ProposalHTML()
+    parser.feed((output / "proposed/pr-900001/attack.html").read_text(encoding="utf-8"))
+    if sum(link.endswith("next#user-content-target") for link in parser.links) != 2:
+        raise ValueError("proposed Markdown reference did not resolve to its heading")
+    links = [urlsplit(link) for link in parser.links if "Release" in link]
+    if len(links) != 1:
+        raise ValueError("dotted wikilink was not rendered as a link")
+    target = output / (posixpath.normpath(posixpath.join("proposed/pr-900001", unquote(links[0].path))) + ".html")
+    heading = ProposalHTML()
+    heading.feed(target.read_text(encoding="utf-8"))
+    if unquote(links[0].fragment) not in heading.ids:
+        raise ValueError("wikilink heading fragment does not match rendered ID")
+    main = ProposalHTML()
+    main.feed((output / "index.html").read_text(encoding="utf-8"))
+    if sum(link.endswith("/blob/main/README.md") for link in main.links) != 3:
+        raise ValueError("main titled/reference/HTML links were not rewritten")
+    if (output / "proposed/pr-900003").exists() or any(k.startswith("proposed/pr-900003/") for k in index):
+        raise ValueError("control-character proposal survived isolation")
+    for name in ("knowledge/LIVE.html", "proposed/index.html"):
+        text = (output / name).read_text(encoding="utf-8")
+        if "U+007F" not in text or "Preview unavailable" not in text:
+            raise ValueError(f"{name}: rejected control-character canary was not reported")

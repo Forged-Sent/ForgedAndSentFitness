@@ -8,6 +8,7 @@ import shutil
 from urllib.parse import quote, unquote, urlsplit
 
 from collect import REPOSITORY
+from link_rewrite import repository_path, rewrite_links
 
 REPO_URL = f"https://github.com/{REPOSITORY}"
 EXCLUDED = ("knowledge/archive/", "knowledge/handoffs/TEMPLATE.md")
@@ -105,7 +106,8 @@ def plugin_views(text: str, path: str, pages: dict[str, str], kanban: bool = Fal
     notes = [(name, body, frontmatter(body)) for name, body in pages.items()
              if name.startswith("knowledge/handoffs/") and name.endswith(".md")]
     active = sorted((n for n in notes if n[2].get("status") == "active"),
-                    key=lambda n: (n[2].get("updated", ""), n[0]), reverse=True)[:10]
+                    key=lambda n: (PurePosixPath(n[0]).stem, n[0]))
+    active = sorted(active, key=lambda n: n[2].get("updated", ""), reverse=True)[:10]
     table = ["| Task note | Owner | Next action | Updated |", "|---|---|---|---|"]
     for name, _, meta in active:
         table.append(f"| [{cell(PurePosixPath(name).stem)}]({posixpath.relpath(name, 'knowledge')}) | "
@@ -123,34 +125,31 @@ def plugin_views(text: str, path: str, pages: dict[str, str], kanban: bool = Fal
 
 def links(text: str, path: str, included: set[str]) -> str:
     """Keep doc-relative links; route omitted/outside-docs references to GitHub."""
-    def replace(match: re.Match) -> str:
-        raw = match.group(1)
-        if raw.startswith(("#", "http:", "https:", "mailto:", "//")):
-            return match.group(0)
+    def destination(raw: str, image: bool = False) -> str:
+        if not raw or raw.startswith(("#", "http:", "https:", "mailto:", "//")):
+            return raw
         parsed = urlsplit(raw)
         if parsed.scheme:
-            return match.group(0)
-        target = posixpath.normpath(posixpath.join(posixpath.dirname(path), unquote(parsed.path)))
+            return raw
+        repo_path = repository_path("docs/" + path, parsed.path)
+        target = repo_path[5:] if repo_path.startswith("docs/") else "../" + repo_path
         if target == "HOME.md":
             target = "index.md"
         if target in included or any(p.startswith(target.rstrip("/") + "/") for p in included):
             relative = posixpath.relpath(target, posixpath.dirname(path) or ".")
-            return "](" + quote(relative, safe="/.-") + ("#" + parsed.fragment if parsed.fragment else "") + ")"
-        repo_path = posixpath.normpath("docs/" + target)
-        url = f"{REPO_URL}/blob/main/{quote(repo_path, safe='/')}"
-        return "](" + url + ("#" + parsed.fragment if parsed.fragment else "") + ")"
+            url = quote(relative, safe="/.-")
+        else:
+            base = REPO_URL.replace("github.com", "raw.githubusercontent.com") if image else REPO_URL + "/blob"
+            url = f"{base}/main/{quote(repo_path, safe='/')}"
+        return url + ("?" + parsed.query if parsed.query else "") + ("#" + quote(unquote(parsed.fragment), safe="/-._~") if parsed.fragment else "")
     def wiki(match: re.Match) -> str:
-        prefix, name, rest = match.groups()
+        prefix, name, anchor, label = match.groups()
         target = name.removesuffix(".md") + ".md"
         choices = [p for p in included if p == target or p.endswith("/" + target)]
         if len(choices) == 1:
             name = posixpath.relpath(choices[0], posixpath.dirname(path) or ".").removesuffix(".md")
-        return prefix + "[[" + name + rest + "]]"
-    # Leave fenced examples untouched.
-    chunks = re.split(r"(?m)(^```[^\n]*\n[\s\S]*?^```[^\n]*$)", text)
-    return "".join(chunk if i % 2 else re.sub(r"(!?)\[\[([^#|\]]+)([^\]]*)\]\]", wiki,
-                                           re.sub(r"\]\(([^\s)]+)\)", replace, chunk))
-                   for i, chunk in enumerate(chunks))
+        return prefix + "[[" + name + (anchor or "") + (label or "") + "]]"
+    return rewrite_links(text, destination, wiki)
 
 
 def prepare(root: Path, destination: Path, snapshot: dict) -> dict:
@@ -159,6 +158,8 @@ def prepare(root: Path, destination: Path, snapshot: dict) -> dict:
     assets = []
     for file in sorted(docs.rglob("*")):
         path = file.relative_to(docs).as_posix()
+        if path.split("/", 1)[0] in {"proposed", "atlas"} or path in {"proposed.md", "atlas.md", "index.md"}:
+            raise ValueError(f"docs/{path}: path: reserved for generated site content")
         if file.is_symlink() or not allowed(path) or not file.is_file():
             continue
         if file.suffix == ".md" and path != "knowledge/LIVE.md":

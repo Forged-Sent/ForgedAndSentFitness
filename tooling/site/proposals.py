@@ -8,8 +8,9 @@ import re
 from urllib.parse import quote, unquote, urlsplit
 
 from collect import doc_path, same_repository
-from content import REPO_URL, cell, plugin_views
+from content import ASSETS, REPO_URL, cell, plugin_views
 from decisions import load_records
+from link_rewrite import repository_path, rewrite_links
 
 
 def strip_metadata(text: str) -> tuple[str, str]:
@@ -26,18 +27,19 @@ def proposal_links(text: str, source: str, number: int, changed: set[str], main:
     folder = f"proposed/pr-{number}/" + posixpath.dirname(source[5:])
 
     def destination(raw: str, image: bool = False) -> str:
-        if raw.startswith(("#", "https:", "http:", "mailto:", "//")):
+        if not raw or raw.startswith(("#", "https:", "http:", "mailto:", "//")):
             return raw
         parsed = urlsplit(raw)
         if parsed.scheme:
             return raw  # the HTML sanitizer removes dangerous protocols
-        target = posixpath.normpath(posixpath.join(posixpath.dirname(source), unquote(parsed.path)))
-        suffix = "#" + parsed.fragment if parsed.fragment else ""
+        target = repository_path(source, parsed.path)
+        anchor = quote(unquote(parsed.fragment), safe="/-._~")
+        suffix = ("?" + parsed.query if parsed.query else "") + ("#" + anchor if anchor else "")
         if image:
             return f"{REPO_URL.replace('github.com', 'raw.githubusercontent.com')}/{sha}/{quote(target, safe='/')}" + suffix
         if target in changed:
             # The sanitizer prefixes heading IDs on the target proposed page.
-            fragment = "#user-content-" + parsed.fragment if parsed.fragment else ""
+            fragment = "#user-content-" + anchor if anchor else ""
             return quote(posixpath.relpath(f"proposed/pr-{number}/" + target[5:], folder), safe="/.-") + fragment
         canonical = target[5:] if target.startswith("docs/") else ""
         if canonical == "HOME.md":
@@ -48,23 +50,18 @@ def proposal_links(text: str, source: str, number: int, changed: set[str], main:
 
     def wiki(match: re.Match) -> str:
         embed, name, anchor, label = match.groups()
-        suffix = ".md" if not PurePosixPath(name).suffix else ""
-        target = posixpath.normpath(posixpath.join(posixpath.dirname(source), name + suffix))
+        suffix = "" if PurePosixPath(name).suffix.lower() in ASSETS | {".md"} else ".md"
+        target = repository_path(source, name + suffix)
         candidates = sorted(p for p in changed | {"docs/" + p for p in main}
                             if p == target or p.endswith("/" + name + suffix))
         if target not in candidates and len(candidates) == 1:
             target = candidates[0]
         # Expand to an ordinary Markdown link, avoiding cross-PR transclusions.
-        link = destination(posixpath.relpath(target, posixpath.dirname(source)) + (anchor or ""))
+        fragment = "#" + quote(unquote(anchor[1:]), safe="/-._~") if anchor else ""
+        link = destination(quote(posixpath.relpath(target, posixpath.dirname(source)), safe="/.-") + fragment)
         return f"[{cell((label or name).lstrip('|'))}]({link})"
 
-    parts = re.split(r"(?m)(^```[^\n]*\n[\s\S]*?^```[^\n]*$)", text)
-    def markdown(match: re.Match) -> str:
-        label, url, title = match.groups()
-        return label + "(" + destination(url.strip("<>"), label.startswith("!")) + (title or "") + ")"
-    return "".join(part if i % 2 else re.sub(r"(!?)\[\[([^#|\]]+)(#[^|\]]*)?(\|[^\]]*)?\]\]", wiki,
-        re.sub(r"(!?\[[^\]\n]*\])\((<[^>]+>|[^\s)]+)([ \t]+(?:\"[^\"]*\"|'[^']*'|\([^)]*\)))?\)", markdown, part))
-        for i, part in enumerate(parts))
+    return rewrite_links(text, destination, wiki)
 
 
 def prepare_proposals(destination: Path, snapshot: dict, main_docs: Path | None = None) -> list[dict]:
@@ -95,6 +92,9 @@ def prepare_proposals(destination: Path, snapshot: dict, main_docs: Path | None 
             effective = {p: b for p, b in main_pages.items() if p not in removed}
             effective.update({p[5:]: b for p, b in documents.items()})
             for name, original in sorted(documents.items()):
+                control = re.search(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]", name + original)
+                if control:
+                    raise ValueError(f"{ascii(name)}: unsupported control character U+{ord(control[0]):04X}")
                 try:
                     header, body = strip_metadata(original)
                 except ValueError as error:
@@ -107,7 +107,7 @@ def prepare_proposals(destination: Path, snapshot: dict, main_docs: Path | None 
                     metadata = "\n## Source metadata\n\n" + "\n".join("    " + line for line in header.splitlines()) + "\n"
                 body = plugin_views(body, name[5:], effective, kanban="kanban-plugin: board" in header)
                 body = proposal_links(body, name, number, set(documents), main, pr["headRefOid"])
-                staged[slug] = "---\ntitle: " + json.dumps(title, ensure_ascii=False) + "\n---\n\n" + body + metadata
+                staged[slug] = "---\ntitle: " + json.dumps(title, ensure_ascii=True) + "\n---\n\n" + body + metadata
                 pending.append({"path": name, "text": original, "number": number, "slug": slug,
                                 "title": title, "removed_paths": removed})
             load_records(main_docs, pending)

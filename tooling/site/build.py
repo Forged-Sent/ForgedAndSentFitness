@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import copy
 from html.parser import HTMLParser
 import json
 import os
@@ -111,11 +112,11 @@ def stage_content(root: Path, content: Path, data: dict, fixtures: Path | None =
     return summary
 
 
-def exclude_broken_proposals(data: dict, broken: list[dict]) -> bool:
-    """Attribute rendered link failures to their PR; main failures stay fatal."""
+def exclude_proposals(data: dict, broken: list[dict]) -> bool:
+    """Attribute rendered validation failures to a PR; main failures stay fatal."""
     errors = {}
     for item in broken:
-        match = re.match(r"^proposed/pr-(\d+)/", item["page"])
+        match = re.match(r"^proposed/pr-(\d+)(?:/|\.html$)", item["page"])
         if match:
             errors.setdefault(int(match[1]), []).append(
                 f"{item['page']}: {item['reason']}: {item['link']}")
@@ -127,19 +128,7 @@ def exclude_broken_proposals(data: dict, broken: list[dict]) -> bool:
     return excluded
 
 
-def build(quartz: Path, snapshot: Path, decision_fixtures: Path | None = None) -> dict:
-    start = time.monotonic()
-    actual = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=quartz, text=True).strip()
-    if actual != QUARTZ_SHA:
-        raise ValueError(f"Quartz HEAD must be {QUARTZ_SHA}; found {actual}")
-    work = ROOT / "build/docs-site"
-    content, output = work / "content", work / "public"
-    for folder in (content, output):
-        reset_generated(folder, work)
-    data = json.loads(snapshot.read_text(encoding="utf-8"))
-    if decision_fixtures and os.environ.get("GITHUB_ACTIONS"):
-        raise ValueError("Decision fixtures are local verification only; forbidden in Actions")
-    summary = stage_content(ROOT, content, data, decision_fixtures)
+def configure_quartz(quartz: Path) -> None:
     config = ROOT / "tooling/site"
     for name in ("quartz.config.ts", "quartz.layout.ts"):
         shutil.copyfile(config / name, quartz / name)
@@ -161,21 +150,28 @@ def build(quartz: Path, snapshot: Path, decision_fixtures: Path | None = None) -
         if package.is_dir() and package.name != "rehype-sanitize" and not package.name.startswith("."):
             shutil.copytree(package, runtime / "node_modules" / package.name, dirs_exist_ok=True)
     run(["node", "--import", "tsx", "--test", "site/proposed.test.mjs"], quartz)
+
+
+def quartz_build(quartz: Path, content: Path, output: Path) -> None:
+    run(["node", "quartz/bootstrap-cli.mjs", "build", "--directory", content.as_posix(),
+         "--output", output.as_posix(), "--concurrency", "1"], quartz)
+
+
+def verify_quartz(quartz: Path, work: Path) -> None:
     # Exercise the real pinned Quartz pipeline, including raw-HTML parsing and
     # search-index emission. Canary content is isolated and never published.
     with tempfile.TemporaryDirectory(prefix="security-", dir=work) as security_dir:
         security_root = Path(security_dir)
         write_canaries(security_root / "content")
-        run(["node", "quartz/bootstrap-cli.mjs", "build", "--directory", (security_root / "content").as_posix(),
-             "--output", (security_root / "public").as_posix(), "--concurrency", "1"], quartz)
+        quartz_build(quartz, security_root / "content", security_root / "public")
         check_canaries(security_root / "public")
     print("PASS: actual Quartz security canaries", flush=True)
-    run([sys.executable, "tooling/architecture/build_explorer.py", "--write"])
+
+
+def filter_atlas_catalog(source: dict) -> dict:
+    catalog = copy.deepcopy(source)
     # The Atlas is the one exception to the docs-only boundary, but excluded
     # archive/template documents must not reappear inside its embedded catalog.
-    atlas_tools = runpy.run_path(str(ROOT / "tooling/architecture/build_explorer.py"))
-    data_js = (ROOT / "build/architecture-explorer/data.js").read_text(encoding="utf-8")
-    catalog = json.loads(data_js.split("window.FS_ATLAS_DATA = ", 1)[1].rstrip(";\n"))
     def visible(path):
         return not path.startswith("docs/") or allowed(path[5:])
     catalog["documents"] = [d for d in catalog["documents"] if visible(d["path"])]
@@ -186,11 +182,36 @@ def build(quartz: Path, snapshot: Path, decision_fixtures: Path | None = None) -
     catalog["stats"].update(files=len(catalog["files"]), documents=len(catalog["documents"]),
                             symbols=sum(len(f["symbols"]) for f in catalog["files"]),
                             links=sum(len(f["deps"]) for f in catalog["files"]))
+    return catalog
+
+
+def build_atlas(work: Path) -> None:
+    run([sys.executable, "tooling/architecture/build_explorer.py", "--write"])
+    atlas_tools = runpy.run_path(str(ROOT / "tooling/architecture/build_explorer.py"))
+    data_js = (ROOT / "build/architecture-explorer/data.js").read_text(encoding="utf-8")
+    catalog = filter_atlas_catalog(json.loads(data_js.split("window.FS_ATLAS_DATA = ", 1)[1].rstrip(";\n")))
     atlas_tools["write"](ROOT, work / "atlas", catalog)
+
+
+def build(quartz: Path, snapshot: Path, decision_fixtures: Path | None = None) -> dict:
+    start = time.monotonic()
+    actual = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=quartz, text=True).strip()
+    if actual != QUARTZ_SHA:
+        raise ValueError(f"Quartz HEAD must be {QUARTZ_SHA}; found {actual}")
+    work = ROOT / "build/docs-site"
+    content, output = work / "content", work / "public"
+    for folder in (content, output):
+        reset_generated(folder, work)
+    data = json.loads(snapshot.read_text(encoding="utf-8"))
+    if decision_fixtures and os.environ.get("GITHUB_ACTIONS"):
+        raise ValueError("Decision fixtures are local verification only; forbidden in Actions")
+    summary = stage_content(ROOT, content, data, decision_fixtures)
+    configure_quartz(quartz)
+    verify_quartz(quartz, work)
+    build_atlas(work)
     for attempt in range(2):
-        run(["node", "quartz/bootstrap-cli.mjs", "build", "--directory", content.as_posix(),
-             "--output", output.as_posix(), "--concurrency", "1"], quartz)
-        check_output(output)
+        quartz_build(quartz, content, output)
+        security_errors = check_output(output)
         (output / "atlas").mkdir(exist_ok=True)
         shutil.copyfile(work / "atlas/Architecture-Atlas.html", output / "atlas/index.html")
         for page in output.rglob("*.html"):
@@ -200,7 +221,8 @@ def build(quartz: Path, snapshot: Path, decision_fixtures: Path | None = None) -
             page.write_text(text.replace("</head>", ROBOTS + "</head>", 1), encoding="utf-8")
         portable_fonts(output)
         result = audit(output)
-        if attempt == 0 and exclude_broken_proposals(data, result["broken_internal_links"]):
+        result["security_errors"] = security_errors
+        if attempt == 0 and exclude_proposals(data, result["broken_internal_links"] + security_errors):
             # Rebuild indexes too, so excluded pages cannot survive in search,
             # folder listings, the register or the downloadable artifact.
             for folder in (content, output):
@@ -212,8 +234,8 @@ def build(quartz: Path, snapshot: Path, decision_fixtures: Path | None = None) -
     summary.update({"quartz_sha": actual, "build_seconds": round(time.monotonic() - start, 2)})
     (work / "report.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(summary, indent=2))
-    if summary["broken_internal_links"]:
-        raise ValueError("Broken internal links; see build/docs-site/report.json")
+    if summary["broken_internal_links"] or summary["security_errors"]:
+        raise ValueError("Rendered output validation failed; see build/docs-site/report.json")
     return summary
 
 

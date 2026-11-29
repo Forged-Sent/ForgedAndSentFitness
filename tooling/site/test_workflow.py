@@ -51,7 +51,13 @@ class WorkflowTests(unittest.TestCase):
         self.assertIn("ref: ${{ github.event.pull_request.head.sha }}", workflow)
         self.assertIn("persist-credentials: false", workflow)
         self.assertIn("python3 -m unittest discover -s tooling/site -p 'test_*.py' -v", workflow)
-        self.assertEqual(re.findall(r"(?m)^  (\S+): (read|write)$", workflow), [("contents", "read")])
+        self.assertIn("\npermissions: {}\n", workflow)
+        self.assertEqual(re.findall(r"(?m)^      (\S+): (read|write)$", workflow), [("contents", "read")])
+        self.assertIn("'tooling/architecture/**'", workflow)
+        self.assertIn("'docs/**'", workflow)
+        self.assertIn("ref: 4923affa7722dfc751f1074348e6dad214fe0c08", workflow)
+        self.assertIn("npm ci --no-audit --no-fund", workflow)
+        self.assertIn("python3 tooling/site/build.py --quartz build/site-quartz --snapshot tooling/site/offline-snapshot.json", workflow)
         for forbidden in ("pull_request_target", "secrets.", "upload-artifact", "deploy-pages", "actions/cache", "continue-on-error"):
             self.assertNotIn(forbidden, workflow)
         for action in re.findall(r"(?m)^\s+- uses: (\S+)", workflow):

@@ -1,6 +1,6 @@
 import { QuartzComponent, QuartzComponentConstructor } from "../quartz/components/types"
 import { QuartzTransformerPlugin } from "../quartz/plugins/types"
-import rehypeSanitize from "rehype-sanitize"
+import rehypeSanitize, { defaultSchema } from "rehype-sanitize"
 import { visit } from "unist-util-visit"
 import { Root } from "hast"
 
@@ -18,7 +18,14 @@ export const ProposedSafety: QuartzTransformerPlugin = () => ({
 export const SanitizeProposed: QuartzTransformerPlugin = () => ({
   name: "SanitizeProposed",
   htmlPlugins() {
-    const sanitize = rehypeSanitize()
+    // The default global allowlist includes legacy form attributes even on
+    // non-form elements. A read-only proposal has no use for those attributes.
+    const formAttributes = new Set(["action", "method", "encType", "form", "formAction", "formMethod", "formEncType", "formTarget"])
+    const sanitize = rehypeSanitize({
+      ...defaultSchema,
+      attributes: Object.fromEntries(Object.entries(defaultSchema.attributes ?? {}).map(([tag, rules]) =>
+        [tag, rules.filter((rule) => !formAttributes.has(Array.isArray(rule) ? rule[0] : rule))])),
+    })
     return [() => (tree: Root, file) => {
       if (!file.data.slug?.startsWith("proposed/")) return
       // OFM has already parsed body tags. Keep proposed tags as readable text,

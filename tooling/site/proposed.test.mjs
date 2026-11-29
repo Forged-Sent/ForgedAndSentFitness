@@ -12,6 +12,7 @@ test("proposed HTML loses executable nodes, attributes, URLs and clobbering IDs"
     element("img", { src: "data:image/svg+xml,ATTACK", onError: "ATTACK" }),
     element("h2", { id: "location" }, [{ type: "text", value: "Heading" }]),
     element("a", { href: "#location" }),
+    element("span", { action: "javascript:ATTACK", method: "post", encType: "text/plain" }),
   ] }
   const file = { data: { slug: "proposed/pr-100/new", toc: [{ slug: "location" }] } }
   const result = SanitizeProposed().htmlPlugins({})[0]()(tree, file)
@@ -21,6 +22,8 @@ test("proposed HTML loses executable nodes, attributes, URLs and clobbering IDs"
   assert.ok(!json.includes('"tagName":"style"'))
   for (const unsafe of ["javascript:", "data:image", "onClick", "onError", "srcdoc"])
     assert.ok(!json.includes(unsafe), unsafe)
+  for (const property of ["action", "method", "encType"])
+    assert.ok(!json.includes(`"${property}":`), property)
   assert.ok(json.includes('"id":"user-content-location"'))
   assert.ok(json.includes('"href":"#user-content-location"'))
   assert.equal(file.data.toc[0].slug, "user-content-location")

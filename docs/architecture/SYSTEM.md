@@ -78,7 +78,7 @@ flowchart TB
 
 **Accepted client stack (partly implemented):** [ADR-0005](ADR-0005-flutter-client-stack.md) selects Riverpod for presentation state and composition, go_router for navigation, and Drift/native SQLite for the durable local event store. All three are in `mobile/pubspec.yaml` at exact versions. go_router drives the tab shell (step S0). Riverpod holds presentation state, and Drift stores the day's completion events in the member's SQLite file (step S1). The planned diagram does not imply working sync.
 
-**Decision records on `main`:** ADR-0001 to ADR-0010, in this folder. Each number means one decision.
+**Decision records on `main`:** ADR-0001 to ADR-0009 and ADR-0011, in this folder. ADR-0010 is reserved by prompt P13 for agent merge policy; each number means one decision.
 
 | ADR | Decision | Status |
 |---|---|---|
@@ -91,7 +91,7 @@ flowchart TB
 | [ADR-0007](ADR-0007-server-scoring-ledger.md) | Server-authoritative scoring ledger | Accepted in Phase 0; planned, nothing built |
 | [ADR-0008](ADR-0008-membership-document-authorization.md) | Membership documents authorize | Proposed, and stays so until S4b starts (the maintainer, 2026-11-19); planned, nothing built |
 | [ADR-0009](ADR-0009-faith-participation-privacy.md) | Faith participation and privacy | Accepted in Phase 0; planned, no server part built |
-| [ADR-0010](ADR-0010-documentation-site.md) | Read-only documentation site and isolated proposals | Local pipeline implemented; Pages enablement and first deployment await verification |
+| [ADR-0011](ADR-0011-documentation-site.md) | Read-only documentation site and isolated proposals | Local pipeline implemented; Pages enablement and first deployment await verification |
 
 **Carried forward from Phase 0 (planned, not implemented):** ADR-0006 to ADR-0009 are the four decisions that answer Q4 on the [Decisions](../reviews/2026-11-10-prototype-to-flutter/01-DECISIONS.md) page carries forward. They were written on branch `arch/firebase-reconciliation` (commit `0d21d21`, under `docs/adr/`) as ADR-0004, ADR-0005, ADR-0018 and ADR-0012. Their text is unchanged; each record ends with how it stands on `main`. Use the numbers on `main`. Nothing they describe is built: no group, no membership document, no Cloud Function and no ledger.
 
@@ -120,11 +120,11 @@ Review agents are **advisory**: their findings are evidence, not human approvals
 
 ## Read-only documentation publishing
 
-The [documentation site](../development/DOCS-SITE.md) has a local build pipeline under `tooling/site/`. Public GitHub Pages availability is **NOT VERIFIED** and waits on the maintainer enabling Pages and verifying the first deployment. [ADR-0010](ADR-0010-documentation-site.md) records the requested service and its limits.
+The [documentation site](../development/DOCS-SITE.md) has a local build pipeline under `tooling/site/`. Public GitHub Pages availability is **NOT VERIFIED** and waits on the maintainer enabling Pages and verifying the first deployment. [ADR-0011](ADR-0011-documentation-site.md) records the requested service and its limits.
 
 The publishing workflow checks out trusted `main`, records that SHA, and uses it for the collector, tests, configuration and build scripts. A separate pinned Quartz 4 checkout renders a disposable copy of main's docs plus the existing single-file Architecture Atlas. Open same-repository PR Markdown is fetched as data in batches at an immutable head SHA; fork content is excluded. No PR code runs in the publishing workflow. Proposed pages have mandatory banners, labeled search titles, no shared tags and sanitized HTML. Invalid proposal inputs or broken proposal links omit that PR's whole preview with an explicit error in Proposed and Needs your attention; main validation errors still stop publication.
 
-Collection has only read permissions for contents, pull requests, checks and statuses. Only the deployment job has `pages: write` and `id-token: write`, and it runs on main pushes, scheduled runs or manual main runs. PR events produce preview artifacts, never Pages deployments. The independent `docs-site-tests.yml` workflow tests PR-head tooling with `contents: read`, no secrets and no publishing artifacts or authority; it cannot supply inputs to the trusted publisher. It is advisory CI, separate from the required `ci-gate`.
+Collection has only read permissions for contents, pull requests, checks and statuses. Only the deployment job has `pages: write` and `id-token: write`, and it runs on main pushes, scheduled runs or manual main runs. PR events produce preview artifacts, never Pages deployments. The independent `docs-site-tests.yml` workflow runs PR-head Python tests and the full offline build, including sanitizer tests, Quartz canaries and the Atlas, with `contents: read`, no secrets and no publishing artifacts or authority. It cannot supply inputs to the trusted publisher. It is advisory CI, separate from the required `ci-gate`.
 
 This is a public, read-only documentation service with no accounts, analytics or app data access. Git remains the source of truth. Noindex is a search-engine request, not access control; allowed remote images can contact other hosts. The maintainer can disable the workflow and unpublish Pages without changing the Markdown sources.
 
