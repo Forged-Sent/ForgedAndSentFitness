@@ -1,5 +1,6 @@
 from pathlib import Path
 import sys
+import re
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -41,11 +42,49 @@ class LinkTests(unittest.TestCase):
         examples = ["`[Root](../README.md)`", "~~~md\n[x](../README.md)\n~~~\n",
                     "````md\n```\n[x](../README.md)\n```\n````\n", "    [x](../README.md)\n",
                     "```unclosed\n[x](../README.md)\n", "[^note]: Footnote prose\n",
-                    '<!-- <a href="../README.md">[x](../README.md)</a> -->']
+                    '<!-- <a href="../README.md">[x](../README.md)</a> -->',
+                    '<!-- `[x](../README.md)` -->',
+                    '`\n```md\n[x](../README.md)\n```\n`',
+                    '- Example\n\n      [x](../README.md)\n',
+                    '- Example\n\n  ```md\n  [x](../README.md)\n  ```\n']
         for example in examples:
             self.assertEqual(links(example, "index.md", {"index.md"}), example)
         result = links("```md\nexample\n```\n[ref]: ../README.md\n", "index.md", {"index.md"})
         self.assertIn('[ref]: https://github.com/', result)
+
+    def test_list_items_and_continuations_are_prose_in_main_and_proposals(self):
+        text = '''- Parent
+    - [Root](../README.md)
+        ![Image](images/new.png)
+        [[SYSTEM\\|System]]
+
+      [Continuation](../README.md)
+
+1.  Parent
+
+    [Paragraph](../README.md)
+
+Paragraph
+    [Hanging indent](../README.md)
+'''
+        main = links(text, "index.md", {"index.md", "architecture/SYSTEM.md"})
+        self.assertEqual(main.count("/blob/main/README.md"), 4)
+        self.assertIn('/main/docs/images/new.png', main)
+        self.assertIn('[[architecture/SYSTEM\\|System]]', main)
+        proposed = proposal_links(text, "docs/new.md", 100, set(), {"architecture/SYSTEM.md"}, "a" * 40)
+        self.assertEqual(proposed.count("/blob/" + "a" * 40 + "/README.md"), 4)
+        self.assertIn('![Image](https://raw.githubusercontent.com/', proposed)
+        self.assertIn('[System](../../architecture/SYSTEM.md)', proposed)
+        tabbed = '- Parent\n\t- [Root](../README.md)\n\t  [[SYSTEM]]\n'
+        self.assertIn('/blob/main/README.md', links(tabbed, "index.md", {"architecture/SYSTEM.md"}))
+        self.assertIn('[SYSTEM](../../architecture/SYSTEM.md)', proposal_links(
+            tabbed, "docs/new.md", 100, set(), {"architecture/SYSTEM.md"}, "a" * 40))
+
+    def test_inline_code_does_not_cross_blank_paragraphs(self):
+        text = '`unclosed\n \n[Root](../README.md)\n\nclosing`'
+        self.assertIn('/blob/main/README.md', links(text, "index.md", {"index.md"}))
+        multiline = '`[Root](../README.md)\ncontinued`'
+        self.assertEqual(links(multiline, "index.md", {"index.md"}), multiline)
 
     def test_html_attribute_values_are_not_reinterpreted_as_attributes(self):
         text = '''<a title="href='../example.md' > example" href="../README.md">Root</a>'''
@@ -74,13 +113,14 @@ class LinkTests(unittest.TestCase):
 
     def test_resume_sorts_equal_dates_by_filename_before_applying_limit(self):
         note = "---\nstatus: active\nupdated: 2026-11-28\n---\n"
-        pages = {f"knowledge/handoffs/{name}.md": note for name in ("z", "b", "a")}
+        pages = {f"knowledge/handoffs/task-{n:02}.md": note for n in reversed(range(12))}
         pages["knowledge/handoffs/newest.md"] = note.replace("11-28", "11-29")
         query = "```dataview\n" + RESUME_QUERIES["dataview"] + "\n```"
         result = plugin_views(query, "knowledge/RESUME.md", pages)
-        self.assertLess(result.index("newest.md"), result.index("a.md"))
-        self.assertLess(result.index("a.md"), result.index("b.md"))
-        self.assertLess(result.index("b.md"), result.index("z.md"))
+        selected = re.findall(r"\]\(handoffs/([^)]*)\)", result)
+        self.assertEqual(selected, ["newest.md"] + [f"task-{n:02}.md" for n in range(9)])
+        for n in range(9, 12):
+            self.assertNotIn(f"task-{n:02}.md", result)
 
 
 if __name__ == "__main__":

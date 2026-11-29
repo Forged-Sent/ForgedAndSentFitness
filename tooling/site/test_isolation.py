@@ -82,7 +82,8 @@ class IsolationTests(unittest.TestCase):
             self.assertIn("# Résumé 日本語", text)
 
     def test_main_cannot_occupy_generated_namespaces(self):
-        for name in ("proposed/index.md", "proposed/pr-5/new.md", "atlas/index.md", "proposed.md", "atlas.md", "index.md"):
+        for name in ("proposed/index.md", "proposed/pr-5/new.md", "atlas/index.md", "proposed.md", "atlas.md", "index.md",
+                     "Proposed/index.md", "ATLAS.md", "Index.md", "decisions/INDEX.md"):
             with self.subTest(name=name), tempfile.TemporaryDirectory() as folder:
                 root = Path(folder)
                 page = root / "docs" / name
@@ -91,6 +92,16 @@ class IsolationTests(unittest.TestCase):
                 (root / "docs/HOME.md").write_text("# Home\n", encoding="utf-8")
                 with self.assertRaisesRegex(ValueError, "reserved for generated"):
                     stage_content(root, root / "content", {"generated_at": "now", "pull_requests": []})
+
+    def test_nonportable_proposal_filenames_are_rejected_before_writing(self):
+        from proposals import prepare_proposals
+        for name in ('why?.md', 'a*b.md', 'a<b.md', 'a>b.md', 'a"b.md', 'a|b.md', 'CON.md', 'aux/new.md', 'space /new.md'):
+            with self.subTest(name=name), tempfile.TemporaryDirectory() as folder:
+                pr = pull()
+                pr["documents"] = {"docs/first.md": "# First", "docs/" + name: "# Invalid"}
+                self.assertEqual(prepare_proposals(Path(folder), {"pull_requests": [pr]}), [])
+                self.assertIn("not portable", pr["proposal_error"])
+                self.assertFalse((Path(folder) / "proposed/pr-100").exists())
 
 
 if __name__ == "__main__":

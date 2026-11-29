@@ -38,8 +38,8 @@ def cell(value: object) -> str:
     # text-node replacements. In particular, PR titles must not become comments,
     # tags, embeds, highlights or autolinks in the generated attention tables.
     text = str(value).replace("\n", " ").replace("\r", " ")
-    punctuation = set('\\`*_{}[]()|!%#=~^$:.<>"\'&')
-    return "".join(f"&#{ord(c)};" + ("\u2060" if c in "[]!#=~^$" else "")
+    punctuation = set('\\`*_{}[]()|!%#=~^$:.<>"\'&@/')
+    return "".join(f"&#{ord(c)};" + ("\u2060" if c in "[]!#=~^$.:@/" else "")
                    if c in punctuation else c for c in text)
 
 
@@ -158,7 +158,9 @@ def prepare(root: Path, destination: Path, snapshot: dict) -> dict:
     assets = []
     for file in sorted(docs.rglob("*")):
         path = file.relative_to(docs).as_posix()
-        if path.split("/", 1)[0] in {"proposed", "atlas"} or path in {"proposed.md", "atlas.md", "index.md"}:
+        folded = path.casefold()
+        if folded.split("/", 1)[0] in {"proposed", "atlas"} or folded in {
+                "proposed.md", "atlas.md", "index.md", "decisions/index.md"}:
             raise ValueError(f"docs/{path}: path: reserved for generated site content")
         if file.is_symlink() or not allowed(path) or not file.is_file():
             continue

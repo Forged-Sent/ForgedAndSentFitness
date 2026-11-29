@@ -31,13 +31,14 @@ class ProposalHTML(HTMLParser):
             self.links.append(attrs.get("href", ""))
         if not self.in_article:
             return
-        if tag in {"script", "style", "iframe", "form", "object", "embed", "svg", "math"}:
+        if tag in {"script", "style", "iframe", "form", "object", "embed", "svg", "math", "base", "meta"}:
             self.errors.append(f"unexpected {tag} in proposed article")
         for key, value in attrs.items():
             if key.startswith("on") or key in {"style", "srcdoc", "action", "method", "enctype",
                                              "form", "formaction", "formmethod", "formenctype", "formtarget"}:
                 self.errors.append(f"unexpected {key} on {tag}")
-            if key in {"href", "src", "action"} and re.match(r"(?i)\s*(javascript|vbscript|data):", value or ""):
+            normalized = re.sub(r"[\x00-\x20\x7f]", "", value or "")
+            if key in {"href", "src", "action"} and re.match(r"(?i)(javascript|vbscript|data):", normalized):
                 self.errors.append(f"unsafe {key} on {tag}")
 
     def handle_endtag(self, tag):
@@ -86,6 +87,14 @@ aliases: ../../index
 <script>CANARY</script><iframe srcdoc="CANARY"></iframe><style>CANARY</style>
 <img src="x" onerror="CANARY"><a href="javascript:CANARY">bad URL</a>
 <span action="javascript:CANARY" method="post" enctype="text/plain">Form attribute canary</span>
+<a href="JaVaScRiPt:CANARY">mixed case</a><a href="java&#x09;script:CANARY">tab</a>
+<a href="java&#x0a;script:CANARY">newline</a><a href="&#106;avascript:CANARY">entity</a>
+<img src="data:image/svg+xml,CANARY"><a href="vbscript:CANARY">VB</a>
+<object data="CANARY"></object><embed src="CANARY"><svg onload="CANARY"></svg>
+<base href="https://example.invalid/"><meta http-equiv="refresh" content="0;url=https://example.invalid/">
+<form action="https://example.invalid/"><input formaction="javascript:CANARY"></form>
+<table><tr><td>Allowed table</td></tr></table><code>Allowed code</code>
+<a href="https://example.invalid/allowed" title="Allowed title">Allowed link</a>
 
 ## Section
 
@@ -107,11 +116,14 @@ CANARY --> SAFE
                     "headRefOid": "a" * 40, "isCrossRepository": False,
                     "headRepositoryOwner": {"login": "Forged-Sent"},
                     "headRepository": {"name": "ForgedAndSentFitness"},
+                    "labels": [{"name": "www.example.invalid label@example.invalid"}],
+                    "statusCheckRollup": [{"name": "https://example.invalid/check", "conclusion": "SUCCESS"}],
                     "documents": docs, "changed_docs": [{"path": p, "status": "added"} for p in docs]})
     rejected = dict(prs[0], number=900003, title="Control-character canary",
                     documents={"docs/control.md": "# Control \x7f\x80\n"},
                     changed_docs=[{"path": "docs/control.md", "status": "added"}])
     prs.append(rejected)
+    prs.append(dict(prs[0], number=900004, proposal_error="Could not preview https://example.invalid/error"))
     data = {"generated_at": "security test", "pull_requests": prs}
     (content / "knowledge").mkdir(parents=True)
     (content / "knowledge/LIVE.md").write_text(live_page(data), encoding="utf-8")
@@ -153,6 +165,10 @@ def check_canaries(output: Path) -> None:
         raise ValueError("proposed canary missing from actual search index")
     parser = ProposalHTML()
     parser.feed((output / "proposed/pr-900001/attack.html").read_text(encoding="utf-8"))
+    article = (output / "proposed/pr-900001/attack.html").read_text(encoding="utf-8")
+    for allowed in ('<table>', '<code>Allowed code</code>', 'href="https://example.invalid/allowed"', 'title="Allowed title"'):
+        if allowed not in article:
+            raise ValueError(f"allowed proposal HTML was lost: {allowed}")
     if sum(link.endswith("next#user-content-target") for link in parser.links) != 2:
         raise ValueError("proposed Markdown reference did not resolve to its heading")
     links = [urlsplit(link) for link in parser.links if "Release" in link]

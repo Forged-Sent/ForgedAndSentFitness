@@ -31,25 +31,52 @@ def rewrite_links(text: str, destination, wiki=None) -> str:
         protected.append((token, value))
         return token
 
-    # Protect fenced (including unclosed) and indented code before inline code.
+    # List indentation belongs to the container, not to a code block. Track
+    # content columns so nested items and continuation paragraphs stay prose.
+    # Indented code cannot interrupt a paragraph (CommonMark section 4.4).
     parts, block, fence = [], [], None
+    lists, paragraph = [], False
+    fence_indent = 0
     for line in text.splitlines(keepends=True):
+        expanded = line.expandtabs(4)
+        indent = len(expanded) - len(expanded.lstrip(" "))
         if fence:
             block.append(line)
-            if re.fullmatch(r" {0,3}" + re.escape(fence[0]) + "{" + str(len(fence)) + r",}[ \t]*\n?", line):
+            if re.fullmatch(r" {0," + str(fence_indent + 3) + "}" + re.escape(fence[0]) + "{" + str(len(fence)) + r",}[ \t]*\n?", expanded):
                 parts.append(protect("".join(block)))
                 block, fence = [], None
+            continue
+        if not line.strip():
+            parts.append(line)
+            paragraph = False
+            continue
+        while lists and indent < lists[-1]:
+            lists.pop()
+        base = lists[-1] if lists else 0
+        item = re.match(r" {0," + str(base + 3) + r"}(?:[-+*]|\d{1,9}[.)])([ \t]+|$)", expanded)
+        if item:
+            # More than four padding spaces means one separator plus code.
+            padding = len(item[1])
+            base = item.end() - padding + (padding if 1 <= padding <= 4 else 1)
+            lists.append(base)
+            paragraph = False
+            remainder = expanded[base:]
         else:
-            opening = re.match(r" {0,3}(`{3,}|~{3,})", line)
-            if opening:
-                block, fence = [line], opening[1]
-            elif line.startswith(("    ", "\t")):
-                parts.append(protect(line))
-            else:
-                parts.append(line)
+            remainder = expanded[base:]
+        opening = re.match(r" {0,3}(`{3,}|~{3,})", remainder)
+        if opening:
+            block, fence, fence_indent = [line], opening[1], base
+            paragraph = False
+        elif len(remainder) - len(remainder.lstrip(" ")) >= 4 and not paragraph:
+            parts.append(protect(line))
+        else:
+            parts.append(line)
+            paragraph = not bool(re.match(r" {0,3}(?:#{1,6}(?:\s|$)|(?:[-*_][ \t]*){3,}$)", remainder))
     if block:
         parts.append(protect("".join(block)))
-    text = re.sub(r"(?<!`)(`+)(?!`)([\s\S]*?)(?<!`)\1(?!`)",
+    # A span may cross a soft line break, never a blank paragraph or an
+    # already-protected block. Otherwise a stray backtick can hide later links.
+    text = re.sub(r"(?<!`)(`+)(?!`)((?:(?!\n[ \t]*\n|\x00)[\s\S])*?)(?<!`)\1(?!`)",
                   lambda m: protect(m[0]), "".join(parts))
     text = re.sub(r"<!--[\s\S]*?-->", lambda m: protect(m[0]), text)
 
@@ -101,7 +128,8 @@ def rewrite_links(text: str, destination, wiki=None) -> str:
 
     text = re.sub(r'''<[/!]?[A-Za-z](?:[^<>'"]|"[^"]*"|'[^']*')*>''', tag, text)
     if wiki:
-        text = re.sub(r"(!?)\[\[([^#|\]]+)(#[^|\]]*)?(\|[^\]]*)?\]\]", wiki, text)
-    for token, original in protected:
+        # Obsidian escapes the alias pipe inside Markdown tables.
+        text = re.sub(r"(!?)\[\[([^#|\]]+?)(#[^|\]]*?)?(\\?\|[^\]]*)?\]\]", wiki, text)
+    for token, original in reversed(protected):
         text = text.replace(token, original)
     return text

@@ -86,6 +86,13 @@ class DecisionTests(unittest.TestCase):
                     with self.assertRaisesRegex(ValueError, "bad.md: " + field + ": quote scalars"):
                         parse_record(text, "bad.md")
 
+    def test_single_quoted_scalars_require_doubled_apostrophes(self):
+        for value in ("'It's fine'", "'Unclosed", "'''", "'End' junk'"):
+            with self.subTest(value=value), self.assertRaisesRegex(ValueError, "bad.md: title: invalid quoted scalar"):
+                parse_record(self.text.replace("title: Workout logs sync in S4a", "title: " + value), "bad.md")
+        valid = self.text.replace("title: Workout logs sync in S4a", "title: 'It''s fine'")
+        self.assertEqual(parse_record(valid, "good.md").values["title"], "It's fine")
+
     def test_quoted_yaml_punctuation_preserves_the_scalar_value(self):
         for value in ("Use X: the plan", "A # B", "@home", "`literal", "%literal", "A user's # choice"):
             for quoted in (json.dumps(value), "'" + value.replace("'", "''") + "'"):

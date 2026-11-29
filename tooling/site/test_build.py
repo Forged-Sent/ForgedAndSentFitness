@@ -31,8 +31,10 @@ class BuildTests(unittest.TestCase):
             for path in renders[-1]:
                 slug = path.removesuffix(".md")
                 body = "<h1>Safe page</h1>"
-                if path == "proposed/pr-100/new.md":
+                if path == "proposed/pr-100/new.md" and fault not in {"proposed-index", "decisions-index"}:
                     body = '<span action="javascript:x">Unsafe</span>' if fault != "link" else '<a href="../../#missing">Bad</a>'
+                if fault in {"proposed-index", "decisions-index"} and path == fault.replace("-", "/") + ".md" and "proposed/pr-100/new.md" in renders[-1]:
+                    body = '<a href="../proposed/pr-100/missing%26name">Bad proposal filename</a>'
                 if fault == "main-link" and path == "index.md":
                     body = '<a href="missing">Bad main link</a>'
                 page = output / (slug + ".html")
@@ -60,7 +62,7 @@ class BuildTests(unittest.TestCase):
         return result, renders
 
     def test_full_build_retries_with_whole_pr_removed_for_links_and_security(self):
-        for fault in ("link", "security"):
+        for fault in ("link", "security", "proposed-index", "decisions-index"):
             with self.subTest(fault=fault), tempfile.TemporaryDirectory() as folder:
                 root = Path(folder)
                 result, renders = self.exercise_build(fault, root)
@@ -75,8 +77,20 @@ class BuildTests(unittest.TestCase):
                 self.assertFalse((root / "build/docs-site/public/proposed/pr-100").exists())
                 self.assertIn("Preview unavailable", (root / "build/docs-site/content/knowledge/LIVE.md").read_text(encoding="utf-8"))
 
-    def test_main_and_second_pass_failures_still_fail_with_a_report(self):
-        for fault in ("main-link", "main-security", "second-pass"):
+    def test_newly_discovered_pr_failures_are_isolated_on_later_passes(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            result, renders = self.exercise_build("second-pass", root)
+            self.assertEqual(len(renders), 3)
+            self.assertEqual(set(result["proposal_errors"]), {"100", "101"})
+            self.assertEqual(result["broken_internal_links"], [])
+            self.assertEqual(result["security_errors"], [])
+            self.assertTrue((root / "build/docs-site/public/index.html").is_file())
+            index = (root / "build/docs-site/public/static/contentIndex.json").read_text(encoding="utf-8")
+            self.assertNotIn("proposed/pr-", index)
+
+    def test_main_failures_still_fail_with_a_report(self):
+        for fault in ("main-link", "main-security"):
             with self.subTest(fault=fault), tempfile.TemporaryDirectory() as folder:
                 root = Path(folder)
                 with self.assertRaisesRegex(ValueError, "Rendered output validation failed"):

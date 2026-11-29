@@ -52,7 +52,7 @@ def parse_record(text: str, path: str, proposal: int | None = None) -> Decision:
             if not isinstance(value, str):
                 fail(key, "expected a string")
         elif value.startswith("'"):
-            if not value.endswith("'") or len(value) < 2:
+            if not value.endswith("'") or len(value) < 2 or "'" in value[1:-1].replace("''", ""):
                 fail(key, "invalid quoted scalar")
             value = value[1:-1].replace("''", "'")
         elif value.startswith(("[", "{", "|", ">", "&", "*", "!")):

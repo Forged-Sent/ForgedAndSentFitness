@@ -31,7 +31,7 @@ class ContentTests(unittest.TestCase):
             "author": {"login": "author"}, "labels": [{"name": "<b>"}],
             "statusCheckRollup": [{"name": "ci-gate", "conclusion": "FAILURE"}]}]})
         self.assertNotIn("<script>", page)
-        self.assertIn("ci-gate: FAILURE", html.unescape(page))
+        self.assertIn("ci-gate: FAILURE", html.unescape(page).replace("\u2060", ""))
         self.assertIn("<b>", html.unescape(page))
         self.assertNotIn("%%", cell("a %% b"))
         self.assertNotIn("www.", cell("www.example.com"))

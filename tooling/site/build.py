@@ -117,6 +117,12 @@ def exclude_proposals(data: dict, broken: list[dict]) -> bool:
     errors = {}
     for item in broken:
         match = re.match(r"^proposed/pr-(\d+)(?:/|\.html$)", item["page"])
+        if not match and item["page"] in {"proposed/index.html", "decisions/index.html"}:
+            # These generated indexes link to PR-controlled filenames. Attribute
+            # their broken links by destination, using the audit's URL base.
+            url = urlsplit(urljoin("https://site.invalid" + SITE_PATH + item["page"], item["link"]))
+            if url.netloc in {"site.invalid", "forged-sent.github.io"} and url.scheme in {"http", "https"}:
+                match = re.match(re.escape(SITE_PATH) + r"proposed/pr-(\d+)(?:/|\.html$)", unquote(url.path))
         if match:
             errors.setdefault(int(match[1]), []).append(
                 f"{item['page']}: {item['reason']}: {item['link']}")
@@ -209,7 +215,7 @@ def build(quartz: Path, snapshot: Path, decision_fixtures: Path | None = None) -
     configure_quartz(quartz)
     verify_quartz(quartz, work)
     build_atlas(work)
-    for attempt in range(2):
+    while True:
         quartz_build(quartz, content, output)
         security_errors = check_output(output)
         (output / "atlas").mkdir(exist_ok=True)
@@ -222,9 +228,10 @@ def build(quartz: Path, snapshot: Path, decision_fixtures: Path | None = None) -
         portable_fonts(output)
         result = audit(output)
         result["security_errors"] = security_errors
-        if attempt == 0 and exclude_proposals(data, result["broken_internal_links"] + security_errors):
+        if exclude_proposals(data, result["broken_internal_links"] + security_errors):
             # Rebuild indexes too, so excluded pages cannot survive in search,
             # folder listings, the register or the downloadable artifact.
+            # Each retry excludes at least one new PR: at most N + 1 renders.
             for folder in (content, output):
                 reset_generated(folder, work)
             summary = stage_content(ROOT, content, data, decision_fixtures)

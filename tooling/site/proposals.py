@@ -59,7 +59,8 @@ def proposal_links(text: str, source: str, number: int, changed: set[str], main:
         # Expand to an ordinary Markdown link, avoiding cross-PR transclusions.
         fragment = "#" + quote(unquote(anchor[1:]), safe="/-._~") if anchor else ""
         link = destination(quote(posixpath.relpath(target, posixpath.dirname(source)), safe="/.-") + fragment)
-        return f"[{cell((label or name).lstrip('|'))}]({link})"
+        label = label.lstrip("\\|") if label else name
+        return f"[{cell(label)}]({link})"
 
     return rewrite_links(text, destination, wiki)
 
@@ -95,6 +96,12 @@ def prepare_proposals(destination: Path, snapshot: dict, main_docs: Path | None 
                 control = re.search(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]", name + original)
                 if control:
                     raise ValueError(f"{ascii(name)}: unsupported control character U+{ord(control[0]):04X}")
+                # Reject filenames that cannot be staged on every runner OS.
+                # Other Quartz slug/link mismatches are isolated after render.
+                if re.search(r'[<>:"|?*]', name) or any(
+                        part.endswith((".", " ")) or re.fullmatch(r"(?i)(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\..*)?", part)
+                        for part in PurePosixPath(name).parts):
+                    raise ValueError(f"{name}: filename is not portable across site runners")
                 try:
                     header, body = strip_metadata(original)
                 except ValueError as error:

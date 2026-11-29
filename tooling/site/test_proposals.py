@@ -46,9 +46,12 @@ class ProposalTests(unittest.TestCase):
 
     def test_newest_first(self):
         with tempfile.TemporaryDirectory() as folder:
-            prepare_proposals(Path(folder), {"pull_requests": [pull(99), pull(100)]})
+            newer = pull(99)
+            newer["createdAt"] = "2026-11-29T00:00:00Z"
+            prepare_proposals(Path(folder), {"pull_requests": [pull(100), newer, pull(101)]})
             text = (Path(folder) / "proposed/index.md").read_text(encoding="utf-8")
-            self.assertLess(text.index("#100"), text.index("#99"))
+            self.assertLess(text.index("#99"), text.index("#101"))
+            self.assertLess(text.index("#101"), text.index("#100"))
 
     def test_changed_links_stay_in_namespace_other_links_use_main(self):
         text = "[Next](next.md) [Main](../../architecture/SYSTEM.md) ![[next]]"
@@ -76,7 +79,8 @@ class ProposalTests(unittest.TestCase):
         base = "https://raw.githubusercontent.com/Forged-Sent/ForgedAndSentFitness/" + "a" * 40
         self.assertIn(f'![New]({base}/docs/images/new.png "Caption")', result)
         self.assertIn(f'![Existing]({base}/docs/images/old.png)', result)
-        self.assertIn("[Source](https://github.com/Forged-Sent/ForgedAndSentFitness/blob/", result)
+        self.assertIn("[Source](https://github.com/Forged-Sent/ForgedAndSentFitness/blob/"
+                      + "a" * 40 + "/docs/images/new.png)", result)
 
     def test_resume_overlays_unchanged_modified_removed_and_renamed_handoffs(self):
         pr = pull()
@@ -85,7 +89,8 @@ class ProposalTests(unittest.TestCase):
             f"```{language}\n{query}\n```" for language, query in RESUME_QUERIES.items()),
             "docs/knowledge/handoffs/edited.md": note.replace("Ada", "Changed owner"),
             "docs/knowledge/handoffs/renamed.md": note}
-        pr["changed_docs"] = [{"path": p, "status": "modified"} for p in pr["documents"]]
+        pr["changed_docs"] = [{"path": p, "status": "modified"} for p in pr["documents"]
+                              if p != "docs/knowledge/handoffs/renamed.md"]
         pr["changed_docs"] += [{"path": "docs/knowledge/handoffs/removed.md", "status": "removed"},
                                {"path": "docs/knowledge/handoffs/renamed.md", "status": "renamed",
                                 "previous_filename": "docs/knowledge/handoffs/old.md"}]
@@ -105,11 +110,27 @@ class ProposalTests(unittest.TestCase):
             self.assertNotIn("No active task notes", text)
 
     def test_fork_content_is_never_requested(self):
+        for modify in ({"isCrossRepository": True}, {"headRepository": None},
+                       {"headRepositoryOwner": {"login": "someone"}}):
+            pr = {**pull(), **modify}
+            with self.subTest(modify=modify), patch.object(collect, "gh", return_value=[pr]) as gh:
+                result = collect.collect()["pull_requests"][0]
+                self.assertEqual(result["documents"], {})
+                self.assertEqual(result["changed_docs"], [])
+                self.assertEqual([c.args[:2] for c in gh.call_args_list], [("pr", "list")])
+        # Positive control: the same metadata with a trusted origin must reach
+        # both file-list and pinned blob requests, and return the document.
         pr = pull()
-        pr["isCrossRepository"] = True
-        with patch.object(collect, "gh", return_value=[pr]) as gh:
-            collect.collect()
-            self.assertEqual(gh.call_count, 1)
+        text = "# Fetched\n"
+        files = [[{"filename": "docs/new.md", "status": "added", "sha": "blob"}]]
+        blobs = {"data": {"repository": {"b0": {"oid": "blob", "byteSize": len(text),
+                 "isBinary": False, "isTruncated": False, "text": text}}}}
+        with patch.object(collect, "gh", side_effect=[[pr], files, blobs]) as gh:
+            result = collect.collect()["pull_requests"][0]
+            self.assertEqual(result["documents"], {"docs/new.md": text})
+            self.assertEqual([c.args[0] for c in gh.call_args_list], ["pr", "api", "api"])
+            self.assertIn("/pulls/100/files?", gh.call_args_list[1].args[-1])
+            self.assertIn("a" * 40 + ":docs/new.md", gh.call_args_list[2].args[-1])
 
 
 if __name__ == "__main__":

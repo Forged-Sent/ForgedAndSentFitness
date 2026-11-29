@@ -5,13 +5,13 @@ Date: 2026-11-28.
 
 ## Context
 
-The maintainer requested a public read-only GitHub Pages view of this public repository's documentation, Architecture Atlas, open documentation proposals and decision register. Git and the existing Markdown/Obsidian workflow remain authoritative. The maintainer's follow-up on PR #105 requests PR-head test coverage and isolation of invalid proposals so they cannot freeze trusted main's site.
+The maintainer requested a public read-only GitHub Pages view of this public repository's documentation, Architecture Atlas, open documentation proposals and decision register. Git and the existing Markdown/Obsidian workflow remain authoritative. The maintainer's follow-up on PR #105 requests candidate merge test coverage and isolation of invalid proposals so they cannot freeze trusted main's site.
 
 ## Decision
 
 Use Quartz 4.5.2 in a separate checkout pinned to `4923affa7722dfc751f1074348e6dad214fe0c08`, with repository configuration and Python generators under `tooling/site/`. Keep the website workflow separate from the required `ci-gate`. The publisher always executes code from a recorded main SHA, including on `pull_request_target`. It treats same-repository PR Markdown as untrusted data fetched at a captured head SHA, excludes forks, strips PR frontmatter from configuration, sanitizes proposed HTML and keeps proposed diagrams as code. Mandatory banners and search labels identify proposals; their tags never enter main's tag listings.
 
-Run proposed tooling's Python tests and the full offline site build in a separate, unprivileged `pull_request` workflow with read-only contents permission and no secrets, shared caches, publishing artifacts or deployment authority. This includes the JavaScript sanitizer tests, actual Quartz security canaries and the Atlas. This workflow cannot feed the publisher. Fetch proposal text in bounded GraphQL batches and omit a whole PR preview when its input, rendered internal links or page-attributed security checks are invalid, reporting the error in the proposal index, LIVE and build report. Main-source validation, security canaries and renderer/tooling failures continue to fail closed.
+Use the default pull-request merge checkout so branches predating the tooling still test the candidate result with main. Run proposed tooling's Python tests and the full offline site build in a separate, unprivileged `pull_request` workflow with read-only contents permission and no secrets, shared caches, publishing artifacts or deployment authority. This includes the JavaScript sanitizer tests, actual Quartz security canaries and the Atlas. This workflow cannot feed the publisher. Fetch proposal text in bounded GraphQL batches and omit a whole PR preview when its input, rendered internal links or page-attributed security checks are invalid, reporting the error in the proposal index, LIVE and build report. Broken links from generated shared indexes are attributed by their proposal destination. Rebuild after each newly excluded PR, bounded by the number of proposals plus one render. Main-source validation, security canaries and renderer/tooling failures continue to fail closed.
 
 Only the Pages deployment job receives `pages: write` and `id-token: write`. Main pushes, the fifteen-minute schedule and manual main runs may deploy; PR events may only build preview artifacts. The maintainer must enable Pages and verify the first deployment. This change does not enable Pages, change protections, configure secrets or merge itself.
 
@@ -26,4 +26,4 @@ An invalid proposal remains visible as an error and a GitHub link, but none of i
 - [System architecture and permission boundary](SYSTEM.md#read-only-documentation-publishing)
 - [Site guide, commands and verification limits](../development/DOCS-SITE.md)
 - [Publishing workflow](../../.github/workflows/docs-site.yml)
-- [Unprivileged PR-head tests](../../.github/workflows/docs-site-tests.yml)
+- [Unprivileged candidate merge tests](../../.github/workflows/docs-site-tests.yml)
