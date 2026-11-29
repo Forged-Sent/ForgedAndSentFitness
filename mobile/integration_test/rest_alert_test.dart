@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forged_and_sent/src/alerts/rest_alerts.dart';
 import 'package:forged_and_sent/src/features/workout/application/rest_alert_keeper.dart';
+import 'package:forged_and_sent/src/features/workout/presentation/workout_page.dart';
 import 'package:forged_and_sent/src/features/workout/presentation/workout_prayer_dialog.dart';
 import 'package:integration_test/integration_test.dart';
 
@@ -34,11 +35,22 @@ import 'workout_restart_support.dart';
 ///     the alert was shown at the end of the rest. Then unlock the phone
 ///     and bring the app back. The test carries on from there.
 ///
+///  3. Only with `--dart-define=FS_REST_ON_TIME=setting`, between the two:
+///     when it prints `DEVICE TEST: the phone's Alarms & reminders setting
+///     is open`, switch the setting on and go back to the app.
+///
 /// What the test itself checks is what the phone tells the app: one alert
-/// waiting after the start; shown, and no longer waiting, after the rest;
-/// none after Reset. Then, with the app left open: a second rest is
-/// alerted within a few seconds of its end. Then a third start clears the
-/// shown alert and holds one waiting, and Pause takes that back.
+/// waiting after the start, for the stored end of the rest; shown, and no
+/// longer waiting, after the rest; none after Reset. Then, with the app
+/// left open: a second rest is alerted within a few seconds of its end.
+/// Then a third start clears the shown alert and holds one waiting, and
+/// Pause takes that back.
+///
+/// **On time or late.** On Android 14 and later a newly installed app may
+/// not set exact alarms, so the page must say that alerts can come late
+/// and offer the button to the phone's setting; the test checks both. It
+/// presses the button only when asked to (above), and then checks that
+/// the phone gives alerts on time afterwards and that the line is gone.
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
@@ -48,9 +60,18 @@ void main() {
   /// `--dart-define=FS_REST_SECONDS=180`.
   const restSeconds = int.fromEnvironment('FS_REST_SECONDS', defaultValue: 60);
 
+  /// `setting`: press the page's button to the phone's "Alarms &
+  /// reminders" setting and wait for it to be switched on from outside.
+  const onTimeMode = String.fromEnvironment('FS_REST_ON_TIME');
+
   /// How long after the rest's end the test waits before it looks again.
   /// Without an exact-alarm permission Android may give the alert late.
   const slack = Duration(seconds: 75);
+
+  final lateNotice = find.byKey(const ValueKey<String>('fs-rest-alerts-late'));
+  final onTimeButton = find.byKey(
+    const ValueKey<String>('fs-rest-alerts-on-time'),
+  );
 
   final less = find.byKey(const ValueKey<String>('fs-rest-less-0'));
   final more = find.byKey(const ValueKey<String>('fs-rest-more-0'));
@@ -97,8 +118,13 @@ void main() {
       Set<int> shown = const <int>{},
     }) async {
       await keeper.settled();
-      expect(await alerts.waiting(), waiting, reason: 'waiting');
-      expect(await alerts.shown(), shown, reason: 'shown');
+      expect((await alerts.waiting()).keys.toSet(), waiting, reason: 'waiting');
+      final onScreen = await alerts.shown();
+      expect(
+        <int>[for (final alert in onScreen) alert.id],
+        shown.toList(),
+        reason: 'shown',
+      );
     }
 
     /// When the first lift's running rest ends, by the phone's clock.
@@ -144,6 +170,55 @@ void main() {
     );
     await keeper.settled();
 
+    // On time, or late: what the phone says, and what the page says.
+    final onTime = await alerts.onTime();
+    // ignore: avoid_print
+    print('DEVICE TEST: the phone gives alerts on time: $onTime');
+    if (onTime) {
+      expect(lateNotice, findsNothing);
+    } else {
+      // The line and its button are at the top of the page.
+      tester
+          .state<ScrollableState>(
+            find
+                .descendant(
+                  of: find.byType(WorkoutPage),
+                  matching: find.byType(Scrollable),
+                )
+                .first,
+          )
+          .position
+          .jumpTo(0);
+      await tester.pumpAndSettle();
+      expect(lateNotice, findsOneWidget);
+      if (onTimeMode == 'setting') {
+        await tester.tap(onTimeButton);
+        // ignore: avoid_print
+        print(
+          "DEVICE TEST: the phone's Alarms & reminders setting is open. "
+          'Switch it on and come back.',
+        );
+        for (var i = 0; i < 80 && !await alerts.onTime(); i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 500));
+        }
+        expect(
+          await alerts.onTime(),
+          isTrue,
+          reason: 'The setting was not switched on within 40 seconds.',
+        );
+        // Back in the app: the keeper sets the alert again, on time, and
+        // the line goes.
+        for (var i = 0; i < 40 && lateNotice.evaluate().isNotEmpty; i++) {
+          await tester.pump(const Duration(milliseconds: 500));
+        }
+        expect(lateNotice, findsNothing);
+        expect(onTimeButton, findsNothing);
+        // ignore: avoid_print
+        print('DEVICE TEST: the phone gives alerts on time now');
+      }
+    }
+    await keeper.settled();
+
     // One alert, for this rest. The timer on the page is running.
     final phoneEnd = await restEndOnPhone();
     expect(
@@ -154,6 +229,15 @@ void main() {
           'phone in. Remove the app and start the test again.',
     );
     await expectAlerts(waiting: <int>{id});
+    final storedEnd = (await storedSession(
+      tester,
+      clock,
+    ))!.exercises.first.restEndsAtUtc!;
+    expect(
+      (await alerts.waiting())[id]?.isAtSameMomentAs(storedEnd),
+      isTrue,
+      reason: 'The waiting alert does not carry the stored end of the rest.',
+    );
     // ignore: avoid_print
     print(
       'DEVICE TEST: rest alert set, id $id, for $phoneEnd by the phone clock. '
@@ -172,6 +256,11 @@ void main() {
     // The rest ran out and he was alerted: the alert is shown and no
     // longer waiting. It is left for him to see.
     await expectAlerts(shown: <int>{id});
+    expect(
+      (await alerts.shown()).single.endsAtUtc?.isAtSameMomentAs(storedEnd),
+      isTrue,
+      reason: 'The shown alert does not carry the stored end of the rest.',
+    );
 
     // Reset puts the timer back and clears the alert.
     await showOnWorkoutPage(tester, reset);

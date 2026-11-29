@@ -343,14 +343,20 @@ LocalStore testStore({
   );
 }
 
-/// The phone's part in the rest timer's alert, in a test: it holds what
-/// the app asked for and does nothing on its own. A test plays the phone
-/// with [fire], and plays him with [answer] and [permitted].
+/// The phone's rest alerts, for tests: what [RestAlerts] promises, and
+/// what an Android phone does with it.
+///
+/// An alert is known by its number and the stored end of its rest. One
+/// alert waits per number. Giving an alert that is already on the screen
+/// under the same number and end makes no sound; [heard] counts the
+/// sounds he would hear.
 class FakeRestAlerts implements RestAlerts {
   FakeRestAlerts({
     this.supported = true,
     this.permitted = false,
     this.answer = true,
+    this.exact = true,
+    this.exactAnswer = true,
   });
 
   @override
@@ -362,8 +368,17 @@ class FakeRestAlerts implements RestAlerts {
   /// What he answers when the phone asks.
   bool answer;
 
+  /// Whether the phone gives a waiting alert at its moment.
+  bool exact;
+
+  /// What he leaves the phone's "on time" setting at when it is opened.
+  bool exactAnswer;
+
   /// How often the phone's prompt was shown.
   int asks = 0;
+
+  /// How often the phone's "on time" setting was opened.
+  int settingOpened = 0;
 
   /// When set, the prompt stays open until [Completer.complete] is called.
   Completer<void>? prompt;
@@ -371,33 +386,81 @@ class FakeRestAlerts implements RestAlerts {
   /// When true, the phone cannot be reached: every call throws.
   bool broken = false;
 
-  /// When true, the phone takes no new alert: [schedule] takes back the
-  /// one it held under that number, as the real adapter does before it
-  /// sets a new one, and throws.
+  /// The numbers the phone takes no new alert under: [schedule] throws
+  /// and, as the interface promises, leaves what waits as it is.
+  final Set<int> refuses = <int>{};
+
+  /// When true, the phone takes no new alert at all.
   bool scheduleFails = false;
 
   /// What the phone does between two of the app's readings: called once,
   /// just after [waiting] was read.
   void Function()? afterWaitingRead;
 
+  /// What the phone does after the app has read everything: called once,
+  /// just before the next thing the app asks of it.
+  void Function()? beforeNextCall;
+
   /// The alerts waiting for their moment, with that moment.
   final Map<int, DateTime> waitingAt = <int, DateTime>{};
 
+  /// The stored end each waiting alert is for.
+  final Map<int, DateTime> waitingFor = <int, DateTime>{};
+
+  /// Whether each waiting alert was set to come on time.
+  final Map<int, bool> waitingExact = <int, bool>{};
+
   /// The alerts shown and not cleared.
-  final Set<int> shownIds = <int>{};
+  final List<ShownRestAlert> shownAlerts = <ShownRestAlert>[];
+
+  /// The numbers of the alerts shown and not cleared.
+  Set<int> get shownIds => <int>{for (final alert in shownAlerts) alert.id};
+
+  /// Every sound he heard, by the number of its alert.
+  final List<int> heard = <int>[];
 
   /// Everything the app asked of the phone, in order: `schedule 7`,
-  /// `show 7`, `cancel 7`.
+  /// `show 7`, `take back 7`, `clear 7`.
   final List<String> calls = <String>[];
 
   /// The phone's part: the moment of [id] came and its alert was shown.
   void fire(int id) {
     expect(waitingAt.remove(id), isNotNull, reason: 'No alert $id waits.');
-    shownIds.add(id);
+    waitingExact.remove(id);
+    _post(id, waitingFor.remove(id)!);
+  }
+
+  /// His part: he swipes every alert off the screen.
+  void swipeAway() => shownAlerts.clear();
+
+  /// The phone's part: the app was stopped and its alarms dropped. The
+  /// adapter's own list still names them, so [waiting] does too.
+  void dropAlarms() {
+    _dropped.addAll(waitingFor);
+    waitingAt.clear();
+    waitingFor.clear();
+    waitingExact.clear();
+  }
+
+  final Map<int, DateTime> _dropped = <int, DateTime>{};
+
+  void _post(int id, DateTime endsAtUtc) {
+    final alert = (id: id, endsAtUtc: endsAtUtc.toUtc());
+    if (shownAlerts.contains(alert)) return;
+    shownAlerts.add(alert);
+    heard.add(id);
   }
 
   void _reach() {
     if (broken) throw StateError('The test cut the phone off.');
+  }
+
+  void _act(String call) {
+    _reach();
+    final then = beforeNextCall;
+    beforeNextCall = null;
+    then?.call();
+    calls.add(call);
   }
 
   @override
@@ -415,37 +478,66 @@ class FakeRestAlerts implements RestAlerts {
   }
 
   @override
-  Future<void> schedule(int id, DateTime atUtc) async {
+  Future<bool> onTime() async {
     _reach();
-    calls.add('schedule $id');
-    shownIds.remove(id);
-    if (scheduleFails) {
-      waitingAt.remove(id);
+    return exact;
+  }
+
+  @override
+  Future<bool> openOnTimeSetting() async {
+    _reach();
+    settingOpened++;
+    return exact = exactAnswer;
+  }
+
+  @override
+  Future<void> schedule(
+    int id, {
+    required DateTime endsAtUtc,
+    required DateTime atUtc,
+  }) async {
+    _act('schedule $id');
+    if (scheduleFails || refuses.contains(id)) {
       throw StateError('The test let the phone take no alert.');
     }
+    _dropped.remove(id);
     waitingAt[id] = atUtc;
+    waitingFor[id] = endsAtUtc.toUtc();
+    waitingExact[id] = exact;
   }
 
   @override
-  Future<void> show(int id) async {
-    _reach();
-    calls.add('show $id');
+  Future<void> show(int id, {required DateTime endsAtUtc}) async {
+    _act('show $id');
+    _takeBack(id);
+    _post(id, endsAtUtc);
+  }
+
+  @override
+  Future<void> takeBack(int id) async {
+    _act('take back $id');
+    _takeBack(id);
+  }
+
+  @override
+  Future<void> clear(ShownRestAlert alert) async {
+    _act('clear ${alert.id}');
+    shownAlerts.remove(alert);
+    // As on Android: the alarm waiting under the number goes with it.
+    _takeBack(alert.id);
+  }
+
+  void _takeBack(int id) {
     waitingAt.remove(id);
-    shownIds.add(id);
+    waitingFor.remove(id);
+    waitingExact.remove(id);
+    _dropped.remove(id);
   }
 
   @override
-  Future<void> cancel(int id) async {
+  Future<Map<int, DateTime?>> waiting() async {
     _reach();
-    calls.add('cancel $id');
-    waitingAt.remove(id);
-    shownIds.remove(id);
-  }
-
-  @override
-  Future<Set<int>> waiting() async {
-    _reach();
-    final held = <int>{...waitingAt.keys};
+    final held = <int, DateTime?>{...waitingFor, ..._dropped};
     final then = afterWaitingRead;
     afterWaitingRead = null;
     then?.call();
@@ -453,9 +545,9 @@ class FakeRestAlerts implements RestAlerts {
   }
 
   @override
-  Future<Set<int>> shown() async {
+  Future<List<ShownRestAlert>> shown() async {
     _reach();
-    return <int>{...shownIds};
+    return <ShownRestAlert>[...shownAlerts];
   }
 }
 

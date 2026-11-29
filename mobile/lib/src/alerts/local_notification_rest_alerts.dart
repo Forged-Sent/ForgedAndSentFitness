@@ -9,14 +9,36 @@ import 'rest_alerts.dart';
 ///
 /// The only file in the app that imports that package (a test holds this).
 ///
-/// On Android the phone is asked with an alarm. An alarm is on time only
-/// when the app may set exact alarms; that needs a permission on Android
-/// 12 and later which this app does not declare, so there the alarm is an
-/// inexact one and the phone may give the alert late. Where exact alarms
-/// are allowed (Android 11 and earlier need no permission) an exact one is
-/// used. While the app itself is running it does not wait for a late
-/// alarm: `RestAlertKeeper` gives the alert with [show]. See the feature
-/// contract, FNS-004, for what was measured.
+/// **On time or late.** On Android the phone is asked with an alarm. An
+/// alarm is on time only when the app may set exact alarms. Android 11 and
+/// earlier need no permission for that. On Android 12 and later it is the
+/// permission `SCHEDULE_EXACT_ALARM`, which the app declares and which, on
+/// Android 14 and later, he must switch on himself under "Alarms &
+/// reminders" ([openOnTimeSetting] takes him there). Until he does, the
+/// alarm is an inexact one and the phone may give the alert late. While
+/// the app itself is running it does not wait for a late alarm:
+/// `RestAlertKeeper` gives the alert with [show]. See ADR-0011 and the
+/// feature contract, FNS-004, for what was measured.
+///
+/// **One alert for one rest.** On Android a notification is known by a
+/// tag and a number. The number is the exercise's; the tag is the stored
+/// end of the rest. So:
+///
+/// * the alert of a new rest is another notification than the alert of an
+///   earlier rest of the same exercise still on the screen, and is heard;
+/// * the same alert given twice (by the phone's alarm and by the app) is
+///   one notification, and with `onlyAlertOnce` the second is not heard;
+/// * the plugin's `cancel` without a tag takes back the waiting alarm and
+///   leaves the alert on the screen alone, which has a tag.
+///
+/// The alarm itself is known by the number only, so one alert waits per
+/// exercise, and setting it again replaces it.
+///
+/// **iOS has no tags.** There the end travels in the payload, one
+/// notification is known by its number alone, and taking back a waiting
+/// alert also removes the one on the screen. The app giving an alert
+/// that iOS gives at the same moment could therefore be heard twice.
+/// None of the iOS side has been run.
 class LocalNotificationRestAlerts implements RestAlerts {
   LocalNotificationRestAlerts({FlutterLocalNotificationsPlugin? plugin})
     : _plugin = plugin ?? FlutterLocalNotificationsPlugin();
@@ -30,36 +52,62 @@ class LocalNotificationRestAlerts implements RestAlerts {
   static const String channelName = 'Rest timer';
   static const String channelDescription = 'An alert when a rest is over.';
 
-  /// Carried by every alert of this kind, so that [held] and nothing else
-  /// in the app's future notifications are told apart. Never shown.
+  /// Starts the payload of every alert of this kind, so that these and
+  /// nothing else in the app's future notifications are told apart. The
+  /// stored end follows it. Never shown.
   static const String marker = 'fs-rest-alert';
 
   final FlutterLocalNotificationsPlugin _plugin;
   Future<void>? _ready;
 
-  static const NotificationDetails _details = NotificationDetails(
-    android: AndroidNotificationDetails(
-      channelId,
-      channelName,
-      channelDescription: channelDescription,
-      // Sound, vibration and a banner, as the phone's settings allow.
-      importance: Importance.high,
-      priority: Priority.high,
-      // The line holds nothing private, so the lock screen may show it.
-      visibility: NotificationVisibility.public,
-      // A late alarm for an alert that is already on the screen changes
-      // nothing he can hear. [schedule] and [show] clear the old alert
-      // first, so every new alert is heard.
-      onlyAlertOnce: true,
-    ),
-    // Shown also while the app is open; no number on the app's icon.
-    iOS: DarwinNotificationDetails(
-      presentBanner: true,
-      presentList: true,
-      presentSound: true,
-      presentBadge: false,
-    ),
-  );
+  /// The stored end as the alert carries it: a whole number, the
+  /// microseconds since 1970 in UTC. Nothing else is ever put in a tag.
+  static String tagFor(DateTime endsAtUtc) =>
+      '${endsAtUtc.toUtc().microsecondsSinceEpoch}';
+
+  static String payloadFor(DateTime endsAtUtc) =>
+      '$marker:${tagFor(endsAtUtc)}';
+
+  static DateTime? _endFromTag(String? tag) {
+    final microseconds = tag == null ? null : int.tryParse(tag);
+    return microseconds == null
+        ? null
+        : DateTime.fromMicrosecondsSinceEpoch(microseconds, isUtc: true);
+  }
+
+  static DateTime? _endFromPayload(String payload) =>
+      payload.startsWith('$marker:')
+      ? _endFromTag(payload.substring(marker.length + 1))
+      : null;
+
+  static bool _isOurs(String? payload) =>
+      payload != null && (payload == marker || payload.startsWith('$marker:'));
+
+  static NotificationDetails _details(DateTime endsAtUtc) =>
+      NotificationDetails(
+        android: AndroidNotificationDetails(
+          channelId,
+          channelName,
+          channelDescription: channelDescription,
+          // Sound, vibration and a banner, as the phone's settings allow.
+          importance: Importance.high,
+          priority: Priority.high,
+          // The line holds nothing private, so the lock screen may show it.
+          visibility: NotificationVisibility.public,
+          // The rest this alert is for. See the class comment.
+          tag: tagFor(endsAtUtc),
+          // The same alert given a second time while the first is on the
+          // screen changes nothing he can hear.
+          onlyAlertOnce: true,
+        ),
+        // Shown also while the app is open; no number on the app's icon.
+        iOS: const DarwinNotificationDetails(
+          presentBanner: true,
+          presentList: true,
+          presentSound: true,
+          presentBadge: false,
+        ),
+      );
 
   AndroidFlutterLocalNotificationsPlugin? get _android => _plugin
       .resolvePlatformSpecificImplementation<
@@ -121,74 +169,112 @@ class LocalNotificationRestAlerts implements RestAlerts {
   }
 
   @override
-  Future<void> schedule(int id, DateTime atUtc) async {
+  Future<bool> onTime() async {
+    await _setUp();
+    final android = _android;
+    // iOS gives a local notification at its moment.
+    if (android == null) return true;
+    return await android.canScheduleExactNotifications() ?? false;
+  }
+
+  @override
+  Future<bool> openOnTimeSetting() async {
+    await _setUp();
+    final android = _android;
+    if (android == null) return true;
+    // Opens "Alarms & reminders" for this app and completes when he is
+    // back. Where no permission is needed it opens nothing.
+    await android.requestExactAlarmsPermission();
+    return await android.canScheduleExactNotifications() ?? false;
+  }
+
+  @override
+  Future<void> schedule(
+    int id, {
+    required DateTime endsAtUtc,
+    required DateTime atUtc,
+  }) async {
     await _setUp();
     final at = _wholeSecondNotBefore(atUtc.toUtc());
     final exact = await _android?.canScheduleExactNotifications() ?? false;
-    // An alert of an earlier rest still on the screen goes first.
-    await _plugin.cancel(id: id);
     try {
+      // Nothing is taken back first: the phone replaces the alarm it
+      // holds under this number, and keeps it if it will not take this.
       await _plugin.zonedSchedule(
         id: id,
         title: alertText,
         // A moment in UTC needs no time zone database.
         scheduledDate: tz.TZDateTime.from(at, tz.UTC),
-        notificationDetails: _details,
+        notificationDetails: _details(endsAtUtc),
         androidScheduleMode: exact
             ? AndroidScheduleMode.exactAllowWhileIdle
             : AndroidScheduleMode.inexactAllowWhileIdle,
-        payload: marker,
+        payload: payloadFor(endsAtUtc),
       );
     } on ArgumentError {
       // The moment passed while this was on its way: the plugin takes no
       // moment in the past. The rest is over, so the alert is given now.
-      await _showNow(id);
+      await show(id, endsAtUtc: endsAtUtc);
     }
   }
 
   @override
-  Future<void> show(int id) async {
+  Future<void> show(int id, {required DateTime endsAtUtc}) async {
     await _setUp();
-    // Also takes back the alarm still waiting under this number.
+    // The alarm still waiting under this number goes first, so it cannot
+    // come later. On Android an alert the alarm has just put on the screen
+    // stays (it has a tag, and this names none), and the line below is
+    // then the same alert again, which is not heard.
     await _plugin.cancel(id: id);
-    await _showNow(id);
-  }
-
-  Future<void> _showNow(int id) => _plugin.show(
-    id: id,
-    title: alertText,
-    notificationDetails: _details,
-    payload: marker,
-  );
-
-  @override
-  Future<void> cancel(int id) async {
-    await _setUp();
-    await _plugin.cancel(id: id);
+    await _plugin.show(
+      id: id,
+      title: alertText,
+      notificationDetails: _details(endsAtUtc),
+      payload: payloadFor(endsAtUtc),
+    );
   }
 
   @override
-  Future<Set<int>> waiting() async {
+  Future<void> takeBack(int id) async {
     await _setUp();
-    return <int>{
+    await _plugin.cancel(id: id);
+  }
+
+  @override
+  Future<void> clear(ShownRestAlert alert) async {
+    await _setUp();
+    final end = alert.endsAtUtc;
+    // The plugin takes back the alarm waiting under the number as well.
+    await _plugin.cancel(id: alert.id, tag: end == null ? null : tagFor(end));
+  }
+
+  @override
+  Future<Map<int, DateTime?>> waiting() async {
+    await _setUp();
+    return <int, DateTime?>{
       for (final waiting in await _plugin.pendingNotificationRequests())
-        if (waiting.payload == marker) waiting.id,
+        if (_isOurs(waiting.payload))
+          waiting.id: _endFromPayload(waiting.payload!),
     };
   }
 
   @override
-  Future<Set<int>> shown() async {
+  Future<List<ShownRestAlert>> shown() async {
     await _setUp();
-    final ids = <int>{};
+    final alerts = <ShownRestAlert>[];
     for (final shown in await _plugin.getActiveNotifications()) {
       final id = shown.id;
-      // Android gives a shown notification's channel and not its payload.
-      if (id != null &&
-          (shown.payload == marker || shown.channelId == channelId)) {
-        ids.add(id);
+      if (id == null) continue;
+      final payload = shown.payload;
+      if (_isOurs(payload)) {
+        // iOS gives a shown notification's payload.
+        alerts.add((id: id, endsAtUtc: _endFromPayload(payload!)));
+      } else if (shown.channelId == channelId) {
+        // Android gives its channel and its tag, and not its payload.
+        alerts.add((id: id, endsAtUtc: _endFromTag(shown.tag)));
       }
     }
-    return ids;
+    return alerts;
   }
 
   /// The plugin hands the phone a moment in whole seconds and drops the

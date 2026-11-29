@@ -42,26 +42,37 @@ int restAlertId(String exerciseId) {
 /// alert the phone holds for a rest that is no longer running is taken
 /// back: paused, put back to its full length, its workout finished.
 ///
-/// **An alert the phone already holds for the same end is left alone.**
-/// While it runs, the keeper remembers which stored end it set each
-/// waiting alert for, and does not set it a second time: a call to the
-/// phone that fails then cannot lose an alarm that was good. This is a
-/// saving, not a record; after a relaunch it is empty and each alert is
-/// set once more. If the phone would not take an alert at all, the keeper
-/// still wakes after the end and gives that alert itself.
+/// **One alert for one rest.** Every alert carries the stored end of the
+/// rest it is for, and the phone alerts once for one exercise and one
+/// end. So the keeper may set an alert the phone already holds, or give
+/// one the phone is giving at that very moment, and he still hears it
+/// once. An alert on the screen for an earlier rest of the same exercise
+/// is cleared when the keeper next looks; the waiting alert of a rest
+/// whose end has moved is taken back before the new one is set.
+///
+/// **An alert is set again only when something changed.** While it runs,
+/// the keeper remembers which stored end it set each waiting alert for,
+/// and whether the phone was then giving alerts on time, and leaves that
+/// alert alone. This is a saving, not a record. After a relaunch it is
+/// empty and each alert is set once more, on purpose: the list of waiting
+/// alerts is the adapter's own, and a phone that was told to stop the app
+/// has dropped the alarms that are still on it. Setting an alert the
+/// phone does hold replaces it in one step and cannot lose it. If the
+/// phone would not take an alert at all, the keeper still wakes after the
+/// end and gives that alert itself.
 ///
 /// **A rest that ran out.** Its alert, once shown, is the one he is meant
 /// to see, and is left alone. It goes when he starts that rest again,
 /// puts the timer back, or finishes the workout.
 ///
-/// **While the app is running it does not wait for the phone.** Without a
-/// permission to set exact alarms, which this app does not ask for,
-/// Android may give a scheduled alert late. So the keeper also wakes
-/// itself a moment after the earliest stored end, and if the phone's
-/// alert for a rest that is over is still waiting, it gives the alert
-/// there and then, in place of the waiting one: once, never twice. The
-/// moment is the stored one; this is the same clock, read again. When the
-/// app is not running, the phone's own alert is all there is.
+/// **While the app is running it does not wait for the phone.** Until he
+/// allows alerts on time (Android's "Alarms & reminders"), the phone may
+/// give a scheduled alert late. So the keeper also wakes itself a moment
+/// after the earliest stored end, and if the phone's alert for a rest that
+/// is over is still waiting, it gives the alert there and then, in place
+/// of the waiting one. The moment is the stored one; this is the same
+/// clock, read again. When the app is not running, the phone's own alert
+/// is all there is.
 ///
 /// **An alert more than a minute late is no alert.** If the app finds a
 /// rest over by more than [lateLimit] and its alert still waiting (the
@@ -71,7 +82,9 @@ int restAlertId(String exerciseId) {
 /// **Asking.** Only a [sync] that follows his starting a rest may ask,
 /// and only if he was never asked before. That he was asked is stored
 /// before the phone's prompt is shown, so whatever happens to the prompt
-/// he is not asked a second time.
+/// he is not asked a second time. Alerts on time are never asked for:
+/// the page says that they may come late and offers the way to the
+/// phone's setting ([openOnTimeSetting]), and that is all.
 ///
 /// Plain Dart: it knows the capability interface, never the notification
 /// package.
@@ -113,9 +126,11 @@ class RestAlertKeeper {
   /// Wakes the keeper a moment after the earliest stored end.
   Timer? _wake;
 
-  /// The stored end each waiting alert was set for by this keeper, while
-  /// the phone still holds it.
-  final Map<int, DateTime> _setFor = <int, DateTime>{};
+  /// The stored end each waiting alert was set for by this keeper, and
+  /// whether the phone was giving alerts on time then, while the phone
+  /// still holds it.
+  final Map<int, ({DateTime endsAtUtc, bool onTime})> _setFor =
+      <int, ({DateTime endsAtUtc, bool onTime})>{};
 
   /// The alerts the phone would not take, with the stored end each was
   /// meant for. The keeper gives these itself when it wakes.
@@ -133,6 +148,9 @@ class RestAlertKeeper {
 
   bool _off = false;
   final StreamController<bool> _offChanges = StreamController<bool>.broadcast();
+  bool _late = false;
+  final StreamController<bool> _lateChanges =
+      StreamController<bool>.broadcast();
 
   /// Whether the page should say that rest alerts are off: the platform
   /// has them, he has been asked, and the phone does not allow them. The
@@ -144,6 +162,28 @@ class RestAlertKeeper {
     final changes = _offChanges.stream.listen(controller.add);
     controller.onCancel = changes.cancel;
   });
+
+  /// Whether the page should say that rest alerts may come late: the
+  /// phone allows them, and does not give them on time until he allows
+  /// that too. The current value at once, then every change.
+  Stream<bool> watchLate() => Stream<bool>.multi((controller) {
+    controller.add(_late);
+    final changes = _lateChanges.stream.listen(controller.add);
+    controller.onCancel = changes.cancel;
+  });
+
+  /// He asked, on the page, for the phone's setting that lets alerts come
+  /// on time. Opens it and, once he is back, sets the waiting alerts as
+  /// the phone now allows. Never throws.
+  Future<void> openOnTimeSetting() async {
+    if (!_alerts.supported || _disposed) return;
+    try {
+      await _alerts.openOnTimeSetting();
+    } on Object {
+      // The setting did not open. Things stay as they are.
+    }
+    await sync();
+  }
 
   /// Brings the phone's alerts in line with the store. Never throws: if
   /// the phone or the store cannot be reached, things stay as they are
@@ -168,6 +208,7 @@ class RestAlertKeeper {
     _wake?.cancel();
     _wake = null;
     unawaited(_offChanges.close());
+    unawaited(_lateChanges.close());
   }
 
   Future<void> _sync({required bool mayAsk}) async {
@@ -182,18 +223,20 @@ class RestAlertKeeper {
       }
     }
     _setOff(!allowed && asked);
+    final onTime = allowed && await _alerts.onTime();
+    _setLate(allowed && !onTime);
 
     // Read after the prompt, which can stay open for as long as he likes.
     final ends = await _workouts.restEnds(_ownerId);
     final now = _clock.now().toUtc();
     final ahead = _clockAhead();
-    final keep = <int>{};
+    final endOf = <int, DateTime>{};
     final due = <int, DateTime>{};
     final over = <int, DateTime>{};
     DateTime? next;
     for (final MapEntry(key: exerciseId, value: endsAtUtc) in ends.entries) {
       final id = restAlertId(exerciseId);
-      keep.add(id);
+      endOf[id] = endsAtUtc;
       if (endsAtUtc.isAfter(now)) {
         due[id] = endsAtUtc;
         if (next == null || endsAtUtc.isBefore(next)) next = endsAtUtc;
@@ -202,17 +245,35 @@ class RestAlertKeeper {
       }
     }
 
-    final waiting = await _alerts.waiting();
+    final waiting = Map<int, DateTime?>.of(await _alerts.waiting());
     // Read after [waiting]: an alert the phone gives between the two
-    // readings is then seen as shown, and is not given a second time.
+    // readings is then seen as shown.
     final shown = await _alerts.shown();
-    for (final id in <int>{...waiting, ...shown}) {
-      if (!allowed || !keep.contains(id)) await _alerts.cancel(id);
+    final given = <int>{};
+    // On the screen, and not for a rest the store holds as it is now: the
+    // alert of an earlier rest of the exercise, or of a rest that was put
+    // back or finished.
+    for (final alert in shown) {
+      final end = endOf[alert.id];
+      if (allowed && end != null && _same(alert.endsAtUtc, end)) {
+        given.add(alert.id);
+        continue;
+      }
+      await _alerts.clear(alert);
+      // The alert waiting under that number may have gone with it.
+      waiting.remove(alert.id);
+    }
+    // Waiting, and not for a rest the store holds as it is now.
+    for (final MapEntry(key: id, value: end) in waiting.entries.toList()) {
+      final stored = endOf[id];
+      if (allowed && stored != null && _same(end, stored)) continue;
+      await _alerts.takeBack(id);
+      waiting.remove(id);
     }
     _setFor.removeWhere(
-      (id, _) => !allowed || !keep.contains(id) || !waiting.contains(id),
+      (id, set) => !allowed || !_same(waiting[id], set.endsAtUtc),
     );
-    _missed.removeWhere((id, _) => !allowed || !keep.contains(id));
+    _missed.removeWhere((id, _) => !allowed || !endOf.containsKey(id));
     _wake?.cancel();
     _wake = null;
     if (!allowed || _disposed) return;
@@ -223,15 +284,33 @@ class RestAlertKeeper {
     }
 
     for (final MapEntry(key: id, value: endsAtUtc) in due.entries) {
-      // The phone holds this alert for this end already.
-      if (_setFor[id] == endsAtUtc) continue;
+      // The phone has given this rest's alert already: it went off while
+      // the keeper was reading. There is nothing left to set.
+      if (given.contains(id)) {
+        _setFor.remove(id);
+        _missed.remove(id);
+        continue;
+      }
+      // This keeper set this alert for this end, the phone still holds
+      // it, and nothing about how the phone gives it has changed.
+      final set = _setFor[id];
+      if (set != null &&
+          _same(set.endsAtUtc, endsAtUtc) &&
+          set.onTime == onTime) {
+        continue;
+      }
       try {
-        await _alerts.schedule(id, endsAtUtc.subtract(ahead));
-        _setFor[id] = endsAtUtc;
+        await _alerts.schedule(
+          id,
+          endsAtUtc: endsAtUtc,
+          atUtc: endsAtUtc.subtract(ahead),
+        );
+        _setFor[id] = (endsAtUtc: endsAtUtc, onTime: onTime);
         _missed.remove(id);
       } on Object {
-        // The phone took no alert. The others are still set, and this one
-        // is given by the keeper when it wakes.
+        // The phone took no new alert. The others are still set; one it
+        // already held for this end still waits; and the keeper gives
+        // this alert itself when it wakes, unless the phone has by then.
         _setFor.remove(id);
         _missed[id] = endsAtUtc;
       }
@@ -239,27 +318,38 @@ class RestAlertKeeper {
     // Over, and the phone has not alerted: the app is running, so he is
     // alerted now and the waiting alert is taken back. Unless it is too
     // late to be of use: then the waiting alert goes and nothing is shown.
-    // An alert the phone has shown is never given again.
+    // An alert the phone has shown is not given again; if the phone gives
+    // it while this is on its way, the second is the same alert and is not
+    // heard.
     for (final MapEntry(key: id, value: endedAtUtc) in over.entries) {
-      if (shown.contains(id)) {
+      if (given.contains(id)) {
         _missed.remove(id);
         continue;
       }
-      final stillWaiting = waiting.contains(id);
+      final stillWaiting = waiting.containsKey(id);
       if (!stillWaiting && _missed[id] != endedAtUtc) continue;
       if (now.difference(endedAtUtc) <= lateLimit) {
-        await _alerts.show(id);
+        await _alerts.show(id, endsAtUtc: endedAtUtc);
       } else if (stillWaiting) {
-        await _alerts.cancel(id);
+        await _alerts.takeBack(id);
       }
       _missed.remove(id);
     }
   }
 
+  static bool _same(DateTime? held, DateTime stored) =>
+      held != null && held.isAtSameMomentAs(stored);
+
   void _setOff(bool off) {
     if (off == _off || _disposed) return;
     _off = off;
     _offChanges.add(off);
+  }
+
+  void _setLate(bool late) {
+    if (late == _late || _disposed) return;
+    _late = late;
+    _lateChanges.add(late);
   }
 }
 
@@ -289,4 +379,9 @@ final restAlertKeeperProvider = Provider<RestAlertKeeper>((ref) {
 /// True while the workout page should say that rest alerts are off.
 final restAlertsOffProvider = StreamProvider<bool>(
   (ref) => ref.watch(restAlertKeeperProvider).watchOff(),
+);
+
+/// True while the workout page should say that rest alerts may come late.
+final restAlertsLateProvider = StreamProvider<bool>(
+  (ref) => ref.watch(restAlertKeeperProvider).watchLate(),
 );

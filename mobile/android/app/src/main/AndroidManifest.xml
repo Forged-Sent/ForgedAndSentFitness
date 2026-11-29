@@ -1,4 +1,14 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- The rest timer's alert, on time (ADR-0011, the maintainer's decision
+         of 2026-11-29). With this permission granted the alert is set as an
+         exact alarm and comes at zero also when the phone has been locked
+         for a while. On Android 14 and later it is NOT granted when the app
+         is installed: he switches it on under "Alarms & reminders", which
+         the workout page opens for him when he asks. Without the grant the
+         alert is an inexact alarm and may come late. USE_EXACT_ALARM, the
+         permission that needs no grant and that Google Play reviews, is not
+         declared. -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <application
         android:label="Forged &amp; Sent"
         android:name="${applicationName}"

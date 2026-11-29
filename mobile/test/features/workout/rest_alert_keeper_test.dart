@@ -111,6 +111,26 @@ void main() {
       await keeper.sync();
 
       expect(phone.waitingAt, <int, DateTime>{squat: later});
+      expect(phone.waitingFor, <int, DateTime>{squat: later});
+      // The alert for the old end is wrong whatever happens next, so it
+      // goes before the new one is set.
+      expect(phone.calls, <String>[
+        'schedule $squat',
+        'take back $squat',
+        'schedule $squat',
+      ]);
+    });
+
+    test('every alert carries the stored end of its rest', () async {
+      final later = inTwoMinutes.add(const Duration(seconds: 30));
+      rests.ends = <String, DateTime>{'squat': inTwoMinutes, 'plank': later};
+
+      await keeperOn(clockAhead: () => const Duration(days: 2)).sync();
+
+      expect(phone.waitingFor, <int, DateTime>{
+        squat: inTwoMinutes,
+        plank: later,
+      });
     });
 
     test('two exercises resting at once have one alert each', () async {
@@ -148,7 +168,7 @@ void main() {
       await keeper.sync();
 
       expect(phone.waitingAt, isEmpty);
-      expect(phone.calls.last, 'cancel $squat');
+      expect(phone.calls.last, 'take back $squat');
     });
 
     test('an alert already shown is cleared too', () async {
@@ -161,6 +181,28 @@ void main() {
       await keeper.sync();
 
       expect(phone.shownIds, isEmpty);
+    });
+
+    test('started again after it ran out: the old alert is cleared from the '
+        'screen, and the new rest\'s alert is heard when its time '
+        'comes', () async {
+      final keeper = keeperOn();
+      rests.ends = <String, DateTime>{'squat': inTwoMinutes};
+      await keeper.sync();
+      phone.fire(squat);
+      expect(phone.heard, <int>[squat]);
+
+      clock.time = now.add(const Duration(minutes: 4));
+      final next = clock.time.toUtc().add(const Duration(seconds: 120));
+      rests.ends = <String, DateTime>{'squat': next};
+      await keeper.sync();
+
+      expect(phone.shownAlerts, isEmpty);
+      expect(phone.waitingFor, <int, DateTime>{squat: next});
+
+      phone.fire(squat);
+      expect(phone.heard, <int>[squat, squat]);
+      expect(phone.shownAlerts, <Object>[(id: squat, endsAtUtc: next)]);
     });
 
     test('only that rest\'s alert goes', () async {
@@ -229,6 +271,7 @@ void main() {
       expect(phone.asks, 1);
       expect(phone.calls, isEmpty);
       expect(await keeper.watchOff().first, isTrue);
+      expect(await keeper.watchLate().first, isFalse);
 
       await keeper.sync(mayAsk: true);
       await keeper.sync(mayAsk: true);
@@ -311,19 +354,94 @@ void main() {
       expect(phone.shownIds, isEmpty);
     });
 
-    test(
-      'the phone lost the alert with the app: it is set again, once',
-      () async {
-        rests.ends = <String, DateTime>{'squat': inTwoMinutes};
-        await keeperOn().sync();
-        phone.waitingAt.clear();
+    test('the phone dropped the alarm when the app was stopped, though the '
+        'adapter still lists it: it is set again, once', () async {
+      rests.ends = <String, DateTime>{'squat': inTwoMinutes};
+      await keeperOn().sync();
+      phone.dropAlarms();
+      phone.calls.clear();
 
-        clock.time = now.add(const Duration(seconds: 50));
-        await keeperOn().sync();
+      clock.time = now.add(const Duration(seconds: 50));
+      final relaunched = keeperOn();
+      await relaunched.sync();
+      await relaunched.sync();
 
-        expect(phone.waitingAt, <int, DateTime>{squat: inTwoMinutes});
-      },
-    );
+      expect(phone.calls, <String>['schedule $squat']);
+      expect(phone.waitingAt, <int, DateTime>{squat: inTwoMinutes});
+    });
+
+    test('a new keeper sets the alert the phone still holds once more; a '
+        'phone that takes no new alert then keeps the one it held, and '
+        'he is alerted once', () async {
+      rests.ends = <String, DateTime>{'squat': inTwoMinutes};
+      await keeperOn().sync();
+      phone.calls.clear();
+
+      // Relaunched. The phone refuses every new alarm from here on.
+      phone.scheduleFails = true;
+      clock.time = now.add(const Duration(seconds: 50));
+      final relaunched = keeperOn();
+      await relaunched.sync();
+      await relaunched.sync();
+
+      expect(phone.waitingAt, <int, DateTime>{squat: inTwoMinutes});
+      expect(phone.waitingFor, <int, DateTime>{squat: inTwoMinutes});
+      expect(phone.calls.toSet(), <String>{'schedule $squat'});
+
+      // The alarm the phone kept goes off at the end. The keeper adds
+      // nothing to it.
+      phone.fire(squat);
+      clock.time = now.add(const Duration(seconds: 125));
+      await relaunched.sync();
+      expect(phone.heard, <int>[squat]);
+      expect(phone.calls.where((call) => call.startsWith('show')), isEmpty);
+    });
+
+    test('relaunched just before the end, and the phone\'s alarm goes off '
+        'while the new keeper is reading: nothing is set again, and he '
+        'hears it once', () async {
+      rests.ends = <String, DateTime>{'squat': inTwoMinutes};
+      await keeperOn().sync();
+      phone.calls.clear();
+
+      clock.time = now.add(const Duration(seconds: 119, milliseconds: 600));
+      phone.afterWaitingRead = () => phone.fire(squat);
+      final relaunched = keeperOn();
+      await relaunched.sync();
+
+      expect(phone.calls, isEmpty);
+      expect(phone.waitingAt, isEmpty);
+      expect(phone.heard, <int>[squat]);
+
+      clock.time = now.add(const Duration(seconds: 123));
+      await relaunched.sync();
+      expect(phone.calls, isEmpty);
+      expect(phone.heard, <int>[squat]);
+    });
+
+    test('relaunched just before the end, and the alarm goes off after the '
+        'new keeper has read everything: the alert it then sets again is '
+        'the same alert, and he hears it once', () async {
+      rests.ends = <String, DateTime>{'squat': inTwoMinutes};
+      await keeperOn().sync();
+      phone.calls.clear();
+
+      clock.time = now.add(const Duration(seconds: 119, milliseconds: 600));
+      phone.beforeNextCall = () => phone.fire(squat);
+      final relaunched = keeperOn();
+      await relaunched.sync();
+      expect(phone.calls, <String>['schedule $squat']);
+      expect(phone.heard, <int>[squat]);
+
+      // The alarm set again goes off as well: the same number and end.
+      phone.fire(squat);
+      clock.time = now.add(const Duration(seconds: 123));
+      await relaunched.sync();
+
+      expect(phone.heard, <int>[squat]);
+      expect(phone.shownAlerts, <Object>[(id: squat, endsAtUtc: inTwoMinutes)]);
+      expect(phone.waitingAt, isEmpty);
+    });
 
     test('relaunched after the rest ended and the phone alerted: the alert '
         'is left as it is, and he is not alerted a second time', () async {
@@ -344,7 +462,7 @@ void main() {
       rests.ends = <String, DateTime>{'squat': inTwoMinutes};
       await keeperOn().sync();
       phone.fire(squat);
-      phone.shownIds.clear();
+      phone.swipeAway();
       phone.calls.clear();
 
       clock.time = now.add(const Duration(minutes: 5));
@@ -378,7 +496,7 @@ void main() {
       clock.time = now.add(const Duration(seconds: 181));
       await keeperOn().sync();
 
-      expect(phone.calls, <String>['cancel $squat']);
+      expect(phone.calls, <String>['take back $squat']);
       expect(phone.shownIds, isEmpty);
       expect(phone.waitingAt, isEmpty);
     });
@@ -608,13 +726,14 @@ void main() {
     });
 
     test(
-      'an alert he cleared from the phone while it waited is set again',
+      'an alert the phone no longer lists while it should wait is set again',
       () async {
         rests.ends = <String, DateTime>{'squat': inTwoMinutes};
         final keeper = keeperOn();
         await keeper.sync();
 
         phone.waitingAt.clear();
+        phone.waitingFor.clear();
         await keeper.sync();
 
         expect(phone.waitingAt, <int, DateTime>{squat: inTwoMinutes});
@@ -623,22 +742,25 @@ void main() {
 
     test('one alert the phone will not take does not stop the others, and '
         'is tried again', () async {
-      rests.ends = <String, DateTime>{'squat': inTwoMinutes};
+      final later = inTwoMinutes.add(const Duration(seconds: 30));
+      // Two rests at once, and the phone refuses the first of them.
+      rests.ends = <String, DateTime>{'squat': inTwoMinutes, 'plank': later};
+      phone.refuses.add(squat);
       final keeper = keeperOn();
-      phone.scheduleFails = true;
-      await keeper.sync();
-      expect(phone.waitingAt, isEmpty);
 
-      phone.scheduleFails = false;
-      rests.ends = <String, DateTime>{
-        'squat': inTwoMinutes,
-        'plank': inTwoMinutes.add(const Duration(seconds: 30)),
-      };
       await keeper.sync();
 
+      expect(phone.calls, <String>['schedule $squat', 'schedule $plank']);
+      expect(phone.waitingAt, <int, DateTime>{plank: later});
+
+      phone.refuses.clear();
+      phone.calls.clear();
+      await keeper.sync();
+
+      expect(phone.calls, <String>['schedule $squat']);
       expect(phone.waitingAt, <int, DateTime>{
         squat: inTwoMinutes,
-        plank: inTwoMinutes.add(const Duration(seconds: 30)),
+        plank: later,
       });
     });
 
@@ -675,6 +797,41 @@ void main() {
 
       expect(phone.calls, isEmpty);
       expect(phone.shownIds, <int>{squat});
+      expect(phone.heard, <int>[squat]);
+    });
+
+    test('the phone gives the alert after the keeper has read everything '
+        'and before the keeper gives it: it is the same alert, and he '
+        'hears it once', () async {
+      rests.ends = <String, DateTime>{'squat': inTwoMinutes};
+      final keeper = keeperOn();
+      await keeper.sync();
+      phone.calls.clear();
+
+      // The rest is over and the alert still waits, so the keeper gives
+      // it. At that moment the phone's late alarm goes off.
+      clock.time = now.add(const Duration(seconds: 121));
+      phone.beforeNextCall = () => phone.fire(squat);
+      await keeper.sync();
+
+      expect(phone.calls, <String>['show $squat']);
+      expect(phone.heard, <int>[squat]);
+      expect(phone.shownAlerts, <Object>[(id: squat, endsAtUtc: inTwoMinutes)]);
+      expect(phone.waitingAt, isEmpty);
+    });
+
+    test('the alert the keeper gave is still on the screen when it looks '
+        'again: nothing more is given', () async {
+      rests.ends = <String, DateTime>{'squat': inTwoMinutes};
+      final keeper = keeperOn();
+      await keeper.sync();
+
+      clock.time = now.add(const Duration(seconds: 121));
+      await keeper.sync();
+      await keeper.sync();
+      await keeperOn().sync();
+
+      expect(phone.heard, <int>[squat]);
     });
 
     test('a phone that cannot be reached breaks nothing, and the next try '
@@ -716,7 +873,119 @@ void main() {
         expect(rests.reads, 0);
         expect(await settings.restAlertAsked(), isFalse);
         expect(await keeper.watchOff().first, isFalse);
+        expect(await keeper.watchLate().first, isFalse);
       },
     );
+  });
+
+  group('on time or late (the maintainer\'s decision of 2026-11-29)', () {
+    test('a phone that gives alerts on time: nothing is said', () async {
+      rests.ends = <String, DateTime>{'squat': inTwoMinutes};
+      final keeper = keeperOn();
+
+      await keeper.sync(mayAsk: true);
+
+      expect(phone.waitingExact, <int, bool>{squat: true});
+      expect(await keeper.watchLate().first, isFalse);
+      expect(phone.settingOpened, 0);
+    });
+
+    test('a phone that does not: the alert is set all the same, the page is '
+        'to say it may come late, and nothing opens the phone\'s '
+        'setting', () async {
+      phone.exact = false;
+      rests.ends = <String, DateTime>{'squat': inTwoMinutes};
+      final keeper = keeperOn();
+
+      await keeper.sync(mayAsk: true);
+      await keeper.sync();
+
+      expect(phone.waitingAt, <int, DateTime>{squat: inTwoMinutes});
+      expect(phone.waitingExact, <int, bool>{squat: false});
+      expect(await keeper.watchLate().first, isTrue);
+      expect(await keeper.watchOff().first, isFalse);
+      expect(phone.settingOpened, 0);
+      expect(phone.asks, 0);
+    });
+
+    test('he opens the setting from the page and allows it: the waiting '
+        'alert is set again, on time, and the page stops saying '
+        'late', () async {
+      phone.exact = false;
+      rests.ends = <String, DateTime>{'squat': inTwoMinutes};
+      final keeper = keeperOn();
+      await keeper.sync();
+      final late = <bool>[];
+      final listening = keeper.watchLate().listen(late.add);
+      addTearDown(listening.cancel);
+      phone.calls.clear();
+
+      await keeper.openOnTimeSetting();
+      await pumpEventQueue();
+
+      expect(phone.settingOpened, 1);
+      expect(phone.calls, <String>['schedule $squat']);
+      expect(phone.waitingExact, <int, bool>{squat: true});
+      expect(phone.waitingAt, <int, DateTime>{squat: inTwoMinutes});
+      expect(late, <bool>[true, false]);
+    });
+
+    test('he opens the setting and leaves it off: everything stays as it '
+        'was', () async {
+      phone.exact = false;
+      phone.exactAnswer = false;
+      rests.ends = <String, DateTime>{'squat': inTwoMinutes};
+      final keeper = keeperOn();
+      await keeper.sync();
+      phone.calls.clear();
+
+      await keeper.openOnTimeSetting();
+
+      expect(phone.settingOpened, 1);
+      expect(phone.calls, isEmpty);
+      expect(phone.waitingExact, <int, bool>{squat: false});
+      expect(await keeper.watchLate().first, isTrue);
+    });
+
+    test('he allows it in the phone\'s settings by himself: the next look '
+        'sets the waiting alert again, on time', () async {
+      phone.exact = false;
+      rests.ends = <String, DateTime>{'squat': inTwoMinutes};
+      final keeper = keeperOn();
+      await keeper.sync();
+
+      phone.exact = true;
+      await keeper.sync();
+
+      expect(phone.waitingExact, <int, bool>{squat: true});
+      expect(await keeper.watchLate().first, isFalse);
+    });
+
+    test('a setting that will not open breaks nothing', () async {
+      phone.exact = false;
+      rests.ends = <String, DateTime>{'squat': inTwoMinutes};
+      final keeper = keeperOn();
+      await keeper.sync();
+
+      phone.broken = true;
+      await keeper.openOnTimeSetting();
+      phone.broken = false;
+      await keeper.sync();
+
+      expect(phone.waitingAt, <int, DateTime>{squat: inTwoMinutes});
+    });
+
+    test('notifications refused: it says off, never late', () async {
+      phone.permitted = false;
+      phone.answer = false;
+      phone.exact = false;
+      rests.ends = <String, DateTime>{'squat': inTwoMinutes};
+      final keeper = keeperOn();
+
+      await keeper.sync(mayAsk: true);
+
+      expect(await keeper.watchOff().first, isTrue);
+      expect(await keeper.watchLate().first, isFalse);
+    });
   });
 }

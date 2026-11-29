@@ -30,6 +30,14 @@ final Finder _offNotice = find.byKey(
   const ValueKey<String>('fs-rest-alerts-off'),
 );
 
+final Finder _lateNotice = find.byKey(
+  const ValueKey<String>('fs-rest-alerts-late'),
+);
+
+final Finder _onTimeSetting = find.byKey(
+  const ValueKey<String>('fs-rest-alerts-on-time'),
+);
+
 Future<void> _tapOnPage(WidgetTester tester, Finder finder) async {
   await showOnWorkoutPage(tester, finder);
   await tester.tap(finder);
@@ -175,7 +183,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(_goLabel(tester, 0), 'Resume');
       expect(phone.waitingAt, isEmpty);
-      expect(phone.calls.last, 'cancel $id');
+      expect(phone.calls.last, 'take back $id');
 
       // A minute later he carries on: 90 seconds from then.
       app.clock.time = liftingEvening.add(const Duration(seconds: 90));
@@ -200,7 +208,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(phone.waitingAt, isEmpty);
-      expect(phone.calls.last, 'cancel $id');
+      expect(phone.calls.last, 'take back $id');
       expect(_goLabel(tester, 0), 'Start');
     });
 
@@ -344,6 +352,9 @@ void main() {
       expect(find.text(restAlertsOffNotice), findsOneWidget);
       expect(find.byType(Dialog), findsNothing);
       expect(find.byType(SnackBar), findsNothing);
+      // Off is all it says: the way to alerts on time is not offered.
+      expect(_lateNotice, findsNothing);
+      expect(_onTimeSetting, findsNothing);
     });
 
     testWidgets('refused, then the app is killed and started again: still '
@@ -431,12 +442,14 @@ void main() {
       final id = await _alertId(tester, app, 0);
       await tester.tap(_rest('go', 0));
       await tester.pumpAndSettle();
-      phone.waitingAt.clear();
+      phone.dropAlarms();
+      phone.calls.clear();
 
       app.clock.time = liftingEvening.add(const Duration(seconds: 50));
       await relaunchApp(tester, app);
 
       expect(find.byType(WorkoutPage), findsNothing);
+      expect(phone.calls, <String>['schedule $id']);
       expect(phone.waitingAt, <int, DateTime>{id: twoMinutes});
     });
 
@@ -499,6 +512,116 @@ void main() {
       await tester.pump(const Duration(seconds: 123));
 
       expect(phone.shownIds, <int>{id});
+    });
+  });
+
+  group('alerts on time (the maintainer\'s decision of 2026-11-29)', () {
+    testWidgets('where the phone gives alerts on time the page says nothing '
+        'about it', (tester) async {
+      final phone = FakeRestAlerts(permitted: true);
+      await _started(tester, phone);
+      await tester.tap(_rest('go', 0));
+      await tester.pumpAndSettle();
+
+      tester.state<ScrollableState>(workoutScrollable).position.jumpTo(0);
+      await tester.pumpAndSettle();
+      expect(_lateNotice, findsNothing);
+      expect(_onTimeSetting, findsNothing);
+      expect(phone.settingOpened, 0);
+    });
+
+    testWidgets('where it does not, the alert is set as before, one quiet '
+        'line says it may come late, and nothing is opened or '
+        'asked', (tester) async {
+      final phone = FakeRestAlerts(permitted: true, exact: false);
+      final app = await _started(tester, phone);
+      final id = await _alertId(tester, app, 0);
+      await tester.tap(_rest('go', 0));
+      await tester.pumpAndSettle();
+
+      expect(phone.waitingAt, <int, DateTime>{id: twoMinutes});
+      expect(phone.waitingExact, <int, bool>{id: false});
+      tester.state<ScrollableState>(workoutScrollable).position.jumpTo(0);
+      await tester.pumpAndSettle();
+      expect(_lateNotice, findsOneWidget);
+      expect(find.text(restAlertsLateNotice), findsOneWidget);
+      expect(_offNotice, findsNothing);
+      expect(
+        tester.widget<FsButton>(_onTimeSetting).label,
+        'Alarms & reminders',
+      );
+      expect(find.byType(Dialog), findsNothing);
+      expect(find.byType(SnackBar), findsNothing);
+      expect(phone.settingOpened, 0);
+      expect(phone.asks, 0);
+    });
+
+    testWidgets('the button under the line opens the phone\'s setting; he '
+        'allows it there, the running rest\'s alert is set again on time, '
+        'and the line and the button go', (tester) async {
+      final phone = FakeRestAlerts(permitted: true, exact: false);
+      final app = await _started(tester, phone);
+      final id = await _alertId(tester, app, 0);
+      await tester.tap(_rest('go', 0));
+      await tester.pumpAndSettle();
+      phone.calls.clear();
+
+      await _tapOnPage(tester, _onTimeSetting);
+
+      expect(phone.settingOpened, 1);
+      expect(phone.calls, <String>['schedule $id']);
+      expect(phone.waitingExact, <int, bool>{id: true});
+      expect(phone.waitingAt, <int, DateTime>{id: twoMinutes});
+      expect(_lateNotice, findsNothing);
+      expect(_onTimeSetting, findsNothing);
+    });
+
+    testWidgets('he opens the setting and leaves it off: the line stays, the '
+        'timer and its alert are as they were', (tester) async {
+      final phone = FakeRestAlerts(
+        permitted: true,
+        exact: false,
+        exactAnswer: false,
+      );
+      final app = await _started(tester, phone);
+      final id = await _alertId(tester, app, 0);
+      await tester.tap(_rest('go', 0));
+      await tester.pumpAndSettle();
+      phone.calls.clear();
+
+      await _tapOnPage(tester, _onTimeSetting);
+
+      expect(phone.settingOpened, 1);
+      expect(phone.calls, isEmpty);
+      expect(phone.waitingAt, <int, DateTime>{id: twoMinutes});
+      tester.state<ScrollableState>(workoutScrollable).position.jumpTo(0);
+      await tester.pumpAndSettle();
+      expect(_lateNotice, findsOneWidget);
+      expect(_onTimeSetting, findsOneWidget);
+      await showOnWorkoutPage(tester, _rest('go', 0));
+      expect(_goLabel(tester, 0), 'Pause');
+    });
+
+    testWidgets('the line is not there before a workout is started, nor '
+        'after it is finished', (tester) async {
+      final phone = FakeRestAlerts(permitted: true, exact: false);
+      await pumpApp(
+        tester,
+        clock: TestClock(liftingEvening),
+        restAlerts: phone,
+      );
+      await openTodaysWorkout(tester);
+      expect(_lateNotice, findsNothing);
+
+      await startWorkout(tester);
+      tester.state<ScrollableState>(workoutScrollable).position.jumpTo(0);
+      await tester.pumpAndSettle();
+      expect(_lateNotice, findsOneWidget);
+
+      await _finish(tester);
+      tester.state<ScrollableState>(workoutScrollable).position.jumpTo(0);
+      await tester.pumpAndSettle();
+      expect(_lateNotice, findsNothing);
     });
   });
 

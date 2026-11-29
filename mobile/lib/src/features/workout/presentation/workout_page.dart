@@ -42,6 +42,19 @@ const String restAlertsOffNotice =
     'Rest alerts are off. To be alerted when a rest is over, turn on '
     'notifications for this app in the phone’s settings.';
 
+/// What the page says, as quietly, while a workout is in progress and the
+/// phone allows the rest timer's alert but not on time: on Android 14 and
+/// later that is a setting of the phone, "Alarms & reminders", which is
+/// off until he switches it on. The app never asks for it; this line says
+/// what he gets without it, and the button under it opens the setting.
+const String restAlertsLateNotice =
+    'Rest alerts can come late while the phone is locked. To be alerted '
+    'on time, allow alarms and reminders for this app.';
+
+/// The button under [restAlertsLateNotice]: the name of the phone's own
+/// setting, which it opens.
+const String restAlertsOnTimeSetting = 'Alarms & reminders';
+
 /// The names the page keeps a change by while it is not stored. A set's
 /// and an exercise's ids are in theirs, so each is told apart.
 const String _startChange = 'start';
@@ -364,6 +377,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
     final state = ref.watch(workoutViewModelProvider(widget.day));
     final view = state.value;
     final alertsOff = ref.watch(restAlertsOffProvider).value ?? false;
+    final alertsLate = ref.watch(restAlertsLateProvider).value ?? false;
     final colors = FsColors.of(context);
 
     final bar = Padding(
@@ -508,6 +522,26 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
                   key: const ValueKey<String>('fs-rest-alerts-off'),
                   color: colors.textMuted,
                 ),
+              if (view.live && alertsLate) ...<Widget>[
+                _Notice(
+                  restAlertsLateNotice,
+                  key: const ValueKey<String>('fs-rest-alerts-late'),
+                  color: colors.textMuted,
+                ),
+                const SizedBox(height: 8),
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: FsButton.mini(
+                    key: const ValueKey<String>('fs-rest-alerts-on-time'),
+                    label: restAlertsOnTimeSetting,
+                    semanticLabel:
+                        'Open the phone\u2019s Alarms and reminders setting',
+                    onPressed: () => unawaited(
+                      ref.read(restAlertKeeperProvider).openOnTimeSetting(),
+                    ),
+                  ),
+                ),
+              ],
               const SizedBox(height: 12),
               if (session == null)
                 ..._withSupersets(
