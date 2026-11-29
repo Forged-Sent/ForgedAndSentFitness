@@ -90,7 +90,7 @@ The emulator test has to run on a lifting day whatever day it really is, so `sta
 **Known gaps, on the [work board](../../knowledge/WORK.md)**
 
 - A workout that is never finished stays "in progress" on Train for good.
-- The rest timer's alert comes late on Android when he left the app or locked the phone more than about a minute before zero: 41 to 45 seconds late, measured. On time there needs an exact-alarm permission, which is the maintainer's call (the proposed addition below).
+- The rest timer's alert comes late on Android when he left the app or locked the phone more than about a minute before zero: from 41 seconds to 2 minutes 14 seconds late, measured. On time there needs an exact-alarm permission, which is the maintainer's call (the proposed addition below).
 - When "That did not save" appears above the set rows, the box he is typing in loses the keyboard and shows what is stored.
 
 **What must not change**
@@ -256,10 +256,10 @@ Not done in this step: the challenge point values, which differed and are scorin
 - **The web preview has no alert** and says nothing about one. The app's adapter is not compiled into the web build, and the app calls nothing of the package there. Flutter still registers the package's own web part in the web build, as it does for every plugin that has one, and ships that part's one script file (`notifications_service_worker.js`, 3 KB) among the assets of every build, the Android one too; registering only names a class, and nothing loads the script unless the package is initialized, which the app never does on the web (web build read on 2026-11-28).
 - **Not built:** a sound or vibration of the app's own; a switch in the app to turn alerts off (the phone's settings do that); an exact-alarm permission (next paragraph); setting alerts again after the phone restarts (a rest lasts minutes, and the app puts them right when it is next opened).
 
-**Android: how close to zero the alert comes. As built, not close enough when the phone has been locked for more than about a minute.** The phone is asked with an alarm. The build declares **no exact-alarm permission**, so on Android 12 and later the alarm is an inexact one (`setAndAllowWhileIdle`), which Android delivers when it suits it. While the app's process runs, the keeper gives the alert itself two seconds after zero. But Android freezes the process of an app that is in the background: in the measurement below, 67 seconds after he left the app. From then on only the alarm is left, and it came 41 to 45 seconds late. So:
+**Android: how close to zero the alert comes. As built, not close enough when the phone has been locked for more than about a minute.** The phone is asked with an alarm. The build declares **no exact-alarm permission**, so on Android 12 and later the alarm is an inexact one (`setAndAllowWhileIdle`), which Android delivers when it suits it. While the app's process runs, the keeper gives the alert itself two seconds after zero. But Android freezes the process of an app that is in the background: in the measurement below, 67 seconds after he left the app. From then on only the alarm is left, and it came from 41 seconds to 2 minutes 14 seconds late. So:
 
 - The app is open, or he left it less than about a minute before zero: the alert comes two seconds after zero.
-- He left the app, or locked the phone, more than about a minute before zero, which is the ordinary case for a rest of two or three minutes: the alert comes late. Measured: 41 to 45 seconds late.
+- He left the app, or locked the phone, more than about a minute before zero, which is the ordinary case for a rest of two or three minutes: the alert comes late. Measured: from 41 seconds to 2 minutes 14 seconds late.
 
 An alert on time in the second case needs an exact alarm, and that needs one of two Android permissions with Play policy attached. **Whether to declare one, and which, is the maintainer's call;** the pull request sets out both, under "Your call". The adapter already asks the phone whether exact alarms are allowed and uses one when they are, so the decision is a line in the manifest and not new code (for `SCHEDULE_EXACT_ALARM`, also a way to send him to the phone's settings page, which is not built).
 
@@ -271,11 +271,13 @@ Measured on 2026-11-28 on the emulator `FS_S1_Restart_API_36` (Android 16, API 3
 | This build under `flutter test`, in the background, locked | 60 s | 04:14:11.9 | 04:14:14.0 | 2.1 s |
 | This build started from the launcher, in the background, locked, the process left alone | 60 s | 04:11:55.6 | 04:11:57.6 | 2.1 s |
 | The same, with a rest of three minutes. Android froze the process at 04:04:17.8, 67 seconds after he left the app, and thawed it to deliver the alarm | 180 s | 04:06:00.6 | 04:06:41.8 | **41.2 s** |
+| The same once more, in the evening, on the final code. Android froze the process at 22:13:02.8, 71 seconds after he left the app | 180 s | 22:14:46.3 | 22:17:00.2 | **133.8 s** |
 | This build, the app's process killed after the screen was locked: only the phone's alarm is left | 60 s | 04:09:34.2 | 04:10:19.1 | **44.9 s** |
+| The same once more, in the evening, on the final code | 60 s | 22:08:22.4 | 22:09:05.7 | **43.3 s** |
 | A build with `SCHEDULE_EXACT_ALARM` declared and not granted, process killed | 60 s | 03:41:53.0 | 03:42:36.1 | 43.1 s |
 | The same build with that permission granted through `adb`, process killed | 60 s | 03:39:45.0 | 03:39:45.6 | 0.6 s |
 
-Android gave each inexact alarm a window of three quarters of the time that was left when it was set (43 of 57 seconds; 132 of 176 seconds for the rest of three minutes). It delivered the alarm at the end of the window on the rests of a minute, and 41 seconds into it on the rest of three minutes. Android's own documentation promises less: an inexact alarm "never goes off before the supplied trigger time" and is invoked "within one hour". So 41 to 45 seconds is what was seen, not a limit. The last two rows come from a build made only to measure, earlier the same night, with the emulator's lock screen switched off (screen off only), and count from the alarm's whole second; their manifest line is not in the repository.
+Android gave each inexact alarm a window of three quarters of the time that was left when it was set (43 of 57 seconds; 132 of 176 seconds for the rest of three minutes). It delivered the alarm at the end of the window on the rests of a minute. On the rest of three minutes it delivered it 41 seconds into the window the first time and at the very end of it the second time: 2 minutes 14 seconds after zero, on a rest of 3 minutes. Android's own documentation promises less: an inexact alarm "never goes off before the supplied trigger time" and is invoked "within one hour". So what was seen is not a limit either. The last two rows come from a build made only to measure, earlier the same night, with the emulator's lock screen switched off (screen off only), and count from the alarm's whole second; their manifest line is not in the repository.
 
 **Tests**
 
