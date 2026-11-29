@@ -75,6 +75,27 @@ class DecisionTests(unittest.TestCase):
         quoted = self.text.replace("title: Workout logs sync in S4a", "title: 'Title with ''quotes'''")
         self.assertEqual(parse_record(quoted, "quoted.md").values["title"], "Title with 'quotes'")
 
+    def test_ambiguous_plain_yaml_scalars_identify_file_and_field(self):
+        for value in ("Use X: the plan", "Use X:\tthe plan", "A # B", "A\t# B", "# comment",
+                      "@home", "`literal", "%literal", "]literal", "}literal", ",literal",
+                      "- item", "? key", ": value", "Ends with colon:"):
+            for field in ("title", "recorded_from"):
+                with self.subTest(value=value, field=field):
+                    text = "\n".join(field + ": " + value if line.startswith(field + ":") else line
+                                     for line in self.text.splitlines()) + "\n"
+                    with self.assertRaisesRegex(ValueError, "bad.md: " + field + ": quote scalars"):
+                        parse_record(text, "bad.md")
+
+    def test_quoted_yaml_punctuation_preserves_the_scalar_value(self):
+        for value in ("Use X: the plan", "A # B", "@home", "`literal", "%literal", "A user's # choice"):
+            for quoted in (json.dumps(value), "'" + value.replace("'", "''") + "'"):
+                with self.subTest(quoted=quoted):
+                    text = self.text.replace("title: Workout logs sync in S4a", "title: " + quoted)
+                    self.assertEqual(parse_record(text, "quoted.md").values["title"], value)
+        for value in ("https://example.invalid", "C# language"):
+            text = self.text.replace("title: Workout logs sync in S4a", "title: " + value)
+            self.assertEqual(parse_record(text, "plain.md").values["title"], value)
+
     def test_duplicate_ids_fail_within_source_but_pr_may_modify_main(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)

@@ -57,6 +57,9 @@ def parse_record(text: str, path: str, proposal: int | None = None) -> Decision:
             value = value[1:-1].replace("''", "'")
         elif value.startswith(("[", "{", "|", ">", "&", "*", "!")):
             fail(key, "use a one-line scalar; affects uses commas")
+        elif (value.startswith(("@", "`", "%", "]", "}", ","))
+              or re.search(r":(?:\s|$)|(?:^|\s)#|^[?:-](?:\s|$)", value)):
+            fail(key, "quote scalars containing YAML punctuation")
         if "\n" in value or "\r" in value:
             fail(key, "expected a one-line scalar")
         values[key] = value
