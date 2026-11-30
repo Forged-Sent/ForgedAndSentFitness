@@ -367,6 +367,81 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
     );
   });
 
+  group('the rests that are running (what the alert follows)', () {
+    final endsAt = DateTime.utc(2026, 11, 13, 1, 12, 30);
+
+    setUp(() async {
+      await workouts.startSession(
+        newSession('s1', DateTime(2026, 11, 12, 18, 10)),
+      );
+    });
+
+    test('none before a rest is started', () async {
+      expect(await workouts.restEnds(ownerA), isEmpty);
+    });
+
+    test('a started rest is there with the instant it was stored with, in '
+        'UTC, also once that instant has passed', () async {
+      await workouts.setRest('s1-squat', baseSeconds: 120, endsAtUtc: endsAt);
+
+      final ends = await workouts.restEnds(ownerA);
+      expect(ends, <String, DateTime>{'s1-squat': endsAt});
+      expect(ends.values.single.isUtc, isTrue);
+    });
+
+    test('each exercise has its own', () async {
+      final later = endsAt.add(const Duration(seconds: 45));
+      await workouts.setRest('s1-squat', baseSeconds: 120, endsAtUtc: endsAt);
+      await workouts.setRest('s1-plank', baseSeconds: 60, endsAtUtc: later);
+
+      expect(await workouts.restEnds(ownerA), <String, DateTime>{
+        's1-squat': endsAt,
+        's1-plank': later,
+      });
+    });
+
+    test('a paused rest and one put back are not there', () async {
+      await workouts.setRest('s1-squat', baseSeconds: 120, endsAtUtc: endsAt);
+      await workouts.setRest('s1-squat', baseSeconds: 120, pausedSeconds: 40);
+      expect(await workouts.restEnds(ownerA), isEmpty);
+
+      await workouts.setRest('s1-squat', baseSeconds: 120, endsAtUtc: endsAt);
+      await workouts.setRest('s1-squat', baseSeconds: 120);
+      expect(await workouts.restEnds(ownerA), isEmpty);
+    });
+
+    test('a rest left running is gone once its workout is finished', () async {
+      await workouts.setRest('s1-squat', baseSeconds: 120, endsAtUtc: endsAt);
+
+      await workouts.finishSession('s1', DateTime(2026, 11, 12, 18, 52));
+
+      expect(await workouts.restEnds(ownerA), isEmpty);
+    });
+
+    test('one owner never gets another owner\'s', () async {
+      await workouts.startSession(
+        newSession('s2', DateTime(2026, 11, 12, 19), owner: ownerB),
+      );
+      await workouts.setRest('s2-squat', baseSeconds: 120, endsAtUtc: endsAt);
+
+      expect(await workouts.restEnds(ownerA), isEmpty);
+      expect(await workouts.restEnds(ownerB), <String, DateTime>{
+        's2-squat': endsAt,
+      });
+    });
+
+    test('an unfinished workout of an earlier day still counts', () async {
+      await workouts.setRest('s1-squat', baseSeconds: 120, endsAtUtc: endsAt);
+      await workouts.startSession(
+        newSession('s3', DateTime(2026, 11, 13, 18, 10)),
+      );
+
+      expect(await workouts.restEnds(ownerA), <String, DateTime>{
+        's1-squat': endsAt,
+      });
+    });
+  });
+
   group('adding and removing a set', () {
     setUp(
       () => workouts.startSession(

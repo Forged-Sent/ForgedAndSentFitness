@@ -2,7 +2,7 @@ import 'dart:async';
 
 import '../../../storage/app_database.dart';
 
-/// Device-only settings. Build step S1 has one.
+/// Device-only settings: one switch, and one thing the app remembers.
 abstract interface class SettingsRepository {
   /// Decision Q5: point values are hidden until the server scores them.
   /// This switch, off by default, shows the prototype's values, labelled
@@ -10,12 +10,21 @@ abstract interface class SettingsRepository {
   Stream<bool> watchShowPreviewPoints();
 
   Future<void> setShowPreviewPoints(bool show);
+
+  /// Whether he has been asked, once, to allow the rest timer's alert.
+  /// False until [markRestAlertAsked]. The app asks only while this is
+  /// false, so it never asks a second time.
+  Future<bool> restAlertAsked();
+
+  /// Remembers that he has been asked. It is never set back.
+  Future<void> markRestAlertAsked();
 }
 
 class DriftSettingsRepository implements SettingsRepository {
   DriftSettingsRepository(this._db);
 
   static const String _showPreviewPoints = 'show_preview_points';
+  static const String _restAlertAsked = 'rest_alert_asked';
 
   final AppDatabase _db;
 
@@ -35,15 +44,33 @@ class DriftSettingsRepository implements SettingsRepository {
           value: show ? 'true' : 'false',
         ),
       );
+
+  @override
+  Future<bool> restAlertAsked() async {
+    final query = _db.select(_db.appSettings)
+      ..where((t) => t.key.equals(_restAlertAsked));
+    return (await query.getSingleOrNull())?.value == 'true';
+  }
+
+  @override
+  Future<void> markRestAlertAsked() => _db
+      .into(_db.appSettings)
+      .insertOnConflictUpdate(
+        AppSettingsCompanion.insert(key: _restAlertAsked, value: 'true'),
+      );
 }
 
 /// Settings held in memory only: the web preview and widget tests.
 class MemorySettingsRepository implements SettingsRepository {
-  MemorySettingsRepository({bool showPreviewPoints = false})
-    : _show = showPreviewPoints;
+  MemorySettingsRepository({
+    bool showPreviewPoints = false,
+    bool restAlertAsked = false,
+  }) : _show = showPreviewPoints,
+       _asked = restAlertAsked;
 
   final StreamController<void> _changes = StreamController<void>.broadcast();
   bool _show;
+  bool _asked;
 
   @override
   Stream<bool> watchShowPreviewPoints() {
@@ -59,4 +86,10 @@ class MemorySettingsRepository implements SettingsRepository {
     _show = show;
     _changes.add(null);
   }
+
+  @override
+  Future<bool> restAlertAsked() async => _asked;
+
+  @override
+  Future<void> markRestAlertAsked() async => _asked = true;
 }

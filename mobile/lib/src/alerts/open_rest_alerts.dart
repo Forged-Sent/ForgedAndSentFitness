@@ -1,0 +1,10 @@
+import 'open_rest_alerts_web.dart'
+    if (dart.library.io) 'open_rest_alerts_native.dart'
+    as platform;
+import 'rest_alerts.dart';
+
+/// The rest alerts of this platform.
+///
+/// On Android and iOS: local notifications. In the web preview, and on
+/// any other platform: none, and [RestAlerts.supported] says so.
+RestAlerts openRestAlerts() => platform.openRestAlerts();

@@ -2,10 +2,13 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'src/alerts/open_rest_alerts.dart';
+import 'src/alerts/rest_alerts.dart';
 import 'src/app/forged_sent_app.dart';
 import 'src/app/local_store.dart';
 import 'src/app/open_local_store.dart';
 import 'src/core/clock.dart';
+import 'src/features/workout/application/rest_alert_keeper.dart';
 import 'src/firebase/forged_firebase_runtime.dart';
 
 /// The app as the phone starts it: on the phone's own clock.
@@ -43,12 +46,27 @@ Future<void> startApp({Clock? testClock}) async {
   // nothing, and says so.
   final (:store, :storageFailed) = await openLocalStoreOrFallback();
 
+  // The rest timer's alert: local notifications on Android and iOS, none
+  // in the web preview. Nothing is asked of him here. He is asked, once,
+  // when he first starts a rest timer.
+  final restAlerts = openRestAlerts();
+
   void start(String mode, {String? startupError}) {
     runApp(
       ProviderScope(
         overrides: [
           localStoreProvider.overrideWithValue(store),
-          if (clock != null) clockProvider.overrideWithValue(clock),
+          restAlertsProvider.overrideWithValue(restAlerts),
+          if (clock != null) ...[
+            clockProvider.overrideWithValue(clock),
+            // A test's clock stands on another day than the phone's. The
+            // phone's alarm for a rest is set by the phone's clock, so it
+            // is told how far apart the two are. On the phone's own clock
+            // there is nothing to tell.
+            restAlertClockAheadProvider.overrideWithValue(
+              () => clock.now().difference(DateTime.now()),
+            ),
+          ],
         ],
         child: ForgedSentApp(
           mode: mode,

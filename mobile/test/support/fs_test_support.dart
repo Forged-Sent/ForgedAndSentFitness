@@ -7,6 +7,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:forged_and_sent/src/alerts/rest_alerts.dart';
 import 'package:forged_and_sent/src/app/forged_sent_app.dart';
 import 'package:forged_and_sent/src/app/local_store.dart';
 import 'package:forged_and_sent/src/core/clock.dart';
@@ -342,12 +343,223 @@ LocalStore testStore({
   );
 }
 
+/// The phone's rest alerts, for tests: what [RestAlerts] promises, and
+/// what an Android phone does with it.
+///
+/// An alert is known by its number and the stored end of its rest. One
+/// alert waits per number. Giving an alert that is already on the screen
+/// under the same number and end makes no sound; [heard] counts the
+/// sounds he would hear.
+class FakeRestAlerts implements RestAlerts {
+  FakeRestAlerts({
+    this.supported = true,
+    this.permitted = false,
+    this.answer = true,
+    this.exact = true,
+    this.exactAnswer = true,
+  });
+
+  @override
+  final bool supported;
+
+  /// Whether the phone shows the app's alerts now.
+  bool permitted;
+
+  /// What he answers when the phone asks.
+  bool answer;
+
+  /// Whether the phone gives a waiting alert at its moment.
+  bool exact;
+
+  /// What he leaves the phone's "on time" setting at when it is opened.
+  bool exactAnswer;
+
+  /// How often the phone's prompt was shown.
+  int asks = 0;
+
+  /// How often the phone's "on time" setting was opened.
+  int settingOpened = 0;
+
+  /// When set, the prompt stays open until [Completer.complete] is called.
+  Completer<void>? prompt;
+
+  /// When true, the phone cannot be reached: every call throws.
+  bool broken = false;
+
+  /// The numbers the phone takes no new alert under: [schedule] throws
+  /// and, as the interface promises, leaves what waits as it is.
+  final Set<int> refuses = <int>{};
+
+  /// When true, the phone takes no new alert at all.
+  bool scheduleFails = false;
+
+  /// What the phone does between two of the app's readings: called once,
+  /// just after [waiting] was read.
+  void Function()? afterWaitingRead;
+
+  /// What the phone does after the app has read everything: called once,
+  /// just before the next thing the app asks of it.
+  void Function()? beforeNextCall;
+
+  /// The alerts waiting for their moment, with that moment.
+  final Map<int, DateTime> waitingAt = <int, DateTime>{};
+
+  /// The stored end each waiting alert is for.
+  final Map<int, DateTime> waitingFor = <int, DateTime>{};
+
+  /// Whether each waiting alert was set to come on time.
+  final Map<int, bool> waitingExact = <int, bool>{};
+
+  /// The alerts shown and not cleared.
+  final List<ShownRestAlert> shownAlerts = <ShownRestAlert>[];
+
+  /// The numbers of the alerts shown and not cleared.
+  Set<int> get shownIds => <int>{for (final alert in shownAlerts) alert.id};
+
+  /// Every sound he heard, by the number of its alert.
+  final List<int> heard = <int>[];
+
+  /// Everything the app asked of the phone, in order: `schedule 7`,
+  /// `show 7`, `take back 7`, `clear 7`.
+  final List<String> calls = <String>[];
+
+  /// The phone's part: the moment of [id] came and its alert was shown.
+  void fire(int id) {
+    expect(waitingAt.remove(id), isNotNull, reason: 'No alert $id waits.');
+    waitingExact.remove(id);
+    _post(id, waitingFor.remove(id)!);
+  }
+
+  /// His part: he swipes every alert off the screen.
+  void swipeAway() => shownAlerts.clear();
+
+  /// The phone's part: the app was stopped and its alarms dropped. The
+  /// adapter's own list still names them, so [waiting] does too.
+  void dropAlarms() {
+    _dropped.addAll(waitingFor);
+    waitingAt.clear();
+    waitingFor.clear();
+    waitingExact.clear();
+  }
+
+  final Map<int, DateTime> _dropped = <int, DateTime>{};
+
+  void _post(int id, DateTime endsAtUtc) {
+    final alert = (id: id, endsAtUtc: endsAtUtc.toUtc());
+    if (shownAlerts.contains(alert)) return;
+    shownAlerts.add(alert);
+    heard.add(id);
+  }
+
+  void _reach() {
+    if (broken) throw StateError('The test cut the phone off.');
+  }
+
+  void _act(String call) {
+    _reach();
+    final then = beforeNextCall;
+    beforeNextCall = null;
+    then?.call();
+    calls.add(call);
+  }
+
+  @override
+  Future<bool> allowed() async {
+    _reach();
+    return permitted;
+  }
+
+  @override
+  Future<bool> ask() async {
+    _reach();
+    asks++;
+    if (prompt != null) await prompt!.future;
+    return permitted = answer;
+  }
+
+  @override
+  Future<bool> onTime() async {
+    _reach();
+    return exact;
+  }
+
+  @override
+  Future<bool> openOnTimeSetting() async {
+    _reach();
+    settingOpened++;
+    return exact = exactAnswer;
+  }
+
+  @override
+  Future<void> schedule(
+    int id, {
+    required DateTime endsAtUtc,
+    required DateTime atUtc,
+  }) async {
+    _act('schedule $id');
+    if (scheduleFails || refuses.contains(id)) {
+      throw StateError('The test let the phone take no alert.');
+    }
+    _dropped.remove(id);
+    waitingAt[id] = atUtc;
+    waitingFor[id] = endsAtUtc.toUtc();
+    waitingExact[id] = exact;
+  }
+
+  @override
+  Future<void> show(int id, {required DateTime endsAtUtc}) async {
+    _act('show $id');
+    _takeBack(id);
+    _post(id, endsAtUtc);
+  }
+
+  @override
+  Future<void> takeBack(int id) async {
+    _act('take back $id');
+    _takeBack(id);
+  }
+
+  @override
+  Future<void> clear(ShownRestAlert alert) async {
+    _act('clear ${alert.id}');
+    shownAlerts.remove(alert);
+    // As on Android: the alarm waiting under the number goes with it.
+    _takeBack(alert.id);
+  }
+
+  void _takeBack(int id) {
+    waitingAt.remove(id);
+    waitingFor.remove(id);
+    waitingExact.remove(id);
+    _dropped.remove(id);
+  }
+
+  @override
+  Future<Map<int, DateTime?>> waiting() async {
+    _reach();
+    final held = <int, DateTime?>{...waitingFor, ..._dropped};
+    final then = afterWaitingRead;
+    afterWaitingRead = null;
+    then?.call();
+    return held;
+  }
+
+  @override
+  Future<List<ShownRestAlert>> shown() async {
+    _reach();
+    return <ShownRestAlert>[...shownAlerts];
+  }
+}
+
 /// What a test holds on to after starting the app.
 class AppHarness {
-  AppHarness({required this.store, required this.clock});
+  AppHarness({required this.store, required this.clock, this.restAlerts});
 
   final LocalStore store;
   final TestClock clock;
+
+  /// The phone's rest alerts, if the test gave the app any.
+  final RestAlerts? restAlerts;
 
   String get ownerId => store.ownerId;
 
@@ -386,7 +598,7 @@ class AppHarness {
 
 /// Stops the app and starts it again on the same store, as the phone does
 /// after it killed the app: nothing the screens held in memory survives,
-/// only what the store kept.
+/// only what the store kept, and what the phone holds of its rest alerts.
 Future<AppHarness> relaunchApp(
   WidgetTester tester,
   AppHarness app, {
@@ -399,13 +611,15 @@ Future<AppHarness> relaunchApp(
     store: app.store,
     clock: app.clock,
     themeMode: themeMode,
+    restAlerts: app.restAlerts,
   );
 }
 
 /// Starts the app on a screen of [size] and waits for it to settle.
 ///
 /// The app gets a [testStore], a clock fixed at [referenceTime] and event
-/// ids `e1`, `e2`, ... unless the test passes its own.
+/// ids `e1`, `e2`, ... unless the test passes its own. It has no rest
+/// alerts, as in the web preview, unless the test passes [restAlerts].
 Future<AppHarness> pumpApp(
   WidgetTester tester, {
   Size size = phone,
@@ -417,6 +631,7 @@ Future<AppHarness> pumpApp(
   LocalStore? store,
   TestClock? clock,
   DevotionalLibrary? library,
+  RestAlerts? restAlerts,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -427,6 +642,7 @@ Future<AppHarness> pumpApp(
   final harness = AppHarness(
     store: store ?? testStore(),
     clock: clock ?? TestClock(),
+    restAlerts: restAlerts,
   );
   var issued = 0;
   await tester.pumpWidget(
@@ -434,6 +650,8 @@ Future<AppHarness> pumpApp(
       overrides: [
         localStoreProvider.overrideWithValue(harness.store),
         clockProvider.overrideWithValue(harness.clock),
+        if (restAlerts != null)
+          restAlertsProvider.overrideWithValue(restAlerts),
         eventIdProvider.overrideWithValue(() => 'e${++issued}'),
         devotionalLibraryProvider.overrideWith(
           (ref) async => library ?? loadBundledLibrary(),

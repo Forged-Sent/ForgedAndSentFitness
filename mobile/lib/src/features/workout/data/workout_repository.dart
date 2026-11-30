@@ -87,6 +87,16 @@ abstract interface class WorkoutRepository {
     int? pausedSeconds,
   });
 
+  /// The rest timers of the owner's unfinished sessions that were started
+  /// and have neither been paused nor put back: for each, the exercise's id
+  /// and the instant, in UTC, at which it reaches zero. A timer that has
+  /// run out is here too, with an instant in the past, until it is started
+  /// again, put back, or its workout is finished.
+  ///
+  /// One read. This is what the rest timer's alert is kept in line with:
+  /// the same stored instants the timer on the page counts down to.
+  Future<Map<String, DateTime>> restEnds(String ownerId);
+
   /// Finishes the session at [now], the phone's local time, and checks the
   /// Workout box of the day the session was started on, in one
   /// transaction.

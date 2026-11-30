@@ -1,4 +1,4 @@
-# ADR-0011: Read-only documentation site with isolated proposals
+# ADR-0012: Read-only documentation site with isolated proposals
 
 Status: Implementation requested by the maintainer; hosted deployment NOT VERIFIED.
 Date: 2026-11-28.
