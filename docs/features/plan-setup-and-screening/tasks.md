@@ -4,14 +4,13 @@ Canonical metadata: [requirements](requirements.md) (FNS-007). Nothing is starte
 
 ## Before any build
 
-1. Maintainer answers BLOCKED items 1 to 10 in the requirements.
+1. Maintainer answers the BLOCKED items in the requirements: items 6, 7, 8, 9 and 12, and the three under failure behavior (partial answers, a change of program and the day count, a man who already has a plan). Each has an open decision record. Items 1 to 5, 10 and 11 are settled (2026-11-28).
 2. Library branch lands, or the library thread confirms field names for equipment, body areas, level and the Foundation prescriptions.
-3. Check where the prototype stores answers (item 11).
 
-## Build, in order
+## Build, in order (Flutter)
 
-1. Placement rules (level, red flag, matching, beginner) with unit tests.
-2. Storage for the two records, with a restart test.
+1. Placement rules (level, red flag, matching, beginner, Foundation) with unit tests.
+2. Storage for the two records in his Drift file, with a migration tested on a real file and a restart test.
 3. The five steps and the stop screen.
 4. The plan screen with what was changed and what is missing.
 5. Changing answers later.
@@ -20,14 +19,15 @@ Canonical metadata: [requirements](requirements.md) (FNS-007). Nothing is starte
 
 - Each level and history combination gives the expected suggestion.
 - Each inventory profile gets only movements it can do; a missing pattern is named.
-- A beginner on each program has no single above RPE 7.
+- A beginner on each program has no single above RPE 7; an intermediate or advanced man keeps the program's singles.
+- A beginner always starts with Foundation; every other level is offered it and can decline it. Foundation lasts four weeks and applies its level modifiers.
 
 ## Negative tests
 
-- Each red-flag answer alone stops the build; no plan row is written.
-- No screening answer appears in a shared document, a score, a log line or an analytics event.
+- Each of the four red-flag answers alone stops the build; no plan row is written. "Recent surgery" stops it whatever its date.
+- No screening answer appears in a shared document, a score, a log line, an analytics event or a sync request.
 - A failed save starts no plan and loses no answer.
 
 ## Evidence to record
 
-Test paths, a run on a phone or emulator, and screenshots at 390x844. Rollback: remove the feature and confirm the earlier fixed plan still opens.
+Test paths, a run on an Android emulator and on an iPhone simulator, and screenshots at 390x844. Label whichever was not run NOT VERIFIED. Rollback: remove the feature and confirm the earlier fixed plan still opens.

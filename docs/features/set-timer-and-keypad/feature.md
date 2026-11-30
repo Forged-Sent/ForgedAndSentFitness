@@ -4,8 +4,8 @@ feature_id: FNS-009
 status: proposed
 risk: low
 owner: maintainer
-source_ref: claude/review-contracts-setup-and-check-in
-source_sha: 49104c9d801b853d0dfc14e0c4d26c4ab2101ed3
+source_ref: claude/health-contracts-flutter
+source_sha: d99a4737c0028384f4bd4d58d2c4e614c56600bd
 approved_by: none
 test_plan: timer phases with a controlled clock (count, hold, switch, hold), stop early logs the seconds held, a timed round is ticked when its timer ends, the keypad writes reps and weight and Log set carries the weight to the next set, a hardware keyboard still types into the boxes
 verified_tests: none
