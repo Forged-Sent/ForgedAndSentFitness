@@ -89,7 +89,7 @@ update-by: edit WORK.md then run tooling/knowledge/work_board.py --write
 	**Branch or PR:** branch `claude/journal-never-loses-typing`
 	[Edit this row in WORK](WORK.md)
 - [x] **Say which unreplaced completion event wins**
-	**Note:** None. The maintainer's choice of R2 on 2026-11-19 is the decision record `2026-11-19-r2-which-unreplaced-completion-event-wins`
+	**Note:** Maintainer: you chose R2 on 2026-11-19; write it on the Decisions page, which only you edit
 	**Branch or PR:** branch `claude/s4a-contract`
 	[Edit this row in WORK](WORK.md)
 - [x] **Lockfile-only pull requests pass the review check**
