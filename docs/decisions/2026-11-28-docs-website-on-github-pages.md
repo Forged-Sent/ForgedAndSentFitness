@@ -16,7 +16,7 @@ Is there a website for the project's documents?
 
 ## Answer
 
-"A docs website on GitHub Pages will be built from docs/ on main."
+"A docs website on GitHub Pages is built from docs/ on main."
 
 ## Consequences
 

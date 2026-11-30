@@ -56,7 +56,7 @@ The maintainer reads this project in Obsidian from the `main` checkout. A pull r
 | Colors, type, spacing or shared widgets | `docs/design/DESIGN-SYSTEM.md` (CI-checked) |
 | A boundary, data store, service or permission | `docs/architecture/SYSTEM.md`, plus an ADR for a lasting decision |
 | Dart files | `docs/architecture/CODE-MAP.md`, by running the generator (CI-checked) |
-| A product decision the maintainer gave | A record under `docs/decisions/`, drafted by an agent in a small pull request; the maintainer's merge approves it |
+| A product decision | A record under `docs/decisions/`, drafted by an agent in a small pull request; the maintainer's merge approves it. Q1 to A3 stay on `docs/reviews/2026-11-10-prototype-to-flutter/01-DECISIONS.md` |
 
 - Every page separates what is planned from what is implemented. Never describe planned work as existing.
 - Do not hand-write pull request or CI state. After you open or update a pull request, and at the end of every session, run `python3 tooling/knowledge/live_status.py --pull`. It fast-forwards the `main` checkout and regenerates `docs/knowledge/LIVE.md`, the "needs your attention" section of the dashboard. That file is git-ignored; never commit it.

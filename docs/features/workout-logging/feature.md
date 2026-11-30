@@ -21,7 +21,7 @@ It rests on the maintainer's decisions on the [Decisions](../../reviews/2026-11-
 
 ## The maintainer's decisions of 2026-11-13
 
-The maintainer decided these six points for S3 on 2026-11-13, in the session that built it. They are recorded here because the [Decisions](../../reviews/2026-11-10-prototype-to-flutter/01-DECISIONS.md) page is the maintainer's to edit. The app is built to each of them.
+The maintainer decided these six points for S3 on 2026-11-13, in the session that built it. They were recorded here because, at the time, the [Decisions](../../reviews/2026-11-10-prototype-to-flutter/01-DECISIONS.md) page was the maintainer's to edit. A decision given after 2026-11-28 is a record under [docs/decisions/](../../decisions/README.md). The app is built to each of them.
 
 | # | Point | The maintainer's decision | How it is built |
 |---|---|---|---|

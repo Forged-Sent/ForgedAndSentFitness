@@ -37,8 +37,8 @@ Prefer cards? Open the [teaching board](knowledge/TEACHING-BOARD.md). It holds l
 | I want to… | Open |
 |---|---|
 | Generated project website — waiting on Pages enablement and first verified deployment | [Documentation site](https://forged-sent.github.io/ForgedAndSentFitness/) (availability NOT VERIFIED) |
-| Make the open product decisions | [Decisions](reviews/2026-11-10-prototype-to-flutter/01-DECISIONS.md) |
-| Read or record a product decision | [Decision records](decisions/README.md) |
+| Read the first product decisions, Q1 to A3 | [Decisions](reviews/2026-11-10-prototype-to-flutter/01-DECISIONS.md) |
+| Read, answer or record a product decision | [Decision records](decisions/README.md) |
 | Hand a step to Codex or Claude | [Agent prompts](reviews/2026-11-10-prototype-to-flutter/03-AGENT-PROMPTS.md) |
 | Understand the plan and why | [Prototype-to-Flutter review](reviews/2026-11-10-prototype-to-flutter/00-START-HERE.md) |
 | See which prototype screens are built | [Prototype parity](knowledge/PROTOTYPE-PARITY.md) |
