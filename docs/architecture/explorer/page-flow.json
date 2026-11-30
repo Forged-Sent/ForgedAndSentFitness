@@ -224,7 +224,7 @@
         },
         {
           "path": "docs/knowledge/WORK.md",
-          "contains": "Run it on a phone"
+          "contains": "| S2 Private journal |"
         }
       ]
     },
@@ -334,7 +334,9 @@
               "path": "mobile/test/features/today/today_page_test.dart"
             },
             {
-              "path": "docs/features/today-devotional/feature.md"
+              "path": "docs/features/today-devotional/feature.md",
+              "contains": "mobile/test/features/today/today_page_test.dart",
+              "label": "Recorded verified test"
             }
           ]
         }
@@ -423,7 +425,9 @@
               "path": "mobile/test/features/devotional/devotional_page_test.dart"
             },
             {
-              "path": "docs/features/today-devotional/feature.md"
+              "path": "docs/features/today-devotional/feature.md",
+              "contains": "mobile/test/features/devotional/devotional_page_test.dart",
+              "label": "Recorded verified test"
             }
           ]
         }
@@ -509,7 +513,9 @@
               "path": "mobile/test/features/settings/settings_page_test.dart"
             },
             {
-              "path": "docs/features/today-devotional/feature.md"
+              "path": "docs/features/today-devotional/feature.md",
+              "contains": "mobile/test/features/settings/settings_page_test.dart",
+              "label": "Recorded verified test"
             }
           ]
         }
@@ -586,8 +592,8 @@
         },
         {
           "id": "tests",
-          "status": "complete",
-          "note": "Automated checks for the current slice are recorded. This is not a live CI result or full release acceptance.",
+          "status": "unverified",
+          "note": "The app test file exists, but the linked records do not establish a completed screen-specific run. Use P16 and record the result before awarding this check.",
           "evidence": [
             {
               "path": "mobile/test/forged_sent_app_test.dart"
@@ -681,7 +687,9 @@
               "path": "mobile/test/features/workout/train_page_test.dart"
             },
             {
-              "path": "docs/features/workout-logging/feature.md"
+              "path": "docs/features/workout-logging/feature.md",
+              "contains": "mobile/test/features/workout/train_page_test.dart",
+              "label": "Recorded verified test"
             }
           ]
         }
@@ -775,7 +783,9 @@
               "path": "mobile/test/features/workout/workout_page_test.dart"
             },
             {
-              "path": "docs/features/workout-logging/feature.md"
+              "path": "docs/features/workout-logging/feature.md",
+              "contains": "mobile/test/features/workout/workout_page_test.dart",
+              "label": "Recorded verified test"
             }
           ]
         }
@@ -872,7 +882,9 @@
               "path": "mobile/test/features/journal/journal_page_test.dart"
             },
             {
-              "path": "docs/features/private-journal/requirements.md"
+              "path": "docs/features/private-journal/requirements.md",
+              "contains": "mobile/test/features/journal/journal_page_test.dart",
+              "label": "Recorded verified test"
             }
           ]
         }
@@ -994,7 +1006,9 @@
               "path": "mobile/test/features/journal/journal_entry_test.dart"
             },
             {
-              "path": "docs/features/private-journal/requirements.md"
+              "path": "docs/features/private-journal/requirements.md",
+              "contains": "mobile/test/features/journal/journal_entry_test.dart",
+              "label": "Recorded verified test"
             }
           ]
         }
@@ -1809,7 +1823,8 @@
       "evidence": [
         {
           "path": "mobile/lib/src/app/fs_router.dart",
-          "contains": "onOpenJournal:"
+          "contains": "onOpenJournal:",
+          "occurrence": 1
         }
       ]
     },
@@ -1821,7 +1836,8 @@
       "evidence": [
         {
           "path": "mobile/lib/src/app/fs_router.dart",
-          "contains": "onBack: () => context.go(ShellDestinations.todayPath)"
+          "contains": "onBack: () => context.go(ShellDestinations.todayPath)",
+          "occurrence": 1
         }
       ]
     },
@@ -1845,7 +1861,15 @@
       "evidence": [
         {
           "path": "mobile/lib/src/app/fs_router.dart",
-          "contains": "onDone: () => context.go(location)"
+          "contains": "onDone: () => context.go(location)",
+          "occurrence": 1,
+          "label": "New-entry return"
+        },
+        {
+          "path": "mobile/lib/src/app/fs_router.dart",
+          "contains": "onDone: () => context.go(location)",
+          "occurrence": 2,
+          "label": "Existing-entry return"
         }
       ]
     },
@@ -1857,7 +1881,8 @@
       "evidence": [
         {
           "path": "mobile/lib/src/app/fs_router.dart",
-          "contains": "onOpenJournal:"
+          "contains": "onOpenJournal:",
+          "occurrence": 2
         }
       ]
     },
@@ -1881,7 +1906,8 @@
       "evidence": [
         {
           "path": "mobile/lib/src/app/fs_router.dart",
-          "contains": "onBack: () => context.go(ShellDestinations.todayPath)"
+          "contains": "onBack: () => context.go(ShellDestinations.todayPath)",
+          "occurrence": 2
         }
       ]
     },
@@ -1905,7 +1931,8 @@
       "evidence": [
         {
           "path": "mobile/lib/src/app/fs_router.dart",
-          "contains": "context.go(ShellDestinations.trainPath)"
+          "contains": "context.go(ShellDestinations.trainPath)",
+          "occurrence": 2
         }
       ]
     }

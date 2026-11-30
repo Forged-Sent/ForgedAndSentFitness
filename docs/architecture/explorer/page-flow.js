@@ -5,7 +5,7 @@
     var root = document.getElementById('view-flow');
     if (!data) { root.textContent = 'No page-flow inventory is available in this revision.'; return; }
     var byId = new Map(data.screens.map(function (s) { return [s.id, s]; }));
-    var selected = 'today', mode = 'product', filter = 'all', query = '';
+    var selected = byId.has('today') ? 'today' : data.screens[0].id, mode = 'product', filter = 'all', query = '';
     var labels = {implemented: 'Implemented screen', placeholder: 'Placeholder', planned: 'Planned'};
     var states = {complete: 'Complete', remaining: 'Remaining', blocked: 'Blocked', unverified: 'Not verified'};
     var svgNS = 'http://www.w3.org/2000/svg';

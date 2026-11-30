@@ -2,7 +2,7 @@
 
 Use this for one selected screen in the [Atlas page flow](../../../architecture/explorer/README.md). Its original S0–S3 prompt may be complete while the full feature still has gaps. This prompt first produces a concrete, bounded task from current evidence; it does not approve product behavior. P08/P09 describe the old combined S4 and must be reconciled with the current S4a/S4b contracts before use.
 
-Copy the block. The Atlas's **Copy for this screen** button appends the screen, source revision and evidence paths automatically. Otherwise add the screen name yourself.
+Copy the block. The Atlas's **Copy for [screen name]** button appends the screen, source revision and evidence paths automatically. Otherwise add the screen name yourself.
 
 ```text
 Prepare the next production-app task for the selected Forged & Sent screen.

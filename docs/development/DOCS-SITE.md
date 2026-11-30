@@ -2,7 +2,7 @@
 
 The documentation pipeline publishes a view of `docs/` on `main` at [forged-sent.github.io/ForgedAndSentFitness](https://forged-sent.github.io/ForgedAndSentFitness/) using GitHub Actions. Git remains the source of truth. Edit a source document through a pull request; there is no website editor. Current publishing results are in the [workflow runs](https://github.com/Forged-Sent/ForgedAndSentFitness/actions/workflows/docs-site.yml).
 
-The maintainer requested this public GitHub Pages view on 2026-11-28 and subsequently authorized enabling Pages with GitHub Actions. The first deployment and browser smoke verification succeeded. A successful local build alone does not establish current hosted availability; use the deployed snapshot and GitHub deployment history.
+The maintainer requested this public GitHub Pages view on 2026-11-28 and authorized enabling Pages with GitHub Actions in the conversation of 2026-11-29. The first hosted verification on 2026-11-29 (America/Phoenix) used [deployment run 46363239365, attempt 2](https://github.com/Forged-Sent/ForgedAndSentFitness/actions/runs/46363239365/attempts/2), at main revision `d99a4737c0028384f4bd4d58d2c4e614c56600bd`. Deployment succeeded; the live home page, search, System document and Atlas component/source navigation were checked in the browser, with HTTP 200 and no browser errors. This records that observation, not current CI state. A successful local build alone does not establish current hosted availability; use the deployed snapshot and GitHub deployment history.
 
 ## Build and trust boundary
 

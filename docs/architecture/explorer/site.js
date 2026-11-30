@@ -471,14 +471,15 @@
     document.addEventListener('keydown',shortcuts);
     renderMap();renderFiles();setupAgents();setupGuide();setupHelp();renderDocsList();
     $('#doc-search').addEventListener('input',renderDocsList);
-    flowView=window.FS_PAGE_FLOW.mount(DATA.pageFlow,{
+    flowView=window.FS_PAGE_FLOW ? window.FS_PAGE_FLOW.mount(DATA.pageFlow,{
       sourceURL:link,revision:DATA.ref,copy:setCopy,
       component:function(id){return model.systems.find(function(n){return n.id===id;});},
       openComponent:function(id){var n=model.systems.find(function(n){return n.id===id;});if(n)openModel(n);},
       openSource:function(path){closeDrawer();go('files');selectFile(path);},
       openDocument:function(path){go('docs');selectDoc(path);},
       documentText:function(path){var d=documents.find(function(doc){return doc.path===path;});return d?d.markdown:'';}
-    });
+    }) : null;
+    if(!flowView)$('#view-flow').textContent='The page-flow view is unavailable in this copy. The other Atlas views remain available.';
     var fragment=location.hash.replace('#',''),start=fragment.split('/')[0];
     if(['flow','map','files','agents','guide','docs'].includes(start)){go(start);if(start==='flow'&&fragment.includes('/')&&flowView)flowView.select(fragment.split('/')[1]);}
     else go('flow');

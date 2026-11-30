@@ -58,6 +58,33 @@ class PageFlowTests(unittest.TestCase):
         self.raw["releaseGates"][0]["status"] = "complete"
         self.assertEqual(self.build()["screens"][0]["completion"], {"done": 6, "total": 6, "percent": 100})
 
+    def test_ambiguous_evidence_requires_an_explicit_occurrence(self):
+        (self.root / "mobile/page.dart").write_text("path: '/today'\nshared builder\npath: '/today'\n", encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "ambiguous evidence"):
+            self.build()
+        ref = self.raw["screens"][0]["routes"][0]["evidence"][0]
+        ref["occurrence"] = 2
+        self.assertEqual(self.build()["screens"][0]["routes"][0]["evidence"][0]["line"], 3)
+        ref["occurrence"] = 3
+        with self.assertRaisesRegex(ValueError, "invalid evidence occurrence"):
+            self.build()
+
+    def test_duplicate_navigation_pair_cannot_hide_behind_another_label(self):
+        other = copy.deepcopy(self.raw["screens"][0])
+        other["id"] = "other"
+        self.raw["screens"].append(other)
+        self.raw["connections"] = [{"from": "today", "to": "other", "label": label, "state": "implemented", "evidence": self.ref} for label in ("Open", "Go")]
+        with self.assertRaisesRegex(ValueError, "duplicate or dangling"):
+            self.build()
+
+    def test_test_files_alone_do_not_prove_a_verified_run(self):
+        check = next(c for c in self.raw["screens"][0]["checks"] if c["id"] == "tests")
+        check["evidence"] = [{"path": "mobile/page.dart"}, {"path": "docs/scope.md"}]
+        with self.assertRaisesRegex(ValueError, "quoted verification record"):
+            self.build()
+        check["status"] = "unverified"
+        self.assertEqual(self.build()["screens"][0]["completion"]["done"], 2)
+
     def test_partial_or_unverified_results_earn_no_credit(self):
         self.raw["screens"][0]["checks"][0]["status"] = "unverified"
         self.assertEqual(self.build()["screens"][0]["completion"]["done"], 2)

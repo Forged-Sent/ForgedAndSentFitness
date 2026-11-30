@@ -38,10 +38,18 @@ def build_page_flow(root: Path, known: set[str], model: dict, raw: dict) -> dict
             text = source(ref["path"])
             quote = ref.get("contains")
             if quote:
-                if quote not in text:
+                matches = [match.start() for match in re.finditer(re.escape(quote), text)]
+                if not matches:
                     fail(f"evidence changed: {ref['path']}: {quote}")
-                ref["line"] = text[:text.index(quote)].count("\n") + 1
+                occurrence = ref.get("occurrence", 1)
+                if len(matches) > 1 and "occurrence" not in ref:
+                    fail(f"ambiguous evidence: {ref['path']}: {quote}")
+                if type(occurrence) is not int or not 1 <= occurrence <= len(matches):
+                    fail(f"invalid evidence occurrence: {ref['path']}")
+                ref["line"] = text[:matches[occurrence - 1]].count("\n") + 1
             else:
+                if "occurrence" in ref:
+                    fail("evidence occurrence requires a contains quote")
                 ref["line"] = 1
 
     def indexed(items, label):
@@ -131,6 +139,8 @@ def build_page_flow(root: Path, known: set[str], model: dict, raw: dict) -> dict
                     fail(f"{ident}: unimplemented screen cannot receive delivery credit")
                 if check["id"] == "release" and not release_ready:
                     fail(f"{ident}: shared release gates are still open")
+                if check["id"] == "tests" and not any(ref["path"].endswith(".md") and ref.get("contains") for ref in check["evidence"]):
+                    fail(f"{ident}: completed tests need a quoted verification record, not only test files")
         done = sum(c["status"] == "complete" for c in checks.values())
         screen["completion"] = {"done": done, "total": len(CHECK_IDS),
                                 "percent": round(100 * done / len(CHECK_IDS))}
@@ -140,7 +150,7 @@ def build_page_flow(root: Path, known: set[str], model: dict, raw: dict) -> dict
 
     edges = set()
     for edge in data["connections"]:
-        pair = (edge["from"], edge["to"], edge["label"])
+        pair = (edge["from"], edge["to"])
         if pair in edges or edge["from"] not in screens or edge["to"] not in screens:
             fail("duplicate or dangling screen connection")
         edges.add(pair)
