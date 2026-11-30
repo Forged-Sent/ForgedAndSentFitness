@@ -1,0 +1,8 @@
+{
+  "name": "forged-sent-docs-safety",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "rehype-sanitize": "6.0.0"
+  }
+}

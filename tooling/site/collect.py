@@ -1,0 +1,124 @@
+#!/usr/bin/env python3
+"""Read GitHub into an ignored site snapshot; never modify a Git checkout."""
+from __future__ import annotations
+
+import argparse
+from datetime import datetime, timezone
+import json
+from pathlib import Path, PurePosixPath
+import re
+import subprocess
+
+REPOSITORY = "Forged-Sent/ForgedAndSentFitness"
+FIELDS = ("number,title,author,isDraft,headRefName,headRefOid,isCrossRepository,"
+          "headRepository,headRepositoryOwner,createdAt,updatedAt,url,labels,"
+          "reviewDecision,mergeable,statusCheckRollup,changedFiles")
+MAX_PAGE_BYTES = 1_000_000
+BLOB_BATCH_SIZE = 25
+
+
+def same_repository(pr: dict) -> bool:
+    owner, name = REPOSITORY.split("/")
+    return (pr.get("isCrossRepository") is False
+            and (pr.get("headRepositoryOwner") or {}).get("login", "").lower() == owner.lower()
+            and (pr.get("headRepository") or {}).get("name", "").lower() == name.lower())
+
+
+def doc_path(path: str) -> bool:
+    parts = PurePosixPath(path).parts
+    return (len(parts) > 1 and parts[0] == "docs" and "\\" not in path
+            and not any(p.startswith(".") for p in parts)
+            and not any(c in path for c in ':\x00\r\n')
+            and not path.startswith("docs/knowledge/archive/")
+            and path != "docs/knowledge/handoffs/TEMPLATE.md")
+
+
+def gh(*args: str):
+    result = subprocess.run(["gh", *args], check=True, capture_output=True,
+                            text=True, encoding="utf-8")
+    return json.loads(result.stdout)
+
+
+def collect_documents(pr: dict) -> None:
+    """Fetch pinned text in bounded batches, without checking out PR code."""
+    number = int(pr["number"])
+    sha = pr["headRefOid"]
+    if not re.fullmatch(r"[0-9a-f]{40}", sha):
+        raise ValueError("invalid headRefOid")
+    batches = gh("api", "--paginate", "--slurp", f"repos/{REPOSITORY}/pulls/{number}/files?per_page=100")
+    files = [file for batch in batches for file in batch]
+    if len(files) != pr["changedFiles"]:
+        raise ValueError("incomplete changed-files response (GitHub caps this at 3,000 files)")
+    documents = []
+    for file in files:
+        name = file["filename"]
+        if not doc_path(name):
+            previous = file.get("previous_filename", "")
+            if file["status"] == "renamed" and doc_path(previous):
+                pr["changed_docs"].append({"path": previous, "status": "removed"})
+            continue
+        change = {"path": name, "status": file["status"]}
+        if file.get("previous_filename"):
+            change["previous_filename"] = file["previous_filename"]
+        pr["changed_docs"].append(change)
+        if file["status"] in {"added", "modified", "renamed", "copied"} and name.endswith(".md"):
+            documents.append(file)
+    owner, name = REPOSITORY.split("/")
+    for start in range(0, len(documents), BLOB_BATCH_SIZE):
+        batch = documents[start:start + BLOB_BATCH_SIZE]
+        fields = " ".join(
+            f"b{i}: object(expression: {json.dumps(sha + ':' + file['filename'])}) "
+            "{ ... on Blob { oid byteSize isBinary isTruncated text } }"
+            for i, file in enumerate(batch))
+        query = f"query {{ repository(owner: {json.dumps(owner)}, name: {json.dumps(name)}) {{ {fields} }} }}"
+        response = gh("api", "graphql", "-f", "query=" + query)
+        if response.get("errors") or not (response.get("data") or {}).get("repository"):
+            raise ValueError("GitHub could not return the pinned document batch")
+        for i, file in enumerate(batch):
+            blob = response["data"]["repository"].get(f"b{i}") or {}
+            text = blob.get("text")
+            if (blob.get("oid") != file["sha"] or blob.get("isBinary") is not False
+                    or blob.get("isTruncated") is not False or not isinstance(text, str)
+                    or blob.get("byteSize", MAX_PAGE_BYTES + 1) > MAX_PAGE_BYTES):
+                raise ValueError(f"{file['filename']}: changed during collection, oversized, or not complete UTF-8 text")
+            if len(text.encode("utf-8")) != blob["byteSize"]:
+                raise ValueError(f"{file['filename']}: incomplete UTF-8 text")
+            pr["documents"][file["filename"]] = text.lstrip("\ufeff")
+
+
+def collect() -> dict:
+    prs = gh("pr", "list", "--repo", REPOSITORY, "--state", "open",
+             "--limit", "10000", "--json", FIELDS)
+    if len(prs) >= 10000:
+        raise ValueError("GitHub PR limit reached; refusing an incomplete snapshot")
+    for pr in prs:
+        pr["documents"] = {}
+        pr["changed_docs"] = []
+        if not same_repository(pr):
+            continue
+        try:
+            collect_documents(pr)
+        except (ValueError, subprocess.CalledProcessError) as error:
+            # A failed proposal must not freeze publication of trusted main.
+            # Do not expose gh's command/stderr (which may include response data).
+            pr["proposal_error"] = ("GitHub document request failed" if isinstance(error, subprocess.CalledProcessError)
+                                    else str(error))
+            pr["documents"] = {}
+    return {"repository": REPOSITORY,
+            "generated_at": datetime.now(timezone.utc).isoformat(), "pull_requests": prs}
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output", type=Path, required=True)
+    args = parser.parse_args()
+    snapshot = collect()
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    args.output.write_text(json.dumps(snapshot, ensure_ascii=False, indent=2) + "\n",
+                           encoding="utf-8")
+    print(f"Collected {len(snapshot['pull_requests'])} open pull requests into {args.output}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
