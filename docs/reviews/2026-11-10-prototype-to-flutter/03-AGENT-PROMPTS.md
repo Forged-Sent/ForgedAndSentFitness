@@ -17,6 +17,8 @@ source_sha: 94daa63fe1dea96398bcb3f2286baa1906c44ec0
 
 ## All prompts, in order
 
+For current screen work, start in the [Atlas page flow](../../architecture/explorer/README.md#app-page-flow-and-delivery). Use [P15](prompts/P15-next-app-screen-task.md) to prepare one bounded next task and [P16](prompts/P16-screen-release-verification.md) to establish device/release evidence. Original S0–S3 task completion does not mean the complete feature is ready. P08/P09 below describe the old combined S4; the current [S4a tasks](../../features/sign-in-own-data-sync/tasks.md) explicitly require a replacement implementation prompt after contract approval.
+
 | # | Prompt | Step | Run when | You fill in | Reads answers |
 |---|---|---|---|---|---|
 | P01 | [Publish the review, my decisions and the rules cleanup](prompts/P01-publish-review-and-record-decisions.md) | Decide | You filled in the five TODO answers on the Decisions page | Nothing | Q1, Q2, Q5, Q6, Q7 |

@@ -10,7 +10,7 @@
   var $=function(sel){return document.querySelector(sel);};
   var $$=function(sel){return Array.from(document.querySelectorAll(sel));};
   var files=DATA.files, model=DATA.model, documents=DATA.documents||[], byPath=new Map(files.map(function(f){return [f.path,f];}));
-  var view='map',stage='current',zoom=1,platform='windows',author='human',visibleFiles=[],activeFile=null,resultIndex=0,drawerOpen=false,helpOpen=false,lastFocus=null,activeDocument=null;
+  var view='flow',flowView=null,stage='current',zoom=1,platform='windows',author='human',visibleFiles=[],activeFile=null,resultIndex=0,drawerOpen=false,helpOpen=false,lastFocus=null,activeDocument=null;
   var SVG='http://www.w3.org/2000/svg';
   function node(tag,cls,text) {
     var n=document.createElement(tag);
@@ -46,8 +46,9 @@
     var a=node('a',null,text||'Open source ↗');a.href=link(path,line);a.target='_blank';a.rel='noopener noreferrer';return a;
   }
   function go(which){
-    if(!['map','files','agents','guide','docs'].includes(which))return;
+    if(!['flow','map','files','agents','guide','docs'].includes(which))return;
     view=which;
+    document.body.dataset.atlasView=which;
     $$('[data-panel]').forEach(function(p){p.classList.toggle('hidden',p.dataset.panel!==which);});
     $$('[data-view]').forEach(function(p){
       var yes=p.dataset.view===which;
@@ -56,6 +57,7 @@
     });
     if(which==='files'){$('#file-search').value=$('#global-search').value;renderFiles();}
     if(which==='docs')renderDocsList();
+    if(which==='flow'&&flowView)flowView.refresh();
     window.history.replaceState(null,'','#'+which);
   }
   function sourceForModel(n){return (n.files||[]).filter(function(p){return byPath.has(p);});}
@@ -292,7 +294,7 @@
     var typing=tag==='input'||tag==='textarea'||tag==='select'||e.target.isContentEditable;
     if(e.key==='/'&&!typing){e.preventDefault();go('files');$('#file-search').focus();return;}
     if(typing)return;
-    var views={'1':'map','2':'files','3':'agents','4':'guide','5':'docs',g:'map',f:'files',a:'agents',d:'docs'};
+    var views={'1':'map','2':'files','3':'agents','4':'guide','5':'docs','6':'flow',g:'map',f:'files',a:'agents',d:'docs'};
     if(views[e.key]){go(views[e.key]);return;}
     if(e.key==='?'){help(true);return;}
     if(view==='map'){
@@ -469,7 +471,17 @@
     document.addEventListener('keydown',shortcuts);
     renderMap();renderFiles();setupAgents();setupGuide();setupHelp();renderDocsList();
     $('#doc-search').addEventListener('input',renderDocsList);
-    var start=location.hash.replace('#','');if(['map','files','agents','guide','docs'].includes(start))go(start);
+    flowView=window.FS_PAGE_FLOW.mount(DATA.pageFlow,{
+      sourceURL:link,revision:DATA.ref,copy:setCopy,
+      component:function(id){return model.systems.find(function(n){return n.id===id;});},
+      openComponent:function(id){var n=model.systems.find(function(n){return n.id===id;});if(n)openModel(n);},
+      openSource:function(path){closeDrawer();go('files');selectFile(path);},
+      openDocument:function(path){go('docs');selectDoc(path);},
+      documentText:function(path){var d=documents.find(function(doc){return doc.path===path;});return d?d.markdown:'';}
+    });
+    var fragment=location.hash.replace('#',''),start=fragment.split('/')[0];
+    if(['flow','map','files','agents','guide','docs'].includes(start)){go(start);if(start==='flow'&&fragment.includes('/')&&flowView)flowView.select(fragment.split('/')[1]);}
+    else go('flow');
   }
   init();
 })();

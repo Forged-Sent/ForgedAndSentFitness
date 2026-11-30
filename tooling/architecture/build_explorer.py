@@ -289,9 +289,17 @@ def build_catalog(root: Path, paths: list[str], model: dict, ref: str) -> dict:
                     documents.append({"path":p,"title":title,"markdown":body})
             except (OSError, UnicodeError):
                 continue
+    page_flow = None
+    if model.get("pageFlowSource"):
+        import runpy
+        path = model["pageFlowSource"]
+        if path not in known:
+            raise ValueError(f"Page flow source is not tracked: {path}")
+        builder = runpy.run_path(str(Path(__file__).with_name("page_flow.py")))["build_page_flow"]
+        page_flow = builder(root, known, model, json.loads((root / path).read_text(encoding="utf-8")))
     return {
         "schema":1, "repository":REPO_URL,"ref":ref,
-        "model":model, "documents":documents,
+        "model":model, "documents":documents, "pageFlow":page_flow,
         "stats":{
             "files":len(catalog),
             "documents":len(documents),
@@ -313,19 +321,21 @@ def produce_data_js(catalog: dict) -> str:
 def write(root: Path, output: Path, catalog: dict) -> None:
     output.mkdir(parents=True,exist_ok=True)
     source = root / "docs/architecture/explorer"
-    for name in ("index.html","site.css","site.js"):
+    for name in ("index.html","site.css","site.js","page-flow.js"):
         shutil.copyfile(source/name,output/name)
     catalog_js = produce_data_js(catalog)
     (output/"data.js").write_text(catalog_js,encoding="utf-8")
     html = (source/"index.html").read_text(encoding="utf-8")
     css = (source/"site.css").read_text(encoding="utf-8")
     site_js = (source/"site.js").read_text(encoding="utf-8")
-    if "</script" in site_js.lower() or "</style" in css.lower():
+    flow_js = (source/"page-flow.js").read_text(encoding="utf-8")
+    if any("</script" in js.lower() for js in (site_js, flow_js)) or "</style" in css.lower():
         raise ValueError("Unsafe inline asset terminator; cannot build single-file HTML")
     newline = chr(10)
     inline = (
         ('<link rel="stylesheet" href="site.css">', '<style>' + newline + css + newline + '</style>'),
         ('<script src="data.js"></script>', '<script>' + newline + catalog_js + newline + '</script>'),
+        ('<script src="page-flow.js"></script>', '<script>' + newline + flow_js + newline + '</script>'),
         ('<script src="site.js"></script>', '<script>' + newline + site_js + newline + '</script>'),
     )
     for old, new in inline:

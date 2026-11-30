@@ -1,14 +1,14 @@
 # Read-only documentation website
 
-The documentation pipeline generates a view of `docs/` on `main` for [forged-sent.github.io/ForgedAndSentFitness](https://forged-sent.github.io/ForgedAndSentFitness/). **Hosted availability is NOT VERIFIED.** Git remains the source of truth. Edit a source document through a pull request; there is no website editor. The maintainer must select **GitHub Actions** under repository **Settings → Pages**, then verify the first deployment.
+The documentation pipeline publishes a view of `docs/` on `main` at [forged-sent.github.io/ForgedAndSentFitness](https://forged-sent.github.io/ForgedAndSentFitness/) using GitHub Actions. Git remains the source of truth. Edit a source document through a pull request; there is no website editor. Current publishing results are in the [workflow runs](https://github.com/Forged-Sent/ForgedAndSentFitness/actions/workflows/docs-site.yml).
 
-The maintainer requested this public GitHub Pages view on 2026-11-28 for this public repository. **NOT VERIFIED:** hosted deployment, scheduled execution and the hosted runner matrix. They require merge and Pages configuration. Until Pages is enabled, deployment is expected to fail; a successful local build does not establish a live website.
+The maintainer requested this public GitHub Pages view on 2026-11-28 and subsequently authorized enabling Pages with GitHub Actions. The first deployment and browser smoke verification succeeded. A successful local build alone does not establish current hosted availability; use the deployed snapshot and GitHub deployment history.
 
 ## Build and trust boundary
 
 [The documentation workflow](../../.github/workflows/docs-site.yml) is separate from the required `ci-gate`. It checks out `main`, records that commit, and uses the same commit for collection, tests and building. Quartz is a separate checkout of `jackyzha0/quartz` **v4.5.2**, pinned to **4923affa7722dfc751f1074348e6dad214fe0c08**. It is never vendored. Configuration and site tooling live under [tooling/site](../../tooling/site/).
 
-Quartz's `--directory` option reads a disposable copy of the docs. `HOME.md` becomes the root index; navigation leads with Needs your attention, Decisions, Architecture, Plan and Feature contracts. The Atlas is generated with the existing `build_explorer.py` and copied as one HTML file to `/atlas/`. Its source index includes repository code as part of that Atlas, not as separately published source files.
+Quartz's `--directory` option reads a disposable copy of the docs. `HOME.md` becomes the root index; navigation leads with Needs your attention, Decisions, Architecture, Plan and Feature contracts. The Atlas is generated with the existing `build_explorer.py` and copied as one HTML file to `/atlas/`. It opens on the [app page flow](../architecture/explorer/README.md#app-page-flow-and-delivery), with product and engineering views, traceable delivery checklists and task prompts. Its source index includes repository code as part of that Atlas, not as separately published source files.
 
 The collection job uses the GitHub CLI with only the workflow token. It lists open pull requests, their labels and check results on every build, failing if GitHub cannot be read. It does not run `live_status.py`: that script discovers and can update the maintainer's local checkout. Local branches and uncommitted edits cannot appear in the hosted view.
 

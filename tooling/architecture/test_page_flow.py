@@ -1,0 +1,130 @@
+"""Progress must be evidence-backed and missing scope must stay in the denominator."""
+import copy
+import tempfile
+import unittest
+from pathlib import Path
+
+from page_flow import CHECK_IDS, build_page_flow
+
+
+class PageFlowTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        self.contents = {
+            "docs/knowledge/WORK.md": "# Work\n## Now\n| Step | State | Next action |\n|---|---|---|\n| Core slice | **Done** | Device acceptance |\n",
+            "docs/scope.md": "# Scope\nCore slice verified. Full scope remains.\n",
+            "docs/prompt.md": "# Original prompt\n",
+            "mobile/page.dart": "class Page {}\npath: '/today'\n",
+        }
+        for path, body in self.contents.items():
+            dest = self.root / path
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_text(body, encoding="utf-8")
+        self.known = set(self.contents)
+        self.ref = [{"path": "docs/scope.md", "contains": "Core slice verified."}]
+        self.model = {"systems": [{"id": "ui"}]}
+        self.raw = {
+            "schema": 1,
+            "groups": [{"id": "today", "label": "Today"}],
+            "criteria": [{"id": key, "label": key, "status": "unverified", "note": "Unverified", "evidence": self.ref} for key in CHECK_IDS],
+            "prompts": [{"id": "p05", "kind": "original", "path": "docs/prompt.md", "workItem": "Core slice"}],
+            "releaseGates": [{"id": "release", "status": "blocked", "evidence": self.ref}],
+            "screens": [{"id": "today", "group": "today", "availability": "implemented", "outcome": "See daily progress", "nextAction": "Verify devices", "remaining": ["Full feature"], "owner": "Engineering",
+                         "components": ["ui"], "sources": ["mobile/page.dart"], "evidence": self.ref,
+                         "routes": [{"path": "/today", "evidence": [{"path": "mobile/page.dart", "contains": "path: '/today'"}]}],
+                         "checks": [{"id": key, "status": "complete", "evidence": self.ref} for key in ("screen", "behavior", "tests")],
+                         "prompts": ["p05"], "workItems": ["Core slice"]}],
+            "connections": [],
+        }
+
+    def build(self):
+        return build_page_flow(self.root, self.known, self.model, self.raw)
+
+    def test_original_task_done_is_not_finished_feature(self):
+        result = self.build()
+        self.assertEqual(result["prompts"][0]["completion"]["percent"], 100)
+        self.assertEqual(result["screens"][0]["completion"], {"done": 3, "total": 6, "percent": 50})
+        self.assertEqual(result["summary"]["releaseClosed"], 0)
+
+    def test_omitting_evidence_does_not_shrink_the_denominator(self):
+        self.raw["screens"][0]["checks"] = []
+        self.assertEqual(self.build()["screens"][0]["completion"], {"done": 0, "total": 6, "percent": 0})
+
+    def test_finished_scope_can_have_no_remaining_items(self):
+        self.raw["screens"][0]["remaining"] = []
+        self.raw["screens"][0]["checks"] = [{"id": key, "status": "complete", "evidence": self.ref} for key in CHECK_IDS]
+        self.raw["releaseGates"][0]["status"] = "complete"
+        self.assertEqual(self.build()["screens"][0]["completion"], {"done": 6, "total": 6, "percent": 100})
+
+    def test_partial_or_unverified_results_earn_no_credit(self):
+        self.raw["screens"][0]["checks"][0]["status"] = "unverified"
+        self.assertEqual(self.build()["screens"][0]["completion"]["done"], 2)
+        self.raw["screens"][0]["checks"][0]["status"] = "partial"
+        with self.assertRaisesRegex(ValueError, "invalid check state"):
+            self.build()
+
+    def test_manual_percent_and_missing_criterion_are_rejected(self):
+        self.raw["screens"][0]["percent"] = 100
+        with self.assertRaisesRegex(ValueError, "computed"):
+            self.build()
+        del self.raw["screens"][0]["percent"]
+        self.raw["criteria"].pop()
+        with self.assertRaisesRegex(ValueError, "six delivery criteria"):
+            self.build()
+
+    def test_release_credit_requires_shared_gates(self):
+        self.raw["screens"][0]["checks"].append({"id": "release", "status": "complete", "evidence": self.ref})
+        with self.assertRaisesRegex(ValueError, "shared release gates"):
+            self.build()
+
+    def test_placeholder_is_not_working_feature(self):
+        self.raw["screens"][0]["availability"] = "placeholder"
+        with self.assertRaisesRegex(ValueError, "cannot receive delivery credit"):
+            self.build()
+
+    def test_missing_and_stale_route_evidence_fail_closed(self):
+        (self.root / "mobile/page.dart").write_text("class Page {}", encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "evidence changed"):
+            self.build()
+        self.known.remove("mobile/page.dart")
+        with self.assertRaisesRegex(ValueError, "untracked source"):
+            self.build()
+
+    def test_planned_screen_cannot_claim_existing_route(self):
+        self.raw["screens"][0].update(availability="planned", checks=[])
+        with self.assertRaisesRegex(ValueError, "planned screens cannot"):
+            self.build()
+
+    def test_dangling_component_screen_and_prompt_rejected(self):
+        original = copy.deepcopy(self.raw)
+        self.raw["screens"][0]["components"] = ["absent"]
+        with self.assertRaisesRegex(ValueError, "unknown component"):
+            self.build()
+        self.raw = copy.deepcopy(original)
+        self.raw["screens"][0]["prompts"] = ["absent"]
+        with self.assertRaisesRegex(ValueError, "prompt reference"):
+            self.build()
+        self.raw = original
+        self.raw["connections"] = [{"from": "today", "to": "absent", "label": "Open", "state": "implemented", "evidence": self.ref}]
+        with self.assertRaisesRegex(ValueError, "dangling"):
+            self.build()
+
+    def test_work_state_is_read_from_the_board(self):
+        path = self.root / "docs/knowledge/WORK.md"
+        path.write_text(self.contents["docs/knowledge/WORK.md"].replace("**Done**", "**Waiting**"), encoding="utf-8")
+        self.assertEqual(self.build()["prompts"][0]["completion"]["percent"], 0)
+        self.raw["screens"][0]["workItems"] = ["Unknown task"]
+        with self.assertRaisesRegex(ValueError, "work-board item missing"):
+            self.build()
+
+    def test_inputs_unchanged_and_evidence_has_source_line(self):
+        original = copy.deepcopy(self.raw)
+        result = self.build()
+        self.assertEqual(self.raw, original)
+        self.assertEqual(result["screens"][0]["evidence"][0]["line"], 2)
+
+
+if __name__ == "__main__":
+    unittest.main()

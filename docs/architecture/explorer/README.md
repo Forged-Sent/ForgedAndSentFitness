@@ -15,6 +15,8 @@ Use a real Git clone and Python 3.11+ (provided by the current onboarding script
 
 ## What can I click?
 
+The initial view is **Page flow**. It connects the app's screens to delivery evidence and the next task. The existing system map, source explorer and readers remain available in the sidebar.
+
 1. **System map:** pick Implemented, Planned or Delivery. Click each component to view responsibilities, notes, owned source files, interfaces and linked components. Current and proposed boundaries are explicitly separated.
 2. **Source explorer:** search filename, symbol, or description. The default hides archived snapshots to keep the list manageable, but choose **Everything** to reveal all tracked files. File details show detected declarations, excerpts (for reasonably small text files), source-line links, dependencies, reverse references and external imports.
 3. **Agent playbook:** open Codex/Claude/Gemini skills and choose who authored the change. The website prepares the appropriate independent review command for copying; it never runs an AI model or spends tokens.
@@ -32,6 +34,7 @@ Use a real Git clone and Python 3.11+ (provided by the current onboarding script
 | `3` / `a` | Agent playbook |
 | `4` | Getting started |
 | `5` / `d` | Documentation Library | 
+| `6` | App page flow and delivery |
 | `j` / `k` | Move through filtered source files |
 | `+` / `-` | Zoom architecture map |
 | `0` | Reset map zoom |
@@ -66,4 +69,25 @@ The site is an **explainable source inventory**, not a complete language-server,
 
 ## Hosting
 
-The artifact works without a web server when extracted on a computer. Publishing a live URL with GitHub Pages is optional and **not enabled by these files**. If you choose to publish it later, serve the generated `build/architecture-explorer` directory from a separate trusted Pages deployment workflow; do not accidentally replace the existing root `index.html` prototype. Official publishing guidance: https://docs.github.com/en/pages/getting-started-with-github-pages/creating-a-github-pages-site
+The artifact works without a web server when extracted on a computer. The [documentation pipeline](../../development/DOCS-SITE.md) also publishes it at the [public Atlas](https://forged-sent.github.io/ForgedAndSentFitness/atlas/), from trusted main, alongside the documentation. The root HTML application prototype remains separate.
+
+## App page flow and delivery
+
+Use **Product view** to understand the member outcome, available screens, remaining work and next responsible action. **Engineering view** expands actual route evidence, component links and implementation files. Selecting a screen highlights its outgoing navigation and lists those destinations beside the map. Planned screens are separate because their routes are not yet implemented. The tab shell preserves independent navigation stacks; Walk and the journal reached from Today use the same journal pages.
+
+Each screen shows **delivery checklist completion**, computed as completed checks divided by six:
+
+1. A working Flutter screen and navigation (placeholders receive no credit).
+2. Working core behavior for the currently delivered slice.
+3. The full agreed feature scope delivered, including remaining product decisions.
+4. Meaningful automated verification recorded for the slice.
+5. Android and iOS physical-device acceptance recorded.
+6. Feature release requirements and all shared release gates closed.
+
+Every check links to evidence. Remaining, blocked and unverified checks earn no credit and remain in the denominator. Equal weights describe milestone coverage, **not effort, time remaining, or percentage of the entire app**. Passing three checks gives 50%; that does not mean the remaining work takes the same time. Device tests on an emulator or simulator are not physical-device acceptance. Shared release gates remain visible even when a local slice works.
+
+Original prompt progress is derived from its named row in [WORK](../../knowledge/WORK.md): 100% means that original task is Done, not that the feature is finished. Reusable prompts have no artificial completion percentage. [P15](../../reviews/2026-11-10-prototype-to-flutter/prompts/P15-next-app-screen-task.md) prepares the next bounded task; [P16](../../reviews/2026-11-10-prototype-to-flutter/prompts/P16-screen-release-verification.md) verifies release evidence. The copy buttons append the selected screen and snapshot revision. They never run an agent. P08/P09 are visibly marked as historical combined S4 scope requiring replacement/decisions.
+
+The source is [page-flow.json](page-flow.json). It is a curated index of the [screen inventory](../../knowledge/PROTOTYPE-PARITY.md), contracts and code, not a second work board. Task states are read from WORK at build time. Update screen scope, navigation evidence and completed-check evidence in the same PR as the corresponding feature. The Python validator rejects missing sources, stale evidence text, unknown components/prompts/tasks, duplicate or dangling connections, implemented routes on planned screens, and release credit with open shared gates. The six checks cannot be removed to inflate progress.
+
+The default view covers current pages plus the recorded planned app screens. Deferred or undefined ideas in the larger backlog do not gain approval from being listed. The source SHA in the footer identifies this snapshot; hosted CI and deployment status remain on GitHub.

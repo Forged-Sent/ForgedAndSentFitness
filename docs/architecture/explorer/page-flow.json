@@ -1,0 +1,1913 @@
+{
+  "schema": 1,
+  "methodology": "Delivery checklist completion = completed checks / six checks. Each check has equal weight. It measures recorded delivery milestones, not effort, time remaining, prototype parity, or permission to release. Unverified, blocked and remaining checks earn no credit. The full feature scope and shared release gates stay visible.",
+  "groups": [
+    {
+      "id": "today",
+      "label": "Today"
+    },
+    {
+      "id": "fuel",
+      "label": "Fuel"
+    },
+    {
+      "id": "train",
+      "label": "Train"
+    },
+    {
+      "id": "walk",
+      "label": "Walk"
+    },
+    {
+      "id": "board",
+      "label": "Board"
+    },
+    {
+      "id": "rally",
+      "label": "Rally"
+    },
+    {
+      "id": "account",
+      "label": "Account & onboarding"
+    },
+    {
+      "id": "other",
+      "label": "Other planned screens"
+    }
+  ],
+  "criteria": [
+    {
+      "id": "screen",
+      "label": "Screen and navigation",
+      "status": "remaining",
+      "note": "A working Flutter screen and routes are required; a placeholder earns no credit.",
+      "evidence": [
+        {
+          "path": "docs/knowledge/PROTOTYPE-PARITY.md"
+        }
+      ]
+    },
+    {
+      "id": "behavior",
+      "label": "Working core behavior",
+      "status": "remaining",
+      "note": "The current feature slice needs working rules and appropriate data handling.",
+      "evidence": [
+        {
+          "path": "docs/knowledge/PROTOTYPE-PARITY.md"
+        }
+      ]
+    },
+    {
+      "id": "scope",
+      "label": "Full agreed feature scope",
+      "status": "remaining",
+      "note": "Remaining product behavior and unresolved decisions must be closed; the original slice is only part of the feature.",
+      "evidence": [
+        {
+          "path": "docs/knowledge/PROTOTYPE-PARITY.md"
+        }
+      ]
+    },
+    {
+      "id": "tests",
+      "label": "Automated verification recorded",
+      "status": "unverified",
+      "note": "Record meaningful positive, failure and persistence checks against the implemented slice.",
+      "evidence": [
+        {
+          "path": "docs/knowledge/PROTOTYPE-PARITY.md"
+        }
+      ]
+    },
+    {
+      "id": "devices",
+      "label": "Android and iOS device acceptance",
+      "status": "unverified",
+      "note": "Emulator, simulator and widget checks do not establish acceptance on physical Android and iPhone devices.",
+      "evidence": [
+        {
+          "path": "docs/knowledge/WORK.md"
+        }
+      ]
+    },
+    {
+      "id": "release",
+      "label": "Release requirements closed",
+      "status": "blocked",
+      "note": "Close this feature's privacy, accessibility, content and operational requirements plus the shared release gates.",
+      "evidence": [
+        {
+          "path": "docs/knowledge/WORK.md"
+        }
+      ]
+    }
+  ],
+  "prompts": [
+    {
+      "id": "p04",
+      "label": "P04 · Design foundation and shell",
+      "path": "docs/reviews/2026-11-10-prototype-to-flutter/prompts/P04-S0-design-foundation-and-shell.md",
+      "kind": "original",
+      "workItem": "S0 Design foundation",
+      "note": "Original slice delivered. Use its acceptance criteria as evidence; do not restart S0."
+    },
+    {
+      "id": "p05",
+      "label": "P05 · Today and Devotional",
+      "path": "docs/reviews/2026-11-10-prototype-to-flutter/prompts/P05-S1-today-and-devotional.md",
+      "kind": "original",
+      "workItem": "S1 Today and Devotional",
+      "note": "Original local slice delivered. Remaining page behavior and release work are separate."
+    },
+    {
+      "id": "p06",
+      "label": "P06 · Private journal",
+      "path": "docs/reviews/2026-11-10-prototype-to-flutter/prompts/P06-S2-private-journal.md",
+      "kind": "original",
+      "workItem": "S2 Private journal",
+      "note": "Original journal slice delivered. Tags, export, prayer features and release acceptance remain."
+    },
+    {
+      "id": "p07",
+      "label": "P07 · Workout logging",
+      "path": "docs/reviews/2026-11-10-prototype-to-flutter/prompts/P07-S3-workout-logging.md",
+      "kind": "original",
+      "workItem": "S3 Workout logging",
+      "note": "One-program logging slice delivered. This is not completion of the full Train feature."
+    },
+    {
+      "id": "p08",
+      "label": "P08 · Original S4 contract",
+      "path": "docs/reviews/2026-11-10-prototype-to-flutter/prompts/P08-S4-contract-identity-groups-board.md",
+      "kind": "blocked",
+      "note": "Historical combined S4 scope. S4 was split into S4a and S4b; use the current contracts and obtain decisions first."
+    },
+    {
+      "id": "p09",
+      "label": "P09 · Original S4 implementation",
+      "path": "docs/reviews/2026-11-10-prototype-to-flutter/prompts/P09-S4-implement-identity-groups-board.md",
+      "kind": "blocked",
+      "note": "Do not run as written. S4a tasks explicitly require a replacement scoped prompt after contract approval."
+    },
+    {
+      "id": "p15",
+      "label": "P15 · Prepare the next screen task",
+      "path": "docs/reviews/2026-11-10-prototype-to-flutter/prompts/P15-next-app-screen-task.md",
+      "kind": "next",
+      "note": "Start here for remaining work. Verify the selected screen's evidence, resolve decisions, then produce one bounded implementation task."
+    },
+    {
+      "id": "p16",
+      "label": "P16 · Verify a screen for release",
+      "path": "docs/reviews/2026-11-10-prototype-to-flutter/prompts/P16-screen-release-verification.md",
+      "kind": "next",
+      "note": "Use after a slice works. Checks Android, iOS, failures, accessibility and release evidence without claiming unrun checks."
+    },
+    {
+      "id": "p10",
+      "label": "P10 · Independent review",
+      "path": "docs/reviews/2026-11-10-prototype-to-flutter/prompts/P10-independent-review.md",
+      "kind": "review",
+      "note": "Give to a different reviewer after implementation; fill in the PR number and step."
+    },
+    {
+      "id": "p11",
+      "label": "P11 · Address review findings",
+      "path": "docs/reviews/2026-11-10-prototype-to-flutter/prompts/P11-address-review-findings.md",
+      "kind": "review",
+      "note": "One authorized repair round, followed by checks and fresh independent review."
+    }
+  ],
+  "releaseGates": [
+    {
+      "id": "account",
+      "label": "Identity, privacy and sync",
+      "status": "blocked",
+      "owner": "Maintainer, then engineering",
+      "nextAction": "Resolve and approve S4a before implementing sign-in, account ownership or sync.",
+      "evidence": [
+        {
+          "path": "docs/features/sign-in-own-data-sync/requirements.md",
+          "contains": "status: proposed"
+        },
+        {
+          "path": "docs/features/sign-in-own-data-sync/tasks.md",
+          "contains": "must not be run as written"
+        }
+      ]
+    },
+    {
+      "id": "product",
+      "label": "Complete product scope",
+      "status": "remaining",
+      "owner": "Product and engineering",
+      "nextAction": "Finish missing screens and feature behavior from the parity inventory; approve unresolved safety and scoring requirements.",
+      "evidence": [
+        {
+          "path": "docs/knowledge/PROTOTYPE-PARITY.md"
+        },
+        {
+          "path": "docs/knowledge/WORK.md"
+        }
+      ]
+    },
+    {
+      "id": "devices",
+      "label": "Real-device and accessibility acceptance",
+      "status": "unverified",
+      "owner": "Engineering and product",
+      "nextAction": "Run each agreed journey on physical Android and iPhone devices, including failures, accessibility and rest alerts.",
+      "evidence": [
+        {
+          "path": "docs/knowledge/FLUTTER-PLATFORMS.md"
+        },
+        {
+          "path": "docs/knowledge/WORK.md",
+          "contains": "Run it on a phone"
+        }
+      ]
+    },
+    {
+      "id": "content",
+      "label": "Content and image permissions",
+      "status": "blocked",
+      "owner": "Maintainer",
+      "nextAction": "Close the scripture and hero-image permission work and verify bundled content before public app release.",
+      "evidence": [
+        {
+          "path": "docs/knowledge/WORK.md",
+          "contains": "Scripture licence"
+        },
+        {
+          "path": "docs/knowledge/WORK.md",
+          "contains": "Hero photograph"
+        }
+      ]
+    },
+    {
+      "id": "distribution",
+      "label": "Signing and distribution",
+      "status": "remaining",
+      "owner": "Engineering and maintainer",
+      "nextAction": "Replace debug release signing and complete the approved app distribution process.",
+      "evidence": [
+        {
+          "path": "docs/knowledge/WORK.md",
+          "contains": "Android release signing"
+        }
+      ]
+    }
+  ],
+  "screens": [
+    {
+      "id": "today",
+      "label": "Today",
+      "group": "today",
+      "availability": "implemented",
+      "outcome": "See today's mission and saved daily progress.",
+      "owner": "Engineering; maintainer for unresolved product decisions",
+      "nextAction": "Use P15 to scope one remaining daily action or the recorded midnight-reading defect.",
+      "remaining": [
+        "Five daily boxes still have no working action.",
+        "The streak currently counts devotional days; account sync and final scoring remain future work."
+      ],
+      "components": [
+        "ui",
+        "today",
+        "localstore"
+      ],
+      "sources": [
+        "mobile/lib/src/features/today/presentation/today_page.dart",
+        "mobile/lib/src/features/today/presentation/today_view_model.dart",
+        "mobile/lib/src/features/today/data/drift_day_repository.dart"
+      ],
+      "routes": [
+        {
+          "path": "/today",
+          "evidence": [
+            {
+              "path": "mobile/lib/src/app/shell_destinations.dart",
+              "contains": "'/today'"
+            }
+          ]
+        }
+      ],
+      "evidence": [
+        {
+          "path": "docs/knowledge/PROTOTYPE-PARITY.md"
+        },
+        {
+          "path": "docs/features/today-devotional/feature.md"
+        }
+      ],
+      "checks": [
+        {
+          "id": "screen",
+          "status": "complete",
+          "note": "The page and navigation are implemented in Flutter.",
+          "evidence": [
+            {
+              "path": "mobile/lib/src/app/fs_router.dart"
+            },
+            {
+              "path": "mobile/lib/src/features/today/presentation/today_page.dart"
+            }
+          ]
+        },
+        {
+          "id": "behavior",
+          "status": "complete",
+          "note": "The current local feature slice works; the full feature and release scope remain below.",
+          "evidence": [
+            {
+              "path": "docs/features/today-devotional/feature.md"
+            }
+          ]
+        },
+        {
+          "id": "tests",
+          "status": "complete",
+          "note": "Automated checks for the current slice are recorded. This is not a live CI result or full release acceptance.",
+          "evidence": [
+            {
+              "path": "mobile/test/features/today/today_page_test.dart"
+            },
+            {
+              "path": "docs/features/today-devotional/feature.md"
+            }
+          ]
+        }
+      ],
+      "prompts": [
+        "p05",
+        "p15",
+        "p16",
+        "p10"
+      ],
+      "workItems": [
+        "S1 Today and Devotional"
+      ]
+    },
+    {
+      "id": "devotional",
+      "label": "Devotional",
+      "group": "today",
+      "availability": "implemented",
+      "outcome": "Read the day's devotional, record Amen and write a private reflection.",
+      "owner": "Engineering; maintainer for unresolved product decisions",
+      "nextAction": "Scope the recorded Amen reading-date defect, then complete content verification and device checks.",
+      "remaining": [
+        "Search and help are not built.",
+        "Reading-date lock, text verification and scripture permissions remain."
+      ],
+      "components": [
+        "ui",
+        "today",
+        "localstore"
+      ],
+      "sources": [
+        "mobile/lib/src/features/devotional/presentation/devotional_page.dart",
+        "mobile/lib/src/features/devotional/data/devotional_library.dart",
+        "mobile/lib/src/features/journal/presentation/write_it_down.dart"
+      ],
+      "routes": [
+        {
+          "path": "/today/devotional",
+          "evidence": [
+            {
+              "path": "mobile/lib/src/app/shell_destinations.dart",
+              "contains": "'/today/devotional'"
+            }
+          ]
+        }
+      ],
+      "evidence": [
+        {
+          "path": "docs/knowledge/PROTOTYPE-PARITY.md"
+        },
+        {
+          "path": "docs/features/today-devotional/feature.md"
+        }
+      ],
+      "checks": [
+        {
+          "id": "screen",
+          "status": "complete",
+          "note": "The page and navigation are implemented in Flutter.",
+          "evidence": [
+            {
+              "path": "mobile/lib/src/app/fs_router.dart"
+            },
+            {
+              "path": "mobile/lib/src/features/devotional/presentation/devotional_page.dart"
+            }
+          ]
+        },
+        {
+          "id": "behavior",
+          "status": "complete",
+          "note": "The current local feature slice works; the full feature and release scope remain below.",
+          "evidence": [
+            {
+              "path": "docs/features/today-devotional/feature.md"
+            }
+          ]
+        },
+        {
+          "id": "tests",
+          "status": "complete",
+          "note": "Automated checks for the current slice are recorded. This is not a live CI result or full release acceptance.",
+          "evidence": [
+            {
+              "path": "mobile/test/features/devotional/devotional_page_test.dart"
+            },
+            {
+              "path": "docs/features/today-devotional/feature.md"
+            }
+          ]
+        }
+      ],
+      "prompts": [
+        "p05",
+        "p15",
+        "p16",
+        "p10"
+      ],
+      "workItems": [
+        "S1 Today and Devotional"
+      ]
+    },
+    {
+      "id": "settings",
+      "label": "Settings",
+      "group": "today",
+      "availability": "implemented",
+      "outcome": "Change the preview points setting and reach journal, credits and build status.",
+      "owner": "Engineering; maintainer for unresolved product decisions",
+      "nextAction": "Review current S4a decisions before adding account settings.",
+      "remaining": [
+        "Account, sign-out and deletion are not implemented.",
+        "Complete settings scope, accessibility and device acceptance remain."
+      ],
+      "components": [
+        "ui",
+        "localstore"
+      ],
+      "sources": [
+        "mobile/lib/src/features/settings/presentation/settings_page.dart"
+      ],
+      "routes": [
+        {
+          "path": "/today/settings",
+          "evidence": [
+            {
+              "path": "mobile/lib/src/app/shell_destinations.dart",
+              "contains": "'/today/settings'"
+            }
+          ]
+        }
+      ],
+      "evidence": [
+        {
+          "path": "docs/knowledge/PROTOTYPE-PARITY.md"
+        },
+        {
+          "path": "docs/features/today-devotional/feature.md"
+        }
+      ],
+      "checks": [
+        {
+          "id": "screen",
+          "status": "complete",
+          "note": "The page and navigation are implemented in Flutter.",
+          "evidence": [
+            {
+              "path": "mobile/lib/src/app/fs_router.dart"
+            },
+            {
+              "path": "mobile/lib/src/features/settings/presentation/settings_page.dart"
+            }
+          ]
+        },
+        {
+          "id": "behavior",
+          "status": "complete",
+          "note": "The current local feature slice works; the full feature and release scope remain below.",
+          "evidence": [
+            {
+              "path": "docs/features/today-devotional/feature.md"
+            }
+          ]
+        },
+        {
+          "id": "tests",
+          "status": "complete",
+          "note": "Automated checks for the current slice are recorded. This is not a live CI result or full release acceptance.",
+          "evidence": [
+            {
+              "path": "mobile/test/features/settings/settings_page_test.dart"
+            },
+            {
+              "path": "docs/features/today-devotional/feature.md"
+            }
+          ]
+        }
+      ],
+      "prompts": [
+        "p05",
+        "p15",
+        "p16",
+        "p10"
+      ],
+      "workItems": [
+        "A setting that cannot be saved says so"
+      ]
+    },
+    {
+      "id": "build-status",
+      "label": "Build status",
+      "group": "today",
+      "availability": "implemented",
+      "outcome": "Explain startup/storage failures and the developer's emulator connection.",
+      "owner": "Engineering; maintainer for unresolved product decisions",
+      "nextAction": "Resolve the corrupt-database recovery decision before implementing recovery.",
+      "remaining": [
+        "Database recovery behavior needs a maintainer decision.",
+        "This diagnostic page does not demonstrate production backend readiness."
+      ],
+      "components": [
+        "entry",
+        "ui",
+        "adapter"
+      ],
+      "sources": [
+        "mobile/lib/src/app/forged_sent_app.dart"
+      ],
+      "routes": [
+        {
+          "path": "/today/settings/status",
+          "evidence": [
+            {
+              "path": "mobile/lib/src/app/shell_destinations.dart",
+              "contains": "'/today/settings/status'"
+            }
+          ]
+        }
+      ],
+      "evidence": [
+        {
+          "path": "docs/knowledge/PROTOTYPE-PARITY.md"
+        }
+      ],
+      "checks": [
+        {
+          "id": "screen",
+          "status": "complete",
+          "note": "The page and navigation are implemented in Flutter.",
+          "evidence": [
+            {
+              "path": "mobile/lib/src/app/fs_router.dart"
+            },
+            {
+              "path": "mobile/lib/src/app/forged_sent_app.dart"
+            }
+          ]
+        },
+        {
+          "id": "behavior",
+          "status": "complete",
+          "note": "The current local feature slice works; the full feature and release scope remain below.",
+          "evidence": [
+            {
+              "path": "mobile/lib/src/app/forged_sent_app.dart"
+            }
+          ]
+        },
+        {
+          "id": "tests",
+          "status": "complete",
+          "note": "Automated checks for the current slice are recorded. This is not a live CI result or full release acceptance.",
+          "evidence": [
+            {
+              "path": "mobile/test/forged_sent_app_test.dart"
+            },
+            {
+              "path": "docs/knowledge/WORK.md"
+            }
+          ]
+        }
+      ],
+      "prompts": [
+        "p04",
+        "p15",
+        "p16",
+        "p10"
+      ],
+      "workItems": [
+        "S0 Design foundation"
+      ]
+    },
+    {
+      "id": "train",
+      "label": "Train",
+      "group": "train",
+      "availability": "implemented",
+      "outcome": "See this week's Forged program and resume an unfinished workout.",
+      "owner": "Engineering; maintainer for unresolved product decisions",
+      "nextAction": "Resolve the plan-setup contract and choose one approved next slice.",
+      "remaining": [
+        "Plan setup, other programs and weeks are not implemented.",
+        "Challenges, calendar controls, charts and own workouts remain."
+      ],
+      "components": [
+        "ui",
+        "today",
+        "localstore"
+      ],
+      "sources": [
+        "mobile/lib/src/features/workout/presentation/train_page.dart",
+        "mobile/lib/src/features/workout/presentation/train_view_model.dart"
+      ],
+      "routes": [
+        {
+          "path": "/train",
+          "evidence": [
+            {
+              "path": "mobile/lib/src/app/shell_destinations.dart",
+              "contains": "'/train'"
+            }
+          ]
+        }
+      ],
+      "evidence": [
+        {
+          "path": "docs/knowledge/PROTOTYPE-PARITY.md"
+        },
+        {
+          "path": "docs/features/workout-logging/feature.md"
+        }
+      ],
+      "checks": [
+        {
+          "id": "screen",
+          "status": "complete",
+          "note": "The page and navigation are implemented in Flutter.",
+          "evidence": [
+            {
+              "path": "mobile/lib/src/app/fs_router.dart"
+            },
+            {
+              "path": "mobile/lib/src/features/workout/presentation/train_page.dart"
+            }
+          ]
+        },
+        {
+          "id": "behavior",
+          "status": "complete",
+          "note": "The current local feature slice works; the full feature and release scope remain below.",
+          "evidence": [
+            {
+              "path": "docs/features/workout-logging/feature.md"
+            }
+          ]
+        },
+        {
+          "id": "tests",
+          "status": "complete",
+          "note": "Automated checks for the current slice are recorded. This is not a live CI result or full release acceptance.",
+          "evidence": [
+            {
+              "path": "mobile/test/features/workout/train_page_test.dart"
+            },
+            {
+              "path": "docs/features/workout-logging/feature.md"
+            }
+          ]
+        }
+      ],
+      "prompts": [
+        "p07",
+        "p15",
+        "p16",
+        "p10"
+      ],
+      "workItems": [
+        "S3 Workout logging"
+      ]
+    },
+    {
+      "id": "workout",
+      "label": "Workout",
+      "group": "train",
+      "availability": "implemented",
+      "outcome": "Log sets, use the rest timer and finish into a durable workout summary.",
+      "owner": "Engineering; maintainer for unresolved product decisions",
+      "nextAction": "Close the required-before-pilot rest-alert decisions and verify on Android and iPhone.",
+      "remaining": [
+        "Swaps, add exercise, history UI, warm-up/cool-down and coaching remain.",
+        "Rest-alert acceptance, physical-device checks and several product decisions remain."
+      ],
+      "components": [
+        "ui",
+        "today",
+        "localstore"
+      ],
+      "sources": [
+        "mobile/lib/src/features/workout/presentation/workout_page.dart",
+        "mobile/lib/src/features/workout/presentation/workout_view_model.dart",
+        "mobile/lib/src/features/workout/data/drift_workout_repository.dart",
+        "mobile/lib/src/features/workout/application/rest_alert_keeper.dart"
+      ],
+      "routes": [
+        {
+          "path": "/train/workout/:day",
+          "evidence": [
+            {
+              "path": "mobile/lib/src/app/fs_router.dart",
+              "contains": "path: 'workout/:day'"
+            },
+            {
+              "path": "mobile/lib/src/app/shell_destinations.dart",
+              "contains": "trainPath = '/train'"
+            }
+          ]
+        }
+      ],
+      "evidence": [
+        {
+          "path": "docs/knowledge/PROTOTYPE-PARITY.md"
+        },
+        {
+          "path": "docs/features/workout-logging/feature.md"
+        }
+      ],
+      "checks": [
+        {
+          "id": "screen",
+          "status": "complete",
+          "note": "The page and navigation are implemented in Flutter.",
+          "evidence": [
+            {
+              "path": "mobile/lib/src/app/fs_router.dart"
+            },
+            {
+              "path": "mobile/lib/src/features/workout/presentation/workout_page.dart"
+            }
+          ]
+        },
+        {
+          "id": "behavior",
+          "status": "complete",
+          "note": "The current local feature slice works; the full feature and release scope remain below.",
+          "evidence": [
+            {
+              "path": "docs/features/workout-logging/feature.md"
+            }
+          ]
+        },
+        {
+          "id": "tests",
+          "status": "complete",
+          "note": "Automated checks for the current slice are recorded. This is not a live CI result or full release acceptance.",
+          "evidence": [
+            {
+              "path": "mobile/test/features/workout/workout_page_test.dart"
+            },
+            {
+              "path": "docs/features/workout-logging/feature.md"
+            }
+          ]
+        }
+      ],
+      "prompts": [
+        "p07",
+        "p15",
+        "p16",
+        "p10"
+      ],
+      "workItems": [
+        "S3 Workout logging",
+        "The rest timer alerts at zero, also when the phone is locked"
+      ]
+    },
+    {
+      "id": "journal",
+      "label": "Walk / Journal",
+      "group": "walk",
+      "availability": "implemented",
+      "outcome": "Read private journal entries and open or create an entry.",
+      "owner": "Engineering; maintainer for unresolved product decisions",
+      "nextAction": "Choose the next approved journal slice; resolve export and account ownership requirements first.",
+      "remaining": [
+        "Tags, search, export and prayer-related views remain.",
+        "Journal data stays on the device; account migration has unresolved S4a work."
+      ],
+      "components": [
+        "ui",
+        "localstore"
+      ],
+      "sources": [
+        "mobile/lib/src/features/journal/presentation/journal_page.dart",
+        "mobile/lib/src/features/journal/data/drift_journal_repository.dart"
+      ],
+      "routes": [
+        {
+          "path": "/walk",
+          "evidence": [
+            {
+              "path": "mobile/lib/src/app/shell_destinations.dart",
+              "contains": "'/walk'"
+            }
+          ]
+        },
+        {
+          "path": "/today/journal",
+          "evidence": [
+            {
+              "path": "mobile/lib/src/app/shell_destinations.dart",
+              "contains": "'/today/journal'"
+            }
+          ]
+        }
+      ],
+      "evidence": [
+        {
+          "path": "docs/knowledge/PROTOTYPE-PARITY.md"
+        },
+        {
+          "path": "docs/features/private-journal/requirements.md"
+        }
+      ],
+      "checks": [
+        {
+          "id": "screen",
+          "status": "complete",
+          "note": "The page and navigation are implemented in Flutter.",
+          "evidence": [
+            {
+              "path": "mobile/lib/src/app/fs_router.dart"
+            },
+            {
+              "path": "mobile/lib/src/features/journal/presentation/journal_page.dart"
+            }
+          ]
+        },
+        {
+          "id": "behavior",
+          "status": "complete",
+          "note": "The current local feature slice works; the full feature and release scope remain below.",
+          "evidence": [
+            {
+              "path": "docs/features/private-journal/requirements.md"
+            }
+          ]
+        },
+        {
+          "id": "tests",
+          "status": "complete",
+          "note": "Automated checks for the current slice are recorded. This is not a live CI result or full release acceptance.",
+          "evidence": [
+            {
+              "path": "mobile/test/features/journal/journal_page_test.dart"
+            },
+            {
+              "path": "docs/features/private-journal/requirements.md"
+            }
+          ]
+        }
+      ],
+      "prompts": [
+        "p06",
+        "p15",
+        "p16",
+        "p10"
+      ],
+      "workItems": [
+        "S2 Private journal"
+      ]
+    },
+    {
+      "id": "journal-entry",
+      "label": "Journal entry",
+      "group": "walk",
+      "availability": "implemented",
+      "outcome": "Write, edit or delete an entry while preserving typing when a save fails.",
+      "owner": "Engineering; maintainer for unresolved product decisions",
+      "nextAction": "Run the failed-save and concurrent-edit acceptance journeys on physical devices.",
+      "remaining": [
+        "Physical-device acceptance and future account-bound ownership checks remain.",
+        "Sharing, export and broader journal features are outside the delivered slice."
+      ],
+      "components": [
+        "ui",
+        "localstore"
+      ],
+      "sources": [
+        "mobile/lib/src/features/journal/presentation/journal_entry_page.dart",
+        "mobile/lib/src/features/journal/data/journal_body_codec.dart"
+      ],
+      "routes": [
+        {
+          "path": "/today/journal/new",
+          "evidence": [
+            {
+              "path": "mobile/lib/src/app/shell_destinations.dart",
+              "contains": "'/today/journal/new'"
+            }
+          ]
+        },
+        {
+          "path": "/today/journal/entry/:entryId",
+          "evidence": [
+            {
+              "path": "mobile/lib/src/app/fs_router.dart",
+              "contains": "path: 'entry/:entryId'"
+            }
+          ]
+        },
+        {
+          "path": "/walk/new",
+          "evidence": [
+            {
+              "path": "mobile/lib/src/app/fs_router.dart",
+              "contains": "path: 'new'"
+            },
+            {
+              "path": "mobile/lib/src/app/shell_destinations.dart",
+              "contains": "walkPath = '/walk'"
+            }
+          ]
+        },
+        {
+          "path": "/walk/entry/:entryId",
+          "evidence": [
+            {
+              "path": "mobile/lib/src/app/fs_router.dart",
+              "contains": "path: 'entry/:entryId'"
+            },
+            {
+              "path": "mobile/lib/src/app/shell_destinations.dart",
+              "contains": "walkPath = '/walk'"
+            }
+          ]
+        }
+      ],
+      "evidence": [
+        {
+          "path": "docs/knowledge/PROTOTYPE-PARITY.md"
+        },
+        {
+          "path": "docs/features/private-journal/requirements.md"
+        }
+      ],
+      "checks": [
+        {
+          "id": "screen",
+          "status": "complete",
+          "note": "The page and navigation are implemented in Flutter.",
+          "evidence": [
+            {
+              "path": "mobile/lib/src/app/fs_router.dart"
+            },
+            {
+              "path": "mobile/lib/src/features/journal/presentation/journal_entry_page.dart"
+            }
+          ]
+        },
+        {
+          "id": "behavior",
+          "status": "complete",
+          "note": "The current local feature slice works; the full feature and release scope remain below.",
+          "evidence": [
+            {
+              "path": "docs/features/private-journal/requirements.md"
+            }
+          ]
+        },
+        {
+          "id": "tests",
+          "status": "complete",
+          "note": "Automated checks for the current slice are recorded. This is not a live CI result or full release acceptance.",
+          "evidence": [
+            {
+              "path": "mobile/test/features/journal/journal_entry_test.dart"
+            },
+            {
+              "path": "docs/features/private-journal/requirements.md"
+            }
+          ]
+        }
+      ],
+      "prompts": [
+        "p06",
+        "p15",
+        "p16",
+        "p10"
+      ],
+      "workItems": [
+        "Journal never loses typing",
+        "S2 Private journal"
+      ]
+    },
+    {
+      "id": "fuel",
+      "label": "Fuel",
+      "group": "fuel",
+      "availability": "placeholder",
+      "outcome": "Support the agreed nutrition and fasting experience.",
+      "owner": "Engineering; maintainer for unresolved product decisions",
+      "nextAction": "Define the approved Fuel scope and sensitive-data requirements before coding.",
+      "remaining": [
+        "The tab exists as a titled placeholder; nutrition rules and data handling are not implemented."
+      ],
+      "components": [
+        "ui",
+        "repos"
+      ],
+      "sources": [
+        "mobile/lib/src/app/tab_pages.dart"
+      ],
+      "routes": [
+        {
+          "path": "/fuel",
+          "evidence": [
+            {
+              "path": "mobile/lib/src/app/shell_destinations.dart",
+              "contains": "'/fuel'"
+            }
+          ]
+        }
+      ],
+      "evidence": [
+        {
+          "path": "docs/knowledge/PROTOTYPE-PARITY.md"
+        }
+      ],
+      "checks": [
+        {
+          "id": "scope",
+          "status": "blocked",
+          "note": "Feature scope and required product decisions are not approved for implementation.",
+          "evidence": [
+            {
+              "path": "docs/knowledge/WORK.md"
+            }
+          ]
+        }
+      ],
+      "prompts": [
+        "p04",
+        "p15",
+        "p16",
+        "p10"
+      ],
+      "workItems": []
+    },
+    {
+      "id": "board",
+      "label": "Board",
+      "group": "board",
+      "availability": "placeholder",
+      "outcome": "See trusted group standings and team progress.",
+      "owner": "Engineering; maintainer for unresolved product decisions",
+      "nextAction": "Complete S4a, then resolve the parked S4b contract questions.",
+      "remaining": [
+        "Only a placeholder exists. Group membership, server scoring and the shared board are not built."
+      ],
+      "components": [
+        "ui",
+        "authz",
+        "scoring"
+      ],
+      "sources": [
+        "mobile/lib/src/app/tab_pages.dart"
+      ],
+      "routes": [
+        {
+          "path": "/board",
+          "evidence": [
+            {
+              "path": "mobile/lib/src/app/shell_destinations.dart",
+              "contains": "'/board'"
+            }
+          ]
+        }
+      ],
+      "evidence": [
+        {
+          "path": "docs/knowledge/PROTOTYPE-PARITY.md"
+        },
+        {
+          "path": "docs/features/groups-teams-board/requirements.md"
+        }
+      ],
+      "checks": [
+        {
+          "id": "scope",
+          "status": "blocked",
+          "note": "Feature scope and required product decisions are not approved for implementation.",
+          "evidence": [
+            {
+              "path": "docs/features/groups-teams-board/requirements.md"
+            }
+          ]
+        }
+      ],
+      "prompts": [
+        "p04",
+        "p15",
+        "p16",
+        "p10",
+        "p08",
+        "p09"
+      ],
+      "workItems": []
+    },
+    {
+      "id": "rally",
+      "label": "Rally",
+      "group": "rally",
+      "availability": "placeholder",
+      "outcome": "Participate in the agreed community and accountability experience.",
+      "owner": "Engineering; maintainer for unresolved product decisions",
+      "nextAction": "Agree the Rally and moderation contract before implementation.",
+      "remaining": [
+        "Only a placeholder exists. Posting, moderation, report/block and privacy flows are not built."
+      ],
+      "components": [
+        "ui",
+        "authz",
+        "services"
+      ],
+      "sources": [
+        "mobile/lib/src/app/tab_pages.dart"
+      ],
+      "routes": [
+        {
+          "path": "/rally",
+          "evidence": [
+            {
+              "path": "mobile/lib/src/app/shell_destinations.dart",
+              "contains": "'/rally'"
+            }
+          ]
+        }
+      ],
+      "evidence": [
+        {
+          "path": "docs/knowledge/PROTOTYPE-PARITY.md"
+        }
+      ],
+      "checks": [
+        {
+          "id": "scope",
+          "status": "blocked",
+          "note": "Feature scope and required product decisions are not approved for implementation.",
+          "evidence": [
+            {
+              "path": "docs/knowledge/WORK.md"
+            }
+          ]
+        }
+      ],
+      "prompts": [
+        "p04",
+        "p15",
+        "p16",
+        "p10"
+      ],
+      "workItems": []
+    },
+    {
+      "id": "sign-in",
+      "label": "Sign-in & account creation",
+      "group": "account",
+      "availability": "planned",
+      "outcome": "Recognize a member and attach his own data to his account.",
+      "owner": "Engineering; maintainer for unresolved product decisions",
+      "nextAction": "Maintainer: resolve the proposed S4a contract and sign-in design; replace P09 before building.",
+      "remaining": [
+        "No production sign-in or account ownership flow exists.",
+        "Navigation placement is not implemented; final routes require an approved feature contract."
+      ],
+      "components": [
+        "vm",
+        "repos",
+        "authz",
+        "sync"
+      ],
+      "sources": [],
+      "routes": [],
+      "evidence": [
+        {
+          "path": "docs/knowledge/PROTOTYPE-PARITY.md"
+        },
+        {
+          "path": "docs/features/sign-in-own-data-sync/requirements.md"
+        }
+      ],
+      "checks": [
+        {
+          "id": "scope",
+          "status": "blocked",
+          "note": "Scope and delivery acceptance still need agreement.",
+          "evidence": [
+            {
+              "path": "docs/features/sign-in-own-data-sync/requirements.md"
+            }
+          ]
+        }
+      ],
+      "prompts": [
+        "p15",
+        "p16",
+        "p10",
+        "p08",
+        "p09"
+      ],
+      "workItems": [
+        "S4a Sign-in and his own data on his account"
+      ]
+    },
+    {
+      "id": "account",
+      "label": "Sign-out & account deletion",
+      "group": "account",
+      "availability": "planned",
+      "outcome": "Control which devices retain data and remove an account safely.",
+      "owner": "Engineering; maintainer for unresolved product decisions",
+      "nextAction": "Use P15 to resolve scope and produce a bounded task before implementation.",
+      "remaining": [
+        "Sign-out, erase, sign-out everywhere and account deletion are proposed, not built.",
+        "Navigation placement is not implemented; final routes require an approved feature contract."
+      ],
+      "components": [
+        "ui",
+        "authz",
+        "sync"
+      ],
+      "sources": [],
+      "routes": [],
+      "evidence": [
+        {
+          "path": "docs/knowledge/PROTOTYPE-PARITY.md"
+        },
+        {
+          "path": "docs/features/sign-in-own-data-sync/requirements.md"
+        }
+      ],
+      "checks": [
+        {
+          "id": "scope",
+          "status": "blocked",
+          "note": "Scope and delivery acceptance still need agreement.",
+          "evidence": [
+            {
+              "path": "docs/features/sign-in-own-data-sync/requirements.md"
+            }
+          ]
+        }
+      ],
+      "prompts": [
+        "p15",
+        "p16",
+        "p10",
+        "p08",
+        "p09"
+      ],
+      "workItems": [
+        "S4a Sign-in and his own data on his account"
+      ]
+    },
+    {
+      "id": "setup",
+      "label": "Plan setup & screening",
+      "group": "account",
+      "availability": "planned",
+      "outcome": "Choose a suitable program, equipment and schedule with approved screening.",
+      "owner": "Engineering; maintainer for unresolved product decisions",
+      "nextAction": "Review the proposed setup/check-in work in PR #100 and record decisions before adding routes.",
+      "remaining": [
+        "The app currently assigns one default plan. Safety-related contract proposals still need review.",
+        "Navigation placement is not implemented; final routes require an approved feature contract."
+      ],
+      "components": [
+        "ui",
+        "repos"
+      ],
+      "sources": [],
+      "routes": [],
+      "evidence": [
+        {
+          "path": "docs/knowledge/PROTOTYPE-PARITY.md"
+        }
+      ],
+      "checks": [
+        {
+          "id": "scope",
+          "status": "blocked",
+          "note": "Scope and delivery acceptance still need agreement.",
+          "evidence": [
+            {
+              "path": "docs/knowledge/WORK.md"
+            }
+          ]
+        }
+      ],
+      "prompts": [
+        "p15",
+        "p16",
+        "p10"
+      ],
+      "workItems": []
+    },
+    {
+      "id": "legal",
+      "label": "Agreements / legal gate",
+      "group": "account",
+      "availability": "planned",
+      "outcome": "Understand and accept the approved terms at the appropriate point.",
+      "owner": "Engineering; maintainer for unresolved product decisions",
+      "nextAction": "Use P15 to resolve scope and produce a bounded task before implementation.",
+      "remaining": [
+        "No production agreement gate exists.",
+        "Navigation placement is not implemented; final routes require an approved feature contract."
+      ],
+      "components": [
+        "ui",
+        "authz"
+      ],
+      "sources": [],
+      "routes": [],
+      "evidence": [
+        {
+          "path": "docs/knowledge/PROTOTYPE-PARITY.md"
+        }
+      ],
+      "checks": [
+        {
+          "id": "scope",
+          "status": "blocked",
+          "note": "Scope and delivery acceptance still need agreement.",
+          "evidence": [
+            {
+              "path": "docs/knowledge/WORK.md"
+            }
+          ]
+        }
+      ],
+      "prompts": [
+        "p15",
+        "p16",
+        "p10"
+      ],
+      "workItems": []
+    },
+    {
+      "id": "profile",
+      "label": "Profile",
+      "group": "account",
+      "availability": "planned",
+      "outcome": "Manage the agreed member profile and its visibility.",
+      "owner": "Engineering; maintainer for unresolved product decisions",
+      "nextAction": "Use P15 to resolve scope and produce a bounded task before implementation.",
+      "remaining": [
+        "The profile feature and privacy boundary are not implemented.",
+        "Navigation placement is not implemented; final routes require an approved feature contract."
+      ],
+      "components": [
+        "ui",
+        "repos",
+        "authz"
+      ],
+      "sources": [],
+      "routes": [],
+      "evidence": [
+        {
+          "path": "docs/knowledge/PROTOTYPE-PARITY.md"
+        }
+      ],
+      "checks": [
+        {
+          "id": "scope",
+          "status": "blocked",
+          "note": "Scope and delivery acceptance still need agreement.",
+          "evidence": [
+            {
+              "path": "docs/knowledge/WORK.md"
+            }
+          ]
+        }
+      ],
+      "prompts": [
+        "p15",
+        "p16",
+        "p10"
+      ],
+      "workItems": []
+    },
+    {
+      "id": "exercise",
+      "label": "Exercise detail",
+      "group": "train",
+      "availability": "planned",
+      "outcome": "Understand movement instructions and the approved media.",
+      "owner": "Engineering; maintainer for unresolved product decisions",
+      "nextAction": "Use P15 to resolve scope and produce a bounded task before implementation.",
+      "remaining": [
+        "A dedicated exercise detail screen is not built; reference media and content need verification.",
+        "Navigation placement is not implemented; final routes require an approved feature contract."
+      ],
+      "components": [
+        "ui",
+        "repos"
+      ],
+      "sources": [],
+      "routes": [],
+      "evidence": [
+        {
+          "path": "docs/knowledge/PROTOTYPE-PARITY.md"
+        }
+      ],
+      "checks": [
+        {
+          "id": "scope",
+          "status": "blocked",
+          "note": "Scope and delivery acceptance still need agreement.",
+          "evidence": [
+            {
+              "path": "docs/knowledge/WORK.md"
+            }
+          ]
+        }
+      ],
+      "prompts": [
+        "p15",
+        "p16",
+        "p10"
+      ],
+      "workItems": []
+    },
+    {
+      "id": "challenges",
+      "label": "Weekly challenges",
+      "group": "train",
+      "availability": "planned",
+      "outcome": "Participate in an approved challenge with trustworthy results.",
+      "owner": "Engineering; maintainer for unresolved product decisions",
+      "nextAction": "Use P15 to resolve scope and produce a bounded task before implementation.",
+      "remaining": [
+        "Challenge screens, evidence handling and trusted results are not built.",
+        "Navigation placement is not implemented; final routes require an approved feature contract."
+      ],
+      "components": [
+        "ui",
+        "authz",
+        "scoring"
+      ],
+      "sources": [],
+      "routes": [],
+      "evidence": [
+        {
+          "path": "docs/knowledge/PROTOTYPE-PARITY.md"
+        }
+      ],
+      "checks": [
+        {
+          "id": "scope",
+          "status": "blocked",
+          "note": "Scope and delivery acceptance still need agreement.",
+          "evidence": [
+            {
+              "path": "docs/knowledge/WORK.md"
+            }
+          ]
+        }
+      ],
+      "prompts": [
+        "p15",
+        "p16",
+        "p10"
+      ],
+      "workItems": []
+    },
+    {
+      "id": "team",
+      "label": "Campaign & team",
+      "group": "board",
+      "availability": "planned",
+      "outcome": "Understand team membership and shared campaign progress.",
+      "owner": "Engineering; maintainer for unresolved product decisions",
+      "nextAction": "Use P15 to resolve scope and produce a bounded task before implementation.",
+      "remaining": [
+        "Campaign/team screens and placement need an approved scope.",
+        "Navigation placement is not implemented; final routes require an approved feature contract."
+      ],
+      "components": [
+        "ui",
+        "authz",
+        "scoring"
+      ],
+      "sources": [],
+      "routes": [],
+      "evidence": [
+        {
+          "path": "docs/knowledge/PROTOTYPE-PARITY.md"
+        },
+        {
+          "path": "docs/features/groups-teams-board/requirements.md"
+        }
+      ],
+      "checks": [
+        {
+          "id": "scope",
+          "status": "blocked",
+          "note": "Scope and delivery acceptance still need agreement.",
+          "evidence": [
+            {
+              "path": "docs/features/groups-teams-board/requirements.md"
+            }
+          ]
+        }
+      ],
+      "prompts": [
+        "p15",
+        "p16",
+        "p10",
+        "p08",
+        "p09"
+      ],
+      "workItems": []
+    },
+    {
+      "id": "brothers",
+      "label": "Brothers",
+      "group": "walk",
+      "availability": "planned",
+      "outcome": "Use the agreed relationships and accountability experience.",
+      "owner": "Engineering; maintainer for unresolved product decisions",
+      "nextAction": "Use P15 to resolve scope and produce a bounded task before implementation.",
+      "remaining": [
+        "Walk currently contains only the journal; its Brothers section is not built.",
+        "Navigation placement is not implemented; final routes require an approved feature contract."
+      ],
+      "components": [
+        "ui",
+        "authz"
+      ],
+      "sources": [],
+      "routes": [],
+      "evidence": [
+        {
+          "path": "docs/knowledge/PROTOTYPE-PARITY.md"
+        }
+      ],
+      "checks": [
+        {
+          "id": "scope",
+          "status": "blocked",
+          "note": "Scope and delivery acceptance still need agreement.",
+          "evidence": [
+            {
+              "path": "docs/knowledge/WORK.md"
+            }
+          ]
+        }
+      ],
+      "prompts": [
+        "p15",
+        "p16",
+        "p10"
+      ],
+      "workItems": []
+    },
+    {
+      "id": "prayers",
+      "label": "Prayers",
+      "group": "walk",
+      "availability": "planned",
+      "outcome": "Handle private and shared prayer information under explicit privacy rules.",
+      "owner": "Engineering; maintainer for unresolved product decisions",
+      "nextAction": "Use P15 to resolve scope and produce a bounded task before implementation.",
+      "remaining": [
+        "Prayer tabs, sharing and audience rules are not implemented.",
+        "Navigation placement is not implemented; final routes require an approved feature contract."
+      ],
+      "components": [
+        "ui",
+        "repos",
+        "authz"
+      ],
+      "sources": [],
+      "routes": [],
+      "evidence": [
+        {
+          "path": "docs/knowledge/PROTOTYPE-PARITY.md"
+        }
+      ],
+      "checks": [
+        {
+          "id": "scope",
+          "status": "blocked",
+          "note": "Scope and delivery acceptance still need agreement.",
+          "evidence": [
+            {
+              "path": "docs/knowledge/WORK.md"
+            }
+          ]
+        }
+      ],
+      "prompts": [
+        "p15",
+        "p16",
+        "p10"
+      ],
+      "workItems": []
+    },
+    {
+      "id": "help",
+      "label": "Help & Ask",
+      "group": "other",
+      "availability": "planned",
+      "outcome": "Find approved guidance and support from the app.",
+      "owner": "Engineering; maintainer for unresolved product decisions",
+      "nextAction": "Use P15 to resolve scope and produce a bounded task before implementation.",
+      "remaining": [
+        "Help and Ask are not implemented; scope and any external service use need decisions.",
+        "Navigation placement is not implemented; final routes require an approved feature contract."
+      ],
+      "components": [
+        "ui",
+        "repos"
+      ],
+      "sources": [],
+      "routes": [],
+      "evidence": [
+        {
+          "path": "docs/knowledge/PROTOTYPE-PARITY.md"
+        }
+      ],
+      "checks": [
+        {
+          "id": "scope",
+          "status": "blocked",
+          "note": "Scope and delivery acceptance still need agreement.",
+          "evidence": [
+            {
+              "path": "docs/knowledge/WORK.md"
+            }
+          ]
+        }
+      ],
+      "prompts": [
+        "p15",
+        "p16",
+        "p10"
+      ],
+      "workItems": []
+    },
+    {
+      "id": "owner-tools",
+      "label": "Owner tools",
+      "group": "other",
+      "availability": "planned",
+      "outcome": "Perform authorized administration with server-enforced permissions.",
+      "owner": "Engineering; maintainer for unresolved product decisions",
+      "nextAction": "Use P15 to resolve scope and produce a bounded task before implementation.",
+      "remaining": [
+        "Production owner tools and authorization are not built.",
+        "Navigation placement is not implemented; final routes require an approved feature contract."
+      ],
+      "components": [
+        "ui",
+        "authz"
+      ],
+      "sources": [],
+      "routes": [],
+      "evidence": [
+        {
+          "path": "docs/knowledge/PROTOTYPE-PARITY.md"
+        }
+      ],
+      "checks": [
+        {
+          "id": "scope",
+          "status": "blocked",
+          "note": "Scope and delivery acceptance still need agreement.",
+          "evidence": [
+            {
+              "path": "docs/knowledge/WORK.md"
+            }
+          ]
+        }
+      ],
+      "prompts": [
+        "p15",
+        "p16",
+        "p10"
+      ],
+      "workItems": []
+    },
+    {
+      "id": "mentoring",
+      "label": "Paul & Timothy",
+      "group": "other",
+      "availability": "planned",
+      "outcome": "Support an approved mentoring relationship without exposing private records.",
+      "owner": "Engineering; maintainer for unresolved product decisions",
+      "nextAction": "Use P15 to resolve scope and produce a bounded task before implementation.",
+      "remaining": [
+        "The existing planning record defers this feature for privacy.",
+        "Navigation placement is not implemented; final routes require an approved feature contract."
+      ],
+      "components": [
+        "ui",
+        "authz"
+      ],
+      "sources": [],
+      "routes": [],
+      "evidence": [
+        {
+          "path": "docs/knowledge/PROTOTYPE-PARITY.md"
+        }
+      ],
+      "checks": [
+        {
+          "id": "scope",
+          "status": "blocked",
+          "note": "Scope and delivery acceptance still need agreement.",
+          "evidence": [
+            {
+              "path": "docs/knowledge/WORK.md"
+            }
+          ]
+        }
+      ],
+      "prompts": [
+        "p15",
+        "p16",
+        "p10"
+      ],
+      "workItems": []
+    }
+  ],
+  "connections": [
+    {
+      "from": "today",
+      "to": "devotional",
+      "label": "Open the devotional",
+      "state": "implemented",
+      "evidence": [
+        {
+          "path": "mobile/lib/src/app/fs_router.dart",
+          "contains": "onOpenDevotional:"
+        }
+      ]
+    },
+    {
+      "from": "today",
+      "to": "train",
+      "label": "Open Workout / Train",
+      "state": "implemented",
+      "evidence": [
+        {
+          "path": "mobile/lib/src/app/fs_router.dart",
+          "contains": "onOpenTrain:"
+        }
+      ]
+    },
+    {
+      "from": "today",
+      "to": "journal-entry",
+      "label": "Write a new journal entry",
+      "state": "implemented",
+      "evidence": [
+        {
+          "path": "mobile/lib/src/app/fs_router.dart",
+          "contains": "onNewJournalEntry:"
+        }
+      ]
+    },
+    {
+      "from": "today",
+      "to": "settings",
+      "label": "Open Settings",
+      "state": "implemented",
+      "evidence": [
+        {
+          "path": "mobile/lib/src/app/fs_router.dart",
+          "contains": "onOpenSettings:"
+        }
+      ]
+    },
+    {
+      "from": "devotional",
+      "to": "journal",
+      "label": "Open the journal",
+      "state": "implemented",
+      "evidence": [
+        {
+          "path": "mobile/lib/src/app/fs_router.dart",
+          "contains": "onOpenJournal:"
+        }
+      ]
+    },
+    {
+      "from": "devotional",
+      "to": "today",
+      "label": "Back to Today",
+      "state": "implemented",
+      "evidence": [
+        {
+          "path": "mobile/lib/src/app/fs_router.dart",
+          "contains": "onBack: () => context.go(ShellDestinations.todayPath)"
+        }
+      ]
+    },
+    {
+      "from": "journal",
+      "to": "journal-entry",
+      "label": "New or existing entry",
+      "state": "implemented",
+      "evidence": [
+        {
+          "path": "mobile/lib/src/app/fs_router.dart",
+          "contains": "onNewEntry:"
+        }
+      ]
+    },
+    {
+      "from": "journal-entry",
+      "to": "journal",
+      "label": "Finish editing / back to list",
+      "state": "implemented",
+      "evidence": [
+        {
+          "path": "mobile/lib/src/app/fs_router.dart",
+          "contains": "onDone: () => context.go(location)"
+        }
+      ]
+    },
+    {
+      "from": "settings",
+      "to": "journal",
+      "label": "Open the journal",
+      "state": "implemented",
+      "evidence": [
+        {
+          "path": "mobile/lib/src/app/fs_router.dart",
+          "contains": "onOpenJournal:"
+        }
+      ]
+    },
+    {
+      "from": "settings",
+      "to": "build-status",
+      "label": "Open build status",
+      "state": "implemented",
+      "evidence": [
+        {
+          "path": "mobile/lib/src/app/fs_router.dart",
+          "contains": "onOpenStatus:"
+        }
+      ]
+    },
+    {
+      "from": "settings",
+      "to": "today",
+      "label": "Back to Today",
+      "state": "implemented",
+      "evidence": [
+        {
+          "path": "mobile/lib/src/app/fs_router.dart",
+          "contains": "onBack: () => context.go(ShellDestinations.todayPath)"
+        }
+      ]
+    },
+    {
+      "from": "train",
+      "to": "workout",
+      "label": "Open a day's workout",
+      "state": "implemented",
+      "evidence": [
+        {
+          "path": "mobile/lib/src/app/fs_router.dart",
+          "contains": "onOpenWorkout:"
+        }
+      ]
+    },
+    {
+      "from": "workout",
+      "to": "train",
+      "label": "Back to Train",
+      "state": "implemented",
+      "evidence": [
+        {
+          "path": "mobile/lib/src/app/fs_router.dart",
+          "contains": "context.go(ShellDestinations.trainPath)"
+        }
+      ]
+    }
+  ]
+}
