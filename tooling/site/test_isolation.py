@@ -136,7 +136,8 @@ class IsolationTests(unittest.TestCase):
 
     def test_staged_titles_are_escaped_in_every_metadata_view_including_forks(self):
         fork = pull(101)
-        fork.update(isCrossRepository=True, title="FORK [x](javascript:x) <img onerror=x> | ![[LIVE]]")
+        fork.update(isCrossRepository=True,
+                    title="FORK [x](javascript:x) <img onerror=x> | ![[LIVE]] https://evil.example/x www.evil.example")
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
             (root / "docs").mkdir()
@@ -148,7 +149,7 @@ class IsolationTests(unittest.TestCase):
                     text = (content / name).read_text(encoding="utf-8")
                     self.assertNotIn("<unsafe>", text)
                     self.assertIn("&#60;unsafe&#62;", text)
-                    for active in ("<img", "[x](javascript:x)", "![[LIVE]]", "| ![["):
+                    for active in ("<img", "[x](javascript:x)", "![[LIVE]]", "| ![[", "https://evil", "www.evil"):
                         self.assertNotIn(active, text)
                     if name == "proposed/index.md":
                         self.assertNotIn("FORK", text)

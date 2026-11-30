@@ -19,6 +19,37 @@ def repository_path(source: str, path: str) -> str:
     return target
 
 
+def protect_inline_code(text: str, protect) -> str:
+    """Pair equal backtick runs without rescanning unmatched paragraph tails."""
+    runs = list(re.finditer(r"`+|\n[ \t\r]*\n|\x00", text))
+    following, closers = {}, {}
+    for run in reversed(runs):
+        if not run[0].startswith("`"):
+            following.clear()  # Spans cannot cross paragraphs or protected blocks.
+            continue
+        length = run.end() - run.start()
+        # An escaped first backtick can leave a shorter opening run. Closing
+        # runs always count in full: backslashes inside code are literal.
+        closers[run.start()] = (following.get(length), following.get(length - 1))
+        following[length] = run.end()
+    parts, cursor = [], 0
+    for run in runs:
+        start = run.start()
+        if start < cursor or not run[0].startswith("`"):
+            continue
+        before = start
+        while before and text[before - 1] == "\\":
+            before -= 1
+        escaped = (start - before) % 2
+        end = closers[start][escaped]
+        if end is not None:
+            start += escaped
+            parts.extend((text[cursor:start], protect(text[start:end])))
+            cursor = end
+    parts.append(text[cursor:])
+    return "".join(parts)
+
+
 def rewrite_links(text: str, destination, wiki=None) -> str:
     """Preserve code examples and link labels/titles; rewrite only URL values."""
     protected = []
@@ -27,8 +58,9 @@ def rewrite_links(text: str, destination, wiki=None) -> str:
         marker += "-"
 
     def protect(value: str) -> str:
-        token = f"{marker}{len(protected)}\x00" + "\n" * value.count("\n")
-        protected.append((token, value))
+        lines = value.count("\n")
+        token = f"{marker}{len(protected)}\x00" + "\n" * lines
+        protected.append((value, lines))
         return token
 
     # List indentation belongs to the container, not to a code block. Track
@@ -76,8 +108,7 @@ def rewrite_links(text: str, destination, wiki=None) -> str:
         parts.append(protect("".join(block)))
     # A span may cross a soft line break, never a blank paragraph or an
     # already-protected block. Otherwise a stray backtick can hide later links.
-    text = re.sub(r"(?<!`)(`+)(?!`)((?:(?!\n[ \t]*\n|\x00)[\s\S])*?)(?<!`)\1(?!`)",
-                  lambda m: protect(m[0]), "".join(parts))
+    text = protect_inline_code("".join(parts), protect)
     text = re.sub(r"<!--[\s\S]*?-->", lambda m: protect(m[0]), text)
 
     def value(raw: str, image: bool = False) -> str:
@@ -130,6 +161,17 @@ def rewrite_links(text: str, destination, wiki=None) -> str:
     if wiki:
         # Obsidian escapes the alias pipe inside Markdown tables.
         text = re.sub(r"(!?)\[\[([^#|\]]+?)(#[^|\]]*?)?(\\?\|[^\]]*)?\]\]", wiki, text)
-    for token, original in reversed(protected):
-        text = text.replace(token, original)
-    return text
+    # Restore in one traversal, including tokens nested inside comments. A
+    # full-string replace per span would make many short spans quadratic too.
+    tokens = re.compile(re.escape(marker) + r"(\d+)\x00")
+
+    def restore(value: str) -> str:
+        parts, cursor = [], 0
+        for match in tokens.finditer(value):
+            original, lines = protected[int(match[1])]
+            parts.extend((value[cursor:match.start()], restore(original)))
+            cursor = match.end() + lines
+        parts.append(value[cursor:])
+        return "".join(parts)
+
+    return restore(text)

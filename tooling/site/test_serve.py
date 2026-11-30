@@ -4,7 +4,7 @@ import sys
 import tempfile
 from threading import Thread
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 from urllib.error import HTTPError
 from urllib.request import urlopen
 
@@ -13,6 +13,17 @@ import serve
 
 
 class ServeTests(unittest.TestCase):
+    def test_external_path_syntax_is_rejected_before_any_filesystem_probe(self):
+        # No network filesystem is contacted, even if the regression returns.
+        with patch.object(Path, "stat", side_effect=AssertionError("unexpected stat")), \
+                patch.object(Path, "resolve", side_effect=AssertionError("unexpected resolve")):
+            for path in ("//host/share/x", "%2F%2Fhost%2Fshare/x", "/absolute", "C:/secret", "C:secret",
+                         "page:stream", "page%3Astream", "a//b", "a//", "a%5Cb", "../secret", "./page"):
+                with self.subTest(path=path):
+                    handler = Mock(path=serve.PREFIX + path)
+                    serve.Handler.do_GET(handler)
+                    handler.send_error.assert_called_once_with(404)
+
     def test_real_server_only_serves_generated_files(self):
         with tempfile.TemporaryDirectory() as folder, patch.object(serve, "ROOT", Path(folder) / "site"):
             root = Path(folder) / "site"
@@ -38,8 +49,7 @@ class ServeTests(unittest.TestCase):
                     self.assertEqual(response.read(), b"page")
                 denied = ("%2e%2e/secret", "../secret.html", "%2e%2e%2fsecret", "%2e%2e%5csecret",
                           ".git/config", "%2egit%2fconfig", "../.git/config", ".secret", "missing/")
-                # An absolute path reaches the resolved-containment guard even
-                # when the earlier dot/backslash rejection remains intact.
+                # Native absolute paths are rejected before filesystem access.
                 absolute_escape = serve.PREFIX + (Path(folder) / "secret").as_posix()
                 for path in ("/.git/config", absolute_escape, *(serve.PREFIX + p for p in denied)):
                     with self.subTest(path=path):

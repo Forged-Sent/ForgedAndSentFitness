@@ -53,6 +53,9 @@ def collect_documents(pr: dict) -> None:
     for file in files:
         name = file["filename"]
         if not doc_path(name):
+            previous = file.get("previous_filename", "")
+            if file["status"] == "renamed" and doc_path(previous):
+                pr["changed_docs"].append({"path": previous, "status": "removed"})
             continue
         change = {"path": name, "status": file["status"]}
         if file.get("previous_filename"):

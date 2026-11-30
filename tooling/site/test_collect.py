@@ -1,11 +1,15 @@
 from pathlib import Path
+import json
 import subprocess
 import sys
+import tempfile
 import unittest
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import collect
+from content import RESUME_QUERIES
+from proposals import prepare_proposals
 from test_proposals import pull
 
 
@@ -19,6 +23,50 @@ def response(blobs):
 
 
 class CollectionTests(unittest.TestCase):
+    def test_renames_out_of_published_docs_become_removals_without_blob_fetches(self):
+        for target in ("docs/knowledge/archive/moved.md", "outside/moved.md", "docs/.hidden/moved.md",
+                       "docs/knowledge/handoffs/TEMPLATE.md"):
+            with self.subTest(target=target):
+                file = {"filename": target, "previous_filename": "docs/old.md", "status": "renamed"}
+                with patch.object(collect, "gh", side_effect=[[pull()], [[file]]]) as gh:
+                    result = collect.collect()["pull_requests"][0]
+                    self.assertEqual(result["changed_docs"], [{"path": "docs/old.md", "status": "removed"}])
+                    self.assertEqual(result["documents"], {})
+                    self.assertEqual(gh.call_count, 2)
+        # A copy into an excluded directory leaves the original in place.
+        file["status"] = "copied"
+        with patch.object(collect, "gh", side_effect=[[pull()], [[file]]]):
+            self.assertEqual(collect.collect()["pull_requests"][0]["changed_docs"], [])
+
+    def test_collected_renames_remove_old_decision_and_handoff_from_proposal_overlay(self):
+        record = json.loads(Path(__file__).with_name("fixtures.json").read_text(encoding="utf-8"))[1]["text"]
+        resume = "# Resume\n" + "\n".join(f"```{language}\n{query}\n```" for language, query in RESUME_QUERIES.items())
+        files = [
+            {"filename": "docs/knowledge/archive/old.md", "previous_filename": "docs/decisions/old.md", "status": "renamed"},
+            {"filename": "outside/old.md", "previous_filename": "docs/knowledge/handoffs/old.md", "status": "renamed"},
+            {"filename": "docs/decisions/replacement.md", "status": "added", "sha": "b" * 40},
+            {"filename": "docs/knowledge/RESUME.md", "status": "modified", "sha": "b" * 40},
+        ]
+        pr = pull()
+        pr["changedFiles"] = len(files)
+        with patch.object(collect, "gh", side_effect=[[pr], [files], response([blob(record), blob(resume)])]):
+            snapshot = collect.collect()
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "decisions").mkdir()
+            (root / "decisions/old.md").write_text(record, encoding="utf-8")
+            (root / "knowledge/handoffs").mkdir(parents=True)
+            for name in ("old", "untouched"):
+                (root / f"knowledge/handoffs/{name}.md").write_text(
+                    "---\nstatus: active\nowner: Ada\n---\n# Task\n- [ ] Work\n", encoding="utf-8")
+            entries = prepare_proposals(root, snapshot)
+            self.assertNotIn("proposal_error", snapshot["pull_requests"][0])
+            self.assertEqual(len(entries), 2)  # Replacement no longer duplicates the removed ID.
+            text = (root / "proposed/pr-100/knowledge/RESUME.md").read_text(encoding="utf-8")
+            self.assertIn("untouched.md", text)
+            self.assertNotIn("old.md", text)
+            self.assertTrue((root / "decisions/old.md").is_file())  # Main is unchanged.
+
     def test_many_documents_use_bounded_pinned_batches(self):
         pr = pull()
         count = 61

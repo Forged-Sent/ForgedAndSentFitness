@@ -3,7 +3,6 @@
 Unsupported permission/job/action syntax must fail these checks, rather than
 silently disappearing from a regex match. Mutation fixtures exercise that rule.
 """
-import ast
 from collections import Counter
 from pathlib import Path
 import re
@@ -98,11 +97,10 @@ class WorkflowTests(unittest.TestCase):
                 checkouts.append(dict(inputs))
             self.assertEqual(checkouts, expected[job], job)
 
-    def assert_pr_paths(self, workflow):
-        paths = re.findall(r"(?m)^    paths: (\[[^\n]*\])$", workflow)
-        self.assertEqual(len(paths), 1)
-        self.assertEqual(set(ast.literal_eval(paths[0])), {
-            "tooling/site/**", "tooling/architecture/**", "docs/**", ".github/workflows/docs-site*.yml"})
+    def assert_pr_trigger(self, workflow):
+        # The Atlas indexes repository-wide inputs, so no path filter is safe.
+        self.assertEqual(re.findall(r"(?ms)^on:\n(.*?)(?=^\S|\Z)", workflow),
+                         ["  pull_request:\n    branches: [main]\n\n"])
 
     def assert_publisher_inputs(self, workflow):
         jobs = self.jobs(workflow)
@@ -216,11 +214,13 @@ class WorkflowTests(unittest.TestCase):
             with self.assertRaises(AssertionError):
                 self.assert_publisher_inputs(mutation)
 
-    def test_path_guard_requires_site_code_and_both_workflow_triggers(self):
-        self.assert_pr_paths(self.pr_workflow)
-        for entry in ("'tooling/site/**', ", ", '.github/workflows/docs-site*.yml'"):
+    def test_trigger_guard_keeps_all_main_prs_including_atlas_inputs(self):
+        self.assert_pr_trigger(self.pr_workflow)
+        for entry in ("    paths: ['docs/**']\n", "    paths:\n      - 'mobile/lib/**'\n",
+                      "    paths-ignore: ['mobile/**']\n", "    types: [opened]\n"):
             with self.assertRaises(AssertionError):
-                self.assert_pr_paths(self.pr_workflow.replace(entry, ""))
+                self.assert_pr_trigger(self.pr_workflow.replace("    branches: [main]\n",
+                                                                "    branches: [main]\n" + entry))
 
     def test_pr_merge_tests_have_no_publishing_authority_or_outputs(self):
         workflow = self.pr_workflow
@@ -231,7 +231,7 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(Counter(map(normalize, re.findall(r"\$\{\{(.*?)\}\}", workflow, re.S))),
                          Counter({"github.event.pull_request.number": 1}))
         self.assertIn("python3 -m unittest discover -s tooling/site -p 'test_*.py' -v", workflow)
-        self.assert_pr_paths(workflow)
+        self.assert_pr_trigger(workflow)
         self.assertIn("npm ci --no-audit --no-fund", workflow)
         self.assertIn("python3 tooling/site/build.py --quartz build/site-quartz --snapshot tooling/site/offline-snapshot.json", workflow)
         for forbidden in ("pull_request_target", "secrets.", "upload-artifact", "deploy-pages", "actions/cache", "continue-on-error"):

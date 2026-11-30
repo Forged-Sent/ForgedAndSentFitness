@@ -21,13 +21,17 @@ class Handler(BaseHTTPRequestHandler):
             self.send_error(404)
             return
         relative = path[len(PREFIX):]
-        if "\\" in relative or any(p.startswith(".") for p in Path(relative).parts):
+        # Reject absolute/UNC, drive and traversal syntax before any filesystem
+        # access: even stat/resolve on an external Windows path can use SMB.
+        if relative and ("\\" in relative or ":" in relative or relative.startswith("/")
+                         or any(not part or part.startswith(".") for part in relative.removesuffix("/").split("/"))):
             self.send_error(404)
             return
         target = ROOT / relative
         choices = [target, Path(str(target) + ".html"), target / "index.html"]
-        file = next((p for p in choices if p.is_file() and not p.is_symlink()
-                     and p.resolve().is_relative_to(ROOT.resolve())), None)
+        root = ROOT.resolve()
+        file = next((p for p in choices if p.resolve().is_relative_to(root)
+                     and p.is_file() and not p.is_symlink()), None)
         if file is None:
             self.send_error(404)
             return

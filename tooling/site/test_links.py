@@ -1,6 +1,7 @@
 from pathlib import Path
 import sys
 import re
+import subprocess
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -85,6 +86,35 @@ Paragraph
         self.assertIn('/blob/main/README.md', links(text, "index.md", {"index.md"}))
         multiline = '`[Root](../README.md)\ncontinued`'
         self.assertEqual(links(multiline, "index.md", {"index.md"}), multiline)
+
+    def test_backtick_runs_preserve_code_and_rewrite_unmatched_prose(self):
+        examples = ["``[Root](../README.md) ` inner``", "`[Root](../README.md)\\`",
+                    r"\``[Root](../README.md)`", r"\\`[Root](../README.md)`"]
+        for example in examples:
+            with self.subTest(example=example):
+                self.assertEqual(links(example, "index.md", {"index.md"}), example)
+        for text in (r"\`[Root](../README.md)`", "x ``[Root](../README.md)`",
+                     "`unclosed\r\n \r\n[Root](../README.md)\r\n\r\nclosing`"):
+            with self.subTest(text=text):
+                self.assertIn('/blob/main/README.md', links(text, "index.md", {"index.md"}))
+
+    def test_large_unmatched_and_many_matched_spans_finish_within_budget(self):
+        # Run the real proposal rewriter in a killable process, so a quadratic
+        # regression fails promptly instead of hanging the whole test runner.
+        worker = r'''
+from proposals import proposal_links
+unmatched = 'x ' + ' '.join('`' * i + ' [Root](../README.md)' for i in range(1, 1301))
+matched = ('x `[Root](../README.md)` ' * 30000) + '[Root](../README.md)'
+for text, expected in ((unmatched, 1300), (matched, 1)):
+    assert len(text.encode()) < 1_000_000
+    result = proposal_links(text, 'docs/new.md', 1, set(), set(), 'a' * 40)
+    assert result.count('/blob/' + 'a' * 40 + '/README.md') == expected
+    if text == matched:
+        assert result.count('`[Root](../README.md)`') == 30000
+'''
+        result = subprocess.run([sys.executable, "-c", worker], cwd=Path(__file__).resolve().parent,
+                                capture_output=True, text=True, timeout=10)
+        self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_html_attribute_values_are_not_reinterpreted_as_attributes(self):
         text = '''<a title="href='../example.md' > example" href="../README.md">Root</a>'''

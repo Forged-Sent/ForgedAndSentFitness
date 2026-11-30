@@ -127,12 +127,16 @@ class DecisionTests(unittest.TestCase):
                 load_records(Path(folder), [proposal])
 
     def test_metadata_cannot_inject_register_markup(self):
-        record = parse_record(self.text.replace("title: Workout logs sync in S4a", "title: <script>alert(1)</script>|evil"), "safe.md")
+        title = "<script>alert(1)</script>|evil https://evil.example/x www.evil.example"
+        record = parse_record(self.text.replace("title: Workout logs sync in S4a", "title: " + title), "safe.md")
         page = render([record])
         self.assertNotIn("<script>", page)
         self.assertIn("&#124;evil", page)
         self.assertNotIn("|evil", page)
         self.assertIn("|evil", html.unescape(page))
+        self.assertIn(title, html.unescape(page).replace("\u2060", ""))
+        self.assertNotIn("https://evil", page)
+        self.assertNotIn("www.evil", page)
         plain = render([parse_record(self.text, "safe.md")])
         row = next(line for line in page.splitlines() if "](../safe.md)" in line)
         plain_row = next(line for line in plain.splitlines() if "](../safe.md)" in line)

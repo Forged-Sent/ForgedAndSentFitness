@@ -2,7 +2,6 @@ name: Documentation tooling tests
 on:
   pull_request:
     branches: [main]
-    paths: ['tooling/site/**', 'tooling/architecture/**', 'docs/**', '.github/workflows/docs-site*.yml']
 
 permissions: {}
 concurrency:
