@@ -86,7 +86,7 @@ For deeper questions: [system architecture](../architecture/SYSTEM.md). The [Arc
 | Trusted backend will own group access and scoring | Prototype point totals are not production authority |
 | Small vertical slices | Finish one user action with evidence before expanding scope |
 
-The detailed [Decisions page](../reviews/2026-11-10-prototype-to-flutter/01-DECISIONS.md) records product answers. [ADRs](../architecture/SYSTEM.md#planned-target-architecture-design-intent-not-present-code) record architecture choices. **An accepted direction can still need implementation.** For example, proposed agent merge permissions are pending policy work; current `AGENTS.md` still prohibits agent merges.
+The detailed [Decisions page](../reviews/2026-11-10-prototype-to-flutter/01-DECISIONS.md) records the first product answers, Q1 to A3; every later answer is a [decision record](../decisions/README.md). [ADRs](../architecture/SYSTEM.md#planned-target-architecture-design-intent-not-present-code) record architecture choices. **An accepted direction can still need implementation.** For example, proposed agent merge permissions are pending policy work; current `AGENTS.md` still prohibits agent merges.
 
 ## 5. Helping with a task
 
