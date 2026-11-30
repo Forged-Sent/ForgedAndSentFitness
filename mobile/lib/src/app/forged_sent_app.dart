@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../core/clock.dart';
 import '../design/fs_theme.dart';
+import '../features/workout/application/rest_alert_keeper.dart';
 import 'fs_router.dart';
 
 /// The app. It must sit under a `ProviderScope` that supplies
@@ -40,15 +41,27 @@ class _ForgedSentAppState extends ConsumerState<ForgedSentApp> {
 
   /// Coming back to the app after midnight: Today must not still show
   /// yesterday. Timers do not run while the app is in the background.
+  ///
+  /// He may also have turned the app's notifications on or off in the
+  /// phone's settings while he was away: the rest alerts follow that.
   late final AppLifecycleListener _lifecycle = AppLifecycleListener(
-    onResume: () => ref.read(todayDateProvider.notifier).refresh(),
+    onResume: () {
+      ref.read(todayDateProvider.notifier).refresh();
+      _syncRestAlerts();
+    },
   );
 
   @override
   void initState() {
     super.initState();
     _lifecycle;
+    // The app may have been killed during a rest. What the phone holds is
+    // put in line with the stored rest timers: one alert for each that is
+    // still running, none for any other. This asks him nothing.
+    _syncRestAlerts();
   }
+
+  void _syncRestAlerts() => ref.read(restAlertKeeperProvider).sync();
 
   @override
   void dispose() {

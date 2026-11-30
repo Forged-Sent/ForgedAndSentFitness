@@ -34,7 +34,8 @@
       "color": "blue",
       "purpose": "main() initializes Flutter and switches between a local preview and emulator mode. Unsupported cloud modes are rejected without falling back to live Firebase.",
       "files": [
-        "mobile/lib/main.dart"
+        "mobile/lib/main.dart",
+        "mobile/lib/src/alerts/open_rest_alerts.dart"
       ],
       "functions": [
         "mobile/lib/main.dart::main"
@@ -101,7 +102,9 @@
         "mobile/lib/src/features/workout/data/workout_repository.dart",
         "mobile/lib/src/features/workout/data/workout_library.dart",
         "mobile/lib/src/core/clock.dart",
-        "mobile/lib/src/core/local_date.dart"
+        "mobile/lib/src/core/local_date.dart",
+        "mobile/lib/src/features/workout/application/rest_alert_keeper.dart",
+        "mobile/lib/src/alerts/rest_alerts.dart"
       ],
       "functions": [
         "mobile/lib/src/features/today/presentation/today_view_model.dart::TodayViewModel",
@@ -111,7 +114,7 @@
       "depends": [
         "localstore"
       ],
-      "notes": "No score is computed and nothing is sent. Point values are hidden unless the preview switch is on. A workout stores nothing about the member's body."
+      "notes": "No score is computed and nothing is sent. Point values are hidden unless the preview switch is on. A workout stores nothing about the member's body. The rest timer's alert: RestAlertKeeper keeps the phone's alerts in line with the stored rest timers through the RestAlerts capability (mobile/lib/src/alerts/); only the adapter there imports the notification package, and the web build gets a capability that reports not supported. Every alert carries the stored end of its rest, so the phone alerts once for one rest. On Android 14 and later an alert on time needs the phone's Alarms and reminders setting switched on, which a button on the workout page opens (ADR-0011, proposed)."
     },
     {
       "id": "localstore",

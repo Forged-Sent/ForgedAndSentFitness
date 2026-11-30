@@ -1,4 +1,14 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- The rest timer's alert, on time (ADR-0011, the maintainer's decision
+         of 2026-11-29). With this permission granted the alert is set as an
+         exact alarm and comes at zero also when the phone has been locked
+         for a while. On Android 14 and later it is NOT granted when the app
+         is installed: he switches it on under "Alarms & reminders", which
+         the workout page opens for him when he asks. Without the grant the
+         alert is an inexact alarm and may come late. USE_EXACT_ALARM, the
+         permission that needs no grant and that Google Play reviews, is not
+         declared. -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <application
         android:label="Forged &amp; Sent"
         android:name="${applicationName}"
@@ -26,6 +36,16 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+        <!-- The rest timer's alert (flutter_local_notifications). The phone
+             wakes this receiver at the moment a rest ends, and it shows the
+             notification; without it a scheduled alert is never shown. Not
+             exported: only the system alarm this app set reaches it.
+             The plugin's boot receiver is left out on purpose: a rest lasts
+             ten minutes at most, and the app puts its alerts right when it
+             is next opened. -->
+        <receiver
+            android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver"
+            android:exported="false" />
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data
