@@ -92,7 +92,17 @@ def prepare_proposals(destination: Path, snapshot: dict, main_docs: Path | None 
                         if change["status"] == "renamed" and change.get("previous_filename", "").startswith("docs/")]
             effective = {p: b for p, b in main_pages.items() if p not in removed}
             effective.update({p[5:]: b for p, b in documents.items()})
+            portable_paths = {}
             for name, original in sorted(documents.items()):
+                # Reserve every component, so case-only names and file/folder
+                # collisions fail before any pages from this PR are written.
+                parts = PurePosixPath(name).parts
+                for length in range(1, len(parts) + 1):
+                    prefix = "/".join(parts[:length])
+                    identity = (prefix, length == len(parts))
+                    previous = portable_paths.setdefault(prefix.casefold(), identity)
+                    if previous != identity:
+                        raise ValueError(f"{name}: filename is not portable: collides with {previous[0]}")
                 control = re.search(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]", name + original)
                 if control:
                     raise ValueError(f"{ascii(name)}: unsupported control character U+{ord(control[0]):04X}")

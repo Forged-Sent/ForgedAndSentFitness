@@ -20,8 +20,9 @@ class IsolationTests(unittest.TestCase):
                 (root / "docs").mkdir()
                 (root / "docs/HOME.md").write_text("# Home\n![[LIVE]]\n", encoding="utf-8")
                 invalid = pull(101)
-                invalid["title"] = "# Unicode metadata [test]"
+                invalid["title"] = "# Résumé metadata [test]"
                 invalid["documents"] = {"docs/first.md": "# Partial page\n", name: text}
+                invalid["changed_docs"] = [{"path": p, "status": "added"} for p in invalid["documents"]]
                 data = {"generated_at": "now", "pull_requests": [pull(), invalid]}
                 content = root / "content"
                 result = stage_content(root, content, data)
@@ -95,13 +96,67 @@ class IsolationTests(unittest.TestCase):
 
     def test_nonportable_proposal_filenames_are_rejected_before_writing(self):
         from proposals import prepare_proposals
-        for name in ('why?.md', 'a*b.md', 'a<b.md', 'a>b.md', 'a"b.md', 'a|b.md', 'CON.md', 'aux/new.md', 'space /new.md'):
+        for name in ('why?.md', 'a*b.md', 'a<b.md', 'a>b.md', 'a"b.md', 'a|b.md', 'CON.md', 'aux/new.md',
+                     'space /new.md', 'trailing./new.md', 'nul.txt.md', 'com1.md'):
             with self.subTest(name=name), tempfile.TemporaryDirectory() as folder:
                 pr = pull()
                 pr["documents"] = {"docs/first.md": "# First", "docs/" + name: "# Invalid"}
+                pr["changed_docs"] = [{"path": p, "status": "added"} for p in pr["documents"]]
                 self.assertEqual(prepare_proposals(Path(folder), {"pull_requests": [pr]}), [])
                 self.assertIn("not portable", pr["proposal_error"])
                 self.assertFalse((Path(folder) / "proposed/pr-100").exists())
+
+    def test_colon_paths_are_excluded_by_collection_and_staging(self):
+        from collect import doc_path
+        from proposals import prepare_proposals
+        pr = pull()
+        pr["documents"] = {"docs/a:b.md": "# Invalid"}
+        pr["changed_docs"] = [{"path": "docs/a:b.md", "status": "added"}]
+        self.assertFalse(doc_path("docs/a:b.md"))
+        with tempfile.TemporaryDirectory() as folder:
+            self.assertEqual(prepare_proposals(Path(folder), {"pull_requests": [pr]}), [])
+            self.assertFalse((Path(folder) / "proposed/pr-100").exists())
+
+    def test_case_and_file_directory_collisions_omit_the_whole_pr(self):
+        from proposals import prepare_proposals
+        for first, second in (("New.md", "new.md"), ("Folder/one.md", "folder/two.md"),
+                              ("new.md", "new.md/child.md")):
+            with self.subTest(paths=(first, second)), tempfile.TemporaryDirectory() as folder:
+                pr = pull()
+                pr["documents"] = {"docs/AAA.md": "# Would be partial", "docs/" + first: "# One", "docs/" + second: "# Two"}
+                pr["changed_docs"] = [{"path": p, "status": "added"} for p in pr["documents"]]
+                self.assertEqual(prepare_proposals(Path(folder), {"pull_requests": [pr]}), [])
+                self.assertIn("not portable: collides with", pr["proposal_error"])
+                self.assertFalse((Path(folder) / "proposed/pr-100").exists())
+        with tempfile.TemporaryDirectory() as folder:
+            pr = pull()
+            pr["documents"] = {"docs/folder/one.md": "# One", "docs/folder/two.md": "# Two"}
+            pr["changed_docs"] = [{"path": p, "status": "added"} for p in pr["documents"]]
+            self.assertEqual(len(prepare_proposals(Path(folder), {"pull_requests": [pr]})), 2)
+
+    def test_staged_titles_are_escaped_in_every_metadata_view_including_forks(self):
+        fork = pull(101)
+        fork.update(isCrossRepository=True, title="FORK [x](javascript:x) <img onerror=x> | ![[LIVE]]")
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "docs").mkdir()
+            (root / "docs/HOME.md").write_text("# Home\n![[LIVE]]\n", encoding="utf-8")
+            content = root / "content"
+            stage_content(root, content, {"generated_at": "now", "pull_requests": [pull(), fork]})
+            for name in ("index.md", "knowledge/LIVE.md", "proposed/index.md"):
+                with self.subTest(page=name):
+                    text = (content / name).read_text(encoding="utf-8")
+                    self.assertNotIn("<unsafe>", text)
+                    self.assertIn("&#60;unsafe&#62;", text)
+                    for active in ("<img", "[x](javascript:x)", "![[LIVE]]", "| ![["):
+                        self.assertNotIn(active, text)
+                    if name == "proposed/index.md":
+                        self.assertNotIn("FORK", text)
+                    else:
+                        visible = html.unescape(text).replace("\u2060", "")
+                        self.assertIn(fork["title"], visible)
+                        self.assertIn("&#124;", text)
+            self.assertFalse((content / "proposed/pr-101").exists())
 
 
 if __name__ == "__main__":

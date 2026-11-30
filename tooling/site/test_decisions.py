@@ -1,6 +1,7 @@
 import copy
 import html
 import json
+import re
 from pathlib import Path
 import sys
 import tempfile
@@ -129,7 +130,15 @@ class DecisionTests(unittest.TestCase):
         record = parse_record(self.text.replace("title: Workout logs sync in S4a", "title: <script>alert(1)</script>|evil"), "safe.md")
         page = render([record])
         self.assertNotIn("<script>", page)
+        self.assertIn("&#124;evil", page)
+        self.assertNotIn("|evil", page)
         self.assertIn("|evil", html.unescape(page))
+        plain = render([parse_record(self.text, "safe.md")])
+        row = next(line for line in page.splitlines() if "](../safe.md)" in line)
+        plain_row = next(line for line in plain.splitlines() if "](../safe.md)" in line)
+        separators = lambda text: len(re.findall(r"(?<!\\)\|", text))
+        self.assertEqual(separators(row), separators(plain_row))
+        self.assertEqual(separators(row), 6)
 
 
 if __name__ == "__main__":

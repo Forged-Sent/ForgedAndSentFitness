@@ -3,6 +3,7 @@
 Unsupported permission/job/action syntax must fail these checks, rather than
 silently disappearing from a regex match. Mutation fixtures exercise that rule.
 """
+import ast
 from collections import Counter
 from pathlib import Path
 import re
@@ -19,6 +20,7 @@ DEPLOY_IF = ("github.ref == 'refs/heads/main' && "
 COLLECT_IF = ("github.ref == 'refs/heads/main' && "
               "(github.event_name != 'pull_request_target' || github.event.pull_request.head.repo.full_name == github.repository)")
 UPLOAD_IF = "github.event_name != 'pull_request_target'"
+QUARTZ_SHA = "4923affa7722dfc751f1074348e6dad214fe0c08"
 
 
 def normalize(value):
@@ -68,10 +70,44 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(len(re.findall(r"\buses\s*:", workflow)), count)
         for action in actions:
             self.assertRegex(action, r"^[\w/-]+@[0-9a-f]{40}$")
-        self.assertIn("ref: 4923affa7722dfc751f1074348e6dad214fe0c08", workflow)
+        self.assert_checkouts(workflow)
+
+    def assert_checkouts(self, workflow):
+        quartz = {"repository": "jackyzha0/quartz", "ref": QUARTZ_SHA,
+                  "path": "build/site-quartz", "persist-credentials": "false"}
+        trusted = {"ref": "${{ needs.collect.outputs.source_sha }}", "persist-credentials": "false"}
+        expected = ({"collect": [{"ref": "main", "persist-credentials": "false"}],
+                     "tests": [trusted], "build": [trusted, quartz], "deploy": []}
+                    if "\n  pull_request_target:" in workflow else
+                    {"docs-site-tests": [{"persist-credentials": "false"}, quartz]})
+        jobs = self.jobs(workflow)
+        self.assertEqual(set(jobs), set(expected))
+        for job, body in jobs.items():
+            checkouts = []
+            for step in re.findall(r"(?ms)^      - (.*?)(?=^      - |\Z)", body):
+                if not re.search(r"(?mi)^(?:uses: |        uses: )actions/checkout@", step):
+                    continue
+                blocks = re.findall(r"(?m)^        with:\n((?:          [^\n]+\n)+)", step)
+                self.assertEqual(len(blocks), 1, step)
+                inputs = []
+                for line in blocks[0].splitlines():
+                    match = re.fullmatch(r"          ([a-z-]+): (.+)", line)
+                    self.assertIsNotNone(match, line)
+                    inputs.append((match[1], match[2].split(" #", 1)[0]))
+                self.assertEqual(len(dict(inputs)), len(inputs), "duplicate checkout input")
+                checkouts.append(dict(inputs))
+            self.assertEqual(checkouts, expected[job], job)
+
+    def assert_pr_paths(self, workflow):
+        paths = re.findall(r"(?m)^    paths: (\[[^\n]*\])$", workflow)
+        self.assertEqual(len(paths), 1)
+        self.assertEqual(set(ast.literal_eval(paths[0])), {
+            "tooling/site/**", "tooling/architecture/**", "docs/**", ".github/workflows/docs-site*.yml"})
 
     def assert_publisher_inputs(self, workflow):
         jobs = self.jobs(workflow)
+        for job, needs in (("tests", "collect"), ("build", "[collect, tests]"), ("deploy", "build")):
+            self.assertEqual(re.findall(r"(?m)^    needs: (.+)$", jobs[job]), [needs], job)
         for job, expected in (("collect", COLLECT_IF), ("deploy", DEPLOY_IF)):
             conditions = re.findall(r"(?m)^    if: >-\n((?:      [^\n]+\n)+)", jobs[job])
             self.assertEqual([normalize(c) for c in conditions], [expected])
@@ -91,7 +127,7 @@ class WorkflowTests(unittest.TestCase):
                          Counter([COLLECT_IF, DEPLOY_IF, UPLOAD_IF]))
         remainder = re.sub(condition, "", remainder)
         self.assertNotRegex(remainder, r"\b(?:github|secrets|inputs|vars|needs|steps|matrix)\s*[.\[]")
-        for forbidden in ("secrets.", "refs/pull/", "GITHUB_HEAD_REF", "GITHUB_EVENT_PATH", "continue-on-error"):
+        for forbidden in ("secrets.", "refs/pull/", "GITHUB_HEAD_REF", "GITHUB_EVENT_PATH", "continue-on-error", "always()", "!cancelled()"):
             self.assertNotIn(forbidden, workflow)
         self.assertIn("ref: main", jobs["collect"])
         for job in ("tests", "build"):
@@ -148,6 +184,44 @@ class WorkflowTests(unittest.TestCase):
                 with self.assertRaises(AssertionError):
                     self.assert_pins(invalid, count)
 
+    def test_checkout_guard_binds_each_repository_ref_and_credential_setting(self):
+        for workflow, count in ((self.workflow, 13), (self.pr_workflow, 4)):
+            mutations = [workflow.replace("ref: " + QUARTZ_SHA, "ref: v4"),
+                         workflow.replace("          ref: " + QUARTZ_SHA + " # v4.5.2\n", ""),
+                         workflow.replace("repository: jackyzha0/quartz", "repository: someone/quartz")]
+            # Check every checkout independently; another correctly configured
+            # checkout must not mask a missing or unsafe input on this one.
+            credentials = list(re.finditer(r"          persist-credentials: false\n", workflow))
+            self.assertEqual(len(credentials), 4 if count == 13 else 2)
+            for match in credentials:
+                for replacement in ("", "          persist-credentials: true\n"):
+                    mutations.append(workflow[:match.start()] + replacement + workflow[match.end():])
+            for mutation in mutations:
+                with self.subTest(workflow=count), self.assertRaises(AssertionError):
+                    self.assert_pins(mutation, count)
+            # A second external checkout can replace a different action without
+            # changing the action count or removing the original pinned ref.
+            extra = re.sub(r"actions/setup-node@[0-9a-f]{40}", "actions/checkout@" + "a" * 40, workflow)
+            extra = extra.replace("node-version: '22'", "repository: someone/other\n          ref: main\n          persist-credentials: false")
+            with self.assertRaises(AssertionError):
+                self.assert_pins(extra, count)
+            with self.assertRaises(AssertionError):
+                self.assert_pins(extra.replace("actions/checkout@" + "a" * 40, "Actions/Checkout@" + "a" * 40), count)
+
+    def test_dependency_guard_rejects_skipped_test_or_canary_prerequisites(self):
+        for mutation in (self.workflow.replace("needs: [collect, tests]", "needs: collect"),
+                         self.workflow.replace("needs: build", "needs: tests"),
+                         self.workflow.replace("    needs: build\n", ""),
+                         self.workflow.replace("github.ref ==", "always() && github.ref ==", 1)):
+            with self.assertRaises(AssertionError):
+                self.assert_publisher_inputs(mutation)
+
+    def test_path_guard_requires_site_code_and_both_workflow_triggers(self):
+        self.assert_pr_paths(self.pr_workflow)
+        for entry in ("'tooling/site/**', ", ", '.github/workflows/docs-site*.yml'"):
+            with self.assertRaises(AssertionError):
+                self.assert_pr_paths(self.pr_workflow.replace(entry, ""))
+
     def test_pr_merge_tests_have_no_publishing_authority_or_outputs(self):
         workflow = self.pr_workflow
         self.assertIn("\n  pull_request:\n", workflow)
@@ -157,8 +231,7 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(Counter(map(normalize, re.findall(r"\$\{\{(.*?)\}\}", workflow, re.S))),
                          Counter({"github.event.pull_request.number": 1}))
         self.assertIn("python3 -m unittest discover -s tooling/site -p 'test_*.py' -v", workflow)
-        self.assertIn("'tooling/architecture/**'", workflow)
-        self.assertIn("'docs/**'", workflow)
+        self.assert_pr_paths(workflow)
         self.assertIn("npm ci --no-audit --no-fund", workflow)
         self.assertIn("python3 tooling/site/build.py --quartz build/site-quartz --snapshot tooling/site/offline-snapshot.json", workflow)
         for forbidden in ("pull_request_target", "secrets.", "upload-artifact", "deploy-pages", "actions/cache", "continue-on-error"):
