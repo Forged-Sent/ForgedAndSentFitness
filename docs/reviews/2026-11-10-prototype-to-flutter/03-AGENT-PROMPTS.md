@@ -17,6 +17,8 @@ source_sha: 94daa63fe1dea96398bcb3f2286baa1906c44ec0
 
 ## All prompts, in order
 
+For current screen work, start in the [Atlas page flow](../../architecture/explorer/README.md#app-page-flow-and-delivery). Use [P15](prompts/P15-next-app-screen-task.md) to prepare one bounded next task and [P16](prompts/P16-screen-release-verification.md) to establish device/release evidence. Original S0–S3 task completion does not mean the complete feature is ready. P08/P09 below describe the old combined S4; the current [S4a tasks](../../features/sign-in-own-data-sync/tasks.md) explicitly require a replacement implementation prompt after contract approval.
+
 | # | Prompt | Step | Run when | You fill in | Reads answers |
 |---|---|---|---|---|---|
 | P01 | [Publish the review, my decisions and the rules cleanup](prompts/P01-publish-review-and-record-decisions.md) | Decide | You filled in the five TODO answers on the Decisions page | Nothing | Q1, Q2, Q5, Q6, Q7 |
@@ -33,6 +35,8 @@ source_sha: 94daa63fe1dea96398bcb3f2286baa1906c44ec0
 | P12 | [Let CI accept reviewed images and fonts](prompts/P12-let-ci-accept-binary-assets.md) | Prepare | A2 answered on the Decisions page | Nothing | A2 |
 | P13 | [Let agents merge after independent review](prompts/P13-let-agents-merge-after-review.md) | Prepare | P01 merged: this edits the rule files P01 publishes | Nothing | A3 |
 | P14 | [Archive the Copilot and Gemini rule files](prompts/P14-archive-copilot-and-gemini-rules.md) | Prepare | P01 merged | Nothing | A1 |
+| P15 | [Prepare the next app screen task](prompts/P15-next-app-screen-task.md) | Any screen | Choose one remaining member outcome in the Atlas | Screen name, or use the Atlas copy button | Current feature contract, WORK and applicable decisions |
+| P16 | [Verify a screen for release](prompts/P16-screen-release-verification.md) | Any screen | A bounded screen slice works and needs acceptance evidence | Screen name, or use the Atlas copy button | Current feature contract and release requirements |
 | P00 | [Orchestrator kickoff: Claude builds, Codex reviews](prompts/P00-orchestrator-kickoff.md) | Run everything | Every answer on the Decisions page is filled in | Nothing | None |
 
 ## One prompt per pull request
@@ -51,6 +55,8 @@ source_sha: 94daa63fe1dea96398bcb3f2286baa1906c44ec0
 - [ ] [P12](prompts/P12-let-ci-accept-binary-assets.md) Let CI accept images and fonts. **Run this one first**
 - [ ] [P13](prompts/P13-let-agents-merge-after-review.md) Let agents merge after independent review (optional; after P01)
 - [ ] [P14](prompts/P14-archive-copilot-and-gemini-rules.md) Archive the Copilot and Gemini rule files (any time after P01)
+- [ ] [P15](prompts/P15-next-app-screen-task.md) Prepare one next screen task (reusable)
+- [ ] [P16](prompts/P16-screen-release-verification.md) Verify one screen for release (reusable)
 
 > [!TIP] Run them all from one session
 > [P00](prompts/P00-orchestrator-kickoff.md) starts Claude Code as the orchestrator: it runs the prompts in order, has Codex review each change, and stops for your pushes and merges.

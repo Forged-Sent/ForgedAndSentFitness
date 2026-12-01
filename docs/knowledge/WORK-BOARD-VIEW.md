@@ -54,6 +54,10 @@ update-by: edit WORK.md then run tooling/knowledge/work_board.py --write
 ## Done
 
 **Complete**
+- [x] **App page flow and delivery progress**
+	**Note:** Use P15 for one bounded next task and P16 for release evidence. Keep remaining scope, quoted route evidence, verified-test records and this board aligned in each feature PR; a checklist percentage never grants release approval
+	**Branch or PR:** [#110](https://github.com/Forged-Sent/ForgedAndSentFitness/pull/110)
+	[Edit this row in WORK](WORK.md)
 - [x] **Project 101 teaching path**
 	**Note:** Use the 25-minute course and manual lesson checklist. Commands are source-checked; the friend's Windows/Mac/device walkthrough and Obsidian rendering still need to be exercised
 	**Branch or PR:** [#63](https://github.com/Forged-Sent/ForgedAndSentFitness/pull/63)
