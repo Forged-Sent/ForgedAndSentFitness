@@ -2,7 +2,7 @@
 
 Use this for one selected screen in the [Atlas page flow](../../../architecture/explorer/README.md). Its original S0–S3 prompt may be complete while the full feature still has gaps. This prompt first produces a concrete, bounded task from current evidence; it does not approve product behavior. P08/P09 describe the old combined S4 and must be reconciled with the current S4a/S4b contracts before use.
 
-Copy the block. The Atlas's **Copy for [screen name]** button appends the screen, source revision and evidence paths automatically. Otherwise add the screen name yourself.
+Copy the block. The Atlas's **Copy task brief** button appends the screen's brief: what is built, what remains and what waits on a decision, its contracts and acceptance, routes, files, tests, device runs and the source revision. Otherwise add the screen name yourself.
 
 ```text
 Prepare the next production-app task for the selected Forged & Sent screen.
@@ -11,7 +11,7 @@ Prepare the next production-app task for the selected Forged & Sent screen.
 2. Describe the member outcome, what already works, the full remaining scope, and the next useful dependency. Separate implemented Flutter behavior from prototype behavior, placeholders, proposed contracts and unverified checks.
 3. Choose one small task that advances the finished app. If privacy, data ownership, health/safety, scoring or another product rule is unresolved, prepare the exact decision with options and stop before implementing that rule. S4a and S4b use their current contracts; P09 is not executable as written.
 4. Produce a ready-to-run task with: approved scope and exclusions, affected pages/routes/components/files, acceptance criteria, positive/failure/offline tests, Android and iOS checks, remaining device/release requirements, and the responsible person. Link the evidence for each claim. State whether the task is ready to implement or blocked on a named decision.
-5. When implementation is separately requested and scope is approved, work on a focused branch, make the smallest complete change, run the relevant tests, update the owned WORK row and generated views, and update the page-flow milestone evidence in the same PR. A test file's existence does not prove a passing run; a screenshot does not prove durable behavior.
+5. When implementation is separately requested and scope is approved, work on a focused branch, make the smallest complete change, run the relevant tests, update the owned WORK row and generated views, and update the screen's items, tests and paths in `docs/architecture/explorer/page-flow.json` in the same PR, checking it with `build_explorer.py --check --strict`. A test file's existence does not prove a passing run; a screenshot does not prove durable behavior.
 
 Deliver the bounded task and its blockers first. Preserve existing user changes and follow the repository's push, independent-review and merge rules. Do not grant product approval, infer permission from an Atlas percentage, or treat a completed original prompt as completion of the full feature.
 ```

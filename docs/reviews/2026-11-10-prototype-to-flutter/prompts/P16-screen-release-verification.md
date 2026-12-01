@@ -1,6 +1,6 @@
 # P16: Verify a screen for release
 
-Use after an approved slice works. The page-flow checklist deliberately keeps physical-device acceptance and release requirements open until there is evidence. This prompt can prepare a verification plan when hardware or credentials are unavailable; it must not mark those checks complete.
+Use after an approved slice works. The Atlas counts an item as Verified only when its screen has a recorded passing run on a real Android phone and a real iPhone. This prompt can prepare a verification plan when hardware or credentials are unavailable; it must not record a run that did not happen.
 
 ```text
 Verify the selected Forged & Sent screen against its approved feature contract and remaining release requirements.
@@ -9,7 +9,7 @@ Verify the selected Forged & Sent screen against its approved feature contract a
 2. Exercise the approved happy path and its failure paths. Cover navigation/back/tab state, save failure, offline/restart recovery, ownership/privacy, accessibility and large text where applicable. Inspect existing tests before adding focused regressions.
 3. Run applicable automated checks. Exercise the journey on Android and iOS, recording separately whether each result is a widget test, emulator/simulator run or physical-device run. Record device/OS/app revision and actual observed results. Never substitute emulator evidence for a physical-device requirement.
 4. Check remaining content permissions, safety/privacy requirements, signing/distribution and operational requirements against their authoritative records. Escalate unresolved decisions to the maintainer; do not approve or deploy production services as part of verification.
-5. Report PASS, PARTIAL, BLOCKED or NOT VERIFIED per criterion, with evidence and the next responsible action. Update only the delivery checks established by the evidence, keeping the denominator and unresolved scope visible. Run the Atlas validator and relevant repository checks after changing its evidence.
+5. Report PASS, PARTIAL, BLOCKED or NOT VERIFIED per criterion, with evidence and the next responsible action. Record each real run where the repository records device runs, then add a `deviceRuns` entry to `docs/architecture/explorer/page-flow.json` that quotes that record, with the platform, the kind (emulator, simulator or phone), the device and the screens it covered. Close a release item only with evidence. Run `build_explorer.py --check --strict` after changing the inventory.
 
 Deliver a concise acceptance report with reproducible commands, screenshots when useful, failures, platform gaps and remaining release gates. A high checklist percentage is not an approval or permission to release. Preserve existing work and follow the repository's push and review rules.
 ```

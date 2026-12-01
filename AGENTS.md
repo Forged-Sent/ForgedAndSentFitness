@@ -56,7 +56,7 @@ The maintainer reads this project in Obsidian from the `main` checkout. A pull r
 | Colors, type, spacing or shared widgets | `docs/design/DESIGN-SYSTEM.md` (CI-checked) |
 | A boundary, data store, service or permission | `docs/architecture/SYSTEM.md`, plus an ADR for a lasting decision |
 | Dart files | `docs/architecture/CODE-MAP.md`, by running the generator (CI-checked) |
-| A screen's routes, navigation, files, verified tests or work-board row | Its entry in `docs/architecture/explorer/page-flow.json` (reported, not enforced: see Checks) |
+| What a screen does, its routes, files, verified tests, device runs or work-board row | Its entry in `docs/architecture/explorer/page-flow.json`: move the item to `built`, add its file, tests and path (reported, not enforced: see Checks) |
 | A product decision | `docs/reviews/2026-11-10-prototype-to-flutter/01-DECISIONS.md`, by the maintainer only |
 
 - Every page separates what is planned from what is implemented. Never describe planned work as existing.
