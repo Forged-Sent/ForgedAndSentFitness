@@ -472,7 +472,7 @@
     renderMap();renderFiles();setupAgents();setupGuide();setupHelp();renderDocsList();
     $('#doc-search').addEventListener('input',renderDocsList);
     flowView=window.FS_PAGE_FLOW&&DATA.pageFlow ? window.FS_PAGE_FLOW.mount(DATA.pageFlow,{
-      sourceURL:link,revision:DATA.ref,copy:setCopy,
+      sourceURL:link,revision:DATA.ref,copy:setCopy,repository:DATA.repository||'https://github.com/Forged-Sent/ForgedAndSentFitness',
       component:function(id){return model.systems.find(function(n){return n.id===id;});},
       openComponent:function(id){var n=model.systems.find(function(n){return n.id===id;});if(n)openModel(n);},
       openSource:function(path){closeDrawer();go('files');selectFile(path);},

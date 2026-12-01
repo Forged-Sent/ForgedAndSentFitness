@@ -1,13 +1,17 @@
-/* Screen delivery view. Uses the Atlas's validated catalog and existing readers. */
+/* The whole app, screen by screen. Renders the validated inventory; decides nothing itself. */
 (function () {
   'use strict';
   window.FS_PAGE_FLOW = {mount: function (data, api) {
     var root = document.getElementById('view-flow');
     if (!data) { root.textContent = 'No page-flow inventory is available in this revision.'; return; }
     var byId = new Map(data.screens.map(function (s) { return [s.id, s]; }));
-    var selected = byId.has('today') ? 'today' : data.screens[0].id, mode = 'product', filter = 'all', query = '';
-    var labels = {implemented: 'Implemented screen', placeholder: 'Placeholder', planned: 'Planned'};
-    var states = {complete: 'Complete', remaining: 'Remaining', blocked: 'Blocked', unverified: 'Not verified'};
+    var blockers = new Map(data.blockers.map(function (b) { return [b.id, b]; }));
+    var prompts = new Map(data.prompts.map(function (p) { return [p.id, p]; }));
+    var runs = new Map(data.deviceRuns.map(function (r) { return [r.id, r]; }));
+    var selected = data.summary.entry, mode = 'product', filter = 'all', query = '';
+    var labels = {implemented: 'Built', placeholder: 'Placeholder', planned: 'Planned'};
+    var edgeLabels = {implemented: 'Works today', planned: 'Planned', undecided: 'Not decided'};
+    var kinds = {original: 'Original task', implement: 'Build', verify: 'Verify', decide: 'Decide', review: 'Review', blocked: 'Do not run as written'};
     var svgNS = 'http://www.w3.org/2000/svg';
     function el(tag, cls, text) {
       var n = document.createElement(tag);
@@ -15,12 +19,15 @@
       if (text !== undefined) n.textContent = text;
       return n;
     }
+    function add(parent) { for (var i = 1; i < arguments.length; i++) if (arguments[i]) parent.appendChild(arguments[i]); return parent; }
     function clear(n) { n.replaceChildren(); }
     function button(text, callback, cls) {
       var b = el('button', cls || 'flow-link', text); b.type = 'button'; b.addEventListener('click', callback); return b;
     }
-    function tag(text, state) { return el('span', 'flow-tag ' + (state || ''), text); }
-    function stale(why) { var t = tag('Evidence stale', 'stale'); if (why) t.title = why; return t; }
+    function tag(text, state, why) { var t = el('span', 'flow-tag ' + (state || ''), text); if (why) t.title = why; return t; }
+    function stale(why) { return tag('Evidence stale', 'stale', why); }
+    function heading(parent, text) { parent.appendChild(el('h3', null, text)); }
+    function waitingOn(key) { return data.waitingLabels[key] || key; }
     function source(ref, label) {
       // A file that is no longer tracked has nothing to open at this revision.
       if (ref.missing) return el('span', 'flow-evidence', (label || ref.label || ref.path.split('/').pop()) + ' (not found)');
@@ -28,67 +35,166 @@
       a.href = api.sourceURL(ref.path, ref.line); a.target = '_blank'; a.rel = 'noopener noreferrer'; return a;
     }
     function evidence(parent, refs) {
+      if (!refs || !refs.length) return;
       var links = el('div', 'flow-evidence-links');
       refs.forEach(function (r) { links.appendChild(source(r)); if (r.stale) links.appendChild(stale(r.stale)); }); parent.appendChild(links);
     }
-    function heading(parent, text) { parent.appendChild(el('h3', null, text)); }
-    function progress(parent, completion) {
-      var p = el('progress'); p.max = completion.total; p.value = completion.done;
-      p.setAttribute('aria-label', completion.done + ' of ' + completion.total + ' delivery checks complete');
-      parent.appendChild(p);
-      parent.appendChild(el('small', 'flow-progress-label', completion.percent + '% · ' + completion.done + '/' + completion.total + ' delivery checks'));
+    function pull(number) {
+      var a = el('a', 'flow-evidence', 'Pull request #' + number);
+      a.href = (api.repository || '') + '/pull/' + number; a.target = '_blank'; a.rel = 'noopener noreferrer'; return a;
+    }
+    function bar(parent, part, label) {
+      var p = el('progress'); p.max = Math.max(part.total, 1); p.value = part.done;
+      p.setAttribute('aria-label', part.done + ' of ' + part.total + ' ' + label);
+      add(parent, p, el('small', 'flow-progress-label', part.done + ' of ' + part.total + ' ' + label + ' · ' + part.percent + '%'));
+    }
+    function numbers(progress) {
+      return 'Built ' + progress.built.done + ' of ' + progress.built.total + ' · in a recorded test ' + progress.tested.done +
+        ' · verified on real phones ' + progress.verified.done;
     }
     function matches(s) {
-      return (filter === 'all' || s.availability === filter) &&
-        (s.label + ' ' + s.outcome + ' ' + s.group).toLowerCase().includes(query);
+      var ok = filter === 'all' || s.availability === filter || (filter === 'ready' && s.buildable > 0) ||
+        (filter === 'waiting' && (s.openBlockers.length > 0 || s.items.some(function (i) { return i.openBlockers.length; })));
+      return ok && (s.label + ' ' + s.outcome + ' ' + s.gap + ' ' + s.group).toLowerCase().includes(query);
     }
     function select(id, focus) {
       if (!byId.has(id)) return;
       selected = id;
-      if (!matches(byId.get(id))) {
-        filter = 'all'; query = ''; selectFilter.value = 'all'; search.value = '';
-      }
+      if (!matches(byId.get(id))) { filter = 'all'; query = ''; selectFilter.value = 'all'; search.value = ''; }
       window.history.replaceState(null, '', '#flow/' + id);
       renderMap(); renderDetail();
-      if (focus) {
-        var card = root.querySelector('[data-screen="' + id + '"]');
-        if (card) card.focus({preventScroll: true});
-      }
+      if (focus) { var card = root.querySelector('[data-screen="' + id + '"]'); if (card) card.focus({preventScroll: true}); }
     }
-    function showDetail() {
-      detail.scrollIntoView({block: 'start'});
-      detail.querySelector('h2').focus({preventScroll: true});
+    function showDetail() { detail.scrollIntoView({block: 'start'}); detail.querySelector('h2').focus({preventScroll: true}); }
+    function open(id) { select(id); showDetail(); }
+
+    // ---- task briefs: everything the inventory knows about one item, as text ----
+    function template(promptId) {
+      var p = prompts.get(promptId), text = p ? api.documentText(p.path) : '', code = /```text\r?\n([\s\S]*?)\r?\n```/.exec(text);
+      return code ? code[1] : text;
     }
-    var intro = el('div', 'section-heading');
-    var title = el('div'); title.appendChild(el('div', 'eyebrow alt', 'PRODUCT DELIVERY / SCREEN BY SCREEN'));
-    title.appendChild(el('h2', null, 'See the app. Choose the next step.'));
-    title.appendChild(el('p', null, 'Follow the member journey, see what works, and trace the work still needed for a finished app.'));
+    function lines(title, rows) { return rows.length ? '\n' + title + '\n' + rows.map(function (r) { return '- ' + r; }).join('\n') + '\n' : ''; }
+    function blockerLine(id) { var b = blockers.get(id); return b.label + ' [' + waitingOn(b.waitingOn) + (b.pr ? ', PR #' + b.pr : '') + '] ' + b.closes; }
+    function screenBrief(s, promptId) {
+      var free = s.items.filter(function (i) { return !i.built && !i.openBlockers.length; });
+      var held = s.items.filter(function (i) { return !i.built && i.openBlockers.length; });
+      var incoming = data.connections.filter(function (e) { return e.to === s.id; }), outgoing = data.connections.filter(function (e) { return e.from === s.id; });
+      var seen = ['android', 'ios'].map(function (p) {
+        return (p === 'android' ? 'Android' : 'iPhone') + ': real phone ' + (s.devices[p].phone.length ? 'yes' : 'never') +
+          ', emulator or simulator ' + (s.devices[p].virtual.length ? s.devices[p].virtual.map(function (r) { return runs.get(r).date; }).join(', ') : 'never');
+      });
+      return template(promptId) + '\n\n=== Atlas brief: ' + s.label + ' (' + s.id + ') ===\n' +
+        'Snapshot of revision ' + api.revision + '. Re-read the work board and the contract at HEAD before acting.\n' +
+        '\nOutcome for the member: ' + s.outcome + '\nWhere it stands: ' + labels[s.availability] + '. ' + numbers(s.progress) + '.\nGap: ' + s.gap +
+        '\nNext action: ' + s.nextAction + ' (waiting on: ' + waitingOn(s.waitingOn) + ')\n' +
+        lines('Open blockers on the whole screen:', s.openBlockers.map(blockerLine)) +
+        lines('Remaining items with nothing in their way:', free.map(function (i) { return i.label + (i.work.length ? ' [work-board row: ' + i.work.map(function (w) { return w.title; }).join('; ') + ']' : ''); })) +
+        lines('Remaining items that wait on something:', held.map(function (i) { return i.label + ' <- ' + i.openBlockers.map(function (b) { return blockers.get(b).label; }).join('; '); })) +
+        lines('Already built (do not rebuild):', s.items.filter(function (i) { return i.built; }).map(function (i) { return i.label + (i.note ? ' (' + i.note + ')' : ''); })) +
+        lines('Contracts:', s.contracts.map(function (c) { return c.id + ' ' + c.title + ' [' + c.status + ']' + (c.path ? ' ' + c.path : c.pr ? ' in PR #' + c.pr : ''); })) +
+        lines('Acceptance on record:', (s.acceptance || []).map(function (a) { return a.text; })) +
+        lines('Routes:', s.routes.map(function (r) { return r.path; }).concat(s.proposedRoute ? ['proposed, not built: ' + s.proposedRoute.path] : [])) +
+        lines('Files:', s.parts.map(function (p) { return p.path + ' (' + p.label + ')'; })) +
+        lines('Tests in the contract record:', s.tests) + lines('Seen running:', seen) +
+        lines('How he gets here:', incoming.map(function (e) { return byId.get(e.from).label + ': ' + e.label + ' [' + edgeLabels[e.state] + ']'; })) +
+        lines('Where it leads:', outgoing.map(function (e) { return e.label + ' -> ' + byId.get(e.to).label + ' [' + edgeLabels[e.state] + ']'; })) +
+        lines('Work-board rows:', s.work.map(function (w) { return w.title + ' [' + w.state + ']'; })) +
+        lines('Scope records:', s.evidence.map(function (r) { return r.path; })) +
+        '\nReview: the tool that did not write the change reviews it (P10). An Atlas number is not approval.\n';
+    }
+    function waitingBrief(w, promptId) {
+      return template(promptId) + '\n\n=== Atlas brief: ' + w.label + ' ===\n' +
+        'Snapshot of revision ' + api.revision + '. Re-read the records at HEAD before acting.\n' +
+        '\nWaiting on: ' + waitingOn(w.waitingOn) + '\nWhat is asked: ' + w.detail + '\n' + (w.pr ? 'Pull request: #' + w.pr + '\n' : '') + 'How it closes: ' + w.closes + '\n' +
+        lines('Screens it holds up:', w.screens.map(function (id) { return byId.has(id) ? byId.get(id).label : id; })) +
+        lines('Items it holds up:', w.items) + lines('Release items it holds up:', w.release);
+    }
+    function copyButton(label, text) { var b = button(label, function () {}, 'flow-copy'); api.copy(b, text); return b; }
+    function firstPrompt(ids, wanted) { return (ids || []).find(function (id) { return prompts.has(id) && wanted.indexOf(prompts.get(id).kind) >= 0; }); }
+
+    // ---- header ----
+    var intro = el('div', 'section-heading'), title = el('div');
+    add(title, el('div', 'eyebrow alt', 'THE WHOLE APP / START TO FINISH'), el('h2', null, 'What exists, what is left, who moves next.'),
+      el('p', null, 'Every screen from app start to the last planned page, the paths between them, and a count of what is built, verified and released.'));
     intro.appendChild(title); root.appendChild(intro);
     var summary = el('div', 'flow-summary');
-    [[data.summary.implemented, 'Implemented screens'], [data.summary.placeholder, 'Placeholder tabs'],
-      [data.summary.planned, 'Planned screens'], [data.summary.releaseClosed + '/' + data.summary.releaseTotal, 'Release gates closed']]
-      .forEach(function (item) { var box = el('div'); box.appendChild(el('strong', null, String(item[0]))); box.appendChild(el('span', null, item[1])); summary.appendChild(box); });
+    [[data.totals.built, 'Built', 'scope items exist in the app'], [data.totals.tested, 'Tested', 'built items in a recorded test'],
+      [data.totals.verified, 'Verified', 'tested and seen on a real Android phone and iPhone'], [data.totals.releasePilot, 'Release', 'pilot-build items closed']]
+      .forEach(function (item) {
+        var box = el('div'); add(box, el('strong', null, item[0].done + ' / ' + item[0].total), el('span', null, item[1] + ' · ' + item[0].percent + '%'));
+        var p = el('progress'); p.max = Math.max(item[0].total, 1); p.value = item[0].done; p.setAttribute('aria-label', item[1] + ': ' + item[0].done + ' of ' + item[0].total);
+        add(box, p, el('span', null, item[2])); summary.appendChild(box);
+      });
     root.appendChild(summary);
+    root.appendChild(el('p', 'flow-caption', data.summary.screens + ' screens: ' + data.summary.implemented + ' built, ' + data.summary.placeholder + ' placeholder, ' +
+      data.summary.planned + ' planned. ' + data.summary.archived + ' archived for later and not counted. ' + data.summary.undecidedPaths + ' path' +
+      (data.summary.undecidedPaths === 1 ? '' : 's') + ' no record decides.'));
     if (data.attention && data.attention.length) {
       var attention = el('details', 'flow-attention'); attention.open = true;
-      attention.appendChild(el('summary', null, 'Needs attention · ' + data.attention.length + (data.attention.length === 1 ? ' evidence link went stale' : ' evidence links went stale')));
-      attention.appendChild(el('p', null, 'The repository changed under these links. Each affected check earns no credit until page-flow.json is updated in a pull request. This is reported, not enforced: it does not fail the build.'));
+      attention.appendChild(el('summary', null, 'Needs attention · ' + data.attention.length + (data.attention.length === 1 ? ' record changed under the inventory' : ' records changed under the inventory')));
+      attention.appendChild(el('p', null, 'Each affected item earns no credit until page-flow.json is updated in a pull request. This is reported, not enforced: it does not fail the build.'));
       var problems = el('ul');
       data.attention.forEach(function (item) {
-        var li = el('li'); li.appendChild(el('strong', null, item.message));
-        li.appendChild(el('span', 'flow-caption', ' Shown on: ' + item.where.join('; ') + '. '));
+        var li = el('li'); add(li, el('strong', null, item.message), el('span', 'flow-caption', ' Shown on: ' + item.where.join('; ') + '. '));
         if (item.path && item.tracked) li.appendChild(source({path: item.path, line: 1}, 'Open ' + item.path.split('/').pop()));
         problems.appendChild(li);
       });
-      attention.appendChild(problems); root.appendChild(attention);
+      add(attention, problems); root.appendChild(attention);
     }
+
+    // ---- what happens next ----
+    var queue = el('div', 'flow-queue');
+    var nextPanel = el('section', 'flow-map-panel'); nextPanel.setAttribute('aria-label', 'Next up');
+    add(nextPanel, el('h3', null, 'Next up · ' + data.queue.next.length), el('p', 'flow-caption', 'Work with nothing in its way, built screens first. Copy the brief into a fresh agent session.'));
+    data.queue.next.forEach(function (entry) {
+      var row = el('div', 'flow-prompt');
+      row.appendChild(entry.kind === 'screen' ? button(entry.label + ' ↓', function () { open(entry.screen); }) : el('strong', null, 'Release · ' + entry.label));
+      add(row, el('small', 'flow-caption', waitingOn(entry.waitingOn) + ' · ' + entry.items + (entry.items === 1 ? ' item' : ' items')), el('p', null, entry.action));
+      var id = firstPrompt(entry.prompts, ['implement', 'original', 'verify']);
+      if (id && entry.kind === 'screen') row.appendChild(copyButton('Copy task brief', screenBrief(byId.get(entry.screen), id)));
+      else if (id) row.appendChild(button(prompts.get(id).label + ' ↗', function () { api.openDocument(prompts.get(id).path); }));
+      nextPanel.appendChild(row);
+    });
+    if (!data.queue.next.length) nextPanel.appendChild(el('p', 'flow-caption', 'Nothing can be built until something below is answered.'));
+    var waitPanel = el('section', 'flow-map-panel'); waitPanel.setAttribute('aria-label', 'Waiting on you');
+    add(waitPanel, el('h3', null, 'Waiting on you · ' + data.queue.waiting.length), el('p', 'flow-caption', 'Each line is one answer, approval, licence or phone run, with what it holds up.'));
+    var families = new Map();
+    data.queue.waiting.forEach(function (w) {
+      var b = blockers.get(w.id), key = (b && b.family) || waitingOn(w.waitingOn);
+      if (!families.has(key)) families.set(key, []);
+      families.get(key).push(w);
+    });
+    Array.from(families.entries()).sort(function (a, b) { return weight(b[1]) - weight(a[1]); }).forEach(function (pair, index) {
+      var group = el('details', 'flow-check'); group.open = index === 0;
+      var sum = el('summary'); add(sum, el('span', null, pair[0] + ' · ' + pair[1].length)); group.appendChild(sum);
+      pair[1].sort(function (a, b) { return held(b) - held(a); }).forEach(function (w) {
+        var row = el('div', 'flow-prompt'); add(row, el('strong', null, w.label), el('p', null, w.detail));
+        var holds = [];
+        if (w.screens.length) holds.push(w.screens.length + (w.screens.length === 1 ? ' screen' : ' screens'));
+        if (w.items.length) holds.push(w.items.length + (w.items.length === 1 ? ' item' : ' items'));
+        if (w.release.length) holds.push(w.release.length + ' release');
+        row.appendChild(el('small', 'flow-caption', 'Holds up ' + (holds.join(', ') || 'nothing else') + '. ' + w.closes));
+        var jump = el('div', 'flow-evidence-links');
+        w.screens.forEach(function (id) { if (byId.has(id)) jump.appendChild(button(byId.get(id).label + ' ↓', function () { open(id); })); });
+        if (w.pr) jump.appendChild(pull(w.pr));
+        row.appendChild(jump);
+        var id = firstPrompt(w.prompts, ['decide', 'verify']);
+        if (id) row.appendChild(copyButton('Copy ' + (prompts.get(id).kind === 'verify' ? 'verification' : 'decision') + ' brief', waitingBrief(w, id)));
+        group.appendChild(row);
+      });
+      waitPanel.appendChild(group);
+    });
+    function held(w) { return w.screens.length * 100 + w.items.length + w.release.length; }
+    function weight(list) { return list.reduce(function (n, w) { return n + held(w); }, 0); }
+    add(queue, nextPanel, waitPanel); root.appendChild(queue);
+
     var method = el('details', 'flow-method');
-    method.appendChild(el('summary', null, 'What does % complete mean?'));
-    method.appendChild(el('p', null, data.methodology));
-    method.appendChild(el('p', null, 'The six checks are: ' + data.criteria.map(function (c) { return c.label; }).join('; ') + '. A completed original prompt does not make the entire feature complete.'));
+    add(method, el('summary', null, 'What do the numbers mean?'), el('p', null, data.methodology));
     root.appendChild(method);
+
+    // ---- toolbar ----
     var toolbar = el('div', 'flow-toolbar');
-    var modes = el('div', 'segmented'); modes.setAttribute('role', 'group'); modes.setAttribute('aria-label', 'Page-flow detail level');
+    var modes = el('div', 'segmented'); modes.setAttribute('role', 'group'); modes.setAttribute('aria-label', 'Detail level');
     ['product', 'engineering'].forEach(function (value) {
       var b = button(value === 'product' ? 'Product view' : 'Engineering view', function () {
         mode = value; modes.querySelectorAll('button').forEach(function (x) { x.classList.toggle('active', x === b); x.setAttribute('aria-pressed', String(x === b)); });
@@ -99,40 +205,35 @@
     var searchLabel = el('label', 'flow-search'); searchLabel.appendChild(el('span', 'sr-only', 'Find an app screen'));
     var search = el('input'); search.type = 'search'; search.placeholder = 'Find a screen…';
     search.addEventListener('input', function () { query = search.value.trim().toLowerCase(); renderMap(); renderDetail(); }); searchLabel.appendChild(search); toolbar.appendChild(searchLabel);
-    var filterLabel = el('label'); filterLabel.appendChild(el('span', 'sr-only', 'Screen implementation filter'));
+    var filterLabel = el('label'); filterLabel.appendChild(el('span', 'sr-only', 'Screen filter'));
     var selectFilter = el('select');
-    [['all', 'All screens'], ['implemented', 'Implemented'], ['placeholder', 'Placeholders'], ['planned', 'Planned']].forEach(function (item) {
+    [['all', 'All screens'], ['implemented', 'Built'], ['placeholder', 'Placeholders'], ['planned', 'Planned'], ['ready', 'Has work nothing blocks'], ['waiting', 'Waits on something']].forEach(function (item) {
       var option = el('option', null, item[1]); option.value = item[0]; selectFilter.appendChild(option);
     });
-    selectFilter.addEventListener('change', function () { filter = selectFilter.value; renderMap(); renderDetail(); }); filterLabel.appendChild(selectFilter); toolbar.appendChild(filterLabel); root.appendChild(toolbar);
+    selectFilter.addEventListener('change', function () { filter = selectFilter.value; renderMap(); renderDetail(); }); filterLabel.appendChild(selectFilter); toolbar.appendChild(filterLabel);
+    root.appendChild(toolbar);
+
+    // ---- map and detail ----
     var layout = el('div', 'flow-layout');
     var mapPanel = el('div', 'flow-map-panel');
-    mapPanel.appendChild(el('h3', null, 'App page flow'));
-    mapPanel.appendChild(el('p', 'flow-caption', 'Six tabs share the app shell. Select a screen to highlight its outgoing navigation, then open its delivery details. Cards do not launch the app.'));
-    var shell = button('App shell · six independent tab stacks ↗', function () { api.openComponent('ui'); }, 'flow-shell'); mapPanel.appendChild(shell);
+    add(mapPanel, el('h3', null, 'The journey'), el('p', 'flow-caption', 'Start at the left. Solid arrows work today, dashed ones are planned in a record, dotted ones no record decides. Select a screen to light up the paths in and out. Cards do not launch the app.'));
     var selectionLink = button('', showDetail, 'flow-journey-link'); mapPanel.appendChild(selectionLink);
-    var viewport = el('div', 'flow-map-viewport');
-    var map = el('div', 'flow-grid'); viewport.appendChild(map); mapPanel.appendChild(viewport);
-    var future = el('div', 'flow-map-panel flow-future');
+    var viewport = el('div', 'flow-map-viewport'), map = el('div', 'flow-grid'); viewport.appendChild(map); mapPanel.appendChild(viewport);
     var noResults = el('p', 'hidden', 'No screens match. Change the search or filter.'); noResults.setAttribute('role', 'status'); mapPanel.appendChild(noResults);
     layout.appendChild(mapPanel);
-    var detail = el('section', 'flow-detail'); detail.setAttribute('aria-label', 'Selected screen delivery details'); layout.appendChild(detail); layout.appendChild(future); root.appendChild(layout);
-    var release = el('details', 'flow-release');
-    release.appendChild(el('summary', null, 'Shared release gates · ' + data.summary.releaseClosed + '/' + data.summary.releaseTotal + ' closed'));
-    release.appendChild(el('p', null, 'These apply across the app. Screen progress cannot override them or authorize a production release.'));
-    data.releaseGates.forEach(function (g) {
-      var card = el('article', 'flow-gate'); card.appendChild(tag(states[g.status], g.status)); heading(card, g.label);
-      if (g.stale) card.appendChild(stale());
-      card.appendChild(el('p', null, g.nextAction)); card.appendChild(el('small', null, 'Owner: ' + g.owner)); evidence(card, g.evidence); release.appendChild(card);
-    }); root.appendChild(release);
-    root.appendChild(el('p', 'truth-note', 'Snapshot of the repository revision shown below. Work-board states and source links are read at build time. Screen scope and milestone evidence are curated and validated; this view does not infer runtime behavior or live CI status.'));
+    var detail = el('section', 'flow-detail'); detail.setAttribute('aria-label', 'Selected screen'); layout.appendChild(detail); root.appendChild(layout);
 
     function screenCard(s) {
       var b = button('', function () { select(s.id, true); }, 'flow-screen ' + s.availability + (selected === s.id ? ' selected' : ''));
       b.dataset.screen = s.id; b.setAttribute('aria-pressed', String(selected === s.id));
-      b.setAttribute('aria-label', s.label + ', ' + labels[s.availability] + ', ' + s.completion.percent + ' percent delivery checks' + (s.attention ? ', evidence needs attention' : ''));
-      b.appendChild(tag(labels[s.availability], s.availability)); if (s.attention) b.appendChild(tag('Needs attention', 'stale')); b.appendChild(el('strong', null, s.label)); progress(b, s.completion);
-      if (mode === 'engineering' && s.routes.length) b.appendChild(el('code', 'flow-route', s.routes[0].path));
+      b.setAttribute('aria-label', s.label + ', ' + labels[s.availability] + ', ' + s.progress.built.done + ' of ' + s.progress.built.total + ' items built' +
+        (s.attention ? ', evidence needs attention' : ''));
+      add(b, tag(labels[s.availability], s.availability), s.attention ? tag('Needs attention', 'stale') : null, el('strong', null, s.label));
+      var p = el('progress'); p.max = s.progress.built.total; p.value = s.progress.built.done; p.setAttribute('aria-hidden', 'true');
+      add(b, p, el('small', 'flow-progress-label', s.progress.built.done + ' / ' + s.progress.built.total + ' built'));
+      if (s.buildable) b.appendChild(tag(s.buildable + ' ready to build', 'complete'));
+      else if (s.remaining) b.appendChild(tag(s.openBlockers.length || s.items.some(function (i) { return i.openBlockers.length; }) ? 'Waits on you' : 'Waits', 'blocked'));
+      if (mode === 'engineering') b.appendChild(el('code', 'flow-route', s.routes.length ? s.routes[0].path : s.proposedRoute ? s.proposedRoute.path + ' (proposed)' : 'no route'));
       return b;
     }
     function paintEdges() {
@@ -140,111 +241,239 @@
       if (!map.children.length || !map.offsetWidth) return;
       var svg = document.createElementNS(svgNS, 'svg'); svg.setAttribute('class', 'flow-connections');
       svg.setAttribute('width', map.scrollWidth); svg.setAttribute('height', map.scrollHeight); svg.setAttribute('aria-hidden', 'true');
-      var defs = document.createElementNS(svgNS, 'defs'), marker = document.createElementNS(svgNS, 'marker');
-      marker.setAttribute('id', 'page-flow-arrow'); marker.setAttribute('markerWidth', '8'); marker.setAttribute('markerHeight', '8'); marker.setAttribute('refX', '7'); marker.setAttribute('refY', '3'); marker.setAttribute('orient', 'auto');
-      var arrow = document.createElementNS(svgNS, 'path'); arrow.setAttribute('d', 'M0,0 L7,3 L0,6 Z'); arrow.setAttribute('fill', 'var(--accent)'); marker.appendChild(arrow); defs.appendChild(marker); svg.appendChild(defs);
+      var defs = document.createElementNS(svgNS, 'defs');
+      ['lit', 'dim'].forEach(function (kind) {
+        var marker = document.createElementNS(svgNS, 'marker');
+        marker.setAttribute('id', 'page-flow-arrow-' + kind); marker.setAttribute('markerWidth', '8'); marker.setAttribute('markerHeight', '8');
+        marker.setAttribute('refX', '7'); marker.setAttribute('refY', '3'); marker.setAttribute('orient', 'auto');
+        var arrow = document.createElementNS(svgNS, 'path'); arrow.setAttribute('d', 'M0,0 L7,3 L0,6 Z'); arrow.setAttribute('class', 'flow-arrow-' + kind);
+        marker.appendChild(arrow); defs.appendChild(marker);
+      });
+      svg.appendChild(defs);
       var origin = map.getBoundingClientRect();
-      var railY = Math.min.apply(null, Array.from(map.querySelectorAll('[data-screen]')).map(function (n) {
-        return n.getBoundingClientRect().top - origin.top;
-      })) - 11;
-      data.connections.filter(function (e) { return e.from === selected; }).forEach(function (edge) {
+      // Draw the lit paths last so they sit on top of the rest.
+      data.connections.slice().sort(function (a, b) { return lit(a) - lit(b); }).forEach(function (edge) {
         var a = map.querySelector('[data-screen="' + edge.from + '"]'), b = map.querySelector('[data-screen="' + edge.to + '"]');
         if (!a || !b) return;
         var ar = a.getBoundingClientRect(), br = b.getBoundingClientRect();
-        var x1 = ar.right - origin.left, y1 = ar.top + ar.height / 2 - origin.top;
-        var sameLane = byId.get(edge.from).group === byId.get(edge.to).group;
-        var x2 = (sameLane ? br.right : br.left) - origin.left, y2 = br.top + br.height / 2 - origin.top;
+        var forward = br.left >= ar.right - 4, same = Math.abs(br.left - ar.left) < 4;
+        var x1 = (forward || same ? ar.right : ar.left) - origin.left, y1 = ar.top + ar.height / 2 - origin.top;
+        var x2 = (forward ? br.left : same ? br.right : br.right) - origin.left, y2 = br.top + br.height / 2 - origin.top;
+        var bend = same ? 26 : Math.max(18, Math.abs(x2 - x1) / 2);
         var path = document.createElementNS(svgNS, 'path');
-        // Route through lane gutters so an edge never appears to start at an
-        // unrelated card between its source and destination.
-        path.setAttribute('d', 'M' + x1 + ',' + y1 + ' H' + (x1 + 8) +
-          (sameLane ? ' V' + y2 : ' V' + railY + ' H' + (x2 - 8) + ' V' + y2) + ' H' + x2);
-        path.setAttribute('marker-end', 'url(#page-flow-arrow)'); if (edge.state === 'planned') path.setAttribute('stroke-dasharray', '5 5'); svg.appendChild(path);
+        path.setAttribute('d', 'M' + x1 + ',' + y1 + ' C' + (x1 + (forward || same ? bend : -bend)) + ',' + y1 + ' ' + (x2 + (forward ? -bend : bend)) + ',' + y2 + ' ' + x2 + ',' + y2);
+        path.setAttribute('class', 'flow-edge ' + edge.state + (lit(edge) ? ' lit' : ''));
+        path.setAttribute('marker-end', 'url(#page-flow-arrow-' + (lit(edge) ? 'lit' : 'dim') + ')');
+        svg.appendChild(path);
       }); map.prepend(svg);
     }
+    function lit(edge) { return edge.from === selected || edge.to === selected ? 1 : 0; }
     function renderMap() {
-      clear(map); clear(future);
+      clear(map);
       var chosen = byId.get(selected);
-      selectionLink.textContent = chosen.label + ' · ' + chosen.completion.percent + '% delivery checks · View details ↓';
+      selectionLink.textContent = chosen.label + ' · ' + chosen.progress.built.done + ' of ' + chosen.progress.built.total + ' built · View details ↓';
       selectionLink.classList.toggle('hidden', !matches(chosen));
-      var visible = data.screens.filter(matches), current = visible.filter(function (s) { return s.availability !== 'planned'; });
+      var visible = data.screens.filter(matches);
       data.groups.forEach(function (group) {
-        var members = current.filter(function (s) { return s.group === group.id; }); if (!members.length) return;
-        var lane = el('div', 'flow-lane'); lane.appendChild(el('h4', null, group.label)); members.forEach(function (s) { lane.appendChild(screenCard(s)); }); map.appendChild(lane);
+        var members = visible.filter(function (s) { return s.group === group.id; });
+        if (!members.length) return;
+        var lane = el('div', 'flow-lane'), head = el('h4', null, group.label);
+        head.title = group.progress.built.done + ' of ' + group.progress.built.total + ' items built';
+        add(lane, head, el('small', 'flow-progress-label', group.progress.built.done + ' / ' + group.progress.built.total + ' built'));
+        members.forEach(function (s) { lane.appendChild(screenCard(s)); }); map.appendChild(lane);
       });
-      viewport.classList.toggle('hidden', !current.length);
-      var planned = visible.filter(function (s) { return s.availability === 'planned'; });
-      future.classList.toggle('hidden', !planned.length);
-      if (planned.length) {
-        heading(future, 'Planned screens · navigation not wired');
-        future.appendChild(el('p', 'flow-caption', 'These belong to the recorded product backlog. Placement and routes await approved scope; no connecting arrow claims they already work.'));
-        var cards = el('div', 'flow-planned-grid'); planned.forEach(function (s) {
-          var card = screenCard(s); card.addEventListener('click', showDetail); cards.appendChild(card);
-        }); future.appendChild(cards);
-      }
+      viewport.classList.toggle('hidden', !visible.length);
       noResults.classList.toggle('hidden', visible.length > 0);
       requestAnimationFrame(paintEdges);
+    }
+    function edgeRow(parent, edge, other, arrow) {
+      var b = button(arrow === 'in' ? byId.get(other).label + ' → ' + edge.label : edge.label + ' → ' + byId.get(other).label, function () { open(other); }, 'flow-journey-link');
+      b.appendChild(tag(edgeLabels[edge.state], edge.state === 'implemented' ? 'complete' : edge.state === 'planned' ? 'planned' : 'blocked'));
+      if (edge.stale) b.appendChild(stale());
+      parent.appendChild(b);
+      if (edge.note) parent.appendChild(el('p', 'flow-caption', edge.note));
+      if (mode === 'engineering') { evidence(parent, edge.evidence); if (edge.pr) add(parent, pull(edge.pr)); }
+    }
+    function itemRow(i) {
+      var li = el('li', i.built ? 'flow-item built' : 'flow-item');
+      add(li, el('span', 'flow-mark', i.built ? '✓' : '○'), el('span', null, i.label));
+      if (i.built) li.appendChild(i.tested ? tag('In a recorded test', 'complete') : tag('No test on record', 'unverified'));
+      if (i.verified) li.appendChild(tag('On real phones', 'complete'));
+      if (i.stale) li.appendChild(stale('The file that showed this built is no longer tracked.'));
+      i.openBlockers.forEach(function (id) { li.appendChild(tag('Waits: ' + blockers.get(id).label, 'blocked', blockers.get(id).detail)); });
+      if (i.note) li.appendChild(el('small', 'flow-caption', ' ' + i.note));
+      if (mode === 'engineering') i.work.forEach(function (w) { add(li, document.createTextNode(' '), w.missing ? el('span', 'flow-evidence', w.title) : source(w, 'Work board: ' + w.state)); });
+      return li;
     }
     function renderDetail() {
       var s = byId.get(selected); clear(detail);
       detail.classList.toggle('hidden', !matches(s));
-      detail.appendChild(button('← Back to the screen map', function () {
+      detail.appendChild(button('← Back to the journey', function () {
         var card = root.querySelector('[data-screen="' + selected + '"]');
         if (card) { card.scrollIntoView({block: 'center', inline: 'center'}); card.focus({preventScroll: true}); }
       }, 'flow-back'));
-      detail.appendChild(tag(labels[s.availability], s.availability));
-      if (s.attention) detail.appendChild(tag('Needs attention · evidence stale', 'stale'));
-      var selectedTitle = el('h2', 'flow-selected-title', s.label); selectedTitle.tabIndex = -1; detail.appendChild(selectedTitle);
-      detail.appendChild(el('p', 'flow-outcome', s.outcome));
-      progress(detail, s.completion);
-      detail.appendChild(el('p', 'flow-caption', s.completion.done + ' of six delivery checks are complete. Full feature scope and release readiness remain separate checks.'));
-      var next = el('div', 'flow-next'); next.appendChild(el('div', 'eyebrow alt', 'NEXT ACTION')); next.appendChild(el('p', null, s.nextAction)); next.appendChild(el('small', null, 'Owner: ' + s.owner)); detail.appendChild(next);
-      heading(detail, 'Still needed'); var remaining = el('ul'); s.remaining.forEach(function (text) { remaining.appendChild(el('li', null, text)); }); detail.appendChild(remaining);
-      if (!s.remaining.length) detail.appendChild(el('p', 'flow-caption', 'No remaining scope is recorded for this screen. See its delivery evidence and shared release gates.'));
-      heading(detail, 'Where this screen leads');
-      var edges = data.connections.filter(function (e) { return e.from === selected; });
-      if (!edges.length) detail.appendChild(el('p', 'flow-caption', s.availability === 'planned' ? 'No implemented route. Agree navigation with the feature contract.' : 'Use the tab bar or back navigation. No further screen link is recorded here.'));
-      edges.forEach(function (edge) {
-        detail.appendChild(button(edge.label + ' → ' + byId.get(edge.to).label + (edge.stale ? ' · evidence stale' : ''), function () { select(edge.to); showDetail(); }, 'flow-journey-link'));
-      });
-      heading(detail, 'Delivery checklist');
-      var checks = el('div', 'flow-checks');
-      s.checks.forEach(function (c) {
-        var row = el('details', 'flow-check'); var sum = el('summary'); sum.appendChild(tag(states[c.status], c.status)); sum.appendChild(el('span', null, c.label)); if (c.stale) sum.appendChild(stale()); row.appendChild(sum);
-        row.appendChild(el('p', null, c.note)); evidence(row, c.evidence); checks.appendChild(row);
-      }); detail.appendChild(checks);
-      heading(detail, 'Prompts for the next step');
-      s.prompts.map(function (id) { return data.prompts.find(function (p) { return p.id === id; }); })
-        .sort(function (a, b) { return ['next', 'blocked', 'original', 'review'].indexOf(a.kind) - ['next', 'blocked', 'original', 'review'].indexOf(b.kind); })
-        .forEach(function (p) {
-          var item = el('div', 'flow-prompt'); item.appendChild(button(p.label + ' ↗', function () { api.openDocument(p.path); }));
-          var status = p.kind === 'blocked' ? 'Needs replacement / decisions' : p.kind === 'original' ? 'Original task' : p.kind === 'review' ? 'Review workflow' : 'Reusable next-step prompt';
-          if (p.completion) status += ' · ' + p.completion.percent + '% · ' + p.completion.done + '/' + p.completion.total + ' original task';
-          item.appendChild(el('small', p.kind === 'blocked' ? 'flow-warning' : 'flow-caption', status)); item.appendChild(el('p', null, p.note));
-          if (p.kind === 'next') {
-            var copy = button('Copy for ' + s.label, function () {}, 'flow-copy');
-            var template = api.documentText(p.path); var code = /```text\r?\n([\s\S]*?)\r?\n```/.exec(template);
-            var text = (code ? code[1] : template) + '\n\nSelected screen: ' + s.label + ' (' + s.id + ')\nAtlas source revision: ' + api.revision + '\nNext action at that revision: ' + s.nextAction + '\nEvidence: ' + s.evidence.map(function (r) { return r.path; }).join(', ') + '\nRe-read current WORK and the contract before acting.';
-            api.copy(copy, text); item.appendChild(copy);
-          } detail.appendChild(item);
+      add(detail, tag(labels[s.availability], s.availability), s.attention ? tag('Needs attention · evidence stale', 'stale') : null);
+      var selectedTitle = el('h2', 'flow-selected-title', s.label); selectedTitle.tabIndex = -1;
+      add(detail, selectedTitle, el('p', 'flow-outcome', s.outcome));
+      bar(detail, s.progress.built, 'items built');
+      detail.appendChild(el('p', 'flow-caption', numbers(s.progress) + '.'));
+      add(detail, el('h3', null, 'Where it stands'), el('p', 'flow-caption', s.gap));
+      var next = el('div', 'flow-next');
+      add(next, el('div', 'eyebrow alt', 'NEXT ACTION'), el('p', null, s.nextAction), el('small', null, 'Waiting on: ' + waitingOn(s.waitingOn)));
+      var briefPrompt = firstPrompt(s.prompts, s.buildable ? ['implement'] : s.waitingOn === 'maintainer-device' ? ['verify'] : ['decide', 'implement', 'verify']);
+      if (briefPrompt) add(next, el('div'), copyButton('Copy brief for ' + s.label + ' (' + prompts.get(briefPrompt).label.split(' · ')[0] + ')', screenBrief(s, briefPrompt)));
+      detail.appendChild(next);
+
+      if (s.openBlockers.length || s.unmet.length) {
+        heading(detail, 'In its way');
+        s.openBlockers.forEach(function (id) {
+          var b = blockers.get(id), row = el('div', 'flow-prompt');
+          add(row, tag(waitingOn(b.waitingOn), 'blocked'), el('strong', null, ' ' + b.label), el('p', null, b.detail), el('small', 'flow-caption', b.closes));
+          var links = el('div', 'flow-evidence-links');
+          if (b.pr) links.appendChild(pull(b.pr));
+          if (b.contractPath) links.appendChild(source({path: b.contractPath, line: b.contractLine}, b.contract + ' · ' + b.status));
+          (b.evidence || []).forEach(function (r) { links.appendChild(source(r)); });
+          if (b.workItem && !b.workItem.missing) links.appendChild(source(b.workItem, 'Work board: ' + b.workItem.state));
+          row.appendChild(links); detail.appendChild(row);
         });
-      var technical = el('details', 'flow-technical'); technical.open = mode === 'engineering'; technical.appendChild(el('summary', null, 'Components, routes and source code'));
-      heading(technical, 'System components'); s.components.forEach(function (id) { var c = api.component(id); technical.appendChild(button(c.label + ' · ' + (c.stage === 'planned' ? 'Planned' : 'Implemented') + ' ↗', function () { api.openComponent(id); }, 'flow-journey-link')); });
-      heading(technical, 'Actual app routes');
-      if (!s.routes.length) technical.appendChild(el('p', null, 'Not implemented.'));
+        s.unmet.forEach(function (id) { detail.appendChild(button('Needs ' + byId.get(id).label + ' built first ↓', function () { open(id); }, 'flow-journey-link')); });
+      }
+
+      heading(detail, 'How he gets here');
+      var incoming = data.connections.filter(function (e) { return e.to === selected; });
+      if (!incoming.length) detail.appendChild(el('p', 'flow-caption', 'This is where the app starts.'));
+      incoming.forEach(function (edge) { edgeRow(detail, edge, edge.from, 'in'); });
+      heading(detail, 'Where it leads');
+      var outgoing = data.connections.filter(function (e) { return e.from === selected; });
+      if (!outgoing.length) detail.appendChild(el('p', 'flow-caption', 'Nothing further is on record: the tab bar or Back.'));
+      outgoing.forEach(function (edge) { edgeRow(detail, edge, edge.to, 'out'); });
+
+      if (s.states.length) {
+        heading(detail, 'What he moves through on this screen');
+        var states = el('ol', 'flow-states');
+        s.states.forEach(function (st) { var li = el('li', null, st.label + ' '); li.appendChild(tag(st.availability === 'implemented' ? 'Built' : 'Planned', st.availability)); states.appendChild(li); });
+        detail.appendChild(states);
+      }
+
+      heading(detail, 'Scope · ' + s.progress.built.done + ' built, ' + s.remaining + ' left');
+      var list = el('ul', 'flow-items');
+      s.items.filter(function (i) { return i.built; }).concat(s.items.filter(function (i) { return !i.built; })).forEach(function (i) { list.appendChild(itemRow(i)); });
+      detail.appendChild(list);
+
+      heading(detail, 'Requirements');
+      if (!s.contracts.length) detail.appendChild(el('p', 'flow-caption', 'No feature contract covers this screen.'));
+      s.contracts.forEach(function (c) {
+        var row = el('p'); row.appendChild(tag(c.status, c.status === 'approved' ? 'complete' : 'blocked'));
+        add(row, document.createTextNode(' '), c.known ? source(c, c.id + ' · ' + c.title) : el('span', null, c.id + ' · ' + c.title + ' '), c.pr ? pull(c.pr) : null);
+        if (c.known && c.approvedBy && c.approvedBy !== 'none' && mode === 'engineering') row.appendChild(el('small', 'flow-caption', ' Approved by ' + c.approvedBy.split(',')[0]));
+        detail.appendChild(row);
+      });
+      if (s.acceptance.length) {
+        var accepted = el('ul');
+        s.acceptance.forEach(function (a) { var li = el('li', null, a.text + ' '); evidence(li, a.evidence); accepted.appendChild(li); });
+        add(detail, el('p', 'flow-caption', 'Acceptance on record:'), accepted);
+      }
+
+      heading(detail, 'Seen running');
+      var seen = el('table', 'flow-table'), head = el('tr'); ['', 'Emulator or simulator', 'Real phone'].forEach(function (h) { head.appendChild(el('th', null, h)); }); seen.appendChild(head);
+      [['android', 'Android'], ['ios', 'iPhone']].forEach(function (p) {
+        var row = el('tr'); row.appendChild(el('th', null, p[1]));
+        ['virtual', 'phone'].forEach(function (kind) {
+          var cell = el('td'), ids = s.devices[p[0]][kind];
+          if (!ids.length) cell.appendChild(tag(s.availability === 'implemented' ? 'Never' : 'Not built', 'unverified'));
+          ids.forEach(function (id) { var r = runs.get(id); add(cell, source(r.evidence[0], r.date + ' · ' + r.what), document.createTextNode(' ')); });
+          row.appendChild(cell);
+        });
+        seen.appendChild(row);
+      });
+      detail.appendChild(seen);
+
+      heading(detail, 'Prompts');
+      s.prompts.map(function (id) { return prompts.get(id); }).forEach(function (p) {
+        var item = el('div', 'flow-prompt'); item.appendChild(button(p.label + ' ↗', function () { api.openDocument(p.path); }));
+        var status = kinds[p.kind];
+        if (p.completion) status += ' · ' + p.completion.percent + '% of the original task';
+        add(item, el('small', p.kind === 'blocked' ? 'flow-warning' : 'flow-caption', status), el('p', null, p.note));
+        if (['implement', 'verify', 'decide'].indexOf(p.kind) >= 0) item.appendChild(copyButton('Copy with the brief for ' + s.label, screenBrief(s, p.id)));
+        detail.appendChild(item);
+      });
+
+      var technical = el('details', 'flow-technical'); technical.open = mode === 'engineering'; technical.appendChild(el('summary', null, 'Parts, routes, tests and records'));
+      heading(technical, 'What it is made of');
+      if (!s.parts.length) technical.appendChild(el('p', null, 'No Flutter file is claimed.'));
+      s.parts.forEach(function (p) { technical.appendChild(button(p.label + ' · ' + p.kind + ' · ' + p.path + ' ↗', function () { api.openSource(p.path); }, 'drawer-file')); });
+      heading(technical, 'Routes');
+      if (!s.routes.length && !s.proposedRoute) technical.appendChild(el('p', null, s.kind === 'screen' ? 'Not built.' : 'Not a page with a route of its own.'));
       s.routes.forEach(function (r) { var row = el('div', 'flow-route-evidence'); row.appendChild(el('code', null, r.path)); evidence(row, r.evidence); technical.appendChild(row); });
-      heading(technical, 'Implementation files');
-      if (!s.sources.length) technical.appendChild(el('p', null, 'No Flutter implementation is claimed.'));
-      s.sources.forEach(function (path) { technical.appendChild(button(path + ' ↗', function () { api.openSource(path); }, 'drawer-file')); });
-      heading(technical, 'Scope and status evidence'); evidence(technical, s.evidence);
+      if (s.proposedRoute) { var proposed = el('div', 'flow-route-evidence'); add(proposed, el('code', null, s.proposedRoute.path), tag('Proposed, not built', 'planned')); evidence(proposed, s.proposedRoute.evidence); technical.appendChild(proposed); }
+      heading(technical, 'Tests in the contract record');
+      if (!s.tests.length) technical.appendChild(el('p', null, 'None on record.'));
+      s.tests.forEach(function (path) { technical.appendChild(button(path + ' ↗', function () { api.openSource(path); }, 'drawer-file')); });
+      heading(technical, 'System components');
+      s.components.forEach(function (id) { var c = api.component(id); technical.appendChild(button(c.label + ' · ' + (c.stage === 'planned' ? 'Planned' : 'Exists') + ' ↗', function () { api.openComponent(id); }, 'flow-journey-link')); });
+      heading(technical, 'Scope records and work-board rows'); evidence(technical, s.evidence);
       s.work.forEach(function (w) {
         var row = el('p');
-        if (w.missing) { row.appendChild(el('span', null, w.title + ' · ' + w.state)); row.appendChild(stale('The row was closed or renamed on the work board.')); }
+        if (w.missing) add(row, el('span', null, w.title + ' · ' + w.state), stale('The row was closed or renamed on the work board.'));
         else row.appendChild(source(w, w.title + ' · ' + w.state));
         technical.appendChild(row);
       });
+      if (s.prototype.length) add(technical, el('h3', null, 'Prototype functions matched by name'), el('p', 'flow-caption', s.prototype.join(', ')));
       detail.appendChild(technical);
     }
+
+    // ---- release, runs, coverage, archive ----
+    var release = el('details', 'flow-release');
+    release.appendChild(el('summary', null, 'Release checklist · ' + data.totals.releasePilot.done + ' of ' + data.totals.releasePilot.total + ' closed for the pilot build'));
+    release.appendChild(el('p', null, 'These apply across the app. No screen number overrides them or authorizes a release. Items marked Proposed came from a review and are not yet a recorded requirement.'));
+    data.release.forEach(function (group) {
+      release.appendChild(el('h3', null, group.label));
+      group.items.forEach(function (i) {
+        var card = el('article', 'flow-gate');
+        add(card, tag(i.state === 'closed' ? 'Closed' : i.state === 'blocked' ? 'Blocked' : 'Open', i.state === 'closed' ? 'complete' : i.state === 'blocked' ? 'blocked' : 'unverified'),
+          tag(i.scope === 'pilot' ? 'Pilot build' : 'Public release only', 'planned'), i.basis === 'proposed' ? tag('Proposed', 'placeholder', 'Suggested by a review; not yet a recorded requirement.') : null,
+          i.stale ? stale() : null, el('h3', null, i.label), el('p', null, i.nextAction), el('small', null, 'Waiting on: ' + waitingOn(i.waitingOn)));
+        var links = el('div', 'flow-evidence-links');
+        i.workItems.forEach(function (w) { links.appendChild(w.missing ? el('span', 'flow-evidence', w.title) : source(w, w.title + ' · ' + w.state)); });
+        (i.evidence || []).forEach(function (r) { links.appendChild(source(r)); });
+        card.appendChild(links); release.appendChild(card);
+      });
+    }); root.appendChild(release);
+
+    var ran = el('details', 'flow-release');
+    ran.appendChild(el('summary', null, 'Recorded runs · ' + data.deviceRuns.length + ', ' + data.deviceRuns.filter(function (r) { return r.kind === 'phone'; }).length + ' on a real phone'));
+    ran.appendChild(el('p', null, 'Only a passing run on a real Android phone and a real iPhone counts toward Verified. Emulator and simulator runs are shown and earn nothing.'));
+    var table = el('table', 'flow-table'), top = el('tr'); ['Date', 'Device', 'What ran', 'Screens', 'Record'].forEach(function (h) { top.appendChild(el('th', null, h)); }); table.appendChild(top);
+    data.deviceRuns.forEach(function (r) {
+      var row = el('tr'); [r.date, r.device, r.what || '', r.covers.map(function (id) { return byId.get(id).label; }).join(', ')].forEach(function (c) { row.appendChild(el('td', null, c)); });
+      var cell = el('td'); evidence(cell, r.evidence); if (r.stale) cell.appendChild(stale()); row.appendChild(cell); table.appendChild(row);
+    });
+    ran.appendChild(table); root.appendChild(ran);
+
+    var cover = el('details', 'flow-release');
+    cover.appendChild(el('summary', null, 'Is everything here? · ' + data.coverage.map(function (c) { return c.mapped + '/' + c.total; }).join(' · ')));
+    cover.appendChild(el('p', null, 'Each source is read at build time and matched against this inventory. Anything unmatched is listed here; it does not fail the build.'));
+    data.coverage.forEach(function (c) {
+      var card = el('article', 'flow-gate');
+      add(card, tag(c.mapped + ' of ' + c.total, c.unmapped.length ? 'blocked' : 'complete'), el('h3', null, c.label), el('p', null, c.note));
+      if (c.unmapped.length) card.appendChild(el('p', 'flow-caption', 'Not placed yet: ' + c.unmapped.join(', ')));
+      cover.appendChild(card);
+    });
+    if (data.proposals.length) {
+      cover.appendChild(el('h3', null, 'In open pull requests, not on this branch'));
+      data.proposals.forEach(function (p) { var row = el('p', null, p.label + ' (' + p.contracts.join(', ') + ') '); row.appendChild(pull(p.pr)); cover.appendChild(row); });
+    }
+    root.appendChild(cover);
+
+    var shelf = el('details', 'flow-release');
+    shelf.appendChild(el('summary', null, 'Archived for later · ' + data.archived.length + ' · Answers recorded here · ' + data.decisions.length));
+    data.archived.forEach(function (a) { var card = el('article', 'flow-gate'); add(card, tag('Not counted', 'planned'), el('h3', null, a.label), el('p', null, a.reason)); evidence(card, a.evidence); shelf.appendChild(card); });
+    if (data.decisions.length) shelf.appendChild(el('h3', null, 'Answers this inventory rests on'));
+    data.decisions.forEach(function (d) { var card = el('article', 'flow-gate'); add(card, tag(d.date, 'unverified'), el('p', null, d.text), el('small', 'flow-caption', d.status)); shelf.appendChild(card); });
+    root.appendChild(shelf);
+
+    root.appendChild(el('p', 'truth-note', 'Snapshot of the repository revision shown below. Contract status, verified tests and work-board states are read at build time; scope items, paths and runs are curated and checked against the files they cite. This view does not run the app, re-run a test or read live CI.'));
+
     if (window.ResizeObserver) new ResizeObserver(function () { requestAnimationFrame(paintEdges); }).observe(map);
     else window.addEventListener('resize', paintEdges);
     var initial = location.hash.split('/')[1]; if (byId.has(initial)) selected = initial;
