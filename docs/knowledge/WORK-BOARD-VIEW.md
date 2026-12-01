@@ -58,6 +58,10 @@ update-by: edit WORK.md then run tooling/knowledge/work_board.py --write
 	**Note:** Use P15 for one bounded next task and P16 for release evidence. Keep remaining scope, quoted route evidence, verified-test records and this board aligned in each feature PR; a checklist percentage never grants release approval
 	**Branch or PR:** [#110](https://github.com/Forged-Sent/ForgedAndSentFitness/pull/110)
 	[Edit this row in WORK](WORK.md)
+- [x] **Atlas: the whole app, counted, with what happens next**
+	**Note:** Maintainer: the Atlas's **Waiting on you** list is the queue of decisions; start with the S4a contract. Agents: when a pull request builds or changes a screen, update its items in `docs/architecture/explorer/page-flow.json` in the same pull request, and run `build_explorer.py --check --strict` when editing that file
+	**Branch or PR:** branch `claude/atlas-complete`
+	[Edit this row in WORK](WORK.md)
 - [x] **Project 101 teaching path**
 	**Note:** Use the 25-minute course and manual lesson checklist. Commands are source-checked; the friend's Windows/Mac/device walkthrough and Obsidian rendering still need to be exercised
 	**Branch or PR:** [#63](https://github.com/Forged-Sent/ForgedAndSentFitness/pull/63)
