@@ -321,6 +321,14 @@ def build_page_flow(root: Path, known: set[str], model: dict, raw: dict, strict:
             fail(f"{where}: unknown blocker")
         return [b for b in ids if blockers[b]["open"]]
 
+    def advance(entry, declared, still_open, default):
+        """Once everything an entry waited on has closed, its request to the maintainer is spent."""
+        if "then" in entry:
+            required(entry, f"{entry['id']}: then", then=str)
+        if declared and not still_open and entry["waitingOn"].startswith("maintainer"):
+            entry["declaredNextAction"], entry["advanced"] = entry["nextAction"], True
+            entry["nextAction"], entry["waitingOn"] = entry.get("then", default), "agent-build"
+
     for screen in screens.values():
         ident = screen["id"]
         seen = len(drifted)
@@ -382,6 +390,9 @@ def build_page_flow(root: Path, known: set[str], model: dict, raw: dict, strict:
             if cited(part["path"], f"{where}: {part['label']}") is not None:
                 kept.append(part)
         screen["parts"] = kept
+        # A built item rests on its own file, or on the screen's first part when it names none.
+        page_source = parts[0]["path"] if parts else None
+        kept_paths = {part["path"] for part in kept}
 
         for state in screen.setdefault("states", []):
             required(state, f"{ident} state", label=str, availability=str)
@@ -443,9 +454,17 @@ def build_page_flow(root: Path, known: set[str], model: dict, raw: dict, strict:
             for ref in item["contracts"]:
                 if ref not in contracts and ref not in proposed_contracts:
                     drift(label, f"unknown contract: {ref}")
-            if "source" in item and cited(item["source"], label) is None:
-                # The file that showed it built is gone: the claim no longer counts.
-                item["stale"], item["claimed"], item["state"] = True, "built", "remaining"
+            if item["state"] == "built":
+                if "source" in item:
+                    gone = cited(item["source"], label) is None
+                else:
+                    item["source"], item["sourceFromScreen"] = page_source, True
+                    gone = page_source not in kept_paths
+                if gone:
+                    # The file that showed it built is gone: the claim no longer counts.
+                    item["stale"], item["claimed"], item["state"] = True, "built", "remaining"
+            elif "source" in item:
+                fail(f"{ident}: only a built item names a source")
             item["built"] = item["state"] == "built"
             item["tested"] = item["built"] and bool(tests) and not item.get("untested", False)
         if implemented and not any(i["built"] for i in screen["items"]) and not any(i.get("stale") for i in screen["items"]):
@@ -453,6 +472,11 @@ def build_page_flow(root: Path, known: set[str], model: dict, raw: dict, strict:
 
         screen["work"] = [work_item(title, where) for title in strings(screen.setdefault("work", []), f"{ident}: work")]
         prompt_ids(screen, ident)
+        advance(screen, set(screen["blockedBy"]) | {b for i in screen["items"] if not i["built"] for b in i["blockedBy"]},
+                # It moves on when the screen itself is clear and at least one item can be built;
+                # items that still wait stay listed under their own blockers.
+                screen["openBlockers"] or not any(not i["built"] and not i["openBlockers"] for i in screen["items"]),
+                "Everything this waited on is settled. Prepare the first bounded task from its contract.")
         strings(screen.setdefault("prototype", []), f"{ident}: prototype")
         strings(screen.setdefault("parity", []), f"{ident}: parity")
         screen["attention"] = len(drifted) - seen
@@ -582,6 +606,9 @@ def build_page_flow(root: Path, known: set[str], model: dict, raw: dict, strict:
                     item["claimed"], item["state"] = "closed", "open"
             item["workItems"] = [work_item(t, where) for t in strings(item.setdefault("work", []), f"{ident}: work")]
             item["openBlockers"] = blocker_ids(item, ident)
+            if item["blockedBy"] and not item["openBlockers"] and item["state"] == "blocked":
+                item["state"] = "open"
+            advance(item, set(item["blockedBy"]), item["openBlockers"], "What this waited on is settled. Build it and record the evidence.")
             prompt_ids(item, ident)
             item["group"], item["groupLabel"] = group["id"], group["label"]
             release_items.append(item)

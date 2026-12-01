@@ -270,6 +270,22 @@ class DriftTests(Fixture):
         self.assertEqual(launch["items"][0]["claimed"], "built")
         self.assertFalse(result["attention"][0]["tracked"])
 
+    def test_a_missing_page_withdraws_every_built_item_that_names_no_file_of_its_own(self):
+        self.known.discard("mobile/page.dart")
+        result, messages = self.drift()
+        today = self.screen(result, "today")
+        self.assertEqual(messages, ["untracked source 'mobile/page.dart'"])
+        self.assertEqual((today["progress"]["built"]["done"], today["progress"]["tested"]["done"]), (0, 0))
+        self.assertTrue(all(i["stale"] and i["claimed"] == "built" for i in today["items"][:2]))
+        self.assertEqual(result["totals"]["built"]["done"], 1)
+
+    def test_a_built_item_takes_the_screens_first_part_as_its_file(self):
+        today = self.screen(self.build(), "today")
+        self.assertEqual((today["items"][0]["source"], today["items"][0]["sourceFromScreen"]), ("mobile/page.dart", True))
+        self.raw["screens"][1]["items"][2]["source"] = "mobile/page.dart"
+        with self.assertRaisesRegex(ValueError, "only a built item names a source"):
+            self.build(strict=False)
+
     def test_a_test_missing_from_the_contract_record_earns_nothing(self):
         self.raw["screens"][1]["tests"] = ["mobile/other_test.dart"]
         result, messages = self.drift()
@@ -323,8 +339,32 @@ class DerivedTests(Fixture):
         self.assertEqual(self.screen(result, "sign-in")["contracts"][0]["status"], "proposed")
         self.write("docs/features/sign-in/requirements.md", PROPOSED.replace("status: proposed", "status: approved"))
         result = self.build()
-        self.assertEqual(self.screen(result, "sign-in")["openBlockers"], [])
-        self.assertNotIn("sign-in-contract", [w["id"] for w in result["queue"]["waiting"]])
+        signin = self.screen(result, "sign-in")
+        self.assertEqual(signin["openBlockers"], [])
+        # The request to approve is spent: the screen moves to Next up and asks nothing more of him.
+        self.assertEqual([w["id"] for w in result["queue"]["waiting"] if "sign-in" in w["id"]], [])
+        self.assertEqual((signin["waitingOn"], signin["advanced"], signin["declaredNextAction"]), ("agent-build", True, "Approve the contract."))
+        self.assertIn("Sign-in", [e["label"] for e in result["queue"]["next"]])
+        self.assertNotIn("Approve", signin["nextAction"])
+        self.raw["screens"][2]["then"] = "Ask for the build prompt."
+        self.assertEqual(self.screen(self.build(), "sign-in")["nextAction"], "Ask for the build prompt.")
+
+    def test_a_screen_moves_on_while_one_of_its_items_still_waits(self):
+        self.raw["screens"][2]["items"].append({"label": "Final terms text", "state": "remaining", "blockedBy": ["recovery"]})
+        self.write("docs/features/sign-in/requirements.md", PROPOSED.replace("status: proposed", "status: approved"))
+        result = self.build()
+        self.assertEqual((self.screen(result, "sign-in")["waitingOn"], self.screen(result, "sign-in")["buildable"]), ("agent-build", 1))
+        self.assertIn("Sign-in: Final terms text", {w["id"]: w for w in result["queue"]["waiting"]}["recovery"]["items"])
+
+    def test_a_release_item_moves_on_when_its_blocker_closes(self):
+        self.raw["release"][0]["items"].append({"id": "sync", "label": "Sync is built", "state": "blocked", "scope": "pilot", "basis": "proposed",
+                                                "waitingOn": "maintainer-approval", "nextAction": "Approve the contract.", "blockedBy": ["sign-in-contract"]})
+        self.assertIn("sign-in-contract", [w["id"] for w in self.build()["queue"]["waiting"]])
+        self.write("docs/features/sign-in/requirements.md", PROPOSED.replace("status: proposed", "status: approved"))
+        result = self.build()
+        item = result["release"][0]["items"][1]
+        self.assertEqual((item["state"], item["waitingOn"]), ("open", "agent-build"))
+        self.assertIn("Sync is built", [e["label"] for e in result["queue"]["next"]])
 
     def test_a_done_work_row_closes_a_decision_blocker(self):
         self.assertTrue(next(b for b in self.build()["blockers"] if b["id"] == "recovery")["open"])

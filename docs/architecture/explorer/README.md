@@ -110,7 +110,7 @@ The inventory holds only what no other file says. The rest is read at build time
 | What is unaccounted for | `index.html` (functions named `draw…` and `open…`, matched by name), the [parity page](../../knowledge/PROTOTYPE-PARITY.md), the contracts and WORK |
 | Next up, Waiting on you, journey order | Worked out from the items, blockers and paths |
 
-So approving a contract moves its screens out of **Waiting on you** with no edit to `page-flow.json`.
+So approving a contract moves its screens out of **Waiting on you** and into **Next up** with no edit to `page-flow.json`. Once everything a screen or release item waited on has closed, its request to the maintainer is spent: its next action becomes its `then` text, or a default that says to prepare the first task.
 
 Contracts that exist only in an open pull request are listed under `proposals` with the pull request number. Their screens show the contract as proposed, and a planned path may cite the proposal in place of a file.
 
@@ -118,7 +118,7 @@ Contracts that exist only in an open pull request are listed under `proposals` w
 
 When a pull request builds or changes a screen, update that screen in `page-flow.json` in the same pull request:
 
-- move the item from `remaining` to `built`, and add its `source` file;
+- move the item from `remaining` to `built`. Give it a `source` file when one file shows it; without one it rests on the screen's first part, and loses its credit if that file goes;
 - add the test files to `tests` once they are in the contract's `verified_tests`;
 - add the route with quoted path literals that cover it, and the path that reaches it with a quote from the router;
 - after a run on a device, add a `deviceRuns` entry that quotes the record of it.

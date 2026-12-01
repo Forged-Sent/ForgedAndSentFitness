@@ -2051,6 +2051,7 @@
       "blockedBy": [
         "fns-008"
       ],
+      "then": "Build the check-in and pain flow from the approved FNS-008, behind its pilot defaults.",
       "requirements": [
         "FNS-008"
       ],
@@ -3100,6 +3101,7 @@
       "blockedBy": [
         "s4a"
       ],
+      "then": "Ask for the S4a build prompt that replaces P09, then build from the approved contract.",
       "requirements": [
         "FNS-005"
       ],
@@ -3195,6 +3197,7 @@
       "blockedBy": [
         "s4a"
       ],
+      "then": "Ask for the S4a build prompt that replaces P09, then build from the approved contract.",
       "requirements": [
         "FNS-005"
       ],
@@ -3315,6 +3318,7 @@
       "blockedBy": [
         "s4a"
       ],
+      "then": "Ask for the S4a build prompt that replaces P09, then build from the approved contract.",
       "requirements": [
         "FNS-005"
       ],
@@ -3382,6 +3386,7 @@
       "blockedBy": [
         "fns-007"
       ],
+      "then": "Build plan setup and the health check from the approved FNS-007.",
       "requirements": [
         "FNS-007"
       ],
@@ -4276,6 +4281,7 @@
           "blockedBy": [
             "s4a"
           ],
+          "then": "Ask for the S4a build prompt that replaces P09, then build from the approved contract.",
           "work": [
             "S4a Sign-in and his own data on his account"
           ]
