@@ -1831,8 +1831,8 @@
       "evidence": [
         {
           "path": "mobile/lib/src/app/fs_router.dart",
-          "contains": "onOpenJournal:",
-          "occurrence": 1
+          "after": "return DevotionalPage(",
+          "contains": "onOpenJournal:"
         }
       ]
     },
@@ -1844,8 +1844,8 @@
       "evidence": [
         {
           "path": "mobile/lib/src/app/fs_router.dart",
-          "contains": "onBack: () => context.go(ShellDestinations.todayPath)",
-          "occurrence": 1
+          "after": "return DevotionalPage(",
+          "contains": "onBack: () => context.go(ShellDestinations.todayPath)"
         }
       ]
     },
@@ -1869,14 +1869,14 @@
       "evidence": [
         {
           "path": "mobile/lib/src/app/fs_router.dart",
+          "after": "path: 'new'",
           "contains": "onDone: () => context.go(location)",
-          "occurrence": 1,
           "label": "New-entry return"
         },
         {
           "path": "mobile/lib/src/app/fs_router.dart",
+          "after": "path: 'entry/:entryId'",
           "contains": "onDone: () => context.go(location)",
-          "occurrence": 2,
           "label": "Existing-entry return"
         }
       ]
@@ -1889,8 +1889,8 @@
       "evidence": [
         {
           "path": "mobile/lib/src/app/fs_router.dart",
-          "contains": "onOpenJournal:",
-          "occurrence": 2
+          "after": "return SettingsPage(",
+          "contains": "onOpenJournal:"
         }
       ]
     },
@@ -1914,8 +1914,8 @@
       "evidence": [
         {
           "path": "mobile/lib/src/app/fs_router.dart",
-          "contains": "onBack: () => context.go(ShellDestinations.todayPath)",
-          "occurrence": 2
+          "after": "return SettingsPage(",
+          "contains": "onBack: () => context.go(ShellDestinations.todayPath)"
         }
       ]
     },
@@ -1939,8 +1939,8 @@
       "evidence": [
         {
           "path": "mobile/lib/src/app/fs_router.dart",
-          "contains": "context.go(ShellDestinations.trainPath)",
-          "occurrence": 2
+          "after": "return WorkoutPage(",
+          "contains": "context.go(ShellDestinations.trainPath)"
         }
       ]
     }

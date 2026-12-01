@@ -20,13 +20,16 @@
       var b = el('button', cls || 'flow-link', text); b.type = 'button'; b.addEventListener('click', callback); return b;
     }
     function tag(text, state) { return el('span', 'flow-tag ' + (state || ''), text); }
+    function stale(why) { var t = tag('Evidence stale', 'stale'); if (why) t.title = why; return t; }
     function source(ref, label) {
+      // A file that is no longer tracked has nothing to open at this revision.
+      if (ref.missing) return el('span', 'flow-evidence', (label || ref.label || ref.path.split('/').pop()) + ' (not found)');
       var a = el('a', 'flow-evidence', label || ref.label || ref.path.split('/').pop());
       a.href = api.sourceURL(ref.path, ref.line); a.target = '_blank'; a.rel = 'noopener noreferrer'; return a;
     }
     function evidence(parent, refs) {
       var links = el('div', 'flow-evidence-links');
-      refs.forEach(function (r) { links.appendChild(source(r)); }); parent.appendChild(links);
+      refs.forEach(function (r) { links.appendChild(source(r)); if (r.stale) links.appendChild(stale(r.stale)); }); parent.appendChild(links);
     }
     function heading(parent, text) { parent.appendChild(el('h3', null, text)); }
     function progress(parent, completion) {
@@ -66,6 +69,19 @@
       [data.summary.planned, 'Planned screens'], [data.summary.releaseClosed + '/' + data.summary.releaseTotal, 'Release gates closed']]
       .forEach(function (item) { var box = el('div'); box.appendChild(el('strong', null, String(item[0]))); box.appendChild(el('span', null, item[1])); summary.appendChild(box); });
     root.appendChild(summary);
+    if (data.attention && data.attention.length) {
+      var attention = el('details', 'flow-attention'); attention.open = true;
+      attention.appendChild(el('summary', null, 'Needs attention · ' + data.attention.length + (data.attention.length === 1 ? ' evidence link went stale' : ' evidence links went stale')));
+      attention.appendChild(el('p', null, 'The repository changed under these links. Each affected check earns no credit until page-flow.json is updated in a pull request. This is reported, not enforced: it does not fail the build.'));
+      var problems = el('ul');
+      data.attention.forEach(function (item) {
+        var li = el('li'); li.appendChild(el('strong', null, item.message));
+        li.appendChild(el('span', 'flow-caption', ' Shown on: ' + item.where.join('; ') + '. '));
+        if (item.path && item.tracked) li.appendChild(source({path: item.path, line: 1}, 'Open ' + item.path.split('/').pop()));
+        problems.appendChild(li);
+      });
+      attention.appendChild(problems); root.appendChild(attention);
+    }
     var method = el('details', 'flow-method');
     method.appendChild(el('summary', null, 'What does % complete mean?'));
     method.appendChild(el('p', null, data.methodology));
@@ -106,6 +122,7 @@
     release.appendChild(el('p', null, 'These apply across the app. Screen progress cannot override them or authorize a production release.'));
     data.releaseGates.forEach(function (g) {
       var card = el('article', 'flow-gate'); card.appendChild(tag(states[g.status], g.status)); heading(card, g.label);
+      if (g.stale) card.appendChild(stale());
       card.appendChild(el('p', null, g.nextAction)); card.appendChild(el('small', null, 'Owner: ' + g.owner)); evidence(card, g.evidence); release.appendChild(card);
     }); root.appendChild(release);
     root.appendChild(el('p', 'truth-note', 'Snapshot of the repository revision shown below. Work-board states and source links are read at build time. Screen scope and milestone evidence are curated and validated; this view does not infer runtime behavior or live CI status.'));
@@ -113,8 +130,8 @@
     function screenCard(s) {
       var b = button('', function () { select(s.id, true); }, 'flow-screen ' + s.availability + (selected === s.id ? ' selected' : ''));
       b.dataset.screen = s.id; b.setAttribute('aria-pressed', String(selected === s.id));
-      b.setAttribute('aria-label', s.label + ', ' + labels[s.availability] + ', ' + s.completion.percent + ' percent delivery checks');
-      b.appendChild(tag(labels[s.availability], s.availability)); b.appendChild(el('strong', null, s.label)); progress(b, s.completion);
+      b.setAttribute('aria-label', s.label + ', ' + labels[s.availability] + ', ' + s.completion.percent + ' percent delivery checks' + (s.attention ? ', evidence needs attention' : ''));
+      b.appendChild(tag(labels[s.availability], s.availability)); if (s.attention) b.appendChild(tag('Needs attention', 'stale')); b.appendChild(el('strong', null, s.label)); progress(b, s.completion);
       if (mode === 'engineering' && s.routes.length) b.appendChild(el('code', 'flow-route', s.routes[0].path));
       return b;
     }
@@ -176,6 +193,7 @@
         if (card) { card.scrollIntoView({block: 'center', inline: 'center'}); card.focus({preventScroll: true}); }
       }, 'flow-back'));
       detail.appendChild(tag(labels[s.availability], s.availability));
+      if (s.attention) detail.appendChild(tag('Needs attention · evidence stale', 'stale'));
       var selectedTitle = el('h2', 'flow-selected-title', s.label); selectedTitle.tabIndex = -1; detail.appendChild(selectedTitle);
       detail.appendChild(el('p', 'flow-outcome', s.outcome));
       progress(detail, s.completion);
@@ -187,12 +205,12 @@
       var edges = data.connections.filter(function (e) { return e.from === selected; });
       if (!edges.length) detail.appendChild(el('p', 'flow-caption', s.availability === 'planned' ? 'No implemented route. Agree navigation with the feature contract.' : 'Use the tab bar or back navigation. No further screen link is recorded here.'));
       edges.forEach(function (edge) {
-        detail.appendChild(button(edge.label + ' → ' + byId.get(edge.to).label, function () { select(edge.to); showDetail(); }, 'flow-journey-link'));
+        detail.appendChild(button(edge.label + ' → ' + byId.get(edge.to).label + (edge.stale ? ' · evidence stale' : ''), function () { select(edge.to); showDetail(); }, 'flow-journey-link'));
       });
       heading(detail, 'Delivery checklist');
       var checks = el('div', 'flow-checks');
       s.checks.forEach(function (c) {
-        var row = el('details', 'flow-check'); var sum = el('summary'); sum.appendChild(tag(states[c.status], c.status)); sum.appendChild(el('span', null, c.label)); row.appendChild(sum);
+        var row = el('details', 'flow-check'); var sum = el('summary'); sum.appendChild(tag(states[c.status], c.status)); sum.appendChild(el('span', null, c.label)); if (c.stale) sum.appendChild(stale()); row.appendChild(sum);
         row.appendChild(el('p', null, c.note)); evidence(row, c.evidence); checks.appendChild(row);
       }); detail.appendChild(checks);
       heading(detail, 'Prompts for the next step');
@@ -219,7 +237,12 @@
       if (!s.sources.length) technical.appendChild(el('p', null, 'No Flutter implementation is claimed.'));
       s.sources.forEach(function (path) { technical.appendChild(button(path + ' ↗', function () { api.openSource(path); }, 'drawer-file')); });
       heading(technical, 'Scope and status evidence'); evidence(technical, s.evidence);
-      s.work.forEach(function (w) { var row = el('p'); row.appendChild(source(w, w.title + ' · ' + w.state)); technical.appendChild(row); });
+      s.work.forEach(function (w) {
+        var row = el('p');
+        if (w.missing) { row.appendChild(el('span', null, w.title + ' · ' + w.state)); row.appendChild(stale('The row was closed or renamed on the work board.')); }
+        else row.appendChild(source(w, w.title + ' · ' + w.state));
+        technical.appendChild(row);
+      });
       detail.appendChild(technical);
     }
     if (window.ResizeObserver) new ResizeObserver(function () { requestAnimationFrame(paintEdges); }).observe(map);

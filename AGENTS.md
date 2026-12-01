@@ -56,6 +56,7 @@ The maintainer reads this project in Obsidian from the `main` checkout. A pull r
 | Colors, type, spacing or shared widgets | `docs/design/DESIGN-SYSTEM.md` (CI-checked) |
 | A boundary, data store, service or permission | `docs/architecture/SYSTEM.md`, plus an ADR for a lasting decision |
 | Dart files | `docs/architecture/CODE-MAP.md`, by running the generator (CI-checked) |
+| A screen's routes, navigation, files, verified tests or work-board row | Its entry in `docs/architecture/explorer/page-flow.json` (reported, not enforced: see Checks) |
 | A product decision | `docs/reviews/2026-11-10-prototype-to-flutter/01-DECISIONS.md`, by the maintainer only |
 
 - Every page separates what is planned from what is implemented. Never describe planned work as existing.
@@ -81,6 +82,7 @@ The maintainer reads this project in Obsidian from the `main` checkout. A pull r
 - `python3 tooling/knowledge/work_board.py --write` after changing `docs/knowledge/WORK.md`; CI rejects a stale `docs/knowledge/WORK-BOARD-VIEW.md` or dashboard block.
 - `python3 tooling/architecture/generate.py --write` after changing `mobile/lib/**`; CI rejects a stale `docs/architecture/CODE-MAP.md`.
 - `python3 tooling/prototype/embed_seed.py --write` after changing a program or challenge file under `seed/` (decision L11). It regenerates the copy of that content inside `index.html`; CI rejects a copy that differs. Edit `seed/`, never the copy.
+- `python3 tooling/architecture/build_explorer.py --check` after changing the router, a feature contract's frontmatter or a row on the board. It lists Atlas page-flow evidence your change made stale. Stale evidence does not fail `ci-gate`; it removes that item's credit until `docs/architecture/explorer/page-flow.json` is updated. Fix what your own change made stale in the same pull request, and leave the rest listed. Add `--strict` when you edit `page-flow.json` itself.
 - `python3 tooling/skills/sync.py --check` after changing a skill. `.agents/skills` is canonical; `.claude/skills` must match.
 - Do not claim Android or iOS device behavior until it has been run and recorded.
 

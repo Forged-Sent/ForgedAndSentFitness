@@ -5,9 +5,9 @@ body[data-atlas-view="flow"] .hero,body[data-atlas-view="flow"] .stats{display:n
 .flow-summary>div{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px}
 .flow-summary strong{display:block;font-size:27px;line-height:1.1;color:var(--accent)}
 .flow-summary span{display:block;color:var(--muted);font-size:12px;margin-top:8px}
-.flow-method,.flow-release{border:1px solid var(--line2);border-radius:10px;background:var(--panel);padding:12px 16px;margin:16px 0}
-.flow-method summary,.flow-release summary,.flow-technical>summary{cursor:pointer;font-weight:650;color:var(--fg)}
-.flow-method p,.flow-release p{color:var(--muted);max-width:100ch}
+.flow-method,.flow-release,.flow-attention{border:1px solid var(--line2);border-radius:10px;background:var(--panel);padding:12px 16px;margin:16px 0}
+.flow-method summary,.flow-release summary,.flow-attention summary,.flow-technical>summary{cursor:pointer;font-weight:650;color:var(--fg)}
+.flow-method p,.flow-release p,.flow-attention p{color:var(--muted);max-width:100ch}
 .flow-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:20px 0}
 .flow-toolbar .segmented button{padding:9px 13px;border:0;background:transparent;border-radius:7px;color:var(--muted)}
 .flow-toolbar .segmented button.active{background:var(--mint-dark);color:var(--accent)}
@@ -30,6 +30,9 @@ body[data-atlas-view="flow"] .hero,body[data-atlas-view="flow"] .stats{display:n
 .flow-tag.implemented,.flow-tag.complete{background:#20463b;color:#a3f3d0}
 .flow-tag.placeholder,.flow-tag.blocked{background:#473b28;color:#f6cf8a}
 .flow-tag.planned,.flow-tag.unverified{background:#32344b;color:#d4cdf5}
+span.flow-evidence{text-decoration:line-through;color:var(--muted)}
+.flow-tag.stale{background:#4d2b2b;color:#f7bcbc;margin-left:6px}
+.flow-attention{border-color:#8a4b4b}.flow-attention li{margin:8px 0;color:var(--fg)}.flow-attention li strong{overflow-wrap:anywhere}
 .flow-progress-label{display:block;color:var(--muted);font-size:11px;margin-top:5px}
 #view-flow progress{display:block;width:100%;height:6px;accent-color:var(--accent);border:0;border-radius:4px;background:var(--line);overflow:hidden}
 #view-flow progress::-webkit-progress-bar{background:var(--line)}
