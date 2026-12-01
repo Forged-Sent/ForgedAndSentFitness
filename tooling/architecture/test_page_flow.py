@@ -319,6 +319,15 @@ class DriftTests(Fixture):
         result, _ = self.drift()
         self.assertEqual((result["totals"]["releasePilot"]["done"], result["release"][0]["items"][0]["claimed"]), (0, "closed"))
 
+    def test_a_closed_release_item_reopens_when_its_work_board_row_is_gone(self):
+        self.raw["release"][0]["items"][0].update(state="closed", basis="recorded", work=["Core slice"])
+        self.assertEqual(self.build()["totals"]["releasePilot"]["done"], 1)
+        self.write(WORK, BOARD.format(rows="| Recovery | **Decision needed** | Decide |\n"))
+        result, messages = self.drift()
+        item = result["release"][0]["items"][0]
+        self.assertEqual((result["totals"]["releasePilot"]["done"], item["state"], item["claimed"]), (0, "open", "closed"))
+        self.assertIn("work-board item missing: Core slice", messages)
+
     def test_an_unknown_contract_is_listed(self):
         self.raw["screens"][1]["requirements"] = ["FNS-099"]
         result, messages = self.drift()

@@ -110,7 +110,13 @@
         lines('Items it holds up:', w.items) + lines('Release items it holds up:', w.release);
     }
     function copyButton(label, text) { var b = button(label, function () {}, 'flow-copy'); api.copy(b, text); return b; }
-    function firstPrompt(ids, wanted) { return (ids || []).find(function (id) { return prompts.has(id) && wanted.indexOf(prompts.get(id).kind) >= 0; }); }
+    // The first kind wanted wins, whatever order the inventory lists the prompts in.
+    function firstPrompt(ids, wanted) {
+      for (var k = 0; k < wanted.length; k++) {
+        var id = (ids || []).find(function (id) { return prompts.has(id) && prompts.get(id).kind === wanted[k]; });
+        if (id) return id;
+      }
+    }
 
     // ---- header ----
     var intro = el('div', 'section-heading'), title = el('div');

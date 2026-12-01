@@ -605,6 +605,9 @@ def build_page_flow(root: Path, known: set[str], model: dict, raw: dict, strict:
                 if item["state"] == "closed":
                     item["claimed"], item["state"] = "closed", "open"
             item["workItems"] = [work_item(t, where) for t in strings(item.setdefault("work", []), f"{ident}: work")]
+            if item["state"] == "closed" and any(w.get("missing") for w in item["workItems"]):
+                # A work-board row that was its proof is gone: closed no longer stands.
+                item["stale"], item["claimed"], item["state"] = True, "closed", "open"
             item["openBlockers"] = blocker_ids(item, ident)
             if item["blockedBy"] and not item["openBlockers"] and item["state"] == "blocked":
                 item["state"] = "open"
