@@ -351,6 +351,32 @@ class PageFlowDriftTests(unittest.TestCase):
         self.assertEqual(result["summary"]["releaseClosed"], 0)
         self.assertEqual(result["releaseGates"][0]["status"], "unverified")
 
+    def test_a_stale_gate_withdraws_release_credit_from_a_finished_screen(self):
+        self.raw["screens"][0]["remaining"] = []
+        self.raw["screens"][0]["checks"] = [{"id": key, "status": "complete", "evidence": self.test_ref if key == "tests" else self.ref} for key in CHECK_IDS]
+        self.raw["releaseGates"][0]["status"] = "complete"
+        self.raw["releaseGates"][0]["evidence"] = [{"path": "docs/prompt.md", "contains": "# Original prompt"}]
+        self.assertEqual(self.build(strict=False)["screens"][0]["completion"]["done"], 6)
+        self.write("docs/prompt.md", "# Renamed prompt\n")
+        result, screen, messages = self.drift()
+        self.assertEqual(screen["completion"], {"done": 5, "total": 6, "percent": 83})
+        release = next(c for c in screen["checks"] if c["id"] == "release")
+        self.assertEqual((release["status"], release["claimed"], release["stale"]), ("unverified", "complete", True))
+        self.assertEqual(result["summary"]["releaseClosed"], 0)
+        self.assertEqual(len(messages), 2)
+        with self.assertRaisesRegex(ValueError, "evidence changed: docs/prompt.md"):
+            self.build()
+
+    def test_a_gate_the_inventory_leaves_open_is_still_a_fault_beside_a_stale_one(self):
+        self.raw["screens"][0]["remaining"] = []
+        self.raw["screens"][0]["checks"] = [{"id": key, "status": "complete", "evidence": self.test_ref if key == "tests" else self.ref} for key in CHECK_IDS]
+        self.raw["releaseGates"][0]["status"] = "complete"
+        self.raw["releaseGates"][0]["evidence"] = [{"path": "docs/prompt.md", "contains": "# Original prompt"}]
+        self.raw["releaseGates"].append({**copy.deepcopy(self.raw["releaseGates"][0]), "id": "devices", "status": "blocked"})
+        self.write("docs/prompt.md", "# Renamed prompt\n")
+        with self.assertRaisesRegex(ValueError, "shared release gates are still open"):
+            self.build(strict=False)
+
     def test_a_stale_connection_is_marked(self):
         self.raw["screens"].append({**copy.deepcopy(self.raw["screens"][0]), "id": "other", "label": "Other"})
         self.raw["connections"] = [{"from": "today", "to": "other", "label": "Open", "state": "implemented",

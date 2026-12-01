@@ -202,6 +202,11 @@ def build_page_flow(root: Path, known: set[str], model: dict, raw: dict, strict:
         required(gate, gate["id"], label=str, status=str, owner=str, nextAction=str, evidence=list)
         if gate["status"] not in STATES:
             fail("invalid release gate status")
+    # What the inventory claims, before drift is applied: a gate it leaves open is
+    # a fault in any screen that takes release credit; a gate that only drift
+    # reopened costs that credit and nothing more.
+    release_claimed = all(g["status"] == "complete" for g in gates.values())
+    for gate in gates.values():
         if references(gate["evidence"], f"Release gate: {gate['label']}"):
             withdraw(gate)
     release_ready = all(g["status"] == "complete" for g in gates.values())
@@ -283,7 +288,10 @@ def build_page_flow(root: Path, known: set[str], model: dict, raw: dict, strict:
                 if screen["availability"] != "implemented":
                     fail(f"{ident}: unimplemented screen cannot receive delivery credit")
                 if check["id"] == "release" and not release_ready:
-                    fail(f"{ident}: shared release gates are still open")
+                    if not release_claimed:
+                        fail(f"{ident}: shared release gates are still open")
+                    drift(f"{where}: {check['label']}", f"{ident}: a shared release gate's evidence went stale")
+                    stale = True
                 if check["id"] == "scope" and screen["remaining"]:
                     fail(f"{ident}: completed scope cannot have remaining work")
                 if check["id"] == "tests" and not stale and not any(verified_test(ref) for ref in check["evidence"]):
