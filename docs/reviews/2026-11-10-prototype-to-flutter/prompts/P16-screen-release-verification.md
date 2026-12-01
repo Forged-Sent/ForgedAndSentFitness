@@ -1,4 +1,4 @@
-# P16: Verify a screen for the finished app
+# P16: Verify a screen for release
 
 Use after an approved slice works. The page-flow checklist deliberately keeps physical-device acceptance and release requirements open until there is evidence. This prompt can prepare a verification plan when hardware or credentials are unavailable; it must not mark those checks complete.
 

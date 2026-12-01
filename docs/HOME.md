@@ -9,7 +9,7 @@ Open this page first, in Obsidian, from the `main` checkout. Pick the one action
 >
 > Task: Agents may merge after review · Lane: Next
 
-Board now: Next 1 · In progress 0 · Waiting 6 · Done 32 · Later 30.
+Board now: Next 1 · In progress 0 · Waiting 7 · Done 31 · Later 30.
 <!-- work-focus:end -->
 
 ## Teach or learn the project
@@ -36,7 +36,8 @@ Prefer cards? Open the [teaching board](knowledge/TEACHING-BOARD.md). It holds l
 
 | I want to… | Open |
 |---|---|
-| Read project docs and explore the app's delivery progress | [Documentation site](https://forged-sent.github.io/ForgedAndSentFitness/) · [App page flow](https://forged-sent.github.io/ForgedAndSentFitness/atlas/#flow) |
+| Generated project website — waiting on Pages enablement and first verified deployment | [Documentation site](https://forged-sent.github.io/ForgedAndSentFitness/) (availability NOT VERIFIED) |
+| Explore app screens and their delivery progress | [App page-flow guide](architecture/explorer/README.md#app-page-flow-and-delivery) |
 | Make the open product decisions | [Decisions](reviews/2026-11-10-prototype-to-flutter/01-DECISIONS.md) |
 | Hand a step to Codex or Claude | [Agent prompts](reviews/2026-11-10-prototype-to-flutter/03-AGENT-PROMPTS.md) |
 | Understand the plan and why | [Prototype-to-Flutter review](reviews/2026-11-10-prototype-to-flutter/00-START-HERE.md) |

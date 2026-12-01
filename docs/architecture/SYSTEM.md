@@ -130,7 +130,7 @@ Review agents are **advisory**: their findings are evidence, not human approvals
 
 ## Read-only documentation publishing
 
-The [documentation site](../development/DOCS-SITE.md) publishes this public repository through GitHub Pages using the build pipeline under `tooling/site/`. [ADR-0012](ADR-0012-documentation-site.md) records the requested service and its limits. GitHub's deployment history is the source for current hosted status.
+The [documentation site](../development/DOCS-SITE.md) has a local build pipeline under `tooling/site/`. Public GitHub Pages availability is **NOT VERIFIED** and waits on the maintainer enabling Pages and verifying the first deployment. [ADR-0012](ADR-0012-documentation-site.md) records the requested service and its limits.
 
 The Atlas's [page-flow view](explorer/README.md#app-page-flow-and-delivery) connects curated screen navigation to the actual router, component model, implementation files, prompt library and work board. `page-flow.json` records scope and evidence; the generator validates references and computes completion from six fixed delivery checks. Unverified, blocked and remaining checks stay in the denominator. Original S0–S3 work-board completion is displayed separately from full feature completion. No percentage estimates effort or authorizes release; physical-device acceptance and shared release gates remain explicit. This is a read-only view and does not configure app routes or change product approvals.
 

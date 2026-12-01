@@ -935,6 +935,10 @@
             {
               "path": "mobile/lib/src/app/fs_router.dart",
               "contains": "path: 'entry/:entryId'"
+            },
+            {
+              "path": "mobile/lib/src/app/shell_destinations.dart",
+              "contains": "'/today/journal'"
             }
           ]
         },
@@ -1301,7 +1305,7 @@
       "availability": "planned",
       "outcome": "Choose a suitable program, equipment and schedule with approved screening.",
       "owner": "Engineering; maintainer for unresolved product decisions",
-      "nextAction": "Review the proposed setup/check-in work in PR #100 and record decisions before adding routes.",
+      "nextAction": "Review the proposed setup/check-in contract through the feature index and record decisions before adding routes.",
       "remaining": [
         "The app currently assigns one default plan. Safety-related contract proposals still need review.",
         "Navigation placement is not implemented; final routes require an approved feature contract."
@@ -1315,6 +1319,10 @@
       "evidence": [
         {
           "path": "docs/knowledge/PROTOTYPE-PARITY.md"
+        },
+        {
+          "path": "docs/features/README.md",
+          "label": "Feature contracts and proposals"
         }
       ],
       "checks": [
