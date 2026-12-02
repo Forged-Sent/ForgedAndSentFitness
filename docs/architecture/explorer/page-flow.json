@@ -1,6 +1,6 @@
 {
   "schema": 2,
-  "methodology": "Built = scope items that exist in the Flutter app, out of every item listed. Verified = built items whose screen has a test in its contract's verified_tests record and a recorded passing run on a real Android phone and a real iPhone. Release = release checklist items closed. Every item counts the same; nothing is weighted by effort or time. Unbuilt work stays in the count, and an item leaves it only by a recorded decision (see Archived). These are counts of recorded facts at this revision. They are not an estimate and not permission to release.",
+  "methodology": "Built = scope items that exist in the Flutter app, out of every item listed. Tested = built items that name a test of their own: a test file in a linked contract's verified_tests record, and a line of it quoted here. A screen having tests earns its items nothing, and no test is re-run by this page. Verified = tested items on a screen with a recorded passing run on a real Android phone and a real iPhone. Release = release checklist items closed. Every item counts the same; nothing is weighted by effort or time. Unbuilt work stays in the count, and an item leaves it only by a recorded decision (see Archived). These are counts of recorded facts at this revision. They are not an estimate and not permission to release.",
   "groups": [
     {
       "id": "start",
@@ -69,6 +69,12 @@
       "date": "2026-11-30",
       "text": "The pilot build needs every release item except the public store listing.",
       "status": "Answered in conversation. Recorded by the pull request that added it; the maintainer's merge is the approval."
+    },
+    {
+      "id": "atlas-2026-12-01-follow-up",
+      "date": "2026-12-01",
+      "text": "Do the follow-up: a task brief for each release item, the states of the remaining built screens, the five prototype functions nothing placed, and test credit per behaviour in place of per screen.",
+      "status": "Asked for in conversation after #111 merged. Recorded by the pull request that added it; the maintainer's merge is the approval."
     }
   ],
   "proposals": [
@@ -89,18 +95,68 @@
       "type": "contract",
       "label": "S4a contract (FNS-005) is proposed, not approved",
       "waitingOn": "maintainer-approval",
-      "detail": "Sign-in, his own data on his account, sync, sign-out and account deletion. PR #108 revises it with the answers of 2026-11-28 and lists three questions still open. A build prompt replaces P09 only after approval.",
+      "detail": "Sign-in, his days and his finished workouts on his account, sync, sign-out and account deletion. Revised with the answers of 2026-11-28 and merged as PR #108; it still reads proposed. Three questions in it are open (W1, W2, W3), each listed here with its record. Approve it or change it once they are answered. A build prompt replaces P09 only after approval.",
       "prompts": [
         "p17",
         "p08",
         "p09"
       ],
       "contract": "FNS-005",
-      "pr": 108,
       "work": "S4a Sign-in and his own data on his account",
       "evidence": [
         {
           "path": "docs/features/sign-in-own-data-sync/requirements.md"
+        }
+      ]
+    },
+    {
+      "id": "s4a-w1",
+      "type": "decision",
+      "label": "W1: two of his phones change the same workout without seeing each other",
+      "waitingOn": "maintainer-decision",
+      "detail": "A: a workout travels once, when it is finished (Claude's pick). B: one phone owns a workout and the others see it. C: every change is an event settled like R2. The contract is written for A; its tasks 6 and 7 wait on this.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-11-30-s4a-w1-two-phones-change-one-workout.md",
+      "family": "S4a: questions open in the contract",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-11-30-s4a-w1-two-phones-change-one-workout.md"
+        }
+      ]
+    },
+    {
+      "id": "s4a-w2",
+      "type": "decision",
+      "label": "W2: does a running rest timer leave the phone it was started on?",
+      "waitingOn": "maintainer-decision",
+      "detail": "A: never sent (Claude's pick). B: sent, and only the phone that started it alerts. C: sent, and every phone alerts. With W1 answered A, finishing a workout already clears a running rest.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-11-30-s4a-w2-rest-timer-state-sync.md",
+      "family": "S4a: questions open in the contract",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-11-30-s4a-w2-rest-timer-state-sync.md"
+        }
+      ]
+    },
+    {
+      "id": "s4a-w3",
+      "type": "decision",
+      "label": "W3: does his workout plan sync?",
+      "waitingOn": "maintainer-decision",
+      "detail": "Your answer of 2026-11-28 names logs, and the plan is not a log. Claude's pick: not in S4a.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-11-30-s4a-w3-workout-plan-sync.md",
+      "family": "S4a: questions open in the contract",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-11-30-s4a-w3-workout-plan-sync.md"
         }
       ]
     },
@@ -406,7 +462,7 @@
       "type": "decision",
       "label": "Help, Ask and the header buttons",
       "waitingOn": "maintainer-decision",
-      "detail": "Per-page help, the keyword search with 'take me there', and the round search and help buttons in every page header.",
+      "detail": "Per-page help, the keyword search with 'take me there', the round search and help buttons in every page header, and the tour offered at the end of setup.",
       "prompts": [
         "p17",
         "p15"
@@ -599,6 +655,28 @@
         "p15",
         "p16",
         "p10"
+      ],
+      "states": [
+        {
+          "label": "Start-up and storage are fine: Today",
+          "availability": "implemented",
+          "evidence": [
+            {
+              "path": "mobile/lib/src/app/fs_router.dart",
+              "contains": "initialLocation: startupError == null && !storageFailed"
+            }
+          ]
+        },
+        {
+          "label": "Start-up or storage failed: Build status",
+          "availability": "implemented",
+          "evidence": [
+            {
+              "path": "mobile/lib/src/app/fs_router.dart",
+              "contains": "initialLocation: startupError == null && !storageFailed"
+            }
+          ]
+        }
       ]
     },
     {
@@ -639,7 +717,16 @@
         {
           "label": "Pen on Today opens a new journal entry",
           "state": "built",
-          "source": "mobile/lib/src/app/fs_router.dart"
+          "source": "mobile/lib/src/app/fs_router.dart",
+          "tests": [
+            {
+              "path": "mobile/test/features/journal/journal_page_test.dart",
+              "contains": "on Today opens an empty entry and saves it"
+            }
+          ],
+          "requirements": [
+            "FNS-003"
+          ]
         },
         {
           "label": "Header buttons on the other pages: search, help, new journal entry, tags, profile",
@@ -708,6 +795,28 @@
       ],
       "components": [
         "ui"
+      ],
+      "states": [
+        {
+          "label": "A tab that is built: its own page, and its own stack",
+          "availability": "implemented",
+          "evidence": [
+            {
+              "path": "mobile/lib/src/app/fs_router.dart",
+              "contains": "navigationShell.goBranch(index, initialLocation: current);"
+            }
+          ]
+        },
+        {
+          "label": "A tab that is not built: its title and 'Not built yet'",
+          "availability": "implemented",
+          "evidence": [
+            {
+              "path": "mobile/lib/src/app/tab_pages.dart",
+              "contains": "label: 'Not built yet'"
+            }
+          ]
+        }
       ]
     },
     {
@@ -722,31 +831,104 @@
       "items": [
         {
           "label": "The date",
-          "state": "built"
+          "state": "built",
+          "tests": [
+            {
+              "path": "mobile/test/features/today/today_page_test.dart",
+              "contains": "Today shows the date, the mission line, the ring and the boxes"
+            }
+          ]
         },
         {
           "label": "Streak line: consecutive days with the devotional done (Q6)",
-          "state": "built"
+          "state": "built",
+          "tests": [
+            {
+              "path": "mobile/test/features/today/streak_test.dart",
+              "contains": "the devotional streak (decision Q6)"
+            },
+            {
+              "path": "mobile/test/features/today/today_page_test.dart",
+              "contains": "a day missed in between ends the streak"
+            }
+          ]
         },
         {
           "label": "Mission line",
-          "state": "built"
+          "state": "built",
+          "tests": [
+            {
+              "path": "mobile/test/features/today/today_page_test.dart",
+              "contains": "the mission line breaks where the prototype breaks it"
+            },
+            {
+              "path": "mobile/test/features/devotional/bundled_content_test.dart",
+              "contains": "the mission line is the day of the year modulo the 14 lines"
+            }
+          ]
         },
         {
           "label": "Progress ring with Spirit, Body and Brotherhood counts",
-          "state": "built"
+          "state": "built",
+          "tests": [
+            {
+              "path": "mobile/test/features/today/today_page_test.dart",
+              "contains": "a checked devotional shows in the ring, the tally and the row"
+            },
+            {
+              "path": "mobile/test/features/devotional/bundled_content_test.dart",
+              "contains": "three groups as the prototype counts them"
+            }
+          ]
         },
         {
           "label": "Daily Devotional box: opens the reading and checks on Amen",
-          "state": "built"
+          "state": "built",
+          "tests": [
+            {
+              "path": "mobile/test/features/devotional/devotional_page_test.dart",
+              "contains": "the devotional box opens today"
+            },
+            {
+              "path": "mobile/test/features/devotional/devotional_page_test.dart",
+              "contains": "checks the box, returns to Today, and Undo clears it"
+            },
+            {
+              "path": "mobile/integration_test/restart_1_complete_test.dart",
+              "contains": "Amen checks the devotional box"
+            }
+          ]
         },
         {
           "label": "Workout box: opens Train, checks itself when a workout is finished, and reads 'Rest day' when his plan has none",
-          "state": "built"
+          "state": "built",
+          "tests": [
+            {
+              "path": "mobile/test/features/today/today_page_test.dart",
+              "contains": "on a day with no workout the Workout box is not a to-do"
+            },
+            {
+              "path": "mobile/test/features/workout/train_page_test.dart",
+              "contains": "the Workout box on Today opens Train and cannot be checked "
+            },
+            {
+              "path": "mobile/test/features/workout/workout_page_test.dart",
+              "contains": "locks the workout into a summary and checks the Workout "
+            }
+          ],
+          "requirements": [
+            "FNS-004"
+          ]
         },
         {
           "label": "Point values stay hidden unless the preview switch is on (Q5)",
-          "state": "built"
+          "state": "built",
+          "tests": [
+            {
+              "path": "mobile/test/features/today/today_page_test.dart",
+              "contains": "point values are hidden unless the preview switch is on (Q5)"
+            }
+          ]
         },
         {
           "label": "My Creed box",
@@ -814,7 +996,7 @@
           ]
         },
         {
-          "label": "Grace card",
+          "label": "Grace card, and the 'Own it' reset it opens",
           "state": "remaining",
           "blockedBy": [
             "c-today"
@@ -868,7 +1050,8 @@
         "openMissionDone",
         "openSitOut",
         "openWeigh",
-        "drawCampToday"
+        "drawCampToday",
+        "openOwnIt"
       ],
       "tests": [
         "mobile/test/features/today/today_page_test.dart",
@@ -955,6 +1138,58 @@
         "p15",
         "p16",
         "p10"
+      ],
+      "states": [
+        {
+          "label": "Loading today",
+          "availability": "implemented",
+          "evidence": [
+            {
+              "path": "mobile/lib/src/features/today/presentation/today_page.dart",
+              "contains": "'Loading today…'"
+            }
+          ]
+        },
+        {
+          "label": "Today could not be loaded, with 'Try again'",
+          "availability": "implemented",
+          "evidence": [
+            {
+              "path": "mobile/lib/src/features/today/presentation/today_page.dart",
+              "contains": "'Today could not be loaded.'"
+            }
+          ]
+        },
+        {
+          "label": "The day: the ring and the boxes",
+          "availability": "implemented",
+          "evidence": [
+            {
+              "path": "mobile/lib/src/features/today/presentation/today_page.dart",
+              "contains": "title: 'Today’s boxes'"
+            }
+          ]
+        },
+        {
+          "label": "Where nothing is kept (the web preview): 'Nothing you check here is saved.'",
+          "availability": "implemented",
+          "evidence": [
+            {
+              "path": "mobile/lib/src/features/today/presentation/today_page.dart",
+              "contains": "'Nothing you check here is saved.'"
+            }
+          ]
+        },
+        {
+          "label": "With the preview switch on: 'Points: preview, not official'",
+          "availability": "implemented",
+          "evidence": [
+            {
+              "path": "mobile/lib/src/features/today/presentation/today_page.dart",
+              "contains": "'Points: preview, not official'"
+            }
+          ]
+        }
       ]
     },
     {
@@ -969,31 +1204,112 @@
       "items": [
         {
           "label": "Amen unlocks at the end of the scroll and is reachable by a screen reader",
-          "state": "built"
+          "state": "built",
+          "tests": [
+            {
+              "path": "mobile/test/features/devotional/devotional_page_test.dart",
+              "contains": "is disabled until the end of the scroll"
+            },
+            {
+              "path": "mobile/test/features/devotional/devotional_page_test.dart",
+              "contains": "is reachable and usable with a screen reader"
+            }
+          ]
         },
         {
           "label": "Amen checks the box, and it is still checked after a restart",
-          "state": "built"
+          "state": "built",
+          "tests": [
+            {
+              "path": "mobile/test/features/devotional/devotional_page_test.dart",
+              "contains": "checks the box, returns to Today, and Undo clears it"
+            },
+            {
+              "path": "mobile/integration_test/restart_2_verify_test.dart",
+              "contains": "after the app was killed and started again, the box is still checked"
+            },
+            {
+              "path": "mobile/test/features/today/drift_day_repository_test.dart",
+              "contains": "complete, close the database, reopen: still complete (P05 acceptance 1)"
+            }
+          ]
         },
         {
           "label": "Undo",
-          "state": "built"
+          "state": "built",
+          "tests": [
+            {
+              "path": "mobile/test/features/devotional/devotional_page_test.dart",
+              "contains": "checks the box, returns to Today, and Undo clears it"
+            },
+            {
+              "path": "mobile/test/features/devotional/devotional_page_test.dart",
+              "contains": "undo after the clock has moved to another day (S1 board row)"
+            }
+          ]
         },
         {
           "label": "BSB and ESV tab on the verse, BSB first (Q7)",
-          "state": "built"
+          "state": "built",
+          "tests": [
+            {
+              "path": "mobile/test/features/devotional/devotional_page_test.dart",
+              "contains": "opens in the BSB and switches to the ESV on its tab"
+            },
+            {
+              "path": "mobile/test/features/devotional/devotional_page_test.dart",
+              "contains": "opens in the BSB again every time"
+            }
+          ]
         },
         {
           "label": "Crossway's notice wherever ESV text is shown",
-          "state": "built"
+          "state": "built",
+          "tests": [
+            {
+              "path": "mobile/test/features/devotional/devotional_page_test.dart",
+              "contains": "The Crossway notice is shown where the ESV text is."
+            }
+          ]
         },
         {
           "label": "v254's words: headline, tags, 'In Jesus' and the series line, on all 366 dates",
-          "state": "built"
+          "state": "built",
+          "tests": [
+            {
+              "path": "mobile/test/features/devotional/devotional_page_test.dart",
+              "contains": "the headline is under the date, the tag under the headline"
+            },
+            {
+              "path": "mobile/test/features/devotional/bundled_content_test.dart",
+              "contains": "every reading has a headline and an \"In Jesus\" paragraph"
+            },
+            {
+              "path": "mobile/test/features/devotional/bundled_content_test.dart",
+              "contains": "there is one for every date of a leap year"
+            },
+            {
+              "path": "mobile/test/design/fs_components_test.dart",
+              "contains": "a series line stands between the date and the headline"
+            }
+          ]
         },
         {
           "label": "'Write it down' under Act saves to the private journal",
-          "state": "built"
+          "state": "built",
+          "tests": [
+            {
+              "path": "mobile/test/features/journal/write_it_down_test.dart",
+              "contains": "\"Save to my journal\" saves one private entry"
+            },
+            {
+              "path": "mobile/integration_test/journal_restart_1_write_test.dart",
+              "contains": "\"Write it down\" saves an entry to the journal"
+            }
+          ],
+          "requirements": [
+            "FNS-003"
+          ]
         },
         {
           "label": "Amen's lock follows the reading on screen",
@@ -1100,6 +1416,88 @@
         "p15",
         "p16",
         "p10"
+      ],
+      "states": [
+        {
+          "label": "Loading today's reading",
+          "availability": "implemented",
+          "evidence": [
+            {
+              "path": "mobile/lib/src/features/devotional/presentation/devotional_page.dart",
+              "contains": "'Loading today’s reading…'"
+            }
+          ]
+        },
+        {
+          "label": "The reading could not be loaded",
+          "availability": "implemented",
+          "evidence": [
+            {
+              "path": "mobile/lib/src/features/devotional/presentation/devotional_page.dart",
+              "contains": "'Today’s reading could not be loaded.'"
+            }
+          ]
+        },
+        {
+          "label": "No reading for the date: 'No devotional today'",
+          "availability": "implemented",
+          "evidence": [
+            {
+              "path": "mobile/lib/src/features/devotional/presentation/devotional_page.dart",
+              "contains": "message: 'No devotional today'"
+            }
+          ]
+        },
+        {
+          "label": "Reading, Amen locked: 'Scroll to the bottom to say Amen'",
+          "availability": "implemented",
+          "evidence": [
+            {
+              "path": "mobile/lib/src/features/devotional/presentation/devotional_page.dart",
+              "contains": "'Scroll to the bottom to say Amen'"
+            }
+          ]
+        },
+        {
+          "label": "At the end, Amen unlocked",
+          "availability": "implemented",
+          "evidence": [
+            {
+              "path": "mobile/lib/src/features/devotional/presentation/devotional_page.dart",
+              "contains": "'You made it to the end.'"
+            }
+          ]
+        },
+        {
+          "label": "Done: 'Your Daily Devotional box is checked.'",
+          "availability": "implemented",
+          "evidence": [
+            {
+              "path": "mobile/lib/src/features/devotional/presentation/devotional_page.dart",
+              "contains": "'Your Daily Devotional box is checked.'"
+            }
+          ]
+        },
+        {
+          "label": "A save that failed: 'That did not save. Try again.'",
+          "availability": "implemented",
+          "evidence": [
+            {
+              "path": "mobile/lib/src/features/devotional/presentation/devotional_page.dart",
+              "contains": "'That did not save. Try again.'"
+            }
+          ]
+        },
+        {
+          "label": "A new day came while the page was open",
+          "availability": "implemented",
+          "evidence": [
+            {
+              "path": "mobile/lib/src/features/devotional/presentation/devotional_page.dart",
+              "contains": "'It is a new day. This is today’s reading.'"
+            }
+          ]
+        }
       ]
     },
     {
@@ -1114,23 +1512,60 @@
       "items": [
         {
           "label": "Preview points switch, off by default (Q5)",
-          "state": "built"
+          "state": "built",
+          "tests": [
+            {
+              "path": "mobile/test/features/settings/settings_page_test.dart",
+              "contains": "is off by default, and Today shows no point values"
+            },
+            {
+              "path": "mobile/test/features/settings/settings_page_test.dart",
+              "contains": "is kept in the member"
+            }
+          ]
         },
         {
           "label": "A change that cannot be saved says so and the switch stays where the store has it",
-          "state": "built"
+          "state": "built",
+          "tests": [
+            {
+              "path": "mobile/test/features/settings/settings_page_test.dart",
+              "contains": "says so, and the switch keeps showing what is saved"
+            }
+          ]
         },
         {
           "label": "Way into the journal",
-          "state": "built"
+          "state": "built",
+          "tests": [
+            {
+              "path": "mobile/test/features/journal/journal_page_test.dart",
+              "contains": "is opened from Settings"
+            }
+          ],
+          "requirements": [
+            "FNS-003"
+          ]
         },
         {
           "label": "Scripture credits",
-          "state": "built"
+          "state": "built",
+          "tests": [
+            {
+              "path": "mobile/test/features/settings/settings_page_test.dart",
+              "contains": "Both credit lines, word for word."
+            }
+          ]
         },
         {
           "label": "Way to Build status",
-          "state": "built"
+          "state": "built",
+          "tests": [
+            {
+              "path": "mobile/test/features/settings/settings_page_test.dart",
+              "contains": "Build status is reached from Settings"
+            }
+          ]
         },
         {
           "label": "Appearance",
@@ -1289,6 +1724,28 @@
         "p15",
         "p16",
         "p10"
+      ],
+      "states": [
+        {
+          "label": "Settings, with the switch where the store has it",
+          "availability": "implemented",
+          "evidence": [
+            {
+              "path": "mobile/lib/src/features/settings/presentation/settings_page.dart",
+              "contains": "'Show point values'"
+            }
+          ]
+        },
+        {
+          "label": "A change that did not save: 'That did not save. Try again.'",
+          "availability": "implemented",
+          "evidence": [
+            {
+              "path": "mobile/lib/src/features/settings/presentation/settings_page.dart",
+              "contains": "'That did not save. Try again.'"
+            }
+          ]
+        }
       ]
     },
     {
@@ -1303,13 +1760,11 @@
       "items": [
         {
           "label": "Explains a start-up or storage failure",
-          "state": "built",
-          "untested": true
+          "state": "built"
         },
         {
           "label": "Shows the practice-Firebase (emulator) check",
-          "state": "built",
-          "untested": true
+          "state": "built"
         },
         {
           "label": "Offer recovery from a corrupt database file",
@@ -1366,6 +1821,48 @@
         "p15",
         "p16",
         "p10"
+      ],
+      "states": [
+        {
+          "label": "Storage could not be opened",
+          "availability": "implemented",
+          "evidence": [
+            {
+              "path": "mobile/lib/src/app/forged_sent_app.dart",
+              "contains": "'Local storage could not be opened. Nothing is saved on this device.'"
+            }
+          ]
+        },
+        {
+          "label": "The practice-Firebase emulators are not available",
+          "availability": "implemented",
+          "evidence": [
+            {
+              "path": "mobile/lib/src/app/forged_sent_app.dart",
+              "contains": "'Local emulator not available. No cloud fallback was attempted.'"
+            }
+          ]
+        },
+        {
+          "label": "The practice-Firebase emulators answered",
+          "availability": "implemented",
+          "evidence": [
+            {
+              "path": "mobile/lib/src/app/forged_sent_app.dart",
+              "contains": "'Verified local Auth, Firestore and Storage emulators (demo-forgedandsent).'"
+            }
+          ]
+        },
+        {
+          "label": "Preview mode: no Firebase connection is configured",
+          "availability": "implemented",
+          "evidence": [
+            {
+              "path": "mobile/lib/src/app/forged_sent_app.dart",
+              "contains": "'Preview mode. No Firebase cloud connection configured.'"
+            }
+          ]
+        }
       ]
     },
     {
@@ -1380,19 +1877,55 @@
       "items": [
         {
           "label": "Today's card: where the day stands and the session to open",
-          "state": "built"
+          "state": "built",
+          "tests": [
+            {
+              "path": "mobile/test/features/workout/train_page_test.dart",
+              "contains": "Train shows today and this week, Monday to Sunday"
+            },
+            {
+              "path": "mobile/test/features/workout/train_page_test.dart",
+              "contains": "a rest day says so and offers no session"
+            }
+          ]
         },
         {
           "label": "'Your week', Monday to Sunday",
-          "state": "built"
+          "state": "built",
+          "tests": [
+            {
+              "path": "mobile/test/features/workout/train_page_test.dart",
+              "contains": "Train shows today and this week, Monday to Sunday"
+            },
+            {
+              "path": "mobile/test/features/workout/train_page_test.dart",
+              "contains": "week rows tell a screen reader the day and what it holds"
+            }
+          ]
         },
         {
           "label": "A card for a workout begun on an earlier day and not finished",
-          "state": "built"
+          "state": "built",
+          "tests": [
+            {
+              "path": "mobile/test/features/workout/workout_page_test.dart",
+              "contains": "stays on Train after today"
+            }
+          ]
         },
         {
           "label": "A new member has a session on his next lifting day (U1)",
-          "state": "built"
+          "state": "built",
+          "tests": [
+            {
+              "path": "mobile/test/features/workout/train_page_test.dart",
+              "contains": "a new member gets a session on his next lifting day, not "
+            },
+            {
+              "path": "mobile/test/features/workout/workout_plan_test.dart",
+              "contains": "gives him a session on his next lifting day, never a week "
+            }
+          ]
         },
         {
           "label": "Plan setup and editor: program, equipment, rest day and lifting days",
@@ -1583,6 +2116,48 @@
         "p15",
         "p16",
         "p10"
+      ],
+      "states": [
+        {
+          "label": "Loading his plan",
+          "availability": "implemented",
+          "evidence": [
+            {
+              "path": "mobile/lib/src/features/workout/presentation/train_page.dart",
+              "contains": "'Loading your plan…'"
+            }
+          ]
+        },
+        {
+          "label": "His plan could not be loaded",
+          "availability": "implemented",
+          "evidence": [
+            {
+              "path": "mobile/lib/src/features/workout/presentation/train_page.dart",
+              "contains": "'Your plan could not be loaded.'"
+            }
+          ]
+        },
+        {
+          "label": "Today's card and 'Your week'",
+          "availability": "implemented",
+          "evidence": [
+            {
+              "path": "mobile/lib/src/features/workout/presentation/train_page.dart",
+              "contains": "const FsSectionHead(title: 'Your week')"
+            }
+          ]
+        },
+        {
+          "label": "A workout from an earlier day is still open: 'Workout in progress'",
+          "availability": "implemented",
+          "evidence": [
+            {
+              "path": "mobile/lib/src/features/workout/presentation/train_page.dart",
+              "contains": "FsLabelCaps('Workout in progress'"
+            }
+          ]
+        }
       ]
     },
     {
@@ -1597,43 +2172,131 @@
       "items": [
         {
           "label": "Prayer gate with Amen and 'Not now' (Q11)",
-          "state": "built"
+          "state": "built",
+          "tests": [
+            {
+              "path": "mobile/test/features/workout/workout_page_test.dart",
+              "contains": "comes before starting, with Amen and a visible Not now"
+            },
+            {
+              "path": "mobile/test/features/workout/workout_page_test.dart",
+              "contains": "Not now returns without starting"
+            }
+          ]
         },
         {
           "label": "Set rows with last time's values, found by movement (U3)",
-          "state": "built"
+          "state": "built",
+          "tests": [
+            {
+              "path": "mobile/test/features/workout/workout_page_test.dart",
+              "contains": "stand beside each set, found by movement, not by position"
+            }
+          ]
         },
         {
           "label": "Rest timer: start, pause, resume, reset, 15 seconds less or more",
-          "state": "built"
+          "state": "built",
+          "tests": [
+            {
+              "path": "mobile/test/features/workout/workout_page_test.dart",
+              "contains": "pauses, resumes, resets and moves by 15 seconds"
+            },
+            {
+              "path": "mobile/test/features/workout/workout_page_test.dart",
+              "contains": "counts down from the rest the prescription writes"
+            }
+          ]
         },
         {
           "label": "Clock since Amen",
-          "state": "built"
+          "state": "built",
+          "tests": [
+            {
+              "path": "mobile/test/features/workout/workout_page_test.dart",
+              "contains": "shows the time since the session started"
+            },
+            {
+              "path": "mobile/test/features/workout/workout_page_test.dart",
+              "contains": "Amen starts the session and the clock"
+            }
+          ]
         },
         {
           "label": "Finish check: nothing finishes while a set he entered is not stored",
-          "state": "built"
+          "state": "built",
+          "tests": [
+            {
+              "path": "mobile/test/features/workout/workout_page_test.dart",
+              "contains": "a set that did not save holds Finish up until it is "
+            },
+            {
+              "path": "mobile/test/features/workout/workout_page_test.dart",
+              "contains": "a set with reps and no weight has to be fixed first"
+            }
+          ]
         },
         {
           "label": "Locked summary, with sets not counted listed",
-          "state": "built"
+          "state": "built",
+          "tests": [
+            {
+              "path": "mobile/test/features/workout/workout_page_test.dart",
+              "contains": "locks the workout into a summary and checks the Workout "
+            },
+            {
+              "path": "mobile/test/features/workout/workout_page_test.dart",
+              "contains": "a set with a weight and no reps does not hold Finish up, "
+            }
+          ]
         },
         {
           "label": "Everything logged survives the app being killed",
-          "state": "built"
+          "state": "built",
+          "tests": [
+            {
+              "path": "mobile/test/features/workout/drift_workout_repository_test.dart",
+              "contains": "kill mid-set and relaunch: every entered set is there and the "
+            },
+            {
+              "path": "mobile/integration_test/workout_restart_2_finish_test.dart",
+              "contains": "after the app was killed and started again, the two sets "
+            }
+          ]
         },
         {
           "label": "A session can be finished after midnight (U2)",
-          "state": "built"
+          "state": "built",
+          "tests": [
+            {
+              "path": "mobile/test/features/workout/workout_page_test.dart",
+              "contains": "it stays open past midnight and checks the box of the day "
+            }
+          ]
         },
         {
           "label": "Prescriptions show RPE and RIR",
-          "state": "built"
+          "state": "built",
+          "tests": [
+            {
+              "path": "mobile/test/features/workout/workout_page_test.dart",
+              "contains": "the page shows what the plan asks for today"
+            },
+            {
+              "path": "mobile/test/features/workout/prescription_test.dart",
+              "contains": "every prescription of the bundled Forged program is read as the "
+            }
+          ]
         },
         {
           "label": "A started workout opens without the program",
-          "state": "built"
+          "state": "built",
+          "tests": [
+            {
+              "path": "mobile/test/features/workout/workout_flush_test.dart",
+              "contains": "a started workout opens and takes a set when neither the plan nor "
+            }
+          ]
         },
         {
           "label": "Add or remove a set, up to twelve rows",
@@ -1644,6 +2307,20 @@
           "note": "Built; the contract addition and two golden images await approval.",
           "work": [
             "Add or remove a set during a workout"
+          ],
+          "tests": [
+            {
+              "path": "mobile/test/features/workout/workout_page_test.dart",
+              "contains": "\"Add set\" puts one more row under the exercise, with the "
+            },
+            {
+              "path": "mobile/test/features/workout/workout_page_test.dart",
+              "contains": "a row he added can be removed while it is empty; a row "
+            },
+            {
+              "path": "mobile/test/features/workout/workout_page_test.dart",
+              "contains": "an exercise takes twelve rows and no more"
+            }
           ]
         },
         {
@@ -1655,6 +2332,16 @@
           "note": "Built; the contract addition and six golden images await approval.",
           "work": [
             "Supersets are shown grouped together"
+          ],
+          "tests": [
+            {
+              "path": "mobile/test/features/workout/workout_page_test.dart",
+              "contains": "before the workout is started: the two exercises stand in "
+            },
+            {
+              "path": "mobile/test/features/workout/workout_golden_test.dart",
+              "contains": "a superset, grouped, $name"
+            }
           ]
         },
         {
@@ -1666,6 +2353,16 @@
           "note": "Built and measured on an Android emulator; ADR-0011 is proposed and iOS has not been seen.",
           "work": [
             "The rest timer alerts at zero, also when the phone is locked"
+          ],
+          "tests": [
+            {
+              "path": "mobile/test/features/workout/rest_alert_test.dart",
+              "contains": "schedules exactly one alert, for the stored end of the rest"
+            },
+            {
+              "path": "mobile/test/features/workout/rest_alert_keeper_test.dart",
+              "contains": "has the phone hold exactly one alert, for the stored end"
+            }
           ]
         },
         {
@@ -1875,28 +2572,79 @@
         "drawExPicker",
         "openLiftHistory",
         "openWorkoutImage",
-        "openShare"
+        "openShare",
+        "openFixes"
       ],
       "states": [
         {
+          "label": "Loading the workout",
+          "availability": "implemented",
+          "evidence": [
+            {
+              "path": "mobile/lib/src/features/workout/presentation/workout_page.dart",
+              "contains": "'Loading the workout…'"
+            }
+          ]
+        },
+        {
+          "label": "The workout could not be loaded, with 'Try again'",
+          "availability": "implemented",
+          "evidence": [
+            {
+              "path": "mobile/lib/src/features/workout/presentation/workout_page.dart",
+              "contains": "'This workout could not be loaded.'"
+            }
+          ]
+        },
+        {
           "label": "Before it is started: the plan and 'Pray, then train'",
-          "availability": "implemented"
+          "availability": "implemented",
+          "evidence": [
+            {
+              "path": "mobile/lib/src/features/workout/presentation/workout_page.dart",
+              "contains": "label: 'Pray, then train'"
+            }
+          ]
         },
         {
           "label": "The workout prayer",
-          "availability": "implemented"
+          "availability": "implemented",
+          "evidence": [
+            {
+              "path": "mobile/lib/src/features/workout/presentation/workout_prayer_dialog.dart",
+              "contains": "title: 'Workout prayer'"
+            }
+          ]
         },
         {
           "label": "Logging sets, with rest",
-          "availability": "implemented"
+          "availability": "implemented",
+          "evidence": [
+            {
+              "path": "mobile/lib/src/features/workout/presentation/workout_page.dart",
+              "contains": "'Log each set, then rest.'"
+            }
+          ]
         },
         {
           "label": "Finish check",
-          "availability": "implemented"
+          "availability": "implemented",
+          "evidence": [
+            {
+              "path": "mobile/lib/src/features/workout/presentation/workout_page.dart",
+              "contains": "title = 'Some sets are blank';"
+            }
+          ]
         },
         {
           "label": "Locked summary",
-          "availability": "implemented"
+          "availability": "implemented",
+          "evidence": [
+            {
+              "path": "mobile/lib/src/features/workout/presentation/workout_page.dart",
+              "contains": "'Finished. Locked.'"
+            }
+          ]
         },
         {
           "label": "Stop · Pain (FNS-008)",
@@ -2362,19 +3110,55 @@
       "items": [
         {
           "label": "Entries newest first, with the when-line and a 220-character preview",
-          "state": "built"
+          "state": "built",
+          "tests": [
+            {
+              "path": "mobile/test/features/journal/journal_page_test.dart",
+              "contains": "lists his entries newest first, with when each was written"
+            },
+            {
+              "path": "mobile/test/features/journal/journal_page_test.dart",
+              "contains": "shows the start of a long entry, as the prototype does"
+            }
+          ]
         },
         {
           "label": "Open an entry",
-          "state": "built"
+          "state": "built",
+          "tests": [
+            {
+              "path": "mobile/test/features/journal/journal_page_test.dart",
+              "contains": "opens with his words and saves the change to the same entry"
+            }
+          ]
         },
         {
           "label": "Start a new entry",
-          "state": "built"
+          "state": "built",
+          "tests": [
+            {
+              "path": "mobile/test/features/journal/journal_page_test.dart",
+              "contains": "a new entry written there is saved and listed there"
+            },
+            {
+              "path": "mobile/test/features/journal/journal_page_test.dart",
+              "contains": "on Today opens an empty entry and saves it"
+            }
+          ]
         },
         {
           "label": "Entries are private and stay on the phone (Q8)",
-          "state": "built"
+          "state": "built",
+          "tests": [
+            {
+              "path": "mobile/test/features/journal/journal_privacy_test.dart",
+              "contains": "nothing in the journal feature, or the database, imports Firebase"
+            },
+            {
+              "path": "mobile/test/features/journal/journal_privacy_test.dart",
+              "contains": "no message goes to a Firebase plugin, and his words go to no plugin "
+            }
+          ]
         },
         {
           "label": "Tags",
@@ -2511,6 +3295,48 @@
         "p15",
         "p16",
         "p10"
+      ],
+      "states": [
+        {
+          "label": "Loading his journal",
+          "availability": "implemented",
+          "evidence": [
+            {
+              "path": "mobile/lib/src/features/journal/presentation/journal_page.dart",
+              "contains": "'Loading your journal…'"
+            }
+          ]
+        },
+        {
+          "label": "His journal could not be read",
+          "availability": "implemented",
+          "evidence": [
+            {
+              "path": "mobile/lib/src/features/journal/presentation/journal_page.dart",
+              "contains": "'Your journal could not be read.'"
+            }
+          ]
+        },
+        {
+          "label": "Nothing written yet",
+          "availability": "implemented",
+          "evidence": [
+            {
+              "path": "mobile/lib/src/features/journal/presentation/journal_page.dart",
+              "contains": "'Nothing written yet. Write under today’s reading, or tap New entry '"
+            }
+          ]
+        },
+        {
+          "label": "His entries, newest first",
+          "availability": "implemented",
+          "evidence": [
+            {
+              "path": "mobile/lib/src/features/journal/presentation/journal_page.dart",
+              "contains": "label: 'Open entry from $when. $preview'"
+            }
+          ]
+        }
       ]
     },
     {
@@ -2525,23 +3351,65 @@
       "items": [
         {
           "label": "Write a new entry",
-          "state": "built"
+          "state": "built",
+          "tests": [
+            {
+              "path": "mobile/test/features/journal/journal_page_test.dart",
+              "contains": "on Today opens an empty entry and saves it"
+            },
+            {
+              "path": "mobile/test/features/journal/journal_entry_test.dart",
+              "contains": "nothing, or only blank space, is not an entry"
+            }
+          ]
         },
         {
           "label": "Change an entry",
-          "state": "built"
+          "state": "built",
+          "tests": [
+            {
+              "path": "mobile/test/features/journal/journal_page_test.dart",
+              "contains": "opens with his words and saves the change to the same entry"
+            },
+            {
+              "path": "mobile/test/features/journal/drift_journal_repository_test.dart",
+              "contains": "an edit and a delete both survive a restart (P06 acceptance 3)"
+            }
+          ]
         },
         {
           "label": "Delete an entry; discarding a draft takes a second tap",
-          "state": "built"
+          "state": "built",
+          "tests": [
+            {
+              "path": "mobile/test/features/journal/journal_page_test.dart",
+              "contains": "takes a second tap, then the entry is gone"
+            }
+          ]
         },
         {
           "label": "A failed save keeps the text and says so",
-          "state": "built"
+          "state": "built",
+          "tests": [
+            {
+              "path": "mobile/test/features/journal/journal_page_test.dart",
+              "contains": "a failed save keeps his text on screen and the retry works"
+            }
+          ]
         },
         {
           "label": "Typing is kept when the entry is deleted on the other tab or the tab is tapped again",
-          "state": "built"
+          "state": "built",
+          "tests": [
+            {
+              "path": "mobile/test/features/journal/journal_page_test.dart",
+              "contains": "an entry deleted on the other tab while he was changing it "
+            },
+            {
+              "path": "mobile/test/features/journal/journal_page_test.dart",
+              "contains": "tab he is already on, while a save "
+            }
+          ]
         },
         {
           "label": "Tags on an entry",
@@ -2662,6 +3530,78 @@
         "p15",
         "p16",
         "p10"
+      ],
+      "states": [
+        {
+          "label": "Loading the entry",
+          "availability": "implemented",
+          "evidence": [
+            {
+              "path": "mobile/lib/src/features/journal/presentation/journal_entry_page.dart",
+              "contains": "'Loading your entry…'"
+            }
+          ]
+        },
+        {
+          "label": "A new entry, or one opened to change",
+          "availability": "implemented",
+          "evidence": [
+            {
+              "path": "mobile/lib/src/features/journal/presentation/journal_entry_page.dart",
+              "contains": "isNew ? 'Journal' : 'Edit your entry'"
+            }
+          ]
+        },
+        {
+          "label": "Save with nothing written: 'Write something first.'",
+          "availability": "implemented",
+          "evidence": [
+            {
+              "path": "mobile/lib/src/features/journal/presentation/journal_entry_page.dart",
+              "contains": "'Write something first.'"
+            }
+          ]
+        },
+        {
+          "label": "A save that failed: the text stays",
+          "availability": "implemented",
+          "evidence": [
+            {
+              "path": "mobile/lib/src/features/journal/presentation/journal_entry_page.dart",
+              "contains": "'That did not save. Your entry is still here. Try again.'"
+            }
+          ]
+        },
+        {
+          "label": "Delete, asked a second time",
+          "availability": "implemented",
+          "evidence": [
+            {
+              "path": "mobile/lib/src/features/journal/presentation/journal_entry_page.dart",
+              "contains": "'Tap again to delete this entry'"
+            }
+          ]
+        },
+        {
+          "label": "A delete that failed: the entry stays",
+          "availability": "implemented",
+          "evidence": [
+            {
+              "path": "mobile/lib/src/features/journal/presentation/journal_entry_page.dart",
+              "contains": "'That did not delete. Your entry is still here. Try again.'"
+            }
+          ]
+        },
+        {
+          "label": "The entry is gone: 'This entry is no longer in your journal.'",
+          "availability": "implemented",
+          "evidence": [
+            {
+              "path": "mobile/lib/src/features/journal/presentation/journal_entry_page.dart",
+              "contains": "'This entry is no longer in your journal.'"
+            }
+          ]
+        }
       ]
     },
     {
@@ -3024,7 +3964,9 @@
         "drawFeed",
         "drawFeedInner",
         "openReactPicker",
-        "drawTagBells"
+        "drawTagBells",
+        "openTags",
+        "drawChips"
       ],
       "routes": [
         {
@@ -3160,7 +4102,7 @@
       "availability": "planned",
       "outcome": "Sign in, and keep the days he logged before he had an account.",
       "gap": "Not started. The design is approved (Apple, Google, or email and password; no app lock). The contract is proposed.",
-      "nextAction": "Read PR #108 and approve or change the S4a contract.",
+      "nextAction": "Answer W1, W2 and W3 on the S4a contract, then approve the contract or change it.",
       "waitingOn": "maintainer-approval",
       "items": [
         {
@@ -3280,8 +4222,8 @@
       "group": "account",
       "availability": "planned",
       "outcome": "Keep his days on his account, see them on a second phone, sign out, and delete his account.",
-      "gap": "Not started. Workout logs now sync in S4a (answer of 2026-11-28), and how two phones editing one workout are reconciled is not decided.",
-      "nextAction": "Read PR #108 and approve or change the S4a contract.",
+      "gap": "Not started. His finished workouts sync in S4a (answer of 2026-11-28). Three questions about that are open in the contract: two phones changing one workout (W1), a running rest timer (W2) and his workout plan (W3).",
+      "nextAction": "Answer W1, W2 and W3 on the S4a contract, then approve the contract or change it.",
       "waitingOn": "maintainer-approval",
       "items": [
         {
@@ -3293,8 +4235,11 @@
           "state": "remaining"
         },
         {
-          "label": "Workout logs sync",
-          "state": "remaining"
+          "label": "His finished workouts are kept on his account and shown on his other phones",
+          "state": "remaining",
+          "blockedBy": [
+            "s4a-w1"
+          ]
         },
         {
           "label": "Sign out of this phone",
@@ -3318,7 +4263,10 @@
         }
       ],
       "blockedBy": [
-        "s4a"
+        "s4a",
+        "s4a-w1",
+        "s4a-w2",
+        "s4a-w3"
       ],
       "then": "Ask for the S4a build prompt that replaces P09, then build from the approved contract.",
       "requirements": [
@@ -3556,6 +4504,11 @@
         {
           "label": "Ask: keyword search with 'take me there'",
           "state": "remaining"
+        },
+        {
+          "label": "'Show me around': the tour of the tabs offered at the end of setup",
+          "state": "remaining",
+          "note": "In the prototype only. No contract says whether the app keeps it."
         }
       ],
       "blockedBy": [
@@ -3566,7 +4519,8 @@
       ],
       "prototype": [
         "openHelp",
-        "openAsk"
+        "openAsk",
+        "drawTour"
       ],
       "components": [
         "ui",
@@ -4280,13 +5234,18 @@
           "scope": "pilot",
           "basis": "recorded",
           "waitingOn": "maintainer-approval",
-          "nextAction": "Approve the S4a contract; the build follows.",
+          "nextAction": "Answer the three open questions on the S4a contract, then approve it; the build follows.",
           "blockedBy": [
             "s4a"
           ],
           "then": "Ask for the S4a build prompt that replaces P09, then build from the approved contract.",
           "work": [
             "S4a Sign-in and his own data on his account"
+          ],
+          "prompts": [
+            "p17",
+            "p15",
+            "p10"
           ]
         },
         {
@@ -4305,6 +5264,11 @@
               "path": "docs/features/sign-in-own-data-sync/requirements.md",
               "contains": "**Delete his account.**"
             }
+          ],
+          "prompts": [
+            "p17",
+            "p15",
+            "p10"
           ]
         },
         {
@@ -4320,6 +5284,9 @@
           ],
           "work": [
             "S4b Groups, teams, scoring, first board"
+          ],
+          "prompts": [
+            "p17"
           ]
         },
         {
@@ -4362,6 +5329,9 @@
           "nextAction": "Your own to-do. The work board says it blocks public release; your answer of 2026-11-30 puts every release item but the store listing in the pilot build.",
           "work": [
             "Scripture licence"
+          ],
+          "prompts": [
+            "p17"
           ]
         },
         {
@@ -4405,6 +5375,9 @@
           "nextAction": "High now: the photo is already public in this repository.",
           "work": [
             "Hero photograph's origin and licence"
+          ],
+          "prompts": [
+            "p17"
           ]
         },
         {
@@ -4498,6 +5471,9 @@
             "The reading's labels without slashes; Crossway's current notice",
             "Add or remove a set during a workout",
             "Supersets are shown grouped together"
+          ],
+          "prompts": [
+            "p17"
           ]
         },
         {
@@ -4545,6 +5521,9 @@
           ],
           "work": [
             "The rest timer alerts at zero, also when the phone is locked"
+          ],
+          "prompts": [
+            "p17"
           ]
         },
         {
@@ -4569,6 +5548,10 @@
           "nextAction": "Read the live alerts on GitHub.",
           "work": [
             "Review the Dependabot alerts on main"
+          ],
+          "prompts": [
+            "p17",
+            "p15"
           ]
         }
       ]

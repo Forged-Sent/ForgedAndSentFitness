@@ -80,19 +80,19 @@ The page flow is the whole app on one page: every screen from app start to the l
 | Part | What it tells you |
 |---|---|
 | Four numbers | **Built**, **Tested**, **Verified** and **Release**, for the whole app |
-| Next up | Work with nothing in its way, built screens first. **Copy task brief** puts the prompt and everything the Atlas knows about that screen on the clipboard |
+| Next up | Work with nothing in its way, built screens first. **Copy task brief** puts the prompt and everything the Atlas knows about that screen or release item on the clipboard |
 | Waiting on you | One line per answer, approval, licence or phone run the maintainer owes, with what it holds up. **Copy decision brief** does the same for [P17](../../reviews/2026-11-10-prototype-to-flutter/prompts/P17-record-a-decision.md) |
 | The journey | Screens in lanes by tab. Solid arrows work today, dashed ones are planned in a record, dotted ones no record decides. Select a screen to light up the paths in and out |
 | Selected screen | Where it stands, its next action, what is in its way, how he gets here and where it leads, every scope item, its contracts and acceptance, where it has run, and its prompts. **Engineering view** opens the files, routes, tests and records |
-| Release checklist | Items the app needs before the pilot build or the public release, apart from any screen |
-| Is everything here? | How much of the prototype, the parity page, the contracts and the work board this inventory accounts for, and what it does not |
+| Release checklist | Items the app needs before the pilot build or the public release, apart from any screen. Each open item has a brief for whoever moves next: a task brief for an agent, a decision or verification brief for the maintainer |
+| Is everything here? | How much of the prototype, the parity page, the contracts, the work board and the open decision records this inventory accounts for, and what it does not |
 
 Cards do not launch the app, and no button runs an agent.
 
 ### What the numbers count
 
 - **Built:** scope items that exist in the Flutter app, out of every item listed for the finished app.
-- **Tested:** built items on a screen that has at least one test file named in its contract's `verified_tests` frontmatter. This is a record that a test exists and was run once. It is per screen, not per behavior, and nothing is re-run.
+- **Tested:** built items that name a test of their own: a test file in the `verified_tests` frontmatter of a contract linked to the screen or to the item, and a quoted line of that file (the test's name, or the comment at its assertion). A screen having tests earns its items nothing. This is a record that a test of that behavior exists and was run once; nothing is re-run, and nobody has judged how well the test covers the behavior.
 - **Verified:** tested items on a screen with a recorded passing run on a real Android phone **and** a real iPhone. Emulator and simulator runs are shown and earn nothing.
 - **Release:** release checklist items closed. The headline counts the pilot build, which needs every item except those marked public release only.
 
@@ -105,12 +105,12 @@ The inventory holds only what no other file says. The rest is read at build time
 | Fact | Read from |
 |---|---|
 | A contract's status, approval and verified tests | The frontmatter of `docs/features/*/requirements.md` or `feature.md` |
-| Whether a blocker is still open | The contract's status (`approved` closes it) or its work-board row (`Done` closes it). A blocker with neither stays open until it is removed from the inventory |
+| Whether a blocker is still open | The contract's status (`approved` closes it), its decision record under `docs/decisions/` (anything but `status: open` closes it), or its work-board row (`Done` closes it). A blocker with none of these stays open until it is removed from the inventory |
 | A task's state | [WORK](../../knowledge/WORK.md) |
-| What is unaccounted for | `index.html` (functions named `draw…` and `open…`, matched by name), the [parity page](../../knowledge/PROTOTYPE-PARITY.md), the contracts and WORK |
+| What is unaccounted for | `index.html` (functions named `draw…` and `open…`, matched by name), the [parity page](../../knowledge/PROTOTYPE-PARITY.md), the contracts, WORK, and decision records that read `status: open` with no blocker naming them |
 | Next up, Waiting on you, journey order | Worked out from the items, blockers and paths |
 
-So approving a contract moves its screens out of **Waiting on you** and into **Next up** with no edit to `page-flow.json`. Once everything a screen or release item waited on has closed, its request to the maintainer is spent: its next action becomes its `then` text, or a default that says to prepare the first task.
+So approving a contract, or answering a question in its decision record, moves what it held up out of **Waiting on you** with no edit to `page-flow.json`; a screen with nothing left in its way goes to **Next up**. Once everything a screen or release item waited on has closed, its request to the maintainer is spent: its next action becomes its `then` text, or a default that says to prepare the first task.
 
 Contracts that exist only in an open pull request are listed under `proposals` with the pull request number. Their screens show the contract as proposed, and a planned path may cite the proposal in place of a file.
 
@@ -119,13 +119,14 @@ Contracts that exist only in an open pull request are listed under `proposals` w
 When a pull request builds or changes a screen, update that screen in `page-flow.json` in the same pull request:
 
 - move the item from `remaining` to `built`. Give it a `source` file when one file shows it; without one it rests on the screen's first part, and loses its credit if that file goes;
-- add the test files to `tests` once they are in the contract's `verified_tests`;
+- give the item its `tests`: for each, the test file's path and a `contains` quote of the test's name, once the file is in the contract's `verified_tests`. An item with no test of its own stays built and not tested. If the test belongs to another contract's record, name that contract in the item's `requirements`;
+- add or change the screen's `states` (loading, failed, empty and so on), each with a quote of the line that shows it;
 - add the route with quoted path literals that cover it, and the path that reaches it with a quote from the router;
 - after a run on a device, add a `deviceRuns` entry that quotes the record of it.
 
 Then run `python3 tooling/architecture/build_explorer.py --check --strict`.
 
-The validator rejects, in both modes, a fault in the inventory itself: a missing field, an unknown id, a path that leaves the repository, a built item on an unbuilt screen, a hand-written percentage, a route its quotes do not cover, a built path into an unbuilt screen, a planned path with no record, a device run on an unbuilt screen, and a screen that no path from app start reaches. A path nobody has decided is entered as `undecided` with a note; it is drawn dotted and counted in the summary.
+The validator rejects, in both modes, a fault in the inventory itself: a missing field, an unknown id, a path that leaves the repository, a built item on an unbuilt screen, a test named by an item that is not built, a decision record named by a blocker that is not a decision, a hand-written percentage, a route its quotes do not cover, a built path into an unbuilt screen, a planned path with no record, a device run on an unbuilt screen, and a screen that no path from app start reaches. A path nobody has decided is entered as `undecided` with a note; it is drawn dotted and counted in the summary.
 
 An evidence quote must be unique in its file. Where the same text appears more than once, add `after` with a nearby line that is unique (for example `"after": "return SettingsPage("`); the quote is then the first match after that anchor, so a line added elsewhere cannot move it. Counting matches (`occurrence`) is not supported.
 
@@ -133,7 +134,7 @@ An evidence quote must be unique in its file. Where the same text appears more t
 
 The inventory quotes lines from the router, the contracts and the work board, and those files change in pull requests that have nothing to do with the Atlas. A reworded line, a renamed file, a quote that now appears twice, a closed work-board row or a test removed from `verified_tests` is **drift**. Drift does not fail `ci-gate`:
 
-- the affected item earns no credit: a built item whose file is gone counts as not built, a screen whose test left the record counts as not tested, a device run or closed release item whose record changed counts for nothing;
+- the affected item earns no credit: a built item whose file is gone counts as not built, an item whose test was renamed or left the record counts as not tested, a device run or closed release item whose record changed counts for nothing. A state whose quoted line moved is marked and costs nothing;
 - it is listed in the **Needs attention** panel at the top of the page flow, with every place it shows;
 - `build_explorer.py` prints each one, and in GitHub Actions raises it as a warning on `page-flow.json`.
 
@@ -145,3 +146,5 @@ Drift can only lower a number, never raise one. To clear an item, update the quo
 - Prototype coverage is matched by function name from `index.html` on this branch. It is not a trace of behavior, and it does not see v254, which lives on another branch.
 - Scope items for screens that are not built come from the parity page and the 2026-11-10 review. They are what the prototype does, not an approved requirement: each such screen is blocked on a contract.
 - Release items marked **Proposed** were suggested by a review and are not a recorded requirement until the maintainer confirms them.
+- **Tested** says a named test exists in a contract's record. The pairing of a test with an item is curated: it is checked for the file and the quoted name, not for what the test asserts.
+- The app shell, app start and Build status have no contract, so their items cannot be tested by this rule even where a test exercises them.
