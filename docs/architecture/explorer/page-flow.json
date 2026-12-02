@@ -1,18 +1,22 @@
 {
-  "schema": 1,
-  "methodology": "Delivery checklist completion = completed checks / six checks. Each check has equal weight. It measures recorded delivery milestones, not effort, time remaining, prototype parity, or permission to release. Unverified, blocked and remaining checks earn no credit. The full feature scope and shared release gates stay visible.",
+  "schema": 2,
+  "methodology": "Built = scope items that exist in the Flutter app, out of every item listed. Verified = built items whose screen has a test in its contract's verified_tests record and a recorded passing run on a real Android phone and a real iPhone. Release = release checklist items closed. Every item counts the same; nothing is weighted by effort or time. Unbuilt work stays in the count, and an item leaves it only by a recorded decision (see Archived). These are counts of recorded facts at this revision. They are not an estimate and not permission to release.",
   "groups": [
+    {
+      "id": "start",
+      "label": "Start"
+    },
     {
       "id": "today",
       "label": "Today"
     },
     {
-      "id": "fuel",
-      "label": "Fuel"
-    },
-    {
       "id": "train",
       "label": "Train"
+    },
+    {
+      "id": "fuel",
+      "label": "Fuel"
     },
     {
       "id": "walk",
@@ -28,79 +32,410 @@
     },
     {
       "id": "account",
-      "label": "Account & onboarding"
+      "label": "Account and setup"
     },
     {
       "id": "other",
-      "label": "Other planned screens"
+      "label": "Help and owner"
     }
   ],
-  "criteria": [
+  "decisions": [
     {
-      "id": "screen",
-      "label": "Screen and navigation",
-      "status": "remaining",
-      "note": "A working Flutter screen and routes are required; a placeholder earns no credit.",
+      "id": "atlas-2026-11-30-pilot-scope",
+      "date": "2026-11-30",
+      "text": "The pilot is the full release app as far as functionality. Every screen is in it, and the Atlas must be fully inclusive.",
+      "status": "Answered in conversation. Recorded by the pull request that added it; the maintainer's merge is the approval."
+    },
+    {
+      "id": "atlas-2026-11-30-archived",
+      "date": "2026-11-30",
+      "text": "Paul & Timothy mentoring, and the legacy log, family report and junior challenge, are archived or for later. They are not part of the finished-app count.",
+      "status": "Answered in conversation. Recorded by the pull request that added it; the maintainer's merge is the approval."
+    },
+    {
+      "id": "atlas-2026-11-30-owners",
+      "date": "2026-11-30",
+      "text": "No named owner per item. The maintainer decides; Codex reviews Claude's work and Claude reviews Codex's. What matters is that it gets reviewed.",
+      "status": "Answered in conversation. Recorded by the pull request that added it; the maintainer's merge is the approval."
+    },
+    {
+      "id": "atlas-2026-11-30-progress",
+      "date": "2026-11-30",
+      "text": "Progress is counted scope items and three numbers (Built, Verified, Release) in place of six equal checks.",
+      "status": "Answered in conversation. Recorded by the pull request that added it; the maintainer's merge is the approval."
+    },
+    {
+      "id": "atlas-2026-11-30-pilot-release",
+      "date": "2026-11-30",
+      "text": "The pilot build needs every release item except the public store listing.",
+      "status": "Answered in conversation. Recorded by the pull request that added it; the maintainer's merge is the approval."
+    }
+  ],
+  "proposals": [
+    {
+      "id": "pr-109",
+      "label": "Health contracts for the Flutter pilot (plan setup and screening, check-in and pain, set timer)",
+      "pr": 109,
+      "contracts": [
+        "FNS-007",
+        "FNS-008",
+        "FNS-009"
+      ]
+    }
+  ],
+  "blockers": [
+    {
+      "id": "s4a",
+      "type": "contract",
+      "label": "S4a contract (FNS-005) is proposed, not approved",
+      "waitingOn": "maintainer-approval",
+      "detail": "Sign-in, his own data on his account, sync, sign-out and account deletion. PR #108 revises it with the answers of 2026-11-28 and lists three questions still open. A build prompt replaces P09 only after approval.",
+      "prompts": [
+        "p17",
+        "p08",
+        "p09"
+      ],
+      "contract": "FNS-005",
+      "pr": 108,
+      "work": "S4a Sign-in and his own data on his account",
       "evidence": [
         {
-          "path": "docs/knowledge/PROTOTYPE-PARITY.md"
+          "path": "docs/features/sign-in-own-data-sync/requirements.md"
         }
       ]
     },
     {
-      "id": "behavior",
-      "label": "Working core behavior",
-      "status": "remaining",
-      "note": "The current feature slice needs working rules and appropriate data handling.",
+      "id": "s4b",
+      "type": "contract",
+      "label": "S4b contract (FNS-006) is a stub with parked questions",
+      "waitingOn": "maintainer-decision",
+      "detail": "Groups, teams, scoring and the first board. It starts after S4a is merged; its parked questions are not asked before then.",
+      "prompts": [
+        "p17",
+        "p08"
+      ],
+      "contract": "FNS-006",
+      "work": "S4b Groups, teams, scoring, first board",
       "evidence": [
         {
-          "path": "docs/knowledge/PROTOTYPE-PARITY.md"
+          "path": "docs/features/groups-teams-board/requirements.md"
         }
       ]
     },
     {
-      "id": "scope",
-      "label": "Full agreed feature scope",
-      "status": "remaining",
-      "note": "Remaining product behavior and unresolved decisions must be closed; the original slice is only part of the feature.",
+      "id": "fns-007",
+      "type": "contract",
+      "label": "Plan setup and health screening (FNS-007) is proposed in PR #109",
+      "waitingOn": "maintainer-approval",
+      "detail": "Still open in that contract: the three easier movements, the 45-minute promise, coming back after a red flag, 'clinician' or 'doctor', backups and export for these answers, and three failure cases.",
+      "prompts": [
+        "p17"
+      ],
+      "contract": "FNS-007",
+      "pr": 109
+    },
+    {
+      "id": "fns-008",
+      "type": "contract",
+      "label": "Pre-session check-in and pain flow (FNS-008) is proposed in PR #109",
+      "waitingOn": "maintainer-approval",
+      "detail": "Still open: what makes two sessions comparable, whether the session continues as written after Stop · Pain, how a pain rest day is scored, and a plain Back that records nothing.",
+      "prompts": [
+        "p17"
+      ],
+      "contract": "FNS-008",
+      "pr": 109
+    },
+    {
+      "id": "emergency-words",
+      "type": "decision",
+      "label": "The exact words of the one emergency line on the Stop screen",
+      "waitingOn": "maintainer-approval",
+      "detail": "The draft sentence was given on 2026-11-28 and is not approved. The line is blocked until its words are.",
+      "prompts": [
+        "p17"
+      ],
+      "pr": 109
+    },
+    {
+      "id": "fns-009",
+      "type": "contract",
+      "label": "Set timer, timed rounds and keypad (FNS-009) is proposed in PR #109",
+      "waitingOn": "maintainer-approval",
+      "detail": "Low risk and not discussed yet.",
+      "prompts": [
+        "p17"
+      ],
+      "contract": "FNS-009",
+      "pr": 109
+    },
+    {
+      "id": "adr-0011",
+      "type": "decision",
+      "label": "ADR-0011 (rest alert notifications) and its contract addition are proposed",
+      "waitingOn": "maintainer-approval",
+      "detail": "Built. Accept or change the ADR and the addition to FNS-004. The alert has never been seen on iOS.",
+      "prompts": [
+        "p17"
+      ],
+      "work": "The rest timer alerts at zero, also when the phone is locked",
       "evidence": [
         {
-          "path": "docs/knowledge/PROTOTYPE-PARITY.md"
+          "path": "docs/architecture/ADR-0011-rest-alert-notifications.md"
         }
       ]
     },
     {
-      "id": "tests",
-      "label": "Automated verification recorded",
-      "status": "unverified",
-      "note": "Record meaningful positive, failure and persistence checks against the implemented slice.",
+      "id": "fns-004-additions",
+      "type": "decision",
+      "label": "Two additions to FNS-004 await approval: add or remove a set, and supersets drawn as one group",
+      "waitingOn": "maintainer-approval",
+      "detail": "Both are built and marked proposed in the contract. Their golden images are drawn and not approved.",
+      "prompts": [
+        "p17"
+      ],
       "evidence": [
         {
-          "path": "docs/knowledge/PROTOTYPE-PARITY.md"
+          "path": "docs/features/workout-logging/feature.md",
+          "contains": "## Proposed addition, written after the approval: add or remove a set"
         }
       ]
     },
     {
-      "id": "devices",
-      "label": "Android and iOS device acceptance",
-      "status": "unverified",
-      "note": "Emulator, simulator and widget checks do not establish acceptance on physical Android and iPhone devices.",
-      "evidence": [
-        {
-          "path": "docs/knowledge/WORK.md"
-        }
-      ]
+      "id": "corrupt-database",
+      "type": "decision",
+      "label": "What to keep, and what to tell him, when the database file is corrupt",
+      "waitingOn": "maintainer-decision",
+      "detail": "Today the app opens on Build status at every start until its data is cleared.",
+      "prompts": [
+        "p17"
+      ],
+      "work": "Recover from a corrupt database file"
     },
     {
-      "id": "release",
-      "label": "Release requirements closed",
-      "status": "blocked",
-      "note": "Close this feature's privacy, accessibility, content and operational requirements plus the shared release gates.",
-      "evidence": [
-        {
-          "path": "docs/knowledge/WORK.md"
-        }
-      ]
+      "id": "never-finished",
+      "type": "decision",
+      "label": "How long a started workout may stay open, and what happens to it then",
+      "waitingOn": "maintainer-decision",
+      "detail": "A started session stays open with no limit; the only way to clear it is to finish it.",
+      "prompts": [
+        "p17"
+      ],
+      "work": "A workout that is never finished"
+    },
+    {
+      "id": "reorder",
+      "type": "decision",
+      "label": "Reordering exercises: for that session only, and do the two lifts of a superset move as one?",
+      "waitingOn": "maintainer-decision",
+      "detail": "Asked for on 2026-11-21.",
+      "prompts": [
+        "p17"
+      ],
+      "work": "Reorder exercises within a workout"
+    },
+    {
+      "id": "rest-day-activity",
+      "type": "decision",
+      "label": "What a rest-day activity is, and whether it checks a box on Today",
+      "waitingOn": "maintainer-decision",
+      "detail": "Asked for on 2026-11-21.",
+      "prompts": [
+        "p17"
+      ],
+      "work": "An optional or extra activity on a rest day"
+    },
+    {
+      "id": "c-today",
+      "type": "decision",
+      "label": "Today's remaining cards and boxes",
+      "waitingOn": "maintainer-decision",
+      "detail": "My Creed box, first orders, 'Your two' habits, the Stand Firm creed card, grace and sit-out cards, the Sabbath-only weigh-in and photos, and the mission-complete dialog. FNS-002 covers the devotional box only.",
+      "prompts": [
+        "p17",
+        "p15"
+      ],
+      "family": "No approved contract yet"
+    },
+    {
+      "id": "c-fuel",
+      "type": "decision",
+      "label": "Fuel: nutrition, water and fasting",
+      "waitingOn": "maintainer-decision",
+      "detail": "The fasting rule (R3) is decided as private and unscored (Q3). Nothing else about Fuel, the Hydrate box or the Calories box is specified.",
+      "prompts": [
+        "p17",
+        "p15"
+      ],
+      "family": "No approved contract yet"
+    },
+    {
+      "id": "c-steps",
+      "type": "decision",
+      "label": "Steps and health data",
+      "waitingOn": "maintainer-decision",
+      "detail": "The Steps box, the steps chart and any health connection. The prototype's health settings are stubs.",
+      "prompts": [
+        "p17",
+        "p15"
+      ],
+      "family": "No approved contract yet"
+    },
+    {
+      "id": "c-train",
+      "type": "decision",
+      "label": "The rest of Train",
+      "waitingOn": "maintainer-decision",
+      "detail": "Calendar strip and other weeks, move day, reset week, own workouts, the alternate-day choice, the volume and weight charts, 'New to the gym' and 'Ready to protect'.",
+      "prompts": [
+        "p17",
+        "p15"
+      ],
+      "family": "No approved contract yet"
+    },
+    {
+      "id": "c-workout",
+      "type": "decision",
+      "label": "The rest of the workout page",
+      "waitingOn": "maintainer-decision",
+      "detail": "Swaps, add exercise, PR points, share to Rally, the workout image, warm-up and cool-down, the coach's guidance, ratings, weight advice, lift notes and history, warm-up sets, auto-fill, pause, and unlock to edit. S3 left these out.",
+      "prompts": [
+        "p17",
+        "p15"
+      ],
+      "family": "No approved contract yet"
+    },
+    {
+      "id": "c-exercise",
+      "type": "decision",
+      "label": "Exercise detail",
+      "waitingOn": "maintainer-decision",
+      "detail": "The prototype's video is an outbound link; the reference media and content need checking.",
+      "prompts": [
+        "p17",
+        "p15"
+      ],
+      "family": "No approved contract yet"
+    },
+    {
+      "id": "c-challenges",
+      "type": "decision",
+      "label": "Weekly challenges",
+      "waitingOn": "maintainer-decision",
+      "detail": "The approved direction needs video proof in the first challenge release, and a deadline the server enforces. Scoring waits on S4b.",
+      "prompts": [
+        "p17",
+        "p15"
+      ],
+      "family": "No approved contract yet"
+    },
+    {
+      "id": "c-journal",
+      "type": "decision",
+      "label": "The rest of the journal",
+      "waitingOn": "maintainer-decision",
+      "detail": "Tags, search, 'On this day', the saved card with its shortcuts, and export. Manual export for the pilot is decided (Q8); how it works is not written.",
+      "prompts": [
+        "p17",
+        "p15"
+      ],
+      "family": "No approved contract yet"
+    },
+    {
+      "id": "c-brothers",
+      "type": "decision",
+      "label": "The Brothers part of the Walk tab",
+      "waitingOn": "maintainer-decision",
+      "detail": "It is in v254 and in no contract. What it shows and who can see it is not written.",
+      "prompts": [
+        "p17",
+        "p15"
+      ],
+      "family": "No approved contract yet"
+    },
+    {
+      "id": "c-rally",
+      "type": "decision",
+      "label": "Rally: posts, media, moderation",
+      "waitingOn": "maintainer-decision",
+      "detail": "Report and block are unreachable in the prototype (U7). Posting, moderation and privacy rules need a contract, and the group itself waits on S4b.",
+      "prompts": [
+        "p17",
+        "p15"
+      ],
+      "family": "No approved contract yet"
+    },
+    {
+      "id": "c-team",
+      "type": "decision",
+      "label": "Campaign and team",
+      "waitingOn": "maintainer-decision",
+      "detail": "Tab placement differs between the prototype's forks. Rosters and averages are server data and wait on S4b.",
+      "prompts": [
+        "p17",
+        "p15"
+      ],
+      "family": "No approved contract yet"
+    },
+    {
+      "id": "c-profile",
+      "type": "decision",
+      "label": "Profile",
+      "waitingOn": "maintainer-decision",
+      "detail": "The prototype has two unrelated PR systems. What is shared and what is private needs to be written.",
+      "prompts": [
+        "p17",
+        "p15"
+      ],
+      "family": "No approved contract yet"
+    },
+    {
+      "id": "c-settings",
+      "type": "decision",
+      "label": "The rest of Settings",
+      "waitingOn": "maintainer-decision",
+      "detail": "Appearance, profile, logging, service record, goal, food mode, targets, reminders, health, privacy, export and legal. Reminders and health are stubs in the prototype.",
+      "prompts": [
+        "p17",
+        "p15"
+      ],
+      "family": "No approved contract yet"
+    },
+    {
+      "id": "c-help",
+      "type": "decision",
+      "label": "Help, Ask and the header buttons",
+      "waitingOn": "maintainer-decision",
+      "detail": "Per-page help, the keyword search with 'take me there', and the round search and help buttons in every page header.",
+      "prompts": [
+        "p17",
+        "p15"
+      ],
+      "family": "No approved contract yet"
+    },
+    {
+      "id": "c-owner",
+      "type": "decision",
+      "label": "Owner tools",
+      "waitingOn": "maintainer-decision",
+      "detail": "The prototype hides them behind a flag. The role must be enforced by server rules, which waits on S4b.",
+      "prompts": [
+        "p17",
+        "p15"
+      ],
+      "family": "No approved contract yet"
+    },
+    {
+      "id": "c-legal",
+      "type": "decision",
+      "label": "The terms gate outside sign-in",
+      "waitingOn": "maintainer-decision",
+      "detail": "S4a builds the 18+ box on the sign-in screen with placeholder text (O5). Whether a man using the app signed out must agree first is not written.",
+      "prompts": [
+        "p17",
+        "p15"
+      ],
+      "family": "No approved contract yet"
     }
   ],
   "prompts": [
@@ -118,7 +453,7 @@
       "path": "docs/reviews/2026-11-10-prototype-to-flutter/prompts/P05-S1-today-and-devotional.md",
       "kind": "original",
       "workItem": "S1 Today and Devotional",
-      "note": "Original local slice delivered. Remaining page behavior and release work are separate."
+      "note": "Original local slice delivered. The rest of the page is separate work."
     },
     {
       "id": "p06",
@@ -126,7 +461,7 @@
       "path": "docs/reviews/2026-11-10-prototype-to-flutter/prompts/P06-S2-private-journal.md",
       "kind": "original",
       "workItem": "S2 Private journal",
-      "note": "Original journal slice delivered. Tags, export, prayer features and release acceptance remain."
+      "note": "Original journal slice delivered."
     },
     {
       "id": "p07",
@@ -134,153 +469,414 @@
       "path": "docs/reviews/2026-11-10-prototype-to-flutter/prompts/P07-S3-workout-logging.md",
       "kind": "original",
       "workItem": "S3 Workout logging",
-      "note": "One-program logging slice delivered. This is not completion of the full Train feature."
+      "note": "One-program logging slice delivered. This is not the whole of Train."
+    },
+    {
+      "id": "p02",
+      "label": "P02 · Reconcile the prototype baseline",
+      "path": "docs/reviews/2026-11-10-prototype-to-flutter/prompts/P02-reconcile-prototype-baseline.md",
+      "kind": "original",
+      "workItem": "Reconcile the prototype baseline",
+      "note": "Not run yet. One tagged prototype becomes the reference (decision Q1)."
     },
     {
       "id": "p08",
       "label": "P08 · Original S4 contract",
       "path": "docs/reviews/2026-11-10-prototype-to-flutter/prompts/P08-S4-contract-identity-groups-board.md",
       "kind": "blocked",
-      "note": "Historical combined S4 scope. S4 was split into S4a and S4b; use the current contracts and obtain decisions first."
+      "note": "Historical combined S4 scope. S4 was split into S4a and S4b; use the current contracts."
     },
     {
       "id": "p09",
       "label": "P09 · Original S4 implementation",
       "path": "docs/reviews/2026-11-10-prototype-to-flutter/prompts/P09-S4-implement-identity-groups-board.md",
       "kind": "blocked",
-      "note": "Do not run as written. S4a tasks explicitly require a replacement scoped prompt after contract approval."
+      "note": "Do not run as written. S4a needs a new scoped build prompt after its contract is approved."
+    },
+    {
+      "id": "p17",
+      "label": "P17 · Record a decision",
+      "path": "docs/reviews/2026-11-10-prototype-to-flutter/prompts/P17-record-a-decision.md",
+      "kind": "decide",
+      "note": "For an item that waits on you. The agent lays out the question and options from the records, and opens a small pull request with your answer; your merge approves it."
     },
     {
       "id": "p15",
       "label": "P15 · Prepare the next screen task",
       "path": "docs/reviews/2026-11-10-prototype-to-flutter/prompts/P15-next-app-screen-task.md",
-      "kind": "next",
-      "note": "Start here for remaining work. Verify the selected screen's evidence, resolve decisions, then produce one bounded implementation task."
+      "kind": "implement",
+      "note": "For an item with nothing in its way. Copy it with the screen's brief attached."
     },
     {
       "id": "p16",
       "label": "P16 · Verify a screen for release",
       "path": "docs/reviews/2026-11-10-prototype-to-flutter/prompts/P16-screen-release-verification.md",
-      "kind": "next",
-      "note": "Use after a slice works. Checks Android, iOS, failures, accessibility and release evidence without claiming unrun checks."
+      "kind": "verify",
+      "note": "For a built screen: tests, then a recorded run on a real Android phone and a real iPhone."
     },
     {
       "id": "p10",
       "label": "P10 · Independent review",
       "path": "docs/reviews/2026-11-10-prototype-to-flutter/prompts/P10-independent-review.md",
       "kind": "review",
-      "note": "Give to a different reviewer after implementation; fill in the PR number and step."
+      "note": "Give to the tool that did not write the change."
     },
     {
       "id": "p11",
       "label": "P11 · Address review findings",
       "path": "docs/reviews/2026-11-10-prototype-to-flutter/prompts/P11-address-review-findings.md",
       "kind": "review",
-      "note": "One authorized repair round, followed by checks and fresh independent review."
-    }
-  ],
-  "releaseGates": [
-    {
-      "id": "account",
-      "label": "Identity, privacy and sync",
-      "status": "blocked",
-      "owner": "Maintainer, then engineering",
-      "nextAction": "Resolve and approve S4a before implementing sign-in, account ownership or sync.",
-      "evidence": [
-        {
-          "path": "docs/features/sign-in-own-data-sync/requirements.md",
-          "contains": "status: proposed"
-        },
-        {
-          "path": "docs/features/sign-in-own-data-sync/tasks.md",
-          "contains": "must not be run as written"
-        }
-      ]
-    },
-    {
-      "id": "product",
-      "label": "Complete product scope",
-      "status": "remaining",
-      "owner": "Product and engineering",
-      "nextAction": "Finish missing screens and feature behavior from the parity inventory; approve unresolved safety and scoring requirements.",
-      "evidence": [
-        {
-          "path": "docs/knowledge/PROTOTYPE-PARITY.md"
-        },
-        {
-          "path": "docs/knowledge/WORK.md"
-        }
-      ]
-    },
-    {
-      "id": "devices",
-      "label": "Real-device and accessibility acceptance",
-      "status": "unverified",
-      "owner": "Engineering and product",
-      "nextAction": "Run each agreed journey on physical Android and iPhone devices, including failures, accessibility and rest alerts.",
-      "evidence": [
-        {
-          "path": "docs/knowledge/FLUTTER-PLATFORMS.md"
-        },
-        {
-          "path": "docs/knowledge/WORK.md",
-          "contains": "| S2 Private journal |"
-        }
-      ]
-    },
-    {
-      "id": "content",
-      "label": "Content and image permissions",
-      "status": "blocked",
-      "owner": "Maintainer",
-      "nextAction": "Close the scripture and hero-image permission work and verify bundled content before public app release.",
-      "evidence": [
-        {
-          "path": "docs/knowledge/WORK.md",
-          "contains": "Scripture licence"
-        },
-        {
-          "path": "docs/knowledge/WORK.md",
-          "contains": "Hero photograph"
-        }
-      ]
-    },
-    {
-      "id": "distribution",
-      "label": "Signing and distribution",
-      "status": "remaining",
-      "owner": "Engineering and maintainer",
-      "nextAction": "Replace debug release signing and complete the approved app distribution process.",
-      "evidence": [
-        {
-          "path": "docs/knowledge/WORK.md",
-          "contains": "Android release signing"
-        }
-      ]
+      "note": "One repair round, then checks and a fresh review."
     }
   ],
   "screens": [
+    {
+      "id": "launch",
+      "label": "App start",
+      "group": "start",
+      "availability": "implemented",
+      "outcome": "The app opens on Today, or on Build status when it could not start or open its store.",
+      "gap": "A corrupt database file sends him to Build status at every start, with no way back. First-run steps (terms, setup, sign-in) are planned and not built.",
+      "nextAction": "Decide what recovery keeps and says, then build it.",
+      "waitingOn": "maintainer-decision",
+      "items": [
+        {
+          "label": "Opens on Today",
+          "state": "built",
+          "source": "mobile/lib/src/app/fs_router.dart"
+        },
+        {
+          "label": "Opens on Build status when start-up or storage failed",
+          "state": "built",
+          "source": "mobile/lib/src/app/fs_router.dart"
+        },
+        {
+          "label": "Recover from a corrupt database file, keeping what can still be read",
+          "state": "remaining",
+          "work": [
+            "Recover from a corrupt database file"
+          ],
+          "blockedBy": [
+            "corrupt-database"
+          ]
+        }
+      ],
+      "kind": "entry",
+      "components": [
+        "entry",
+        "ui",
+        "localstore"
+      ],
+      "parts": [
+        {
+          "kind": "page",
+          "label": "App root",
+          "path": "mobile/lib/src/app/forged_sent_app.dart"
+        },
+        {
+          "kind": "rules",
+          "label": "Router and start location",
+          "path": "mobile/lib/src/app/fs_router.dart"
+        },
+        {
+          "kind": "store",
+          "label": "Local store opener",
+          "path": "mobile/lib/src/app/open_local_store.dart"
+        }
+      ],
+      "evidence": [
+        {
+          "path": "mobile/lib/src/app/fs_router.dart",
+          "contains": "initialLocation: startupError == null && !storageFailed"
+        }
+      ],
+      "work": [
+        "Native hosts",
+        "Host wording left over from the generated hosts",
+        "The upgrade device test runs on any day of the week"
+      ],
+      "prompts": [
+        "p15",
+        "p16",
+        "p10"
+      ]
+    },
+    {
+      "id": "shell",
+      "label": "App shell and six tabs",
+      "group": "start",
+      "availability": "implemented",
+      "outcome": "Every page sits in the same frame: brand bar, hero header and a six-tab bar, in light and dark.",
+      "gap": "The round header buttons do nothing yet, except two on Today. Rally's own compact header is not built.",
+      "nextAction": "Agree what search, help, tags and profile open; they are part of Help and Profile.",
+      "waitingOn": "maintainer-decision",
+      "items": [
+        {
+          "label": "Brand bar",
+          "state": "built",
+          "source": "mobile/lib/src/design/fs_shell.dart"
+        },
+        {
+          "label": "Hero header with the page title and small caps line",
+          "state": "built",
+          "source": "mobile/lib/src/design/fs_hero_header.dart"
+        },
+        {
+          "label": "Six-tab bar; each tab keeps its own stack",
+          "state": "built",
+          "source": "mobile/lib/src/design/fs_shell.dart"
+        },
+        {
+          "label": "Light and dark follow the phone",
+          "state": "built",
+          "source": "mobile/lib/src/design/fs_theme.dart"
+        },
+        {
+          "label": "Profile button on Today opens Settings",
+          "state": "built",
+          "source": "mobile/lib/src/app/fs_router.dart"
+        },
+        {
+          "label": "Pen on Today opens a new journal entry",
+          "state": "built",
+          "source": "mobile/lib/src/app/fs_router.dart"
+        },
+        {
+          "label": "Header buttons on the other pages: search, help, new journal entry, tags, profile",
+          "state": "remaining",
+          "blockedBy": [
+            "c-help"
+          ]
+        },
+        {
+          "label": "Rally's own compact header",
+          "state": "remaining",
+          "blockedBy": [
+            "c-rally"
+          ]
+        }
+      ],
+      "kind": "shell",
+      "parity": [
+        "App shell: brand bar, hero header, six-tab bar"
+      ],
+      "prototype": [
+        "drawHeader"
+      ],
+      "parts": [
+        {
+          "kind": "widget",
+          "label": "Shell: brand bar and tab bar",
+          "path": "mobile/lib/src/design/fs_shell.dart"
+        },
+        {
+          "kind": "widget",
+          "label": "Hero header",
+          "path": "mobile/lib/src/design/fs_hero_header.dart"
+        },
+        {
+          "kind": "rules",
+          "label": "The six tabs and their header buttons",
+          "path": "mobile/lib/src/app/shell_destinations.dart"
+        },
+        {
+          "kind": "page",
+          "label": "Placeholder tab pages",
+          "path": "mobile/lib/src/app/tab_pages.dart"
+        },
+        {
+          "kind": "widget",
+          "label": "Theme and tokens",
+          "path": "mobile/lib/src/design/fs_theme.dart"
+        }
+      ],
+      "evidence": [
+        {
+          "path": "docs/knowledge/PROTOTYPE-PARITY.md",
+          "contains": "| App shell: brand bar, hero header, six-tab bar |",
+          "label": "Parity row"
+        }
+      ],
+      "work": [
+        "S0 Design foundation"
+      ],
+      "prompts": [
+        "p04",
+        "p15",
+        "p16",
+        "p10"
+      ],
+      "components": [
+        "ui"
+      ]
+    },
     {
       "id": "today",
       "label": "Today",
       "group": "today",
       "availability": "implemented",
-      "outcome": "See today's mission and saved daily progress.",
-      "owner": "Engineering; maintainer for unresolved product decisions",
-      "nextAction": "Use P15 to scope one remaining daily action or the recorded midnight-reading defect.",
-      "remaining": [
-        "Five daily boxes still have no working action.",
-        "The streak currently counts devotional days; account sync and final scoring remain future work."
+      "outcome": "See today's mission and what he has done today.",
+      "gap": "Two of the seven daily boxes work. Five are drawn faded and say 'Not active yet', and the cards around them are not built.",
+      "nextAction": "Nothing here can be built until its scope is agreed; start with which boxes and cards the pilot needs.",
+      "waitingOn": "maintainer-decision",
+      "items": [
+        {
+          "label": "The date",
+          "state": "built"
+        },
+        {
+          "label": "Streak line: consecutive days with the devotional done (Q6)",
+          "state": "built"
+        },
+        {
+          "label": "Mission line",
+          "state": "built"
+        },
+        {
+          "label": "Progress ring with Spirit, Body and Brotherhood counts",
+          "state": "built"
+        },
+        {
+          "label": "Daily Devotional box: opens the reading and checks on Amen",
+          "state": "built"
+        },
+        {
+          "label": "Workout box: opens Train, checks itself when a workout is finished, and reads 'Rest day' when his plan has none",
+          "state": "built"
+        },
+        {
+          "label": "Point values stay hidden unless the preview switch is on (Q5)",
+          "state": "built"
+        },
+        {
+          "label": "My Creed box",
+          "state": "remaining",
+          "blockedBy": [
+            "c-today"
+          ]
+        },
+        {
+          "label": "Rally Call box",
+          "state": "remaining",
+          "blockedBy": [
+            "c-rally",
+            "s4b"
+          ]
+        },
+        {
+          "label": "Hydrate box",
+          "state": "remaining",
+          "blockedBy": [
+            "c-fuel"
+          ]
+        },
+        {
+          "label": "Calories box",
+          "state": "remaining",
+          "blockedBy": [
+            "c-fuel"
+          ]
+        },
+        {
+          "label": "Steps box",
+          "state": "remaining",
+          "blockedBy": [
+            "c-steps"
+          ]
+        },
+        {
+          "label": "First orders",
+          "state": "remaining",
+          "blockedBy": [
+            "c-today"
+          ]
+        },
+        {
+          "label": "'Your two' habits",
+          "state": "remaining",
+          "blockedBy": [
+            "c-today"
+          ]
+        },
+        {
+          "label": "Campaign card",
+          "state": "remaining",
+          "blockedBy": [
+            "c-team",
+            "s4b"
+          ]
+        },
+        {
+          "label": "Stand Firm creed card",
+          "state": "remaining",
+          "blockedBy": [
+            "c-today"
+          ]
+        },
+        {
+          "label": "Grace card",
+          "state": "remaining",
+          "blockedBy": [
+            "c-today"
+          ]
+        },
+        {
+          "label": "Sit-out card",
+          "state": "remaining",
+          "blockedBy": [
+            "c-today"
+          ]
+        },
+        {
+          "label": "Sabbath-only weigh-in box",
+          "state": "remaining",
+          "blockedBy": [
+            "c-today"
+          ]
+        },
+        {
+          "label": "Sabbath-only photos box",
+          "state": "remaining",
+          "blockedBy": [
+            "c-today"
+          ]
+        },
+        {
+          "label": "Mission-complete dialog",
+          "state": "remaining",
+          "blockedBy": [
+            "c-today"
+          ]
+        }
       ],
       "components": [
         "ui",
         "today",
         "localstore"
       ],
-      "sources": [
-        "mobile/lib/src/features/today/presentation/today_page.dart",
-        "mobile/lib/src/features/today/presentation/today_view_model.dart",
-        "mobile/lib/src/features/today/data/drift_day_repository.dart"
+      "requirements": [
+        "FNS-002"
+      ],
+      "parity": [
+        "Today"
+      ],
+      "prototype": [
+        "drawToday",
+        "drawYours",
+        "drawReady",
+        "drawFirstOrders",
+        "openMissionDone",
+        "openSitOut",
+        "openWeigh",
+        "drawCampToday"
+      ],
+      "tests": [
+        "mobile/test/features/today/today_page_test.dart",
+        "mobile/test/features/today/today_golden_test.dart",
+        "mobile/test/features/today/streak_test.dart",
+        "mobile/test/features/today/drift_day_repository_test.dart",
+        "mobile/integration_test/restart_1_complete_test.dart",
+        "mobile/integration_test/restart_2_verify_test.dart"
       ],
       "routes": [
         {
@@ -293,62 +889,72 @@
           ]
         }
       ],
+      "parts": [
+        {
+          "kind": "page",
+          "label": "Today page",
+          "path": "mobile/lib/src/features/today/presentation/today_page.dart"
+        },
+        {
+          "kind": "view-model",
+          "label": "Today view model",
+          "path": "mobile/lib/src/features/today/presentation/today_view_model.dart"
+        },
+        {
+          "kind": "rules",
+          "label": "Streak rule",
+          "path": "mobile/lib/src/features/today/domain/streak.dart"
+        },
+        {
+          "kind": "rules",
+          "label": "Completion event",
+          "path": "mobile/lib/src/features/today/domain/completion_event.dart"
+        },
+        {
+          "kind": "store",
+          "label": "Day store (Drift)",
+          "path": "mobile/lib/src/features/today/data/drift_day_repository.dart"
+        },
+        {
+          "kind": "widget",
+          "label": "Progress ring",
+          "path": "mobile/lib/src/design/fs_progress_ring.dart"
+        },
+        {
+          "kind": "widget",
+          "label": "Box row",
+          "path": "mobile/lib/src/design/fs_box_row.dart"
+        },
+        {
+          "kind": "content",
+          "label": "The daily boxes",
+          "path": "mobile/assets/content/tasks.json"
+        },
+        {
+          "kind": "content",
+          "label": "Missions",
+          "path": "mobile/assets/content/missions.json"
+        }
+      ],
       "evidence": [
         {
-          "path": "docs/knowledge/PROTOTYPE-PARITY.md"
+          "path": "docs/knowledge/PROTOTYPE-PARITY.md",
+          "contains": "| Today |",
+          "label": "Parity row"
         },
         {
           "path": "docs/features/today-devotional/feature.md"
         }
       ],
-      "checks": [
-        {
-          "id": "screen",
-          "status": "complete",
-          "note": "The page and navigation are implemented in Flutter.",
-          "evidence": [
-            {
-              "path": "mobile/lib/src/app/fs_router.dart"
-            },
-            {
-              "path": "mobile/lib/src/features/today/presentation/today_page.dart"
-            }
-          ]
-        },
-        {
-          "id": "behavior",
-          "status": "complete",
-          "note": "The current local feature slice works; the full feature and release scope remain below.",
-          "evidence": [
-            {
-              "path": "docs/features/today-devotional/feature.md"
-            }
-          ]
-        },
-        {
-          "id": "tests",
-          "status": "complete",
-          "note": "Automated checks for the current slice are recorded. This is not a live CI result or full release acceptance.",
-          "evidence": [
-            {
-              "path": "mobile/test/features/today/today_page_test.dart"
-            },
-            {
-              "path": "docs/features/today-devotional/feature.md",
-              "contains": "mobile/test/features/today/today_page_test.dart",
-              "label": "Recorded verified test"
-            }
-          ]
-        }
+      "work": [
+        "S1 Today and Devotional"
       ],
       "prompts": [
         "p05",
+        "p17",
         "p15",
         "p16",
         "p10"
-      ],
-      "workItems": [
-        "S1 Today and Devotional"
       ]
     },
     {
@@ -356,22 +962,79 @@
       "label": "Devotional",
       "group": "today",
       "availability": "implemented",
-      "outcome": "Read the day's devotional, record Amen and write a private reflection.",
-      "owner": "Engineering; maintainer for unresolved product decisions",
-      "nextAction": "Scope the recorded Amen reading-date defect, then complete content verification and device checks.",
-      "remaining": [
-        "Search and help are not built.",
-        "Reading-date lock, text verification and scripture permissions remain."
+      "outcome": "Read the day's devotional, say Amen, and write a private reflection.",
+      "gap": "For a moment after the day changes, yesterday's reading can unlock Amen for today. The search and help buttons in the page's bar are not built.",
+      "nextAction": "Tie Amen's lock to the date of the reading on screen, with a test where the new day's data arrives late.",
+      "waitingOn": "agent-build",
+      "items": [
+        {
+          "label": "Amen unlocks at the end of the scroll and is reachable by a screen reader",
+          "state": "built"
+        },
+        {
+          "label": "Amen checks the box, and it is still checked after a restart",
+          "state": "built"
+        },
+        {
+          "label": "Undo",
+          "state": "built"
+        },
+        {
+          "label": "BSB and ESV tab on the verse, BSB first (Q7)",
+          "state": "built"
+        },
+        {
+          "label": "Crossway's notice wherever ESV text is shown",
+          "state": "built"
+        },
+        {
+          "label": "v254's words: headline, tags, 'In Jesus' and the series line, on all 366 dates",
+          "state": "built"
+        },
+        {
+          "label": "'Write it down' under Act saves to the private journal",
+          "state": "built"
+        },
+        {
+          "label": "Amen's lock follows the reading on screen",
+          "state": "remaining",
+          "work": [
+            "Amen's lock follows the reading on screen"
+          ]
+        },
+        {
+          "label": "Search button in the page's bar",
+          "state": "remaining",
+          "blockedBy": [
+            "c-help"
+          ]
+        },
+        {
+          "label": "Help button in the page's bar",
+          "state": "remaining",
+          "blockedBy": [
+            "c-help"
+          ]
+        }
       ],
       "components": [
         "ui",
         "today",
         "localstore"
       ],
-      "sources": [
-        "mobile/lib/src/features/devotional/presentation/devotional_page.dart",
-        "mobile/lib/src/features/devotional/data/devotional_library.dart",
-        "mobile/lib/src/features/journal/presentation/write_it_down.dart"
+      "requirements": [
+        "FNS-002"
+      ],
+      "parity": [
+        "Devotional"
+      ],
+      "prototype": [
+        "openDevo",
+        "drawDevo"
+      ],
+      "tests": [
+        "mobile/test/features/devotional/devotional_page_test.dart",
+        "mobile/test/features/devotional/bundled_content_test.dart"
       ],
       "routes": [
         {
@@ -384,62 +1047,59 @@
           ]
         }
       ],
+      "parts": [
+        {
+          "kind": "page",
+          "label": "Reading page",
+          "path": "mobile/lib/src/features/devotional/presentation/devotional_page.dart"
+        },
+        {
+          "kind": "store",
+          "label": "Bundled readings",
+          "path": "mobile/lib/src/features/devotional/data/devotional_library.dart"
+        },
+        {
+          "kind": "widget",
+          "label": "Scripture block with the translation tab",
+          "path": "mobile/lib/src/design/fs_scripture.dart"
+        },
+        {
+          "kind": "widget",
+          "label": "'Write it down' box",
+          "path": "mobile/lib/src/features/journal/presentation/write_it_down.dart"
+        },
+        {
+          "kind": "content",
+          "label": "366 readings",
+          "path": "mobile/assets/content/devotionals.json"
+        },
+        {
+          "kind": "content",
+          "label": "ESV verses",
+          "path": "mobile/assets/content/esv_verses.json"
+        }
+      ],
       "evidence": [
         {
-          "path": "docs/knowledge/PROTOTYPE-PARITY.md"
+          "path": "docs/knowledge/PROTOTYPE-PARITY.md",
+          "contains": "| Devotional |",
+          "label": "Parity row"
         },
         {
           "path": "docs/features/today-devotional/feature.md"
         }
       ],
-      "checks": [
-        {
-          "id": "screen",
-          "status": "complete",
-          "note": "The page and navigation are implemented in Flutter.",
-          "evidence": [
-            {
-              "path": "mobile/lib/src/app/fs_router.dart"
-            },
-            {
-              "path": "mobile/lib/src/features/devotional/presentation/devotional_page.dart"
-            }
-          ]
-        },
-        {
-          "id": "behavior",
-          "status": "complete",
-          "note": "The current local feature slice works; the full feature and release scope remain below.",
-          "evidence": [
-            {
-              "path": "docs/features/today-devotional/feature.md"
-            }
-          ]
-        },
-        {
-          "id": "tests",
-          "status": "complete",
-          "note": "Automated checks for the current slice are recorded. This is not a live CI result or full release acceptance.",
-          "evidence": [
-            {
-              "path": "mobile/test/features/devotional/devotional_page_test.dart"
-            },
-            {
-              "path": "docs/features/today-devotional/feature.md",
-              "contains": "mobile/test/features/devotional/devotional_page_test.dart",
-              "label": "Recorded verified test"
-            }
-          ]
-        }
+      "work": [
+        "S1 Today and Devotional",
+        "S1b v254 readings",
+        "The reading's labels without slashes; Crossway's current notice",
+        "\"Save to my journal\" stays in view while he writes"
       ],
       "prompts": [
         "p05",
         "p15",
         "p16",
         "p10"
-      ],
-      "workItems": [
-        "S1 Today and Devotional"
       ]
     },
     {
@@ -447,19 +1107,133 @@
       "label": "Settings",
       "group": "today",
       "availability": "implemented",
-      "outcome": "Change the preview points setting and reach journal, credits and build status.",
-      "owner": "Engineering; maintainer for unresolved product decisions",
-      "nextAction": "Review current S4a decisions before adding account settings.",
-      "remaining": [
-        "Account, sign-out and deletion are not implemented.",
-        "Complete settings scope, accessibility and device acceptance remain."
+      "outcome": "Change how the app behaves for him, and reach his journal, the credits and Build status.",
+      "gap": "One switch exists. The prototype's sixteen sections are not built; reminders and health are stubs there and delete is incomplete (U8).",
+      "nextAction": "Agree which settings the pilot needs. Sign-in and security belongs to S4a.",
+      "waitingOn": "maintainer-decision",
+      "items": [
+        {
+          "label": "Preview points switch, off by default (Q5)",
+          "state": "built"
+        },
+        {
+          "label": "A change that cannot be saved says so and the switch stays where the store has it",
+          "state": "built"
+        },
+        {
+          "label": "Way into the journal",
+          "state": "built"
+        },
+        {
+          "label": "Scripture credits",
+          "state": "built"
+        },
+        {
+          "label": "Way to Build status",
+          "state": "built"
+        },
+        {
+          "label": "Appearance",
+          "state": "remaining",
+          "blockedBy": [
+            "c-settings"
+          ]
+        },
+        {
+          "label": "Profile",
+          "state": "remaining",
+          "blockedBy": [
+            "c-settings",
+            "c-profile"
+          ]
+        },
+        {
+          "label": "Logging",
+          "state": "remaining",
+          "blockedBy": [
+            "c-settings"
+          ]
+        },
+        {
+          "label": "Service record",
+          "state": "remaining",
+          "blockedBy": [
+            "c-settings"
+          ]
+        },
+        {
+          "label": "Goal and targets",
+          "state": "remaining",
+          "blockedBy": [
+            "c-settings"
+          ]
+        },
+        {
+          "label": "Food mode",
+          "state": "remaining",
+          "blockedBy": [
+            "c-settings",
+            "c-fuel"
+          ]
+        },
+        {
+          "label": "Reminders",
+          "state": "remaining",
+          "blockedBy": [
+            "c-settings"
+          ]
+        },
+        {
+          "label": "Health",
+          "state": "remaining",
+          "blockedBy": [
+            "c-settings",
+            "c-steps"
+          ]
+        },
+        {
+          "label": "Privacy",
+          "state": "remaining",
+          "blockedBy": [
+            "c-settings"
+          ]
+        },
+        {
+          "label": "Export",
+          "state": "remaining",
+          "blockedBy": [
+            "c-settings",
+            "c-journal"
+          ]
+        },
+        {
+          "label": "Legal",
+          "state": "remaining",
+          "blockedBy": [
+            "c-settings",
+            "c-legal"
+          ]
+        }
       ],
       "components": [
         "ui",
         "localstore"
       ],
-      "sources": [
-        "mobile/lib/src/features/settings/presentation/settings_page.dart"
+      "requirements": [
+        "FNS-002"
+      ],
+      "parity": [
+        "Settings"
+      ],
+      "prototype": [
+        "drawSettings",
+        "openSettingsSection",
+        "drawInviteSettings",
+        "drawLegalSettings",
+        "drawExportSettings"
+      ],
+      "tests": [
+        "mobile/test/features/settings/settings_page_test.dart"
       ],
       "routes": [
         {
@@ -472,62 +1246,49 @@
           ]
         }
       ],
+      "parts": [
+        {
+          "kind": "page",
+          "label": "Settings page",
+          "path": "mobile/lib/src/features/settings/presentation/settings_page.dart"
+        },
+        {
+          "kind": "store",
+          "label": "Settings store",
+          "path": "mobile/lib/src/features/settings/data/settings_repository.dart"
+        }
+      ],
+      "acceptance": [
+        {
+          "text": "Delete removes every document and file owned by the user, verified by an emulator test",
+          "evidence": [
+            {
+              "path": "docs/reviews/2026-11-10-prototype-to-flutter/06-SCREENS-AND-UI.md",
+              "contains": "Delete removes every document and file owned by the user, verified by an emulator test",
+              "label": "Acceptance in the 2026-11-10 review"
+            }
+          ]
+        }
+      ],
       "evidence": [
         {
-          "path": "docs/knowledge/PROTOTYPE-PARITY.md"
+          "path": "docs/knowledge/PROTOTYPE-PARITY.md",
+          "contains": "| Settings |",
+          "label": "Parity row"
         },
         {
           "path": "docs/features/today-devotional/feature.md"
         }
       ],
-      "checks": [
-        {
-          "id": "screen",
-          "status": "complete",
-          "note": "The page and navigation are implemented in Flutter.",
-          "evidence": [
-            {
-              "path": "mobile/lib/src/app/fs_router.dart"
-            },
-            {
-              "path": "mobile/lib/src/features/settings/presentation/settings_page.dart"
-            }
-          ]
-        },
-        {
-          "id": "behavior",
-          "status": "complete",
-          "note": "The current local feature slice works; the full feature and release scope remain below.",
-          "evidence": [
-            {
-              "path": "docs/features/today-devotional/feature.md"
-            }
-          ]
-        },
-        {
-          "id": "tests",
-          "status": "complete",
-          "note": "Automated checks for the current slice are recorded. This is not a live CI result or full release acceptance.",
-          "evidence": [
-            {
-              "path": "mobile/test/features/settings/settings_page_test.dart"
-            },
-            {
-              "path": "docs/features/today-devotional/feature.md",
-              "contains": "mobile/test/features/settings/settings_page_test.dart",
-              "label": "Recorded verified test"
-            }
-          ]
-        }
+      "work": [
+        "A setting that cannot be saved says so"
       ],
       "prompts": [
         "p05",
+        "p17",
         "p15",
         "p16",
         "p10"
-      ],
-      "workItems": [
-        "A setting that cannot be saved says so"
       ]
     },
     {
@@ -535,20 +1296,36 @@
       "label": "Build status",
       "group": "today",
       "availability": "implemented",
-      "outcome": "Explain startup/storage failures and the developer's emulator connection.",
-      "owner": "Engineering; maintainer for unresolved product decisions",
-      "nextAction": "Resolve the corrupt-database recovery decision before implementing recovery.",
-      "remaining": [
-        "Database recovery behavior needs a maintainer decision.",
-        "This diagnostic page does not demonstrate production backend readiness."
+      "outcome": "Explain a start-up or storage failure, and show a developer the practice-Firebase connection.",
+      "gap": "It says nothing is saved when the database file is corrupt and offers no way to recover. It is a diagnostic page and no test record names it.",
+      "nextAction": "Decide what recovery keeps and says.",
+      "waitingOn": "maintainer-decision",
+      "items": [
+        {
+          "label": "Explains a start-up or storage failure",
+          "state": "built",
+          "untested": true
+        },
+        {
+          "label": "Shows the practice-Firebase (emulator) check",
+          "state": "built",
+          "untested": true
+        },
+        {
+          "label": "Offer recovery from a corrupt database file",
+          "state": "remaining",
+          "work": [
+            "Recover from a corrupt database file"
+          ],
+          "blockedBy": [
+            "corrupt-database"
+          ]
+        }
       ],
       "components": [
         "entry",
         "ui",
         "adapter"
-      ],
-      "sources": [
-        "mobile/lib/src/app/forged_sent_app.dart"
       ],
       "routes": [
         {
@@ -561,57 +1338,34 @@
           ]
         }
       ],
-      "evidence": [
+      "parts": [
         {
-          "path": "docs/knowledge/PROTOTYPE-PARITY.md"
+          "kind": "page",
+          "label": "Status screen",
+          "path": "mobile/lib/src/app/forged_sent_app.dart"
+        },
+        {
+          "kind": "rules",
+          "label": "Practice-Firebase runtime",
+          "path": "mobile/lib/src/firebase/forged_firebase_runtime.dart"
         }
       ],
-      "checks": [
+      "evidence": [
         {
-          "id": "screen",
-          "status": "complete",
-          "note": "The page and navigation are implemented in Flutter.",
-          "evidence": [
-            {
-              "path": "mobile/lib/src/app/fs_router.dart"
-            },
-            {
-              "path": "mobile/lib/src/app/forged_sent_app.dart"
-            }
-          ]
-        },
-        {
-          "id": "behavior",
-          "status": "complete",
-          "note": "The current local feature slice works; the full feature and release scope remain below.",
-          "evidence": [
-            {
-              "path": "mobile/lib/src/app/forged_sent_app.dart"
-            }
-          ]
-        },
-        {
-          "id": "tests",
-          "status": "unverified",
-          "note": "The app test file exists, but the linked records do not establish a completed screen-specific run. Use P16 and record the result before awarding this check.",
-          "evidence": [
-            {
-              "path": "mobile/test/forged_sent_app_test.dart"
-            },
-            {
-              "path": "docs/knowledge/WORK.md"
-            }
-          ]
+          "path": "docs/reviews/2026-11-10-prototype-to-flutter/06-SCREENS-AND-UI.md",
+          "contains": "| **Developer status screen** |",
+          "label": "Review matrix row"
         }
+      ],
+      "work": [
+        "Setup scripts and guides match the six-tab app"
       ],
       "prompts": [
         "p04",
+        "p17",
         "p15",
         "p16",
         "p10"
-      ],
-      "workItems": [
-        "S0 Design foundation"
       ]
     },
     {
@@ -619,21 +1373,157 @@
       "label": "Train",
       "group": "train",
       "availability": "implemented",
-      "outcome": "See this week's Forged program and resume an unfinished workout.",
-      "owner": "Engineering; maintainer for unresolved product decisions",
-      "nextAction": "Resolve the plan-setup contract and choose one approved next slice.",
-      "remaining": [
-        "Plan setup, other programs and weeks are not implemented.",
-        "Challenges, calendar controls, charts and own workouts remain."
+      "outcome": "See this week of his program and get back into an unfinished workout.",
+      "gap": "Every member gets the Forged program, a full gym, rest on Sunday and lifting on Monday, Wednesday and Friday. There is no plan setup, no other week and no chart.",
+      "nextAction": "Approve the plan-setup contract in PR #109; the rest of Train needs its scope agreed.",
+      "waitingOn": "maintainer-approval",
+      "items": [
+        {
+          "label": "Today's card: where the day stands and the session to open",
+          "state": "built"
+        },
+        {
+          "label": "'Your week', Monday to Sunday",
+          "state": "built"
+        },
+        {
+          "label": "A card for a workout begun on an earlier day and not finished",
+          "state": "built"
+        },
+        {
+          "label": "A new member has a session on his next lifting day (U1)",
+          "state": "built"
+        },
+        {
+          "label": "Plan setup and editor: program, equipment, rest day and lifting days",
+          "state": "remaining",
+          "work": [
+            "Plan setup and editor"
+          ],
+          "blockedBy": [
+            "fns-007"
+          ]
+        },
+        {
+          "label": "The other three programs",
+          "state": "remaining",
+          "blockedBy": [
+            "fns-007"
+          ]
+        },
+        {
+          "label": "An optional or extra activity on a rest day",
+          "state": "remaining",
+          "work": [
+            "An optional or extra activity on a rest day"
+          ],
+          "blockedBy": [
+            "rest-day-activity"
+          ]
+        },
+        {
+          "label": "Weekly challenge buttons",
+          "state": "remaining",
+          "blockedBy": [
+            "c-challenges"
+          ]
+        },
+        {
+          "label": "'New to the gym'",
+          "state": "remaining",
+          "blockedBy": [
+            "c-train"
+          ]
+        },
+        {
+          "label": "'Ready to protect'",
+          "state": "remaining",
+          "blockedBy": [
+            "c-train"
+          ]
+        },
+        {
+          "label": "Calendar strip and other weeks",
+          "state": "remaining",
+          "blockedBy": [
+            "c-train"
+          ]
+        },
+        {
+          "label": "Move day and reset week",
+          "state": "remaining",
+          "blockedBy": [
+            "c-train"
+          ]
+        },
+        {
+          "label": "Own workouts",
+          "state": "remaining",
+          "blockedBy": [
+            "c-train"
+          ]
+        },
+        {
+          "label": "Alternate-day choice",
+          "state": "remaining",
+          "blockedBy": [
+            "c-train"
+          ]
+        },
+        {
+          "label": "Volume chart",
+          "state": "remaining",
+          "blockedBy": [
+            "c-train"
+          ]
+        },
+        {
+          "label": "Steps chart",
+          "state": "remaining",
+          "blockedBy": [
+            "c-steps"
+          ]
+        },
+        {
+          "label": "Weight chart",
+          "state": "remaining",
+          "blockedBy": [
+            "c-train"
+          ]
+        }
       ],
       "components": [
         "ui",
         "today",
         "localstore"
       ],
-      "sources": [
-        "mobile/lib/src/features/workout/presentation/train_page.dart",
-        "mobile/lib/src/features/workout/presentation/train_view_model.dart"
+      "requirements": [
+        "FNS-004"
+      ],
+      "parity": [
+        "Train"
+      ],
+      "prototype": [
+        "drawTrain",
+        "drawWeek",
+        "drawDayWorkout",
+        "drawDayWorkoutOld",
+        "drawOwnWorkouts",
+        "openMoveDay",
+        "openOptDay",
+        "drawPlan",
+        "drawPlanForm",
+        "drawLiftChips",
+        "openPlanEdit",
+        "openGymBasics",
+        "drawVolume",
+        "drawStepsChart",
+        "drawWeightChart",
+        "openSteps"
+      ],
+      "tests": [
+        "mobile/test/features/workout/train_page_test.dart",
+        "mobile/test/features/workout/workout_plan_test.dart"
       ],
       "routes": [
         {
@@ -646,62 +1536,53 @@
           ]
         }
       ],
+      "parts": [
+        {
+          "kind": "page",
+          "label": "Train page",
+          "path": "mobile/lib/src/features/workout/presentation/train_page.dart"
+        },
+        {
+          "kind": "view-model",
+          "label": "Train view model",
+          "path": "mobile/lib/src/features/workout/presentation/train_view_model.dart"
+        },
+        {
+          "kind": "rules",
+          "label": "Plan and schedule",
+          "path": "mobile/lib/src/features/workout/domain/workout_plan.dart"
+        },
+        {
+          "kind": "store",
+          "label": "Bundled program",
+          "path": "mobile/lib/src/features/workout/data/workout_library.dart"
+        },
+        {
+          "kind": "content",
+          "label": "The Forged program",
+          "path": "mobile/assets/content/workouts_forged.json"
+        }
+      ],
       "evidence": [
         {
-          "path": "docs/knowledge/PROTOTYPE-PARITY.md"
+          "path": "docs/knowledge/PROTOTYPE-PARITY.md",
+          "contains": "| Train |",
+          "label": "Parity row"
         },
         {
           "path": "docs/features/workout-logging/feature.md"
         }
       ],
-      "checks": [
-        {
-          "id": "screen",
-          "status": "complete",
-          "note": "The page and navigation are implemented in Flutter.",
-          "evidence": [
-            {
-              "path": "mobile/lib/src/app/fs_router.dart"
-            },
-            {
-              "path": "mobile/lib/src/features/workout/presentation/train_page.dart"
-            }
-          ]
-        },
-        {
-          "id": "behavior",
-          "status": "complete",
-          "note": "The current local feature slice works; the full feature and release scope remain below.",
-          "evidence": [
-            {
-              "path": "docs/features/workout-logging/feature.md"
-            }
-          ]
-        },
-        {
-          "id": "tests",
-          "status": "complete",
-          "note": "Automated checks for the current slice are recorded. This is not a live CI result or full release acceptance.",
-          "evidence": [
-            {
-              "path": "mobile/test/features/workout/train_page_test.dart"
-            },
-            {
-              "path": "docs/features/workout-logging/feature.md",
-              "contains": "mobile/test/features/workout/train_page_test.dart",
-              "label": "Recorded verified test"
-            }
-          ]
-        }
+      "work": [
+        "S3 Workout logging",
+        "One source for program and challenge content"
       ],
       "prompts": [
         "p07",
+        "p17",
         "p15",
         "p16",
         "p10"
-      ],
-      "workItems": [
-        "S3 Workout logging"
       ]
     },
     {
@@ -709,23 +1590,329 @@
       "label": "Workout",
       "group": "train",
       "availability": "implemented",
-      "outcome": "Log sets, use the rest timer and finish into a durable workout summary.",
-      "owner": "Engineering; maintainer for unresolved product decisions",
-      "nextAction": "Close the required-before-pilot rest-alert decisions and verify on Android and iPhone.",
-      "remaining": [
-        "Swaps, add exercise, history UI, warm-up/cool-down and coaching remain.",
-        "Rest-alert acceptance, physical-device checks and several product decisions remain."
+      "outcome": "Log sets, rest, and finish into a summary that stays.",
+      "gap": "Three fixes are ready to build. The rest alert and two additions await approval, and it has never run on a phone. Swaps, warm-ups, coaching and history are not built.",
+      "nextAction": "Add the 'needs a weight' field to seed/ for all 218 movements; it is required before any pilot.",
+      "waitingOn": "agent-build",
+      "items": [
+        {
+          "label": "Prayer gate with Amen and 'Not now' (Q11)",
+          "state": "built"
+        },
+        {
+          "label": "Set rows with last time's values, found by movement (U3)",
+          "state": "built"
+        },
+        {
+          "label": "Rest timer: start, pause, resume, reset, 15 seconds less or more",
+          "state": "built"
+        },
+        {
+          "label": "Clock since Amen",
+          "state": "built"
+        },
+        {
+          "label": "Finish check: nothing finishes while a set he entered is not stored",
+          "state": "built"
+        },
+        {
+          "label": "Locked summary, with sets not counted listed",
+          "state": "built"
+        },
+        {
+          "label": "Everything logged survives the app being killed",
+          "state": "built"
+        },
+        {
+          "label": "A session can be finished after midnight (U2)",
+          "state": "built"
+        },
+        {
+          "label": "Prescriptions show RPE and RIR",
+          "state": "built"
+        },
+        {
+          "label": "A started workout opens without the program",
+          "state": "built"
+        },
+        {
+          "label": "Add or remove a set, up to twelve rows",
+          "state": "built",
+          "blockedBy": [
+            "fns-004-additions"
+          ],
+          "note": "Built; the contract addition and two golden images await approval.",
+          "work": [
+            "Add or remove a set during a workout"
+          ]
+        },
+        {
+          "label": "Supersets drawn as one group, A1 and A2",
+          "state": "built",
+          "blockedBy": [
+            "fns-004-additions"
+          ],
+          "note": "Built; the contract addition and six golden images await approval.",
+          "work": [
+            "Supersets are shown grouped together"
+          ]
+        },
+        {
+          "label": "The phone alerts at zero, also when locked",
+          "state": "built",
+          "blockedBy": [
+            "adr-0011"
+          ],
+          "note": "Built and measured on an Android emulator; ADR-0011 is proposed and iOS has not been seen.",
+          "work": [
+            "The rest timer alerts at zero, also when the phone is locked"
+          ]
+        },
+        {
+          "label": "Whether a lift needs a weight comes from seed/, not from the movement's name",
+          "state": "remaining",
+          "work": [
+            "Whether a lift needs a weight comes from seed/"
+          ]
+        },
+        {
+          "label": "Movements have stable ids, so a rename keeps its history",
+          "state": "remaining",
+          "work": [
+            "Movements have stable ids"
+          ]
+        },
+        {
+          "label": "The box he is typing in keeps the keyboard when 'That did not save' appears",
+          "state": "remaining",
+          "work": [
+            "The box he is typing in keeps the keyboard when \"That did not save\" appears"
+          ]
+        },
+        {
+          "label": "A workout that is never finished does not stay 'in progress' for good",
+          "state": "remaining",
+          "work": [
+            "A workout that is never finished"
+          ],
+          "blockedBy": [
+            "never-finished"
+          ]
+        },
+        {
+          "label": "Reorder exercises",
+          "state": "remaining",
+          "work": [
+            "Reorder exercises within a workout"
+          ],
+          "blockedBy": [
+            "reorder"
+          ]
+        },
+        {
+          "label": "Timer on each timed set",
+          "state": "remaining",
+          "requirements": [
+            "FNS-009"
+          ],
+          "blockedBy": [
+            "fns-009"
+          ]
+        },
+        {
+          "label": "Timed rounds",
+          "state": "remaining",
+          "requirements": [
+            "FNS-009"
+          ],
+          "blockedBy": [
+            "fns-009"
+          ]
+        },
+        {
+          "label": "In-app keypad for reps and weight",
+          "state": "remaining",
+          "requirements": [
+            "FNS-009"
+          ],
+          "blockedBy": [
+            "fns-009"
+          ]
+        },
+        {
+          "label": "Stop · Pain button on every lift",
+          "state": "remaining",
+          "requirements": [
+            "FNS-008"
+          ],
+          "blockedBy": [
+            "fns-008"
+          ]
+        },
+        {
+          "label": "Swaps",
+          "state": "remaining",
+          "blockedBy": [
+            "c-workout"
+          ]
+        },
+        {
+          "label": "Add exercise",
+          "state": "remaining",
+          "blockedBy": [
+            "c-workout"
+          ]
+        },
+        {
+          "label": "PR points",
+          "state": "remaining",
+          "blockedBy": [
+            "c-workout",
+            "s4b"
+          ]
+        },
+        {
+          "label": "Share to Rally",
+          "state": "remaining",
+          "blockedBy": [
+            "c-workout",
+            "c-rally"
+          ]
+        },
+        {
+          "label": "Workout image",
+          "state": "remaining",
+          "blockedBy": [
+            "c-workout"
+          ]
+        },
+        {
+          "label": "Warm-up and cool-down",
+          "state": "remaining",
+          "blockedBy": [
+            "c-workout"
+          ]
+        },
+        {
+          "label": "Coach's guidance",
+          "state": "remaining",
+          "blockedBy": [
+            "c-workout"
+          ]
+        },
+        {
+          "label": "Readiness and after-workout ratings",
+          "state": "remaining",
+          "blockedBy": [
+            "c-workout"
+          ]
+        },
+        {
+          "label": "Weight advice",
+          "state": "remaining",
+          "blockedBy": [
+            "c-workout"
+          ]
+        },
+        {
+          "label": "Lift notes and history",
+          "state": "remaining",
+          "blockedBy": [
+            "c-workout"
+          ]
+        },
+        {
+          "label": "Warm-up sets",
+          "state": "remaining",
+          "blockedBy": [
+            "c-workout"
+          ]
+        },
+        {
+          "label": "Auto-fill",
+          "state": "remaining",
+          "blockedBy": [
+            "c-workout"
+          ]
+        },
+        {
+          "label": "Pause",
+          "state": "remaining",
+          "blockedBy": [
+            "c-workout"
+          ]
+        },
+        {
+          "label": "Unlock to edit",
+          "state": "remaining",
+          "blockedBy": [
+            "c-workout"
+          ]
+        }
       ],
       "components": [
         "ui",
         "today",
         "localstore"
       ],
-      "sources": [
-        "mobile/lib/src/features/workout/presentation/workout_page.dart",
-        "mobile/lib/src/features/workout/presentation/workout_view_model.dart",
-        "mobile/lib/src/features/workout/data/drift_workout_repository.dart",
-        "mobile/lib/src/features/workout/application/rest_alert_keeper.dart"
+      "requirements": [
+        "FNS-004"
+      ],
+      "parity": [
+        "Workout"
+      ],
+      "prototype": [
+        "drawWorkoutPage",
+        "drawWorkoutPageNow",
+        "openWorkout",
+        "openSession",
+        "openWorkoutPrayer",
+        "drawLockedSummary",
+        "drawWarmup",
+        "openSwap",
+        "drawSwap",
+        "openExPicker",
+        "drawExPicker",
+        "openLiftHistory",
+        "openWorkoutImage",
+        "openShare"
+      ],
+      "states": [
+        {
+          "label": "Before it is started: the plan and 'Pray, then train'",
+          "availability": "implemented"
+        },
+        {
+          "label": "The workout prayer",
+          "availability": "implemented"
+        },
+        {
+          "label": "Logging sets, with rest",
+          "availability": "implemented"
+        },
+        {
+          "label": "Finish check",
+          "availability": "implemented"
+        },
+        {
+          "label": "Locked summary",
+          "availability": "implemented"
+        },
+        {
+          "label": "Stop · Pain (FNS-008)",
+          "availability": "planned"
+        }
+      ],
+      "tests": [
+        "mobile/test/features/workout/workout_page_test.dart",
+        "mobile/test/features/workout/workout_flush_test.dart",
+        "mobile/test/features/workout/workout_golden_test.dart",
+        "mobile/test/features/workout/drift_workout_repository_test.dart",
+        "mobile/test/features/workout/prescription_test.dart",
+        "mobile/test/features/workout/rest_alert_test.dart",
+        "mobile/test/features/workout/rest_alert_keeper_test.dart",
+        "mobile/integration_test/workout_restart_1_start_test.dart",
+        "mobile/integration_test/workout_restart_2_finish_test.dart"
       ],
       "routes": [
         {
@@ -742,84 +1929,531 @@
           ]
         }
       ],
+      "parts": [
+        {
+          "kind": "page",
+          "label": "Workout page",
+          "path": "mobile/lib/src/features/workout/presentation/workout_page.dart"
+        },
+        {
+          "kind": "view-model",
+          "label": "Workout view model",
+          "path": "mobile/lib/src/features/workout/presentation/workout_view_model.dart"
+        },
+        {
+          "kind": "widget",
+          "label": "Workout prayer dialog",
+          "path": "mobile/lib/src/features/workout/presentation/workout_prayer_dialog.dart"
+        },
+        {
+          "kind": "widget",
+          "label": "Number field",
+          "path": "mobile/lib/src/design/fs_number_field.dart"
+        },
+        {
+          "kind": "rules",
+          "label": "Prescription",
+          "path": "mobile/lib/src/features/workout/domain/prescription.dart"
+        },
+        {
+          "kind": "rules",
+          "label": "Session",
+          "path": "mobile/lib/src/features/workout/domain/workout_session.dart"
+        },
+        {
+          "kind": "store",
+          "label": "Workout store (Drift)",
+          "path": "mobile/lib/src/features/workout/data/drift_workout_repository.dart"
+        },
+        {
+          "kind": "store",
+          "label": "Database and schema versions",
+          "path": "mobile/lib/src/storage/app_database.dart"
+        },
+        {
+          "kind": "alerts",
+          "label": "Rest alert keeper",
+          "path": "mobile/lib/src/features/workout/application/rest_alert_keeper.dart"
+        },
+        {
+          "kind": "alerts",
+          "label": "Local notifications adapter",
+          "path": "mobile/lib/src/alerts/local_notification_rest_alerts.dart"
+        },
+        {
+          "kind": "content",
+          "label": "Movements",
+          "path": "mobile/assets/content/movements.json"
+        },
+        {
+          "kind": "content",
+          "label": "Workout prayer",
+          "path": "mobile/assets/content/workout_prayer.json"
+        }
+      ],
       "evidence": [
         {
-          "path": "docs/knowledge/PROTOTYPE-PARITY.md"
+          "path": "docs/knowledge/PROTOTYPE-PARITY.md",
+          "contains": "| Workout |",
+          "label": "Parity row"
         },
         {
           "path": "docs/features/workout-logging/feature.md"
         }
       ],
-      "checks": [
+      "work": [
+        "S3 Workout logging",
+        "Finish closes the set boxes",
+        "A started workout opens without the program"
+      ],
+      "prompts": [
+        "p07",
+        "p17",
+        "p15",
+        "p16",
+        "p10"
+      ]
+    },
+    {
+      "id": "check-in",
+      "label": "Check-in and pain",
+      "group": "train",
+      "availability": "planned",
+      "outcome": "A thirty-second check before a workout, and a way to stop a lift for pain.",
+      "gap": "Proposed in PR #109 as FNS-008 and not on this branch. Nothing is built.",
+      "nextAction": "Approve or change FNS-008 in PR #109, and approve the emergency line's words.",
+      "waitingOn": "maintainer-approval",
+      "items": [
         {
-          "id": "screen",
-          "status": "complete",
-          "note": "The page and navigation are implemented in Flutter.",
-          "evidence": [
-            {
-              "path": "mobile/lib/src/app/fs_router.dart"
-            },
-            {
-              "path": "mobile/lib/src/features/workout/presentation/workout_page.dart"
-            }
-          ]
+          "label": "Thirty-second check before a workout: sleep, soreness, pain, drive",
+          "state": "remaining"
         },
         {
-          "id": "behavior",
-          "status": "complete",
-          "note": "The current local feature slice works; the full feature and release scope remain below.",
-          "evidence": [
-            {
-              "path": "docs/features/workout-logging/feature.md"
-            }
-          ]
+          "label": "Lighter-session suggestion, from pilot defaults",
+          "state": "remaining"
         },
         {
-          "id": "tests",
-          "status": "complete",
-          "note": "Automated checks for the current slice are recorded. This is not a live CI result or full release acceptance.",
+          "label": "Pain before the workout: 'Rest today', mark today as rest",
+          "state": "remaining"
+        },
+        {
+          "label": "Stop · Pain: skip this lift, or end the workout here",
+          "state": "remaining"
+        },
+        {
+          "label": "One fixed emergency line on the Stop screen",
+          "state": "remaining",
+          "blockedBy": [
+            "emergency-words"
+          ]
+        }
+      ],
+      "blockedBy": [
+        "fns-008"
+      ],
+      "then": "Build the check-in and pain flow from the approved FNS-008, behind its pilot defaults.",
+      "requirements": [
+        "FNS-008"
+      ],
+      "dependsOn": [
+        "workout"
+      ],
+      "components": [
+        "ui",
+        "repos"
+      ],
+      "evidence": [
+        {
+          "path": "docs/knowledge/WORK.md",
+          "contains": "| S3 Workout logging |",
+          "label": "The workout it attaches to"
+        }
+      ],
+      "prompts": [
+        "p17",
+        "p15",
+        "p10"
+      ]
+    },
+    {
+      "id": "exercise",
+      "label": "Exercise detail",
+      "group": "train",
+      "availability": "planned",
+      "outcome": "See how to do a movement.",
+      "gap": "Not started. The prototype's video is an outbound link, and five movements' instructions disagree with themselves in seed/.",
+      "nextAction": "Agree what the page shows and where its media comes from.",
+      "waitingOn": "maintainer-decision",
+      "items": [
+        {
+          "label": "Muscles worked",
+          "state": "remaining"
+        },
+        {
+          "label": "Video",
+          "state": "remaining"
+        },
+        {
+          "label": "Coach tabs: cues and how-to",
+          "state": "remaining"
+        }
+      ],
+      "blockedBy": [
+        "c-exercise"
+      ],
+      "parity": [
+        "Exercise detail"
+      ],
+      "prototype": [
+        "openVideo",
+        "drawVideoPage"
+      ],
+      "components": [
+        "ui",
+        "repos"
+      ],
+      "proposedRoute": {
+        "path": "/train/exercise/:id",
+        "evidence": [
+          {
+            "path": "docs/reviews/2026-11-10-prototype-to-flutter/06-SCREENS-AND-UI.md",
+            "contains": "Proposed `/train/exercise/:id`"
+          }
+        ]
+      },
+      "acceptance": [
+        {
+          "text": "Muscle map and cues render offline",
           "evidence": [
             {
-              "path": "mobile/test/features/workout/workout_page_test.dart"
-            },
-            {
-              "path": "docs/features/workout-logging/feature.md",
-              "contains": "mobile/test/features/workout/workout_page_test.dart",
-              "label": "Recorded verified test"
+              "path": "docs/reviews/2026-11-10-prototype-to-flutter/06-SCREENS-AND-UI.md",
+              "contains": "Muscle map and cues render offline",
+              "label": "Acceptance in the 2026-11-10 review"
             }
           ]
         }
       ],
-      "prompts": [
-        "p07",
-        "p15",
-        "p16",
-        "p10"
+      "evidence": [
+        {
+          "path": "docs/knowledge/PROTOTYPE-PARITY.md",
+          "contains": "| Exercise detail |",
+          "label": "Parity row"
+        }
       ],
-      "workItems": [
-        "S3 Workout logging",
-        "The rest timer alerts at zero, also when the phone is locked"
+      "prompts": [
+        "p17",
+        "p15",
+        "p10"
+      ]
+    },
+    {
+      "id": "challenges",
+      "label": "Weekly challenges",
+      "group": "train",
+      "availability": "planned",
+      "outcome": "Take part in a challenge whose results can be trusted.",
+      "gap": "Not started. The prototype enforces the deadline on the phone's clock; the approved direction needs video proof in the first challenge release.",
+      "nextAction": "Write the challenge contract after S4b; scoring is server data.",
+      "waitingOn": "maintainer-decision",
+      "items": [
+        {
+          "label": "Challenge versions and standards",
+          "state": "remaining"
+        },
+        {
+          "label": "Standings by age bracket",
+          "state": "remaining"
+        },
+        {
+          "label": "Attempts",
+          "state": "remaining"
+        },
+        {
+          "label": "Video proof",
+          "state": "remaining"
+        },
+        {
+          "label": "Stopwatch",
+          "state": "remaining"
+        },
+        {
+          "label": "The server rejects a submission after the deadline",
+          "state": "remaining"
+        }
+      ],
+      "blockedBy": [
+        "c-challenges",
+        "s4b"
+      ],
+      "dependsOn": [
+        "board"
+      ],
+      "parity": [
+        "Weekly challenges"
+      ],
+      "prototype": [
+        "drawChallengeButtons",
+        "openChallenge",
+        "openChalProof",
+        "drawChallengePage",
+        "openChalShare"
+      ],
+      "components": [
+        "ui",
+        "authz",
+        "scoring"
+      ],
+      "proposedRoute": {
+        "path": "/train/challenge/:id",
+        "evidence": [
+          {
+            "path": "docs/reviews/2026-11-10-prototype-to-flutter/06-SCREENS-AND-UI.md",
+            "contains": "Proposed `/train/challenge/:id`"
+          }
+        ]
+      },
+      "acceptance": [
+        {
+          "text": "A submission after the deadline is rejected by the server",
+          "evidence": [
+            {
+              "path": "docs/reviews/2026-11-10-prototype-to-flutter/06-SCREENS-AND-UI.md",
+              "contains": "A submission after the deadline is rejected by the server",
+              "label": "Acceptance in the 2026-11-10 review"
+            }
+          ]
+        }
+      ],
+      "evidence": [
+        {
+          "path": "docs/knowledge/PROTOTYPE-PARITY.md",
+          "contains": "| Weekly challenges |",
+          "label": "Parity row"
+        }
+      ],
+      "prompts": [
+        "p17",
+        "p15",
+        "p10"
+      ]
+    },
+    {
+      "id": "fuel",
+      "label": "Fuel",
+      "group": "fuel",
+      "availability": "placeholder",
+      "outcome": "Nutrition, water and fasting, kept private.",
+      "gap": "The tab is a titled placeholder. Fasting is decided as private and unscored (Q3); nothing else is specified.",
+      "nextAction": "Agree the Fuel scope and its sensitive-data rules before any code.",
+      "waitingOn": "maintainer-decision",
+      "items": [
+        {
+          "label": "Macro bars",
+          "state": "remaining"
+        },
+        {
+          "label": "Water",
+          "state": "remaining"
+        },
+        {
+          "label": "Fasting, private and unscored (Q3)",
+          "state": "remaining"
+        },
+        {
+          "label": "Food log",
+          "state": "remaining"
+        },
+        {
+          "label": "Copy day",
+          "state": "remaining"
+        },
+        {
+          "label": "7-day chart",
+          "state": "remaining"
+        },
+        {
+          "label": "Meal ideas",
+          "state": "remaining"
+        }
+      ],
+      "blockedBy": [
+        "c-fuel"
+      ],
+      "parity": [
+        "Fuel"
+      ],
+      "components": [
+        "ui",
+        "repos"
+      ],
+      "prototype": [
+        "drawFuel",
+        "drawFast",
+        "drawFuelMode",
+        "drawFoodMode",
+        "openFoodMode",
+        "openFoodModePicker",
+        "drawExtTotals",
+        "openIdeas",
+        "drawIdeas",
+        "openAdd",
+        "drawAddSheet",
+        "drawServing",
+        "drawQuick",
+        "drawPreps",
+        "drawPrepForm",
+        "drawCopy",
+        "drawSaveMeal",
+        "drawMeals",
+        "drawFoodSheet"
+      ],
+      "routes": [
+        {
+          "path": "/fuel",
+          "evidence": [
+            {
+              "path": "mobile/lib/src/app/shell_destinations.dart",
+              "contains": "'/fuel'"
+            }
+          ]
+        }
+      ],
+      "parts": [
+        {
+          "kind": "page",
+          "label": "Placeholder tab page",
+          "path": "mobile/lib/src/app/tab_pages.dart"
+        }
+      ],
+      "acceptance": [
+        {
+          "text": "Water total survives restart; nothing private appears in any shared read",
+          "evidence": [
+            {
+              "path": "docs/reviews/2026-11-10-prototype-to-flutter/06-SCREENS-AND-UI.md",
+              "contains": "Water total survives restart; nothing private appears in any shared read",
+              "label": "Acceptance in the 2026-11-10 review"
+            }
+          ]
+        }
+      ],
+      "evidence": [
+        {
+          "path": "docs/knowledge/PROTOTYPE-PARITY.md",
+          "contains": "| Fuel |",
+          "label": "Parity row"
+        }
+      ],
+      "prompts": [
+        "p17",
+        "p15",
+        "p10"
       ]
     },
     {
       "id": "journal",
-      "label": "Walk / Journal",
+      "label": "Journal",
       "group": "walk",
       "availability": "implemented",
-      "outcome": "Read private journal entries and open or create an entry.",
-      "owner": "Engineering; maintainer for unresolved product decisions",
-      "nextAction": "Choose the next approved journal slice; resolve export and account ownership requirements first.",
-      "remaining": [
-        "Tags, search, export and prayer-related views remain.",
-        "Journal data stays on the device; account migration has unresolved S4a work."
+      "outcome": "Read his private journal entries and open or start one.",
+      "gap": "The Walk tab opens on the journal. Tags, the prayer tabs, search and export are not built, and the journal stays on the phone, unencrypted (Q8).",
+      "nextAction": "Agree the next journal slice. Export for the pilot is decided (Q8) and not written.",
+      "waitingOn": "maintainer-decision",
+      "items": [
+        {
+          "label": "Entries newest first, with the when-line and a 220-character preview",
+          "state": "built"
+        },
+        {
+          "label": "Open an entry",
+          "state": "built"
+        },
+        {
+          "label": "Start a new entry",
+          "state": "built"
+        },
+        {
+          "label": "Entries are private and stay on the phone (Q8)",
+          "state": "built"
+        },
+        {
+          "label": "Tags",
+          "state": "remaining",
+          "blockedBy": [
+            "c-journal"
+          ]
+        },
+        {
+          "label": "'Praying for' tab",
+          "state": "remaining",
+          "blockedBy": [
+            "c-journal"
+          ]
+        },
+        {
+          "label": "'Answered' tab",
+          "state": "remaining",
+          "blockedBy": [
+            "c-journal"
+          ]
+        },
+        {
+          "label": "Search",
+          "state": "remaining",
+          "blockedBy": [
+            "c-journal"
+          ]
+        },
+        {
+          "label": "'On this day'",
+          "state": "remaining",
+          "blockedBy": [
+            "c-journal"
+          ]
+        },
+        {
+          "label": "Saved card with its shortcuts",
+          "state": "remaining",
+          "blockedBy": [
+            "c-journal"
+          ]
+        },
+        {
+          "label": "Export",
+          "state": "remaining",
+          "blockedBy": [
+            "c-journal"
+          ]
+        },
+        {
+          "label": "The pen on the four placeholder tabs and on Walk",
+          "state": "remaining",
+          "blockedBy": [
+            "c-help"
+          ]
+        }
       ],
       "components": [
         "ui",
         "localstore"
       ],
-      "sources": [
-        "mobile/lib/src/features/journal/presentation/journal_page.dart",
-        "mobile/lib/src/features/journal/data/drift_journal_repository.dart"
+      "requirements": [
+        "FNS-003"
+      ],
+      "parity": [
+        "Journal editor and page"
+      ],
+      "prototype": [
+        "drawJournalPage",
+        "drawJournalDevo"
+      ],
+      "tests": [
+        "mobile/test/features/journal/journal_page_test.dart",
+        "mobile/test/features/journal/journal_golden_test.dart",
+        "mobile/test/features/journal/drift_journal_repository_test.dart",
+        "mobile/test/features/journal/journal_privacy_test.dart",
+        "mobile/integration_test/journal_restart_1_write_test.dart",
+        "mobile/integration_test/journal_restart_2_verify_test.dart"
       ],
       "routes": [
         {
@@ -841,62 +2475,42 @@
           ]
         }
       ],
+      "parts": [
+        {
+          "kind": "page",
+          "label": "Journal page",
+          "path": "mobile/lib/src/features/journal/presentation/journal_page.dart"
+        },
+        {
+          "kind": "view-model",
+          "label": "Journal view model",
+          "path": "mobile/lib/src/features/journal/presentation/journal_view_model.dart"
+        },
+        {
+          "kind": "store",
+          "label": "Journal store (Drift)",
+          "path": "mobile/lib/src/features/journal/data/drift_journal_repository.dart"
+        }
+      ],
       "evidence": [
         {
-          "path": "docs/knowledge/PROTOTYPE-PARITY.md"
+          "path": "docs/knowledge/PROTOTYPE-PARITY.md",
+          "contains": "| Journal editor and page |",
+          "label": "Parity row"
         },
         {
           "path": "docs/features/private-journal/requirements.md"
         }
       ],
-      "checks": [
-        {
-          "id": "screen",
-          "status": "complete",
-          "note": "The page and navigation are implemented in Flutter.",
-          "evidence": [
-            {
-              "path": "mobile/lib/src/app/fs_router.dart"
-            },
-            {
-              "path": "mobile/lib/src/features/journal/presentation/journal_page.dart"
-            }
-          ]
-        },
-        {
-          "id": "behavior",
-          "status": "complete",
-          "note": "The current local feature slice works; the full feature and release scope remain below.",
-          "evidence": [
-            {
-              "path": "docs/features/private-journal/requirements.md"
-            }
-          ]
-        },
-        {
-          "id": "tests",
-          "status": "complete",
-          "note": "Automated checks for the current slice are recorded. This is not a live CI result or full release acceptance.",
-          "evidence": [
-            {
-              "path": "mobile/test/features/journal/journal_page_test.dart"
-            },
-            {
-              "path": "docs/features/private-journal/requirements.md",
-              "contains": "mobile/test/features/journal/journal_page_test.dart",
-              "label": "Recorded verified test"
-            }
-          ]
-        }
+      "work": [
+        "S2 Private journal"
       ],
       "prompts": [
         "p06",
+        "p17",
         "p15",
         "p16",
         "p10"
-      ],
-      "workItems": [
-        "S2 Private journal"
       ]
     },
     {
@@ -904,20 +2518,51 @@
       "label": "Journal entry",
       "group": "walk",
       "availability": "implemented",
-      "outcome": "Write, edit or delete an entry while preserving typing when a save fails.",
-      "owner": "Engineering; maintainer for unresolved product decisions",
-      "nextAction": "Run the failed-save and concurrent-edit acceptance journeys on physical devices.",
-      "remaining": [
-        "Physical-device acceptance and future account-bound ownership checks remain.",
-        "Sharing, export and broader journal features are outside the delivered slice."
+      "outcome": "Write, change or delete an entry without losing what he typed.",
+      "gap": "Built as a page. Tags on an entry are not built. Tested on screen in widget tests and on one emulator; never on a phone.",
+      "nextAction": "Run the failed-save and two-tab journeys on a real Android phone and an iPhone.",
+      "waitingOn": "maintainer-device",
+      "items": [
+        {
+          "label": "Write a new entry",
+          "state": "built"
+        },
+        {
+          "label": "Change an entry",
+          "state": "built"
+        },
+        {
+          "label": "Delete an entry; discarding a draft takes a second tap",
+          "state": "built"
+        },
+        {
+          "label": "A failed save keeps the text and says so",
+          "state": "built"
+        },
+        {
+          "label": "Typing is kept when the entry is deleted on the other tab or the tab is tapped again",
+          "state": "built"
+        },
+        {
+          "label": "Tags on an entry",
+          "state": "remaining",
+          "blockedBy": [
+            "c-journal"
+          ]
+        }
       ],
       "components": [
         "ui",
         "localstore"
       ],
-      "sources": [
-        "mobile/lib/src/features/journal/presentation/journal_entry_page.dart",
-        "mobile/lib/src/features/journal/data/journal_body_codec.dart"
+      "requirements": [
+        "FNS-003"
+      ],
+      "prototype": [
+        "openJournal"
+      ],
+      "tests": [
+        "mobile/test/features/journal/journal_entry_test.dart"
       ],
       "routes": [
         {
@@ -969,137 +2614,208 @@
           ]
         }
       ],
+      "parts": [
+        {
+          "kind": "page",
+          "label": "Entry page",
+          "path": "mobile/lib/src/features/journal/presentation/journal_entry_page.dart"
+        },
+        {
+          "kind": "rules",
+          "label": "Body codec",
+          "path": "mobile/lib/src/features/journal/data/journal_body_codec.dart"
+        },
+        {
+          "kind": "widget",
+          "label": "Text area",
+          "path": "mobile/lib/src/design/fs_text_area.dart"
+        }
+      ],
+      "acceptance": [
+        {
+          "text": "A failed save keeps the text and shows retry; a retried save never creates a second entry",
+          "evidence": [
+            {
+              "path": "docs/reviews/2026-11-10-prototype-to-flutter/06-SCREENS-AND-UI.md",
+              "contains": "A failed save keeps the text and shows retry; a retried save never creates a second entry",
+              "label": "Acceptance in the 2026-11-10 review"
+            }
+          ]
+        }
+      ],
       "evidence": [
         {
-          "path": "docs/knowledge/PROTOTYPE-PARITY.md"
+          "path": "docs/knowledge/PROTOTYPE-PARITY.md",
+          "contains": "| Journal editor and page |",
+          "label": "Parity row"
         },
         {
           "path": "docs/features/private-journal/requirements.md"
         }
       ],
-      "checks": [
-        {
-          "id": "screen",
-          "status": "complete",
-          "note": "The page and navigation are implemented in Flutter.",
-          "evidence": [
-            {
-              "path": "mobile/lib/src/app/fs_router.dart"
-            },
-            {
-              "path": "mobile/lib/src/features/journal/presentation/journal_entry_page.dart"
-            }
-          ]
-        },
-        {
-          "id": "behavior",
-          "status": "complete",
-          "note": "The current local feature slice works; the full feature and release scope remain below.",
-          "evidence": [
-            {
-              "path": "docs/features/private-journal/requirements.md"
-            }
-          ]
-        },
-        {
-          "id": "tests",
-          "status": "complete",
-          "note": "Automated checks for the current slice are recorded. This is not a live CI result or full release acceptance.",
-          "evidence": [
-            {
-              "path": "mobile/test/features/journal/journal_entry_test.dart"
-            },
-            {
-              "path": "docs/features/private-journal/requirements.md",
-              "contains": "mobile/test/features/journal/journal_entry_test.dart",
-              "label": "Recorded verified test"
-            }
-          ]
-        }
+      "work": [
+        "Journal never loses typing",
+        "S2 Private journal"
       ],
       "prompts": [
         "p06",
         "p15",
         "p16",
         "p10"
-      ],
-      "workItems": [
-        "Journal never loses typing",
-        "S2 Private journal"
       ]
     },
     {
-      "id": "fuel",
-      "label": "Fuel",
-      "group": "fuel",
-      "availability": "placeholder",
-      "outcome": "Support the agreed nutrition and fasting experience.",
-      "owner": "Engineering; maintainer for unresolved product decisions",
-      "nextAction": "Define the approved Fuel scope and sensitive-data requirements before coding.",
-      "remaining": [
-        "The tab exists as a titled placeholder; nutrition rules and data handling are not implemented."
+      "id": "brothers",
+      "label": "Brothers",
+      "group": "walk",
+      "availability": "planned",
+      "outcome": "The relationships part of the Walk tab.",
+      "gap": "It is in v254 and in no contract. What it shows, and who can see it, is not written anywhere on this branch.",
+      "nextAction": "Say what Brothers is for the pilot.",
+      "waitingOn": "maintainer-decision",
+      "items": [
+        {
+          "label": "The Brothers part of the Walk tab",
+          "state": "remaining"
+        }
+      ],
+      "blockedBy": [
+        "c-brothers",
+        "s4b"
+      ],
+      "dependsOn": [
+        "journal"
       ],
       "components": [
         "ui",
-        "repos"
-      ],
-      "sources": [
-        "mobile/lib/src/app/tab_pages.dart"
-      ],
-      "routes": [
-        {
-          "path": "/fuel",
-          "evidence": [
-            {
-              "path": "mobile/lib/src/app/shell_destinations.dart",
-              "contains": "'/fuel'"
-            }
-          ]
-        }
+        "authz"
       ],
       "evidence": [
         {
-          "path": "docs/knowledge/PROTOTYPE-PARITY.md"
-        }
-      ],
-      "checks": [
-        {
-          "id": "scope",
-          "status": "blocked",
-          "note": "Feature scope and required product decisions are not approved for implementation.",
-          "evidence": [
-            {
-              "path": "docs/knowledge/WORK.md"
-            }
-          ]
+          "path": "docs/knowledge/PROTOTYPE-PARITY.md",
+          "contains": "| Journal editor and page |",
+          "label": "Parity row"
         }
       ],
       "prompts": [
-        "p04",
+        "p17",
         "p15",
-        "p16",
         "p10"
+      ]
+    },
+    {
+      "id": "prayers",
+      "label": "Prayers",
+      "group": "walk",
+      "availability": "planned",
+      "outcome": "Prayer requests, private by default, shared only when he asks.",
+      "gap": "Not built. 'Ask the brothers to pray' is an explicit action with no points (Q3) and belongs to S4b.",
+      "nextAction": "Decide the audience rules with the S4b contract.",
+      "waitingOn": "maintainer-decision",
+      "items": [
+        {
+          "label": "The Prayers part of the Walk tab",
+          "state": "remaining"
+        },
+        {
+          "label": "'Ask the brothers to pray': an explicit action, no points (Q3)",
+          "state": "remaining"
+        }
       ],
-      "workItems": []
+      "blockedBy": [
+        "s4b"
+      ],
+      "requirements": [
+        "FNS-006"
+      ],
+      "dependsOn": [
+        "journal"
+      ],
+      "components": [
+        "ui",
+        "repos",
+        "authz"
+      ],
+      "evidence": [
+        {
+          "path": "docs/knowledge/PROTOTYPE-PARITY.md",
+          "contains": "| Journal editor and page |",
+          "label": "Parity row"
+        },
+        {
+          "path": "docs/features/groups-teams-board/requirements.md"
+        }
+      ],
+      "prompts": [
+        "p17",
+        "p15",
+        "p10"
+      ]
     },
     {
       "id": "board",
       "label": "Board",
       "group": "board",
       "availability": "placeholder",
-      "outcome": "See trusted group standings and team progress.",
-      "owner": "Engineering; maintainer for unresolved product decisions",
-      "nextAction": "Complete S4a, then resolve the parked S4b contract questions.",
-      "remaining": [
-        "Only a placeholder exists. Group membership, server scoring and the shared board are not built."
+      "outcome": "See his group's standings, computed by the server.",
+      "gap": "A titled placeholder. The prototype computes totals on the phone (R1, R2); here they come from a server ledger that does not exist yet.",
+      "nextAction": "Approve S4a, then answer the parked S4b questions.",
+      "waitingOn": "maintainer-approval",
+      "items": [
+        {
+          "label": "Team board as the default view (Q2)",
+          "state": "remaining"
+        },
+        {
+          "label": "Selector to an individual ranking of his own group (Q2)",
+          "state": "remaining"
+        },
+        {
+          "label": "A man can hide himself from the individual ranking (Q2)",
+          "state": "remaining"
+        },
+        {
+          "label": "Board picker",
+          "state": "remaining"
+        },
+        {
+          "label": "Today, Week and All time",
+          "state": "remaining"
+        },
+        {
+          "label": "'How points work'",
+          "state": "remaining"
+        },
+        {
+          "label": "Standings equal the server ledger",
+          "state": "remaining"
+        }
+      ],
+      "blockedBy": [
+        "s4a",
+        "s4b"
+      ],
+      "requirements": [
+        "FNS-006"
+      ],
+      "dependsOn": [
+        "sign-in"
+      ],
+      "parity": [
+        "Board"
       ],
       "components": [
         "ui",
         "authz",
         "scoring"
       ],
-      "sources": [
-        "mobile/lib/src/app/tab_pages.dart"
+      "prototype": [
+        "drawBoard",
+        "openPointsGuide",
+        "drawPointsGuide",
+        "drawLiftBoard",
+        "openCampBoard",
+        "drawCampBoard"
       ],
       "routes": [
         {
@@ -1112,54 +2828,203 @@
           ]
         }
       ],
+      "parts": [
+        {
+          "kind": "page",
+          "label": "Placeholder tab page",
+          "path": "mobile/lib/src/app/tab_pages.dart"
+        }
+      ],
+      "acceptance": [
+        {
+          "text": "Standings equal the server ledger; a tampered client cannot change them",
+          "evidence": [
+            {
+              "path": "docs/reviews/2026-11-10-prototype-to-flutter/06-SCREENS-AND-UI.md",
+              "contains": "Standings equal the server ledger; a tampered client cannot change them",
+              "label": "Acceptance in the 2026-11-10 review"
+            }
+          ]
+        }
+      ],
       "evidence": [
         {
-          "path": "docs/knowledge/PROTOTYPE-PARITY.md"
+          "path": "docs/knowledge/PROTOTYPE-PARITY.md",
+          "contains": "| Board |",
+          "label": "Parity row"
         },
         {
           "path": "docs/features/groups-teams-board/requirements.md"
         }
       ],
-      "checks": [
+      "work": [
+        "S4b Groups, teams, scoring, first board"
+      ],
+      "prompts": [
+        "p17",
+        "p08",
+        "p09",
+        "p15",
+        "p10"
+      ]
+    },
+    {
+      "id": "team",
+      "label": "Campaign and team",
+      "group": "board",
+      "availability": "planned",
+      "outcome": "See his team and the campaign it is in.",
+      "gap": "Not started. The prototype's forks put it on different tabs.",
+      "nextAction": "Decide placement and scope with the S4b contract.",
+      "waitingOn": "maintainer-decision",
+      "items": [
         {
-          "id": "scope",
-          "status": "blocked",
-          "note": "Feature scope and required product decisions are not approved for implementation.",
+          "label": "Campaign phases",
+          "state": "remaining"
+        },
+        {
+          "label": "Raise a team",
+          "state": "remaining"
+        },
+        {
+          "label": "Invite brothers to a team",
+          "state": "remaining"
+        },
+        {
+          "label": "Weekly double",
+          "state": "remaining"
+        },
+        {
+          "label": "Roster locks at the start",
+          "state": "remaining"
+        }
+      ],
+      "blockedBy": [
+        "c-team",
+        "s4b"
+      ],
+      "requirements": [
+        "FNS-006"
+      ],
+      "dependsOn": [
+        "board"
+      ],
+      "parity": [
+        "Campaign and team"
+      ],
+      "components": [
+        "ui",
+        "authz",
+        "scoring"
+      ],
+      "prototype": [
+        "drawCampPage",
+        "drawTeamPage",
+        "openTeam",
+        "openTeamChat",
+        "openRaiseTeam",
+        "openCampInvite"
+      ],
+      "proposedRoute": {
+        "path": "/board/team/:id",
+        "evidence": [
+          {
+            "path": "docs/reviews/2026-11-10-prototype-to-flutter/06-SCREENS-AND-UI.md",
+            "contains": "Proposed `/board/campaign`, `/board/team/:id`"
+          }
+        ]
+      },
+      "acceptance": [
+        {
+          "text": "Roster locks at start; averages match the server",
           "evidence": [
             {
-              "path": "docs/features/groups-teams-board/requirements.md"
+              "path": "docs/reviews/2026-11-10-prototype-to-flutter/06-SCREENS-AND-UI.md",
+              "contains": "Roster locks at start; averages match the server",
+              "label": "Acceptance in the 2026-11-10 review"
             }
           ]
         }
       ],
-      "prompts": [
-        "p04",
-        "p15",
-        "p16",
-        "p10",
-        "p08",
-        "p09"
+      "evidence": [
+        {
+          "path": "docs/knowledge/PROTOTYPE-PARITY.md",
+          "contains": "| Campaign and team |",
+          "label": "Parity row"
+        },
+        {
+          "path": "docs/features/groups-teams-board/requirements.md"
+        }
       ],
-      "workItems": []
+      "prompts": [
+        "p17",
+        "p15",
+        "p10"
+      ]
     },
     {
       "id": "rally",
       "label": "Rally",
       "group": "rally",
       "availability": "placeholder",
-      "outcome": "Participate in the agreed community and accountability experience.",
-      "owner": "Engineering; maintainer for unresolved product decisions",
-      "nextAction": "Agree the Rally and moderation contract before implementation.",
-      "remaining": [
-        "Only a placeholder exists. Posting, moderation, report/block and privacy flows are not built."
+      "outcome": "Post to his group and encourage his brothers.",
+      "gap": "A titled placeholder. Report and block are unreachable in the prototype (U7).",
+      "nextAction": "Agree the Rally and moderation contract; the group itself waits on S4b.",
+      "waitingOn": "maintainer-decision",
+      "items": [
+        {
+          "label": "Post",
+          "state": "remaining"
+        },
+        {
+          "label": "Attach up to four pictures or videos",
+          "state": "remaining"
+        },
+        {
+          "label": "Replies",
+          "state": "remaining"
+        },
+        {
+          "label": "Mentions",
+          "state": "remaining"
+        },
+        {
+          "label": "Reactions",
+          "state": "remaining"
+        },
+        {
+          "label": "Tag bell",
+          "state": "remaining"
+        },
+        {
+          "label": "Report and block that work",
+          "state": "remaining"
+        },
+        {
+          "label": "Posting checks the day's Rally Call box once",
+          "state": "remaining"
+        }
+      ],
+      "blockedBy": [
+        "c-rally",
+        "s4b"
+      ],
+      "dependsOn": [
+        "sign-in"
+      ],
+      "parity": [
+        "Rally"
       ],
       "components": [
         "ui",
         "authz",
         "services"
       ],
-      "sources": [
-        "mobile/lib/src/app/tab_pages.dart"
+      "prototype": [
+        "drawFeed",
+        "drawFeedInner",
+        "openReactPicker",
+        "drawTagBells"
       ],
       "routes": [
         {
@@ -1172,42 +3037,173 @@
           ]
         }
       ],
-      "evidence": [
+      "parts": [
         {
-          "path": "docs/knowledge/PROTOTYPE-PARITY.md"
+          "kind": "page",
+          "label": "Placeholder tab page",
+          "path": "mobile/lib/src/app/tab_pages.dart"
         }
       ],
-      "checks": [
+      "acceptance": [
         {
-          "id": "scope",
-          "status": "blocked",
-          "note": "Feature scope and required product decisions are not approved for implementation.",
+          "text": "Report and block work; a blocked author's posts disappear; posting checks the day's box exactly once",
           "evidence": [
             {
-              "path": "docs/knowledge/WORK.md"
+              "path": "docs/reviews/2026-11-10-prototype-to-flutter/06-SCREENS-AND-UI.md",
+              "contains": "Report and block work; a blocked author's posts disappear; posting checks the day's box exactly once",
+              "label": "Acceptance in the 2026-11-10 review"
             }
           ]
         }
       ],
-      "prompts": [
-        "p04",
-        "p15",
-        "p16",
-        "p10"
+      "evidence": [
+        {
+          "path": "docs/knowledge/PROTOTYPE-PARITY.md",
+          "contains": "| Rally |",
+          "label": "Parity row"
+        }
       ],
-      "workItems": []
+      "prompts": [
+        "p17",
+        "p15",
+        "p10"
+      ]
+    },
+    {
+      "id": "legal",
+      "label": "Terms",
+      "group": "account",
+      "availability": "planned",
+      "outcome": "Agree to the terms once, and again when they change.",
+      "gap": "Not started. The prototype stores the agreement in private settings and does not enforce it on writes. S4a builds the 18+ box on the sign-in screen with placeholder text.",
+      "nextAction": "Approve S4a; decide whether a man using the app signed out must agree first.",
+      "waitingOn": "maintainer-approval",
+      "items": [
+        {
+          "label": "18+ box and Agree",
+          "state": "remaining"
+        },
+        {
+          "label": "A new version asks again",
+          "state": "remaining"
+        },
+        {
+          "label": "The agreement is recorded on the server with its version and time",
+          "state": "remaining"
+        },
+        {
+          "label": "The final terms text",
+          "state": "remaining",
+          "blockedBy": [
+            "c-legal"
+          ]
+        }
+      ],
+      "blockedBy": [
+        "s4a"
+      ],
+      "then": "Ask for the S4a build prompt that replaces P09, then build from the approved contract.",
+      "requirements": [
+        "FNS-005"
+      ],
+      "parity": [
+        "Legal gate"
+      ],
+      "prototype": [
+        "openLegalDoc"
+      ],
+      "components": [
+        "ui",
+        "authz"
+      ],
+      "proposedRoute": {
+        "path": "/agree",
+        "evidence": [
+          {
+            "path": "docs/reviews/2026-11-10-prototype-to-flutter/06-SCREENS-AND-UI.md",
+            "contains": "Proposed `/agree`"
+          }
+        ]
+      },
+      "acceptance": [
+        {
+          "text": "Cannot reach Today without agreeing; new version re-prompts; record survives reinstall after sign-in",
+          "evidence": [
+            {
+              "path": "docs/reviews/2026-11-10-prototype-to-flutter/06-SCREENS-AND-UI.md",
+              "contains": "Cannot reach Today without agreeing; new version re-prompts; record survives reinstall after sign-in",
+              "label": "Acceptance in the 2026-11-10 review"
+            }
+          ]
+        }
+      ],
+      "evidence": [
+        {
+          "path": "docs/knowledge/PROTOTYPE-PARITY.md",
+          "contains": "| Legal gate |",
+          "label": "Parity row"
+        },
+        {
+          "path": "docs/features/sign-in-own-data-sync/requirements.md"
+        }
+      ],
+      "prompts": [
+        "p17",
+        "p15",
+        "p10"
+      ]
     },
     {
       "id": "sign-in",
-      "label": "Sign-in & account creation",
+      "label": "Sign-in",
       "group": "account",
       "availability": "planned",
-      "outcome": "Recognize a member and attach his own data to his account.",
-      "owner": "Engineering; maintainer for unresolved product decisions",
-      "nextAction": "Maintainer: resolve the proposed S4a contract and sign-in design; replace P09 before building.",
-      "remaining": [
-        "No production sign-in or account ownership flow exists.",
-        "Navigation placement is not implemented; final routes require an approved feature contract."
+      "outcome": "Sign in, and keep the days he logged before he had an account.",
+      "gap": "Not started. The design is approved (Apple, Google, or email and password; no app lock). The contract is proposed.",
+      "nextAction": "Read PR #108 and approve or change the S4a contract.",
+      "waitingOn": "maintainer-approval",
+      "items": [
+        {
+          "label": "Continue with Apple",
+          "state": "remaining"
+        },
+        {
+          "label": "Continue with Google",
+          "state": "remaining"
+        },
+        {
+          "label": "Sign up or sign in with email and password",
+          "state": "remaining"
+        },
+        {
+          "label": "Create account, with a confirmation email",
+          "state": "remaining"
+        },
+        {
+          "label": "Forgot password",
+          "state": "remaining"
+        },
+        {
+          "label": "He stays signed in on that phone until he signs out",
+          "state": "remaining"
+        },
+        {
+          "label": "'Are these yours?': adopt the days logged signed out, with a second tap on No",
+          "state": "remaining",
+          "work": [
+            "Local profile adopted at sign-in"
+          ]
+        }
+      ],
+      "blockedBy": [
+        "s4a"
+      ],
+      "then": "Ask for the S4a build prompt that replaces P09, then build from the approved contract.",
+      "requirements": [
+        "FNS-005"
+      ],
+      "parity": [
+        "Sign-in"
       ],
       "components": [
         "vm",
@@ -1215,566 +3211,624 @@
         "authz",
         "sync"
       ],
-      "sources": [],
-      "routes": [],
-      "evidence": [
+      "states": [
         {
-          "path": "docs/knowledge/PROTOTYPE-PARITY.md"
+          "label": "Sign in",
+          "availability": "planned"
         },
         {
-          "path": "docs/features/sign-in-own-data-sync/requirements.md"
+          "label": "Create account",
+          "availability": "planned"
+        },
+        {
+          "label": "Email sign-in",
+          "availability": "planned"
+        },
+        {
+          "label": "'Are these yours?'",
+          "availability": "planned"
         }
       ],
-      "checks": [
+      "proposedRoute": {
+        "path": "/sign-in",
+        "evidence": [
+          {
+            "path": "docs/reviews/2026-11-10-prototype-to-flutter/06-SCREENS-AND-UI.md",
+            "contains": "Proposed `/sign-in`"
+          }
+        ]
+      },
+      "acceptance": [
         {
-          "id": "scope",
-          "status": "blocked",
-          "note": "Scope and delivery acceptance still need agreement.",
+          "text": "A second account on the same phone never sees the first account's data",
           "evidence": [
             {
-              "path": "docs/features/sign-in-own-data-sync/requirements.md"
+              "path": "docs/reviews/2026-11-10-prototype-to-flutter/06-SCREENS-AND-UI.md",
+              "contains": "A second account on the same phone never sees the first account's data",
+              "label": "Acceptance in the 2026-11-10 review"
             }
           ]
         }
       ],
-      "prompts": [
-        "p15",
-        "p16",
-        "p10",
-        "p08",
-        "p09"
+      "evidence": [
+        {
+          "path": "docs/knowledge/PROTOTYPE-PARITY.md",
+          "contains": "| Sign-in |",
+          "label": "Parity row"
+        },
+        {
+          "path": "docs/features/sign-in-own-data-sync/requirements.md"
+        },
+        {
+          "path": "docs/design/sign-in.md"
+        }
       ],
-      "workItems": [
+      "work": [
         "S4a Sign-in and his own data on his account"
+      ],
+      "prompts": [
+        "p17",
+        "p08",
+        "p09",
+        "p15",
+        "p10"
       ]
     },
     {
       "id": "account",
-      "label": "Sign-out & account deletion",
+      "label": "Sign-in and security",
       "group": "account",
       "availability": "planned",
-      "outcome": "Control which devices retain data and remove an account safely.",
-      "owner": "Engineering; maintainer for unresolved product decisions",
-      "nextAction": "Use P15 to resolve scope and produce a bounded task before implementation.",
-      "remaining": [
-        "Sign-out, erase, sign-out everywhere and account deletion are proposed, not built.",
-        "Navigation placement is not implemented; final routes require an approved feature contract."
+      "outcome": "Keep his days on his account, see them on a second phone, sign out, and delete his account.",
+      "gap": "Not started. Workout logs now sync in S4a (answer of 2026-11-28), and how two phones editing one workout are reconciled is not decided.",
+      "nextAction": "Read PR #108 and approve or change the S4a contract.",
+      "waitingOn": "maintainer-approval",
+      "items": [
+        {
+          "label": "His completions are kept on his account, once each, also after being offline",
+          "state": "remaining"
+        },
+        {
+          "label": "A second phone shows the same days",
+          "state": "remaining"
+        },
+        {
+          "label": "Workout logs sync",
+          "state": "remaining"
+        },
+        {
+          "label": "Sign out of this phone",
+          "state": "remaining"
+        },
+        {
+          "label": "Sign out and erase this phone",
+          "state": "remaining"
+        },
+        {
+          "label": "Sign out everywhere",
+          "state": "remaining"
+        },
+        {
+          "label": "Delete his account, on the server and on this phone",
+          "state": "remaining"
+        },
+        {
+          "label": "Change password, for email accounts",
+          "state": "remaining"
+        }
+      ],
+      "blockedBy": [
+        "s4a"
+      ],
+      "then": "Ask for the S4a build prompt that replaces P09, then build from the approved contract.",
+      "requirements": [
+        "FNS-005"
+      ],
+      "dependsOn": [
+        "sign-in"
       ],
       "components": [
         "ui",
         "authz",
-        "sync"
+        "sync",
+        "outbox"
       ],
-      "sources": [],
-      "routes": [],
       "evidence": [
         {
-          "path": "docs/knowledge/PROTOTYPE-PARITY.md"
+          "path": "docs/features/sign-in-own-data-sync/requirements.md",
+          "contains": "## Outcome to approve"
         },
         {
-          "path": "docs/features/sign-in-own-data-sync/requirements.md"
+          "path": "docs/design/sign-in.md",
+          "contains": "Settings › Sign-in & security"
         }
       ],
-      "checks": [
-        {
-          "id": "scope",
-          "status": "blocked",
-          "note": "Scope and delivery acceptance still need agreement.",
-          "evidence": [
-            {
-              "path": "docs/features/sign-in-own-data-sync/requirements.md"
-            }
-          ]
-        }
+      "work": [
+        "S4a Sign-in and his own data on his account",
+        "Say which unreplaced completion event wins"
       ],
       "prompts": [
-        "p15",
-        "p16",
-        "p10",
+        "p17",
         "p08",
-        "p09"
-      ],
-      "workItems": [
-        "S4a Sign-in and his own data on his account"
+        "p09",
+        "p15",
+        "p10"
       ]
     },
     {
       "id": "setup",
-      "label": "Plan setup & screening",
+      "label": "Plan setup and health check",
       "group": "account",
       "availability": "planned",
-      "outcome": "Choose a suitable program, equipment and schedule with approved screening.",
-      "owner": "Engineering; maintainer for unresolved product decisions",
-      "nextAction": "Review the proposed setup/check-in contract through the feature index and record decisions before adding routes.",
-      "remaining": [
-        "The app currently assigns one default plan. Safety-related contract proposals still need review.",
-        "Navigation placement is not implemented; final routes require an approved feature contract."
+      "outcome": "Put him on a plan he can do safely, with what he has.",
+      "gap": "Proposed in PR #109 as FNS-007 and not on this branch. Today the app assigns one default plan. Whether setup runs at first launch is not on record.",
+      "nextAction": "Approve or change FNS-007 in PR #109.",
+      "waitingOn": "maintainer-approval",
+      "items": [
+        {
+          "label": "You and your goal",
+          "state": "remaining"
+        },
+        {
+          "label": "Your week: training days, session length, rest day",
+          "state": "remaining"
+        },
+        {
+          "label": "What you have: the equipment inventory",
+          "state": "remaining"
+        },
+        {
+          "label": "Health check: a red flag stops the build and sends him to his clinician",
+          "state": "remaining"
+        },
+        {
+          "label": "Your plan, with the Foundation start",
+          "state": "remaining"
+        }
+      ],
+      "blockedBy": [
+        "fns-007"
+      ],
+      "then": "Build plan setup and the health check from the approved FNS-007.",
+      "requirements": [
+        "FNS-007"
+      ],
+      "parity": [
+        "Setup wizard"
+      ],
+      "prototype": [
+        "openOnboarding",
+        "drawOnb"
       ],
       "components": [
         "ui",
         "repos"
       ],
-      "sources": [],
-      "routes": [],
-      "evidence": [
+      "proposedRoute": {
+        "path": "/setup/:step",
+        "evidence": [
+          {
+            "path": "docs/reviews/2026-11-10-prototype-to-flutter/06-SCREENS-AND-UI.md",
+            "contains": "Proposed `/setup/:step`"
+          }
+        ]
+      },
+      "acceptance": [
         {
-          "path": "docs/knowledge/PROTOTYPE-PARITY.md"
-        },
-        {
-          "path": "docs/features/README.md",
-          "label": "Feature contracts and proposals"
-        }
-      ],
-      "checks": [
-        {
-          "id": "scope",
-          "status": "blocked",
-          "note": "Scope and delivery acceptance still need agreement.",
+          "text": "Each step saves on Next; killing the app mid-wizard resumes at the same step",
           "evidence": [
             {
-              "path": "docs/knowledge/WORK.md"
+              "path": "docs/reviews/2026-11-10-prototype-to-flutter/06-SCREENS-AND-UI.md",
+              "contains": "Each step saves on Next; killing the app mid-wizard resumes at the same step",
+              "label": "Acceptance in the 2026-11-10 review"
             }
           ]
         }
       ],
-      "prompts": [
-        "p15",
-        "p16",
-        "p10"
-      ],
-      "workItems": []
-    },
-    {
-      "id": "legal",
-      "label": "Agreements / legal gate",
-      "group": "account",
-      "availability": "planned",
-      "outcome": "Understand and accept the approved terms at the appropriate point.",
-      "owner": "Engineering; maintainer for unresolved product decisions",
-      "nextAction": "Use P15 to resolve scope and produce a bounded task before implementation.",
-      "remaining": [
-        "No production agreement gate exists.",
-        "Navigation placement is not implemented; final routes require an approved feature contract."
-      ],
-      "components": [
-        "ui",
-        "authz"
-      ],
-      "sources": [],
-      "routes": [],
       "evidence": [
         {
-          "path": "docs/knowledge/PROTOTYPE-PARITY.md"
+          "path": "docs/knowledge/PROTOTYPE-PARITY.md",
+          "contains": "| Setup wizard |",
+          "label": "Parity row"
         }
       ],
-      "checks": [
-        {
-          "id": "scope",
-          "status": "blocked",
-          "note": "Scope and delivery acceptance still need agreement.",
-          "evidence": [
-            {
-              "path": "docs/knowledge/WORK.md"
-            }
-          ]
-        }
+      "work": [
+        "Plan setup and editor"
       ],
       "prompts": [
+        "p17",
         "p15",
-        "p16",
         "p10"
-      ],
-      "workItems": []
+      ]
     },
     {
       "id": "profile",
       "label": "Profile",
       "group": "account",
       "availability": "planned",
-      "outcome": "Manage the agreed member profile and its visibility.",
-      "owner": "Engineering; maintainer for unresolved product decisions",
-      "nextAction": "Use P15 to resolve scope and produce a bounded task before implementation.",
-      "remaining": [
-        "The profile feature and privacy boundary are not implemented.",
-        "Navigation placement is not implemented; final routes require an approved feature contract."
-      ],
-      "components": [
-        "ui",
-        "repos",
-        "authz"
-      ],
-      "sources": [],
-      "routes": [],
-      "evidence": [
+      "outcome": "Show a brother who he is, without showing what is private.",
+      "gap": "Not started. The prototype has two unrelated PR systems.",
+      "nextAction": "Agree what a profile shares; it needs sign-in and groups first.",
+      "waitingOn": "maintainer-decision",
+      "items": [
         {
-          "path": "docs/knowledge/PROTOTYPE-PARITY.md"
-        }
-      ],
-      "checks": [
-        {
-          "id": "scope",
-          "status": "blocked",
-          "note": "Scope and delivery acceptance still need agreement.",
-          "evidence": [
-            {
-              "path": "docs/knowledge/WORK.md"
-            }
-          ]
-        }
-      ],
-      "prompts": [
-        "p15",
-        "p16",
-        "p10"
-      ],
-      "workItems": []
-    },
-    {
-      "id": "exercise",
-      "label": "Exercise detail",
-      "group": "train",
-      "availability": "planned",
-      "outcome": "Understand movement instructions and the approved media.",
-      "owner": "Engineering; maintainer for unresolved product decisions",
-      "nextAction": "Use P15 to resolve scope and produce a bounded task before implementation.",
-      "remaining": [
-        "A dedicated exercise detail screen is not built; reference media and content need verification.",
-        "Navigation placement is not implemented; final routes require an approved feature contract."
-      ],
-      "components": [
-        "ui",
-        "repos"
-      ],
-      "sources": [],
-      "routes": [],
-      "evidence": [
-        {
-          "path": "docs/knowledge/PROTOTYPE-PARITY.md"
-        }
-      ],
-      "checks": [
-        {
-          "id": "scope",
-          "status": "blocked",
-          "note": "Scope and delivery acceptance still need agreement.",
-          "evidence": [
-            {
-              "path": "docs/knowledge/WORK.md"
-            }
-          ]
-        }
-      ],
-      "prompts": [
-        "p15",
-        "p16",
-        "p10"
-      ],
-      "workItems": []
-    },
-    {
-      "id": "challenges",
-      "label": "Weekly challenges",
-      "group": "train",
-      "availability": "planned",
-      "outcome": "Participate in an approved challenge with trustworthy results.",
-      "owner": "Engineering; maintainer for unresolved product decisions",
-      "nextAction": "Use P15 to resolve scope and produce a bounded task before implementation.",
-      "remaining": [
-        "Challenge screens, evidence handling and trusted results are not built.",
-        "Navigation placement is not implemented; final routes require an approved feature contract."
-      ],
-      "components": [
-        "ui",
-        "authz",
-        "scoring"
-      ],
-      "sources": [],
-      "routes": [],
-      "evidence": [
-        {
-          "path": "docs/knowledge/PROTOTYPE-PARITY.md"
-        }
-      ],
-      "checks": [
-        {
-          "id": "scope",
-          "status": "blocked",
-          "note": "Scope and delivery acceptance still need agreement.",
-          "evidence": [
-            {
-              "path": "docs/knowledge/WORK.md"
-            }
-          ]
-        }
-      ],
-      "prompts": [
-        "p15",
-        "p16",
-        "p10"
-      ],
-      "workItems": []
-    },
-    {
-      "id": "team",
-      "label": "Campaign & team",
-      "group": "board",
-      "availability": "planned",
-      "outcome": "Understand team membership and shared campaign progress.",
-      "owner": "Engineering; maintainer for unresolved product decisions",
-      "nextAction": "Use P15 to resolve scope and produce a bounded task before implementation.",
-      "remaining": [
-        "Campaign/team screens and placement need an approved scope.",
-        "Navigation placement is not implemented; final routes require an approved feature contract."
-      ],
-      "components": [
-        "ui",
-        "authz",
-        "scoring"
-      ],
-      "sources": [],
-      "routes": [],
-      "evidence": [
-        {
-          "path": "docs/knowledge/PROTOTYPE-PARITY.md"
+          "label": "Banner",
+          "state": "remaining"
         },
         {
-          "path": "docs/features/groups-teams-board/requirements.md"
-        }
-      ],
-      "checks": [
+          "label": "Creed",
+          "state": "remaining"
+        },
         {
-          "id": "scope",
-          "status": "blocked",
-          "note": "Scope and delivery acceptance still need agreement.",
-          "evidence": [
-            {
-              "path": "docs/features/groups-teams-board/requirements.md"
-            }
-          ]
-        }
-      ],
-      "prompts": [
-        "p15",
-        "p16",
-        "p10",
-        "p08",
-        "p09"
-      ],
-      "workItems": []
-    },
-    {
-      "id": "brothers",
-      "label": "Brothers",
-      "group": "walk",
-      "availability": "planned",
-      "outcome": "Use the agreed relationships and accountability experience.",
-      "owner": "Engineering; maintainer for unresolved product decisions",
-      "nextAction": "Use P15 to resolve scope and produce a bounded task before implementation.",
-      "remaining": [
-        "Walk currently contains only the journal; its Brothers section is not built.",
-        "Navigation placement is not implemented; final routes require an approved feature contract."
-      ],
-      "components": [
-        "ui",
-        "authz"
-      ],
-      "sources": [],
-      "routes": [],
-      "evidence": [
+          "label": "Stats",
+          "state": "remaining"
+        },
         {
-          "path": "docs/knowledge/PROTOTYPE-PARITY.md"
-        }
-      ],
-      "checks": [
+          "label": "Points breakdown",
+          "state": "remaining"
+        },
         {
-          "id": "scope",
-          "status": "blocked",
-          "note": "Scope and delivery acceptance still need agreement.",
-          "evidence": [
-            {
-              "path": "docs/knowledge/WORK.md"
-            }
-          ]
+          "label": "Lift PRs",
+          "state": "remaining"
+        },
+        {
+          "label": "Progress photos, private",
+          "state": "remaining"
+        },
+        {
+          "label": "Invite",
+          "state": "remaining"
         }
       ],
-      "prompts": [
-        "p15",
-        "p16",
-        "p10"
+      "blockedBy": [
+        "c-profile",
+        "s4b"
       ],
-      "workItems": []
-    },
-    {
-      "id": "prayers",
-      "label": "Prayers",
-      "group": "walk",
-      "availability": "planned",
-      "outcome": "Handle private and shared prayer information under explicit privacy rules.",
-      "owner": "Engineering; maintainer for unresolved product decisions",
-      "nextAction": "Use P15 to resolve scope and produce a bounded task before implementation.",
-      "remaining": [
-        "Prayer tabs, sharing and audience rules are not implemented.",
-        "Navigation placement is not implemented; final routes require an approved feature contract."
+      "dependsOn": [
+        "sign-in"
+      ],
+      "parity": [
+        "Profile"
       ],
       "components": [
         "ui",
         "repos",
         "authz"
       ],
-      "sources": [],
-      "routes": [],
-      "evidence": [
-        {
-          "path": "docs/knowledge/PROTOTYPE-PARITY.md"
-        }
+      "prototype": [
+        "openProfile",
+        "drawProfile",
+        "drawProfilePoints",
+        "drawMeBtns",
+        "openProgress",
+        "drawProgress",
+        "drawLifts",
+        "openMotto"
       ],
-      "checks": [
+      "proposedRoute": {
+        "path": "/profile/:uid",
+        "evidence": [
+          {
+            "path": "docs/reviews/2026-11-10-prototype-to-flutter/06-SCREENS-AND-UI.md",
+            "contains": "Proposed `/profile/:uid`"
+          }
+        ]
+      },
+      "acceptance": [
         {
-          "id": "scope",
-          "status": "blocked",
-          "note": "Scope and delivery acceptance still need agreement.",
+          "text": "Another man's profile never shows private fields",
           "evidence": [
             {
-              "path": "docs/knowledge/WORK.md"
+              "path": "docs/reviews/2026-11-10-prototype-to-flutter/06-SCREENS-AND-UI.md",
+              "contains": "Another man's profile never shows private fields",
+              "label": "Acceptance in the 2026-11-10 review"
             }
           ]
         }
       ],
-      "prompts": [
-        "p15",
-        "p16",
-        "p10"
+      "evidence": [
+        {
+          "path": "docs/knowledge/PROTOTYPE-PARITY.md",
+          "contains": "| Profile |",
+          "label": "Parity row"
+        }
       ],
-      "workItems": []
+      "prompts": [
+        "p17",
+        "p15",
+        "p10"
+      ]
     },
     {
       "id": "help",
-      "label": "Help & Ask",
+      "label": "Help and Ask",
       "group": "other",
       "availability": "planned",
-      "outcome": "Find approved guidance and support from the app.",
-      "owner": "Engineering; maintainer for unresolved product decisions",
-      "nextAction": "Use P15 to resolve scope and produce a bounded task before implementation.",
-      "remaining": [
-        "Help and Ask are not implemented; scope and any external service use need decisions.",
-        "Navigation placement is not implemented; final routes require an approved feature contract."
+      "outcome": "Find out how a page works from the page itself.",
+      "gap": "Not started. Every page header already draws a search button and a help button that do nothing.",
+      "nextAction": "Agree the help content and whether Ask uses any outside service.",
+      "waitingOn": "maintainer-decision",
+      "items": [
+        {
+          "label": "Help for each page",
+          "state": "remaining"
+        },
+        {
+          "label": "Ask: keyword search with 'take me there'",
+          "state": "remaining"
+        }
+      ],
+      "blockedBy": [
+        "c-help"
+      ],
+      "parity": [
+        "Help and Ask"
+      ],
+      "prototype": [
+        "openHelp",
+        "openAsk"
       ],
       "components": [
         "ui",
         "repos"
       ],
-      "sources": [],
-      "routes": [],
-      "evidence": [
+      "proposedRoute": {
+        "path": "/ask",
+        "evidence": [
+          {
+            "path": "docs/reviews/2026-11-10-prototype-to-flutter/06-SCREENS-AND-UI.md",
+            "contains": "Proposed `HelpSheet`, `/ask`"
+          }
+        ]
+      },
+      "acceptance": [
         {
-          "path": "docs/knowledge/PROTOTYPE-PARITY.md"
-        }
-      ],
-      "checks": [
-        {
-          "id": "scope",
-          "status": "blocked",
-          "note": "Scope and delivery acceptance still need agreement.",
+          "text": "Each page's help opens and deep-links",
           "evidence": [
             {
-              "path": "docs/knowledge/WORK.md"
+              "path": "docs/reviews/2026-11-10-prototype-to-flutter/06-SCREENS-AND-UI.md",
+              "contains": "Each page's help opens and deep-links",
+              "label": "Acceptance in the 2026-11-10 review"
             }
           ]
         }
       ],
-      "prompts": [
-        "p15",
-        "p16",
-        "p10"
+      "evidence": [
+        {
+          "path": "docs/knowledge/PROTOTYPE-PARITY.md",
+          "contains": "| Help and Ask |",
+          "label": "Parity row"
+        }
       ],
-      "workItems": []
+      "prompts": [
+        "p17",
+        "p15",
+        "p10"
+      ]
     },
     {
       "id": "owner-tools",
       "label": "Owner tools",
       "group": "other",
       "availability": "planned",
-      "outcome": "Perform authorized administration with server-enforced permissions.",
-      "owner": "Engineering; maintainer for unresolved product decisions",
-      "nextAction": "Use P15 to resolve scope and produce a bounded task before implementation.",
-      "remaining": [
-        "Production owner tools and authorization are not built.",
-        "Navigation placement is not implemented; final routes require an approved feature contract."
+      "outcome": "Let the group's owner handle reports and campaign settings.",
+      "gap": "Not started. The prototype only hides them behind a flag.",
+      "nextAction": "Write the role and its rules with S4b.",
+      "waitingOn": "maintainer-decision",
+      "items": [
+        {
+          "label": "Reports queue",
+          "state": "remaining"
+        },
+        {
+          "label": "Campaign settings",
+          "state": "remaining"
+        },
+        {
+          "label": "Test date",
+          "state": "remaining"
+        },
+        {
+          "label": "A non-owner is refused by server rules, not only hidden",
+          "state": "remaining"
+        }
+      ],
+      "blockedBy": [
+        "c-owner",
+        "s4b"
+      ],
+      "dependsOn": [
+        "sign-in"
+      ],
+      "parity": [
+        "Owner tools"
+      ],
+      "prototype": [
+        "drawOwner",
+        "drawOwnerRow",
+        "openReports",
+        "drawCampOwner"
       ],
       "components": [
         "ui",
         "authz"
       ],
-      "sources": [],
-      "routes": [],
-      "evidence": [
+      "proposedRoute": {
+        "path": "/owner",
+        "evidence": [
+          {
+            "path": "docs/reviews/2026-11-10-prototype-to-flutter/06-SCREENS-AND-UI.md",
+            "contains": "Proposed `/owner`"
+          }
+        ]
+      },
+      "acceptance": [
         {
-          "path": "docs/knowledge/PROTOTYPE-PARITY.md"
-        }
-      ],
-      "checks": [
-        {
-          "id": "scope",
-          "status": "blocked",
-          "note": "Scope and delivery acceptance still need agreement.",
+          "text": "A non-owner is denied by rules, not just hidden",
           "evidence": [
             {
-              "path": "docs/knowledge/WORK.md"
+              "path": "docs/reviews/2026-11-10-prototype-to-flutter/06-SCREENS-AND-UI.md",
+              "contains": "A non-owner is denied by rules, not just hidden",
+              "label": "Acceptance in the 2026-11-10 review"
             }
           ]
         }
       ],
-      "prompts": [
-        "p15",
-        "p16",
-        "p10"
-      ],
-      "workItems": []
-    },
-    {
-      "id": "mentoring",
-      "label": "Paul & Timothy",
-      "group": "other",
-      "availability": "planned",
-      "outcome": "Support an approved mentoring relationship without exposing private records.",
-      "owner": "Engineering; maintainer for unresolved product decisions",
-      "nextAction": "Use P15 to resolve scope and produce a bounded task before implementation.",
-      "remaining": [
-        "The existing planning record defers this feature for privacy.",
-        "Navigation placement is not implemented; final routes require an approved feature contract."
-      ],
-      "components": [
-        "ui",
-        "authz"
-      ],
-      "sources": [],
-      "routes": [],
       "evidence": [
         {
-          "path": "docs/knowledge/PROTOTYPE-PARITY.md"
-        }
-      ],
-      "checks": [
-        {
-          "id": "scope",
-          "status": "blocked",
-          "note": "Scope and delivery acceptance still need agreement.",
-          "evidence": [
-            {
-              "path": "docs/knowledge/WORK.md"
-            }
-          ]
+          "path": "docs/knowledge/PROTOTYPE-PARITY.md",
+          "contains": "| Owner tools |",
+          "label": "Parity row"
         }
       ],
       "prompts": [
+        "p17",
         "p15",
-        "p16",
         "p10"
-      ],
-      "workItems": []
+      ]
     }
   ],
   "connections": [
+    {
+      "from": "launch",
+      "to": "shell",
+      "label": "Opens the app on Today",
+      "state": "implemented",
+      "evidence": [
+        {
+          "path": "mobile/lib/src/app/fs_router.dart",
+          "contains": "initialLocation: startupError == null && !storageFailed"
+        }
+      ]
+    },
+    {
+      "from": "launch",
+      "to": "build-status",
+      "label": "Opens on Build status when start-up or storage failed",
+      "state": "implemented",
+      "evidence": [
+        {
+          "path": "mobile/lib/src/app/fs_router.dart",
+          "contains": ": ShellDestinations.statusPath"
+        }
+      ]
+    },
+    {
+      "from": "launch",
+      "to": "legal",
+      "label": "Agree to the terms before first use",
+      "state": "planned",
+      "evidence": [
+        {
+          "path": "docs/reviews/2026-11-10-prototype-to-flutter/06-SCREENS-AND-UI.md",
+          "contains": "Cannot reach Today without agreeing"
+        }
+      ]
+    },
+    {
+      "from": "shell",
+      "to": "today",
+      "label": "Today tab",
+      "state": "implemented",
+      "evidence": [
+        {
+          "path": "mobile/lib/src/app/shell_destinations.dart",
+          "contains": "todayPath = '/today'"
+        }
+      ]
+    },
+    {
+      "from": "shell",
+      "to": "fuel",
+      "label": "Fuel tab",
+      "state": "implemented",
+      "evidence": [
+        {
+          "path": "mobile/lib/src/app/shell_destinations.dart",
+          "contains": "'/fuel'"
+        }
+      ]
+    },
+    {
+      "from": "shell",
+      "to": "train",
+      "label": "Train tab",
+      "state": "implemented",
+      "evidence": [
+        {
+          "path": "mobile/lib/src/app/shell_destinations.dart",
+          "contains": "trainPath = '/train'"
+        }
+      ]
+    },
+    {
+      "from": "shell",
+      "to": "journal",
+      "label": "Walk tab",
+      "state": "implemented",
+      "evidence": [
+        {
+          "path": "mobile/lib/src/app/shell_destinations.dart",
+          "contains": "walkPath = '/walk'"
+        }
+      ]
+    },
+    {
+      "from": "shell",
+      "to": "board",
+      "label": "Board tab",
+      "state": "implemented",
+      "evidence": [
+        {
+          "path": "mobile/lib/src/app/shell_destinations.dart",
+          "contains": "'/board'"
+        }
+      ]
+    },
+    {
+      "from": "shell",
+      "to": "rally",
+      "label": "Rally tab",
+      "state": "implemented",
+      "evidence": [
+        {
+          "path": "mobile/lib/src/app/shell_destinations.dart",
+          "contains": "'/rally'"
+        }
+      ]
+    },
+    {
+      "from": "shell",
+      "to": "help",
+      "label": "Help and search buttons in every page header",
+      "state": "planned",
+      "evidence": [
+        {
+          "path": "mobile/lib/src/app/shell_destinations.dart",
+          "contains": "label: 'How this page works'"
+        }
+      ]
+    },
+    {
+      "from": "shell",
+      "to": "profile",
+      "label": "Profile button in the page header",
+      "state": "planned",
+      "evidence": [
+        {
+          "path": "mobile/lib/src/app/shell_destinations.dart",
+          "after": "_standardActions = <FsHeroAction>[",
+          "contains": "label: 'Your profile'"
+        }
+      ]
+    },
+    {
+      "from": "shell",
+      "to": "sign-in",
+      "label": "Where sign-in is offered",
+      "state": "undecided",
+      "note": "A man may use the app before signing in (Q10). No record says where the signed-out app offers sign-in."
+    },
     {
       "from": "today",
       "to": "devotional",
@@ -1882,6 +3936,30 @@
       ]
     },
     {
+      "from": "journal",
+      "to": "brothers",
+      "label": "The Brothers part of the Walk tab",
+      "state": "planned",
+      "evidence": [
+        {
+          "path": "docs/knowledge/PROTOTYPE-PARITY.md",
+          "contains": "the Brothers and Prayers parts of the Walk tab"
+        }
+      ]
+    },
+    {
+      "from": "journal",
+      "to": "prayers",
+      "label": "The Prayers part of the Walk tab",
+      "state": "planned",
+      "evidence": [
+        {
+          "path": "docs/knowledge/PROTOTYPE-PARITY.md",
+          "contains": "the Brothers and Prayers parts of the Walk tab"
+        }
+      ]
+    },
+    {
       "from": "settings",
       "to": "journal",
       "label": "Open the journal",
@@ -1920,6 +3998,54 @@
       ]
     },
     {
+      "from": "settings",
+      "to": "account",
+      "label": "Settings › Sign-in & security",
+      "state": "planned",
+      "evidence": [
+        {
+          "path": "docs/design/sign-in.md",
+          "contains": "Settings › Sign-in & security"
+        }
+      ]
+    },
+    {
+      "from": "settings",
+      "to": "owner-tools",
+      "label": "Settings › Owner, as the prototype places it",
+      "state": "planned",
+      "evidence": [
+        {
+          "path": "index.html",
+          "contains": "Settings > Owner (only the app's owner sees it)"
+        }
+      ]
+    },
+    {
+      "from": "sign-in",
+      "to": "legal",
+      "label": "The 18+ terms box on the sign-in screen",
+      "state": "planned",
+      "evidence": [
+        {
+          "path": "docs/design/sign-in.md",
+          "contains": "All three sit behind the 18+ terms checkbox"
+        }
+      ]
+    },
+    {
+      "from": "sign-in",
+      "to": "account",
+      "label": "Signed in: his account's settings",
+      "state": "planned",
+      "evidence": [
+        {
+          "path": "docs/features/sign-in-own-data-sync/requirements.md",
+          "contains": "He stays signed in on that phone until he signs out"
+        }
+      ]
+    },
+    {
       "from": "train",
       "to": "workout",
       "label": "Open a day's workout",
@@ -1943,6 +4069,665 @@
           "contains": "context.go(ShellDestinations.trainPath)"
         }
       ]
+    },
+    {
+      "from": "train",
+      "to": "setup",
+      "label": "The plan form: choose and change his plan",
+      "state": "planned",
+      "evidence": [
+        {
+          "path": "docs/knowledge/PROTOTYPE-PARITY.md",
+          "contains": "and the plan form, so every member has the default plan"
+        }
+      ]
+    },
+    {
+      "from": "train",
+      "to": "check-in",
+      "label": "A thirty-second check before a workout",
+      "state": "planned",
+      "proposal": "pr-109"
+    },
+    {
+      "from": "check-in",
+      "to": "workout",
+      "label": "Train as written, train lighter, or rest",
+      "state": "planned",
+      "proposal": "pr-109"
+    },
+    {
+      "from": "train",
+      "to": "exercise",
+      "label": "Open a movement",
+      "state": "planned",
+      "evidence": [
+        {
+          "path": "docs/reviews/2026-11-10-prototype-to-flutter/06-SCREENS-AND-UI.md",
+          "contains": "Proposed `/train/exercise/:id`"
+        }
+      ]
+    },
+    {
+      "from": "train",
+      "to": "challenges",
+      "label": "Weekly challenge buttons",
+      "state": "planned",
+      "evidence": [
+        {
+          "path": "docs/knowledge/PROTOTYPE-PARITY.md",
+          "contains": "the weekly challenge buttons"
+        }
+      ]
+    },
+    {
+      "from": "board",
+      "to": "team",
+      "label": "Campaign and team pages",
+      "state": "planned",
+      "evidence": [
+        {
+          "path": "docs/reviews/2026-11-10-prototype-to-flutter/06-SCREENS-AND-UI.md",
+          "contains": "Proposed `/board/campaign`, `/board/team/:id`"
+        }
+      ]
     }
+  ],
+  "deviceRuns": [
+    {
+      "id": "s1-android-emulator",
+      "date": "2026-11-12",
+      "platform": "android",
+      "kind": "emulator",
+      "device": "Android emulator, Android 16",
+      "result": "pass",
+      "what": "Complete, kill, relaunch: still complete",
+      "covers": [
+        "today",
+        "devotional"
+      ],
+      "evidence": [
+        {
+          "path": "docs/knowledge/WORK.md",
+          "contains": "Complete, kill, relaunch passed on 2026-11-12 on one Android emulator"
+        }
+      ]
+    },
+    {
+      "id": "s1-ios-simulator",
+      "date": "2026-11-19",
+      "platform": "ios",
+      "kind": "simulator",
+      "device": "iPhone 17 simulator, iOS 27.2",
+      "result": "pass",
+      "what": "Complete, kill, relaunch: still complete",
+      "covers": [
+        "today",
+        "devotional"
+      ],
+      "evidence": [
+        {
+          "path": "docs/knowledge/WORK.md",
+          "contains": "complete, kill, relaunch passed on 2026-11-19 on one iPhone 17 simulator"
+        }
+      ]
+    },
+    {
+      "id": "s2-android-emulator",
+      "date": "2026-11-19",
+      "platform": "android",
+      "kind": "emulator",
+      "device": "Android emulator FS_S1_Restart_API_36, Android 16",
+      "result": "pass",
+      "what": "Write, kill, relaunch: the entry is there",
+      "covers": [
+        "journal",
+        "journal-entry"
+      ],
+      "evidence": [
+        {
+          "path": "docs/knowledge/WORK.md",
+          "after": "| S2 Private journal |",
+          "contains": "Write, kill, relaunch passed on 2026-11-19 on one Android emulator"
+        }
+      ]
+    },
+    {
+      "id": "s2-ios-simulator",
+      "date": "2026-11-19",
+      "platform": "ios",
+      "kind": "simulator",
+      "device": "iPhone 17 simulator, iOS 27.2",
+      "result": "pass",
+      "what": "Write, kill, relaunch, once by hand",
+      "covers": [
+        "journal",
+        "journal-entry"
+      ],
+      "evidence": [
+        {
+          "path": "docs/knowledge/WORK.md",
+          "contains": "once by hand on one iPhone 17 simulator (iOS 27.2)"
+        }
+      ]
+    },
+    {
+      "id": "s3-android-emulator",
+      "date": "2026-11-13",
+      "platform": "android",
+      "kind": "emulator",
+      "device": "Android emulator, Android 16",
+      "result": "pass",
+      "what": "Start, two sets, kill, relaunch, finish",
+      "covers": [
+        "train",
+        "workout"
+      ],
+      "evidence": [
+        {
+          "path": "docs/knowledge/WORK.md",
+          "contains": "Start, two sets, kill, relaunch, finish passed on 2026-11-13 on one Android emulator"
+        }
+      ]
+    },
+    {
+      "id": "rest-alert-android-emulator",
+      "date": "2026-11-29",
+      "platform": "android",
+      "kind": "emulator",
+      "device": "Android emulator, Android 16, phone locked",
+      "result": "pass",
+      "what": "Rest alert 1.0 second after zero with 'Alarms & reminders' on",
+      "covers": [
+        "workout"
+      ],
+      "evidence": [
+        {
+          "path": "docs/knowledge/WORK.md",
+          "contains": "1.0 second after zero with the setting on"
+        }
+      ]
+    },
+    {
+      "id": "hosts-ios-simulator",
+      "date": "2026-11-19",
+      "platform": "ios",
+      "kind": "simulator",
+      "device": "iPhone 17 simulator, iOS 27.2",
+      "result": "pass",
+      "what": "A debug build installed and opened on Today",
+      "covers": [
+        "launch",
+        "shell"
+      ],
+      "evidence": [
+        {
+          "path": "docs/knowledge/WORK.md",
+          "contains": "installed on one iPhone 17 simulator (iOS 27.2) and opened on Today"
+        }
+      ]
+    }
+  ],
+  "release": [
+    {
+      "id": "identity",
+      "label": "Identity and privacy",
+      "items": [
+        {
+          "id": "sign-in-sync",
+          "label": "Sign-in, his own data on his account, and sync are built and tested against rules",
+          "state": "blocked",
+          "scope": "pilot",
+          "basis": "recorded",
+          "waitingOn": "maintainer-approval",
+          "nextAction": "Approve the S4a contract; the build follows.",
+          "blockedBy": [
+            "s4a"
+          ],
+          "then": "Ask for the S4a build prompt that replaces P09, then build from the approved contract.",
+          "work": [
+            "S4a Sign-in and his own data on his account"
+          ]
+        },
+        {
+          "id": "account-deletion",
+          "label": "A man can delete his account and everything of his on the server",
+          "state": "blocked",
+          "scope": "pilot",
+          "basis": "recorded",
+          "waitingOn": "maintainer-approval",
+          "nextAction": "Part of S4a. The test lists every path in the rules table.",
+          "blockedBy": [
+            "s4a"
+          ],
+          "evidence": [
+            {
+              "path": "docs/features/sign-in-own-data-sync/requirements.md",
+              "contains": "**Delete his account.**"
+            }
+          ]
+        },
+        {
+          "id": "groups-rules",
+          "label": "Group isolation and server scoring are enforced by rules, with negative tests",
+          "state": "blocked",
+          "scope": "pilot",
+          "basis": "recorded",
+          "waitingOn": "maintainer-decision",
+          "nextAction": "Answer the parked S4b questions after S4a merges.",
+          "blockedBy": [
+            "s4b"
+          ],
+          "work": [
+            "S4b Groups, teams, scoring, first board"
+          ]
+        },
+        {
+          "id": "terms-text",
+          "label": "The terms a man agrees to are final text, not a placeholder",
+          "state": "open",
+          "scope": "pilot",
+          "basis": "proposed",
+          "waitingOn": "maintainer-decision",
+          "nextAction": "Write or approve the terms. S4a ships the box with placeholder text.",
+          "prompts": [
+            "p17"
+          ]
+        },
+        {
+          "id": "privacy-policy",
+          "label": "A privacy policy says what is kept on the phone and what is sent",
+          "state": "open",
+          "scope": "pilot",
+          "basis": "proposed",
+          "waitingOn": "maintainer-decision",
+          "nextAction": "Confirm this is required for the pilot build, then write it.",
+          "prompts": [
+            "p17"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "content",
+      "label": "Content and licences",
+      "items": [
+        {
+          "id": "scripture-licence",
+          "label": "Crossway's written permission for the bundled ESV text, or BSB only",
+          "state": "open",
+          "scope": "pilot",
+          "basis": "recorded",
+          "waitingOn": "maintainer-licence",
+          "nextAction": "Your own to-do. The work board says it blocks public release; your answer of 2026-11-30 puts every release item but the store listing in the pilot build.",
+          "work": [
+            "Scripture licence"
+          ]
+        },
+        {
+          "id": "scripture-checked",
+          "label": "Every bundled BSB and ESV verse compared with a published text",
+          "state": "open",
+          "scope": "pilot",
+          "basis": "recorded",
+          "waitingOn": "agent-build",
+          "nextAction": "Compare seed/ with a named published source; v254's ESV wording differs on 108 dates.",
+          "work": [
+            "Check the bundled scripture against a published text"
+          ],
+          "prompts": [
+            "p15",
+            "p10"
+          ]
+        },
+        {
+          "id": "inline-scripture",
+          "label": "Quotations inside the readings checked, counted and credited",
+          "state": "open",
+          "scope": "pilot",
+          "basis": "recorded",
+          "waitingOn": "maintainer-decision",
+          "nextAction": "Decide where the ESV notice goes for inline quotations, then check the 23 clear ones.",
+          "work": [
+            "Check the readings' inline scripture"
+          ],
+          "prompts": [
+            "p17"
+          ]
+        },
+        {
+          "id": "hero-photo",
+          "label": "The header photograph has a recorded source and a licence that allows publishing",
+          "state": "open",
+          "scope": "pilot",
+          "basis": "recorded",
+          "waitingOn": "maintainer-licence",
+          "nextAction": "High now: the photo is already public in this repository.",
+          "work": [
+            "Hero photograph's origin and licence"
+          ]
+        },
+        {
+          "id": "movement-text",
+          "label": "Movement instructions agree with themselves (five movements)",
+          "state": "open",
+          "scope": "pilot",
+          "basis": "recorded",
+          "waitingOn": "maintainer-decision",
+          "nextAction": "Say which wording is right for each; seed/ is yours to edit.",
+          "work": [
+            "Medicine Ball Slam's instructions agree with themselves",
+            "\"Dumbbells Only\" names need only dumbbells",
+            "Pause Deadlift's instructions agree with themselves",
+            "Pause Squat's hold is one length",
+            "Shuttle Run's distance is one distance"
+          ],
+          "prompts": [
+            "p17"
+          ]
+        },
+        {
+          "id": "prototype-baseline",
+          "label": "One tagged prototype is the reference (decision Q1)",
+          "state": "open",
+          "scope": "pilot",
+          "basis": "recorded",
+          "waitingOn": "agent-build",
+          "nextAction": "Run P02.",
+          "work": [
+            "Reconcile the prototype baseline"
+          ],
+          "prompts": [
+            "p02",
+            "p10"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "quality",
+      "label": "Quality",
+      "items": [
+        {
+          "id": "android-phone",
+          "label": "Every built screen has run on a real Android phone",
+          "state": "open",
+          "scope": "pilot",
+          "basis": "recorded",
+          "waitingOn": "maintainer-device",
+          "nextAction": "Run P16 with a phone in hand. Nothing has run on a physical Android phone.",
+          "evidence": [
+            {
+              "path": "docs/knowledge/WORK.md",
+              "after": "| S1 Today and Devotional |",
+              "contains": "not on a phone, and not in CI"
+            }
+          ],
+          "prompts": [
+            "p16"
+          ]
+        },
+        {
+          "id": "iphone",
+          "label": "Every built screen has run on a real iPhone",
+          "state": "open",
+          "scope": "pilot",
+          "basis": "recorded",
+          "waitingOn": "maintainer-device",
+          "nextAction": "Run P16 with an iPhone in hand. Nothing has run on a physical iPhone, and the rest alert has never been seen on iOS.",
+          "evidence": [
+            {
+              "path": "docs/knowledge/WORK.md",
+              "after": "| Native hosts |",
+              "contains": "Nothing has run on a physical iPhone"
+            }
+          ],
+          "prompts": [
+            "p16"
+          ]
+        },
+        {
+          "id": "golden-approval",
+          "label": "The redrawn golden images are approved",
+          "state": "open",
+          "scope": "pilot",
+          "basis": "recorded",
+          "waitingOn": "maintainer-approval",
+          "nextAction": "Look at the 18 images marked not approved: 10 of the reading, 2 of add or remove a set, 6 of supersets.",
+          "work": [
+            "The reading's labels without slashes; Crossway's current notice",
+            "Add or remove a set during a workout",
+            "Supersets are shown grouped together"
+          ]
+        },
+        {
+          "id": "golden-ci",
+          "label": "CI compares the golden images",
+          "state": "open",
+          "scope": "pilot",
+          "basis": "recorded",
+          "waitingOn": "agent-build",
+          "nextAction": "Add a CI lane that draws and compares them on one operating system.",
+          "work": [
+            "CI checks the golden images"
+          ],
+          "prompts": [
+            "p15",
+            "p10"
+          ]
+        },
+        {
+          "id": "restart-ci",
+          "label": "The restart test runs in CI on an Android emulator",
+          "state": "open",
+          "scope": "pilot",
+          "basis": "recorded",
+          "waitingOn": "agent-build",
+          "nextAction": "Today it runs only on a workstation, when someone runs it.",
+          "work": [
+            "The restart test runs in CI"
+          ],
+          "prompts": [
+            "p15",
+            "p10"
+          ]
+        },
+        {
+          "id": "rest-alert-adr",
+          "label": "ADR-0011 for the rest alert is accepted",
+          "state": "open",
+          "scope": "pilot",
+          "basis": "recorded",
+          "waitingOn": "maintainer-approval",
+          "nextAction": "Accept or change the ADR and the addition to FNS-004.",
+          "blockedBy": [
+            "adr-0011"
+          ],
+          "work": [
+            "The rest timer alerts at zero, also when the phone is locked"
+          ]
+        },
+        {
+          "id": "accessibility",
+          "label": "Large text and a screen reader work on every built screen, on both phones",
+          "state": "open",
+          "scope": "pilot",
+          "basis": "proposed",
+          "waitingOn": "maintainer-device",
+          "nextAction": "Widget tests cover 1.3 and 2.0 times text size and screen-reader labels; nothing has been checked on a device.",
+          "prompts": [
+            "p16"
+          ]
+        },
+        {
+          "id": "dependabot",
+          "label": "Each Dependabot alert on main is fixed or set aside with a reason",
+          "state": "open",
+          "scope": "pilot",
+          "basis": "recorded",
+          "waitingOn": "maintainer-decision",
+          "nextAction": "Read the live alerts on GitHub.",
+          "work": [
+            "Review the Dependabot alerts on main"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "distribution",
+      "label": "Signing and distribution",
+      "items": [
+        {
+          "id": "android-signing",
+          "label": "An Android release build is signed with its own release key",
+          "state": "open",
+          "scope": "pilot",
+          "basis": "recorded",
+          "waitingOn": "maintainer-decision",
+          "nextAction": "Create and hold the key; today the release build uses the debug signing config.",
+          "work": [
+            "Android release signing"
+          ],
+          "prompts": [
+            "p17"
+          ]
+        },
+        {
+          "id": "ios-signing",
+          "label": "An iOS build is signed and installable on the men's iPhones",
+          "state": "open",
+          "scope": "pilot",
+          "basis": "proposed",
+          "waitingOn": "maintainer-decision",
+          "nextAction": "Needs an Apple developer account and a distribution choice. CI builds an unsigned simulator build only.",
+          "prompts": [
+            "p17"
+          ]
+        },
+        {
+          "id": "pilot-channel",
+          "label": "A way to put the pilot build on the men's phones (TestFlight, Play internal testing)",
+          "state": "open",
+          "scope": "pilot",
+          "basis": "proposed",
+          "waitingOn": "maintainer-decision",
+          "nextAction": "Choose the channels.",
+          "prompts": [
+            "p17"
+          ]
+        },
+        {
+          "id": "store-listing",
+          "label": "Public App Store and Play listings",
+          "state": "open",
+          "scope": "public",
+          "basis": "proposed",
+          "waitingOn": "maintainer-decision",
+          "nextAction": "Public release only; not needed for the pilot.",
+          "prompts": [
+            "p17"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "operations",
+      "label": "Operations",
+      "items": [
+        {
+          "id": "production-backend",
+          "label": "A production Firebase project exists and its rules are deployed from this repository",
+          "state": "open",
+          "scope": "pilot",
+          "basis": "proposed",
+          "waitingOn": "maintainer-decision",
+          "nextAction": "No server is configured or deployed yet, and agents do not deploy. Decide who does and when.",
+          "prompts": [
+            "p17"
+          ]
+        },
+        {
+          "id": "crash-reporting",
+          "label": "Crashes and errors on the men's phones reach you",
+          "state": "open",
+          "scope": "pilot",
+          "basis": "proposed",
+          "waitingOn": "maintainer-decision",
+          "nextAction": "Decide whether the pilot needs it and which service; it is a new dependency.",
+          "prompts": [
+            "p17"
+          ]
+        }
+      ]
+    }
+  ],
+  "archived": [
+    {
+      "id": "mentoring",
+      "label": "Paul & Timothy mentoring",
+      "reason": "Archived or for later, by the maintainer's answer of 2026-11-30. The main prototype had already deferred it for privacy.",
+      "parity": [
+        "Paul & Timothy"
+      ],
+      "prototype": [
+        "openMentorInfo",
+        "drawMentorToday",
+        "drawMentorPage",
+        "drawOwnerPairs"
+      ],
+      "evidence": [
+        {
+          "path": "docs/knowledge/PROTOTYPE-PARITY.md",
+          "contains": "| Paul & Timothy | Not started"
+        }
+      ]
+    },
+    {
+      "id": "family",
+      "label": "Legacy log, family report, junior challenge",
+      "reason": "Archived or for later, by the maintainer's answer of 2026-11-30. The approved direction is adult men first, families and youth later.",
+      "parity": [
+        "Legacy log, family report, junior challenge"
+      ],
+      "prototype": [
+        "openLegacy",
+        "openFamilyReport"
+      ],
+      "evidence": [
+        {
+          "path": "docs/knowledge/PROTOTYPE-PARITY.md",
+          "contains": "| Legacy log, family report, junior challenge | Not started"
+        }
+      ]
+    }
+  ],
+  "tooling": [
+    "Read-only documentation website",
+    "App page flow and delivery progress",
+    "Atlas: the whole app, counted, with what happens next",
+    "Project 101 teaching path",
+    "Decisions",
+    "Phase 0 decisions on main",
+    "CI accepts images and fonts",
+    "Publish review and rules cleanup",
+    "Obsidian focus workspace",
+    "Lockfile-only pull requests pass the review check",
+    "Push from a worktree runs the local checks",
+    "Agents may merge after review",
+    "Preview script runs on a Windows workstation",
+    "Onboarding tests pass on a Windows workstation",
+    "iPhone simulator launcher works with Xcode 27",
+    "Workout text styles and marks join the shared sets",
+    "Dashboard lists branches whose GitHub branch was deleted",
+    "Dashboard waits for GitHub's conflict check",
+    "Local Linux checks reach the Python floor",
+    "flutter-ai-review on unlabeled tooling pull requests",
+    "Hosted AI review gate (PR #48, handoff)",
+    "Synthetic Today demo (local branch codex/today-demo-contract)",
+    "Architecture Atlas upkeep, Obsidian first-use pilot",
+    "Binary assets in review"
+  ],
+  "prototypeHelpers": [
+    "drawAll"
   ]
 }

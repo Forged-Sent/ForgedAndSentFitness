@@ -73,33 +73,75 @@ The artifact works without a web server when extracted on a computer. Publishing
 
 ## App page flow and delivery
 
-Use **Product view** to understand the member outcome, available screens, remaining work and next responsible action. **Engineering view** expands actual route evidence, component links and implementation files. Selecting a screen highlights its outgoing navigation; **View details** opens its outcome, remaining work and destination links. Planned screens are separate because their routes are not yet implemented. The tab shell preserves independent navigation stacks; Walk and the journal reached from Today use the same journal pages.
+The page flow is the whole app on one page: every screen from app start to the last planned page, the paths between them, what is built, what is in the way, and who moves next. Its source is [page-flow.json](page-flow.json).
 
-Each screen shows **delivery checklist completion**, computed as completed checks divided by six:
+### Reading the page
 
-1. A working Flutter screen and navigation (placeholders receive no credit).
-2. Working core behavior for the currently delivered slice.
-3. The full agreed feature scope delivered, including remaining product decisions.
-4. Meaningful automated verification recorded for the slice.
-5. Android and iOS physical-device acceptance recorded.
-6. Feature release requirements and all shared release gates closed.
+| Part | What it tells you |
+|---|---|
+| Four numbers | **Built**, **Tested**, **Verified** and **Release**, for the whole app |
+| Next up | Work with nothing in its way, built screens first. **Copy task brief** puts the prompt and everything the Atlas knows about that screen on the clipboard |
+| Waiting on you | One line per answer, approval, licence or phone run the maintainer owes, with what it holds up. **Copy decision brief** does the same for [P17](../../reviews/2026-11-10-prototype-to-flutter/prompts/P17-record-a-decision.md) |
+| The journey | Screens in lanes by tab. Solid arrows work today, dashed ones are planned in a record, dotted ones no record decides. Select a screen to light up the paths in and out |
+| Selected screen | Where it stands, its next action, what is in its way, how he gets here and where it leads, every scope item, its contracts and acceptance, where it has run, and its prompts. **Engineering view** opens the files, routes, tests and records |
+| Release checklist | Items the app needs before the pilot build or the public release, apart from any screen |
+| Is everything here? | How much of the prototype, the parity page, the contracts and the work board this inventory accounts for, and what it does not |
 
-Every check links to evidence. Remaining, blocked and unverified checks earn no credit and remain in the denominator. Equal weights describe milestone coverage, **not effort, time remaining, or percentage of the entire app**. Passing three checks gives 50%; that does not mean the remaining work takes the same time. Device tests on an emulator or simulator are not physical-device acceptance. Shared release gates remain visible even when a local slice works.
+Cards do not launch the app, and no button runs an agent.
 
-Original prompt progress is derived from its named row in [WORK](../../knowledge/WORK.md): 100% means that original task is Done, not that the feature is finished. Reusable prompts have no artificial completion percentage. [P15](../../reviews/2026-11-10-prototype-to-flutter/prompts/P15-next-app-screen-task.md) prepares the next bounded task; [P16](../../reviews/2026-11-10-prototype-to-flutter/prompts/P16-screen-release-verification.md) verifies release evidence. The copy buttons append the selected screen and snapshot revision. They never run an agent. P08/P09 are visibly marked as historical combined S4 scope requiring replacement/decisions.
+### What the numbers count
 
-The source is [page-flow.json](page-flow.json). It is a curated index of the [screen inventory](../../knowledge/PROTOTYPE-PARITY.md), contracts and code, not a second work board. Task states are read from WORK at build time. Update screen scope, navigation evidence and completed-check evidence in the same PR as the corresponding feature. The Python validator rejects malformed fields, paths that leave the repository, unknown components and prompts, duplicate or dangling connections, implemented routes on planned screens, and release credit with any open shared gate. An evidence quote must be unique in its file. Where the same text appears more than once, add `after` with a nearby line that is unique (for example `"after": "return SettingsPage("`); the quote is then the first match after that anchor, so a line added elsewhere in the file cannot move it. Counting matches (`occurrence`) is not supported.
+- **Built:** scope items that exist in the Flutter app, out of every item listed for the finished app.
+- **Tested:** built items on a screen that has at least one test file named in its contract's `verified_tests` frontmatter. This is a record that a test exists and was run once. It is per screen, not per behavior, and nothing is re-run.
+- **Verified:** tested items on a screen with a recorded passing run on a real Android phone **and** a real iPhone. Emulator and simulator runs are shown and earn nothing.
+- **Release:** release checklist items closed. The headline counts the pilot build, which needs every item except those marked public release only.
+
+Every item counts the same. Nothing is weighted by effort or time, so 26% built does not mean a quarter of the work is done. Unbuilt work stays in the count; an item leaves it only when the maintainer archives it, and archived items are listed with the reason. The numbers are counts of recorded facts at one revision. They are not an estimate and not permission to release.
+
+### Where each fact comes from
+
+The inventory holds only what no other file says. The rest is read at build time:
+
+| Fact | Read from |
+|---|---|
+| A contract's status, approval and verified tests | The frontmatter of `docs/features/*/requirements.md` or `feature.md` |
+| Whether a blocker is still open | The contract's status (`approved` closes it) or its work-board row (`Done` closes it). A blocker with neither stays open until it is removed from the inventory |
+| A task's state | [WORK](../../knowledge/WORK.md) |
+| What is unaccounted for | `index.html` (functions named `draw…` and `open…`, matched by name), the [parity page](../../knowledge/PROTOTYPE-PARITY.md), the contracts and WORK |
+| Next up, Waiting on you, journey order | Worked out from the items, blockers and paths |
+
+So approving a contract moves its screens out of **Waiting on you** and into **Next up** with no edit to `page-flow.json`. Once everything a screen or release item waited on has closed, its request to the maintainer is spent: its next action becomes its `then` text, or a default that says to prepare the first task.
+
+Contracts that exist only in an open pull request are listed under `proposals` with the pull request number. Their screens show the contract as proposed, and a planned path may cite the proposal in place of a file.
+
+### Keeping it true
+
+When a pull request builds or changes a screen, update that screen in `page-flow.json` in the same pull request:
+
+- move the item from `remaining` to `built`. Give it a `source` file when one file shows it; without one it rests on the screen's first part, and loses its credit if that file goes;
+- add the test files to `tests` once they are in the contract's `verified_tests`;
+- add the route with quoted path literals that cover it, and the path that reaches it with a quote from the router;
+- after a run on a device, add a `deviceRuns` entry that quotes the record of it.
+
+Then run `python3 tooling/architecture/build_explorer.py --check --strict`.
+
+The validator rejects, in both modes, a fault in the inventory itself: a missing field, an unknown id, a path that leaves the repository, a built item on an unbuilt screen, a hand-written percentage, a route its quotes do not cover, a built path into an unbuilt screen, a planned path with no record, a device run on an unbuilt screen, and a screen that no path from app start reaches. A path nobody has decided is entered as `undecided` with a note; it is drawn dotted and counted in the summary.
+
+An evidence quote must be unique in its file. Where the same text appears more than once, add `after` with a nearby line that is unique (for example `"after": "return SettingsPage("`); the quote is then the first match after that anchor, so a line added elsewhere cannot move it. Counting matches (`occurrence`) is not supported.
 
 ### When evidence goes stale
 
-The inventory quotes lines from the router, the contracts and the work board, and those files change in pull requests that have nothing to do with the Atlas. A reworded line, a renamed file, a quote that now appears twice, a closed work-board row or a removed `verified_tests` entry is **drift**. Drift does not fail `ci-gate`:
+The inventory quotes lines from the router, the contracts and the work board, and those files change in pull requests that have nothing to do with the Atlas. A reworded line, a renamed file, a quote that now appears twice, a closed work-board row or a test removed from `verified_tests` is **drift**. Drift does not fail `ci-gate`:
 
-- the affected check earns no credit (a completed check is shown as Not verified, with an **Evidence stale** tag);
-- the item is listed in the **Needs attention** panel at the top of the page flow, with every place it shows;
-- `build_explorer.py` prints each item, and in GitHub Actions raises it as a warning on `page-flow.json`.
+- the affected item earns no credit: a built item whose file is gone counts as not built, a screen whose test left the record counts as not tested, a device run or closed release item whose record changed counts for nothing;
+- it is listed in the **Needs attention** panel at the top of the page flow, with every place it shows;
+- `build_explorer.py` prints each one, and in GitHub Actions raises it as a warning on `page-flow.json`.
 
-Drift can only lower a number, never raise one. To clear an item, update the quote, anchor, path or work-item title in `page-flow.json` in a pull request, after checking that the claim is still true. When you change the inventory itself, run `python3 tooling/architecture/build_explorer.py --check --strict`: it fails on any drift, so a new entry cannot go in already stale. A fault in the inventory itself (the list in the paragraph above) fails the build in both modes.
+Drift can only lower a number, never raise one. To clear an item, update the quote, anchor, path or title in `page-flow.json` in a pull request, after checking the claim is still true. `--strict` fails on any drift, so a new entry cannot go in already stale.
 
-Each route needs quoted path literals covering its complete path, including parent and child segments for nested routes. Completed automated-verification checks require a tracked test path quoted from the contract's `verified_tests` frontmatter; a `test_plan` entry or a prose mention earns no credit. A completed scope check requires an empty `remaining` list. Keep that check open while any listed work remains. The six checks cannot be removed or duplicated to inflate progress. These checks validate the cited evidence; they do not parse Dart navigation or independently prove that a recorded test ran. An Atlas model without a page-flow inventory opens the system map instead.
+### Limits
 
-The default view covers current pages plus the recorded planned app screens. Deferred or undefined ideas in the larger backlog do not gain approval from being listed. The source SHA in the footer identifies this snapshot; hosted CI and deployment status remain on GitHub.
+- The paths are curated and checked against quoted lines. Nothing parses Dart or proves a route works.
+- Prototype coverage is matched by function name from `index.html` on this branch. It is not a trace of behavior, and it does not see v254, which lives on another branch.
+- Scope items for screens that are not built come from the parity page and the 2026-11-10 review. They are what the prototype does, not an approved requirement: each such screen is blocked on a contract.
+- Release items marked **Proposed** were suggested by a review and are not a recorded requirement until the maintainer confirms them.

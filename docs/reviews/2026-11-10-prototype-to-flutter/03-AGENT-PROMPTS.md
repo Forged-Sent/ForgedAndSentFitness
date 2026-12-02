@@ -17,7 +17,7 @@ source_sha: 94daa63fe1dea96398bcb3f2286baa1906c44ec0
 
 ## All prompts, in order
 
-For current screen work, start in the [Atlas page flow](../../architecture/explorer/README.md#app-page-flow-and-delivery). Use [P15](prompts/P15-next-app-screen-task.md) to prepare one bounded next task and [P16](prompts/P16-screen-release-verification.md) to establish device/release evidence. Original S0–S3 task completion does not mean the complete feature is ready. P08/P09 below describe the old combined S4; the current [S4a tasks](../../features/sign-in-own-data-sync/tasks.md) explicitly require a replacement implementation prompt after contract approval.
+For current screen work, start in the [Atlas page flow](../../architecture/explorer/README.md#app-page-flow-and-delivery). Its **Next up** list is work with nothing in its way: use [P15](prompts/P15-next-app-screen-task.md) for one bounded task. Its **Waiting on you** list is what the maintainer owes: use [P17](prompts/P17-record-a-decision.md) to lay out one decision and record the answer. Use [P16](prompts/P16-screen-release-verification.md) for device and release evidence. Original S0–S3 task completion does not mean the complete feature is ready. P08/P09 below describe the old combined S4; the current [S4a tasks](../../features/sign-in-own-data-sync/tasks.md) explicitly require a replacement implementation prompt after contract approval.
 
 | # | Prompt | Step | Run when | You fill in | Reads answers |
 |---|---|---|---|---|---|
@@ -37,6 +37,7 @@ For current screen work, start in the [Atlas page flow](../../architecture/explo
 | P14 | [Archive the Copilot and Gemini rule files](prompts/P14-archive-copilot-and-gemini-rules.md) | Prepare | P01 merged | Nothing | A1 |
 | P15 | [Prepare the next app screen task](prompts/P15-next-app-screen-task.md) | Any screen | Choose one remaining member outcome in the Atlas | Screen name, or use the Atlas copy button | Current feature contract, WORK and applicable decisions |
 | P16 | [Verify a screen for release](prompts/P16-screen-release-verification.md) | Any screen | A bounded screen slice works and needs acceptance evidence | Screen name, or use the Atlas copy button | Current feature contract and release requirements |
+| P17 | [Record a decision](prompts/P17-record-a-decision.md) | Any item | The Atlas lists it under Waiting on you | Item name, or use the Atlas copy button | The records the item rests on |
 | P00 | [Orchestrator kickoff: Claude builds, Codex reviews](prompts/P00-orchestrator-kickoff.md) | Run everything | Every answer on the Decisions page is filled in | Nothing | None |
 
 ## One prompt per pull request
@@ -57,6 +58,7 @@ For current screen work, start in the [Atlas page flow](../../architecture/explo
 - [ ] [P14](prompts/P14-archive-copilot-and-gemini-rules.md) Archive the Copilot and Gemini rule files (any time after P01)
 - [ ] [P15](prompts/P15-next-app-screen-task.md) Prepare one next screen task (reusable)
 - [ ] [P16](prompts/P16-screen-release-verification.md) Verify one screen for release (reusable)
+- [ ] [P17](prompts/P17-record-a-decision.md) Lay out one decision and record the answer (reusable)
 
 > [!TIP] Run them all from one session
 > [P00](prompts/P00-orchestrator-kickoff.md) starts Claude Code as the orchestrator: it runs the prompts in order, has Codex review each change, and stops for your pushes and merges.
