@@ -24,8 +24,8 @@ update-by: edit WORK.md then run tooling/knowledge/work_board.py --write
 	**Branch or PR:** branch `codex/docs-site`
 	[Edit this row in WORK](WORK.md)
 - [ ] **S4a Sign-in and his own data on his account**
-	**Waiting on:** Maintainer: read the [S4a contract](../features/sign-in-own-data-sync/requirements.md) and approve it or change it. It is proposed and nothing is built. Its sign-in parts stay proposed until you say the [sign-in design](../design/sign-in.md) is approved by you. It takes five defaults, O1 to O5. Your answers of 2026-11-19 and 2026-11-20 are in it: the question "Are these yours?" at sign-in, and the erase on the phone when he deletes his account. Its fourth review still asks for changes: three High findings and one Medium are listed on the requirements page as H1 to H4, each with a proposed fix, and are not fixed. H1 (keep a deletion receipt on the server, or accept a rare case where his file is left on the phone) and H3 (your rule that a declined signed-out profile is never offered again) are yours to decide. The pull request stays a draft until S4a starts. Then record on the Decisions page the answers you gave on 2026-11-19, and ask for a build prompt: P09 was written for the whole of S4
-	**Branch or PR:** branch `claude/s4a-contract`
+	**Waiting on:** Maintainer: answer the three BLOCKED questions on the [S4a contract](../features/sign-in-own-data-sync/requirements.md), each an open decision record with Claude's pick: W1, two phones change one workout (pick: a workout travels once, when it is finished); W2, rest-timer state (pick: it never leaves the phone); W3, his workout plan (pick: not in S4a). Then approve the contract or change it. It is proposed and nothing is built. Your answers of 2026-11-28 are in it: H1 is an accepted limit, H2 and H4 are fixed in the text, "No" takes a second tap, O1 and O3 to O5 as defaulted, workout logs sync, and the [sign-in design](../design/sign-in.md) is approved by you, with per-device sign-out still for later. Its fifth review's seven findings were addressed once; the fresh sixth review still asks for changes, three High and three Medium, listed on the requirements page as K1 to K6, each with a proposed fix, and not fixed. Then ask for a build prompt: P09 was written for the whole of S4
+	**Branch or PR:** branch `claude/s4a-contract-revision`
 	**State in WORK:** Decision needed
 	[Edit this row in WORK](WORK.md)
 - [ ] **The rest timer alerts at zero, also when the phone is locked**
@@ -97,7 +97,7 @@ update-by: edit WORK.md then run tooling/knowledge/work_board.py --write
 	**Branch or PR:** branch `claude/journal-never-loses-typing`
 	[Edit this row in WORK](WORK.md)
 - [x] **Say which unreplaced completion event wins**
-	**Note:** Maintainer: you chose R2 on 2026-11-19; write it on the Decisions page, which only you edit
+	**Note:** None. The maintainer's choice of R2 on 2026-11-19 is the decision record `2026-11-19-r2-which-unreplaced-completion-event-wins`
 	**Branch or PR:** branch `claude/s4a-contract`
 	[Edit this row in WORK](WORK.md)
 - [x] **Lockfile-only pull requests pass the review check**
