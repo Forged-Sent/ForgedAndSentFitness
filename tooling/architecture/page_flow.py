@@ -15,8 +15,13 @@ Two kinds of problem are kept apart:
 
 Whatever another record already says is read from that record at build time:
 a contract's status and verified tests from its frontmatter, a task's state
-from the work board. Coverage of the prototype, the contracts, the work board,
-the parity page and the app's routes is reported, never enforced.
+from the work board, whether a question is still open from its decision
+record. Coverage of the prototype, the contracts, the work board, the parity
+page and the open decision records is reported, never enforced.
+
+A built item is tested only when it names a test of its own: a file in a
+linked contract's verified_tests record and a quoted line of that file. A
+screen having tests earns its items nothing.
 """
 from __future__ import annotations
 
@@ -45,6 +50,7 @@ PLATFORMS = ("android", "ios")
 RELEASE_STATES = {"open", "blocked", "closed"}
 IDENTIFIER = re.compile(r"[a-z][a-z0-9-]*\Z")
 CONTRACT_PATH = re.compile(r"docs/features/[^/]+/(?:requirements|feature)\.md\Z")
+DECISION_PATH = re.compile(r"docs/decisions/\d{4}-\d{2}-\d{2}-[^/]+\.md\Z")
 PROTOTYPE_VIEW = re.compile(r"function ((?:draw|open)[A-Z][A-Za-z0-9]*)\s*\(")
 PROTOTYPE = "index.html"
 PARITY = "docs/knowledge/PROTOTYPE-PARITY.md"
@@ -216,6 +222,19 @@ def build_page_flow(root: Path, known: set[str], model: dict, raw: dict, strict:
             "implementationPaths": listed(fields, "implementation_paths")}
     data["contracts"] = contracts
 
+    # Decision records: one question each; "open" until the maintainer's answer is merged.
+    records = {}
+    for path in sorted(p for p in known if DECISION_PATH.fullmatch(p)):
+        target = root / path
+        if not target.is_file():
+            continue
+        fields, _ = frontmatter(target.read_text(encoding="utf-8"))
+        if fields.get("kind", ("", 0))[0] != "decision" or "status" not in fields:
+            continue
+        records[path] = {"path": path, "line": fields["status"][1], "status": fields["status"][0],
+                         "title": fields.get("title", (path, 0))[0].strip('"')}
+    records_used: set[str] = set()
+
     parse_work = runpy.run_path(str(Path(__file__).parents[1] / "knowledge/work_board.py"))["parse_work"]
     try:
         cards = {c.plain_title: c for c in parse_work(source(WORK))}
@@ -233,8 +252,9 @@ def build_page_flow(root: Path, known: set[str], model: dict, raw: dict, strict:
             return {"title": title, "state": "No longer on the work board", "lane": None,
                     "path": WORK, "line": 1, "nextAction": "", "missing": True}
         card = cards[title]
-        return {"title": card.plain_title, "state": card.state, "lane": card.lane,
-                "path": WORK, "line": card.line, "nextAction": card.next_action}
+        # The board words the next step differently by lane: a waiting row gives its reason, a later row its prompt.
+        return {"title": card.plain_title, "state": card.state, "lane": card.lane, "path": WORK, "line": card.line,
+                "nextAction": card.next_action or card.reason or card.unblock or card.prompt}
 
     # ---- vocabulary --------------------------------------------------------
     groups = indexed(data["groups"], "group")
@@ -301,9 +321,24 @@ def build_page_flow(root: Path, known: set[str], model: dict, raw: dict, strict:
                 blocker["closes"] = f"Closes by itself once {blocker['contract']} is on this branch and approved."
             else:
                 drift(where, f"blocker names an unknown contract: {blocker['contract']}")
+        if "record" in blocker:
+            required(blocker, ident, record=str)
+            if blocker["type"] != "decision":
+                fail(f"{ident}: only a decision blocker names a decision record")
+            inside(blocker["record"])
+            records_used.add(blocker["record"])
+            record = records.get(blocker["record"])
+            if record:
+                # Answering the question in its record closes the blocker with no edit here.
+                blocker["open"] = record["status"] == "open"
+                blocker["recordLine"], blocker["status"] = record["line"], record["status"]
+                blocker["closes"] = "Closes by itself when its decision record no longer reads status: open."
+            else:
+                drift(where, f"blocker names a decision record that is not there: {blocker['record']}", blocker["record"])
+                blocker["recordMissing"] = True
         if blocker.get("work"):
             blocker["workItem"] = work_item(blocker["work"], where)
-            if blocker["type"] != "contract" and not blocker["workItem"].get("missing"):
+            if blocker["type"] != "contract" and "record" not in blocker and not blocker["workItem"].get("missing"):
                 blocker["open"] = blocker["workItem"]["lane"] != "Done"
                 blocker["closes"] = "Closes by itself when its work-board row is Done."
         prompt_ids(blocker, ident)
@@ -399,6 +434,9 @@ def build_page_flow(root: Path, known: set[str], model: dict, raw: dict, strict:
             one_of(state["availability"], ("implemented", "planned"), f"{ident}: state availability")
             if state["availability"] == "implemented" and not implemented:
                 fail(f"{ident}: an unbuilt screen cannot have a built state")
+            # A state may quote the line that shows it; a quote that moved marks the state, nothing more.
+            if "evidence" in state and references(state["evidence"], f"{where}: {state['label']}", quoted=True):
+                state["stale"] = True
 
         # Requirements: what the contract says is read from the contract.
         resolved = []
@@ -417,7 +455,8 @@ def build_page_flow(root: Path, known: set[str], model: dict, raw: dict, strict:
             required(criterion, f"{ident} acceptance", text=str, evidence=list)
             references(criterion["evidence"], f"{where}: acceptance")
 
-        # Tests: recorded in a contract's verified_tests, or they earn nothing.
+        # Tests: recorded in a contract's verified_tests, or they earn nothing. The screen's own
+        # list is what the screen shows; credit is given per item, further down.
         verified = {test for contract in resolved if contract["known"] for test in contract["verifiedTests"]}
         tests = []
         for path in strings(screen.setdefault("tests", []), f"{ident}: tests"):
@@ -466,7 +505,26 @@ def build_page_flow(root: Path, known: set[str], model: dict, raw: dict, strict:
             elif "source" in item:
                 fail(f"{ident}: only a built item names a source")
             item["built"] = item["state"] == "built"
-            item["tested"] = item["built"] and bool(tests) and not item.get("untested", False)
+            # Tested: a test of its own, in the record of a contract linked to the screen or the item.
+            if "untested" in item:
+                fail(f"{ident}: untested is no longer read; an item is tested when it names a test")
+            named = item.setdefault("tests", [])
+            if not isinstance(named, list):
+                fail(f"{label}: tests must be list")
+            if named and item.get("claimed", item["state"]) != "built":
+                fail(f"{ident}: only a built item names a test")
+            allowed = verified | {t for ref in item["contracts"] if ref in contracts for t in contracts[ref]["verifiedTests"]}
+            credited = []
+            for ref in named:
+                required(ref, f"{label}: test", path=str, contains=str)
+                inside(ref["path"])
+                if ref["path"] in known and ref["path"] not in allowed:
+                    drift(label, f"{ident}: {ref['path']} is not in a linked contract's verified_tests record", ref["path"])
+                    ref["line"], ref["stale"] = 1, "This file is not in a linked contract's verified_tests record."
+                elif not references([ref], label, quoted=True):
+                    credited.append(ref["path"])
+            item["tested"] = item["built"] and bool(credited)
+            tests.extend(path for path in credited if path not in tests)
         if implemented and not any(i["built"] for i in screen["items"]) and not any(i.get("stale") for i in screen["items"]):
             fail(f"{ident}: an implemented screen needs at least one built item")
 
@@ -525,7 +583,7 @@ def build_page_flow(root: Path, known: set[str], model: dict, raw: dict, strict:
                              for p in PLATFORMS}
         on_phones = all(phones.values())
         for item in screen["items"]:
-            # Verified: built, in a recorded test, and seen on a real Android phone and a real iPhone.
+            # Verified: built, with a test of its own, and seen on a real Android phone and a real iPhone.
             item["verified"] = item["tested"] and on_phones
         screen["progress"] = tally(screen["items"])
 
@@ -730,6 +788,10 @@ def build_page_flow(root: Path, known: set[str], model: dict, raw: dict, strict:
             drift("Coverage: work board", f"work-board item missing: {title}", WORK)
     report.append(coverage("Work-board rows", list(cards), work_used,
                            "Every row on the board: tied to a screen, a release item or a blocker, or listed as tooling."))
+    waiting_records = [path for path, record in records.items() if record["status"] == "open"]
+    report.append(coverage("Open decision records", [PurePosixPath(p).stem for p in waiting_records],
+                           {PurePosixPath(p).stem for p in records_used},
+                           "Questions under docs/decisions that still read status: open. Each should hold up something here."))
     data["coverage"] = report
 
     # ---- attention: one entry per distinct problem, with every place it shows --

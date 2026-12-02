@@ -11,6 +11,8 @@ BOARD = "# Work\n## Now\n| Step | State | Next action |\n|---|---|---|\n{rows}"
 ROWS = "| Core slice | **Done** | Device acceptance |\n| Recovery | **Decision needed** | Maintainer: decide what to keep |\n"
 CONTRACT = "---\nfeature_id: FNS-001\nstatus: {status}\nverified_tests: mobile/page_test.dart\n---\n# Today, saved\n"
 PROPOSED = "---\nfeature_id: FNS-002\nstatus: proposed\nverified_tests: none\n---\n# Sign-in\n"
+RECORD = "---\nkind: decision\ndecision_id: 2026-12-01-what-recovery-keeps\ntitle: What does recovery keep?\nstatus: {status}\n---\n## Question\n"
+RECORD_PATH = "docs/decisions/2026-12-01-what-recovery-keeps.md"
 PARITY = "# Parity\n| Prototype view | Flutter status | Planned in | Biggest gap |\n|---|---|---|---|\n| Today | Implemented | S1 | Boxes |\n| Sign-in | Not started | S4 | Plan |\n"
 
 
@@ -31,7 +33,7 @@ class Fixture(unittest.TestCase):
             "index.html": "function drawToday(){}\nfunction openSignIn(){}\nfunction drawAll(){}\nfunction openExtra(){}\n",
             "mobile/app.dart": "start()\nopen: '/today'\ngoToday: () => go()\n",
             "mobile/page.dart": "class Page {}\n",
-            "mobile/page_test.dart": "// test\n",
+            "mobile/page_test.dart": "test('shows the date', () {});\ntest('draws the ring', () {});\n",
             "mobile/other_test.dart": "// not recorded\n",
         }.items():
             self.write(path, body)
@@ -60,7 +62,10 @@ class Fixture(unittest.TestCase):
                  "routes": [{"path": "/today", "evidence": [{"path": "mobile/app.dart", "contains": "open: '/today'"}]}],
                  "parts": [{"kind": "page", "label": "Page", "path": "mobile/page.dart"}],
                  "parity": ["Today"], "prototype": ["drawToday"], "work": ["Core slice"], "prompts": ["p1"],
-                 "items": [{"label": "The date", "state": "built"}, {"label": "The ring", "state": "built"},
+                 "items": [{"label": "The date", "state": "built",
+                            "tests": [{"path": "mobile/page_test.dart", "contains": "shows the date"}]},
+                           {"label": "The ring", "state": "built",
+                            "tests": [{"path": "mobile/page_test.dart", "contains": "draws the ring"}]},
                            {"label": "A box", "state": "remaining"}]},
                 {"id": "sign-in", "label": "Sign-in", "group": "today", "availability": "planned",
                  "outcome": "Sign in.", "gap": "Not started.", "nextAction": "Approve the contract.", "waitingOn": "maintainer-approval",
@@ -125,9 +130,19 @@ class CountingTests(Fixture):
     def test_a_screen_with_no_recorded_test_is_built_and_not_tested(self):
         self.assertEqual(self.screen(self.build(), "launch")["progress"]["tested"]["done"], 0)
 
-    def test_an_item_marked_untested_is_not_tested(self):
-        self.raw["screens"][1]["items"][0]["untested"] = True
-        self.assertEqual(self.screen(self.build(), "today")["progress"]["tested"]["done"], 1)
+    def test_a_built_item_that_names_no_test_is_not_tested_whatever_the_screen_lists(self):
+        del self.raw["screens"][1]["items"][0]["tests"]
+        today = self.screen(self.build(), "today")
+        self.assertEqual(today["progress"]["tested"]["done"], 1)
+        self.assertEqual([i["tested"] for i in today["items"]], [False, True, False])
+        self.assertEqual(today["tests"], ["mobile/page_test.dart"])
+
+    def test_an_item_is_tested_by_a_test_in_its_own_contracts_record(self):
+        # The screen links no contract; the item names the one whose record holds its test.
+        self.raw["screens"][0]["items"][0].update(requirements=["FNS-001"],
+                                                  tests=[{"path": "mobile/page_test.dart", "contains": "shows the date"}])
+        launch = self.screen(self.build(), "launch")
+        self.assertEqual((launch["progress"]["tested"]["done"], launch["tests"]), (1, ["mobile/page_test.dart"]))
 
     def test_release_counts_pilot_and_public_items_apart(self):
         self.raw["release"][0]["items"].append({"id": "store", "label": "Store listing", "state": "open", "scope": "public",
@@ -155,7 +170,7 @@ class FaultTests(Fixture):
         self.assert_fault("at least one scope item", lambda raw: raw["screens"][2].update(items=[]))
 
     def test_an_implemented_screen_needs_a_built_item_route_and_parts(self):
-        self.assert_fault("needs at least one built item", lambda raw: [i.update(state="remaining") for i in raw["screens"][1]["items"]])
+        self.assert_fault("needs at least one built item", lambda raw: [(i.update(state="remaining"), i.pop("tests", None)) for i in raw["screens"][1]["items"]])
 
     def test_an_existing_screen_needs_a_route(self):
         self.assert_fault("needs route and part evidence", lambda raw: raw["screens"][1].update(routes=[]))
@@ -228,6 +243,19 @@ class FaultTests(Fixture):
     def test_an_archived_item_is_not_also_a_screen(self):
         self.assert_fault("archived and listed as a screen", lambda raw: raw.update(archived=[{"id": "today", "label": "Today", "reason": "Later"}]))
 
+    def test_the_old_untested_switch_is_refused(self):
+        self.assert_fault("untested is no longer read", lambda raw: raw["screens"][1]["items"][0].update(untested=True))
+
+    def test_only_a_built_item_names_a_test(self):
+        self.assert_fault("only a built item names a test", lambda raw: raw["screens"][1]["items"][2].update(
+            tests=[{"path": "mobile/page_test.dart", "contains": "shows the date"}]))
+
+    def test_an_item_test_quotes_the_test(self):
+        self.assert_fault("missing contains", lambda raw: raw["screens"][1]["items"][0].update(tests=[{"path": "mobile/page_test.dart"}]))
+
+    def test_only_a_decision_blocker_names_a_decision_record(self):
+        self.assert_fault("only a decision blocker names a decision record", lambda raw: raw["blockers"][0].update(record=RECORD_PATH))
+
     def test_missing_fields_are_named(self):
         self.assert_fault("Page flow: today: missing gap", lambda raw: raw["screens"][1].pop("gap"))
 
@@ -288,9 +316,37 @@ class DriftTests(Fixture):
 
     def test_a_test_missing_from_the_contract_record_earns_nothing(self):
         self.raw["screens"][1]["tests"] = ["mobile/other_test.dart"]
+        self.raw["screens"][1]["items"][0]["tests"] = [{"path": "mobile/other_test.dart", "contains": "not recorded"}]
         result, messages = self.drift()
-        self.assertEqual(self.screen(result, "today")["progress"]["tested"]["done"], 0)
-        self.assertIn("verified_tests record", messages[0])
+        today = self.screen(result, "today")
+        self.assertEqual((today["progress"]["tested"]["done"], today["tests"]), (1, ["mobile/page_test.dart"]))
+        self.assertEqual(messages, ["today: mobile/other_test.dart is not in a linked contract's verified_tests record"])
+        self.assertTrue(today["items"][0]["tests"][0]["stale"])
+
+    def test_a_renamed_test_costs_only_the_item_that_named_it(self):
+        self.write("mobile/page_test.dart", "test('shows the day', () {});\ntest('draws the ring', () {});\n")
+        result, messages = self.drift()
+        today = self.screen(result, "today")
+        self.assertEqual(messages, ["evidence changed: mobile/page_test.dart: shows the date"])
+        self.assertEqual(([i["tested"] for i in today["items"]], today["progress"]["built"]["done"]), ([False, True, False], 2))
+        with self.assertRaisesRegex(ValueError, "evidence changed"):
+            self.build()
+
+    def test_a_state_whose_quote_moved_is_marked_and_costs_nothing(self):
+        self.raw["screens"][1]["states"] = [{"label": "Loading", "availability": "implemented",
+                                             "evidence": [{"path": "mobile/page.dart", "contains": "class Page"}]}]
+        self.assertNotIn("stale", self.screen(self.build(), "today")["states"][0])
+        self.write("mobile/page.dart", "class TodayPage {}\n")
+        result, messages = self.drift()
+        today = self.screen(result, "today")
+        self.assertEqual((today["states"][0]["stale"], today["progress"]["built"]["done"]), (True, 2))
+        self.assertEqual(messages, ["evidence changed: mobile/page.dart: class Page"])
+
+    def test_a_decision_record_that_is_gone_is_listed_and_its_blocker_stays_open(self):
+        self.raw["blockers"][1]["record"] = RECORD_PATH
+        result, messages = self.drift()
+        self.assertEqual(messages, [f"blocker names a decision record that is not there: {RECORD_PATH}"])
+        self.assertTrue(next(b for b in result["blockers"] if b["id"] == "recovery")["open"])
 
     def test_a_removed_verification_record_withdraws_tested(self):
         self.write("docs/features/today/feature.md", "---\nfeature_id: FNS-001\nstatus: approved\nverified_tests: none\n---\n# Today\n")
@@ -379,6 +435,28 @@ class DerivedTests(Fixture):
         self.assertTrue(next(b for b in self.build()["blockers"] if b["id"] == "recovery")["open"])
         self.write(WORK, BOARD.format(rows=ROWS.replace("**Decision needed** | Maintainer: decide what to keep", "**Done** | None")))
         self.assertFalse(next(b for b in self.build()["blockers"] if b["id"] == "recovery")["open"])
+
+    def test_answering_a_decision_record_closes_its_blocker_with_no_edit_here(self):
+        self.raw["blockers"][1]["record"] = RECORD_PATH
+        self.write(RECORD_PATH, RECORD.format(status="open"))
+        result = self.build()
+        blocker = next(b for b in result["blockers"] if b["id"] == "recovery")
+        self.assertEqual((blocker["open"], blocker["status"], blocker["recordLine"]), (True, "open", 5))
+        self.assertEqual({c["label"]: c for c in result["coverage"]}["Open decision records"]["unmapped"], [])
+        # The work-board row no longer decides it: the record does.
+        self.write(WORK, BOARD.format(rows=ROWS.replace("**Decision needed** | Maintainer: decide what to keep", "**Done** | None")))
+        self.assertTrue(next(b for b in self.build()["blockers"] if b["id"] == "recovery")["open"])
+        self.write(RECORD_PATH, RECORD.format(status="decided"))
+        result = self.build()
+        self.assertFalse(next(b for b in result["blockers"] if b["id"] == "recovery")["open"])
+        self.assertNotIn("recovery", [w["id"] for w in result["queue"]["waiting"]])
+
+    def test_an_open_decision_record_nothing_here_waits_on_is_reported(self):
+        self.write(RECORD_PATH, RECORD.format(status="open"))
+        self.write("docs/decisions/2026-12-01-settled.md", RECORD.format(status="decided"))
+        self.write("docs/decisions/README.md", "# Decision records\n")
+        report = {c["label"]: c for c in self.build()["coverage"]}["Open decision records"]
+        self.assertEqual((report["total"], report["unmapped"]), (1, ["2026-12-01-what-recovery-keeps"]))
 
     def test_a_contract_in_an_open_pull_request_is_shown_as_proposed(self):
         self.raw["proposals"] = [{"id": "pr-9", "label": "Health contracts", "pr": 9, "contracts": ["FNS-007"]}]
