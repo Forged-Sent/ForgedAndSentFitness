@@ -14,7 +14,7 @@ Forged & Sent is a faith-centered devotional workout and group accountability pl
 - Scripture can be completed before, after, during safe rest periods, or at separate times of day. Prompts are optional.
 - Team challenges and scoreboards are server-authoritative; no spirituality-quality scoring or points for eating less.
 - Initially adult men's groups; design domain boundaries for future households and youth without enabling youth functionality by default.
-- Product decisions and their status live in `docs/reviews/2026-11-10-prototype-to-flutter/01-DECISIONS.md`. An answer still marked TODO is undecided: stop and ask. Never infer product rules from the HTML prototype.
+- Product decisions are records under `docs/decisions/` (see its `README.md`); the answers Q1 to A3 stay on `docs/reviews/2026-11-10-prototype-to-flutter/01-DECISIONS.md`. When the maintainer answers in conversation, an agent records the answer in a small pull request, and his merge approves it. An agent never marks anything decided outside a pull request the maintainer merged. A question with no decided record on `main`, or still marked TODO, open or BLOCKED, is undecided: stop and ask. Never infer product rules from the HTML prototype.
 
 ## Protected operations
 - GitHub rulesets, not instructions or AI reviews, enforce protected branches and mandatory checks. The live ruleset requires `ci-gate` and ZERO human approvals. Do not claim a second human review is enforced. Never push to `main`, force-push, bypass protections, or merge before required checks pass.
@@ -57,7 +57,7 @@ The maintainer reads this project in Obsidian from the `main` checkout. A pull r
 | A boundary, data store, service or permission | `docs/architecture/SYSTEM.md`, plus an ADR for a lasting decision |
 | Dart files | `docs/architecture/CODE-MAP.md`, by running the generator (CI-checked) |
 | What a screen does, its routes, files, verified tests, device runs or work-board row | Its entry in `docs/architecture/explorer/page-flow.json`: move the item to `built`, add its file, the tests that show it and its path (reported, not enforced: see Checks) |
-| A product decision | `docs/reviews/2026-11-10-prototype-to-flutter/01-DECISIONS.md`, by the maintainer only |
+| A product decision | A record under `docs/decisions/`, drafted by an agent in a small pull request; the maintainer's merge approves it. Q1 to A3 stay on `docs/reviews/2026-11-10-prototype-to-flutter/01-DECISIONS.md` |
 
 - Every page separates what is planned from what is implemented. Never describe planned work as existing.
 - Do not hand-write pull request or CI state. After you open or update a pull request, and at the end of every session, run `python3 tooling/knowledge/live_status.py --pull`. It fast-forwards the `main` checkout and regenerates `docs/knowledge/LIVE.md`, the "needs your attention" section of the dashboard. That file is git-ignored; never commit it.

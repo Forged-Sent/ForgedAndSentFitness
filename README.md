@@ -116,7 +116,7 @@ The following describes the HTML prototype only, not implemented Flutter feature
 
 ## Prototype scoring and behavior reference
 
-These formulas describe prototype behavior, not production scoring authority. Follow the [Decisions](docs/reviews/2026-11-10-prototype-to-flutter/01-DECISIONS.md) for intended behavior and the [work board](docs/knowledge/WORK.md) for implementation work.
+These formulas describe prototype behavior, not production scoring authority. Follow the [Decisions](docs/reviews/2026-11-10-prototype-to-flutter/01-DECISIONS.md) and the [decision records](docs/decisions/README.md) for intended behavior and the [work board](docs/knowledge/WORK.md) for implementation work.
 
 - Points = task points + 1 per custom habit done + PR bonus (+2 per weight PR, +1 per volume PR; assumed values, easy to change via `PR_W` and `PR_V`).
 - Week runs Monday to Sunday. Streak = consecutive days with the devotional done.

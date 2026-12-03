@@ -13,6 +13,8 @@ from content import cell
 FIELDS = ("kind", "decision_id", "title", "status", "decided_on", "decided_by",
           "recorded_from", "affects", "supersedes")
 STATUSES = {"open", "decided", "superseded"}
+# Guidance pages at the top of docs/decisions/, not records (see its README).
+NOT_RECORDS = {"README.md", "TEMPLATE.md"}
 # Optional fields. A record without any of them is valid, and so is every record written
 # before they existed. Each one that is present must read as below.
 OPTIONAL = {
@@ -118,9 +120,13 @@ def load_records(docs: Path, proposals: list[dict]) -> list[Decision]:
     for path in sorted((docs / "decisions").rglob("*.md")):
         if path.is_symlink():
             raise ValueError(f"{path}: file: symlinks are not records")
-        records.append(parse_record(path.read_text(encoding="utf-8"), "decisions/" + path.relative_to(docs / "decisions").as_posix()))
+        relative = path.relative_to(docs / "decisions").as_posix()
+        if relative in NOT_RECORDS:
+            continue
+        records.append(parse_record(path.read_text(encoding="utf-8"), "decisions/" + relative))
     for item in proposals:
-        if item["path"].startswith("docs/decisions/"):
+        if (item["path"].startswith("docs/decisions/")
+                and item["path"][len("docs/decisions/"):] not in NOT_RECORDS):
             records.append(parse_record(item["text"], item["slug"], item["number"]))
     seen = set()
     for record in records:
