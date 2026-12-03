@@ -4,10 +4,10 @@ feature_id: FNS-005
 status: proposed
 risk: high
 owner: maintainer
-source_ref: claude/s4a-contract
-source_sha: 1c1339b25dad47a5760ea7b7eb4ab12fb260c4c4
+source_ref: claude/s4a-contract-revision
+source_sha: d99a4737c0028384f4bd4d58d2c4e614c56600bd
 approved_by: none
-test_plan: emulator rules tests for every row of the rules table with the negative cases listed under Negative tests, outbox tests for send-once and retry and replay and server read-back, ordering rule R2 tests on the phone, adoption and sign-out and erase and account-switch tests on a real SQLite file, account deletion test that lists every owned path, one two-device run on emulators
+test_plan: emulator rules tests for every row of the rules table with the negative cases listed under Negative tests, outbox tests for send-once and retry and replay and server read-back for events and for finished workouts, ordering rule R2 tests on the phone including an event of another box that waits for a late arrival, adoption tests with the second tap on No, sign-out and erase and account-switch tests on a real SQLite file, account deletion tests with a request id including a retry that reaches the server before the first request, an account deletion test that lists every owned path, one two-device run on emulators with a box and a finished workout
 verified_tests: none
 implementation_paths: none
 verification: none
@@ -15,7 +15,7 @@ verification: none
 
 # S4a: sign-in, his own data on his account, sign-out, account deletion
 
-The first half of build step S4 of the [prototype-to-Flutter review](../../reviews/2026-11-10-prototype-to-flutter/02-BUILD-PLAN.md). This is a **proposed** contract drafted by Claude. Only the maintainer can approve it. **Nothing in it is built.** There is no code under `mobile/`, `firebase/` or `functions/` for any of it, no `functions/` folder, and no cloud Firebase project.
+The first half of build step S4 of the [prototype-to-Flutter review](../../reviews/2026-11-10-prototype-to-flutter/02-BUILD-PLAN.md). This is a **proposed** contract drafted by Claude, revised on 2026-11-30 with the maintainer's answers of 2026-11-28. Only the maintainer can approve it. **Nothing in it is built.** There is no code under `mobile/`, `firebase/` or `functions/` for any of it, no `functions/` folder, and no cloud Firebase project.
 
 Companion pages: [design](design.md) and [tasks](tasks.md). The second half, groups, teams, scoring and the board, is the [S4b stub](../groups-teams-board/requirements.md).
 
@@ -26,15 +26,16 @@ On 2026-11-19 the maintainer split S4:
 - **S4a** (this contract): sign-in, his own data kept on his account, sign-out, account deletion.
 - **S4b**: groups, teams, scoring, the board.
 
-The split and the answers marked "2026-11-19" below were given in conversation. They are not yet on the [Decisions](../../reviews/2026-11-10-prototype-to-flutter/01-DECISIONS.md) page or in the build plan, which still describe one S4. Only the maintainer edits the Decisions page.
+The split, and every answer this contract rests on that the maintainer gave in conversation, is a decision record under `docs/decisions/`, named below by its id. Those records are added by the decision-records pull request (branch `claude/decision-records`). The [Decisions](../../reviews/2026-11-10-prototype-to-flutter/01-DECISIONS.md) page keeps Q1 to A3; the build plan still describes one S4.
 
-**No points exist anywhere in S4a.** No Cloud Function reads a man's events, nothing is scored, and no other man can read anything of his. Today stays as decision Q5 leaves it: point values hidden, with the "preview, not official" switch.
+**No points exist anywhere in S4a.** No Cloud Function reads a man's events or workouts, nothing is scored, and no other man can read anything of his. Today stays as decision Q5 leaves it: point values hidden, with the "preview, not official" switch.
 
 ## How to read this page
 
-- **Decided** means the maintainer's answer is on the Decisions page or in an accepted record, and it is quoted or cited.
-- **Decided 2026-11-19** means the maintainer answered it in conversation that day, and has not yet recorded it on the Decisions page.
+- **Decided** means the maintainer's answer is on the Decisions page (Q1 to A3), in an accepted record, or in a decision record, and it is quoted or cited.
+- **Decided** with a date means the maintainer answered it in conversation that day. Its decision record is named.
 - **Proposed** means Claude's draft. It is not a decision. Approving this contract approves the proposals in it.
+- **BLOCKED** means the maintainer has not answered it. Each BLOCKED question lists its options, what each costs, and Claude's pick, and has an open decision record. Where the design depends on one, it is written for the pick so that the rest can be read, and the place says so. **Approving this contract does not answer a BLOCKED question.**
 - **Parked** means it belongs to S4b. It is listed in the [S4b stub](../groups-teams-board/requirements.md) and is not asked here.
 
 ## Decisions this rests on
@@ -47,17 +48,26 @@ The split and the answers marked "2026-11-19" below were given in conversation. 
 | Q5, points on screen | Hidden until server scoring exists; a Settings switch shows the prototype's values labelled "preview, not official" | Decided |
 | The completion event's key | Option A: the event id is the only key (2026-11-11) | Decided ([Architecture](../../reviews/2026-11-10-prototype-to-flutter/07-ARCHITECTURE.md), journey J1) |
 | Standing rules | Private prayers, reflections, nutrition, injuries and body measurements never appear in group queries. Emulator-first, no cloud project on contributor devices. Firebase's cache alone is not durable enough for offline work | Decided (`AGENTS.md`, ADR-0002) |
-| Faith participation is private | No leader, admin client or Function reads a journal. Which box a man did on which day is his own | Decided (Q4; the record is ADR-0009 once pull request #80 merges, Phase 0 ADR-0012 before that) |
-| The split into S4a and S4b | As above | Decided 2026-11-19 |
-| Which unreplaced completion event wins (was B1) | Rule R2: longest chain, then event id | Decided 2026-11-19. The rule is written out in [Architecture](../../reviews/2026-11-10-prototype-to-flutter/07-ARCHITECTURE.md), journey J1 |
-| The account and the phone both have days (was B9) | Keep both. Never ask him about any of them | Decided 2026-11-19 |
-| A signed-out profile that holds something when he signs in | Ask once, "Are these yours?". "No" leaves that data untouched as a signed-out profile; it is never deleted or merged. An empty profile is not asked about | Decided 2026-11-19 |
-| After a "No" | That signed-out profile is never offered again, to any account. It stays signed-out only | Decided 2026-11-20 |
-| What stays on the phone at sign-out (was B10) | His file stays on the phone, locked to his account. There is also a separate "Sign out and erase this phone" | Decided 2026-11-19 |
-| Account deletion (was B14) | It is part of S4a. He is warned, then his file on that phone is erased. An export is offered only if the app already has one; S4a adds none | Decided 2026-11-19 |
-| Per-device sign-out (was B15) | Build "Sign out of this phone" and "Sign out everywhere". Decide per-device sign-out later | Decided 2026-11-19 (the earlier draft's default) |
-| Server language and cloud project (was B19) | TypeScript on the Node version CI already uses, in the emulator only. No cloud project | Decided 2026-11-19 (the earlier draft's default) |
-| Sign-in: Apple, Google, or email and password, behind the 18+ terms checkbox; no app lock; the security baseline | As written in the [sign-in design](../../design/sign-in.md) | **Proposed.** That page says "Approved by Curtis" (2026-11-01). The maintainer has said to treat that as not his approval. Every rule this contract takes from it is a proposal until he approves it |
+| Faith participation is private | No leader, admin client or Function reads a journal. Which box a man did on which day is his own | Decided (Q4; ADR-0009) |
+| The split into S4a and S4b | As above | Decided 2026-11-19 (record `2026-11-19-s4-split-into-s4a-and-s4b`) |
+| Which unreplaced completion event wins (was B1) | Rule R2: longest chain, then event id | Decided 2026-11-19 (record `2026-11-19-r2-which-unreplaced-completion-event-wins`). The rule is written out in [Architecture](../../reviews/2026-11-10-prototype-to-flutter/07-ARCHITECTURE.md), journey J1 |
+| The account and the phone both have days (was B9) | Keep both. Never ask him about any of them | Decided 2026-11-19 (record `2026-11-19-s4a-keep-both-account-and-phone-days`) |
+| A signed-out profile that holds something when he signs in | Ask once, "Are these yours?". "No" leaves that data untouched as a signed-out profile; it is never deleted or merged. An empty profile is not asked about | Decided 2026-11-19 (record `2026-11-19-s4a-are-these-yours`) |
+| After a "No" | That signed-out profile is never offered again, to any account. It stays signed-out only | Decided 2026-11-20 (record `2026-11-20-s4a-declined-profile-never-offered-again`), and kept as written on 2026-11-28 (H3 below) |
+| A second tap on "No" (was H3) | "keep my rule of 2026-11-20 as written. Add a second tap on "No" that says the days stay on this phone only." | Decided 2026-11-28 (record `2026-11-28-s4a-h3-second-tap-on-no`) |
+| A "No" by mistake (was O4) | "a "No" is final, with the second tap from H3 as the guard." | Decided 2026-11-28 (record `2026-11-28-s4a-o4-no-is-final`) |
+| What stays on the phone at sign-out (was B10) | His file stays on the phone, locked to his account. There is also a separate "Sign out and erase this phone" | Decided 2026-11-19 (record `2026-11-19-s4a-sign-out-keeps-file-and-separate-erase`) |
+| Unsent events at sign-out, and what the phone shows after (was O3) | "default accepted (warn, keep unsent events, send at next sign-in; after sign-out the phone shows the signed-out profile)" | Decided 2026-11-28 (record `2026-11-28-s4a-o3-unsent-events-and-after-sign-out`) |
+| Account deletion (was B14) | It is part of S4a. He is warned, then his file on that phone is erased. An export is offered only if the app already has one; S4a adds none | Decided 2026-11-19 (record `2026-11-19-s4a-account-deletion-in-s4a`) |
+| A deletion receipt on the server (was H1) | "accept the rare case. No server receipt. Revisit before any cloud project." | Decided 2026-11-28 (record `2026-11-28-s4a-h1-no-deletion-receipt`) |
+| A retry of a deletion request (was H2) | "accept the proposed fix (a request id made on the phone on every request, recorded with the marker; a retry is answered by that id; a refusal is final only for the id it was given to)" | Decided 2026-11-28 (record `2026-11-28-s4a-h2-request-id-on-every-deletion-request`) |
+| His files on his other phones when he deletes his account (was O1) | "his files on his other phones are not erased. Default accepted." | Decided 2026-11-28 (record `2026-11-28-s4a-o1-other-phones-not-erased`) |
+| Working out states again after a download (was H4) | "accept the proposed fix (also work out again every event that names a newly arrived id, whatever box it belongs to)" | Decided 2026-11-28 (record `2026-11-28-s4a-h4-rework-every-event-naming-an-arrival`) |
+| Workout logs (was O2) | "CHANGED FROM THE DEFAULT. Workout logs sync in S4a." | Decided 2026-11-28 (record `2026-11-28-s4a-o2-workout-logs-sync`). What follows from it is under [Workout logs](#workout-logs-what-is-decided-and-what-is-blocked) |
+| Per-device sign-out (was B15) | Build "Sign out of this phone" and "Sign out everywhere". Decide per-device sign-out later | Decided 2026-11-19 (record `2026-11-19-s4a-per-device-sign-out-later`; the earlier draft's default). It stands after the sign-in design's approval below |
+| Server language and cloud project (was B19) | TypeScript on the Node version CI already uses, in the emulator only. No cloud project | Decided 2026-11-19 (record `2026-11-19-s4a-server-typescript-emulator-only`; the earlier draft's default) |
+| The terms text (was O5) | "default accepted (checkbox built, placeholder text, emulator only)" | Decided 2026-11-28 (record `2026-11-28-s4a-o5-terms-placeholder`) |
+| Sign-in: Apple, Google, or email and password, behind the 18+ terms checkbox; no app lock; the security baseline | "I approve it as written. Apple, Google, or email and password, behind the 18+ terms checkbox. No Face ID or app lock. The security baseline on that page." ([sign-in design](../../design/sign-in.md)) | Decided 2026-11-28 (record `2026-11-28-sign-in-design-approved`). Its Settings screen lists per-device sign-out; that stays for later, by the decision of 2026-11-19 above |
 
 ## Outcome to approve
 
@@ -65,20 +75,23 @@ Nothing in this section is approved yet. It is what the maintainer is asked to a
 
 **What a man can see when S4a is done**
 
-1. **Sign in.** He ticks the 18+ terms box and continues with Apple, with Google, or with email and password. He stays signed in on that phone until he signs out. (Proposed: sign-in design.)
-2. **His days come with him, if they are his.** When he signs in on a phone that was used signed out, he is asked once, "Are these yours?". Yes moves those days and that journal into his account's data on the phone. No leaves them where they were, untouched, and that data is never offered to an account again. If nothing was there he is not asked. (Decided: Q10; decided 2026-11-19.) If his account already has days, both sets are kept and he is never asked to choose between them. (Decided 2026-11-19.)
+1. **Sign in.** He ticks the 18+ terms box and continues with Apple, with Google, or with email and password. He stays signed in on that phone until he signs out. (Decided 2026-11-28: the sign-in design.)
+2. **His days come with him, if they are his.** When he signs in on a phone that was used signed out, he is asked once, "Are these yours?". Yes moves those days, that journal and those workouts into his account's data on the phone. No asks for a second tap, which says the days stay on this phone only; after it, they stay where they were, untouched, and that data is never offered to an account again. If nothing was there he is not asked. (Decided: Q10; decided 2026-11-19 and 2026-11-20; decided 2026-11-28: the second tap, and a No is final.) If his account already has days, both sets are kept and he is never asked to choose between them. (Decided 2026-11-19.)
 3. **His completions are kept on his account, once each.** A box he checks offline is sent when the phone is back online. Sending it twice changes nothing. (Decided: the event id is the only key. Proposed: the outbox in [design](design.md).)
 4. **A second phone shows the same days.** He signs in on another device and his days are there. If two devices changed the same box without seeing each other, rule R2 settles it, the same way on both. (Decided 2026-11-19: R2.)
-5. **Sign out.** His data stays on the phone and can be opened again only by signing in to his account. A second account on the same phone sees none of it. (Decided: build plan S4 "Done when"; decided 2026-11-19: the file is kept.)
-6. **Sign out and erase this phone.** A separate, explicit action removes his data from that phone. (Decided 2026-11-19.)
-7. **Sign out everywhere.** Every phone signed in to his account is signed out. (Proposed: sign-in design. Decided 2026-11-19: it is in S4a.)
-8. **Delete his account.** Everything of his on the server is deleted, and the sign-in itself. He is warned, and then his data on that phone is erased, journal included. (Decided 2026-11-19. Proposed: how.)
+5. **His finished workouts are kept on his account, and his other phones show them.** A workout he finishes offline is sent when the phone is back online, once. On his other phones it is in his history, and its sets are "last time" for each lift. (Decided 2026-11-28: workout logs sync. Proposed: how. BLOCKED: whether a workout still in progress travels, W1; rest timers, W2; his plan, W3.)
+6. **Sign out.** His data stays on the phone and can be opened again only by signing in to his account. He is told how many days and workouts are not sent yet; they stay in his file and are sent at his next sign-in. The phone then shows its signed-out profile. A second account on the same phone sees none of his data. (Decided: build plan S4 "Done when"; decided 2026-11-19: the file is kept; decided 2026-11-28: O3.)
+7. **Sign out and erase this phone.** A separate, explicit action removes his data from that phone. (Decided 2026-11-19.)
+8. **Sign out everywhere.** Every phone signed in to his account is signed out. (Decided 2026-11-28: the sign-in design. Decided 2026-11-19: it is in S4a.)
+9. **Delete his account.** Everything of his on the server is deleted, and the sign-in itself. He is warned, and then his data on that phone is erased, journal included. His files on his other phones are not erased. (Decided 2026-11-19; decided 2026-11-28: H1, H2, O1. Proposed: how.)
 
 **Not in S4a**
 
 - Groups, teams, points, the board, hiding from the ranking, owner tools, the "ask the brothers to pray" action: all S4b.
-- Any sync of the journal or of body data (Q8). Households and youth. A cloud deployment.
-- Sync of workout logs: see open item O2.
+- Any sync of the journal or of body data (Q8). Nothing about his body syncs. Households and youth. A cloud deployment.
+- Per-device sign-out (decided 2026-11-19: later). A deletion receipt on the server (decided 2026-11-28: not before a cloud project is looked at again).
+- Until the maintainer answers them: a workout in progress on another phone (W1), rest-timer state (W2), his workout plan (W3). As the draft stands, none of the three leaves the phone.
+- The phone's own settings (the preview-points switch, whether he has been asked to allow rest alerts) never leave the phone (proposed).
 
 **Acceptance**
 
@@ -92,6 +105,7 @@ Added by this contract:
 
 - After account deletion, no document of his is left on the server. The test lists every path in the rules table.
 - Two devices given the same events show the same day state, in any order of arrival.
+- A workout finished in airplane mode reaches his account after reconnect, once, and a second device shows it with every set. A man cannot read or write another man's workouts.
 
 The build plan's "a member cannot read another group" and "cannot write totals" belong to S4b. In S4a every path outside a man's own is denied to every client, and the tests check that.
 
@@ -104,55 +118,66 @@ The build plan's "a member cannot read another group" and "cannot write totals" 
 | Signed-out client | No Firebase Auth user |
 | The man (self) | Authenticated; the uid in the path is his |
 | Another signed-in man | Authenticated; a different uid. There are no groups in S4a, so he is a stranger to every other account |
-| Cloud Function | Server code using the Admin SDK. S4a has two: "Sign out everywhere" and account deletion. Neither reads the content of an event. Rules do not apply to Functions; their own checks are in [design](design.md) |
+| Cloud Function | Server code using the Admin SDK. S4a has two: "Sign out everywhere" and account deletion. Neither reads the content of an event or a workout. Rules do not apply to Functions; their own checks are in [design](design.md) |
 
 ### Data, and who owns it
+
+Written from what `main` stores today (`mobile/lib/src/storage/app_database.dart`, schema version 4) and from [FNS-004](../workout-logging/feature.md).
 
 | Data | Owner | Leaves the phone in S4a? |
 |---|---|---|
 | His email address, display name and sign-in provider | The man | **Yes**, to Firebase Authentication. This is the first step that holds an identity for him |
 | Completion events (which box, which local date, done or not done, when, what it replaces, chain length) | The man | **Yes**, to his own private path. Only he can read them |
+| His finished workouts. For each session: its day, the program, the plan's day and week numbers, the title, the kind of session, its minutes, when it started and when it was finished (UTC instants with their offsets), the id of the completion event its finish recorded, and its superset mark. For each exercise: its place, the movement id, the name shown, the prescription text, what a set records, whether a set needs a weight, and the rest timer's full length. For each set: its place, what the plan asked for, the reps or seconds done, the weight on the bar or added to a bodyweight lift, and whether it was ticked | The man | **Yes**, to his own private path, once the workout is finished (decided 2026-11-28: workout logs sync; "once finished" is BLOCKED, W1). Only he can read them |
+| A workout still in progress | The man | **No**, as the draft stands (BLOCKED, W1) |
+| A rest timer's running end, and the seconds left on a paused one | The man | **No**, as the draft stands (BLOCKED, W2). Finishing a workout already clears both |
+| His workout plan (program, equipment, rest day, lifting days, the fourth day, the start day) | The man | **No**, as the draft stands (BLOCKED, W3) |
 | His acceptance of the terms (version and server time) | The man | **Yes**, to his own private path |
-| The time he last chose "Sign out everywhere", and a marker while his account is being deleted | The server, about him | Stored on the server; he can read the first |
+| The time he last chose "Sign out everywhere"; while his account is being deleted, a marker with the deletion's request id; the server's decision on each deletion request id | The server, about him | Stored on the server; he can read it |
 | Day state (what each box shows) | The man | **No.** Each device works it out from his events with rule R2 |
-| Journal entries (Q8) | The man | **No** |
+| Journal entries and their changes (Q8) | The man | **No** |
 | Fasting (Q3) | The man | **No** |
-| Weight, body measurements, injuries, nutrition | The man | **No** |
-| Workout logs (build step S3) | The man | **No** in this contract; see O2 |
+| Weight, body measurements, injuries, nutrition | The man | **No.** None of them is stored on `main`. The only weight the workout tables hold is the weight on the bar, or the load added to a bodyweight lift; the box for it says not to enter body weight (FNS-004, "Nothing about the body") |
+| The phone's settings (the preview-points switch; whether he was asked to allow rest alerts) | The man | **No** (proposed) |
 
 ### Rules that follow from decisions
 
-- **Only he reads his events.** An event says which box he did on which day; for the devotional that is his faith participation. No other client can read it, and no Function reads it in S4a.
-- **Events are create-only, and the document id equals the event id** (decided: P08, journey J4).
-- **Clients write facts and nothing else.** A client can create its own events and its own agreement record. It can write nothing else, anywhere.
-- **The journal never leaves the phone** (decided: Q8). No table but the events table is read by the sync worker.
+- **Only he reads his events and his workouts.** An event says which box he did on which day; for the devotional that is his faith participation. A workout says what he lifted and when. No other client can read either, and no Function reads them in S4a.
+- **Events are create-only, and the document id equals the event id** (decided: P08, journey J4). **Workout documents are create-only too, and each document id equals its row id** (proposed; it follows from the pick for W1).
+- **Clients write facts and nothing else.** A client can create its own events, the documents of its own finished workouts, and its own agreement record. It can write nothing else, anywhere.
+- **The journal never leaves the phone** (decided: Q8). The sync worker reads the events table and the three workout tables (sessions, exercises, sets), and no other: not the journal or its changes, not the settings, not the plan (W3). From those four it sends only the fields in the [rules table](design.md#firestore-rules-as-a-table).
+- **Nothing about his body leaves the phone.** On `main` the workout tables hold no body data. A later feature that stores any, such as the check-in and pain flow proposed as FNS-008, keeps it out of what is sent unless the maintainer decides otherwise.
 - **Everything outside `users/{his uid}` is denied to every client.** There is no group path in S4a. The one exception is the emulator's smoke path, which exists today and is not part of this contract: it is removed before any ruleset is used with a cloud project.
 
 The full rules table, by actor and resource, is in [design](design.md#firestore-rules-as-a-table). The negative tests are in [tasks](tasks.md#negative-tests).
 
 ### Abuse cases the design must stop
 
-- A man reads another man's events, agreement or anything else under another uid.
-- A man writes an event under another man's path, or with another man's uid inside it.
-- A man changes or deletes an event after it was sent.
-- A man sends a field the event does not allow, such as journal text.
+- A man reads another man's events, workouts, agreement or anything else under another uid.
+- A man writes an event or a workout document under another man's path, or with another man's uid inside it.
+- A man changes or deletes an event or a workout document after it was sent.
+- A man sends a field an event or a workout document does not allow, such as journal text, a note, his body weight or a rest timer's running end, or a value outside its bounds.
 - A signed-out client reads or writes anything.
-- A man sends the same event many times: it is stored once.
+- A man sends the same event or workout many times: it is stored once.
 - A faulty or altered client sends an event with a false chain length or a link that loops: rule R2 rejects it on every device.
+- A faulty or altered client sends the pieces of a workout that do not fit together: a set of an exercise that is not in the session, a session whose pieces are not all there, or pieces of more than one session under one id. The phone that downloads it stores none of it and reports a defect.
 - Someone holding his unlocked phone deletes his account or changes his password: both need a recent sign-in.
 - A second account on his phone reaches his file.
-- A man signs in on a phone another man used signed out, and that man's days or journal end up in his account without anyone choosing it.
+- A man signs in on a phone another man used signed out, and that man's days, journal or workouts end up in his account without anyone choosing it.
 - "Sign out and erase this phone" is cut short by the app being killed, and leaves him signed in, or his file half there, or his days downloaded again into a new file.
 - A phone signed out by "Sign out everywhere" goes on writing to his account until its token runs out, or refreshes its token to get past the cutoff: the rules refuse it at once, by the time the session began.
-- An event arrives while his account is being deleted and is left behind afterwards.
+- An event or a workout arrives while his account is being deleted and is left behind afterwards.
+- A retry of his deletion request is refused while the first request is still on its way, and the first then succeeds: the server decides each request id once, so both get the same answer.
 
 Five cases are **not** stopped, and are listed so they are not mistaken for solved:
 
-- **A man can check a box he did not do.** Events are self-reported. Nothing in S4a turns them into points.
-- **A signed-in man can fill his own path with well-formed events.** It costs storage and touches nobody else's data. No rate limit is designed here.
-- **A man who answers "Yes" to days and a journal that are not his takes them.** The question prevents an accident, not a theft. He could already read them: a signed-out profile is open to whoever holds the phone (Q10).
+- **A man can check a box he did not do, or log a set he did not lift.** Events and workouts are self-reported. Nothing in S4a turns them into points.
+- **A signed-in man can fill his own path with well-formed events or workouts**, or send so many deletion requests that his own state document fills with refusals. It costs storage and touches nobody else's data; a full state document makes his own deletion request fail with no answer, and his phone tries again later. No rate limit is designed here.
+- **A man who answers "Yes" to days, a journal and workouts that are not his takes them.** The question prevents an accident, not a theft. He could already read them: a signed-out profile is open to whoever holds the phone (Q10).
 - **An erase cannot reach the phone's own backup.** Android and iOS include the database in the phone's backup. "Sign out and erase" and account deletion remove his file from this installation only.
 - **"Locked to his account" is not encryption.** The app will not open his file without his sign-in. Someone who can read the phone's storage directly, or a backup of it, can read the file. Q8 leaves encryption for later.
+
+One limit is **accepted** by the maintainer (decided 2026-11-28, H1): if the server records his account deletion, the answer is lost, and the phone's sign-in has stopped working by the time it asks again, the phone cannot tell, and leaves his file on that phone closed instead of erasing it. No receipt is kept on the server. This is to be looked at again before any cloud project.
 
 ## Failure, offline and migration behavior
 
@@ -164,74 +189,120 @@ Five cases are **not** stopped, and are listed so they are not mistaken for solv
 | The server refuses an event | The event stays on the phone, marked refused with the reason, and is not sent again unchanged. Later taps on that box for that day are held back as blocked, because no other device could count them. Today is unchanged: his day is saved on this phone. Settings tells him his other devices will not show those taps | Proposed |
 | Two of his devices change the same box | Rule R2. Both devices show the same result once they hold the same events | Decided 2026-11-19 |
 | An event arrives before the one it replaces | It is provisional under R2: it does not count until its chain is held. It is not rejected for arriving early | Decided 2026-11-19 |
+| An event arrives that another box's event names as replaced | Every held event that names a newly arrived id is worked out again, whatever box it belongs to, and so is every event whose chain leads back to it | Decided 2026-11-28 (H4) |
 | He is offline for days, then syncs old dates | The events are stored whatever their date. Whether a late event earns points is S4b's question | Proposed for S4a; parked for scoring |
+| He finishes a workout with no network | Finished on the phone at once, as today. In the same transaction the workout is put in the workout outbox. It is sent when online. Finish never waits for the network | Proposed |
+| A workout's send is retried, or an acknowledgement is lost | Each of its documents has its row's id, so a second create cannot make a second one. Each is confirmed by reading it back from the server, as an event is | Proposed |
+| The server refuses a document of a workout | The workout stays on the phone, marked refused with the reason, and is not sent again unchanged. Its session document is never sent, so no other phone shows a part of it. Settings tells him his other devices will not show that workout | Proposed |
+| A workout's finish event is refused, or blocked behind a refused event | The workout is marked blocked and is not sent, since no other phone could show its box. Settings and the erase warning name it, as for a refused workout | Proposed |
+| Two of his phones change one workout without seeing each other | As the draft stands a workout is sent only once it is finished, and a finished workout cannot change, so this cannot happen | **BLOCKED** (W1) |
+| Two of his phones each have a workout for the same day | As the draft stands both are kept, and each can be opened. The Workout box follows R2 from their two finish events | **BLOCKED** (W1) |
+| A rest timer is running on one of his phones | As the draft stands it never leaves that phone, so only that phone alerts him | **BLOCKED** (W2) |
 | Sign-in fails or is cancelled | He stays where he was, with the signed-out profile untouched. Nothing is asked or moved until sign-in has succeeded | Proposed |
+| He taps "No", then goes back | The second tap's screen has a way back to "Are these yours?". Nothing is recorded until he confirms the No on that screen | Decided 2026-11-28 (the second tap); the way back is proposed |
 | The move after "Yes" is interrupted (app killed) | The signed-out profile is marked for one account before anything moves. On the next start the app finishes that move before it offers any sign-in, so no other account can take the same data. Each profile has its own id, used once, so the record of an earlier move is never taken for this one | Proposed |
 | The account already has days and so does the phone | Both sets of events are kept. R2 settles each box. He is not asked about any box | Decided 2026-11-19 |
-| He signs out with events not yet sent | He is told how many, and can go back. If he continues, they stay in his file and are sent at his next sign-in | Proposed; see O3 |
-| He chooses "Sign out and erase this phone" with events not yet sent, or with a journal | He is told what will be lost, in words: unsent days, and his journal, which is on no server. He is told that the phone's own backup may still hold a copy. He must confirm | Proposed |
+| He signs out with events or finished workouts not yet sent | He is told how many, and can go back. If he continues, they stay in his file and are sent at his next sign-in | Decided 2026-11-28 (O3) |
+| He chooses "Sign out and erase this phone" with events or workouts not yet sent, with a workout in progress, or with a journal | He is told what will be lost, in words: unsent days and workouts, a workout in progress, and his journal, which is on no server. He is told that the phone's own backup may still hold a copy. He must confirm | Proposed |
 | "Sign out and erase this phone" is interrupted (app killed) | The erase is recorded outside his file before anything is touched. On every start the app finishes a recorded erase before it restores a session, opens a file or syncs. It always ends with no file and no session | Proposed |
 | "Sign out everywhere" | His other phones are refused by the rules at once, and show the signed-out state when they next reach the server. Their files stay, locked | Proposed |
 | Account deletion with no network | Refused with a message. Deletion needs the server | Proposed |
-| Account deletion is interrupted | The server finishes it without the phone: the request is recorded before anything is deleted, and a worker carries on from that record. An event that arrives during deletion is refused, not left behind | Proposed |
-| His file on the phone when his account is deleted | On the phone where he deletes: warned, then erased, by the same safe erase, once the server has recorded the deletion. A definite refusal erases nothing. If the answer is lost the phone asks again; if its sign-in stops working before a definite answer comes, the file is left closed, not erased, and he is told | Decided 2026-11-19; the steps are proposed |
-| His files on his other phones when his account is deleted | Not erased. They stay closed and can no longer be opened. Removing the app removes them | Proposed; see O1 |
+| Account deletion is interrupted | The server finishes it without the phone: the request is recorded before anything is deleted, and a worker carries on from that record. An event or workout that arrives during deletion is refused, not left behind | Proposed |
+| A retry of a deletion request reaches the server before the first request | Every send of one deletion request carries the same request id, made on the phone. The server decides each id once, accepted or refused, keeps the decision for as long as a send of that id can still be on its way, and gives every later send of that id the same answer, naming the id. The phone acts only on an answer that names its own id. A refusal is final only for the id it was given to | Decided 2026-11-28 (H2); the steps are proposed |
+| His file on the phone when his account is deleted | On the phone where he deletes: warned, then erased, by the same safe erase, once the server has recorded the deletion. A definite refusal of his request's id erases nothing. If the answer is lost the phone asks again with the same id; if its sign-in stops working before a definite answer comes, the file is left closed, not erased, and he is told | Decided 2026-11-19; the limit is accepted, 2026-11-28 (H1); the steps are proposed |
+| His files on his other phones when his account is deleted | Not erased. They stay closed and can no longer be opened. Removing the app removes them | Decided 2026-11-28 (O1) |
 | Accessibility | Every new screen works with a screen reader and with large text. Sign-in buttons meet the providers' own rules for labels | Proposed |
-| Database migration | S4a adds a chain length to each event, an outbox state, and the record of a move. The migration is tested on a real file against the frozen schema of each earlier version, as the journal's migration is | Proposed |
+| Database migration | S4a adds a chain length to each event, an outbox state, the record of a move, a send state for each finished workout, and replaces the database's key of one session per owner per day with the check made when a workout starts (W1). The migration is tested on a real file against the frozen schema of each earlier version, as the journal's and the workout's migrations are | Proposed |
 | Rollback | Rules and Functions exist only in the emulator in S4a. Rolling back is reverting the pull request. No cloud data exists to migrate back | Decided (ADR-0002: emulator-first) |
 
-## Open items in S4a
+## Workout logs: what is decided and what is blocked
 
-These are not groups questions, so they stay here. Each has the default this draft takes. Approving the contract approves the defaults unless the maintainer changes one.
+**Decided 2026-11-28** (record `2026-11-28-s4a-o2-workout-logs-sync`): "Workout logs sync in S4a." That changes the earlier draft's default, which kept workouts on the phone.
 
-| # | Question | Default taken in this draft | Why it needs a look |
-|---|---|---|---|
-| **O1** | **His files on his other phones when he deletes his account.** Decided for the phone where he deletes: warned, then erased. Not stated: the others. A file locked to an account that no longer exists can never be opened again | They are not erased. They stay closed, and removing the app removes them. S4a adds no button for it | Erasing a journal on a phone he is not holding, on a signal from the server, is not something to do by default. The cost is a file that sits unreachable on that phone |
-| **O2** | **Do workout logs sync in S4a?** Build step S3 is not on `main` as this is written, so this draft cannot say what it stores | No. S4a syncs completion events only. Workout logs sync in a later step, with their own contract | "His own data on his account" could be read to include them |
-| **O3** | **Two parts of the sign-out answer that were not ruled on.** Unsent events at sign-out, and what the app shows after sign-out | Unsent events: warn him, keep them in his file, send them at his next sign-in. After sign-out: the phone's signed-out profile, which he can use without signing in, as Q10 allows | The maintainer's answer named the kept file and "Sign out and erase", not these two |
-| **O4** | **A "No" cannot be taken back.** Decided: after a No the profile is never offered again. Not stated: what if he tapped No by mistake | The question has two answers and cannot be closed without one. A No is final in S4a: his days stay in the signed-out profile, visible when nobody is signed in, and are never sent | A way to undo a No is a new screen, and nothing asked for one |
-| **O5** | **The terms text.** Which text and version the checkbox shows is parked with S4b (was B16). S4a still has to show something | S4a builds the checkbox and records a version and the server's time. The text is a marked placeholder. S4a runs in the emulator only, so no real man agrees to a placeholder | S4a cannot go to real users until the text is decided |
+**What a workout is on `main`** ([FNS-004](../workout-logging/feature.md), approved; schema version 4). A session is started by Amen and stored with its own copy of what the plan prescribed: one row per exercise and one per set. From then on every keystroke, tick and rest-timer button changes a row in place. There is one session per owner per day. Finishing is one transaction with the day's completion event, whose id the session got when it started; finishing clears every running or paused rest timer; nothing in a finished workout can be changed, on the screen or in the store. A workout begun on one day can be finished after midnight and keeps its day. Nothing about his body is stored.
+
+**Proposed, whatever W1 to W3 are answered:** a workout's documents are his own, under `users/{uid}`; the sync worker sends only the fields in the rules table; nothing about his body is sent; the finish's completion event is an ordinary event and goes through the events outbox; the day's box follows R2 from events, never from a workout document.
+
+Three questions are **not decided**. Each has an open decision record. The design and the tests are written for Claude's pick of each, and say so where it matters.
+
+### W1. Two of his phones change the same workout session without seeing each other
+
+Record `2026-11-30-s4a-w1-two-phones-change-one-workout`, open. Rule R2 is written for completion events, which state a target and name what they replace. A workout's rows are changed in place, and a set has three values, not one.
+
+| Option | What happens | What it costs |
+|---|---|---|
+| **A. A workout travels once, when it is finished** *(Claude's pick)* | Nothing of a workout in progress leaves the phone. At Finish the whole workout is put in the outbox and sent as create-only documents. A finished workout cannot change, so two phones can never change the same one, and nothing has to be merged. One case is left: two phones that each start a workout on the same day, without seeing each other's, end up with two finished workouts of that day, under two ids. Both are kept. The Workout box follows R2 from their two finish events, which both ask for done | He cannot start a workout on one phone and carry on on another; a workout is on his other phones only after Finish. A phone lost in the middle of a workout loses that workout, as today. The database's key of one session per owner per day becomes the check that starting a workout already makes (a day that holds a workout cannot start another), so that a download or a move after Yes can add a second finished workout to a day; a migration and tests. Train opens such a day on one of them and must offer the other (proposed: on the one finished last, with a way to open each), and "last time" must pick one (proposed: the one finished last). Rest timers never travel, so W2 does not arise |
+| B. One phone owns a workout; the others see it as it goes | The phone that tapped Amen is the only one that can change or finish that workout. Each change it stores is sent as a new version of the workout's documents. His other phones download it and show it, and cannot change it | The rules must allow an update, checked by a version number one higher than the stored one, so "create-only" no longer holds for workouts. The phone that owns a workout is named by an id it makes itself, which the rules cannot check: a faulty client of his can claim it, which harms only his own data. A second phone needs a read-only state of the workout page. Many more writes: one for every keystroke that is stored. A running rest timer travels, so W2 must be answered. The same-day case of option A remains |
+| C. Every change is an event, settled the way completion events are | Each change to a set (reps, weight, tick, a set added or removed) and Finish becomes a create-only event that names the change it replaces, with a chain length, and a rule like R2 settles each (set, value). Every phone can change every workout | The workout store, built in S3 as rows changed in place, is rebuilt as events and the rows worked out from them, with a migration of every stored workout. The most code and tests of the three. R2's weakness carries over: the phone with more taps wins, which is not always the later one. A new rule is needed for a change that arrives after another phone finished the workout. Rest timers travel unless they are kept out (W2) |
+
+**BLOCKED** on the maintainer. Pick: **A**, because a finished workout is already fixed for good on `main`, so it can be sent create-only like an event, needs no merge rule, and adds nothing to what R2 has to settle.
+
+### W2. Does rest-timer state sync at all?
+
+Record `2026-11-30-s4a-w2-rest-timer-state-sync`, open. Each exercise row stores the rest timer's full length, the instant a running rest reaches zero, and the seconds left on a paused one. The rest alert keeper merged with #106 (`mobile/lib/src/features/workout/application/rest_alert_keeper.dart`) reads the running rests of every unfinished workout of the owner from the store and sets one phone alert for each. So a running rest that arrives on his other phone makes that phone alert him too.
+
+| Option | What happens | What it costs |
+|---|---|---|
+| **A. It never leaves the phone** *(Claude's pick)* | The running end and the paused seconds are never sent. A phone alerts only for a rest started on it. The full length is sent with a finished workout's exercise, as part of what was prescribed | Nothing changes in the keeper. Under W1 option B or C, another phone that shows a workout in progress shows its timers at their full length, not counting down. Under W1 option A this is what happens anyway, because finishing clears both values |
+| B. It syncs, and only the phone that started the rest alerts | A running rest is sent with the workout; every phone that holds it shows the countdown; the keeper sets an alert only for a rest this phone started | A mark on each exercise row, kept on the phone and never sent, saying the rest was started here; the keeper's read of running rests changes, with tests, in code merged with #106 and proposed in ADR-0011. A downloaded rest never alerts, even if he has put the first phone away |
+| C. It syncs, and every phone that holds it alerts | A running rest is sent with the workout, and each phone's keeper sets an alert for it | One rest alerts on every phone of his that holds the workout, including a tablet left in a drawer. #106's "one alert for one rest" holds on each phone, not across them. Nothing to build beyond sending the two values |
+
+**BLOCKED** on the maintainer. Pick: **A**, because an alert is about the phone in his hand, it needs no change to the keeper, and with W1 option A it is what happens anyway. ADR-0011, its "Your call" items and the alert section of FNS-004 stay proposed; nothing here decides them.
+
+### W3. Does his workout plan sync?
+
+Record `2026-11-30-s4a-w3-workout-plan-sync`, open. The plan row (the program, the equipment, the rest day, the lifting days, the fourth day and the start day) is not a log of what he did, and the answer of 2026-11-28 names workout logs. Today Train makes a default plan the first time it opens on a phone, and the rest-day rule for the Workout box on Today reads the stored plan.
+
+| Option | What happens | What it costs |
+|---|---|---|
+| **A. Not in S4a** *(Claude's pick)* | Each phone keeps its own plan. On a second phone Train makes the default plan when it first opens, and he sets his plan again there | His week, and whether Today's Workout box is a rest day, can differ between his phones until he sets the plan there too. A finished workout is not affected: it carries its own copy of what its day prescribed |
+| B. It syncs as one document he replaces | The plan is one document under his path; each change replaces it; the change the server receives last wins | The rules must allow an update of that document. Two phones that change the plan offline: the one that reaches the server last wins, which is not always the later change. Plan setup (FNS-007, proposed) would then send his goal, his days and his equipment; its health answers stay on the phone by that contract |
+
+**BLOCKED** on the maintainer. Pick: **A**, because the answer of 2026-11-28 names logs, and a plan that syncs needs the first update rule in S4a.
 
 ## Review history
 
-Advisory reviews by Codex, all on 2026-11-19. None is an approval.
+Advisory reviews by Codex. None is an approval.
 
 | Pass | Verdict | What happened |
 |---|---|---|
-| First | Changes required: 5 High, 3 Medium | All eight addressed in the first fix round |
-| Second | Changes required: 2 High, 3 Medium (F1 to F5) | The maintainer answered F1 and the account-deletion question and allowed one more fix round. All five addressed: F1 by the question "Are these yours?"; F2 by an erase that is recorded first and finished on start; F3 by leaving `receivedAt` out of the comparison; F4 by deleting the emulator's smoke documents too; F5 by requiring lowercase UUIDs and comparing ids exactly |
-| Third | Changes required: 4 High, 3 Medium (G1 to G7) | The maintainer allowed one last fix round. All seven addressed: G1 by giving every signed-out profile its own id, used once, and recording that id with the move; G2 by the maintainer's rule that a declined profile is never offered again; G3 by keeping the erase record unless the server definitely refuses; G4 by asking again while the token is accepted and otherwise leaving the file closed, with no receipt on the server; G5 by saying what an erase cannot reach; G6 and G7 on the architecture page |
-| Fourth, 2026-11-20 | Changes required: 3 High, 1 Medium, and 2 Medium reported again (H1 to H4 below) | **Not fixed, and no further round.** The maintainer said to run one review, record what it found as open, and stop |
+| First, 2026-11-19 | Changes required: 5 High, 3 Medium | All eight addressed in the first fix round |
+| Second, 2026-11-19 | Changes required: 2 High, 3 Medium (F1 to F5) | The maintainer answered F1 and the account-deletion question and allowed one more fix round. All five addressed: F1 by the question "Are these yours?"; F2 by an erase that is recorded first and finished on start; F3 by leaving `receivedAt` out of the comparison; F4 by deleting the emulator's smoke documents too; F5 by requiring lowercase UUIDs and comparing ids exactly |
+| Third, 2026-11-19 | Changes required: 4 High, 3 Medium (G1 to G7) | The maintainer allowed one last fix round. All seven addressed: G1 by giving every signed-out profile its own id, used once, and recording that id with the move; G2 by the maintainer's rule that a declined profile is never offered again; G3 by keeping the erase record unless the server definitely refuses; G4 by asking again while the token is accepted and otherwise leaving the file closed, with no receipt on the server; G5 by saying what an erase cannot reach; G6 and G7 on the architecture page |
+| Fourth, 2026-11-20 | Changes required: 3 High, 1 Medium, and 2 Medium reported again (H1 to H4) | Not fixed in that round. On 2026-11-28 the maintainer answered all four. **H1** is an accepted limit (above, under the abuse cases). **H2** is fixed in this text: one request id on every send of a deletion request, decided once by the server. **H3**: his rule of 2026-11-20 stands, with a second tap on "No". **H4** is fixed in this text: every event that names a newly arrived id is worked out again. The review also reported G6 and G7 again; both fixes are in the text of the architecture page and of the full report, so those two reports were read as mistaken |
+| Fifth, 2026-11-30, on `5ebfd29` | Slice 1 of 2: changes required, 2 High and 2 Medium. Slice 2 of 2: pass, with 2 Medium and 1 Low (J1 to J7) | All seven addressed in one fix round. J1 (High): a cap of ten refused ids could drop a refusal while a send of it was still on its way; refusals are now kept for two hours with no cap, and every decision until the marker is removed. J2 (High): "already recorded" under another id could make a phone that was refused erase its file; the decision on the id sent is now looked up first, every answer names its id, and the phone acts only on an answer naming its own. J3: a workout whose finish event is refused or blocked waited for ever; it is now marked blocked. J4: the earlier of two workouts of a day could not be opened; every workout of a day can now be opened. J5: download was in two task steps; it is now in one, which owns the two-device tests. J6: an adoption test with a workout of the same day in both files. J7 (Low): a task number |
+| Sixth, 2026-11-30, on `9512c66` | Slice 1 of 2: changes required, 2 High and 2 Medium. Slice 2 of 2: changes required, 1 High and 1 Medium (K1 to K6) | **Not fixed, and no further round.** The maintainer's rule for this revision: address one review once, ask for one fresh review, and if it still has findings, list them here and stop. They are below, under Known problems |
 
 ### Known problems in this draft
 
-From the fourth review. The contract should not be approved until each is fixed or set aside by the maintainer. "Pick" is Claude's proposal, not a decision.
+From the sixth review, 2026-11-30. None of them is fixed. The contract should not be approved until each is fixed or set aside by the maintainer. "Pick" is Claude's proposal, not a decision. The fourth review's H1 to H4 are settled by the maintainer's answers of 2026-11-28 (above).
 
 | # | Severity | Problem | Pick |
 |---|---|---|---|
-| H1 | High | **Account deletion can leave his file on the phone where he asked for it.** This draft keeps no receipt on the server. If the server records the deletion, the answer is lost, and the phone's sign-in has stopped working by the time it asks again, the phone cannot tell, and leaves the file closed instead of erasing it. The review reported this from both halves | The maintainer chooses. Either accept that rare case, or add the receipt: a random id made on the phone, and a small document under it, with nothing personal in it, that can be read without a sign-in for 30 days |
-| H2 | High | **A retry can be refused while the first request is still on its way.** The retry finds no marker and fails the recent-sign-in check; the first request then succeeds. The phone has already dropped its erase record on the refusal | Put a request id made on the phone on every request, record it with the marker, and answer a retry by that id. A refusal is final only for the id it was given to. This needs no read without a sign-in |
-| H3 | High | **After a "No", nothing made on that signed-out profile can ever reach an account**, his own later days included | This is the maintainer's rule of 2026-11-20, kept as written. The review's alternative is to set the declined profile aside and start a fresh signed-out profile; that brings back a second profile to track |
-| H4 | Medium | **Working out states again after a download looks only at the box the new event belongs to.** An event of another box that was waiting for it can be left provisional when it should be rejected | Also work out again every event that names a newly arrived id, whatever box it belongs to |
-
-The review also reported G6 and G7 again. Both fixes are in the text of the architecture page and of the full report (the clock test, and "The Rejected checks come first"), so those two reports are read as mistaken.
+| K1 | High | **Every deletion decision is kept in one document, with no limit on refusals.** A Firestore document has a size limit. Once `account/state` is full, a valid deletion request cannot be recorded, and his account stays while his phone tries again. The requirements page lists this as a case that is not stopped; the review says it must be | Keep each decision in its own server-only document, keyed by the request id, read in the same transaction as `account/state` so that accepting a request still writes the marker in one step; keep it for the same window; delete it in step 6; test acceptance after more refusals than one document could hold |
+| K2 | High | **Adoption can leave two workouts in progress on one day**, one from the signed-out profile and one in his account's file. Train is only said to open every *finished* workout of a day, so one workout in progress could not be reached | Train opens every workout in progress of a day by its id, as it does a finished one, and says the day has more than one; an adoption test restarts the app, then opens and finishes each of the two |
+| K3 | Medium | **The download check does not check positions.** A workout whose exercises, or whose sets within an exercise, share a position can pass the counts and parent checks, and show a wrong summary or break a key on the phone | Before storing, check that every exercise's position is unique within its session and every set's within its exercise; a test with good ids, links and counts but repeated positions stores nothing |
+| K4 | Medium | **A finish earlier than its start is refused by the rules**, but the phone's clock can be moved back between start and finish, also for a workout finished before the migration. The pieces of such a workout would be sent and its session then refused | Check the whole workout on the phone before any piece is sent; take the finish-after-start check out of the rules, or let the phone send what it stored and record that the clock moved; test an offline finish after a clock moved back, and a migrated workout like it |
+| K5 | High | **The order of work does not hold.** Task 4 (adoption) moves two workouts of one day into one file, which the one-session-per-day key refuses until task 7 changes it | Move the change from the key to the check at start, and the handling of two workouts of a day, into task 4 or a task before it, and run the same-day adoption and restart test there |
+| K6 | Medium | **The sync worker's list of tables leaves out the workout outbox** it must read to carry on after a restart | Name the workout outbox, and the events' send state, in the list of what the sync worker reads; test that a restarted worker carries on with a pending workout and leaves an uploaded one alone |
 
 ## Evidence and traceability
 
-- **Baseline:** `main` at `1c1339b25dad47a5760ea7b7eb4ab12fb260c4c4` (see the front matter).
-- **Decisions:** [Decisions page](../../reviews/2026-11-10-prototype-to-flutter/01-DECISIONS.md), rows Q4, Q5, Q8, Q9, Q10. The answers marked 2026-11-19 are from conversation with the maintainer and are not on that page yet.
-- **Sign-in:** [sign-in design](../../design/sign-in.md), treated as proposed.
-- **Records:** ADR-0002 (emulator-first Firebase) and ADR-0005 (Riverpod, go_router, Drift) on `main`. ADR-0009 (faith participation and privacy) is in pull request #80 and not on `main` as this is written.
+- **Baseline:** `main` at `d99a4737c0028384f4bd4d58d2c4e614c56600bd` (see the front matter).
+- **Decisions:** [Decisions page](../../reviews/2026-11-10-prototype-to-flutter/01-DECISIONS.md), rows Q4, Q5, Q8, Q9, Q10. Every later answer is a decision record under `docs/decisions/`, named by its id in the table above. The three open questions are the open records `2026-11-30-s4a-w1-two-phones-change-one-workout`, `2026-11-30-s4a-w2-rest-timer-state-sync` and `2026-11-30-s4a-w3-workout-plan-sync`, added by this pull request.
+- **Sign-in:** [sign-in design](../../design/sign-in.md), approved by the maintainer on 2026-11-28.
+- **Records:** ADR-0002 (emulator-first Firebase), ADR-0005 (Riverpod, go_router, Drift) and ADR-0009 (faith participation and privacy) on `main`. ADR-0011 (the rest alert) is on `main` and proposed; this contract does not change it.
+- **Workouts:** [FNS-004](../workout-logging/feature.md), approved, and its tables in `mobile/lib/src/storage/app_database.dart` at the baseline. The rest alert keeper: `mobile/lib/src/features/workout/application/rest_alert_keeper.dart` and `WorkoutRepository.restEnds`.
 - **Review:** [Architecture](../../reviews/2026-11-10-prototype-to-flutter/07-ARCHITECTURE.md) 5.6, 5.7 and journeys J1, J4 and J5; [Findings](../../reviews/2026-11-10-prototype-to-flutter/04-FINDINGS.md) L4 (one deletion routine with a test listing every owned path).
 - **Prompts:** [P08](../../reviews/2026-11-10-prototype-to-flutter/prompts/P08-S4-contract-identity-groups-board.md) and [P09](../../reviews/2026-11-10-prototype-to-flutter/prompts/P09-S4-implement-identity-groups-board.md) were written for one S4. They have not been rewritten for the split. P09 must not be run as written: it would build groups and a board.
 - **ADR-0008** (membership documents authorize) stays Proposed until S4b starts (decided 2026-11-19). S4a has no membership documents and does not depend on it.
 - **Earlier draft:** one contract for the whole of S4 was drafted on 2026-11-19 and never published. Its review left six findings. How each is dealt with is in [design](design.md#the-earlier-drafts-six-review-findings).
 - **Prototype:** not used as a source of rules.
 - **Today's rules:** `firebase/firestore.rules` denies everything except a developer smoke path. That path is for the emulator and must not reach a cloud project; guarding it is listed in [tasks](tasks.md).
-- **Firebase behavior checked against current documentation on 2026-11-19:** revoking refresh tokens ends every session of a user, not one device's, and a token already issued stays valid for up to an hour unless rules compare it with a stored revocation time; the Authentication emulator accepts mock Google and Apple ID tokens; deleting a document does not delete its subcollections; Firestore's offline persistence is on by default on Android and iOS and can be turned off. Nothing was run.
-- **Checks actually run on this contract:** `python3 tooling/knowledge/check.py` only. No rule, Function or app code exists to test.
+- **Firebase behavior checked against current documentation on 2026-11-19:** revoking refresh tokens ends every session of a user, not one device's, and a token already issued stays valid for up to an hour unless rules compare it with a stored revocation time; the Authentication emulator accepts mock Google and Apple ID tokens; deleting a document does not delete its subcollections; Firestore's offline persistence is on by default on Android and iOS and can be turned off. Nothing was run. Nothing new about Firebase was checked on 2026-11-30.
+- **Checks actually run on this contract:** `python3 tooling/knowledge/check.py` and the independent reviews listed above. No rule, Function or app code exists to test.
 
 ## Design and task files
 
-- [design.md](design.md): sign-in and the local profile, the outbox, download and rule R2 on the phone, the rules table, sign-out, account deletion, the six findings, options considered.
+- [design.md](design.md): sign-in and the local profile, the outbox for events and for workouts, download and rule R2 on the phone, the rules table, sign-out, account deletion, the six findings, options considered.
 - [tasks.md](tasks.md): the order of work, positive and negative tests, platform evidence, rollback.
