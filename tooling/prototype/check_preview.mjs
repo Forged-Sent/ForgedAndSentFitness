@@ -19,8 +19,10 @@
      - whether any text a recipe typed was in any request;
      - whether the prototype's frame may open the device's share sheet.
    It exits 1 if a link did not land, if a request went anywhere but this
-   site and Google Fonts, if anything was left in storage, if the content
-   policy stopped something, or if a page threw an error while a recipe ran.
+   site and Google Fonts, if anything was left in storage or in a cookie, if
+   the content policy stopped something, if a page threw an error while a
+   recipe ran, or if the prototype started in a browser made to refuse to
+   have its storage replaced.
    An error the prototype throws at one of its own addresses, where no recipe
    runs, is listed and fails nothing: that is the prototype, as it is.
 
@@ -38,7 +40,7 @@ import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { judgeRequests, leftBehind, typedIn } from './preview_report.mjs';
+import { cookiesFor, judgeRequests, leftBehind, pictureName, typedIn } from './preview_report.mjs';
 
 const args = Object.fromEntries(process.argv.slice(2).reduce((pairs, word, i, all) => {
   if (word.startsWith('--')) pairs.push([word.slice(2), all[i + 1] && !all[i + 1].startsWith('--') ? all[i + 1] : true]);
@@ -109,7 +111,7 @@ const own = new Set();     // pages opened at one of the prototype's own address
 const shares = [];         // per page: may the prototype's frame open the device's share sheet
 const tabs = [];           // per preview tab, just before it is closed: what the browser's own storage holds
 
-async function open(chrome, address, name) {
+async function open(chrome, address, name, before) {
   const { targetId } = await chrome.send('Target.createTarget', { url: 'about:blank' });
   const { sessionId } = await chrome.send('Target.attachToTarget', { targetId, flatten: true });
   const call = (method, params) => chrome.send(method, params, sessionId);
@@ -129,6 +131,7 @@ async function open(chrome, address, name) {
   });
   for (const domain of ['Page', 'Network', 'Runtime', 'Audits', 'DOMStorage']) await call(domain + '.enable');
   await call('Emulation.setDeviceMetricsOverride', { width: 390, height: 960, deviceScaleFactor: 1, mobile: false });
+  if (before) await call('Page.addScriptToEvaluateOnNewDocument', { source: before });
   await call('Page.navigate', { url: address });
   const look = async (expression) => (await call('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true })).result.value;
   const picture = async (file) => writeFileSync(file, Buffer.from((await call('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
@@ -196,7 +199,7 @@ async function visit(chrome, address, name, file) {
 
 const STORED = `(async () => {
   const keys = (store) => { const all = []; for (let i = 0; i < store.length; i++) all.push(store.key(i)); return all; };
-  return { localStorage: keys(localStorage), sessionStorage: keys(sessionStorage), cookies: document.cookie,
+  return { localStorage: keys(localStorage), sessionStorage: keys(sessionStorage),
            indexedDB: (await indexedDB.databases()).map((d) => d.name), caches: await caches.keys() };
 })()`;
 
@@ -248,7 +251,8 @@ try {
   requests.length = 0;      // the Atlas's own requests, and the canary's, are not the prototype's
   const only = typeof args.only === 'string' ? args.only.split(',') : null;
   for (const link of links.filter((l) => !only || only.includes(l.recipe))) {
-    const state = await visit(chrome, link.href, link.recipe, path.join(out, link.recipe + '.png'));
+    link.picture = pictureName(link);
+    const state = await visit(chrome, link.href, link.recipe + (link.theme ? ' (' + link.theme + ')' : ''), path.join(out, link.picture));
     const status = state.result ? state.result.status : 'silent';
     const themed = !link.theme || state.theme === link.theme;
     const landed = status === 'ok' && state.result.recipe === link.recipe && themed;
@@ -275,6 +279,30 @@ try {
     const sent = alone.href === new URL('prototype/#fuel', site).href && /made-up data/.test(alone.strip);
     report.others.push({ address: '/prototype/app.html#fuel', expected: 'sent to /prototype/#fuel, with the strip', status: alone.href, good: sent });
     if (!sent) report.failures.push('app.html opened by itself did not go to the page with the strip: ' + alone.href);
+    // A browser that will not let a page replace its storage. Here that is forced: before any script
+    // of the page runs, in every frame, localStorage is made a property that cannot be redefined.
+    const STUCK = `try { const real = window.localStorage; Object.defineProperty(window, 'localStorage', { configurable: false, enumerable: true, get() { return real; } }); } catch (e) {}`;
+    const refused = await open(chrome, new URL('prototype/#screen=journal&state=entries', site).href, 'storage-refused', STUCK);
+    await sleep(4000);
+    const shown = await refused.look(`({ frames: document.querySelectorAll('#prototype iframe').length, said: (document.querySelector('#prototype .refused') || {}).textContent || '',
+      saved: document.getElementById('strip-saved').textContent, strip: document.querySelector('.strip').innerText })`);
+    await refused.picture(path.join(out, 'storage-refused.png'));     // as a reader sees it, before the check adds a frame of its own
+    // The page around it takes the frame away. The prototype's page must also have stopped by itself:
+    // the same page in a frame nothing is watching, in the same stuck browser.
+    await refused.look(`(() => { const f = document.createElement('iframe'); f.id = 'unwatched'; f.src = 'app.html#screen=journal&state=entries'; document.body.appendChild(f); })()`);
+    await sleep(5000);
+    const inside = await refused.look(`(() => { const w = document.getElementById('unwatched').contentWindow; return { storage: w.FS_PROTOTYPE_STORAGE || '', recipes: typeof w.FS_PROTOTYPE, driver: typeof w.FS_PROTOTYPE_DRIVER,
+      result: typeof w.FS_PROTOTYPE_RESULT, mock: typeof w.claude, pages: w.document.querySelectorAll('[id^="page-"]').length, scripts: w.document.scripts.length }; })()`);
+    const held = await native(refused);
+    await refused.close();
+    const stopped = shown.frames === 0 && /^The prototype is not shown in this browser\./.test(shown.said) && shown.saved === ''
+      && inside.storage === 'refused' && inside.recipes === 'undefined' && inside.driver === 'undefined' && inside.result === 'undefined' && inside.mock === 'undefined' && inside.pages === 0
+      && held.localStorage.length === 0 && held.sessionStorage.length === 0;
+    report.refused = { shown, inside, held, stopped };
+    report.others.push({ address: '/prototype/#screen=journal&state=entries, in a browser that will not let its storage be replaced', expected: 'the prototype is not started, and the page says so',
+      status: stopped ? shown.said : JSON.stringify({ shown, inside, held }), good: stopped });
+    if (!stopped) report.failures.push('with storage that cannot be replaced, the prototype still started or the page did not say so: ' + JSON.stringify({ shown, inside, held }));
+    console.log(`${stopped ? 'ok    ' : 'WRONG '}  storage that cannot be replaced: ${stopped ? 'the prototype did not start' : 'the prototype started'}`);
     const sentence = report.links.concat(report.others).map((l) => l.saved).filter((s) => s !== undefined);
     if (sentence.some((s) => s !== 'Nothing typed here is saved or sent.')) report.failures.push('the strip did not say "Nothing typed here is saved or sent." on every page');
     report.share = [...new Set(shares)];
@@ -292,11 +320,14 @@ try {
   await page.call('Page.navigate', { url: new URL(raw ? 'recipes.js' : 'prototype/frame.css', site).href });
   await sleep(800);
   report.storage = await page.look(STORED);
+  // Cookies are asked of the browser, all of them: a cookie for one page's path, or one a script
+  // cannot read, is not in what a page says its cookies are.
+  report.storage.cookies = cookiesFor((await chrome.send('Storage.getCookies')).cookies, site.hostname);
   const usage = await page.call('Storage.getUsageAndQuota', { origin: site.origin });
   report.storage.bytes = Object.fromEntries(usage.usageBreakdown.filter((u) => u.usage).map((u) => [u.storageType, u.usage]));
   await page.close();
   report.tabs = tabs;
-  report.left = leftBehind(tabs, { indexedDB: report.storage.indexedDB, caches: report.storage.caches, cookies: report.storage.cookies });
+  report.left = leftBehind(tabs, report.storage);
   if (!raw && report.left.length) report.failures.push('left in the browser: ' + report.left.join('; '));
 
   // Every request of every page opened since the Atlas was read, judged one by one.
@@ -315,7 +346,7 @@ try {
 const cell = (text) => String(text).replace(/\|/g, '\\|');
 const lines = [`# Prototype preview check`, '', `- Site: ${report.site}${raw ? ' (a preview with no strip and no storage guard)' : ''}`, `- Browser: ${report.browser}`, `- When: ${report.checked}`, '',
   '## Where each link landed', '', '| Screen | State or view | Recipe | Link | Landed where it should | The strip said | Picture |', '|---|---|---|---|---|---|---|',
-  ...report.links.map((l) => `| ${l.screen} | ${l.state ? 'state ' + l.state : l.view ? 'view ' + l.view : 'as it opens'} | ${l.recipe} | \`${new URL(l.href).hash}\` | ${l.landed ? 'yes' : '**NO**: ' + cell(l.message)} | ${cell(l.where)} | ${l.recipe}.png |`), ''];
+  ...report.links.map((l) => `| ${l.screen} | ${l.state ? 'state ' + l.state : l.view ? 'view ' + l.view : 'as it opens'} | ${l.recipe} | \`${new URL(l.href).hash}\` | ${l.landed ? 'yes' : '**NO**: ' + cell(l.message)} | ${cell(l.where)} | ${l.picture} |`), ''];
 if (report.others.length) lines.push('## Other addresses', '', '| Address | Should | Did | Right |', '|---|---|---|---|',
   ...report.others.map((o) => `| \`${o.address}\` | ${o.expected} | ${cell(o.where || o.status)}${o.showing ? ' (showing ' + o.showing.join(', ') + ')' : ''} | ${o.good ? 'yes' : '**NO**'} |`), '');
 lines.push('## Every network request', '', '| Method | Address | Kind | Times | Sends a body |', '|---|---|---|---|---|',
@@ -325,7 +356,8 @@ lines.push('## Every network request', '', '| Method | Address | Kind | Times | 
   `- localStorage: ${[...new Set(report.tabs.flatMap((t) => t.localStorage))].join(', ') || 'nothing, in any tab'}`,
   `- sessionStorage: ${[...new Set(report.tabs.flatMap((t) => t.sessionStorage))].join(', ') || 'nothing, in any tab'}`,
   `- IndexedDB: ${report.storage.indexedDB.join(', ') || 'nothing'}`, `- Cache storage: ${report.storage.caches.join(', ') || 'nothing'}`,
-  `- Cookies: ${report.storage.cookies || 'none'}`, `- Bytes, as Chrome counts them: ${JSON.stringify(report.storage.bytes)}`,
+  `- Cookies the browser holds for the site, any path, readable by scripts or not: ${report.storage.cookies.map((c) => c.name + ' (path ' + c.path + ')').join(', ') || 'none'}`,
+  `- Bytes, as Chrome counts them: ${JSON.stringify(report.storage.bytes)}`,
   '- The check wrote a key of its own to both stores first, saw it, and removed it: it can see a write.', '',
   '## Text the recipes typed', '', ...report.typed.map((t) => `- "${t.value}": in ${t.inRequests} requests`), '',
   ...(report.share ? ['## The device\'s share sheet', '', `- May the prototype's frame open it (web-share): ${report.share.join(', ')}`, ''] : []),

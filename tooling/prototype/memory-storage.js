@@ -12,8 +12,13 @@
    before. Nothing is left behind when the page is closed or loaded again.
 
    It changes nothing in the prototype's code. It tells the page around it
-   whether it worked, so the strip above the prototype never says more than
-   is true in this browser. */
+   whether it worked.
+
+   If it did not work, in a browser that will not let a page replace its
+   storage, the prototype is not started at all: no script after this one
+   runs, the rest of the page is not read, and the page around it takes the
+   frame away and says why. The preview is shown with its storage in memory
+   or it is not shown. */
 (function () {
   'use strict';
   function memory() {
@@ -40,6 +45,18 @@
     if (window.indexedDB !== undefined) held = false;
   } catch (e) { held = false; }
 
-  window.FS_PROTOTYPE_STORAGE = held ? 'memory' : 'browser';
+  window.FS_PROTOTYPE_STORAGE = held ? 'memory' : 'refused';
   try { if (window.parent !== window) window.parent.postMessage({fsPrototypeStorage: window.FS_PROTOTYPE_STORAGE}, '*'); } catch (e) {}
+  if (!held) {
+    // Two ways, either of which is enough: a policy under which no later script runs
+    // (the recipes, the made-up data, the driver, the prototype's own), and an end to
+    // reading the page. The page around this one removes the frame as well.
+    try {
+      var none = document.createElement('meta');
+      none.httpEquiv = 'Content-Security-Policy';
+      none.content = "script-src 'none'";
+      document.head.appendChild(none);
+    } catch (e) {}
+    try { window.stop(); } catch (e) {}
+  }
 })();

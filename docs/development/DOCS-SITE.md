@@ -78,7 +78,7 @@ The site publishes the HTML prototype under `/prototype/`, so that a screen in t
 
 | File | What it is |
 |---|---|
-| `index.html` | The page a reader opens: the strip, and a frame that holds the prototype. Generated |
+| `index.html` | The page a reader opens: the strip, and a frame that holds the prototype. Generated. It carries a `generator` tag that names `tooling/prototype/preview.py` |
 | `frame.js`, `frame.css` | The strip's script and style, from `tooling/prototype/` |
 | `app.html` | The prototype file, byte for byte, with a head in front of it and one line behind it (below) |
 | `memory-storage.js` | Holds the prototype's browser storage in memory, from `tooling/prototype/` |
@@ -88,10 +88,12 @@ The site publishes the HTML prototype under `/prototype/`, so that a screen in t
 
 `app.html` differs from the pinned file only by what is put around it. In front, in this order: a `charset` line; a content policy; one line that sends a reader who opened `app.html` by itself to the page with the strip; `memory-storage.js`; `recipes.js`; `mock-claude.js`; `driver.js`; and one line that starts the driver's first-run steps. Behind it: one line that tells the driver the prototype has loaded. The site build then adds the `robots` tag, as it does to every page. Nothing inside the prototype file is changed, and a unit test holds the page to exactly that.
 
+`python3 tooling/prototype/preview.py --published --out <folder>` writes the same eight files by hand. It replaces a folder only when that folder is empty or is a preview it wrote: every file in it is one of the eight, and its `index.html` carries the `generator` tag. It never follows a link to a folder, and it takes `--out` as typed, so a link is still seen to be one. Anything else stops it with the folder as it was.
+
 **Limits.**
 
 - The data is made up and lives in the page. There is no sign-in, no group, no server and no saving. Opening a screen there shows layout and behavior, not data access, identity, sharing or persistence.
-- The prototype normally keeps a theme, folded sections, a chart range, its test date and a copy of a proof file in the browser. In the preview those are held in memory and are gone when the page is closed or loaded again, and IndexedDB is not offered to it. That is the one way the preview differs from the prototype run from a file, and it is why the strip can say "Nothing typed here is saved or sent." The strip writes that sentence only after the prototype's page reports that it worked.
+- The prototype normally keeps a theme, folded sections, a chart range, its test date and a copy of a proof file in the browser. In the preview those are held in memory and are gone when the page is closed or loaded again, and IndexedDB is not offered to it. That is the one way the preview differs from the prototype run from a file, and it is why the strip can say "Nothing typed here is saved or sent." The strip writes that sentence only after the prototype's page reports that it worked. Where it did not work, in a browser that will not let a page replace its storage, the prototype is not started: `memory-storage.js` stops the page before any other script runs, and the page around it takes the frame away and says "The prototype is not shown in this browser." The preview is shown with its storage in memory or not at all.
 - The content policy lets the prototype's page load scripts, styles, pictures and media from the site itself, styles from `fonts.googleapis.com` and fonts from `fonts.gstatic.com`, and nothing else; it may connect only to the site, and may submit no form. Links in the prototype that lead elsewhere (a YouTube video, claude.ai) still open when a reader presses them.
 - The prototype's **Share** buttons hand text to the device's share sheet. The frame is not allowed to open it, so in the preview they fall back to **Copy**, as they do in a browser without sharing. Copy puts the text on the reader's own clipboard, when the reader presses it, and nowhere else.
 - Pictures and video that the hosted prototype kept in its `/_blob/` store are not there. The mock answers for them as it does in `dev/preview.html`.

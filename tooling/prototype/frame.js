@@ -15,7 +15,7 @@
   var holder = document.getElementById('prototype');
   var saved = document.getElementById('strip-saved');
   var where = document.getElementById('strip-where');
-  var frame = null;
+  var frame = null, refusal = null;
 
   function open() {
     // A new frame each time, so every address starts the prototype from the beginning.
@@ -25,6 +25,7 @@
     // page: the frame may not open it, so they fall back to Copy, as in a browser without sharing.
     next.allow = "web-share 'none'";
     next.src = 'app.html' + location.hash;
+    if (refusal) { holder.removeChild(refusal); refusal = null; }
     if (frame) holder.replaceChild(next, frame); else holder.appendChild(next);
     frame = next;
     saved.textContent = '';
@@ -36,10 +37,21 @@
     if (!frame || event.source !== frame.contentWindow) return;
     if (event.origin !== location.origin && location.protocol !== 'file:') return;
     var data = event.data || {};
-    if (data.fsPrototypeStorage) {
-      saved.textContent = data.fsPrototypeStorage === 'memory'
-        ? 'Nothing typed here is saved or sent.'
-        : 'Nothing typed here is sent. This browser may keep what you do here until you clear its site data.';
+    if (data.fsPrototypeStorage === 'memory') saved.textContent = 'Nothing typed here is saved or sent.';
+    else if (data.fsPrototypeStorage) {
+      // The prototype's page could not put a store in memory in the way of the browser's own.
+      // It has stopped itself. It is taken away here too: it is shown that way or not at all.
+      holder.removeChild(frame);
+      frame = null;
+      refusal = document.createElement('p');
+      refusal.className = 'refused';
+      refusal.textContent = 'The prototype is not shown in this browser. This page shows it only when it can keep the prototype '
+        + 'from saving anything in the browser, and this browser would not allow that. Nothing was saved.';
+      holder.appendChild(refusal);
+      saved.textContent = '';
+      where.textContent = '';
+      where.className = '';
+      return;
     }
     var note = data.fsPrototype;
     if (!note || typeof note.status !== 'string') return;

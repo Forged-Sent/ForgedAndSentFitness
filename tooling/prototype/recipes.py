@@ -17,6 +17,7 @@ Python 3.11+ standard library only.
 """
 from __future__ import annotations
 
+import datetime
 import json
 import re
 from pathlib import Path, PurePosixPath
@@ -60,8 +61,20 @@ def address(recipe: dict) -> str:
 
 
 # Python spellings JavaScript has no meaning for: named groups and their
-# references, comments, flags and conditionals in the pattern, \A and \Z.
-PYTHON_ONLY = re.compile(r"\(\?P|\(\?#|\(\?[aiLmsux-]+[:)]|\(\?\(|\\[AZ]")
+# references, comments, flags and conditionals in the pattern, atomic groups,
+# \A and \Z.
+PYTHON_ONLY = re.compile(r"\(\?P|\(\?#|\(\?[aiLmsux-]+[:)]|\(\?\(|\(\?>|\\[AZ]")
+
+
+def possessive(pattern: str) -> bool:
+    """True for a possessive quantifier: a++, a*+, a?+, a{2}+.
+
+    Python 3.11 runs these and JavaScript refuses them. An escaped character
+    or a character class ("\\++", "[*+]+") is not one.
+    """
+    bare = re.sub(r"\\.", "", pattern)                 # escaped characters
+    bare = re.sub(r"\[\^?\]?[^\]]*\]", "", bare)        # character classes
+    return bool(re.search(r"[*+?}]\+", bare))
 
 
 def check(data: object) -> None:
@@ -82,6 +95,15 @@ def check(data: object) -> None:
             fail(f"{where}: {key} is not allowed: {value!r}")
         return value
 
+    def day(item: dict, key: str, where: str) -> str:
+        # The shape, then the calendar: 2026-02-30 has the shape and is not a day.
+        value = text(item, key, where, DAY)
+        try:
+            datetime.date.fromisoformat(value)
+        except ValueError:
+            fail(f"{where}: {key} is not a day in the calendar: {value!r}")
+        return value
+
     def unknown_keys(item: dict, allowed: set[str], where: str) -> None:
         extra = sorted(set(item) - allowed)
         if extra:
@@ -91,7 +113,7 @@ def check(data: object) -> None:
         # The driver runs "text" as a JavaScript regular expression. Python cannot
         # compile JavaScript, so this refuses what Python allows and JavaScript
         # does not; dev/test_prototype_driver.cjs compiles every pattern for real.
-        if PYTHON_ONLY.search(value):
+        if PYTHON_ONLY.search(value) or possessive(value):
             fail(f"{where}: text must be a JavaScript pattern; this is Python only: {value!r}")
         try:
             re.compile(value)
@@ -151,7 +173,7 @@ def check(data: object) -> None:
         if recipe.get("firstRun", "skip") not in FIRST_RUN:
             fail(f"{where}: firstRun must be one of {', '.join(FIRST_RUN)}")
         if "date" in recipe:
-            text(recipe, "date", where, DAY)
+            day(recipe, "date", where)
         if "tab" in recipe and recipe["tab"] not in TABS:
             fail(f"{where}: tab must be one of {', '.join(TABS)}")
         if "scroll" in recipe:
@@ -209,7 +231,7 @@ def check(data: object) -> None:
             if path in pictures:
                 fail(f"{where}: {path} is already the picture of recipe {pictures[path]}")
             pictures[path] = ident
-        text(recipe, "shown", where, DAY)
+        day(recipe, "shown", where)
         if "date" in recipe and recipe["shown"] != recipe["date"]:
             fail(f"{where}: shown must be the recipe's own date")
 

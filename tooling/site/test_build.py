@@ -173,14 +173,18 @@ class BuildTests(unittest.TestCase):
             (published / "left-over").mkdir(parents=True)
             self.assertEqual(build.publish_prototype(preview, published, ["app.html", "index.html"]), 2)
             self.assertEqual(sorted(p.name for p in published.iterdir()), ["app.html", "index.html"])
-            # One file more, or one fewer, than the preview says it wrote: nothing is published.
+            # One file more, or one fewer, than the preview says it wrote: nothing is published,
+            # and what was published before is still there, whole.
+            before = {p.name: p.read_bytes() for p in published.iterdir()}
             (preview / "extra.js").write_text("alert(1)", encoding="utf-8")
+            (preview / "app.html").write_text("a newer page", encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "Not the prototype preview's files"):
                 build.publish_prototype(preview, published, ["app.html", "index.html"])
-            self.assertFalse((published / "extra.js").exists())
+            self.assertEqual({p.name: p.read_bytes() for p in published.iterdir()}, before)
             (preview / "extra.js").unlink()
             with self.assertRaisesRegex(ValueError, "Not the prototype preview's files"):
                 build.publish_prototype(preview, published, ["app.html", "index.html", "driver.js"])
+            self.assertEqual({p.name: p.read_bytes() for p in published.iterdir()}, before)
 
     def test_the_real_preview_builder_is_run_from_this_checkout(self):
         # build_prototype loads tooling/prototype/preview.py of ROOT and nothing else.

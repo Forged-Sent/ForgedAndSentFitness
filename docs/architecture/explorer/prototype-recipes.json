@@ -110,7 +110,8 @@
       ],
       "scroll": "top",
       "expect": {
-        "page": "devo"
+        "page": "devo",
+        "see": "#devo-read:disabled"
       },
       "pictures": {
         "dark": "docs/design/reference/s1-today/v254-today-devo-dark.png",
@@ -135,7 +136,9 @@
       ],
       "scroll": "end",
       "expect": {
-        "page": "devo"
+        "page": "devo",
+        "see": "#devo-read:not(:disabled)",
+        "text": "^amen$"
       },
       "pictures": {
         "dark": "docs/design/reference/s1-today/v254-today-devo-end-dark.png",

@@ -103,6 +103,7 @@ INDEX = """<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="{policy}">
+{marker}
 <title>Prototype {version} · Forged &amp; Sent</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="frame.css">
@@ -121,6 +122,10 @@ This is the prototype, with made-up data. It is not the app.
 </body>
 </html>
 """
+
+
+# How this tool knows a folder as a preview it wrote, before it removes one.
+MARKER = '<meta name="generator" content="Forged &amp; Sent prototype preview: tooling/prototype/preview.py">'
 
 
 class Unavailable(ValueError):
@@ -202,34 +207,57 @@ def write_preview(folder: Path, html: str, driver_data: dict, root: Path = ROOT)
 
 def write_published(folder: Path, html: str, driver_data: dict, root: Path = ROOT) -> list[str]:
     """Write the published preview: the page with the strip, and the prototype's page for its frame."""
+    # The page with the marker is written first: a run that is killed half way
+    # leaves a folder this tool can still tell is its own.
+    folder.mkdir(parents=True, exist_ok=True)
+    version = html_text.escape(driver_data["source"]["version"], quote=True)
+    (folder / "index.html").write_text(INDEX.format(policy=FRAME_POLICY, version=version, marker=MARKER),
+                                       encoding="utf-8", newline="")
     write_preview(folder, html, driver_data, root)
     (folder / "app.html").write_text(page(html, published=True), encoding="utf-8", newline="")
     for source in (STORAGE, FRAME_SCRIPT, FRAME_STYLE):
         shutil.copyfile(root / source, folder / Path(source).name)
-    version = html_text.escape(driver_data["source"]["version"], quote=True)
-    (folder / "index.html").write_text(INDEX.format(policy=FRAME_POLICY, version=version), encoding="utf-8", newline="")
     written = sorted(p.name for p in folder.iterdir())
     if written != sorted(PUBLISHED_FILES):
         raise ValueError(f"Prototype preview: unexpected files in {folder}: {written}")
     return written
 
 
-def remove_preview(folder: Path) -> None:
-    """Remove a published preview this tool wrote, and nothing else.
+def is_link(path: Path) -> bool:
+    """A symbolic link, or on Windows a junction: a name for a folder that is somewhere else."""
+    return path.is_symlink() or getattr(path, "is_junction", lambda: False)()
 
-    `--out` is whatever path was typed. A folder is removed only when all it
-    holds is the preview's own files, by name, as plain files. Anything else
-    in it (a checkout, a home folder, one stray note) and it is left exactly
-    as it is, and the build stops.
+
+def replaceable(folder: Path) -> None:
+    """Raise unless `folder` may be removed: it is not there, is empty, or is a preview this tool wrote.
+
+    `--out` is whatever path was typed, so this looks before anything is
+    deleted. A link is never followed: what it points at is somebody's folder.
+    A folder is this tool's own only when its index.html carries the marker
+    this tool writes and everything in it is one of the preview's files, by
+    name, as a plain file. A folder that merely has an index.html in it is not.
     """
-    if not folder.exists() and not folder.is_symlink():
+    if is_link(folder):
+        raise ValueError(f"{folder} is a link to another folder. It is not replaced. Name the folder itself.")
+    if not folder.exists():
         return
-    ours = (not folder.is_symlink() and folder.is_dir()
-            and all(p.name in PUBLISHED_FILES and p.is_file() and not p.is_symlink() for p in folder.iterdir()))
+    entries = list(folder.iterdir()) if folder.is_dir() else None
+    if entries == []:
+        return
+    index = folder / "index.html"
+    ours = (entries is not None
+            and all(p.name in PUBLISHED_FILES and p.is_file() and not is_link(p) for p in entries)
+            and index.is_file() and MARKER in index.read_text(encoding="utf-8", errors="replace"))
     if not ours:
         raise ValueError(f"{folder} holds something that is not a prototype preview this tool wrote. "
                          "It is not replaced. Name another folder, or empty this one yourself.")
-    shutil.rmtree(folder)
+
+
+def remove_preview(folder: Path) -> None:
+    """Remove a published preview this tool wrote, and nothing else (see replaceable)."""
+    replaceable(folder)
+    if folder.exists():
+        shutil.rmtree(folder)
 
 
 def build_published(root: Path, folder: Path, fetch: bool = True) -> dict:
@@ -248,6 +276,10 @@ def build_published(root: Path, folder: Path, fetch: bool = True) -> dict:
     recipe_file.check(data)
     source = data["source"]
     result = {"published": False, "version": source["version"], "commit": source["commit"], "path": source["path"]}
+    # Both places are looked at before either is touched.
+    staging = folder.with_name(folder.name + ".new")
+    replaceable(folder)
+    replaceable(staging)
     if not data.get("preview", {}).get("publish", False):
         remove_preview(folder)
         return {**result, "reason": f"turned off: preview.publish is not true in {recipe_file.PATH}"}
@@ -256,7 +288,6 @@ def build_published(root: Path, folder: Path, fetch: bool = True) -> dict:
     except Unavailable as exc:
         remove_preview(folder)
         return {**result, "reason": str(exc)}
-    staging = folder.with_name(folder.name + ".new")
     remove_preview(staging)
     try:
         files = write_published(staging, html, recipe_file.for_driver(data), root)
@@ -284,7 +315,8 @@ def main() -> int:
     args = parser.parse_args()
     try:
         if args.published:
-            result = build_published(ROOT, args.out.resolve())
+            # The path as typed, made absolute. It is not resolved: a link must still be seen to be a link.
+            result = build_published(ROOT, Path(os.path.abspath(args.out)))
             if not result["published"]:
                 print(f"Prototype preview not written: {result['reason']}")
                 return 1

@@ -9,7 +9,7 @@ const SITE = 'https://site.example';
 const ALLOWED = [SITE, 'https://fonts.googleapis.com', 'https://fonts.gstatic.com'];
 const get = (url, more) => ({ page: 'p', url, method: 'GET', type: 'Document', sent: '', ...more });
 
-import(pathToFileURL(path.join(__dirname, '..', 'tooling', 'prototype', 'preview_report.mjs')).href).then(({ judgeRequests, leftBehind, typedIn }) => {
+import(pathToFileURL(path.join(__dirname, '..', 'tooling', 'prototype', 'preview_report.mjs')).href).then(({ cookiesFor, judgeRequests, leftBehind, pictureName, typedIn }) => {
   // ---- requests ---------------------------------------------------------------
   {
     const judged = judgeRequests([get(SITE + '/prototype/'), get(SITE + '/prototype/app.html'), get(SITE + '/prototype/'),
@@ -54,14 +54,38 @@ import(pathToFileURL(path.join(__dirname, '..', 'tooling', 'prototype', 'preview
 
   // ---- storage ----------------------------------------------------------------
   {
-    const nothing = { indexedDB: [], caches: [], cookies: '' };
+    const nothing = { localStorage: [], sessionStorage: [], indexedDB: [], caches: [], cookies: [] };
     assert.deepStrictEqual(leftBehind([{ page: 'today', localStorage: [], sessionStorage: [] }, { page: 'fuel', localStorage: [], sessionStorage: [] }], nothing), []);
     // A key in one tab's session storage is found, though the tab is gone by the end and a new tab would not show it.
     assert.deepStrictEqual(leftBehind([{ page: 'today', localStorage: [], sessionStorage: [] }, { page: 'fuel', localStorage: [], sessionStorage: ['draft'] }], nothing),
       ['sessionStorage: draft (fuel)']);
-    assert.deepStrictEqual(leftBehind([{ page: 'today', localStorage: ['fmh-theme'], sessionStorage: [] }], { indexedDB: ['fs-proof'], caches: ['v1'], cookies: 'a=1' }),
-      ['localStorage: fmh-theme (today)', 'indexedDB: fs-proof (after every tab was closed)', 'caches: v1 (after every tab was closed)', 'cookies: a=1']);
+    assert.deepStrictEqual(leftBehind([{ page: 'today', localStorage: ['fmh-theme'], sessionStorage: [] }],
+      { ...nothing, indexedDB: ['fs-proof'], caches: ['v1'], cookies: [{ name: 'a', path: '/', httpOnly: false }] }),
+      ['localStorage: fmh-theme (today)', 'indexedDB: fs-proof (at the end)', 'caches: v1 (at the end)', 'cookie: a (path /)']);
     assert.deepStrictEqual(leftBehind([], null), []);
+    // A key that is only in the last reading, in no tab's own, is still found.
+    const clean = [{ page: 'today', localStorage: [], sessionStorage: [] }];
+    assert.deepStrictEqual(leftBehind(clean, { ...nothing, localStorage: ['late'] }), ['localStorage: late (at the end)']);
+    assert.deepStrictEqual(leftBehind(clean, { ...nothing, sessionStorage: ['late'] }), ['sessionStorage: late (at the end)']);
+    // A cookie for the prototype page's own path, and one no script can read: a page asked for its
+    // cookies from another path would show neither. The browser's list has both.
+    const held = [{ name: 'seen', domain: 'site.example', path: '/ForgedAndSentFitness/prototype/app.html', httpOnly: false },
+      { name: 'hidden', domain: '.site.example', path: '/', httpOnly: true },
+      { name: 'theirs', domain: 'fonts.googleapis.com', path: '/', httpOnly: false },
+      { name: 'lookalike', domain: 'notsite.example', path: '/', httpOnly: false }];
+    const ours = cookiesFor(held, 'site.example');
+    assert.deepStrictEqual(ours.map((c) => c.name), ['seen', 'hidden']);
+    assert.deepStrictEqual(leftBehind(clean, { ...nothing, cookies: ours }),
+      ['cookie: seen (path /ForgedAndSentFitness/prototype/app.html)', 'cookie: hidden (path /, not readable by scripts)']);
+    assert.deepStrictEqual(cookiesFor(held, '127.0.0.1'), []);
+  }
+
+  // ---- pictures ---------------------------------------------------------------
+  {
+    // One recipe linked in both themes: two pictures, and neither is written over the other.
+    const names = [{ recipe: 'devotional-done', theme: 'dark' }, { recipe: 'devotional-done', theme: 'light' }, { recipe: 'today', theme: '' }].map(pictureName);
+    assert.deepStrictEqual(names, ['devotional-done-dark.png', 'devotional-done-light.png', 'today.png']);
+    assert.strictEqual(new Set(names).size, names.length);
   }
   console.log('prototype preview check: ok');
 }).catch((error) => { console.error(error); process.exit(1); });

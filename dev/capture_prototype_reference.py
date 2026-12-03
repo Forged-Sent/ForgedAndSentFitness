@@ -145,8 +145,13 @@ def capture(browser: str, frame: Path, recipe_id: str, theme: str, target: Path,
         raise Missed(f"{recipe_id} ({theme}) did not land where it should: {status}: {message}")
 
 
-def keep(staged: list[tuple[Path, Path]]) -> None:
+def keep(staged: list[tuple[Path, Path]], commit=None) -> None:
     """Put a recipe's finished pictures in their places.
+
+    `commit`, if given, is called when every picture is in place and the old
+    ones can still be put back. It records what is said about the pictures
+    (the day they show). If it fails, the old pictures are put back, so the
+    pictures and what is recorded about them never disagree.
 
     All of them are copied beside their places first. Then each is swapped
     in. If a swap fails or is interrupted, every picture is put back, so the
@@ -159,6 +164,10 @@ def keep(staged: list[tuple[Path, Path]]) -> None:
     """
     part = lambda target: target.with_name(target.name + ".part")   # noqa: E731
     old = lambda target: target.with_name(target.name + ".old")     # noqa: E731
+    places = [os.path.normcase(str(target)) for _, target in staged]
+    if len(set(places)) != len(places):
+        # Two pictures for one place would share one .part and one .old, and the second would lose the first's backup.
+        raise ValueError("The same picture file is named twice in one capture: " + ", ".join(str(t) for _, t in staged))
     waiting = [old(target) for _, target in staged if old(target).exists()]
     if waiting:
         raise SystemExit("An earlier capture could not put these back, and they may be the only copy of the picture. "
@@ -175,6 +184,8 @@ def keep(staged: list[tuple[Path, Path]]) -> None:
             if had[target]:
                 os.replace(target, old(target))
             os.replace(part(target), target)
+        if commit:
+            commit()
         whole = True
     except BaseException:
         stuck = []
@@ -218,7 +229,8 @@ def take(jobs: list[tuple[str, str, Path]], shoot, scratch: Path, say=print,
 
     `done` is called with a recipe's id as soon as its pictures are in place,
     before the next recipe starts, so what is recorded about a recipe never
-    waits on the recipes after it.
+    waits on the recipes after it. It is called while the old pictures can
+    still be put back: if it fails, they are, and the run stops.
 
     A recipe's pictures are taken into `scratch` first and put in place
     together, only when every one of them landed. So a miss, a timeout or a
@@ -241,13 +253,11 @@ def take(jobs: list[tuple[str, str, Path]], shoot, scratch: Path, say=print,
             missed.append(str(exc))
             say(f"MISSED {exc}")
             continue
-        keep(staged)
+        keep(staged, (lambda: done(ident)) if done else None)
         taken.add(ident)
         for _, target in staged:
             written.append(target)
             say(f"wrote {shown_as(target)}")
-        if done:
-            done(ident)
     return written, taken, missed
 
 
@@ -280,6 +290,9 @@ def plan(args: argparse.Namespace, known: dict[str, dict], root: Path = ROOT, no
             unknown = [i for i in chosen if i not in known]
             if unknown:
                 raise SystemExit(f"No recipe is called {', '.join(unknown)}. Run with --list.")
+            twice = sorted({i for i in chosen if chosen.count(i) > 1})
+            if twice:
+                raise SystemExit(f"{', '.join(twice)} is named more than once. Name each recipe once.")
         asked = [t.strip() for t in args.themes.split(",")] if args.themes else None
         for ident in chosen:
             pictures = known[ident]["pictures"]
@@ -297,6 +310,19 @@ def plan(args: argparse.Namespace, known: dict[str, dict], root: Path = ROOT, no
                 # Under --out the area folder is kept: two areas may use one file name.
                 path = pictures[theme]
                 jobs.append((ident, theme, out.joinpath(*Path(path).parts[-2:]) if out else root / path))
+        same = lambda path: os.path.normcase(str(path.resolve()))    # noqa: E731
+        if out:
+            # --out is a scratch folder: its pictures share no day and update no "shown". Aimed at the
+            # folder the pictures live in, it would put such pictures over the repository's own.
+            own = {same(root / path) for recipe in known.values() for path in recipe["pictures"].values()}
+            over = [path for _, _, path in jobs if same(path) in own]
+            if over:
+                raise SystemExit(f"--out {args.out} would write over the repository's own pictures, {over[0]} for one. "
+                                 "--out is for a scratch folder. To take a picture again in place, leave --out off.")
+        places = [same(path) for _, _, path in jobs]
+        if len(set(places)) != len(places):
+            raise SystemExit("Two pictures in this run would be written to the same file: "
+                             + ", ".join(sorted({str(path) for _, _, path in jobs if places.count(same(path)) > 1})))
     else:
         # The older form. The file names are the ones the first 28 pictures were given.
         views = [parse_view(p.strip()) for p in (args.pages or "today,walk").split(",") if p.strip()]
@@ -382,9 +408,14 @@ def main() -> int:
             if not args.recipes or out or ident not in known:
                 return
             day = known[ident].get("date", today)
-            if known[ident]["shown"] != day:
+            was = known[ident]["shown"]
+            if was != day:
                 known[ident]["shown"] = day
-                save(ROOT / recipe_file.PATH, data)
+                try:
+                    save(ROOT / recipe_file.PATH, data)
+                except BaseException:
+                    known[ident]["shown"] = was
+                    raise
                 dated.append(ident)
 
         files, taken, missed = take(jobs, shoot, folder / "shots", done=record)

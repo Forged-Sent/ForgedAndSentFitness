@@ -10,7 +10,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from contextlib import redirect_stderr
+from contextlib import redirect_stderr, redirect_stdout
 from unittest import mock
 from pathlib import Path
 
@@ -95,11 +95,13 @@ class ShapeTests(unittest.TestCase):
 
     def test_text_must_be_a_pattern_a_browser_can_run(self):
         # The driver runs it as a JavaScript regular expression. These are Python only.
-        for pattern in ("(?P<name>Today)", "(?P=name)", "(?i)today", "(?#note)today", r"\Atoday", r"today\Z", "(?(1)a|b)"):
+        for pattern in ("(?P<name>Today)", "(?P=name)", "(?i)today", "(?#note)today", r"\Atoday", r"today\Z", "(?(1)a|b)",
+                        # Possessive quantifiers and atomic groups: Python 3.11 runs them, JavaScript does not.
+                        "a++", "amen*+", "a?+b", "a{2}+", "(?>amen)"):
             with self.subTest(pattern=pattern):
                 self.refused("must be a JavaScript pattern", lambda d: d["recipes"][1]["steps"].append({"click": "a", "text": pattern}))
                 self.refused("must be a JavaScript pattern", lambda d: d["recipes"][1]["expect"].update(text=pattern))
-        for pattern in ("^not now$", "(?:a|b)", "(?=a)", "(?!a)b", r"\bamen\b"):
+        for pattern in ("^not now$", "(?:a|b)", "(?=a)", "(?!a)b", r"\bamen\b", "a+?", r"1\+\+", "[*+]+", "[+]+b", r"\{2\}+"):
             data = minimal()
             data["recipes"][1]["steps"].append({"click": "a", "text": pattern})
             recipes.check(data)
@@ -125,6 +127,23 @@ class ShapeTests(unittest.TestCase):
     def test_a_dated_recipe_shows_its_own_date(self):
         self.refused("shown must be the recipe's own date", lambda d: d["recipes"][1].update(shown="2026-12-02"))
         self.refused("date is not allowed", lambda d: d["recipes"][1].update(date="Monday"))
+
+    def test_a_day_is_a_day_in_the_calendar(self):
+        self.refused("shown is not a day in the calendar", lambda d: d["recipes"][0].update(shown="2026-02-30"))
+        self.refused("date is not a day in the calendar", lambda d: d["recipes"][1].update(date="2026-02-30", shown="2026-02-30"))
+        self.refused("shown is not a day in the calendar", lambda d: d["recipes"][0].update(shown="2026-13-01"))
+        self.refused("shown is not a day in the calendar", lambda d: d["recipes"][0].update(shown="2027-02-29"))
+        data = minimal()
+        data["recipes"][0]["shown"] = "2028-02-29"           # a leap day
+        data["recipes"][1].update(date="2028-02-29", shown="2028-02-29")
+        recipes.check(data)
+
+    def test_the_two_amen_recipes_can_tell_locked_from_unlocked(self):
+        # Both land on the devotional page. What tells them apart is the Amen control, so each says its state:
+        # a reading whose end no longer unlocks Amen is a miss, not a picture of the locked page under the wrong name.
+        real = {recipe["id"]: recipe for recipe in recipes.load(ROOT)["recipes"]}
+        self.assertEqual(real["devotional"]["expect"], {"page": "devo", "see": "#devo-read:disabled"})
+        self.assertEqual(real["devotional-end"]["expect"], {"page": "devo", "see": "#devo-read:not(:disabled)", "text": "^amen$"})
 
     def test_a_screen_without_a_recipe_gives_one_of_the_known_reasons(self):
         self.refused("why must be one of", lambda d: d["without"][0].update(why="later"))
@@ -236,6 +255,7 @@ class PreviewTests(unittest.TestCase):
         written = preview.write_published(self.folder, "<p>prototype</p>", data)
         self.assertEqual(written, sorted(preview.PUBLISHED_FILES))
         self.assertEqual(sorted(p.name for p in self.folder.iterdir()), sorted(preview.PUBLISHED_FILES))
+        self.assertEqual((self.folder / "index.html").read_text(encoding="utf-8").count(preview.MARKER), 1)
         self.assertEqual((self.folder / "app.html").read_text(encoding="utf-8"), preview.page("<p>prototype</p>", published=True))
         for name, source in (("memory-storage.js", preview.STORAGE), ("frame.js", preview.FRAME_SCRIPT),
                              ("frame.css", preview.FRAME_STYLE), ("driver.js", preview.DRIVER), ("mock-claude.js", preview.MOCK)):
@@ -296,12 +316,77 @@ class PreviewTests(unittest.TestCase):
                 if publish is False:
                     data["preview"] = {"publish": False}
                 self.save(data)
-                (self.folder / "out").mkdir(exist_ok=True)
-                (self.folder / "out/app.html").write_text("an older build", encoding="utf-8")
+                self.older_preview(self.folder / "out")
                 result = preview.build_published(self.folder, self.folder / "out", fetch=False)
                 self.assertFalse(result["published"])
                 self.assertIn("turned off", result["reason"])
                 self.assertFalse((self.folder / "out").exists(), "an older build is not left to be published")
+
+    def older_preview(self, folder):
+        """A preview an earlier run of this tool wrote."""
+        folder.mkdir(exist_ok=True)
+        (folder / "index.html").write_text("<head>" + preview.MARKER + "</head> its strip", encoding="utf-8")
+        (folder / "app.html").write_text("an older build", encoding="utf-8")
+
+    def tree(self, folder):
+        return sorted((p.relative_to(folder).as_posix(), p.read_bytes() if p.is_file() else b"") for p in folder.rglob("*"))
+
+    def test_a_folder_that_only_looks_like_a_preview_is_never_deleted(self):
+        data = self.repository()
+        out = self.folder / "out"
+        cases = {"published": dict(data), "turned off": {**data, "preview": {"publish": False}},
+                 "commit cannot be had": {**data, "source": {**data["source"], "commit": SHA}}}
+        for name, saved in cases.items():
+            with self.subTest(case=name):
+                # Somebody's own folder with a page called index.html in it, and nothing else.
+                shutil.rmtree(out, ignore_errors=True)
+                out.mkdir()
+                (out / "index.html").write_text("<h1>My own site</h1>", encoding="utf-8")
+                before = self.tree(out)
+                self.save(saved)
+                with self.assertRaisesRegex(ValueError, "It is not replaced"):
+                    preview.build_published(self.folder, out, fetch=False)
+                self.assertEqual(self.tree(out), before)
+                # An empty folder holds nothing to lose: it may be used.
+                shutil.rmtree(out)
+                out.mkdir()
+                result = preview.build_published(self.folder, out, fetch=False)
+                self.assertEqual(result["published"], name == "published")
+
+    def test_a_link_to_a_folder_is_never_followed(self):
+        data = self.repository()
+        target, link = self.folder / "elsewhere", self.folder / "out"
+        self.older_preview(target)               # even a real older preview, when it is reached through a link
+        try:
+            link.symlink_to(target, target_is_directory=True)
+        except OSError:
+            self.skipTest("this machine does not let the test make symbolic links")
+        before = self.tree(target)
+        cases = {"published": dict(data), "turned off": {**data, "preview": {"publish": False}},
+                 "commit cannot be had": {**data, "source": {**data["source"], "commit": SHA}}}
+        for name, saved in cases.items():
+            with self.subTest(case=name):
+                self.save(saved)
+                with self.assertRaisesRegex(ValueError, "is a link to another folder"):
+                    preview.build_published(self.folder, link, fetch=False)
+                self.assertTrue(link.is_symlink())
+                self.assertEqual(self.tree(target), before)
+        # The command line hands the path on as it was typed: the link is still a link when it is looked at.
+        self.save(data)
+        with mock.patch.object(preview, "ROOT", self.folder), \
+                mock.patch.object(sys, "argv", ["preview.py", "--published", "--out", str(link)]), \
+                redirect_stdout(io.StringIO()) as said:
+            self.assertEqual(preview.main(), 1)
+        self.assertIn("is a link to another folder", said.getvalue())
+        self.assertEqual(self.tree(target), before)
+        # The place it stages in is looked at too, before the older preview is touched.
+        link.unlink()
+        self.older_preview(link)
+        older = self.tree(link)
+        (self.folder / "out.new").symlink_to(target, target_is_directory=True)
+        with self.assertRaisesRegex(ValueError, "is a link to another folder"):
+            preview.build_published(self.folder, link, fetch=False)
+        self.assertEqual((self.tree(link), self.tree(target)), (older, before))
 
     def test_a_folder_that_holds_anything_else_is_never_deleted(self):
         data = self.repository()
@@ -319,7 +404,7 @@ class PreviewTests(unittest.TestCase):
                     else:
                         (out / "notes.txt").write_text("months of work", encoding="utf-8")
                     if holds == "a preview and a note":
-                        (out / "app.html").write_text("an older build", encoding="utf-8")
+                        self.older_preview(out)
                     before = sorted((p.relative_to(out).as_posix(), p.read_bytes() if p.is_file() else b"") for p in out.rglob("*"))
                     self.save(saved)
                     with self.assertRaisesRegex(ValueError, "It is not replaced"):
@@ -331,18 +416,26 @@ class PreviewTests(unittest.TestCase):
     def test_an_older_preview_is_replaced_only_by_a_whole_new_one(self):
         self.repository()
         out = self.folder / "out"
-        out.mkdir()
-        (out / "app.html").write_text("an older build", encoding="utf-8")
-        (out / "index.html").write_text("its strip", encoding="utf-8")
+        self.older_preview(out)
+        older = self.tree(out)
         # Writing the new one fails: the older one is as it was, and nothing is left beside it.
         with mock.patch.object(preview, "write_published", side_effect=OSError("no space left")), self.assertRaises(OSError):
             preview.build_published(self.folder, out, fetch=False)
-        self.assertEqual({p.name: p.read_text(encoding="utf-8") for p in out.iterdir()},
-                         {"app.html": "an older build", "index.html": "its strip"})
+        self.assertEqual(self.tree(out), older)
         self.assertFalse((self.folder / "out.new").exists())
-        # A preview left half written beside it by a run that was killed is cleared, not published.
-        (self.folder / "out.new").mkdir()
-        (self.folder / "out.new/app.html").write_text("half", encoding="utf-8")
+        # A run that is killed half way leaves the page with the marker, which is written first...
+        real = preview.write_preview
+
+        def killed(*args, **kwargs):
+            raise KeyboardInterrupt
+
+        with mock.patch.object(preview, "write_preview", killed), mock.patch.object(preview, "remove_preview", lambda _: None), \
+                self.assertRaises(KeyboardInterrupt):
+            preview.build_published(self.folder, out, fetch=False)
+        self.assertEqual([p.name for p in (self.folder / "out.new").iterdir()], ["index.html"])
+        self.assertEqual(self.tree(out), older)
+        self.assertIs(preview.write_preview, real)
+        # ...so the next run knows that folder as its own, clears it, and publishes a whole one.
         result = preview.build_published(self.folder, out, fetch=False)
         self.assertTrue(result["published"])
         self.assertEqual(sorted(p.name for p in out.iterdir()), sorted(preview.PUBLISHED_FILES))
@@ -530,6 +623,63 @@ class CapturePlanTests(unittest.TestCase):
             (root / "scratch" / name).write_bytes(b"new " + target.name.encode())
             staged.append((root / "scratch" / name, target))
         return dark, light, staged
+
+    def test_out_cannot_be_the_folder_the_pictures_live_in(self):
+        known = {r["id"]: r for r in minimal()["recipes"]}
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            for out in ("docs/design/reference", str(root / "docs/design/reference"), "docs/design/reference/../reference"):
+                with self.subTest(out=out), self.assertRaisesRegex(SystemExit, "would write over the repository's own pictures"):
+                    self.plan(known, root, recipes="today", out=out)
+            # Another folder is what --out is for. So is a folder inside it: no recipe's own file is there.
+            jobs, _, _ = self.plan(known, root, recipes="today", out="build/check")
+            self.assertEqual([path for _, _, path in jobs], [(root / "build/check/s1-today/v254-today-dark.png").resolve()])
+            self.plan(known, root, recipes="today", out="docs/design/reference/scratch")
+
+    def test_a_recipe_named_twice_is_refused_before_anything_is_taken(self):
+        known = {r["id"]: r for r in minimal()["recipes"]}
+        with self.assertRaisesRegex(SystemExit, "today is named more than once"):
+            self.plan(known, recipes="today,today-boxes,today")
+        # Two recipes that would write one file under --out are refused too.
+        twins = {"a": {"pictures": {"dark": "docs/design/reference/s1-today/x.png"}, "shown": "2026-12-02"},
+                 "b": {"pictures": {"dark": "docs/design/other/s1-today/x.png"}, "shown": "2026-12-02"}}
+        with tempfile.TemporaryDirectory() as temp, self.assertRaisesRegex(SystemExit, "would be written to the same file"):
+            self.plan(twins, Path(temp), recipes="all", out="build/check")
+
+    def test_one_place_named_twice_in_a_swap_loses_nothing(self):
+        with tempfile.TemporaryDirectory() as temp:
+            dark, light, staged = self.staged(Path(temp))
+            with self.assertRaisesRegex(ValueError, "named twice in one capture"):
+                self.capture.keep([staged[0], (staged[1][0], dark)])
+            self.assertEqual((dark.read_bytes(), light.read_bytes()), (b"old dark", b"old light"))
+            self.assertEqual(sorted(p.name for p in dark.parent.iterdir()), ["boxes-dark.png", "boxes-light.png"])
+
+    def test_pictures_go_back_when_what_is_recorded_about_them_cannot_be_saved(self):
+        with tempfile.TemporaryDirectory() as temp:
+            dark, light, staged = self.staged(Path(temp))
+
+            def cannot_save():
+                # Both new pictures are in place when the day they show is recorded.
+                self.assertEqual((dark.read_bytes(), light.read_bytes()), (b"new boxes-dark.png", b"new boxes-light.png"))
+                raise OSError("the recipe file is held open")
+
+            with self.assertRaisesRegex(OSError, "held open"):
+                self.capture.keep(staged, cannot_save)
+            self.assertEqual((dark.read_bytes(), light.read_bytes()), (b"old dark", b"old light"))
+            self.assertEqual(sorted(p.name for p in dark.parent.iterdir()), ["boxes-dark.png", "boxes-light.png"])
+
+            # The same through a whole run: the recipe's pictures and its record stay as they were, and the run stops.
+            def shoot(ident, theme, shot, number):
+                shot.parent.mkdir(exist_ok=True)
+                shot.write_bytes(b"newer " + theme.encode())
+
+            def record(ident):
+                raise OSError("the recipe file is held open")
+
+            with self.assertRaisesRegex(OSError, "held open"):
+                self.capture.take([("boxes", "dark", dark), ("boxes", "light", light)], shoot, Path(temp) / "shots",
+                                  lambda _: None, record)
+            self.assertEqual((dark.read_bytes(), light.read_bytes()), (b"old dark", b"old light"))
 
     def test_a_swap_stopped_just_after_the_old_picture_is_moved_aside_puts_it_back(self):
         with tempfile.TemporaryDirectory() as temp:

@@ -40,7 +40,11 @@ export function typedIn(requests, values) {
    `tabs` is what each preview tab held just before it was closed, read from
    the browser and not from the page: {page, localStorage: [keys], sessionStorage: [keys]}.
    Session storage belongs to its tab and is gone with it, so it is read there.
-   `after` is what the site's storage held when every tab was closed. */
+   `after` is everything the site's storage held when the last preview page
+   was left: both stores again, IndexedDB, the cache store, and the cookies
+   the browser holds for the site, as the browser lists them: {name, path,
+   httpOnly}. A cookie for one page's path, or one a script cannot read, is
+   in that list all the same. */
 export function leftBehind(tabs, after) {
   const left = [];
   for (const tab of tabs) {
@@ -49,8 +53,21 @@ export function leftBehind(tabs, after) {
     }
   }
   for (const kind of ['localStorage', 'sessionStorage', 'indexedDB', 'caches']) {
-    for (const key of (after && after[kind]) || []) left.push(`${kind}: ${key} (after every tab was closed)`);
+    for (const key of (after && after[kind]) || []) left.push(`${kind}: ${key} (at the end)`);
   }
-  if (after && after.cookies) left.push('cookies: ' + after.cookies);
+  for (const cookie of (after && after.cookies) || []) {
+    left.push(`cookie: ${cookie.name} (path ${cookie.path || '/'}${cookie.httpOnly ? ', not readable by scripts' : ''})`);
+  }
   return left;
+}
+
+/* The cookies that are this site's, out of every cookie the browser holds. */
+export function cookiesFor(all, hostname) {
+  return all.filter((cookie) => { const domain = String(cookie.domain || '').replace(/^\./, ''); return domain === hostname || hostname.endsWith('.' + domain); })
+    .map((cookie) => ({ name: cookie.name, path: cookie.path || '/', httpOnly: Boolean(cookie.httpOnly) }));
+}
+
+/* The file a link's picture is saved as. A recipe linked in both themes gets two pictures. */
+export function pictureName(link) {
+  return link.recipe + (link.theme ? '-' + link.theme : '') + '.png';
 }

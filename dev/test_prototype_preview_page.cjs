@@ -19,13 +19,15 @@ function browserWindow(configurable) {
     getItem: () => null, setItem: (key, value) => writes.push(['set', key, value]), removeItem: (key) => writes.push(['remove', key]),
     clear: () => writes.push(['clear']), key: () => null, length: 0,
   });
-  const win = { parent: { postMessage: (message) => posted.push(message) } };
+  const stopped = [], head = [];
+  const win = { parent: { postMessage: (message) => posted.push(message) }, stop: () => stopped.push('stop'),
+    document: { createElement: (tag) => ({ tag }), head: { appendChild: (child) => head.push(child) } } };
   win.window = win;
   for (const name of ['localStorage', 'sessionStorage']) Object.defineProperty(win, name, { configurable, enumerable: true, value: real() });
   Object.defineProperty(win, 'indexedDB', { configurable, enumerable: true, value: { open: () => writes.push(['indexedDB.open']) } });
   const context = vm.createContext(win);
   vm.runInContext(read('memory-storage.js'), context);
-  return { win, context, writes, posted, run: (code) => vm.runInContext(code, context) };
+  return { win, context, writes, posted, stopped, head, run: (code) => vm.runInContext(code, context) };
 }
 
 {
@@ -51,6 +53,7 @@ function browserWindow(configurable) {
   assert.strictEqual(page.run('typeof indexedDB'), 'undefined');
   assert.strictEqual(page.run('(function () { try { indexedDB.open("fs-proof", 1); return "opened"; } catch (e) { return "carried on"; } })()'), 'carried on');
   assert.deepStrictEqual(page.writes, [], 'nothing reached the browser\'s own storage');
+  assert.deepStrictEqual([page.stopped, page.head], [[], []], 'and the page goes on to start the prototype');
 }
 {
   // Two pages do not share what they kept: a new visit starts with nothing.
@@ -59,17 +62,35 @@ function browserWindow(configurable) {
   assert.strictEqual(second.run('localStorage.getItem("fmh-theme")'), null);
 }
 {
-  // A browser that will not let its storage be replaced: the page says so, and claims nothing.
+  // A browser that will not let its storage be replaced: the prototype is not started.
+  // No script after this one may run, the rest of the page is not read, and the page around it is told.
   const page = browserWindow(false);
-  assert.strictEqual(page.win.FS_PROTOTYPE_STORAGE, 'browser');
-  assert.deepStrictEqual(plain(page.posted), [{ fsPrototypeStorage: 'browser' }]);
+  assert.strictEqual(page.win.FS_PROTOTYPE_STORAGE, 'refused');
+  assert.deepStrictEqual(plain(page.posted), [{ fsPrototypeStorage: 'refused' }]);
+  assert.deepStrictEqual(plain(page.head), [{ tag: 'meta', httpEquiv: 'Content-Security-Policy', content: "script-src 'none'" }]);
+  assert.deepStrictEqual(page.stopped, ['stop']);
+  assert.deepStrictEqual(page.writes, [], 'and it wrote nothing while finding out');
+}
+{
+  // One store of the three that will not be replaced is enough to refuse.
+  for (const stuck of ['localStorage', 'sessionStorage', 'indexedDB']) {
+    const posted = [], stopped = [];
+    const win = { parent: { postMessage: (message) => posted.push(message) }, stop: () => stopped.push('stop'),
+      document: { createElement: (tag) => ({ tag }), head: { appendChild: () => {} } } };
+    win.window = win;
+    for (const name of ['localStorage', 'sessionStorage', 'indexedDB']) Object.defineProperty(win, name, { configurable: name !== stuck, enumerable: true, value: {} });
+    vm.runInContext(read('memory-storage.js'), vm.createContext(win));
+    assert.strictEqual(win.FS_PROTOTYPE_STORAGE, 'refused', stuck);
+    assert.deepStrictEqual(stopped, ['stop'], stuck);
+  }
 }
 
 // ---- frame.js ---------------------------------------------------------------
 function outerPage(hash) {
   const handlers = {}, made = [];
   const part = (attributes) => ({ textContent: 'not yet set', className: '', children: [], getAttribute: (name) => attributes[name],
-    appendChild(child) { this.children.push(child); }, replaceChild(next, old) { this.children[this.children.indexOf(old)] = next; } });
+    appendChild(child) { this.children.push(child); }, replaceChild(next, old) { this.children[this.children.indexOf(old)] = next; },
+    removeChild(child) { this.children.splice(this.children.indexOf(child), 1); } });
   const parts = { prototype: part({ 'data-title': 'Forged & Sent prototype v254' }), 'strip-saved': part({}), 'strip-where': part({}) };
   const location = { hash, origin: 'https://site.example', protocol: 'https:' };
   const sandbox = {
@@ -103,9 +124,6 @@ function outerPage(hash) {
 
   page.say({ fsPrototypeStorage: 'memory' });
   assert.strictEqual(page.parts['strip-saved'].textContent, 'Nothing typed here is saved or sent.');
-  page.say({ fsPrototypeStorage: 'browser' });
-  assert.match(page.parts['strip-saved'].textContent, /^Nothing typed here is sent\. This browser may keep what you do here/);
-  assert.doesNotMatch(page.parts['strip-saved'].textContent, /saved or sent/);
 
   page.say({ fsPrototype: { status: 'running', label: 'Meal ideas' } });
   assert.strictEqual(page.parts['strip-where'].textContent, 'Opening: Meal ideas…');
@@ -147,6 +165,34 @@ function outerPage(hash) {
 {
   const page = outerPage('');
   assert.strictEqual(page.frame().src, 'app.html');
+}
+{
+  // The prototype's page could not hold its storage in memory: the frame is taken away, the page says
+  // why in the prototype's place, and the strip does not say that nothing is saved "here".
+  for (const word of ['refused', 'browser', 'anything that is not memory']) {
+    const page = outerPage('#screen=fuel');
+    const frame = page.frame();
+    page.say({ fsPrototype: { status: 'running', label: 'Fuel' } });
+    page.say({ fsPrototypeStorage: word });
+    assert.strictEqual(page.parts.prototype.children.length, 1, word);
+    const shown = page.parts.prototype.children[0];
+    assert.notStrictEqual(shown, frame, 'the frame is gone');
+    assert.deepStrictEqual([shown.tag, shown.className], ['p', 'refused']);
+    assert.match(shown.textContent, /^The prototype is not shown in this browser\./);
+    assert.match(shown.textContent, /Nothing was saved\.$/);
+    assert.strictEqual(page.parts['strip-saved'].textContent, '');
+    assert.strictEqual(page.parts['strip-where'].textContent, '');
+    // The frame that was taken away is not listened to any more.
+    page.say({ fsPrototypeStorage: 'memory' }, frame.contentWindow);
+    page.say({ fsPrototype: { status: 'ok', label: 'Fuel' } }, frame.contentWindow);
+    assert.strictEqual(page.parts['strip-saved'].textContent, '');
+    assert.strictEqual(page.parts['strip-where'].textContent, '');
+    // Another address tries again from the beginning, in a new frame, with the note gone.
+    page.location.hash = '#train';
+    page.handlers.hashchange();
+    assert.strictEqual(page.parts.prototype.children.length, 1);
+    assert.strictEqual(page.frame().src, 'app.html#train');
+  }
 }
 
 console.log('prototype preview page: ok');

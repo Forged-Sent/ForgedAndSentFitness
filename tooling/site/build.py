@@ -235,13 +235,18 @@ def build_prototype(work: Path) -> dict:
 
 
 def publish_prototype(preview: Path, published: Path, files: list[str]) -> int:
-    """Copy the prototype preview's files, by name, to where the site serves them."""
-    if published.exists():
-        shutil.rmtree(published)
-    published.mkdir(parents=True)
+    """Copy the prototype preview's files, by name, to where the site serves them.
+
+    What is to be copied is checked first. A preview with a file too many, a
+    file missing or a link in it stops here, with what was published before
+    still as it was.
+    """
     found = sorted(p.name for p in preview.iterdir())
     if found != sorted(files) or any((preview / name).is_symlink() or not (preview / name).is_file() for name in found):
         raise ValueError(f"Not the prototype preview's files: {found}")
+    if published.exists():
+        shutil.rmtree(published)
+    published.mkdir(parents=True)
     for name in found:
         shutil.copyfile(preview / name, published / name)
     return len(found)
