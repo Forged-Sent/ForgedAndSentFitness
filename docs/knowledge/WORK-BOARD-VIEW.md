@@ -19,6 +19,10 @@ update-by: edit WORK.md then run tooling/knowledge/work_board.py --write
 
 ## Waiting
 
+- [ ] **Decide from the site**
+	**Waiting on:** Maintainer: create the two labels, tick the Actions setting, give colleagues Triage, then run the practice question
+	**Branch or PR:** branch `claude/decide-from-the-site`
+	[Edit this row in WORK](WORK.md)
 - [ ] **Read-only documentation website**
 	**Waiting on:** Maintainer: turn on Pages in the repository settings, then verify the first deployment
 	**Branch or PR:** branch `codex/docs-site`

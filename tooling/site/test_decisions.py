@@ -144,6 +144,34 @@ class DecisionTests(unittest.TestCase):
         self.assertEqual(separators(row), separators(plain_row))
         self.assertEqual(separators(row), 6)
 
+    def test_optional_fields_are_optional_and_checked_when_present(self):
+        extra = ("option: A\nproposed_by: some-one\nanswer_number: 142\nupdated: FNS-005, docs/knowledge/WORK.md, P08\n"
+                 "practice: no\natlas_item: c-fuel\n")
+        record = parse_record(self.text.replace("supersedes:", extra + "supersedes:"), "full.md")
+        self.assertEqual((record.values["option"], record.values["answer_number"]), ("A", "142"))
+        self.assertEqual(parse_record(self.text.replace("supersedes:", "option: note\nsupersedes:"), "note.md").values["option"], "note")
+        for line, field in [("option: AB", "option"), ("option: a", "option"), ("option:", "option"),
+                            ("proposed_by: not a name", "proposed_by"), ("proposed_by: ../x", "proposed_by"),
+                            ("answer_number: 0", "answer_number"), ("answer_number: 1e3", "answer_number"),
+                            ("updated:", "updated"), ("updated: FNS-005,, P08", "updated"),
+                            ("practice: maybe", "practice"), ("atlas_item: C Fuel", "atlas_item")]:
+            with self.subTest(line=line):
+                with self.assertRaisesRegex(ValueError, "bad.md: " + field):
+                    parse_record(self.text.replace("supersedes:", line + "\nsupersedes:"), "bad.md")
+
+    def test_every_record_in_this_repository_is_valid(self):
+        docs = Path(__file__).resolve().parents[2] / "docs"
+        records = load_records(docs, [])
+        self.assertGreaterEqual(len(records), 3)
+        self.assertTrue(all(r.values["decided_by"] == "maintainer" for r in records))
+
+    def test_practice_record_is_valid_and_listed_nowhere(self):
+        practice = parse_record(self.text.replace("supersedes:", "practice: yes\nsupersedes:")
+                                .replace("title: Workout logs", "title: Practice lunch"), "decisions/practice.md")
+        page = render([practice, parse_record(self.text, "decisions/real.md")])
+        self.assertNotIn("Practice lunch", page)
+        self.assertIn("](../decisions/real.md)", page)
+
 
 if __name__ == "__main__":
     unittest.main()

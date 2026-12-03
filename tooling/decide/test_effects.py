@@ -1,0 +1,189 @@
+"""What a question holds up and what a decided answer still has to reach. Stdlib only."""
+import copy
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import effects
+import questions
+
+ROOT = Path(__file__).resolve().parents[2]
+RECORD = """---
+kind: decision
+decision_id: 2026-12-01-example
+title: Which one?
+status: {status}
+decided_on:{decided}
+decided_by: maintainer
+recorded_from: a test
+affects: FNS-005
+supersedes: none
+{extra}---
+
+## Question
+
+- **A.** One. Claude's pick.
+- **B.** Two.
+
+## Answer
+
+{answer}
+
+## Consequences
+
+None.
+
+## Source
+
+A test.
+"""
+PATH = "docs/decisions/2026-12-01-example.md"
+CONTRACT, ADR = "docs/features/sync/requirements.md", "docs/architecture/ADR-0005-client-stack.md"
+PROMPT, GENERAL = "docs/prompts/P08-sync.md", "docs/prompts/P17-record.md"
+WORK = "docs/knowledge/WORK.md"
+
+
+class Fault(Exception):
+    pass
+
+
+def fail(message):
+    raise Fault(message)
+
+
+def data():
+    return {
+        "contracts": {"FNS-005": {"id": "FNS-005", "path": CONTRACT, "title": "Sync"}},
+        "prompts": [{"id": "p08", "kind": "original", "path": PROMPT, "label": "P08 Sync"},
+                    {"id": "p17", "kind": "decide", "path": GENERAL, "label": "P17 Record a decision"}],
+        "blockers": [{"id": "w1", "type": "decision", "open": True, "label": "Two phones", "detail": "d", "record": PATH,
+                      "work": "S4a sync", "prompts": ["p08", "p17"]},
+                     {"id": "c-fuel", "type": "decision", "open": True, "label": "What does Fuel log?", "detail": "Water or food.",
+                      "prompts": []},
+                     {"id": "closed", "type": "decision", "open": False, "label": "Done", "detail": "", "prompts": []},
+                     {"id": "other", "type": "contract", "open": True, "label": "A contract", "detail": "", "prompts": []}],
+        "release": [{"items": [{"label": "Store listing", "blockedBy": ["c-fuel"], "workItems": [], "prompts": []}]}],
+        "screens": [
+            {"id": "sign-in", "label": "Sign-in", "blockedBy": ["w1"], "contracts": [{"id": "FNS-005"}],
+             "work": [{"title": "S4a sync"}], "prompts": ["p08"], "items": []},
+            {"id": "fuel", "label": "Fuel", "blockedBy": [], "contracts": [], "work": [], "prompts": [],
+             "items": [{"label": "Water", "blockedBy": ["c-fuel"], "work": [{"title": "Fuel row"}]},
+                       {"label": "History", "blockedBy": ["w1"], "work": []}]}],
+    }
+
+
+class EffectsTests(unittest.TestCase):
+    def run_effects(self, status="open", decided="", extra="", answer="Not answered yet.", known_extra=()):
+        self.folder = tempfile.TemporaryDirectory()
+        self.addCleanup(self.folder.cleanup)
+        root = Path(self.folder.name)
+        (root / "docs/decisions").mkdir(parents=True)
+        (root / PATH).write_text(RECORD.format(status=status, decided=decided, extra=extra, answer=answer), encoding="utf-8")
+        known = {PATH, CONTRACT, ADR, PROMPT, GENERAL, WORK, *known_extra}
+        result = data()
+        effects.decision_effects(root, known, result, fail)
+        return result
+
+    def test_open_record_and_recordless_item_are_both_questions(self):
+        result = self.run_effects()
+        by_id = {q["id"]: q for q in result["questions"]}
+        self.assertEqual(set(by_id), {"2026-12-01-example", "atlas-c-fuel"})
+        record = by_id["2026-12-01-example"]
+        self.assertEqual([o["key"] for o in record["options"]], ["A", "B"])
+        self.assertEqual([s["label"] for s in record["holds"]["screens"]], ["Sign-in"])
+        self.assertEqual([i["label"] for i in record["holds"]["items"]], ["History"])
+        atlas = by_id["atlas-c-fuel"]
+        self.assertEqual((atlas["title"], atlas["detail"], atlas["options"]), ("What does Fuel log?", "Water or food.", []))
+        self.assertEqual(atlas["holds"]["release"], ["Store listing"])
+        self.assertEqual((result["decided"], result["needsUpdate"]), ([], {}))
+
+    def test_what_holds_up_the_most_screens_comes_first(self):
+        self.assertEqual([q["id"] for q in self.run_effects()["questions"]], ["2026-12-01-example", "atlas-c-fuel"])
+
+    def test_derived_files_are_contract_board_and_task_prompt_but_not_general_templates(self):
+        record = self.run_effects()["questions"][0]
+        self.assertEqual([(e["kind"], e["path"]) for e in record["affected"]],
+                         [("contract", CONTRACT), ("board", WORK), ("prompt", PROMPT)])
+
+    def test_decided_without_naming_files_lists_every_one_as_needs_update(self):
+        result = self.run_effects("decided", " 2026-12-03", "option: A\n", "One.")
+        self.assertEqual(result["questions"][0]["id"], "atlas-c-fuel")
+        decided = result["decided"][0]
+        self.assertEqual([e["path"] for e in decided["needsUpdate"]], [CONTRACT, WORK, PROMPT])
+        self.assertEqual(set(result["needsUpdate"]), {CONTRACT, WORK, PROMPT})
+        blocker = next(b for b in result["blockers"] if b["id"] == "w1")
+        self.assertEqual((blocker["decision"]["option"], blocker["decision"]["answer"]), ("A", "One."))
+
+    def test_each_kind_of_reference_clears_its_file(self):
+        cases = [("FNS-005", CONTRACT), (WORK, WORK), ("P08", PROMPT), ("p08", PROMPT), (CONTRACT, CONTRACT)]
+        for name, cleared in cases:
+            with self.subTest(name=name):
+                result = self.run_effects("decided", " 2026-12-03", f"updated: {name}\n", "One.")
+                self.assertNotIn(cleared, result["needsUpdate"])
+                self.assertEqual(len(result["needsUpdate"]), 2)
+        result = self.run_effects("decided", " 2026-12-03", f"updated: FNS-005, {WORK}, P08, ADR-0005\n", "One.")
+        self.assertEqual((result["needsUpdate"], result["decided"][0]["needsUpdate"]), ({}, []))
+
+    def test_a_reference_that_leads_nowhere_is_a_fault(self):
+        for name in ("FNS-999", "P99", "ADR-9999", "docs/features/gone/requirements.md", "../outside/file.md",
+                     "/etc/passwd", "docs\\\\decisions\\\\x.md", "some words"):
+            with self.subTest(name=name):
+                with self.assertRaises(Fault):
+                    self.run_effects("decided", " 2026-12-03", f"updated: {name}\n", "One.")
+
+    def test_a_fault_fails_while_the_record_is_still_open_too(self):
+        with self.assertRaises(Fault):
+            self.run_effects(extra="updated: FNS-999\n")
+
+    def test_practice_record_is_last_and_never_needs_an_update(self):
+        result = self.run_effects(extra="practice: yes\n")
+        self.assertEqual([q["id"] for q in result["questions"]], ["atlas-c-fuel", "2026-12-01-example"])
+        self.assertTrue(result["questions"][-1]["practice"])
+        result = self.run_effects("decided", " 2026-12-03", "practice: yes\n", "One.")
+        self.assertEqual((result["needsUpdate"], result["decided"][0]["needsUpdate"]), ({}, []))
+
+    def test_a_record_written_for_an_atlas_item_keeps_the_old_address_working(self):
+        result = data()
+        result["blockers"][1].update(record=PATH, recordFromItem=True)
+        result["blockers"][0].pop("record")
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "docs/decisions").mkdir(parents=True)
+            (root / PATH).write_text(RECORD.format(status="open", decided="", extra="atlas_item: c-fuel\n",
+                                                   answer="Not answered yet."), encoding="utf-8")
+            effects.decision_effects(root, {PATH, WORK}, result, fail)
+        found = questions.by_id(result)
+        self.assertIs(found["atlas-c-fuel"], found["2026-12-01-example"])
+        self.assertIn("atlas-w1", found)
+
+    def test_input_is_not_needed_twice(self):
+        first = self.run_effects()
+        again = copy.deepcopy(first)
+        self.assertEqual(first["questions"], again["questions"])
+
+
+class RepositoryTests(unittest.TestCase):
+    """The real inventory: every open decision item is a question, and nothing is double-counted."""
+
+    def test_questions_of_this_checkout(self):
+        loaded = questions.load(ROOT)
+        ids = [q["id"] for q in loaded["questions"]]
+        self.assertEqual(len(ids), len(set(ids)))
+        real = [q for q in loaded["questions"] if not q["practice"]]
+        self.assertTrue(real)
+        weights = [q["weight"] for q in real]
+        self.assertEqual(weights, sorted(weights, reverse=True))
+        self.assertTrue(all(q["practice"] is False or q is loaded["questions"][-1] for q in loaded["questions"]))
+        for question in real:
+            self.assertTrue(question["title"].strip())
+            self.assertTrue(question["kind"] == "record" or question["id"].startswith("atlas-"))
+
+    def test_a_checkout_without_an_atlas_has_no_questions(self):
+        with tempfile.TemporaryDirectory() as folder:
+            self.assertEqual(questions.load(Path(folder))["questions"], [])
+
+
+if __name__ == "__main__":
+    unittest.main()

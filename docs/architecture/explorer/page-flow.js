@@ -152,6 +152,30 @@
       }
     }
 
+    // ---- the Decide page: the questions that hold a screen up, each linked to its card ----
+    // Served beside the site the link is relative; from a downloaded file it goes to the hosted page.
+    function decidePage() {
+      return location.protocol !== 'file:' && /\/atlas\/(index\.html)?$/.test(location.pathname) ? '../decide/' : 'https://forged-sent.github.io/ForgedAndSentFitness/decide/';
+    }
+    function questionsFor(s) {
+      var ids = new Set(s.openBlockers);
+      s.items.forEach(function (i) { i.openBlockers.forEach(function (b) { ids.add(b); }); });
+      return (data.questions || []).filter(function (q) { return q.blockers.some(function (b) { return ids.has(b); }); });
+    }
+    function decideLinks(parent, s) {
+      var list = questionsFor(s);
+      if (!list.length) return;
+      heading(parent, 'Questions that hold this up · ' + list.length);
+      parent.appendChild(el('p', 'flow-caption', 'Each opens its card on the Decide page, where the team posts what it thinks and you accept an answer.'));
+      var links = el('div', 'flow-evidence-links');
+      list.forEach(function (q) {
+        var a = el('a', 'flow-evidence', q.title + ' ↗');
+        a.href = decidePage() + '#user-content-' + encodeURIComponent(q.id); a.target = '_blank'; a.rel = 'noopener noreferrer';
+        links.appendChild(a);
+      });
+      parent.appendChild(links);
+    }
+
     // ---- header ----
     var intro = el('div', 'section-heading'), title = el('div');
     add(title, el('div', 'eyebrow alt', 'THE WHOLE APP / START TO FINISH'), el('h2', null, 'What exists, what is left, who moves next.'),
@@ -389,6 +413,7 @@
         });
         s.unmet.forEach(function (id) { detail.appendChild(button('Needs ' + byId.get(id).label + ' built first ↓', function () { open(id); }, 'flow-journey-link')); });
       }
+      decideLinks(detail, s);
 
       heading(detail, 'How he gets here');
       var incoming = data.connections.filter(function (e) { return e.to === selected; });

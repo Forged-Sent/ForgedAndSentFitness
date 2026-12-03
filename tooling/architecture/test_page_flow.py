@@ -502,5 +502,91 @@ class DerivedTests(Fixture):
         self.assertEqual(self.raw, original)
 
 
+FULL_RECORD = ("---\nkind: decision\ndecision_id: 2026-12-01-what-recovery-keeps\ntitle: What does recovery keep?\n"
+               "status: {status}\ndecided_on:{decided}\n{extra}---\n## Question\n\n- **A.** Everything. Claude's pick.\n"
+               "- **B.** Nothing.\n\n## Answer\n\n{answer}\n")
+
+
+class DecideTests(Fixture):
+    """Open questions, decided answers and the files a decision still has to reach."""
+
+    def record(self, status="open", decided="", extra="", answer="Not answered yet."):
+        self.write(RECORD_PATH, FULL_RECORD.format(status=status, decided=decided, extra=extra, answer=answer))
+
+    def question(self, result, ident):
+        return next(q for q in result["questions"] if q["id"] == ident)
+
+    def test_a_decision_item_without_a_record_is_a_question_in_the_atlas_wording(self):
+        result = self.build()
+        question = self.question(result, "atlas-recovery")
+        self.assertEqual((question["title"], question["detail"], question["options"]), ("What recovery keeps", "Decide.", []))
+        self.assertEqual([i["label"] for i in question["holds"]["items"]], ["Recover"])
+        self.assertEqual(result["summary"]["questions"], 1)
+        # A contract waiting for approval is not a question for the team.
+        self.assertEqual([q["id"] for q in result["questions"]], ["atlas-recovery"])
+
+    def test_an_open_record_is_a_question_with_its_options(self):
+        self.raw["blockers"][1]["record"] = RECORD_PATH
+        self.record()
+        question = self.question(self.build(), "2026-12-01-what-recovery-keeps")
+        self.assertEqual([(o["key"], o["recommended"]) for o in question["options"]], [("A", True), ("B", False)])
+        self.assertEqual(question["blockers"], ["recovery"])
+
+    def test_a_record_written_for_an_item_ties_itself_to_it(self):
+        self.record(extra="atlas_item: recovery\n")
+        result = self.build()
+        self.assertEqual([q["id"] for q in result["questions"]], ["2026-12-01-what-recovery-keeps"])
+        self.assertEqual(result["questions"][0]["aliases"], ["atlas-recovery"])
+        self.assertEqual({c["label"]: c for c in result["coverage"]}["Open decision records"]["unmapped"], [])
+        self.record("decided", " 2026-12-03", "atlas_item: recovery\noption: A\n", "Everything.")
+        result = self.build()
+        blocker = next(b for b in result["blockers"] if b["id"] == "recovery")
+        self.assertFalse(blocker["open"])
+        self.assertEqual((blocker["decision"]["option"], blocker["decision"]["answer"]), ("A", "Everything."))
+        self.assertEqual(result["questions"], [])
+
+    def test_an_item_name_that_matches_nothing_is_ignored(self):
+        self.record(extra="atlas_item: no-such-item\n")
+        result = self.build()
+        self.assertEqual(sorted(q["id"] for q in result["questions"]), ["2026-12-01-what-recovery-keeps", "atlas-recovery"])
+
+    def test_a_decided_record_that_names_no_file_is_listed_and_never_fails(self):
+        self.raw["blockers"][1]["record"] = RECORD_PATH
+        self.record("decided", " 2026-12-03", "", "Everything.")
+        for strict in (True, False):
+            result = self.build(strict=strict)
+            self.assertEqual(list(result["needsUpdate"]), [WORK])
+            self.assertEqual(result["needsUpdate"][WORK][0]["id"], "2026-12-01-what-recovery-keeps")
+            self.assertEqual(result["summary"]["needsUpdate"], 1)
+            self.assertEqual([e["label"] for e in result["decided"][0]["needsUpdate"]], ["Work board: Recovery"])
+        self.record("decided", " 2026-12-03", f"updated: {WORK}\n", "Everything.")
+        result = self.build()
+        self.assertEqual((result["needsUpdate"], result["decided"][0]["needsUpdate"]), ({}, []))
+
+    def test_a_record_that_names_a_file_or_id_that_is_not_there_fails_in_both_modes(self):
+        self.raw["blockers"][1]["record"] = RECORD_PATH
+        for name in ("docs/features/gone/requirements.md", "FNS-999", "P99", "../outside.md"):
+            self.record("decided", " 2026-12-03", f"updated: {name}\n", "Everything.")
+            for strict in (True, False):
+                with self.subTest(name=name, strict=strict):
+                    with self.assertRaisesRegex(ValueError, "updated"):
+                        self.build(strict=strict)
+
+    def test_each_kind_of_reference_is_accepted(self):
+        self.raw["blockers"][1]["record"] = RECORD_PATH
+        for name in ("FNS-001", "FNS-002", "p1", "P1", WORK, "docs/features/today/feature.md"):
+            with self.subTest(name=name):
+                self.record("decided", " 2026-12-03", f"updated: {name}\n", "Everything.")
+                self.build()
+
+    def test_a_practice_record_is_never_counted(self):
+        self.record(extra="practice: yes\n")
+        result = self.build()
+        self.assertEqual(result["summary"]["questions"], 1)
+        self.assertTrue(result["questions"][-1]["practice"])
+        report = {c["label"]: c for c in result["coverage"]}["Open decision records"]
+        self.assertEqual((report["total"], report["unmapped"]), (0, []))
+
+
 if __name__ == "__main__":
     unittest.main()

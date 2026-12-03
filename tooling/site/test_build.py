@@ -116,7 +116,8 @@ class BuildTests(unittest.TestCase):
             root = Path(folder)
             config = root / "tooling/site"
             config.mkdir(parents=True)
-            for name in ("quartz.config.ts", "quartz.layout.ts", "Navigation.tsx", "Proposed.tsx", "Titles.ts", "proposed.test.mjs", "package.json", "package-lock.json"):
+            for name in ("quartz.config.ts", "quartz.layout.ts", "Navigation.tsx", "Proposed.tsx", "Titles.ts", "Decide.tsx",
+                         "decide.inline.js", "proposed.test.mjs", "package.json", "package-lock.json"):
                 (config / name).write_text("fixture", encoding="utf-8")
             quartz = root / "quartz"
             for path, value in (("site/node_modules/rehype-sanitize/package.json", "sanitizer"),

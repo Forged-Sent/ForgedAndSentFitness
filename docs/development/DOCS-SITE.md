@@ -60,6 +60,24 @@ Quote values containing YAML punctuation, such as `title: "Use X: the plan"` or 
 
 Without that folder the page says there are no records yet. `decisions/index.md` is reserved for the generated register, not a source record. This site change adds no `docs/decisions/` directory or decision records. Tests use [synthetic fixtures](../../tooling/site/fixtures.json), including a purportedly decided PR record that must remain proposed. For a local fixture screenshot, add `--decision-fixtures tooling/site/fixtures.json` to the build command. That mode labels the register and records as test fixtures and is refused in GitHub Actions. Rebuild without the flag for a real preview.
 
+## Decide page
+
+**Decisions we need to make** (`decide/`) is the first link in the navigation and is linked from the top of the home page. It has one card per open question: every decision record that reads `status: open`, and every decision item in the Atlas inventory that has no record yet. Nothing is copied by hand. [questions.py](../../tooling/decide/questions.py) runs the Atlas's page-flow builder on the checked-out branch, so the page and the Atlas cannot disagree.
+
+| On a card | Where it comes from |
+|---|---|
+| The question | The record's `title`; for an item with no record, the Atlas's own wording |
+| What waits on it | The screens, parts of screens and release checks the Atlas ties to it |
+| The choices | The lettered lines of the record's Question section, `- **A.** ...`. The one that ends `Claude's pick.` is marked as the recommendation and is not preselected. "None of these" and "I need more information" are always offered |
+| No choices yet | A note box and a line saying the choices are not written yet. Writing them is prompt P17, not this page |
+| What an answer changes | Folded. The contracts, screens, board rows and task prompts the Atlas ties to the question |
+
+Each card has its own address, `decide/#user-content-<question id>`; the shorter `#<question id>` opens it too. Cards come in the order the Atlas uses for **Waiting on you**: what holds up the most screens first. A filter shows only the questions nobody has answered yet. A practice record (`practice: yes`) comes last, under its own heading, and is left out of every count on the site and in the Atlas.
+
+The page is written as plain HTML by [decide.py](../../tooling/site/decide.py) and then passes through the same sanitizer as a proposed page, so it reaches the browser with no classes, scripts or forms; the build's canary proves that on a real render and fails the build if it stops being true. [decide.inline.js](../../tooling/site/decide.inline.js), loaded by `Decide.tsx` and inert on every other page, adds the choices, the note box, the **Post my answer** button and the filter in the browser. Without JavaScript the page still reads; it only cannot post. The script sends nothing anywhere, and nothing on the site writes to the repository.
+
+For a local look with made-up answers, add `--answer-fixtures tooling/site/answer-fixtures.json` to the build command. The page then carries a TEST FIXTURES banner, and the flag is refused in GitHub Actions.
+
 ## What is included and omitted
 
 The site omits `docs/knowledge/archive/**`, the handoff template, hidden files including `.obsidian`, and files outside `docs/` except the single-file Atlas. References to excluded documents and repository source lead to GitHub instead. Main and proposed content share URL rewriting for inline and reference-style Markdown links, titled/angle-bracket destinations and HTML `href`/`src` attributes; code examples stay unchanged. The site publishes Markdown and document assets; it does not serve arbitrary source scripts from the docs folder. Main-source `docs/proposed/**`, `docs/atlas/**` and their root Markdown aliases are rejected because those namespaces belong to generated output. `docs/index.md` is reserved for HOME and `docs/decisions/index.md` for the register.

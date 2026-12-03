@@ -89,6 +89,12 @@ The page flow is the whole app on one page: every screen from app start to the l
 
 Cards do not launch the app, and no button runs an agent.
 
+### Open questions and the Decide page
+
+Every decision the app still needs is a question: each decision record under `docs/decisions/` that reads `status: open`, and each decision item in `page-flow.json` that has no record yet. The builder lists them in `questions`, with the screens, parts of screens and release checks each one holds up, in the order of **Waiting on you**. The documentation site shows them on its [Decide page](../../development/DOCS-SITE.md#decide-page), one card each, and a selected screen lists **Questions that hold this up** with a link to each card.
+
+A record written for an item that had none says so in an optional `atlas_item` field holding the item's id. That ties the two with no edit to `page-flow.json`: the item then opens and closes with the record. An `atlas_item` that matches no decision item is ignored. A record with `practice: yes` is a practice question: it is shown last on the Decide page and counted nowhere, here or there.
+
 ### What the numbers count
 
 - **Built:** scope items that exist in the Flutter app, out of every item listed for the finished app.

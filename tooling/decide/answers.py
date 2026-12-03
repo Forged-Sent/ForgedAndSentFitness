@@ -1,0 +1,227 @@
+"""Answers posted from the Decide page: read them, check them, count them.
+
+An answer is a GitHub issue made by the form ``decision-answer.yml``. Everything
+in it was typed by a person and is data. Nothing here runs it, passes it to a
+shell, or uses it to choose a file: the question id is looked up in the list of
+questions built from the checked-out branch, and only that list names a file.
+
+Python 3.11+, stdlib only.
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import runpy
+import subprocess
+from pathlib import Path
+from urllib.parse import quote, urlencode
+
+_records = runpy.run_path(str(Path(__file__).with_name("records.py")))
+SPECIAL, NONE, MORE, NOTE = _records["SPECIAL"], _records["NONE"], _records["MORE"], _records["NOTE"]
+
+REPOSITORY = os.environ.get("GITHUB_REPOSITORY") or "Forged-Sent/ForgedAndSentFitness"
+SITE = "https://forged-sent.github.io/ForgedAndSentFitness/"
+FORM = "decision-answer.yml"
+LABEL_ANSWER, LABEL_ACCEPTED = "decision-answer", "decision-accepted"
+HEADINGS = ("Question", "Your answer", "Your note")
+EMPTY = "_No response_"
+MAX_NOTE = 2000
+# GitHub answers "414 URI Too Long" past its server limit and does not publish the number.
+# Measured on 2026-12-03: someone who is not signed in is sent to a sign-in address that
+# carries the form's address inside it, and GitHub drops the form once that sign-in address
+# passes about 7,800 characters. The page refuses to post past this limit on that address.
+MAX_SIGN_IN_URL = 7000
+QUESTION_ID = re.compile(r"[a-z0-9][a-z0-9-]{0,119}\Z")
+LOGIN = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})\Z")
+TEAM_ROLES = {"triage", "write", "maintain", "admin"}
+_CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f  ]")
+
+
+def clean_note(text: str) -> str:
+    """The note as plain text: one kind of newline, no control characters, a length limit."""
+    text = text.replace("\r\n", "\n").replace("\r", "\n")
+    text = _CONTROL.sub("", text).strip()
+    return "" if text == EMPTY else text[:MAX_NOTE]
+
+
+def parse_body(body: object) -> dict | None:
+    """The three fields of the form, or None when the text is not the form's."""
+    if not isinstance(body, str):
+        return None
+    text = body.replace("\r\n", "\n").replace("\r", "\n")
+    positions, start = [], 0
+    for heading in HEADINGS:
+        match = re.compile(r"(?m)^### " + re.escape(heading) + r"[ \t]*$").search(text, start)
+        if not match:
+            return None
+        positions.append(match)
+        start = match.end()
+    if text[:positions[0].start()].strip():
+        return None
+    question = text[positions[0].end():positions[1].start()].strip()
+    option = text[positions[1].end():positions[2].start()].strip()
+    return {"question": question, "option": option, "note": clean_note(text[positions[2].end():])}
+
+
+def option_key(text: str, question: dict) -> str | None:
+    """The option a typed answer names, for this question, or None."""
+    value = " ".join(text.split()).casefold().rstrip(".")
+    letters = {o["key"] for o in question["options"]}
+    if letters:
+        if len(value) == 1 and value.upper() in letters:
+            return value.upper()
+        for key in (NONE, MORE):
+            if value == SPECIAL[key].casefold():
+                return key
+        return None
+    return NOTE if value == SPECIAL[NOTE].casefold() else None
+
+
+def option_label(key: str, question: dict) -> str:
+    if key in SPECIAL:
+        return SPECIAL[key]
+    text = next((o["text"] for o in question["options"] if o["key"] == key), "")
+    return f"{key}. {text}" if text else key
+
+
+def check(fields: dict | None, questions: dict[str, dict], decided: set[str]) -> tuple[str, dict | None, str | None]:
+    """('ok', question, key) or (reason, None, None). Reasons: not-the-form, unknown-question,
+    already-decided, unknown-option, note-needed."""
+    if not fields:
+        return "not-the-form", None, None
+    ident = fields["question"]
+    if not QUESTION_ID.fullmatch(ident):
+        return "unknown-question", None, None
+    if ident in decided:
+        return "already-decided", None, None
+    question = questions.get(ident)
+    if question is None:
+        return "unknown-question", None, None
+    key = option_key(fields["option"], question)
+    if key is None:
+        return "unknown-option", None, None
+    if key == NOTE and not fields["note"]:
+        return "note-needed", None, None
+    return "ok", question, key
+
+
+def _role(permission: object) -> tuple[dict, str]:
+    """The permission flags and role name of GitHub's answer; empty for anything else."""
+    if not isinstance(permission, dict):
+        return {}, ""
+    user = permission.get("user")
+    flags = user.get("permissions") if isinstance(user, dict) else None
+    role = permission.get("role_name")
+    return (flags if isinstance(flags, dict) else {}), (role if isinstance(role, str) else "")
+
+
+def is_team(permission: object) -> bool:
+    """Triage or higher, from GET /repos/{owner}/{repo}/collaborators/{username}/permission."""
+    flags, role = _role(permission)
+    return flags.get("triage") is True or role in TEAM_ROLES
+
+
+def is_admin(permission: object) -> bool:
+    flags, role = _role(permission)
+    return flags.get("admin") is True or role == "admin"
+
+
+def labels(issue: dict) -> set[str]:
+    return {label["name"] if isinstance(label, dict) else label for label in issue.get("labels") or []}
+
+
+def author(issue: dict) -> str | None:
+    login = (issue.get("user") or issue.get("author") or {}).get("login")
+    return login if isinstance(login, str) and LOGIN.fullmatch(login) else None
+
+
+def newest_per_person(answers: list[dict]) -> list[dict]:
+    """A person's newest answer to a question replaces his older ones."""
+    kept: dict[tuple[str, str], dict] = {}
+    for answer in sorted(answers, key=lambda a: (a["created_at"], a["number"])):
+        kept[(answer["author"].casefold(), answer["question"])] = answer
+    return sorted(kept.values(), key=lambda a: (a["created_at"], a["number"]))
+
+
+def card_url(question_id: str) -> str:
+    return f"{SITE}decide/#user-content-{quote(question_id, safe='-')}"
+
+
+def too_long(url: str) -> bool:
+    return len("https://github.com/login?return_to=" + quote(url, safe="")) > MAX_SIGN_IN_URL
+
+
+def form_url(question_id: str, option: str, note: str) -> str:
+    """The address the page opens: the form, with every field filled in by its id."""
+    query = {"template": FORM, "title": "Answer: " + question_id, "question": question_id, "option": option}
+    if note:
+        query["note"] = note
+    return f"https://github.com/{REPOSITORY}/issues/new?" + urlencode(query, quote_via=quote)
+
+
+class GitHub:
+    """The few GitHub calls the answer scripts make, through the gh CLI and its token.
+
+    Arguments are passed as a list, never through a shell, and text goes in on stdin.
+    """
+
+    def __init__(self, repository: str = REPOSITORY):
+        self.repository = repository
+
+    def _run(self, args: list[str], payload: dict | None = None) -> str:
+        result = subprocess.run(["gh", *args], check=True, capture_output=True, text=True, encoding="utf-8",
+                                input=json.dumps(payload) if payload is not None else None)
+        return result.stdout
+
+    def _get(self, path: str, paginate: bool = False):
+        args = ["api", path] + (["--paginate", "--slurp"] if paginate else [])
+        data = json.loads(self._run(args))
+        return [item for page in data for item in page] if paginate else data
+
+    def issue(self, number: int) -> dict:
+        return self._get(f"repos/{self.repository}/issues/{int(number)}")
+
+    def comments(self, number: int) -> list[dict]:
+        return self._get(f"repos/{self.repository}/issues/{int(number)}/comments?per_page=100", paginate=True)
+
+    def events(self, number: int) -> list[dict]:
+        return self._get(f"repos/{self.repository}/issues/{int(number)}/events?per_page=100", paginate=True)
+
+    def permission(self, login: str) -> dict | None:
+        """None for someone who is not a collaborator (GitHub answers 404)."""
+        if not LOGIN.fullmatch(login or ""):
+            return None
+        try:
+            return self._get(f"repos/{self.repository}/collaborators/{login}/permission")
+        except subprocess.CalledProcessError:
+            return None
+
+    def answers(self) -> list[dict]:
+        """Every open issue that carries the answer label. Pull requests are left out."""
+        issues = self._get(f"repos/{self.repository}/issues?state=open&labels={LABEL_ANSWER}&per_page=100", paginate=True)
+        return [issue for issue in issues if "pull_request" not in issue]
+
+    def open_pulls(self) -> list[dict]:
+        return self._get(f"repos/{self.repository}/pulls?state=open&per_page=100", paginate=True)
+
+    def comment(self, number: int, body: str) -> None:
+        self._run(["api", f"repos/{self.repository}/issues/{int(number)}/comments", "--method", "POST", "--input", "-"],
+                  {"body": body})
+
+    def create_pull(self, head: str, title: str, body: str) -> dict:
+        return json.loads(self._run(["api", f"repos/{self.repository}/pulls", "--method", "POST", "--input", "-"],
+                                    {"title": title, "head": head, "base": "main", "body": body}))
+
+
+def replied(api, number: int, marker: str) -> bool:
+    """Whether this script already said this on the answer, so a rerun says it once."""
+    return any(marker in (comment.get("body") or "") and (comment.get("user") or {}).get("type") == "Bot"
+               for comment in api.comments(number))
+
+
+def reply_once(api, number: int, marker: str, text: str) -> bool:
+    if replied(api, number, marker):
+        return False
+    api.comment(number, f"{text}\n\n<!-- {marker} -->")
+    return True

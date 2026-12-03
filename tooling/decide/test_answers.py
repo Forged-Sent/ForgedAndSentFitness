@@ -1,0 +1,146 @@
+"""What counts as an answer, and from whom. Stdlib only; GitHub is a fake here."""
+from pathlib import Path
+import sys
+import unittest
+from urllib.parse import parse_qs, urlsplit
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import answers
+
+LETTERED = {"id": "2026-12-01-example", "options": [{"key": "A", "text": "One.", "recommended": True},
+                                                      {"key": "B", "text": "Two.", "recommended": False}]}
+OPEN_ENDED = {"id": "atlas-c-fuel", "options": []}
+QUESTIONS = {q["id"]: q for q in (LETTERED, OPEN_ENDED)}
+BODY = "### Question\n\n2026-12-01-example\n\n### Your answer\n\nA\n\n### Your note\n\nBecause.\nSecond line.\n"
+
+
+def fields(question="2026-12-01-example", option="A", note=""):
+    return {"question": question, "option": option, "note": note}
+
+
+class FakeGitHub:
+    def __init__(self, comments=()):
+        self.posted, self._comments = [], list(comments)
+
+    def comments(self, number):
+        return self._comments
+
+    def comment(self, number, body):
+        self.posted.append((number, body))
+        self._comments.append({"body": body, "user": {"type": "Bot"}})
+
+
+class FormTests(unittest.TestCase):
+    def test_reads_the_three_fields_of_the_form(self):
+        self.assertEqual(answers.parse_body(BODY), fields(note="Because.\nSecond line."))
+        self.assertEqual(answers.parse_body(BODY.replace("\n", "\r\n")), fields(note="Because.\nSecond line."))
+
+    def test_an_empty_note_is_empty(self):
+        self.assertEqual(answers.parse_body(BODY.split("### Your note")[0] + "### Your note\n\n_No response_\n")["note"], "")
+
+    def test_text_that_is_not_the_form_is_refused(self):
+        for body in (None, 7, "", "Just a question about the app.", "### Question\n\nx\n", "Hello\n\n" + BODY,
+                     BODY.replace("### Your answer", "### Answer")):
+            with self.subTest(body=body):
+                self.assertIsNone(answers.parse_body(body))
+
+    def test_a_note_cannot_add_a_field_of_its_own(self):
+        body = BODY + "\n### Question\n\nother-question\n\n### Your answer\n\nB\n"
+        parsed = answers.parse_body(body)
+        self.assertEqual((parsed["question"], parsed["option"]), ("2026-12-01-example", "A"))
+        self.assertIn("other-question", parsed["note"])
+
+    def test_note_is_plain_text_with_a_limit(self):
+        self.assertEqual(answers.clean_note("a\x00b\x1b[31m\r\nc\x7f"), "ab[31m\nc")
+        self.assertEqual(len(answers.clean_note("x" * 9000)), answers.MAX_NOTE)
+
+
+class CheckTests(unittest.TestCase):
+    def test_letters_and_the_two_fixed_answers(self):
+        for typed, key in (("A", "A"), ("b", "B"), (" a. ", "A"), ("None of these", "none"), ("i need more information", "more")):
+            with self.subTest(typed=typed):
+                self.assertEqual(answers.check(fields(option=typed), QUESTIONS, set()), ("ok", LETTERED, key))
+
+    def test_reasons(self):
+        cases = [(None, "not-the-form"), (fields(question="../../etc/passwd"), "unknown-question"),
+                 (fields(question="no-such-question"), "unknown-question"), (fields(question="A" * 300), "unknown-question"),
+                 (fields(option="Z"), "unknown-option"), (fields(option="A or B"), "unknown-option"),
+                 (fields(option="My answer is in my note"), "unknown-option"),
+                 (fields(question="atlas-c-fuel", option="A"), "unknown-option"),
+                 (fields(question="atlas-c-fuel", option="My answer is in my note"), "note-needed")]
+        for given, reason in cases:
+            with self.subTest(given=given):
+                self.assertEqual(answers.check(given, QUESTIONS, set()), (reason, None, None))
+        self.assertEqual(answers.check(fields(), QUESTIONS, {"2026-12-01-example"}), ("already-decided", None, None))
+        self.assertEqual(answers.check(fields(question="atlas-c-fuel", option="My answer is in my note", note="Water."),
+                                       QUESTIONS, set()), ("ok", OPEN_ENDED, "note"))
+
+    def test_labels(self):
+        self.assertEqual(answers.option_label("A", LETTERED), "A. One.")
+        self.assertEqual(answers.option_label("none", LETTERED), "None of these")
+
+
+class PeopleTests(unittest.TestCase):
+    def test_triage_or_higher_is_the_team(self):
+        for role in ("triage", "write", "maintain", "admin"):
+            self.assertTrue(answers.is_team({"role_name": role, "permission": "read"}), role)
+        self.assertTrue(answers.is_team({"role_name": "custom", "user": {"permissions": {"triage": True}}}))
+        for nobody in (None, {}, {"role_name": "read", "permission": "read"}, {"role_name": "none"},
+                       {"user": {"permissions": {"pull": True, "triage": False}}}, "admin", {"role_name": ["admin"]}):
+            with self.subTest(nobody=nobody):
+                self.assertFalse(answers.is_team(nobody))
+
+    def test_only_admin_is_admin(self):
+        self.assertTrue(answers.is_admin({"role_name": "admin"}))
+        self.assertTrue(answers.is_admin({"role_name": "x", "user": {"permissions": {"admin": True}}}))
+        for other in (None, {"role_name": "maintain"}, {"role_name": "write", "user": {"permissions": {"admin": False}}}):
+            self.assertFalse(answers.is_admin(other))
+
+    def test_author_must_look_like_a_github_name(self):
+        self.assertEqual(answers.author({"user": {"login": "some-one"}}), "some-one")
+        for bad in ({}, {"user": None}, {"user": {"login": "a b"}}, {"user": {"login": "../x"}}, {"user": {"login": 5}}):
+            self.assertIsNone(answers.author(bad))
+
+    def test_newest_answer_per_person_per_question_wins(self):
+        rows = [{"number": 1, "author": "Anders", "question": "q1", "created_at": "2026-12-01T10:00:00Z"},
+                {"number": 2, "author": "anders", "question": "q1", "created_at": "2026-12-02T10:00:00Z"},
+                {"number": 3, "author": "anders", "question": "q2", "created_at": "2026-12-01T09:00:00Z"},
+                {"number": 4, "author": "bjorn", "question": "q1", "created_at": "2026-12-01T11:00:00Z"}]
+        self.assertEqual([a["number"] for a in answers.newest_per_person(rows)], [3, 4, 2])
+
+
+class AddressTests(unittest.TestCase):
+    def test_form_address_fills_every_field_and_nothing_else(self):
+        url = answers.form_url("2026-12-01-example", "A", "Two words & a #tag?\nNext line")
+        parts = urlsplit(url)
+        self.assertEqual((parts.scheme, parts.netloc, parts.fragment), ("https", "github.com", ""))
+        self.assertTrue(parts.path.endswith("/issues/new"))
+        self.assertEqual(parse_qs(parts.query), {"template": ["decision-answer.yml"], "title": ["Answer: 2026-12-01-example"],
+                                                 "question": ["2026-12-01-example"], "option": ["A"],
+                                                 "note": ["Two words & a #tag?\nNext line"]})
+        self.assertNotIn("note=", answers.form_url("q", "A", ""))
+
+    def test_length_limit(self):
+        self.assertFalse(answers.too_long(answers.form_url("2026-12-01-example", "A", "x" * 2000)))
+        self.assertTrue(answers.too_long(answers.form_url("2026-12-01-example", "A", "é" * 2000)))
+
+    def test_card_address(self):
+        self.assertEqual(answers.card_url("atlas-c-fuel"),
+                         "https://forged-sent.github.io/ForgedAndSentFitness/decide/#user-content-atlas-c-fuel")
+
+
+class ReplyTests(unittest.TestCase):
+    def test_says_a_thing_once(self):
+        api = FakeGitHub()
+        self.assertTrue(answers.reply_once(api, 5, "decide:thanks", "Thank you."))
+        self.assertFalse(answers.reply_once(api, 5, "decide:thanks", "Thank you."))
+        self.assertEqual(len(api.posted), 1)
+        self.assertIn("<!-- decide:thanks -->", api.posted[0][1])
+
+    def test_a_person_typing_the_marker_does_not_silence_the_reply(self):
+        api = FakeGitHub([{"body": "<!-- decide:thanks -->", "user": {"type": "User", "login": "someone"}}])
+        self.assertTrue(answers.reply_once(api, 5, "decide:thanks", "Thank you."))
+
+
+if __name__ == "__main__":
+    unittest.main()

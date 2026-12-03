@@ -5,8 +5,9 @@ export default (() => {
   const Navigation: QuartzComponent = ({ fileData }) => {
     const root = pathToRoot(fileData.slug!)
     const items = [
+      ["Decisions we need to make", "decide/"],
       ["Needs your attention", "knowledge/LIVE"],
-      ["Decisions", "decisions/"],
+      ["Decision register", "decisions/"],
       ["Architecture", "architecture/SYSTEM"],
       ["Plan", "knowledge/WORK-BOARD-VIEW"],
       ["Feature contracts", "features/README"],

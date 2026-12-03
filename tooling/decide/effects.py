@@ -1,0 +1,185 @@
+"""What each question holds up, and what a decided answer still has to reach.
+
+Called by ``tooling/architecture/page_flow.py`` once the inventory is validated.
+It adds three things to the page-flow data, all derived, none curated:
+
+* ``questions``: every question still open. One per open decision record, and
+  one per open decision blocker that has no record yet.
+* ``decided``: every decided record, with the contracts, board rows and prompts
+  the Atlas ties to it, and which of those the record does not yet name in its
+  ``updated`` field.
+* ``needsUpdate``: those unnamed files, by path.
+
+A file still to update is drift: it is listed and never fails a build, in
+either mode. A record whose ``updated`` field names a file or an id that does
+not exist is a fault in the record and always fails.
+
+Python 3.11+, stdlib only.
+"""
+from __future__ import annotations
+
+import re
+import runpy
+from pathlib import Path, PurePosixPath
+
+_records = runpy.run_path(str(Path(__file__).with_name("records.py")))
+read_record, plain = _records["read"], _records["plain"]
+
+DECISIONS = re.compile(r"docs/decisions/\d{4}-\d{2}-\d{2}-[^/]+\.md\Z")
+WORK = "docs/knowledge/WORK.md"
+ATLAS_PREFIX = "atlas-"
+# A prompt file written for one task is hand-written and can go out of date. The general
+# templates (prepare a task, verify, record a decision, review) take the decision through
+# the brief the Atlas builds for them, so they are never marked.
+MARKED_PROMPT_KINDS = {"original", "blocked"}
+
+
+def load_records(root: Path, known: set[str]) -> dict[str, dict]:
+    records = {}
+    for path in sorted(p for p in known if DECISIONS.fullmatch(p)):
+        target = root / path
+        if target.is_file():
+            record = read_record(target.read_text(encoding="utf-8"), path)
+            if record:
+                records[path] = record
+    return records
+
+
+def decision_effects(root: Path, known: set[str], data: dict, fail) -> None:
+    records = load_records(root, known)
+    contracts = data["contracts"]
+    prompts = {p["id"]: p for p in data["prompts"]}
+    blockers = {b["id"]: b for b in data["blockers"]}
+    release = [item for group in data["release"] for item in group["items"]]
+    adrs = {PurePosixPath(p).name[:8]: p for p in known
+            if re.fullmatch(r"docs/architecture/ADR-\d{4}-[^/]+\.md", p)}
+
+    def held(ids: set[str]) -> dict:
+        """Everything the inventory ties to these blockers, open or closed."""
+        whole, parts, gates = [], [], []
+        contract_ids, rows, prompt_ids = [], [], []
+
+        def note(target, values):
+            for value in values:
+                if value not in target:
+                    target.append(value)
+
+        for ident in sorted(ids):
+            blocker = blockers[ident]
+            note(contract_ids, [blocker["contract"]] if blocker.get("contract") else [])
+            note(rows, [blocker["work"]] if blocker.get("work") else [])
+            note(prompt_ids, blocker.get("prompts", []))
+        for screen in data["screens"]:
+            screen_contracts = [c["id"] for c in screen.get("contracts", [])]
+            if ids & set(screen.get("blockedBy", [])):
+                whole.append({"id": screen["id"], "label": screen["label"]})
+                note(contract_ids, screen_contracts)
+                note(rows, [w["title"] for w in screen.get("work", [])])
+                note(prompt_ids, screen.get("prompts", []))
+            for item in screen["items"]:
+                if ids & set(item.get("blockedBy", [])):
+                    parts.append({"screen": screen["id"], "screenLabel": screen["label"], "label": item["label"]})
+                    note(contract_ids, item.get("contracts") or screen_contracts)
+                    note(rows, [w["title"] for w in item.get("work", [])])
+                    note(prompt_ids, screen.get("prompts", []))
+        for item in release:
+            if ids & set(item.get("blockedBy", [])):
+                gates.append(item["label"])
+                note(rows, [w["title"] for w in item.get("workItems", [])])
+                note(prompt_ids, item.get("prompts", []))
+        return {"screens": whole, "items": parts, "release": gates,
+                "contracts": contract_ids, "rows": rows, "prompts": prompt_ids}
+
+    def affected(holds: dict, affects: list[str]) -> list[dict]:
+        """The hand-written files a decision touches: contracts, the board, prompts."""
+        entries, seen = [], set()
+
+        def add(kind, ident, path, label):
+            if path in known and (kind, ident) not in seen:
+                seen.add((kind, ident))
+                entries.append({"kind": kind, "id": ident, "path": path, "label": label})
+
+        for ident in list(affects) + holds["contracts"]:
+            if ident in contracts:
+                add("contract", ident, contracts[ident]["path"], f"{ident} {contracts[ident]['title']}")
+            elif ident in adrs:
+                add("contract", ident, adrs[ident], ident)
+        if holds["rows"]:
+            add("board", "WORK", WORK, "Work board: " + "; ".join(holds["rows"]))
+        for ident in holds["prompts"]:
+            prompt = prompts.get(ident)
+            if prompt and prompt["kind"] in MARKED_PROMPT_KINDS:
+                add("prompt", ident, prompt["path"], prompt["label"])
+        return entries
+
+    def weight(holds: dict) -> int:
+        # The Atlas's own order for "Waiting on you": whole screens first.
+        return len(holds["screens"]) * 100 + len(holds["items"]) + len(holds["release"])
+
+    by_record: dict[str, set[str]] = {}
+    for blocker in blockers.values():
+        if blocker.get("record") in records:
+            by_record.setdefault(blocker["record"], set()).add(blocker["id"])
+
+    questions, decided, needs = [], [], {}
+    for path, record in records.items():
+        where = f"{path}: updated"
+        named = set()
+        for entry in record["updated"]:
+            # A reference that leads nowhere is a fault in the record, never drift.
+            if entry in contracts:
+                named.add(contracts[entry]["path"])
+            elif entry in adrs:
+                named.add(adrs[entry])
+            elif entry.lower() in prompts:
+                named.add(prompts[entry.lower()]["path"])
+            elif "/" in entry:
+                if entry.startswith("/") or "\\" in entry or ".." in PurePosixPath(entry).parts:
+                    fail(f"{where}: {entry!r} is not a path inside this repository")
+                if entry not in known:
+                    fail(f"{where}: names a file that does not exist: {entry}")
+                named.add(entry)
+            else:
+                fail(f"{where}: names {entry!r}, which is not a file, a contract id or a prompt id")
+        ids = by_record.get(path, set())
+        holds = held(ids)
+        files = affected(holds, record["affects"])
+        # An answer posted before the record existed still finds its question.
+        aliases = [ATLAS_PREFIX + ident for ident in sorted(ids) if blockers[ident].get("recordFromItem")]
+        summary = {"id": record["id"], "title": record["title"], "path": path, "practice": record["practice"],
+                   "aliases": aliases, "blockers": sorted(ids), "holds": holds, "affected": files,
+                   "weight": weight(holds)}
+        if record["status"] == "open":
+            # A record with no lettered options carries its question as prose: show it.
+            detail = "" if record["options"] else plain(record["question"])[:900]
+            questions.append({**summary, "kind": "record", "detail": detail, "options": record["options"]})
+        elif record["status"] == "decided":
+            for entry in files:
+                entry["updated"] = entry["path"] in named
+            waiting = [] if record["practice"] else [e for e in files if not e["updated"]]
+            decided.append({**summary, "decidedOn": record["decidedOn"], "option": record["option"],
+                            "proposedBy": record["proposedBy"], "answer": plain(record["answer"])[:600],
+                            "needsUpdate": waiting})
+            for entry in waiting:
+                needs.setdefault(entry["path"], []).append({"id": record["id"], "title": record["title"], "path": path})
+        if record["status"] != "open":
+            for ident in ids:
+                # A task brief for something that waited on this carries the answer.
+                blockers[ident]["decision"] = {
+                    "id": record["id"], "title": record["title"], "path": path, "status": record["status"],
+                    "decidedOn": record["decidedOn"], "option": record["option"],
+                    "answer": plain(record["answer"])[:600]}
+
+    for blocker in blockers.values():
+        if blocker["type"] != "decision" or not blocker["open"] or blocker.get("record") in records:
+            continue
+        holds = held({blocker["id"]})
+        questions.append({"id": ATLAS_PREFIX + blocker["id"], "kind": "atlas", "practice": False, "aliases": [],
+                          "title": blocker["label"], "detail": blocker["detail"], "path": None,
+                          "blockers": [blocker["id"]], "options": [], "holds": holds,
+                          "affected": affected(holds, []), "weight": weight(holds)})
+
+    # What holds up the most comes first; the practice question is always last.
+    questions.sort(key=lambda q: (q["practice"], -q["weight"], q["id"]))
+    decided.sort(key=lambda d: (d["decidedOn"], d["id"]), reverse=True)
+    data["questions"], data["decided"], data["needsUpdate"] = questions, decided, needs

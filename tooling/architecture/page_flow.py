@@ -232,7 +232,8 @@ def build_page_flow(root: Path, known: set[str], model: dict, raw: dict, strict:
         if fields.get("kind", ("", 0))[0] != "decision" or "status" not in fields:
             continue
         records[path] = {"path": path, "line": fields["status"][1], "status": fields["status"][0],
-                         "title": fields.get("title", (path, 0))[0].strip('"')}
+                         "title": fields.get("title", (path, 0))[0].strip('"'),
+                         "atlasItem": fields.get("atlas_item", ("", 0))[0].strip()}
     records_used: set[str] = set()
 
     parse_work = runpy.run_path(str(Path(__file__).parents[1] / "knowledge/work_board.py"))["parse_work"]
@@ -297,6 +298,12 @@ def build_page_flow(root: Path, known: set[str], model: dict, raw: dict, strict:
         return ids
 
     blockers = indexed(data["blockers"], "blocker", allow_empty=True)
+    # A record written for a question that had none names the item in its optional atlas_item
+    # field, and that ties the two with no edit here. A name that matches nothing is ignored.
+    for path, record in records.items():
+        claimed = blockers.get(record["atlasItem"])
+        if claimed and claimed.get("type") == "decision" and "record" not in claimed:
+            claimed["record"], claimed["recordFromItem"] = path, True
     for blocker in blockers.values():
         ident = blocker["id"]
         required(blocker, ident, type=str, label=str, waitingOn=str, detail=str)
@@ -750,6 +757,12 @@ def build_page_flow(root: Path, known: set[str], model: dict, raw: dict, strict:
              and i["waitingOn"].startswith("maintainer")]
     data["queue"] = {"next": next_up, "waiting": list(waiting.values()) + direct + yours, "held": held}
 
+    # ---- open questions, decided answers and the files a decision still has to reach ----
+    # Derived in tooling/decide/effects.py. A file still to update is listed and never fails,
+    # in either mode; a record that names a file or id that does not exist always fails.
+    runpy.run_path(str(Path(__file__).parents[1] / "decide/effects.py"))["decision_effects"](root, known, data, fail)
+    practice = {q["path"] for q in data["questions"] if q["practice"]}
+
     # ---- coverage: reported, never enforced ------------------------------------
     def coverage(label, names, mapped, note):
         names = list(dict.fromkeys(names))
@@ -788,7 +801,7 @@ def build_page_flow(root: Path, known: set[str], model: dict, raw: dict, strict:
             drift("Coverage: work board", f"work-board item missing: {title}", WORK)
     report.append(coverage("Work-board rows", list(cards), work_used,
                            "Every row on the board: tied to a screen, a release item or a blocker, or listed as tooling."))
-    waiting_records = [path for path, record in records.items() if record["status"] == "open"]
+    waiting_records = [path for path, record in records.items() if record["status"] == "open" and path not in practice]
     report.append(coverage("Open decision records", [PurePosixPath(p).stem for p in waiting_records],
                            {PurePosixPath(p).stem for p in records_used},
                            "Questions under docs/decisions that still read status: open. Each should hold up something here."))
@@ -808,5 +821,6 @@ def build_page_flow(root: Path, known: set[str], model: dict, raw: dict, strict:
         **{state: sum(s["availability"] == state for s in screens.values()) for state in AVAILABILITY},
         "items": len(everything), "archived": len(archived), "attention": len(attention),
         "undecidedPaths": sum(e["state"] == "undecided" for e in data["connections"]),
-        "nextUp": len(next_up), "waiting": len(data["queue"]["waiting"])}
+        "nextUp": len(next_up), "waiting": len(data["queue"]["waiting"]),
+        "questions": sum(not q["practice"] for q in data["questions"]), "needsUpdate": len(data["needsUpdate"])}
     return data
