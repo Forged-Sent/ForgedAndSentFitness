@@ -289,6 +289,8 @@
   }
   function shortcuts(e){
     if(e.ctrlKey||e.metaKey||e.altKey||helpOpen&&e.key!=='Escape')return;
+    // A picture opened larger is a dialog of its own: it closes itself, and no shortcut reaches past it.
+    if(document.querySelector('dialog[open]'))return;
     if(e.key==='Escape'){if(helpOpen)help(false);else closeDrawer();return;}
     var tag=(e.target.tagName||'').toLowerCase();
     var typing=tag==='input'||tag==='textarea'||tag==='select'||e.target.isContentEditable;
@@ -297,6 +299,10 @@
     var views={'1':'map','2':'files','3':'agents','4':'guide','5':'docs','6':'flow',g:'map',f:'files',a:'agents',d:'docs'};
     if(views[e.key]){go(views[e.key]);return;}
     if(e.key==='?'){help(true);return;}
+    if(view==='flow'&&flowView&&!drawerOpen){
+      var way={ArrowLeft:-1,p:-1,ArrowRight:1,n:1}[e.key];
+      if(way){e.preventDefault();flowView.step(way);return;}
+    }
     if(view==='map'){
       if(e.key==='+'||e.key==='='){zoom+=.12;applyZoom();}
       if(e.key==='-'){zoom-=.12;applyZoom();}
@@ -484,6 +490,13 @@
     if(start==='flow'&&!flowView)start='map';
     if(['flow','map','files','agents','guide','docs'].includes(start)){go(start);if(start==='flow'&&fragment.includes('/')&&flowView)flowView.select(fragment.split('/')[1]);}
     else go(flowView?'flow':'map');
+    // An address typed, pasted or reached with Back opens its screen without a reload.
+    window.addEventListener('hashchange',function(){
+      var parts=location.hash.replace('#','').split('/');
+      if(!['flow','map','files','agents','guide','docs'].includes(parts[0])||parts[0]==='flow'&&!flowView)return;
+      if(parts[0]!==view)go(parts[0]);
+      if(parts[0]==='flow'&&parts[1])flowView.select(parts[1]);
+    });
   }
   init();
 })();

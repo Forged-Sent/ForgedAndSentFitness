@@ -1,0 +1,1138 @@
+{
+  "schema": 1,
+  "about": "How to reach each Architecture Atlas screen in the HTML prototype. Read by dev/capture_prototype_reference.py (the pictures), tooling/architecture/page_flow.py (the Atlas) and tooling/prototype/preview.py (the driver). See docs/architecture/explorer/README.md.",
+  "source": {
+    "version": "v254",
+    "commit": "04002c7564aef137155207497517f72fe8b3f114",
+    "blob": "a0405dee0ab451473f03a925094989aef10ef36e",
+    "path": "versions/app-v254.html",
+    "branch": "app/v241-bold",
+    "note": "Decision Q1: v254 is the layout and navigation baseline. The branch name is for people; only the commit is read."
+  },
+  "size": {
+    "width": 390,
+    "height": 844
+  },
+  "recipes": [
+    {
+      "id": "shell",
+      "screen": "shell",
+      "label": "The shell around Today: brand bar, hero header and six tabs",
+      "tab": "today",
+      "scroll": "top",
+      "expect": {
+        "page": "today",
+        "see": ".tabbar"
+      },
+      "pictures": {
+        "dark": "docs/design/reference/s0-shell/v254-today-dark.png",
+        "light": "docs/design/reference/s0-shell/v254-today-light.png"
+      },
+      "shown": "2026-11-11"
+    },
+    {
+      "id": "shell-walk",
+      "screen": "shell",
+      "view": "walk",
+      "label": "The shell around the Walk tab",
+      "tab": "walk",
+      "scroll": "top",
+      "expect": {
+        "page": "mentor",
+        "see": ".tabbar"
+      },
+      "pictures": {
+        "dark": "docs/design/reference/s0-shell/v254-walk-dark.png",
+        "light": "docs/design/reference/s0-shell/v254-walk-light.png"
+      },
+      "shown": "2026-11-11",
+      "golden": {
+        "dark": "mobile/test/app/goldens/shell_walk_dark.png",
+        "light": "mobile/test/app/goldens/shell_walk_light.png"
+      },
+      "differs": "The app's Walk tab opens on the journal. The prototype's opens on Brothers."
+    },
+    {
+      "id": "today",
+      "screen": "today",
+      "label": "Today as it opens",
+      "tab": "today",
+      "scroll": "top",
+      "expect": {
+        "page": "today",
+        "see": "#tasks"
+      },
+      "pictures": {
+        "dark": "docs/design/reference/s1-today/v254-today-dark.png",
+        "light": "docs/design/reference/s1-today/v254-today-light.png"
+      },
+      "shown": "2026-11-12",
+      "golden": {
+        "dark": "mobile/test/features/today/goldens/today_dark.png",
+        "light": "mobile/test/features/today/goldens/today_light.png"
+      }
+    },
+    {
+      "id": "today-boxes",
+      "screen": "today",
+      "state": "the-day",
+      "label": "Today scrolled to the day's boxes",
+      "tab": "today",
+      "scroll": "#tasks",
+      "expect": {
+        "page": "today",
+        "see": "#tasks li.item"
+      },
+      "pictures": {
+        "dark": "docs/design/reference/s1-today/v254-today-tasks-dark.png",
+        "light": "docs/design/reference/s1-today/v254-today-tasks-light.png"
+      },
+      "shown": "2026-11-12",
+      "golden": {
+        "dark": "mobile/test/features/today/goldens/today_boxes_dark.png",
+        "light": "mobile/test/features/today/goldens/today_boxes_light.png"
+      }
+    },
+    {
+      "id": "devotional",
+      "screen": "devotional",
+      "state": "amen-locked",
+      "label": "The reading as it opens, Amen locked",
+      "tab": "today",
+      "steps": [
+        {
+          "click": "#tasks li.item .hit"
+        }
+      ],
+      "scroll": "top",
+      "expect": {
+        "page": "devo"
+      },
+      "pictures": {
+        "dark": "docs/design/reference/s1-today/v254-today-devo-dark.png",
+        "light": "docs/design/reference/s1-today/v254-today-devo-light.png"
+      },
+      "shown": "2026-11-12",
+      "golden": {
+        "dark": "mobile/test/features/today/goldens/reading_dark.png",
+        "light": "mobile/test/features/today/goldens/reading_light.png"
+      }
+    },
+    {
+      "id": "devotional-end",
+      "screen": "devotional",
+      "state": "amen-unlocked",
+      "label": "The end of the reading, Amen unlocked",
+      "tab": "today",
+      "steps": [
+        {
+          "click": "#tasks li.item .hit"
+        }
+      ],
+      "scroll": "end",
+      "expect": {
+        "page": "devo"
+      },
+      "pictures": {
+        "dark": "docs/design/reference/s1-today/v254-today-devo-end-dark.png",
+        "light": "docs/design/reference/s1-today/v254-today-devo-end-light.png"
+      },
+      "shown": "2026-11-12",
+      "golden": {
+        "dark": "mobile/test/features/today/goldens/reading_end_dark.png",
+        "light": "mobile/test/features/today/goldens/reading_end_light.png"
+      }
+    },
+    {
+      "id": "devotional-write",
+      "screen": "devotional",
+      "view": "write-it-down",
+      "label": "\"Write it down\" at the end of the reading, with an answer typed",
+      "tab": "today",
+      "steps": [
+        {
+          "click": "#tasks li.item .hit"
+        },
+        {
+          "scroll": "end"
+        },
+        {
+          "type": "#jr-devo-ta",
+          "value": "My truck. I think about it more than I pray."
+        }
+      ],
+      "scroll": "end",
+      "expect": {
+        "page": "devo",
+        "see": "#jr-devo-save"
+      },
+      "pictures": {
+        "dark": "docs/design/reference/s1-today/v254-devo-write-dark.png",
+        "light": "docs/design/reference/s1-today/v254-devo-write-light.png"
+      },
+      "shown": "2026-12-02",
+      "golden": {
+        "dark": "mobile/test/features/journal/goldens/write_it_down_dark.png",
+        "light": "mobile/test/features/journal/goldens/write_it_down_light.png"
+      }
+    },
+    {
+      "id": "devotional-done",
+      "screen": "devotional",
+      "state": "done",
+      "label": "After Amen: the box is checked, and Amen can be undone",
+      "tab": "today",
+      "steps": [
+        {
+          "click": "#tasks li.item .hit"
+        },
+        {
+          "scroll": "end"
+        },
+        {
+          "click": "#devo-read"
+        },
+        {
+          "click": "#tasks li.item .hit"
+        }
+      ],
+      "scroll": "end",
+      "expect": {
+        "page": "devo",
+        "see": "#devo-read",
+        "text": "undo"
+      },
+      "pictures": {
+        "dark": "docs/design/reference/s1-today/v254-devo-done-dark.png",
+        "light": "docs/design/reference/s1-today/v254-devo-done-light.png"
+      },
+      "shown": "2026-12-02"
+    },
+    {
+      "id": "devotional-sent",
+      "screen": "devotional",
+      "view": "sent",
+      "label": "The reading for February 7: a series line, a headline and the Sent tag",
+      "date": "2026-02-07",
+      "tab": "today",
+      "steps": [
+        {
+          "click": "#tasks li.item .hit"
+        }
+      ],
+      "scroll": "top",
+      "expect": {
+        "page": "devo"
+      },
+      "pictures": {
+        "dark": "docs/design/reference/s1-today/v254-today-devo-2026-02-07-dark.png",
+        "light": "docs/design/reference/s1-today/v254-today-devo-2026-02-07-light.png"
+      },
+      "shown": "2026-02-07",
+      "golden": {
+        "dark": "mobile/test/features/today/goldens/reading_sent_dark.png",
+        "light": "mobile/test/features/today/goldens/reading_sent_light.png"
+      }
+    },
+    {
+      "id": "devotional-spirit-led",
+      "screen": "devotional",
+      "view": "spirit-led",
+      "label": "The reading for January 3: a headline on two lines and the Spirit-led tag",
+      "date": "2026-01-03",
+      "tab": "today",
+      "steps": [
+        {
+          "click": "#tasks li.item .hit"
+        }
+      ],
+      "scroll": "top",
+      "expect": {
+        "page": "devo"
+      },
+      "pictures": {
+        "dark": "docs/design/reference/s1-today/v254-today-devo-2026-01-03-dark.png",
+        "light": "docs/design/reference/s1-today/v254-today-devo-2026-01-03-light.png"
+      },
+      "shown": "2026-01-03",
+      "golden": {
+        "dark": "mobile/test/features/today/goldens/reading_spirit_dark.png",
+        "light": "mobile/test/features/today/goldens/reading_spirit_light.png"
+      }
+    },
+    {
+      "id": "settings",
+      "screen": "settings",
+      "label": "Settings, reached from the profile page",
+      "tab": "today",
+      "steps": [
+        {
+          "click": ".me-btn"
+        },
+        {
+          "click": "#prof-gear"
+        }
+      ],
+      "scroll": "top",
+      "expect": {
+        "page": "settings",
+        "see": "#set-replay"
+      },
+      "pictures": {
+        "dark": "docs/design/reference/atlas-screens/v254-settings-dark.png"
+      },
+      "shown": "2026-12-02"
+    },
+    {
+      "id": "train",
+      "screen": "train",
+      "label": "Train's day card",
+      "date": "2026-11-09",
+      "tab": "train",
+      "scroll": ".day-panel",
+      "expect": {
+        "page": "train",
+        "see": ".wk-open"
+      },
+      "pictures": {
+        "dark": "docs/design/reference/s3-train-workout/v254-train-dark.png",
+        "light": "docs/design/reference/s3-train-workout/v254-train-light.png"
+      },
+      "shown": "2026-11-09",
+      "golden": {
+        "dark": "mobile/test/features/workout/goldens/train_dark.png",
+        "light": "mobile/test/features/workout/goldens/train_light.png"
+      },
+      "differs": "The picture was taken with the page's clock set to Monday, November 9, 2026, 6:00 PM. The live prototype reaches the same Monday with its own test date, so it shows an orange \"Test mode\" strip where the brand bar is, and its clock shows the reader's own time of day."
+    },
+    {
+      "id": "train-week",
+      "screen": "train",
+      "view": "week",
+      "label": "Train scrolled to \"Your week\"",
+      "date": "2026-11-09",
+      "tab": "train",
+      "scroll": "#week-sec",
+      "expect": {
+        "page": "train",
+        "see": "#week-sec .wrow"
+      },
+      "pictures": {
+        "dark": "docs/design/reference/s3-train-workout/v254-week-dark.png",
+        "light": "docs/design/reference/s3-train-workout/v254-week-light.png"
+      },
+      "shown": "2026-11-09",
+      "golden": {
+        "dark": "mobile/test/features/workout/goldens/train_week_dark.png",
+        "light": "mobile/test/features/workout/goldens/train_week_light.png"
+      },
+      "differs": "The picture was taken with the page's clock set to Monday, November 9, 2026, 6:00 PM. The live prototype reaches the same Monday with its own test date, so it shows an orange \"Test mode\" strip where the brand bar is, and its clock shows the reader's own time of day."
+    },
+    {
+      "id": "workout",
+      "screen": "workout",
+      "state": "before",
+      "label": "The workout page before it is started",
+      "date": "2026-11-09",
+      "tab": "train",
+      "steps": [
+        {
+          "click": ".wk-open"
+        }
+      ],
+      "expect": {
+        "page": "workout",
+        "see": ".wk-start"
+      },
+      "pictures": {
+        "dark": "docs/design/reference/s3-train-workout/v254-before-dark.png",
+        "light": "docs/design/reference/s3-train-workout/v254-before-light.png"
+      },
+      "shown": "2026-11-09",
+      "golden": {
+        "dark": "mobile/test/features/workout/goldens/workout_before_dark.png",
+        "light": "mobile/test/features/workout/goldens/workout_before_light.png"
+      },
+      "differs": "The picture was taken with the page's clock set to Monday, November 9, 2026, 6:00 PM. The live prototype reaches the same Monday with its own test date, so it shows an orange \"Test mode\" strip where the brand bar is, and its clock shows the reader's own time of day."
+    },
+    {
+      "id": "workout-prayer",
+      "screen": "workout",
+      "state": "prayer",
+      "label": "The workout prayer",
+      "date": "2026-11-09",
+      "tab": "train",
+      "steps": [
+        {
+          "click": ".wk-open"
+        },
+        {
+          "click": ".wk-start"
+        }
+      ],
+      "expect": {
+        "page": "workout",
+        "see": "#cdlg",
+        "text": "workout prayer"
+      },
+      "pictures": {
+        "dark": "docs/design/reference/s3-train-workout/v254-prayer-dark.png",
+        "light": "docs/design/reference/s3-train-workout/v254-prayer-light.png"
+      },
+      "shown": "2026-11-09",
+      "golden": {
+        "dark": "mobile/test/features/workout/goldens/workout_prayer_dark.png",
+        "light": "mobile/test/features/workout/goldens/workout_prayer_light.png"
+      },
+      "differs": "The picture was taken with the page's clock set to Monday, November 9, 2026, 6:00 PM. The live prototype reaches the same Monday with its own test date, so it shows an orange \"Test mode\" strip where the brand bar is, and its clock shows the reader's own time of day."
+    },
+    {
+      "id": "workout-logging",
+      "screen": "workout",
+      "state": "logging",
+      "label": "Logging sets, scrolled to the first lift",
+      "date": "2026-11-09",
+      "tab": "train",
+      "steps": [
+        {
+          "click": ".wk-open"
+        },
+        {
+          "click": ".wk-start"
+        },
+        {
+          "click": "#cdlg button",
+          "text": "^amen$"
+        },
+        {
+          "type": "#page-workout input[aria-label=\"Set 1 reps\"]",
+          "value": "5",
+          "nth": 0
+        },
+        {
+          "type": "#page-workout input[aria-label=\"Set 1 weight in pounds\"]",
+          "value": "135",
+          "nth": 0
+        },
+        {
+          "type": "#page-workout input[aria-label=\"Set 2 reps\"]",
+          "value": "5",
+          "nth": 0
+        }
+      ],
+      "scroll": ".wx",
+      "expect": {
+        "page": "workout",
+        "see": ".setrow.ok"
+      },
+      "pictures": {
+        "dark": "docs/design/reference/s3-train-workout/v254-live-dark.png",
+        "light": "docs/design/reference/s3-train-workout/v254-live-light.png"
+      },
+      "shown": "2026-11-09",
+      "golden": {
+        "dark": "mobile/test/features/workout/goldens/workout_live_dark.png",
+        "light": "mobile/test/features/workout/goldens/workout_live_light.png"
+      },
+      "differs": "The picture was taken with the page's clock set to Monday, November 9, 2026, 6:00 PM. The live prototype reaches the same Monday with its own test date, so it shows an orange \"Test mode\" strip where the brand bar is, and its clock shows the reader's own time of day."
+    },
+    {
+      "id": "workout-finish",
+      "screen": "workout",
+      "state": "finish-check",
+      "label": "Finish with sets still blank: the check",
+      "date": "2026-11-09",
+      "tab": "train",
+      "steps": [
+        {
+          "click": ".wk-open"
+        },
+        {
+          "click": ".wk-start"
+        },
+        {
+          "click": "#cdlg button",
+          "text": "^amen$"
+        },
+        {
+          "type": "#page-workout input[aria-label=\"Set 1 reps\"]",
+          "value": "5",
+          "nth": 0
+        },
+        {
+          "type": "#page-workout input[aria-label=\"Set 1 weight in pounds\"]",
+          "value": "135",
+          "nth": 0
+        },
+        {
+          "click": "#page-workout button.btn",
+          "text": "^finish workout$"
+        }
+      ],
+      "expect": {
+        "page": "workout",
+        "see": "#cdlg button",
+        "text": "^finish anyway$"
+      },
+      "pictures": {
+        "dark": "docs/design/reference/s3-train-workout/v254-finish-check-dark.png",
+        "light": "docs/design/reference/s3-train-workout/v254-finish-check-light.png"
+      },
+      "shown": "2026-11-09",
+      "differs": "The live prototype reaches this Monday with its own test date, so it shows an orange \"Test mode\" strip where the brand bar is. This picture has the strip; the twelve older pictures in the folder do not."
+    },
+    {
+      "id": "workout-locked",
+      "screen": "workout",
+      "state": "locked",
+      "label": "The finished workout, locked",
+      "date": "2026-11-09",
+      "tab": "train",
+      "steps": [
+        {
+          "click": ".wk-open"
+        },
+        {
+          "click": ".wk-start"
+        },
+        {
+          "click": "#cdlg button",
+          "text": "^amen$"
+        },
+        {
+          "type": "#page-workout input[aria-label=\"Set 1 reps\"]",
+          "value": "5",
+          "nth": 0
+        },
+        {
+          "type": "#page-workout input[aria-label=\"Set 1 weight in pounds\"]",
+          "value": "135",
+          "nth": 0
+        },
+        {
+          "type": "#page-workout input[aria-label=\"Set 2 reps\"]",
+          "value": "5",
+          "nth": 0
+        },
+        {
+          "type": "#page-workout input[aria-label=\"Set 2 weight in pounds\"]",
+          "value": "140",
+          "nth": 0
+        },
+        {
+          "type": "#page-workout input[aria-label=\"Set 3 reps\"]",
+          "value": "5",
+          "nth": 0
+        },
+        {
+          "type": "#page-workout input[aria-label=\"Set 3 weight in pounds\"]",
+          "value": "145",
+          "nth": 0
+        },
+        {
+          "type": "#page-workout input[aria-label=\"Set 1 reps\"]",
+          "value": "8",
+          "nth": 1
+        },
+        {
+          "type": "#page-workout input[aria-label=\"Set 1 weight in pounds\"]",
+          "value": "50",
+          "nth": 1
+        },
+        {
+          "click": "#page-workout button.btn",
+          "text": "^finish workout$"
+        },
+        {
+          "click": "#cdlg button",
+          "text": "^finish anyway$"
+        },
+        {
+          "click": "#cdlg button",
+          "text": "^done$"
+        },
+        {
+          "click": "#cdlg button",
+          "text": "^not now$"
+        }
+      ],
+      "scroll": "top",
+      "expect": {
+        "page": "workout",
+        "see": "#wk-share"
+      },
+      "pictures": {
+        "dark": "docs/design/reference/s3-train-workout/v254-locked-dark.png",
+        "light": "docs/design/reference/s3-train-workout/v254-locked-light.png"
+      },
+      "shown": "2026-11-09",
+      "golden": {
+        "dark": "mobile/test/features/workout/goldens/workout_locked_dark.png",
+        "light": "mobile/test/features/workout/goldens/workout_locked_light.png"
+      },
+      "differs": "The picture was taken with the page's clock set to Monday, November 9, 2026, 6:00 PM. The live prototype reaches the same Monday with its own test date, so it shows an orange \"Test mode\" strip where the brand bar is, and its clock shows the reader's own time of day."
+    },
+    {
+      "id": "exercise",
+      "screen": "exercise",
+      "label": "A movement's page: muscles, video and coaching",
+      "date": "2026-11-09",
+      "tab": "train",
+      "steps": [
+        {
+          "click": ".wk-open"
+        },
+        {
+          "click": ".ex-thumb"
+        }
+      ],
+      "scroll": "top",
+      "expect": {
+        "page": "video",
+        "see": "#vid-back"
+      },
+      "pictures": {
+        "dark": "docs/design/reference/atlas-screens/v254-exercise-dark.png"
+      },
+      "shown": "2026-11-09",
+      "differs": "The live prototype reaches this Monday with its own test date, so it shows an orange \"Test mode\" strip where the brand bar is."
+    },
+    {
+      "id": "challenges",
+      "screen": "challenges",
+      "label": "A weekly challenge's page",
+      "date": "2026-11-09",
+      "tab": "train",
+      "steps": [
+        {
+          "click": ".chal-btn"
+        }
+      ],
+      "scroll": "top",
+      "expect": {
+        "page": "chal",
+        "see": "#chal-back"
+      },
+      "pictures": {
+        "dark": "docs/design/reference/atlas-screens/v254-challenge-dark.png"
+      },
+      "shown": "2026-11-09",
+      "differs": "The live prototype reaches this Monday with its own test date, so it shows an orange \"Test mode\" strip where the brand bar is."
+    },
+    {
+      "id": "challenges-buttons",
+      "screen": "challenges",
+      "view": "on-train",
+      "label": "The challenge buttons on Train",
+      "date": "2026-11-09",
+      "tab": "train",
+      "scroll": ".chal-btn",
+      "expect": {
+        "page": "train",
+        "see": ".chal-btn"
+      },
+      "pictures": {
+        "dark": "docs/design/reference/atlas-screens/v254-challenge-buttons-dark.png"
+      },
+      "shown": "2026-11-09",
+      "differs": "The live prototype reaches this Monday with its own test date, so it shows an orange \"Test mode\" strip where the brand bar is."
+    },
+    {
+      "id": "fuel",
+      "screen": "fuel",
+      "label": "Fuel as it opens",
+      "tab": "fuel",
+      "scroll": "top",
+      "expect": {
+        "page": "fuel",
+        "see": "#adj-targets"
+      },
+      "pictures": {
+        "dark": "docs/design/reference/atlas-screens/v254-fuel-dark.png"
+      },
+      "shown": "2026-12-02"
+    },
+    {
+      "id": "fuel-meals",
+      "screen": "fuel",
+      "view": "meals",
+      "label": "Fuel scrolled to the meals, Breakfast open",
+      "tab": "fuel",
+      "steps": [
+        {
+          "click": ".meal-head.meal-toggle",
+          "text": "breakfast"
+        }
+      ],
+      "scroll": "#copy-day",
+      "expect": {
+        "page": "fuel",
+        "see": ".ftool"
+      },
+      "pictures": {
+        "dark": "docs/design/reference/atlas-screens/v254-fuel-meals-dark.png"
+      },
+      "shown": "2026-12-02"
+    },
+    {
+      "id": "fuel-ideas",
+      "screen": "fuel",
+      "view": "meal-ideas",
+      "label": "Meal ideas",
+      "tab": "fuel",
+      "steps": [
+        {
+          "click": "#ideas-open"
+        }
+      ],
+      "scroll": "top",
+      "expect": {
+        "page": "ideas",
+        "see": "#ideas-back"
+      },
+      "pictures": {
+        "dark": "docs/design/reference/atlas-screens/v254-fuel-ideas-dark.png"
+      },
+      "shown": "2026-12-02"
+    },
+    {
+      "id": "journal",
+      "screen": "journal",
+      "state": "nothing-written",
+      "label": "The journal with nothing written yet",
+      "tab": "walk",
+      "steps": [
+        {
+          "click": "#page-mentor button",
+          "text": "^journal$"
+        }
+      ],
+      "scroll": "top",
+      "expect": {
+        "page": "journal",
+        "see": "#walk-write"
+      },
+      "pictures": {
+        "dark": "docs/design/reference/atlas-screens/v254-journal-empty-dark.png"
+      },
+      "shown": "2026-12-02",
+      "golden": {
+        "dark": "mobile/test/features/journal/goldens/journal_empty_dark.png",
+        "light": "mobile/test/features/journal/goldens/journal_empty_light.png"
+      }
+    },
+    {
+      "id": "journal-entries",
+      "screen": "journal",
+      "state": "entries",
+      "label": "The journal with one entry",
+      "tab": "walk",
+      "steps": [
+        {
+          "click": "#page-mentor button",
+          "text": "^journal$"
+        },
+        {
+          "click": ".jr-pen"
+        },
+        {
+          "type": "#cdlg textarea.jr-ta",
+          "value": "Squatted 5 by 135 and it moved well. Thank you, Lord."
+        },
+        {
+          "click": "#cdlg button.btn",
+          "text": "^save$"
+        },
+        {
+          "click": "#cdlg button",
+          "text": "^done$"
+        }
+      ],
+      "scroll": "top",
+      "expect": {
+        "page": "journal",
+        "see": ".jr-it"
+      },
+      "pictures": {
+        "dark": "docs/design/reference/atlas-screens/v254-journal-entries-dark.png"
+      },
+      "shown": "2026-12-02",
+      "golden": {
+        "dark": "mobile/test/features/journal/goldens/journal_dark.png",
+        "light": "mobile/test/features/journal/goldens/journal_light.png"
+      }
+    },
+    {
+      "id": "journal-entry",
+      "screen": "journal-entry",
+      "state": "new-or-change",
+      "label": "A new entry",
+      "tab": "walk",
+      "steps": [
+        {
+          "click": "#page-mentor button",
+          "text": "^journal$"
+        },
+        {
+          "click": ".jr-pen"
+        }
+      ],
+      "expect": {
+        "page": "journal",
+        "see": "#cdlg textarea.jr-ta"
+      },
+      "pictures": {
+        "dark": "docs/design/reference/atlas-screens/v254-journal-new-dark.png"
+      },
+      "shown": "2026-12-02"
+    },
+    {
+      "id": "journal-entry-open",
+      "screen": "journal-entry",
+      "view": "opened",
+      "label": "An entry opened from the journal",
+      "tab": "walk",
+      "steps": [
+        {
+          "click": "#page-mentor button",
+          "text": "^journal$"
+        },
+        {
+          "click": ".jr-pen"
+        },
+        {
+          "type": "#cdlg textarea.jr-ta",
+          "value": "Squatted 5 by 135 and it moved well. Thank you, Lord."
+        },
+        {
+          "click": "#cdlg button.btn",
+          "text": "^save$"
+        },
+        {
+          "click": "#cdlg button",
+          "text": "^done$"
+        },
+        {
+          "click": ".jr-open"
+        }
+      ],
+      "expect": {
+        "page": "journal",
+        "see": "#cdlg"
+      },
+      "pictures": {
+        "dark": "docs/design/reference/atlas-screens/v254-journal-opened-dark.png"
+      },
+      "shown": "2026-12-02",
+      "golden": {
+        "dark": "mobile/test/features/journal/goldens/journal_entry_dark.png",
+        "light": "mobile/test/features/journal/goldens/journal_entry_light.png"
+      }
+    },
+    {
+      "id": "brothers",
+      "screen": "brothers",
+      "label": "Walk, on Brothers",
+      "tab": "walk",
+      "scroll": "top",
+      "expect": {
+        "page": "mentor",
+        "see": ".men-intro"
+      },
+      "pictures": {
+        "dark": "docs/design/reference/atlas-screens/v254-brothers-dark.png"
+      },
+      "shown": "2026-12-02"
+    },
+    {
+      "id": "prayers",
+      "screen": "prayers",
+      "label": "Walk, on Prayers",
+      "tab": "walk",
+      "steps": [
+        {
+          "click": "#page-mentor button",
+          "text": "^prayers$"
+        }
+      ],
+      "scroll": "top",
+      "expect": {
+        "page": "journal",
+        "see": "#page-journal button",
+        "text": "^praying for"
+      },
+      "pictures": {
+        "dark": "docs/design/reference/atlas-screens/v254-prayers-dark.png"
+      },
+      "shown": "2026-12-02"
+    },
+    {
+      "id": "board",
+      "screen": "board",
+      "label": "The Board as it opens",
+      "tab": "board",
+      "scroll": "top",
+      "expect": {
+        "page": "board",
+        "see": "#pts-open"
+      },
+      "pictures": {
+        "dark": "docs/design/reference/atlas-screens/v254-board-dark.png"
+      },
+      "shown": "2026-12-02"
+    },
+    {
+      "id": "board-points",
+      "screen": "board",
+      "view": "how-points-work",
+      "label": "\"How points work\"",
+      "tab": "board",
+      "steps": [
+        {
+          "click": "#pts-open"
+        }
+      ],
+      "expect": {
+        "page": "board",
+        "see": "#cdlg",
+        "text": "how points work"
+      },
+      "pictures": {
+        "dark": "docs/design/reference/atlas-screens/v254-board-points-dark.png"
+      },
+      "shown": "2026-12-02"
+    },
+    {
+      "id": "team",
+      "screen": "team",
+      "label": "The campaign page",
+      "tab": "board",
+      "steps": [
+        {
+          "click": "#bd-camp"
+        }
+      ],
+      "scroll": "top",
+      "expect": {
+        "page": "camp",
+        "see": "#cs-camp"
+      },
+      "pictures": {
+        "dark": "docs/design/reference/atlas-screens/v254-campaign-dark.png"
+      },
+      "shown": "2026-12-02"
+    },
+    {
+      "id": "rally",
+      "screen": "rally",
+      "label": "Rally as it opens",
+      "tab": "checkin",
+      "scroll": "top",
+      "expect": {
+        "page": "checkin",
+        "see": "#post-text"
+      },
+      "pictures": {
+        "dark": "docs/design/reference/atlas-screens/v254-rally-dark.png"
+      },
+      "shown": "2026-12-02"
+    },
+    {
+      "id": "legal",
+      "screen": "legal",
+      "label": "The agreement a new man sees first",
+      "firstRun": "none",
+      "expect": {
+        "see": "#lg-gate button",
+        "text": "^i agree$"
+      },
+      "pictures": {
+        "dark": "docs/design/reference/atlas-screens/v254-legal-gate-dark.png"
+      },
+      "shown": "2026-12-02"
+    },
+    {
+      "id": "legal-documents",
+      "screen": "legal",
+      "view": "documents",
+      "label": "The legal documents, in Settings",
+      "tab": "today",
+      "steps": [
+        {
+          "click": ".me-btn"
+        },
+        {
+          "click": "#prof-gear"
+        },
+        {
+          "click": "#page-settings .set-open",
+          "text": "^legal"
+        }
+      ],
+      "scroll": "#h-s-legal-body",
+      "expect": {
+        "page": "settings",
+        "see": "#h-s-legal-body button",
+        "text": "terms of use"
+      },
+      "pictures": {
+        "dark": "docs/design/reference/atlas-screens/v254-legal-documents-dark.png"
+      },
+      "shown": "2026-12-02"
+    },
+    {
+      "id": "legal-terms",
+      "screen": "legal",
+      "view": "terms",
+      "label": "The Terms of Use, opened",
+      "tab": "today",
+      "steps": [
+        {
+          "click": ".me-btn"
+        },
+        {
+          "click": "#prof-gear"
+        },
+        {
+          "click": "#page-settings .set-open",
+          "text": "^legal"
+        },
+        {
+          "click": "#h-s-legal-body button",
+          "text": "terms of use"
+        }
+      ],
+      "expect": {
+        "see": "#lg-view #lg-vt",
+        "text": "terms"
+      },
+      "pictures": {
+        "dark": "docs/design/reference/atlas-screens/v254-legal-terms-dark.png"
+      },
+      "shown": "2026-12-02"
+    },
+    {
+      "id": "setup",
+      "screen": "setup",
+      "label": "The setup wizard's first step",
+      "firstRun": "agree",
+      "expect": {
+        "see": "#onb button"
+      },
+      "pictures": {
+        "dark": "docs/design/reference/atlas-screens/v254-setup-dark.png"
+      },
+      "shown": "2026-12-02"
+    },
+    {
+      "id": "profile",
+      "screen": "profile",
+      "label": "His profile",
+      "tab": "today",
+      "steps": [
+        {
+          "click": ".me-btn"
+        }
+      ],
+      "scroll": "top",
+      "expect": {
+        "page": "profile",
+        "see": "#prof-gear"
+      },
+      "pictures": {
+        "dark": "docs/design/reference/atlas-screens/v254-profile-dark.png"
+      },
+      "shown": "2026-12-02"
+    },
+    {
+      "id": "help",
+      "screen": "help",
+      "label": "\"How this page works\", on Today",
+      "tab": "today",
+      "steps": [
+        {
+          "click": ".help-btn:not(.ask-btn)"
+        }
+      ],
+      "expect": {
+        "see": "#cdlg .help-box"
+      },
+      "pictures": {
+        "dark": "docs/design/reference/atlas-screens/v254-help-dark.png"
+      },
+      "shown": "2026-12-02"
+    },
+    {
+      "id": "help-ask",
+      "screen": "help",
+      "view": "ask",
+      "label": "Ask",
+      "tab": "today",
+      "steps": [
+        {
+          "click": ".help-btn.ask-btn"
+        }
+      ],
+      "expect": {
+        "see": "#cdlg input.ask-in"
+      },
+      "pictures": {
+        "dark": "docs/design/reference/atlas-screens/v254-ask-dark.png"
+      },
+      "shown": "2026-12-02"
+    },
+    {
+      "id": "owner-tools",
+      "screen": "owner-tools",
+      "label": "Owner tools, reached from Settings",
+      "tab": "today",
+      "steps": [
+        {
+          "click": ".me-btn"
+        },
+        {
+          "click": "#prof-gear"
+        },
+        {
+          "click": "#set-owner"
+        }
+      ],
+      "scroll": "top",
+      "expect": {
+        "page": "owner",
+        "see": "#own-back"
+      },
+      "pictures": {
+        "dark": "docs/design/reference/atlas-screens/v254-owner-tools-dark.png"
+      },
+      "shown": "2026-12-02"
+    }
+  ],
+  "without": [
+    {
+      "screen": "launch",
+      "why": "cannot-reach",
+      "reason": "v254 shows a loading screen for a few seconds and then leaves it by itself. A recipe can only press, type and scroll, so it cannot hold that screen for a picture. The app's own start-up check, Today or Build status, has no counterpart in v254."
+    },
+    {
+      "screen": "build-status",
+      "why": "new-in-app",
+      "reason": "Build status explains a start-up or storage failure and shows the practice-Firebase connection. The prototype has no start-up check, no store and no Firebase connection."
+    },
+    {
+      "screen": "check-in",
+      "why": "from-contract",
+      "reason": "The check before a workout and \"Stop: pain\" come from the contract FNS-008. v254 has no check-in page; its nearest part is the \"Before you lift\" note on the workout page."
+    },
+    {
+      "screen": "sign-in",
+      "why": "from-contract",
+      "reason": "Sign-in comes from the S4a contract. The prototype has no sign-in: it takes the man's identity from the Claude runtime it runs in."
+    },
+    {
+      "screen": "account",
+      "why": "from-contract",
+      "reason": "The account page comes from the S4a contract. The prototype has no accounts of its own, so it has no page for one."
+    }
+  ]
+}

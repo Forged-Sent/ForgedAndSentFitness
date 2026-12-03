@@ -62,6 +62,10 @@ update-by: edit WORK.md then run tooling/knowledge/work_board.py --write
 	**Note:** Maintainer: the Atlas's **Waiting on you** list is the queue of decisions; the S4a contract's three open questions (W1, W2, W3) hold up the most. Agents: when a pull request builds or changes a screen, update its items in `docs/architecture/explorer/page-flow.json` in the same pull request, give each built item the test that shows it, and run `build_explorer.py --check --strict` when editing that file
 	**Branch or PR:** branch `claude/atlas-followup`
 	[Edit this row in WORK](WORK.md)
+- [x] **Atlas: every screen shows its prototype picture**
+	**Note:** Maintainer and colleague: use it for the design review. Agents: when a pull request adds a screen or a state, add its recipe and picture as [the Atlas guide](../architecture/explorer/README.md#prototype-pictures) says
+	**Branch or PR:** branch `claude/atlas-prototype-link`
+	[Edit this row in WORK](WORK.md)
 - [x] **Project 101 teaching path**
 	**Note:** Use the 25-minute course and manual lesson checklist. Commands are source-checked; the friend's Windows/Mac/device walkthrough and Obsidian rendering still need to be exercised
 	**Branch or PR:** [#63](https://github.com/Forged-Sent/ForgedAndSentFitness/pull/63)

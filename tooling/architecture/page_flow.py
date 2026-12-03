@@ -22,10 +22,16 @@ page and the open decision records is reported, never enforced.
 A built item is tested only when it names a test of its own: a file in a
 linked contract's verified_tests record and a quoted line of that file. A
 screen having tests earns its items nothing.
+
+Prototype pictures come from the recipe file the inventory names
+(``prototypeRecipes``). A recipe that names a screen or a state the inventory
+does not have is a fault. A picture or golden image file that is missing or
+renamed is drift: the picture is left out and listed under ``attention``.
 """
 from __future__ import annotations
 
 import copy
+import json
 import re
 import runpy
 from pathlib import Path, PurePosixPath
@@ -53,6 +59,8 @@ CONTRACT_PATH = re.compile(r"docs/features/[^/]+/(?:requirements|feature)\.md\Z"
 DECISION_PATH = re.compile(r"docs/decisions/\d{4}-\d{2}-\d{2}-[^/]+\.md\Z")
 PROTOTYPE_VIEW = re.compile(r"function ((?:draw|open)[A-Z][A-Za-z0-9]*)\s*\(")
 PROTOTYPE = "index.html"
+# The shape of the recipe file is checked by the module the capture script and the preview use.
+RECIPES = runpy.run_path(str(Path(__file__).resolve().parents[1] / "prototype" / "recipes.py"))
 PARITY = "docs/knowledge/PROTOTYPE-PARITY.md"
 WORK = "docs/knowledge/WORK.md"
 
@@ -429,8 +437,14 @@ def build_page_flow(root: Path, known: set[str], model: dict, raw: dict, strict:
         page_source = parts[0]["path"] if parts else None
         kept_paths = {part["path"] for part in kept}
 
+        state_ids = set()
         for state in screen.setdefault("states", []):
             required(state, f"{ident} state", label=str, availability=str)
+            # A state has an id only when something points at it: a prototype recipe, a link.
+            if "id" in state:
+                if not isinstance(state["id"], str) or not IDENTIFIER.fullmatch(state["id"]) or state["id"] in state_ids:
+                    fail(f"{ident}: invalid or duplicate state id: {state['id']}")
+                state_ids.add(state["id"])
             one_of(state["availability"], ("implemented", "planned"), f"{ident}: state availability")
             if state["availability"] == "implemented" and not implemented:
                 fail(f"{ident}: an unbuilt screen cannot have a built state")
@@ -538,6 +552,69 @@ def build_page_flow(root: Path, known: set[str], model: dict, raw: dict, strict:
         strings(screen.setdefault("prototype", []), f"{ident}: prototype")
         strings(screen.setdefault("parity", []), f"{ident}: parity")
         screen["attention"] = len(drifted) - seen
+
+    # ---- prototype: a picture per recipe, or the reason there is none -----------
+    for screen in screens.values():
+        screen["prototypeViews"], screen["prototypeWithout"] = [], None
+    data["prototypeSource"], assets = None, []
+    if "prototypeRecipes" in data:
+        if not isinstance(data["prototypeRecipes"], str):
+            fail("prototypeRecipes must name the recipe file")
+        text = source(data["prototypeRecipes"])
+        try:
+            listed_recipes = json.loads(text)
+            RECIPES["check"](listed_recipes)
+        except ValueError as exc:
+            fail(str(exc))
+
+        def picture(path, where, what):
+            """The path when the file is there to show; otherwise drift, and no picture."""
+            inside(path)
+            if path not in known or not (root / path).is_file():
+                drift(where, f"{what} is missing: {path}", path)
+                return None
+            assets.append(path)
+            return path
+
+        for recipe in listed_recipes["recipes"]:
+            screen = screens.get(recipe["screen"])
+            if screen is None:
+                fail(f"prototype recipe {recipe['id']}: unknown screen {recipe['screen']}")
+            state = None
+            if "state" in recipe:
+                state = next((s for s in screen["states"] if s.get("id") == recipe["state"]), None)
+                if state is None:
+                    fail(f"prototype recipe {recipe['id']}: unknown state {recipe['state']} on {screen['id']}")
+            where, seen = f"{screen['label']}: prototype picture", len(drifted)
+            shots = {theme: path for theme, path in recipe["pictures"].items()
+                     if picture(path, where, "prototype picture")}
+            golden = {theme: path for theme, path in recipe.get("golden", {}).items()
+                      if picture(path, f"{screen['label']}: golden image", "golden image")}
+            screen["attention"] += len(drifted) - seen
+            screen["prototypeViews"].append({
+                "id": recipe["id"], "label": recipe["label"], "state": recipe.get("state"), "view": recipe.get("view"),
+                "shown": recipe["shown"], "differs": recipe.get("differs"), "pictures": shots, "golden": golden,
+                "address": RECIPES["address"](recipe), "stale": len(drifted) > seen})
+            if state is not None:
+                state["prototypeView"] = recipe["id"]
+        for entry in listed_recipes.get("without", []):
+            screen = screens.get(entry["screen"])
+            if screen is None:
+                fail(f"prototype recipes: a reason is given for an unknown screen: {entry['screen']}")
+            screen["prototypeWithout"] = {"why": entry["why"], "whyLabel": RECIPES["WITHOUT"][entry["why"]],
+                                          "reason": entry["reason"]}
+        data["prototypeSource"] = {**{key: listed_recipes["source"].get(key) for key in ("version", "commit", "path", "branch")},
+                                   "recipes": data["prototypeRecipes"]}
+    pictured = [s["id"] for s in screens.values() if any(view["pictures"] for view in s["prototypeViews"])]
+    # A screen with no picture and no reason is reported, like the rest of coverage. It fails nothing.
+    data["prototypeCoverage"] = {
+        "total": len(screens), "pictured": len(pictured),
+        "without": [{"id": s["id"], "label": s["label"], **s["prototypeWithout"]} for s in screens.values()
+                    if s["id"] not in pictured and s["prototypeWithout"]],
+        "unexplained": [{"id": s["id"], "label": s["label"]} for s in screens.values()
+                        if s["id"] not in pictured and not s["prototypeWithout"]]}
+    # Every file the Atlas shows as a picture. The build copies these and nothing else.
+    data["assets"] = sorted(set(assets))
 
     archived = indexed(data["archived"], "archived item", allow_empty=True)
     for item in archived.values():

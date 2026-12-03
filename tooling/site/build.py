@@ -199,6 +199,29 @@ def build_atlas(work: Path) -> None:
     atlas_tools["write"](ROOT, work / "atlas", catalog)
 
 
+def publish_atlas_pictures(atlas: Path, published: Path) -> int:
+    """Put the pictures the Atlas shows beside its page, and say how many.
+
+    The Atlas build wrote <atlas>/assets with the files its page flow names and
+    nothing else: tracked PNG files from docs/design/reference and from the
+    golden-image folders under mobile/test. This copies that folder as it is,
+    and refuses anything in it that is not a picture.
+    """
+    source = atlas / "assets"
+    if not source.is_dir():
+        return 0
+    count = 0
+    for file in sorted(source.rglob("*")):
+        if file.is_symlink() or (not file.is_dir() and file.suffix != ".png"):
+            raise ValueError(f"Not a picture the Atlas may publish: {file.relative_to(source).as_posix()}")
+        if file.is_file():
+            target = published / "assets" / file.relative_to(source)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(file, target)
+            count += 1
+    return count
+
+
 def build(quartz: Path, snapshot: Path, decision_fixtures: Path | None = None) -> dict:
     start = time.monotonic()
     actual = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=quartz, text=True).strip()
@@ -220,6 +243,7 @@ def build(quartz: Path, snapshot: Path, decision_fixtures: Path | None = None) -
         security_errors = check_output(output)
         (output / "atlas").mkdir(exist_ok=True)
         shutil.copyfile(work / "atlas/Architecture-Atlas.html", output / "atlas/index.html")
+        atlas_pictures = publish_atlas_pictures(work / "atlas", output / "atlas")
         for page in output.rglob("*.html"):
             text = page.read_text(encoding="utf-8")
             if "</head>" not in text:
@@ -236,7 +260,7 @@ def build(quartz: Path, snapshot: Path, decision_fixtures: Path | None = None) -
                 reset_generated(folder, work)
             summary = stage_content(ROOT, content, data, decision_fixtures)
             continue
-        summary.update(result)
+        summary.update(result, atlas_pictures=atlas_pictures)
         break
     summary.update({"quartz_sha": actual, "build_seconds": round(time.monotonic() - start, 2)})
     (work / "report.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")

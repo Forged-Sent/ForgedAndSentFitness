@@ -32,6 +32,8 @@ For a first lesson and the exact board/vault setup, use [Project 101](PROJECT-10
 - Actual prototype: http://127.0.0.1:43117/index.html
 - Generated Atlas: http://127.0.0.1:43117/build/architecture-explorer/Architecture-Atlas.html
 
+Through this server the Atlas's prototype pictures and golden images do not load: its allowlist serves the Atlas page, not the picture files. Each picture's place says so and links to the file on GitHub. To see the pictures, open `build/architecture-explorer/Architecture-Atlas.html` from that folder, or use the docs site.
+
 The server does **not** start Firebase, access production accounts, install plugins, or write to the prototype. The only generated files are under the already-ignored `build/architecture-explorer/` directory. Only one preview can own port 43117. A second launch stops with **"Port 43117 is already in use"** instead of sharing the port (on Windows the server requests exclusive ownership). Close the other preview window and retry; if you just closed one, wait about a minute. Never trust a page on this port unless a preview window says it is serving.
 
 ## What the prototype can and cannot do here

@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from build_explorer import build_catalog, produce_data_js, symbols_for, dependencies
+from build_explorer import build_catalog, copy_assets, produce_data_js, symbols_for, dependencies
 
 
 class ExplorerTests(unittest.TestCase):
@@ -92,6 +92,33 @@ class ExplorerTests(unittest.TestCase):
         self.assertEqual(edges[0]["kind"],"import")
         self.assertEqual(edges[0]["confidence"],"explicit")
 
+
+    def test_only_the_pictures_the_page_flow_names_are_copied_beside_the_atlas(self):
+        picture, golden = "docs/design/reference/s1-today/v254-today-dark.png", "mobile/test/app/goldens/shell_dark.png"
+        for path in (picture, golden, "docs/design/reference/s1-today/README.md"):
+            (self.root/path).parent.mkdir(parents=True, exist_ok=True)
+            (self.root/path).write_bytes(b"png")
+        out = self.root/"build"
+        (out/"assets/left-over").mkdir(parents=True)
+        copy_assets(self.root, out, [picture, golden], {picture, golden})
+        copied = sorted(p.relative_to(out/"assets").as_posix() for p in (out/"assets").rglob("*") if p.is_file())
+        self.assertEqual(copied, [picture, golden])
+        copy_assets(self.root, out, [], set())
+        self.assertFalse((out/"assets").exists())
+
+    def test_a_file_that_is_not_a_tracked_picture_is_never_copied(self):
+        (self.root/"docs/design/reference/a").mkdir(parents=True)
+        (self.root/"docs/design/reference/a/b.png").write_bytes(b"png")
+        refused = [
+            ("mobile/lib/main.dart", {"mobile/lib/main.dart"}),                      # not a picture
+            ("docs/readme.md", {"docs/readme.md"}),                                  # not in a picture folder
+            ("docs/design/reference/a/b.png", set()),                                # there, and not tracked
+            ("docs/design/reference/../../mobile/lib/main.png", {"mobile/lib/main.png"}),
+            ("/etc/passwd.png", {"/etc/passwd.png"}),
+        ]
+        for path, known in refused:
+            with self.subTest(path=path), self.assertRaisesRegex(ValueError, "Not a tracked picture"):
+                copy_assets(self.root, self.root/"build", [path], known)
 
     def test_browser_code_does_not_iterate_query_selector_single_element(self):
         src = (Path(__file__).resolve().parents[2] /

@@ -24,6 +24,9 @@ class BuildTests(unittest.TestCase):
         def atlas(work):
             (work / "atlas").mkdir()
             (work / "atlas/Architecture-Atlas.html").write_text("<html><head></head><body>Atlas</body></html>", encoding="utf-8")
+            picture = work / "atlas/assets/docs/design/reference/s1-today/v254-today-dark.png"
+            picture.parent.mkdir(parents=True)
+            picture.write_bytes(b"png")
 
         def renderer(quartz, content, output):
             renders.append(sorted(p.relative_to(content).as_posix() for p in content.rglob("*.md")))
@@ -75,6 +78,9 @@ class BuildTests(unittest.TestCase):
                 self.assertEqual(result["security_errors"], [])
                 self.assertTrue((root / "build/docs-site/public/index.html").exists())
                 self.assertFalse((root / "build/docs-site/public/proposed/pr-100").exists())
+                # The Atlas's pictures are published beside its page, on the last render too.
+                self.assertEqual(result["atlas_pictures"], 1)
+                self.assertEqual((root / "build/docs-site/public/atlas/assets/docs/design/reference/s1-today/v254-today-dark.png").read_bytes(), b"png")
                 self.assertIn("Preview unavailable", (root / "build/docs-site/content/knowledge/LIVE.md").read_text(encoding="utf-8"))
 
     def test_newly_discovered_pr_failures_are_isolated_on_later_passes(self):
@@ -97,6 +103,20 @@ class BuildTests(unittest.TestCase):
                     self.exercise_build(fault, root)
                 report = json.loads((root / "build/docs-site/report.json").read_text(encoding="utf-8"))
                 self.assertTrue(report["broken_internal_links"] or report["security_errors"])
+
+    def test_only_pictures_are_published_beside_the_atlas(self):
+        with tempfile.TemporaryDirectory() as folder:
+            atlas, published = Path(folder) / "atlas", Path(folder) / "public/atlas"
+            self.assertEqual(build.publish_atlas_pictures(atlas, published), 0)
+            for name in ("docs/design/reference/a/one.png", "mobile/test/app/goldens/two.png"):
+                (atlas / "assets" / name).parent.mkdir(parents=True)
+                (atlas / "assets" / name).write_bytes(b"png")
+            self.assertEqual(build.publish_atlas_pictures(atlas, published), 2)
+            self.assertEqual(sorted(p.relative_to(published).as_posix() for p in published.rglob("*.png")),
+                             ["assets/docs/design/reference/a/one.png", "assets/mobile/test/app/goldens/two.png"])
+            (atlas / "assets/docs/notes.html").write_text("<script>alert(1)</script>", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "Not a picture the Atlas may publish: docs/notes.html"):
+                build.publish_atlas_pictures(atlas, published)
 
     def test_atlas_filter_removes_excluded_documents_and_dependencies(self):
         visible, hidden = "docs/HOME.md", "docs/knowledge/archive/old.md"

@@ -1,14 +1,33 @@
 #!/usr/bin/env python3
-"""Screenshot the HTML prototype at phone size, in dark and light, as a visual reference.
+"""Screenshot the HTML prototype at phone size, as a visual reference.
 
-Used to compare Flutter golden images with the prototype by eye. It reads one
+Used to compare Flutter golden images with the prototype by eye, and to give
+every screen in the Architecture Atlas its prototype picture. It reads one
 prototype file out of git, adds the local stand-in for the claude.ai runtime
-(dev/mock-claude.js) and a small script that gets past the first-run screens,
-then asks a headless Chrome or Edge for a screenshot of each page and theme.
+(dev/mock-claude.js) and the driver that presses the buttons
+(tooling/prototype/driver.js), then asks a headless Chrome or Edge for a
+screenshot.
+
+There are two ways to say what to capture.
+
+Recipes. A recipe says how to reach one Atlas screen, or one state of it: the
+tab, then what to press and type, then where to scroll. They are all in
+docs/architecture/explorer/prototype-recipes.json, which also pins the
+prototype file by commit. Each recipe names its own picture files.
+
+    python3 dev/capture_prototype_reference.py --list
+    python3 dev/capture_prototype_reference.py --recipes missing
+    python3 dev/capture_prototype_reference.py --recipes fuel,board
+    python3 dev/capture_prototype_reference.py --recipes all --out build/prototype-check
+
+The last form takes every picture again into another folder (as
+<folder>/<area>/<file>), to check the recipes without touching the pictures
+in the repository.
+
+Pages, the older form, for a picture no recipe names:
 
     python3 dev/capture_prototype_reference.py
     python3 dev/capture_prototype_reference.py --source origin/main:index.html --pages today,fuel
-    python3 dev/capture_prototype_reference.py --out some/other/folder
     python3 dev/capture_prototype_reference.py --out docs/design/reference/s1-today \
         --pages "today,today@#tasks,today+devo,today+devo@end"
     python3 dev/capture_prototype_reference.py --out docs/design/reference/s1-today \
@@ -21,14 +40,15 @@ A page is a tab's data-page name. Two things may follow it:
 
 --date shows the prototype as it would look on another day, by setting the
 prototype's own test date (the "fs-test-date" key its Settings page writes).
-The date is then part of each file name.
+The date is then part of each file name. A recipe carries its own date.
 
-Nothing in the repository is changed except the PNG files written to --out.
-The preview is built in a temporary folder and deleted afterwards.
+Nothing in the repository is changed except the PNG files, and the "shown"
+date of a recipe whose picture was taken again. The preview is built in a
+temporary folder and deleted afterwards.
 
 What the pictures are and are not:
 - They show the prototype as it renders today: the date on Today is the day
-  the script ran, or the --date given, and the mission line changes daily.
+  the script ran, or the date given, and the mission line changes daily.
 - Fonts come from Google Fonts over the network, as in the prototype. Offline,
   the browser falls back to system fonts and the pictures are not a reference.
 - The mock runtime is not a backend. These are pictures of layout and color only.
@@ -36,18 +56,21 @@ What the pictures are and are not:
 from __future__ import annotations
 
 import argparse
+import datetime
+import json
 import re
 import shutil
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
-from urllib.parse import urlencode
 
 ROOT = Path(__file__).resolve().parent.parent
-DEFAULT_SOURCE = "origin/app/v241-bold:versions/app-v254.html"   # decision Q1: v254 for layout
+sys.path.insert(0, str(ROOT / "tooling" / "prototype"))
+import preview  # noqa: E402
+import recipes as recipe_file  # noqa: E402
+
 DEFAULT_OUT = "docs/design/reference/s0-shell"
-WIDTH, HEIGHT = 390, 844
 BROWSERS = (
     r"C:\Program Files\Google\Chrome\Application\chrome.exe",
     r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
@@ -56,76 +79,7 @@ BROWSERS = (
     "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
     "google-chrome", "chromium", "chromium-browser", "msedge",
 )
-
-# Runs before the prototype's own script, which reads its test date once as
-# it starts. Each picture uses a fresh browser profile, so the date set here
-# is gone afterwards.
-DATE_HOOK = r"""
-<script>
-(function () {
-  var date = new URLSearchParams(location.search).get("date") || "";
-  if (/^\d{4}-\d{2}-\d{2}$/.test(date)) { try { localStorage.setItem("fs-test-date", date); } catch (e) {} }
-})();
-</script>
-"""
-
-# Runs inside the page. Agrees to the legal gate, skips the setup wizard,
-# opens the requested page, sets the theme, and scrolls to the top. It only
-# clicks buttons a person would click; it does not touch the app's data.
-BOOTSTRAP = r"""
-<script>
-(function () {
-  var query = new URLSearchParams(location.search);
-  var page = query.get("page") || "today", theme = query.get("theme") || "dark";
-  var opens = query.get("open") || "", where = query.get("at") || "";
-  var shown = function (el) { return !!(el && el.offsetParent !== null); };
-  var buttons = function (root) { return Array.prototype.filter.call(root.querySelectorAll("button"), shown); };
-  var named = function (root, re) { return buttons(root).filter(function (b) { return re.test(b.textContent.trim()); })[0]; };
-  var polls = 0, quiet = 0;
-  function next() {
-    if (++polls > 120) return open();
-    var agree = named(document, /^i agree$/i);
-    if (agree) {
-      var box = Array.prototype.filter.call(document.querySelectorAll("input[type=checkbox]"), shown)[0];
-      if (box && !box.checked) box.click();
-      agree.click(); quiet = 0; return setTimeout(next, 300);
-    }
-    var wizard = document.getElementById("onb") || document.querySelector(".onb, [id^=onb]");
-    // The wizard covers the screen with a fixed layer, so test its buttons, not the layer.
-    if (wizard && buttons(wizard).length) {
-      var b = named(wizard, /go to today/i) || named(wizard, /skip/i) || named(wizard, /let.s get set up|^next$/i);
-      if (b) { b.click(); quiet = 0; return setTimeout(next, 300); }
-    }
-    var busy = document.documentElement.classList.contains("boot") || !!document.getElementById("splash");
-    quiet = busy ? 0 : quiet + 1;
-    if (quiet < 8) return setTimeout(next, 300);   // nothing to click for a while: the app is ready
-    open();
-  }
-  function open() {
-    var tab = document.querySelector('.tabbar button[data-page="' + page + '"]');
-    if (tab) tab.click();
-    setTimeout(function () {
-      document.documentElement.setAttribute("data-theme", theme);
-      // The devotional box is the first row of Today's list.
-      var row = opens === "devo" ? document.querySelector("#tasks li.item .hit") : null;
-      if (row) row.click();
-      setTimeout(place, row ? 600 : 0);
-    }, 500);
-  }
-  function place() {
-    var scroller = document.getElementById("scroll");
-    if (!scroller) return;
-    var target = where && where !== "end" ? document.querySelector(where) : null;
-    scroller.scrollTop = where === "end" ? scroller.scrollHeight
-      : target ? scroller.scrollTop + target.getBoundingClientRect().top - scroller.getBoundingClientRect().top - 12
-      : 0;
-    // The reading unlocks Amen from its scroll handler.
-    scroller.dispatchEvent(new Event("scroll"));
-  }
-  window.addEventListener("load", function () { setTimeout(next, 500); });
-})();
-</script>
-"""
+REPORTED = re.compile(r'data-fs-recipe="([^"]*)"(?: data-fs-message="([^"]*)")?')
 
 
 def find_browser(explicit: str | None) -> str:
@@ -133,32 +87,6 @@ def find_browser(explicit: str | None) -> str:
         if candidate and (Path(candidate).is_file() or shutil.which(candidate)):
             return candidate if Path(candidate).is_file() else shutil.which(candidate)
     raise SystemExit("No Chrome or Edge found. Pass --browser with the path to one.")
-
-
-def prototype_html(source: str) -> str:
-    done = subprocess.run(["git", "show", source], cwd=ROOT, capture_output=True)
-    if done.returncode:
-        raise SystemExit(f"Cannot read {source} from git: {done.stderr.decode(errors='replace').strip()}")
-    return done.stdout.decode("utf-8")
-
-
-# A desktop browser will not make a window as narrow as a phone, so the
-# prototype is shown in a phone-sized frame at the top left of the window and
-# the screenshot, which is cut to the requested size, shows exactly that frame.
-FRAME = f"""<!doctype html><meta charset="utf-8"><body style="margin:0;background:#000">
-<iframe id="phone" style="border:0;display:block;width:{WIDTH}px;height:{HEIGHT}px"></iframe>
-<script>document.getElementById("phone").src = "preview.html" + location.search;</script>
-"""
-
-
-def build_preview(folder: Path, source: str) -> Path:
-    shutil.copyfile(ROOT / "dev" / "mock-claude.js", folder / "mock-claude.js")
-    (folder / "preview.html").write_text(
-        '<meta charset="utf-8">\n<script src="mock-claude.js"></script>\n' + DATE_HOOK
-        + prototype_html(source) + BOOTSTRAP, encoding="utf-8")
-    frame = folder / "frame.html"
-    frame.write_text(FRAME, encoding="utf-8")
-    return frame
 
 
 def parse_view(spec: str) -> tuple[str, str, str, str]:
@@ -169,54 +97,176 @@ def parse_view(spec: str) -> tuple[str, str, str, str]:
     return page, opens, where, label
 
 
-def capture(browser: str, page: Path, view: tuple[str, str, str, str], theme: str, target: Path, profile: Path,
-            date: str = "") -> None:
-    name, opens, where, _ = view
-    url = page.as_uri() + "?" + urlencode({"page": name, "theme": theme, "open": opens, "at": where, "date": date})
+def page_recipe(number: int, view: tuple[str, str, str, str], date: str) -> dict:
+    """The older "today+devo@end" form, as a recipe the driver can run."""
+    page, opens, where, _ = view
+    recipe = {"id": f"page-{number}", "screen": "page", "label": page, "tab": page, "steps": [],
+              "scroll": where or "top", "expect": {"see": ".tabbar"}}
+    if opens == "devo":
+        # The devotional box is the first row of Today's list.
+        recipe["steps"].append({"click": "#tasks li.item .hit"})
+    elif opens:
+        raise SystemExit(f'Only "+devo" can follow a page name, not "+{opens}". Write a recipe for anything else.')
+    if date:
+        recipe["date"] = date
+    return recipe
+
+
+class Missed(Exception):
+    """A recipe did not reach the place it describes."""
+
+
+def capture(browser: str, frame: Path, recipe_id: str, theme: str, target: Path, profile: Path, size: dict) -> None:
+    url = f"{frame.as_uri()}#recipe={recipe_id}&theme={theme}"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    if target.exists():
+        target.unlink()
     command = [
         browser, "--headless=new", "--disable-gpu", "--hide-scrollbars", "--no-first-run",
         "--no-default-browser-check", f"--user-data-dir={profile}",
-        f"--window-size={WIDTH},{HEIGHT}", "--force-device-scale-factor=1",
+        f"--window-size={size['width']},{size['height']}", "--force-device-scale-factor=1",
         # The page's own timers (splash, first-run screens) run on this clock.
-        "--virtual-time-budget=60000", f"--screenshot={target}", url,
+        "--virtual-time-budget=90000", f"--screenshot={target}", "--dump-dom", url,
     ]
-    done = subprocess.run(command, capture_output=True, text=True, timeout=180)
+    done = subprocess.run(command, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=240)
     if done.returncode or not target.is_file():
         raise SystemExit(f"Browser did not write {target.name}: {done.stderr.strip()[-400:]}")
+    # The driver says whether it reached the place the recipe describes. A
+    # picture of the wrong screen is worse than no picture.
+    said = REPORTED.search(done.stdout)
+    status, message = (said.group(1), said.group(2) or "") if said else ("silent", "the driver reported nothing")
+    if status != "ok":
+        target.unlink()
+        raise Missed(f"{recipe_id} ({theme}) did not land where it should: {status}: {message}")
+
+
+def shown_as(path: Path, root: Path = ROOT) -> str:
+    return path.relative_to(root).as_posix() if path.is_relative_to(root) else str(path)
+
+
+def plan(args: argparse.Namespace, known: dict[str, dict], root: Path = ROOT):
+    """What to capture: (recipe id, theme, picture file) for each picture, any page recipes, and --out."""
+    out = None
+    if args.out or not args.recipes:
+        out = Path(args.out or DEFAULT_OUT)
+        out = out.resolve() if out.is_absolute() else (root / out).resolve()
+
+    jobs: list[tuple[str, str, Path]] = []
+    extra: list[dict] = []
+    if args.recipes:
+        if args.recipes == "all":
+            chosen = list(known)
+        elif args.recipes == "missing":
+            chosen = [i for i, r in known.items() if not all((root / p).is_file() for p in r["pictures"].values())]
+        else:
+            chosen = [i.strip() for i in args.recipes.split(",") if i.strip()]
+            unknown = [i for i in chosen if i not in known]
+            if unknown:
+                raise SystemExit(f"No recipe is called {', '.join(unknown)}. Run with --list.")
+        for ident in chosen:
+            for theme, path in known[ident]["pictures"].items():
+                if args.themes and theme not in [t.strip() for t in args.themes.split(",")]:
+                    continue
+                if args.recipes == "missing" and not out and (root / path).is_file():
+                    continue    # a picture that is there is never taken again by "missing"
+                # Under --out the area folder is kept: two areas may use one file name.
+                jobs.append((ident, theme, out.joinpath(*Path(path).parts[-2:]) if out else root / path))
+    else:
+        # The older form. The file names are the ones the first 28 pictures were given.
+        views = [parse_view(p.strip()) for p in (args.pages or "today,walk").split(",") if p.strip()]
+        for number, view in enumerate(views):
+            extra.append(page_recipe(number, view, args.date))
+            for theme in [t.strip() for t in (args.themes or "dark,light").split(",") if t.strip()]:
+                label = f"{view[3]}-{args.date}" if args.date else view[3]
+                jobs.append((extra[-1]["id"], theme, out / f"{args.prefix}-{label}-{theme}.png"))
+    return jobs, extra, out
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--source", default=DEFAULT_SOURCE,
-                        help=f"git revision and path of the prototype file (default: {DEFAULT_SOURCE})")
-    parser.add_argument("--pages", default="today,walk",
+    parser.add_argument("--recipes",
+                        help='recipes to capture: "all", "missing" (those whose picture file is not there yet), '
+                             "or recipe ids separated by commas")
+    parser.add_argument("--list", action="store_true", help="list the recipes and their picture files, and stop")
+    parser.add_argument("--source",
+                        help="for --pages: git revision and path of another prototype file "
+                             "(default: the commit pinned in the recipe file)")
+    parser.add_argument("--pages",
                         help="comma-separated data-page names from the prototype's tab bar, each optionally "
                              'followed by "+devo" and "@where" (default: today,walk)')
-    parser.add_argument("--themes", default="dark,light", help="comma-separated: dark, light")
-    parser.add_argument("--prefix", default="v254", help="start of each file name (default: v254)")
+    parser.add_argument("--themes", help="comma-separated: dark, light (default for --pages: dark,light; "
+                                         "for --recipes: the themes each recipe names a picture for)")
+    parser.add_argument("--prefix", default="v254", help="for --pages: start of each file name (default: v254)")
     parser.add_argument("--date", default="",
-                        help="show the prototype as on this day, YYYY-MM-DD (default: the day the script runs)")
-    parser.add_argument("--out", default=DEFAULT_OUT, help=f"folder for the PNG files (default: {DEFAULT_OUT})")
+                        help="for --pages: show the prototype as on this day, YYYY-MM-DD (default: the day the script runs)")
+    parser.add_argument("--out", help=f"folder for the PNG files (default for --pages: {DEFAULT_OUT}; "
+                                      "for --recipes: each recipe's own picture files)")
     parser.add_argument("--browser", help="path to Chrome or Edge, if it is not in a usual place")
     args = parser.parse_args()
 
     if args.date and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", args.date):
         raise SystemExit("--date must be YYYY-MM-DD.")
+    if args.recipes and (args.pages or args.source or args.date):
+        raise SystemExit("--recipes takes its prototype file and its dates from the recipe file; "
+                         "leave out --pages, --source and --date.")
+    try:
+        data = recipe_file.load(ROOT)
+        recipe_file.check(data)
+    except (OSError, ValueError) as exc:
+        raise SystemExit(str(exc))
+    size, pinned = data["size"], data["source"]
+    known = {recipe["id"]: recipe for recipe in data["recipes"]}
+    if args.list:
+        for recipe in data["recipes"]:
+            place = " / ".join(part for part in (recipe["screen"], recipe.get("state") or recipe.get("view")) if part)
+            print(f"{recipe['id']}: {place}: {recipe['label']}")
+            for theme, path in recipe["pictures"].items():
+                print(f"    {theme}: {path}{'' if (ROOT / path).is_file() else '  (not captured yet)'}")
+        return 0
+
+    jobs, extra, out = plan(args, known)
     browser = find_browser(args.browser)
-    out = (ROOT / args.out).resolve() if not Path(args.out).is_absolute() else Path(args.out)
-    out.mkdir(parents=True, exist_ok=True)
+    try:
+        html = preview.read_revision(ROOT, args.source) if args.source else preview.read_source(ROOT, pinned)
+    except ValueError as exc:
+        raise SystemExit(str(exc))
+    written, taken, missed = 0, set(), []
     with tempfile.TemporaryDirectory(prefix="fs-prototype-capture-") as tmp:
         folder = Path(tmp)
-        page = build_preview(folder, args.source)
-        for view in [parse_view(p.strip()) for p in args.pages.split(",") if p.strip()]:
-            for theme in [t.strip() for t in args.themes.split(",") if t.strip()]:
-                label = f"{view[3]}-{args.date}" if args.date else view[3]
-                target = out / f"{args.prefix}-{label}-{theme}.png"
-                # A fresh browser profile each time, so every picture starts from first run.
-                capture(browser, page, view, theme, target, folder / f"profile-{view[3]}-{theme}", args.date)
-                print(f"wrote {target.relative_to(ROOT) if target.is_relative_to(ROOT) else target}")
-    print(f"source: {args.source}; size {WIDTH}x{HEIGHT}; date: {args.date or 'today'}; browser: {browser}")
-    return 0
+        preview.write_preview(folder, html, recipe_file.for_driver(data, extra))
+        frame = preview.write_capture_frame(folder, size)
+        for number, (ident, theme, target) in enumerate(jobs):
+            # A fresh browser profile each time, so every picture starts from first run.
+            try:
+                capture(browser, frame, ident, theme, target, folder / f"profile-{number}", size)
+            except Missed as exc:
+                # No picture is kept for a recipe that missed. The rest are still taken.
+                missed.append(str(exc))
+                print(f"MISSED {exc}")
+                continue
+            written += target.stat().st_size
+            taken.add(ident)
+            print(f"wrote {shown_as(target)}")
+
+    # A recipe's "shown" is the day its picture shows. Keep it true when the picture is taken again.
+    today = datetime.date.today().isoformat()
+    retaken = {ident for ident in taken if ident in known} if args.recipes and not out else set()
+    changed = False
+    for ident in retaken:
+        day = known[ident].get("date", today)
+        if known[ident]["shown"] != day:
+            known[ident]["shown"], changed = day, True
+    if changed:
+        (ROOT / recipe_file.PATH).write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n",
+                                             encoding="utf-8", newline="")
+        print(f"updated the shown dates in {recipe_file.PATH}")
+    source = args.source or f"{pinned['commit']}:{pinned['path']}"
+    print(f"{len(jobs) - len(missed)} pictures, {written:,} bytes; source: {source}; "
+          f"size {size['width']}x{size['height']}; date: {args.date or 'each recipe has its own, or today'}; "
+          f"browser: {browser}")
+    if missed:
+        print(f"{len(missed)} did not land where they should, and no picture was kept for them.")
+    return 1 if missed else 0
 
 
 if __name__ == "__main__":

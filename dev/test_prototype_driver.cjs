@@ -1,0 +1,133 @@
+// The driver that opens the prototype at one screen (tooling/prototype/driver.js).
+// Run with: node dev/test_prototype_driver.cjs
+//
+// It is loaded here into a page that has nothing on it, so what is tested is
+// what the driver decides and what it leaves behind, not the prototype.
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+const source = fs.readFileSync(path.join(__dirname, '..', 'tooling', 'prototype', 'driver.js'), 'utf8');
+const RECIPES = [
+  {id: 'today', screen: 'today', label: 'Today as it opens', tab: 'today', expect: {page: 'today'}},
+  {id: 'today-boxes', screen: 'today', state: 'the-day', label: 'The boxes', tab: 'today', expect: {page: 'today'}},
+  {id: 'train', screen: 'train', label: 'Train', tab: 'train', date: '2026-11-09', expect: {page: 'train'}},
+  {id: 'fuel-ideas', screen: 'fuel', view: 'meal-ideas', label: 'Meal ideas', tab: 'fuel', expect: {page: 'ideas'}},
+];
+
+// A page: an address, a store, and a document with nothing to press.
+function page(hash, stored) {
+  const store = new Map(Object.entries(stored || {}));
+  const writes = [], attributes = {}, posted = [];
+  const window = {
+    FS_PROTOTYPE: {recipes: RECIPES},
+    parent: {postMessage: (message) => posted.push(message)},
+  };
+  const sandbox = {
+    window,
+    location: {hash},
+    localStorage: {
+      getItem: (key) => (store.has(key) ? store.get(key) : null),
+      setItem: (key, value) => { writes.push(['set', key, value]); store.set(key, String(value)); },
+      removeItem: (key) => { writes.push(['remove', key]); store.delete(key); },
+    },
+    document: {
+      documentElement: {setAttribute: (name, value) => { attributes[name] = value; }, classList: {contains: () => false}},
+      querySelectorAll: () => [], querySelector: () => null, getElementById: () => null,
+    },
+    getComputedStyle: () => ({}),
+    // Timers run at once: the test waits for nothing.
+    setTimeout: (run) => setImmediate(run),
+    Promise, RegExp, Event: function Event() {}, decodeURIComponent, String,
+  };
+  vm.runInNewContext(source, sandbox);
+  return {driver: window.FS_PROTOTYPE_DRIVER, window, store, writes, attributes, posted};
+}
+function finished(p) {
+  return new Promise((done, fail) => {
+    const started = Date.now();
+    (function look() {
+      const status = p.attributes['data-fs-recipe'];
+      if (status && status !== 'running') return done(p.window.FS_PROTOTYPE_RESULT);
+      if (Date.now() - started > 20000) return fail(new Error('the driver did not finish'));
+      setImmediate(look);
+    })();
+  });
+}
+
+(async () => {
+  // No address of its own, or one of the prototype's: the driver does nothing at all.
+  for (const hash of ['', '#today', '#fuel', '#train', '#board', '#checkin', '#screen', '#theme=light']) {
+    const p = page(hash, {'fs-test-date': '2026-01-03'});
+    p.driver.before(); p.driver.after();
+    assert.deepStrictEqual(p.writes, [], hash + ': nothing is written to storage');
+    assert.strictEqual(p.attributes['data-fs-recipe'], 'plain', hash);
+    assert.strictEqual(p.window.FS_PROTOTYPE_RESULT.asked, false, hash);
+    assert.strictEqual(p.store.get('fs-test-date'), '2026-01-03', hash + ': a date the reader set is left alone');
+  }
+
+  // A screen's first recipe is the screen as it opens. A state or a view is asked for by name.
+  const chosen = async (hash) => { const p = page(hash); p.driver.before(); p.driver.after(); return (await finished(p)).recipe; };
+  assert.strictEqual(await chosen('#screen=today'), 'today');
+  assert.strictEqual(await chosen('#screen=today&state=the-day'), 'today-boxes');
+  assert.strictEqual(await chosen('#screen=fuel&view=meal-ideas'), 'fuel-ideas');
+  assert.strictEqual(await chosen('#screen=fuel'), 'fuel-ideas');
+  assert.strictEqual(await chosen('#recipe=train&theme=dark'), 'train');
+  assert.strictEqual(await chosen('#screen=today&state=the-day&theme=light'), 'today-boxes');
+
+  // An unknown id opens Today and says so. It never runs another screen's steps.
+  for (const hash of ['#screen=nowhere', '#screen=today&state=no-such-state', '#recipe=nothing', '#screen=today&view=the-day']) {
+    const p = page(hash);
+    p.driver.before(); p.driver.after();
+    const result = await finished(p);
+    assert.strictEqual(result.status, 'unknown', hash);
+    assert.strictEqual(result.recipe, '', hash);
+    assert.match(result.message, /^No screen is called ".+"\. This is Today\.$/, hash);
+    assert.deepStrictEqual(p.writes, [], hash + ': nothing is written to storage');
+  }
+
+  // Text in the address is data. It is reported back as text and never becomes a selector or a step.
+  {
+    const p = page('#screen=' + encodeURIComponent('"><img src=x onerror=alert(1)>'));
+    p.driver.before(); p.driver.after();
+    const result = await finished(p);
+    assert.strictEqual(result.status, 'unknown');
+    assert.ok(result.message.includes('"><img src=x onerror=alert(1)>'));
+  }
+
+  // A dated recipe sets the prototype's test date only while the prototype starts, then puts back what was there.
+  {
+    const p = page('#screen=train');
+    p.driver.before();
+    assert.strictEqual(p.store.get('fs-test-date'), '2026-11-09', 'the date is there for the prototype to read');
+    p.driver.after();
+    assert.strictEqual(p.store.has('fs-test-date'), false, 'and gone again once it has started');
+    assert.deepStrictEqual(p.writes, [['set', 'fs-test-date', '2026-11-09'], ['remove', 'fs-test-date']]);
+    await finished(p);
+  }
+  {
+    const p = page('#screen=train', {'fs-test-date': '2026-01-03'});
+    p.driver.before(); p.driver.after();
+    assert.strictEqual(p.store.get('fs-test-date'), '2026-01-03', 'a date the reader set comes back');
+    await finished(p);
+  }
+  {
+    const p = page('#screen=today');
+    p.driver.before(); p.driver.after();
+    assert.deepStrictEqual(p.writes, [], 'a recipe with no date writes nothing');
+    await finished(p);
+  }
+
+  // With nothing on the page to press, a recipe misses, says which step, and is not reported as landed.
+  {
+    const p = page('#screen=today');
+    p.driver.before(); p.driver.after();
+    const result = await finished(p);
+    assert.strictEqual(result.status, 'missed');
+    assert.match(result.message, /nothing to press/);
+    assert.deepStrictEqual(p.posted.map((m) => m.fsPrototype.status), ['running', 'missed'], 'a frame around it hears the same');
+  }
+
+  console.log('prototype driver: ok');
+})().catch((error) => { console.error(error); process.exit(1); });

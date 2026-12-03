@@ -587,6 +587,10 @@
       [
         "d",
         "Go to documentation"
+      ],
+      [
+        "← / →",
+        "Previous / next screen in the app page flow (also p / n)"
       ]
     ]
   },

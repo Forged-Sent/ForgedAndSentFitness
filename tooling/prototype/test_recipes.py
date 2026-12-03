@@ -1,0 +1,229 @@
+"""The recipe file is the one list three tools read. Its shape is checked here, in one place."""
+import argparse
+import copy
+import importlib.util
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import preview  # noqa: E402
+import recipes  # noqa: E402
+
+ROOT = Path(__file__).resolve().parents[2]
+SHA = "0123456789abcdef0123456789abcdef01234567"
+
+
+def minimal() -> dict:
+    return {
+        "schema": 1,
+        "source": {"version": "v254", "commit": SHA, "blob": SHA[::-1], "path": "versions/app-v254.html"},
+        "size": {"width": 390, "height": 844},
+        "recipes": [
+            {"id": "today", "screen": "today", "label": "Today as it opens", "tab": "today", "scroll": "top",
+             "expect": {"page": "today"}, "shown": "2026-12-02",
+             "pictures": {"dark": "docs/design/reference/s1-today/v254-today-dark.png"},
+             "golden": {"dark": "mobile/test/features/today/goldens/today_dark.png"}},
+            {"id": "today-boxes", "screen": "today", "state": "the-day", "label": "The boxes", "tab": "today",
+             "steps": [{"click": "#tasks", "text": "^read"}, {"type": "input", "value": "5", "nth": 1}, {"wait": 200},
+                       {"scroll": "end"}],
+             "expect": {"see": "#tasks", "text": "boxes"}, "shown": "2026-11-09", "date": "2026-11-09",
+             "pictures": {"dark": "docs/design/reference/s1-today/v254-boxes-dark.png",
+                          "light": "docs/design/reference/s1-today/v254-boxes-light.png"}},
+        ],
+        "without": [{"screen": "sign-in", "why": "from-contract", "reason": "It comes from the sign-in contract."}],
+    }
+
+
+class ShapeTests(unittest.TestCase):
+    def refused(self, message, change):
+        data = minimal()
+        change(data)
+        with self.assertRaisesRegex(ValueError, message):
+            recipes.check(data)
+
+    def test_a_well_formed_file_passes(self):
+        recipes.check(minimal())
+
+    def test_the_file_in_the_repository_passes(self):
+        data = recipes.load(ROOT)
+        recipes.check(data)
+        self.assertEqual(data["size"], {"width": 390, "height": 844})
+
+    def test_the_prototype_is_pinned_by_a_full_commit_id_and_never_a_branch(self):
+        self.refused("source: commit", lambda d: d["source"].update(commit="origin/app/v241-bold"))
+        self.refused("source: commit", lambda d: d["source"].update(commit=SHA[:12]))
+        self.refused("source: blob", lambda d: d["source"].update(blob="a0405dee"))
+
+    def test_the_prototype_file_is_a_version_file(self):
+        self.refused("source: path", lambda d: d["source"].update(path="index.html"))
+        self.refused("source: path", lambda d: d["source"].update(path="../versions/app-v254.html"))
+
+    def test_ids_are_unique_and_one_recipe_opens_one_place(self):
+        self.refused("duplicate recipe id", lambda d: d["recipes"][1].update(id="today"))
+        self.refused("already opens", lambda d: d["recipes"].append({**copy.deepcopy(d["recipes"][1]), "id": "again"}))
+        self.refused("a state or a view, not both", lambda d: d["recipes"][1].update(view="boxes"))
+
+    def test_a_step_is_one_known_thing(self):
+        self.refused("exactly one of click, type, scroll, wait", lambda d: d["recipes"][1]["steps"].append({"run": "go('fuel')"}))
+        self.refused("exactly one of", lambda d: d["recipes"][1]["steps"].append({"click": "a", "type": "b"}))
+        self.refused("unknown field", lambda d: d["recipes"][1]["steps"].append({"click": "a", "script": "x"}))
+        self.refused("type needs the value", lambda d: d["recipes"][1]["steps"].append({"type": "input"}))
+        self.refused("text is not a pattern", lambda d: d["recipes"][1]["steps"].append({"click": "a", "text": "("}))
+        self.refused("wait is a number", lambda d: d["recipes"][1]["steps"].append({"wait": 60000}))
+
+    def test_every_recipe_says_how_to_tell_it_landed(self):
+        self.refused("expect must name", lambda d: d["recipes"][0].pop("expect"))
+        self.refused("expect text needs see", lambda d: d["recipes"][0].update(expect={"page": "today", "text": "x"}))
+
+    def test_a_recipe_can_name_only_pictures_and_only_in_the_two_picture_folders(self):
+        def path(kind, value):
+            return lambda d: d["recipes"][0][kind].update(dark=value)
+        self.refused("pictures must be a PNG file", path("pictures", "docs/design/reference/s1-today/notes.md"))
+        self.refused("pictures must be a PNG file", path("pictures", "mobile/lib/main.dart"))
+        self.refused("pictures must be a PNG file", path("pictures", "docs/design/reference/../../../secret.png"))
+        self.refused("pictures must be a PNG file", path("pictures", "/etc/passwd.png"))
+        self.refused("golden must be a PNG file", path("golden", "docs/design/reference/s1-today/v254-today-dark.png"))
+        self.refused("golden must be a PNG file", path("golden", "mobile/test/features/today/today_test.dart"))
+        self.refused("at least the dark picture", lambda d: d["recipes"][0].update(pictures={"light": "docs/design/reference/a/b.png"}))
+        self.refused("already the picture of recipe today",
+                     lambda d: d["recipes"][1]["pictures"].update(dark=d["recipes"][0]["pictures"]["dark"]))
+
+    def test_a_dated_recipe_shows_its_own_date(self):
+        self.refused("shown must be the recipe's own date", lambda d: d["recipes"][1].update(shown="2026-12-02"))
+        self.refused("date is not allowed", lambda d: d["recipes"][1].update(date="Monday"))
+
+    def test_a_screen_without_a_recipe_gives_one_of_the_known_reasons(self):
+        self.refused("why must be one of", lambda d: d["without"][0].update(why="later"))
+        self.refused("missing reason", lambda d: d["without"][0].pop("reason"))
+        self.refused("has a recipe and a reason for having none", lambda d: d["without"][0].update(screen="today"))
+        self.refused("listed twice", lambda d: d["without"].append(dict(d["without"][0])))
+
+    def test_unknown_fields_are_refused(self):
+        self.refused("unknown field", lambda d: d["recipes"][0].update(patch="window.go = null"))
+        self.refused("unknown field", lambda d: d.update(scripts=[]))
+
+
+class AddressTests(unittest.TestCase):
+    def test_an_address_names_the_screen_and_then_its_state_or_view(self):
+        data = minimal()
+        self.assertEqual(recipes.address(data["recipes"][0]), "#screen=today")
+        self.assertEqual(recipes.address(data["recipes"][1]), "#screen=today&state=the-day")
+        self.assertEqual(recipes.address({"screen": "fuel", "view": "meal-ideas"}), "#screen=fuel&view=meal-ideas")
+
+    def test_the_page_is_given_the_steps_and_nothing_about_files(self):
+        given = recipes.for_driver(minimal())
+        self.assertEqual(given["source"], {"version": "v254", "commit": SHA, "path": "versions/app-v254.html"})
+        self.assertEqual([r["id"] for r in given["recipes"]], ["today", "today-boxes"])
+        self.assertFalse({"pictures", "golden", "shown"} & set(given["recipes"][0]))
+        self.assertNotIn("without", given)
+
+
+class PreviewTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.folder = Path(self.temp.name)
+
+    def test_the_page_is_the_prototype_file_with_a_head_in_front_and_one_line_behind(self):
+        html = "<style>body{}</style>\n<div id=\"app\"></div>\n<script>var a = 1;</script>\n"
+        page = preview.page(html)
+        self.assertEqual(page, preview.HEAD + html + preview.TAIL)
+        # Nothing inside the prototype file is touched.
+        self.assertEqual(page[len(preview.HEAD):len(page) - len(preview.TAIL)], html)
+        self.assertEqual(page.count("</head>"), 1)
+
+    def test_the_preview_is_four_files_and_the_recipe_list_cannot_end_its_script(self):
+        data = recipes.for_driver(minimal())
+        data["recipes"][0]["label"] = "</script><script>alert(1)</script> & more"
+        app = preview.write_preview(self.folder, "<p>prototype</p>", data)
+        self.assertEqual(sorted(p.name for p in self.folder.iterdir()), ["app.html", "driver.js", "mock-claude.js", "recipes.js"])
+        self.assertEqual(app.read_text(encoding="utf-8"), preview.page("<p>prototype</p>"))
+        listed = (self.folder / "recipes.js").read_text(encoding="utf-8")
+        self.assertNotIn("</script>", listed)
+        self.assertNotIn("<", listed.split("window.FS_PROTOTYPE = ", 1)[1])
+        self.assertEqual((self.folder / "driver.js").read_bytes(), (ROOT / preview.DRIVER).read_bytes())
+        self.assertEqual((self.folder / "mock-claude.js").read_bytes(), (ROOT / preview.MOCK).read_bytes())
+
+    def git(self, *args):
+        return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false",
+                               "-c", "core.autocrlf=false", *args],
+                              cwd=self.folder, check=True, capture_output=True, text=True).stdout.strip()
+
+    def test_the_prototype_is_read_from_the_pinned_commit_and_a_different_file_is_refused(self):
+        self.git("init", "-q")
+        (self.folder / "versions").mkdir()
+        (self.folder / "versions/app-v254.html").write_text("<p>pinned</p>\n", encoding="utf-8", newline="")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "pinned")
+        commit, blob = self.git("rev-parse", "HEAD"), self.git("rev-parse", "HEAD:versions/app-v254.html")
+        # The working tree moves on. What is read does not.
+        (self.folder / "versions/app-v254.html").write_text("<p>edited on a branch</p>\n", encoding="utf-8")
+        source = {"commit": commit, "blob": blob, "path": "versions/app-v254.html"}
+        self.assertEqual(preview.read_source(self.folder, source, fetch=False), "<p>pinned</p>\n")
+        with self.assertRaisesRegex(ValueError, "the recipe file pins"):
+            preview.read_source(self.folder, {**source, "blob": SHA}, fetch=False)
+        with self.assertRaisesRegex(ValueError, "is not in this clone"):
+            preview.read_source(self.folder, {**source, "commit": SHA}, fetch=False)
+
+
+class CapturePlanTests(unittest.TestCase):
+    """dev/capture_prototype_reference.py: which pictures a run takes, and what they are called."""
+
+    @classmethod
+    def setUpClass(cls):
+        spec = importlib.util.spec_from_file_location("capture", ROOT / "dev/capture_prototype_reference.py")
+        cls.capture = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cls.capture)
+
+    def plan(self, known=None, root=ROOT, **given):
+        args = argparse.Namespace(**{"recipes": None, "pages": None, "themes": None, "prefix": "v254", "date": "",
+                                     "out": None, "source": None, **given})
+        return self.capture.plan(args, known or {}, root)
+
+    def names(self, **given):
+        jobs, _, out = self.plan(**given)
+        return [path.relative_to(out).as_posix() for _, _, path in jobs]
+
+    def test_the_older_form_keeps_the_file_names_of_the_first_pictures(self):
+        self.assertEqual(self.names(), ["v254-today-dark.png", "v254-today-light.png", "v254-walk-dark.png", "v254-walk-light.png"])
+        self.assertEqual(self.names(pages="today,today@#tasks,today+devo,today+devo@end", themes="dark"),
+                         ["v254-today-dark.png", "v254-today-tasks-dark.png", "v254-today-devo-dark.png", "v254-today-devo-end-dark.png"])
+        self.assertEqual(self.names(pages="today+devo", date="2026-02-07", themes="light"), ["v254-today-devo-2026-02-07-light.png"])
+
+    def test_every_reference_picture_in_the_repository_is_named_by_one_recipe(self):
+        named = {path for recipe in recipes.load(ROOT)["recipes"] for path in recipe["pictures"].values()}
+        on_disk = {p.relative_to(ROOT).as_posix() for p in (ROOT / "docs/design/reference").rglob("*.png")}
+        self.assertEqual(on_disk - named, set(), "a reference picture that no recipe names")
+        self.assertEqual(named - on_disk, set(), "a recipe whose picture has not been captured")
+
+    def test_the_older_form_becomes_a_recipe_the_driver_runs(self):
+        _, extra, _ = self.plan(pages="today+devo@end", date="2026-02-07")
+        self.assertEqual(extra, [{"id": "page-0", "screen": "page", "label": "today", "tab": "today", "date": "2026-02-07",
+                                  "steps": [{"click": "#tasks li.item .hit"}], "scroll": "end", "expect": {"see": ".tabbar"}}])
+        with self.assertRaises(SystemExit):
+            self.plan(pages="today+fuel")
+
+    def test_a_recipe_run_writes_each_recipes_own_files_and_missing_takes_nothing_twice(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            known = {r["id"]: r for r in minimal()["recipes"]}
+            there = root / known["today-boxes"]["pictures"]["dark"]
+            there.parent.mkdir(parents=True)
+            there.write_bytes(b"png")
+            jobs, _, out = self.plan(known, root, recipes="missing")
+            self.assertIsNone(out)
+            self.assertEqual([(i, t, p.relative_to(root).as_posix()) for i, t, p in jobs], [
+                ("today", "dark", "docs/design/reference/s1-today/v254-today-dark.png"),
+                ("today-boxes", "light", "docs/design/reference/s1-today/v254-boxes-light.png")])
+            jobs, _, out = self.plan(known, root, recipes="all", out="check", themes="dark")
+            self.assertEqual([p.relative_to(out).as_posix() for _, _, p in jobs],
+                             ["s1-today/v254-today-dark.png", "s1-today/v254-boxes-dark.png"])
+            with self.assertRaises(SystemExit):
+                self.plan(known, root, recipes="today,nowhere")
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -26,6 +26,8 @@ python3 dev/capture_prototype_reference.py
 
 The script reads the prototype file out of git, so the branch does not need to be checked out. It needs Chrome or Edge, and a network connection for the prototype's web fonts. Run it with `--help` for other pages, another prototype file or another output folder.
 
+Since 2026-12-02 the four pictures also have recipes, `shell` and `shell-walk`, in `docs/architecture/explorer/prototype-recipes.json`, which is how the Architecture Atlas shows them. `python3 dev/capture_prototype_reference.py --recipes shell,shell-walk` writes the same four files. They were not taken again on 2026-12-02.
+
 ## What they do not show
 
 The mock runtime is not a backend. These pictures are evidence of layout, type and color only, never of data access, sharing, identity or saving.
