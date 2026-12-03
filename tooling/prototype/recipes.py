@@ -220,7 +220,7 @@ def check(data: object) -> None:
         screen = text(entry, "screen", "without", IDENTIFIER)
         where = f"without {screen}"
         unknown_keys(entry, {"screen", "why", "reason"}, where)
-        if entry.get("why") not in WITHOUT:
+        if not isinstance(entry.get("why"), str) or entry["why"] not in WITHOUT:
             fail(f"{where}: why must be one of {', '.join(WITHOUT)}")
         text(entry, "reason", where)
         if screen in listed:

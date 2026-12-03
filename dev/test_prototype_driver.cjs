@@ -14,12 +14,19 @@ const RECIPES = [
   {id: 'today-boxes', screen: 'today', state: 'the-day', label: 'The boxes', tab: 'today', expect: {page: 'today'}},
   {id: 'train', screen: 'train', label: 'Train', tab: 'train', date: '2026-11-09', expect: {page: 'train'}},
   {id: 'fuel-ideas', screen: 'fuel', view: 'meal-ideas', label: 'Meal ideas', tab: 'fuel', expect: {page: 'ideas'}},
+  // Nothing to press: it lands or not by what is showing.
+  {id: 'help', screen: 'help', label: 'Help', expect: {page: 'help'}},
   // A pattern Python reads and a browser does not.
   {id: 'bad-pattern', screen: 'rally', label: 'Rally', steps: [{click: 'button', text: '(?P<name>Today)'}], expect: {page: 'rally'}},
 ];
 
+// Something on the page a person can see, or cannot.
+const SEEN = {hidden: false, getClientRects: () => [{}]};
+const HIDDEN_BY_WHAT_IT_SITS_IN = {hidden: false, getClientRects: () => []};
+
 // A page: an address, a store, and a document with nothing to press.
-function page(hash, stored) {
+// `pages` gives it elements by id, for the driver to look at.
+function page(hash, stored, pages) {
   const store = new Map(Object.entries(stored || {}));
   const writes = [], attributes = {}, posted = [];
   const window = {
@@ -36,7 +43,7 @@ function page(hash, stored) {
     },
     document: {
       documentElement: {setAttribute: (name, value) => { attributes[name] = value; }, classList: {contains: () => false}},
-      querySelectorAll: () => [], querySelector: () => null, getElementById: () => null,
+      querySelectorAll: () => [], querySelector: () => null, getElementById: (id) => (pages || {})[id] || null,
     },
     getComputedStyle: () => ({}),
     // Timers run at once: the test waits for nothing.
@@ -85,8 +92,28 @@ function finished(p) {
     const result = await finished(p);
     assert.strictEqual(result.status, 'unknown', hash);
     assert.strictEqual(result.recipe, '', hash);
-    assert.match(result.message, /^No screen is called ".+"\. This is Today\.$/, hash);
+    // Nothing is showing on this empty page, so it does not say where the reader is.
+    assert.match(result.message, /^No screen is called ".+"\.$/, hash);
     assert.deepStrictEqual(p.writes, [], hash + ': nothing is written to storage');
+  }
+  // It says "This is Today" only when Today is what a person sees.
+  for (const [today, says] of [[SEEN, true], [HIDDEN_BY_WHAT_IT_SITS_IN, false], [{hidden: true, getClientRects: () => [{}]}, false]]) {
+    const p = page('#screen=nowhere', {}, {'page-today': today});
+    p.driver.before(); p.driver.after();
+    const result = await finished(p);
+    assert.strictEqual(result.status, 'unknown');
+    assert.strictEqual(result.message, 'No screen is called "nowhere".' + (says ? ' This is Today.' : ''));
+  }
+
+  // Landing means the page can be seen. Its own "hidden" being off is not enough.
+  {
+    const landing = async (element) => { const p = page('#screen=help', {}, {'page-help': element}); p.driver.before(); p.driver.after(); return finished(p); };
+    assert.strictEqual((await landing(SEEN)).status, 'ok');
+    for (const element of [HIDDEN_BY_WHAT_IT_SITS_IN, {hidden: true, getClientRects: () => [{}]}, null]) {
+      const result = await landing(element);
+      assert.strictEqual(result.status, 'missed');
+      assert.strictEqual(result.message, 'the help page is not showing');
+    }
   }
 
   // Text in the address is data. It is reported back as text and never becomes a selector or a step.

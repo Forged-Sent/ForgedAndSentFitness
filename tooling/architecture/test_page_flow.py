@@ -652,6 +652,26 @@ class PrototypeTests(Fixture):
         self.assertEqual(messages, [f"prototype picture is missing: {BOXES}"])
         self.assertNotIn(BOXES, result["assets"])
 
+    def test_a_picture_under_a_linked_folder_is_listed_and_not_shown(self):
+        # The file is real and its own name is no link, but the way to it is. Copying would follow that.
+        linked = "docs/design/reference/linked/v254-boxes-dark.png"
+        self.write("elsewhere/v254-boxes-dark.png", "png")
+        try:
+            (self.root / "docs/design/reference/linked").symlink_to(self.root / "elsewhere", target_is_directory=True)
+        except OSError:
+            self.skipTest("this machine does not let the test make symbolic links")
+        self.known.add(linked)
+        self.recipes["recipes"][1]["pictures"]["dark"] = linked
+        self.save()
+        result, messages = self.drift()
+        self.assertEqual(messages, [f"prototype picture is missing: {linked}"])
+        self.assertNotIn(linked, result["assets"])
+        self.assertEqual(self.screen(result, "today")["prototypeViews"][1]["pictures"], {})
+
+    def test_a_picture_path_that_leaves_the_repository_is_a_fault(self):
+        self.assert_fault("Prototype recipes|source outside repository",
+                          lambda d: d["recipes"][1]["pictures"].update(dark="docs/design/reference/../../../x.png"))
+
     def test_a_screen_whose_every_picture_is_missing_is_not_counted_as_pictured(self):
         for path in (PICTURE, LIGHT, BOXES):
             (self.root / path).unlink()

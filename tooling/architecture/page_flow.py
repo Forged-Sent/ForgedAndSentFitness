@@ -65,6 +65,20 @@ PARITY = "docs/knowledge/PROTOTYPE-PARITY.md"
 WORK = "docs/knowledge/WORK.md"
 
 
+def plain_file(root: Path, path: str) -> bool:
+    """True when `path` is a real file inside the repository, reached through real folders.
+
+    Copying follows symbolic links, so a picture that is a link, or that sits
+    under a linked folder, is not a picture the Atlas shows or copies.
+    """
+    walked = root
+    for part in PurePosixPath(path).parts:
+        walked = walked / part
+        if walked.is_symlink():
+            return False
+    return walked.is_file() and walked.resolve().is_relative_to(root.resolve())
+
+
 def build_page_flow(root: Path, known: set[str], model: dict, raw: dict, strict: bool = True) -> dict:
     data = copy.deepcopy(raw)
     drifted: list[dict] = []
@@ -569,9 +583,11 @@ def build_page_flow(root: Path, known: set[str], model: dict, raw: dict, strict:
 
         def picture(path, where, what):
             """The path when the file is there to show; otherwise drift, and no picture."""
-            inside(path)
-            # A symbolic link is not a picture to show: copying would follow it.
-            if path not in known or not (root / path).is_file() or (root / path).is_symlink():
+            # A path that names a way out of the repository is a fault. A file that
+            # is gone, untracked or a symbolic link is drift: it is not shown.
+            if not isinstance(path, str) or path.startswith("/") or "\\" in path or ".." in PurePosixPath(path).parts:
+                fail(f"source outside repository {path}")
+            if path not in known or not plain_file(root, path):
                 drift(where, f"{what} is missing: {path}", path)
                 return None
             assets.append(path)

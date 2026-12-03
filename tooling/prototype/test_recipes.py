@@ -6,6 +6,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -72,6 +73,11 @@ class ShapeTests(unittest.TestCase):
         self.refused("unknown field", lambda d: d["recipes"][1]["steps"].append({"click": "a", "script": "x"}))
         self.refused("type needs the value", lambda d: d["recipes"][1]["steps"].append({"type": "input"}))
         self.refused("text is not a pattern", lambda d: d["recipes"][1]["steps"].append({"click": "a", "text": "("}))
+
+    def test_a_reason_of_the_wrong_kind_is_refused_as_a_fault_in_the_file(self):
+        for why in (["from-contract"], {"a": 1}, None, 3, "because"):
+            with self.subTest(why=why):
+                self.refused("why must be one of", lambda d: d["without"][0].update(why=why))
 
     def test_text_must_be_a_pattern_a_browser_can_run(self):
         # The driver runs it as a JavaScript regular expression. These are Python only.
@@ -269,6 +275,57 @@ class CapturePlanTests(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 self.capture.take(jobs[:2], broken, root / "scratch", said.append)
             self.assertEqual((dark.read_bytes(), light.read_bytes()), (b"old boxes-dark.png", b"old boxes-light.png"))
+
+    def test_each_recipe_is_finished_before_the_next_starts(self):
+        # A browser that fails on the second recipe must not leave the first one's
+        # new pictures under an old date: `done` is told as each recipe lands.
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            one, two = root / "area/one-dark.png", root / "area/two-dark.png"
+            one.parent.mkdir()
+            for file in (one, two):
+                file.write_bytes(b"old")
+            finished = []
+
+            def shoot(ident, theme, shot, number):
+                if ident == "two":
+                    raise SystemExit("Browser did not write the picture")
+                shot.parent.mkdir(parents=True, exist_ok=True)
+                shot.write_bytes(b"new")
+
+            with self.assertRaises(SystemExit):
+                self.capture.take([("one", "dark", one), ("two", "dark", two)], shoot, root / "scratch",
+                                  lambda _: None, finished.append)
+            self.assertEqual(finished, ["one"])
+            self.assertEqual((one.read_bytes(), two.read_bytes()), (b"new", b"old"))
+
+    def test_a_recipes_pictures_are_replaced_together_or_not_at_all(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            dark, light = root / "area/boxes-dark.png", root / "area/boxes-light.png"
+            dark.parent.mkdir()
+            dark.write_bytes(b"old dark")
+            light.write_bytes(b"old light")
+            (root / "scratch").mkdir()
+            staged = []
+            for name, target in (("1.png", dark), ("2.png", light)):
+                (root / "scratch" / name).write_bytes(b"new " + target.name.encode())
+                staged.append((root / "scratch" / name, target))
+            real = self.capture.os.replace
+
+            def fails_on_light(source, target):
+                if Path(target) == light and Path(source).name.endswith(".part"):
+                    raise OSError("the disk said no")
+                return real(source, target)
+
+            with mock.patch.object(self.capture.os, "replace", fails_on_light), self.assertRaises(OSError):
+                self.capture.keep(staged)
+            # The dark picture had already been swapped in. It is put back.
+            self.assertEqual((dark.read_bytes(), light.read_bytes()), (b"old dark", b"old light"))
+            self.assertEqual(sorted(p.name for p in dark.parent.iterdir()), ["boxes-dark.png", "boxes-light.png"])
+            self.capture.keep(staged)
+            self.assertEqual((dark.read_bytes(), light.read_bytes()), (b"new boxes-dark.png", b"new boxes-light.png"))
+            self.assertEqual(sorted(p.name for p in dark.parent.iterdir()), ["boxes-dark.png", "boxes-light.png"])
 
     def test_the_older_form_becomes_a_recipe_the_driver_runs(self):
         _, extra, _ = self.plan(pages="today+devo@end", date="2026-02-07")

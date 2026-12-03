@@ -148,18 +148,42 @@ def capture(browser: str, frame: Path, recipe_id: str, theme: str, target: Path,
 def keep(staged: list[tuple[Path, Path]]) -> None:
     """Put a recipe's finished pictures in their places.
 
-    Each is copied beside its place and then swapped in, so a picture that was
-    there is replaced whole or left as it was.
+    All of them are copied beside their places first. Then each is swapped
+    in. If a swap fails, the ones already swapped are put back, so the
+    recipe's pictures are all new or all as they were.
     """
-    for taken, target in staged:
-        target.parent.mkdir(parents=True, exist_ok=True)
-        beside = target.with_name(target.name + ".part")
-        shutil.copyfile(taken, beside)
-        os.replace(beside, target)
+    part = lambda target: target.with_name(target.name + ".part")   # noqa: E731
+    old = lambda target: target.with_name(target.name + ".old")     # noqa: E731
+    swapped: list[Path] = []
+    try:
+        for taken, target in staged:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(taken, part(target))
+        for _, target in staged:
+            if target.exists():
+                os.replace(target, old(target))
+            swapped.append(target)
+            os.replace(part(target), target)
+    except BaseException:
+        for target in swapped:
+            if old(target).exists():
+                os.replace(old(target), target)
+            elif target.exists():
+                target.unlink()      # there was no picture here before
+        raise
+    finally:
+        for _, target in staged:
+            part(target).unlink(missing_ok=True)
+            old(target).unlink(missing_ok=True)
 
 
-def take(jobs: list[tuple[str, str, Path]], shoot, scratch: Path, say=print) -> tuple[list[Path], set[str], list[str]]:
+def take(jobs: list[tuple[str, str, Path]], shoot, scratch: Path, say=print,
+         done=None) -> tuple[list[Path], set[str], list[str]]:
     """Run the jobs one recipe at a time. Returns the files written, the recipes taken and the misses.
+
+    `done` is called with a recipe's id as soon as its pictures are in place,
+    before the next recipe starts, so what is recorded about a recipe never
+    waits on the recipes after it.
 
     A recipe's pictures are taken into `scratch` first and put in place
     together, only when every one of them landed. So a miss, a timeout or a
@@ -187,6 +211,8 @@ def take(jobs: list[tuple[str, str, Path]], shoot, scratch: Path, say=print) -> 
         for _, target in staged:
             written.append(target)
             say(f"wrote {shown_as(target)}")
+        if done:
+            done(ident)
     return written, taken, missed
 
 
@@ -311,21 +337,26 @@ def main() -> int:
             # A fresh browser profile each time, so every picture starts from first run.
             capture(browser, frame, ident, theme, shot, folder / f"profile-{number}", size)
 
-        files, taken, missed = take(jobs, shoot, folder / "shots")
-    written = sum(file.stat().st_size for file in files)
+        # A recipe's "shown" is the day its pictures show. It is written as soon as
+        # the recipe's pictures are in place, so a browser that fails on a later
+        # recipe cannot leave new pictures under an old date.
+        today = datetime.date.today().isoformat()
+        dated: list[str] = []
 
-    # A recipe's "shown" is the day its picture shows. Keep it true when the picture is taken again.
-    today = datetime.date.today().isoformat()
-    retaken = {ident for ident in taken if ident in known} if args.recipes and not out else set()
-    changed = False
-    for ident in retaken:
-        day = known[ident].get("date", today)
-        if known[ident]["shown"] != day:
-            known[ident]["shown"], changed = day, True
-    if changed:
-        (ROOT / recipe_file.PATH).write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n",
-                                             encoding="utf-8", newline="")
-        print(f"updated the shown dates in {recipe_file.PATH}")
+        def record(ident: str) -> None:
+            if not args.recipes or out or ident not in known:
+                return
+            day = known[ident].get("date", today)
+            if known[ident]["shown"] != day:
+                known[ident]["shown"] = day
+                (ROOT / recipe_file.PATH).write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n",
+                                                     encoding="utf-8", newline="")
+                dated.append(ident)
+
+        files, taken, missed = take(jobs, shoot, folder / "shots", done=record)
+    written = sum(file.stat().st_size for file in files)
+    if dated:
+        print(f"updated the shown date of {', '.join(dated)} in {recipe_file.PATH}")
     source = args.source or f"{pinned['commit']}:{pinned['path']}"
     print(f"{len(files)} pictures, {written:,} bytes; source: {source}; "
           f"size {size['width']}x{size['height']}; date: {args.date or 'each recipe has its own, or today'}; "

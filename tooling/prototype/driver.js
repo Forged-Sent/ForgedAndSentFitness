@@ -162,8 +162,9 @@
   function landed(expect) {
     if (!expect) return '';
     if (expect.page) {
+      // Showing means a person can see it: not hidden by itself, by a style or by what it sits in.
       var page = document.getElementById('page-' + expect.page);
-      if (!page || page.hidden) return 'the ' + expect.page + ' page is not showing';
+      if (!page || page.hidden || !visible(page)) return 'the ' + expect.page + ' page is not showing';
     }
     if (expect.see && !pick(expect.see, expect.text)) return 'did not find ' + expect.see + (expect.text ? ' saying ' + expect.text : '');
     return '';
@@ -190,7 +191,12 @@
       }, Promise.resolve(stopped));
     }).then(function (stopped) {
       theme();
-      if (!recipe) return report('unknown', 'No screen is called "' + (asked.recipe || [asked.screen, asked.state, asked.view].filter(Boolean).join(' / ')) + '". This is Today.');
+      if (!recipe) {
+        // An address that names no screen opens the prototype as it opens for
+        // anyone: on Today. Say where the reader is only after looking.
+        var name = asked.recipe || [asked.screen, asked.state, asked.view].filter(Boolean).join(' / ');
+        return report('unknown', 'No screen is called "' + name + '".' + (landed({page: 'today'}) ? '' : ' This is Today.'));
+      }
       var missed = stopped || landed(recipe.expect);
       report(missed ? 'missed' : 'ok', missed);
     }).catch(function (error) {

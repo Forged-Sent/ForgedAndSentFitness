@@ -100,10 +100,14 @@
     }
     // The theme a view is shown in first: dark, or light when the dark picture is gone.
     function face(view) { return view.pictures.dark ? 'dark' : view.pictures.light ? 'light' : ''; }
-    function beside(view) { return view.golden[face(view)] || view.golden.dark || view.golden.light || ''; }
+    // The golden image shown beside it: the same theme where there is one, otherwise the one there is.
+    function besideTheme(view) { return view.golden[face(view)] ? face(view) : view.golden.dark ? 'dark' : view.golden.light ? 'light' : ''; }
+    function beside(view) { return view.golden[besideTheme(view)] || ''; }
     function shot(s, view, kind, caption) {
-      var fig = el('figure', 'flow-shot'), path = kind === 'golden' ? beside(view) : view.pictures[face(view)];
-      var b = button('', function () { enlarge(s, view, face(view)); }, 'flow-shot-open');
+      // A picture opens larger in the theme it is shown in, so it is still there when it opens.
+      var theme = kind === 'golden' ? besideTheme(view) : face(view);
+      var fig = el('figure', 'flow-shot'), path = (kind === 'golden' ? view.golden : view.pictures)[theme];
+      var b = button('', function () { enlarge(s, view, theme); }, 'flow-shot-open');
       b.setAttribute('aria-label', named(kind) + ': ' + view.label + '. Open larger.');
       b.appendChild(picture(path, kind, view.label));
       return add(fig, el('figcaption', null, caption || named(kind)), b);
