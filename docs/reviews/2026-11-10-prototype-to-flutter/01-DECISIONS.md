@@ -10,6 +10,9 @@ source_sha: 94daa63fe1dea96398bcb3f2286baa1906c44ec0
 
 # Decisions: fill in once
 
+> [!NOTE] Later decisions are records
+> The answers Q1 to A3 stay on this page. Every decision after them is a record under [docs/decisions/](../../decisions/README.md), drafted by an agent in a pull request and approved by the maintainer's merge (his decision of 2026-11-28).
+
 > [!IMPORTANT] This is the only page you edit
 > Every agent prompt reads the **Your answers** table below. Fill an answer in here and every prompt picks it up. You never edit a prompt.
 >

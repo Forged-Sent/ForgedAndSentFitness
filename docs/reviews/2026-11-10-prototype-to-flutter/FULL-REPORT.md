@@ -499,7 +499,7 @@ Stress: *double tap* → in the prototype, check then uncheck. *Reload mid-save*
 
 **Which unreplaced event wins: rule R2, longest chain, then event id** *(the maintainer's choice of 2026-11-19; not built)*
 
-The maintainer chose R2 on 2026-11-19, from three candidates. The choice is not yet on the [Decisions](01-DECISIONS.md) page, which only he edits. Nothing here is implemented: S1 stores `replacesEventId` and a per-device counter, and has no chain length.
+The maintainer chose R2 on 2026-11-19, from three candidates. Its decision record is `2026-11-19-r2-which-unreplaced-completion-event-wins`, under [docs/decisions/](../../decisions/README.md). Nothing here is implemented: S1 stores `replacesEventId` and a per-device counter, and has no chain length.
 
 The gap this closes. Take four events for one man, one date and one item:
 

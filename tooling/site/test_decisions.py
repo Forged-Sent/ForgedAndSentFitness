@@ -120,6 +120,22 @@ class DecisionTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "two.md: decision_id: duplicate"):
                 load_records(root, [])
 
+    def test_readme_and_template_at_the_top_are_not_records(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "decisions/nested").mkdir(parents=True)
+            (root / "decisions/README.md").write_text("# Decision records\n", encoding="utf-8")
+            (root / "decisions/TEMPLATE.md").write_text(self.text.replace("status: decided", "status: open"), encoding="utf-8")
+            (root / "decisions/one.md").write_text(self.text, encoding="utf-8")
+            proposals = [{"path": f"docs/decisions/{name}", "slug": f"proposed/pr-1/decisions/{name}",
+                          "number": 1, "text": "# Not a record\n"} for name in ("README.md", "TEMPLATE.md")]
+            records = load_records(root, proposals)
+            self.assertEqual([r.path for r in records], ["decisions/one.md"])
+            # Only those two names, and only at the top of the folder.
+            (root / "decisions/nested/README.md").write_text("# Not a record\n", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "nested/README.md: kind"):
+                load_records(root, [])
+
     def test_malformed_proposal_fails(self):
         with tempfile.TemporaryDirectory() as folder:
             proposal = {"path": "docs/decisions/bad.md", "slug": "proposed/pr-1/decisions/bad.md", "number": 1, "text": "not a record"}

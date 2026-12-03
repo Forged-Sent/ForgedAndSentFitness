@@ -13,7 +13,7 @@ class IsolationTests(unittest.TestCase):
     def test_invalid_proposals_leave_main_valid_proposals_and_explicit_errors(self):
         for name, text, error in (
                 ("docs/new.md", "---\n# Thematic break\n", "frontmatter"),
-                ("docs/decisions/README.md", "# Not a record\n", "kind"),
+                ("docs/decisions/broken.md", "# Not a record\n", "kind"),
                 ("docs/new.md", "```dataview\nunknown query\n```", "unsupported dataview")):
             with self.subTest(error=error), tempfile.TemporaryDirectory() as folder:
                 root = Path(folder)

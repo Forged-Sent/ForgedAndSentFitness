@@ -71,7 +71,7 @@ update-by: edit WORK.md then run tooling/knowledge/work_board.py --write
 	**Branch or PR:** branch `chore/review-rules-and-dashboard`
 	[Edit this row in WORK](WORK.md)
 - [x] **Phase 0 decisions on `main`**
-	**Note:** ADR-0008 (membership documents) stays Proposed until S4b starts, as the maintainer decided on 2026-11-19. Maintainer: the Decisions page still says `main` has ADR-0001 to ADR-0005; only the maintainer edits that page. Prompt P13 now names ADR-0010 for its record
+	**Note:** ADR-0008 (membership documents) stays Proposed until S4b starts, as the maintainer decided on 2026-11-19. The Decisions page still says `main` has ADR-0001 to ADR-0005; that page now keeps Q1 to A3 only and is not edited again ([decision records](../decisions/README.md)), so [SYSTEM](../architecture/SYSTEM.md) has the current list of ADRs. Prompt P13 now names ADR-0010 for its record
 	**Branch or PR:** branch `claude/adr-phase0-carry-forward`
 	[Edit this row in WORK](WORK.md)
 - [x] **CI accepts images and fonts**
