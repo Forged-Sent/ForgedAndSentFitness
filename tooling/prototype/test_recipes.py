@@ -2,6 +2,7 @@
 import argparse
 import copy
 import importlib.util
+import io
 import json
 import re
 import shutil
@@ -9,6 +10,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stderr
 from unittest import mock
 from pathlib import Path
 
@@ -301,6 +303,59 @@ class PreviewTests(unittest.TestCase):
                 self.assertIn("turned off", result["reason"])
                 self.assertFalse((self.folder / "out").exists(), "an older build is not left to be published")
 
+    def test_a_folder_that_holds_anything_else_is_never_deleted(self):
+        data = self.repository()
+        out = self.folder / "out"
+        cases = {"published": dict(data), "turned off": {**data, "preview": {"publish": False}},
+                 "commit cannot be had": {**data, "source": {**data["source"], "commit": SHA}}}
+        for name, saved in cases.items():
+            for holds in ("a note", "a folder", "a preview and a note"):
+                with self.subTest(case=name, holds=holds):
+                    shutil.rmtree(out, ignore_errors=True)
+                    out.mkdir()
+                    if holds == "a folder":
+                        (out / "src").mkdir()
+                        (out / "src/work.py").write_text("months of work", encoding="utf-8")
+                    else:
+                        (out / "notes.txt").write_text("months of work", encoding="utf-8")
+                    if holds == "a preview and a note":
+                        (out / "app.html").write_text("an older build", encoding="utf-8")
+                    before = sorted((p.relative_to(out).as_posix(), p.read_bytes() if p.is_file() else b"") for p in out.rglob("*"))
+                    self.save(saved)
+                    with self.assertRaisesRegex(ValueError, "It is not replaced"):
+                        preview.build_published(self.folder, out, fetch=False)
+                    after = sorted((p.relative_to(out).as_posix(), p.read_bytes() if p.is_file() else b"") for p in out.rglob("*"))
+                    self.assertEqual(after, before)
+                    self.assertFalse((self.folder / "out.new").exists())
+
+    def test_an_older_preview_is_replaced_only_by_a_whole_new_one(self):
+        self.repository()
+        out = self.folder / "out"
+        out.mkdir()
+        (out / "app.html").write_text("an older build", encoding="utf-8")
+        (out / "index.html").write_text("its strip", encoding="utf-8")
+        # Writing the new one fails: the older one is as it was, and nothing is left beside it.
+        with mock.patch.object(preview, "write_published", side_effect=OSError("no space left")), self.assertRaises(OSError):
+            preview.build_published(self.folder, out, fetch=False)
+        self.assertEqual({p.name: p.read_text(encoding="utf-8") for p in out.iterdir()},
+                         {"app.html": "an older build", "index.html": "its strip"})
+        self.assertFalse((self.folder / "out.new").exists())
+        # A preview left half written beside it by a run that was killed is cleared, not published.
+        (self.folder / "out.new").mkdir()
+        (self.folder / "out.new/app.html").write_text("half", encoding="utf-8")
+        result = preview.build_published(self.folder, out, fetch=False)
+        self.assertTrue(result["published"])
+        self.assertEqual(sorted(p.name for p in out.iterdir()), sorted(preview.PUBLISHED_FILES))
+        self.assertIn("<p>pinned</p>", (out / "app.html").read_text(encoding="utf-8"))
+        self.assertFalse((self.folder / "out.new").exists())
+        # Something else in the place it stages in: nothing is touched.
+        (self.folder / "out.new").mkdir()
+        (self.folder / "out.new/notes.txt").write_text("mine", encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "It is not replaced"):
+            preview.build_published(self.folder, out, fetch=False)
+        self.assertEqual((self.folder / "out.new/notes.txt").read_text(encoding="utf-8"), "mine")
+        self.assertEqual(sorted(p.name for p in out.iterdir()), sorted(preview.PUBLISHED_FILES))
+
     def test_a_commit_that_cannot_be_had_leaves_the_site_without_the_preview(self):
         data = self.repository()
         data["source"]["commit"] = SHA
@@ -463,6 +518,106 @@ class CapturePlanTests(unittest.TestCase):
             self.capture.keep(staged)
             self.assertEqual((dark.read_bytes(), light.read_bytes()), (b"new boxes-dark.png", b"new boxes-light.png"))
             self.assertEqual(sorted(p.name for p in dark.parent.iterdir()), ["boxes-dark.png", "boxes-light.png"])
+
+    def staged(self, root):
+        dark, light = root / "area/boxes-dark.png", root / "area/boxes-light.png"
+        dark.parent.mkdir()
+        dark.write_bytes(b"old dark")
+        light.write_bytes(b"old light")
+        (root / "scratch").mkdir()
+        staged = []
+        for name, target in (("1.png", dark), ("2.png", light)):
+            (root / "scratch" / name).write_bytes(b"new " + target.name.encode())
+            staged.append((root / "scratch" / name, target))
+        return dark, light, staged
+
+    def test_a_swap_stopped_just_after_the_old_picture_is_moved_aside_puts_it_back(self):
+        with tempfile.TemporaryDirectory() as temp:
+            dark, light, staged = self.staged(Path(temp))
+            real = self.capture.os.replace
+
+            def stopped(source, target):
+                # The old dark picture has just been moved to .old. The person presses Ctrl+C here.
+                if Path(source).name == "boxes-dark.png.part":
+                    raise KeyboardInterrupt
+                return real(source, target)
+
+            with mock.patch.object(self.capture.os, "replace", stopped), self.assertRaises(KeyboardInterrupt):
+                self.capture.keep(staged)
+            self.assertEqual((dark.read_bytes(), light.read_bytes()), (b"old dark", b"old light"))
+            self.assertEqual(sorted(p.name for p in dark.parent.iterdir()), ["boxes-dark.png", "boxes-light.png"])
+
+    def test_an_old_picture_that_cannot_be_put_back_is_kept_and_the_next_capture_waits_for_it(self):
+        with tempfile.TemporaryDirectory() as temp:
+            dark, light, staged = self.staged(Path(temp))
+            real = self.capture.os.replace
+
+            def nothing_goes_back(source, target):
+                if Path(target) == light and Path(source).name.endswith(".part"):
+                    raise OSError("the disk said no")
+                if Path(source).name.endswith(".old"):
+                    raise OSError("and it said no again")
+                return real(source, target)
+
+            errors = io.StringIO()
+            with mock.patch.object(self.capture.os, "replace", nothing_goes_back), redirect_stderr(errors), \
+                    self.assertRaisesRegex(OSError, "the disk said no"):
+                self.capture.keep(staged)
+            # Neither old picture could be put back. Both are still on the disk, under the name they waited under.
+            folder = dark.parent
+            self.assertEqual((folder / "boxes-dark.png.old").read_bytes(), b"old dark")
+            self.assertEqual((folder / "boxes-light.png.old").read_bytes(), b"old light")
+            self.assertIn("Could not put back", errors.getvalue())
+            self.assertIn("boxes-dark.png.old", errors.getvalue())
+            self.assertFalse(list(folder.glob("*.part")))
+            # The next capture of these pictures does not start, and deletes nothing.
+            with self.assertRaisesRegex(SystemExit, "may be the only copy"):
+                self.capture.keep(staged)
+            self.assertEqual((folder / "boxes-dark.png.old").read_bytes(), b"old dark")
+            self.assertEqual((folder / "boxes-light.png.old").read_bytes(), b"old light")
+
+    def test_a_picture_with_none_before_it_is_taken_away_again_when_the_swap_fails(self):
+        with tempfile.TemporaryDirectory() as temp:
+            dark, light, staged = self.staged(Path(temp))
+            dark.unlink()                       # the recipe is new in this theme
+            real = self.capture.os.replace
+
+            def fails_on_light(source, target):
+                if Path(target) == light and Path(source).name.endswith(".part"):
+                    raise OSError("the disk said no")
+                return real(source, target)
+
+            with mock.patch.object(self.capture.os, "replace", fails_on_light), self.assertRaises(OSError):
+                self.capture.keep(staged)
+            self.assertEqual(sorted(p.name for p in dark.parent.iterdir()), ["boxes-light.png"])
+            self.assertEqual(light.read_bytes(), b"old light")
+
+    def test_the_recipe_file_is_written_whole_or_left_as_it_was(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "prototype-recipes.json"
+            path.write_text('{"schema": 1, "was": "here"}\n', encoding="utf-8")
+            self.capture.save(path, {"schema": 1, "now": "caf\u00e9"})
+            self.assertEqual(json.loads(path.read_text(encoding="utf-8")), {"schema": 1, "now": "caf\u00e9"})
+            self.assertEqual(path.read_bytes()[-2:], b"}\n")
+            self.assertEqual([p.name for p in path.parent.iterdir()], ["prototype-recipes.json"])
+            before = path.read_bytes()
+            # The write fails half way: the file that was there is still there, whole.
+            real = Path.write_text
+
+            def half(self_path, text, *args, **kwargs):
+                real(self_path, text[:10], *args, **kwargs)
+                raise OSError("no space left")
+
+            with mock.patch.object(Path, "write_text", half), self.assertRaises(OSError):
+                self.capture.save(path, {"schema": 1, "lost": True})
+            self.assertEqual(path.read_bytes(), before)
+            json.loads(path.read_text(encoding="utf-8"))
+            self.assertEqual([p.name for p in path.parent.iterdir()], ["prototype-recipes.json"])
+            # The move into place fails: the same.
+            with mock.patch.object(self.capture.os, "replace", side_effect=OSError("held open")), self.assertRaises(OSError):
+                self.capture.save(path, {"schema": 1, "lost": True})
+            self.assertEqual(path.read_bytes(), before)
+            self.assertEqual([p.name for p in path.parent.iterdir()], ["prototype-recipes.json"])
 
     def test_the_older_form_becomes_a_recipe_the_driver_runs(self):
         _, extra, _ = self.plan(pages="today+devo@end", date="2026-02-07")

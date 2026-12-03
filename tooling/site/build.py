@@ -298,12 +298,15 @@ def build(quartz: Path, snapshot: Path, decision_fixtures: Path | None = None) -
     build_atlas(work, prototype)
     while True:
         quartz_build(quartz, content, output)
-        security_errors = check_output(output)
         (output / "atlas").mkdir(exist_ok=True)
         shutil.copyfile(work / "atlas/Architecture-Atlas.html", output / "atlas/index.html")
         atlas_pictures = publish_atlas_pictures(work / "atlas", output / "atlas")
         if prototype["published"]:
             publish_prototype(work / "prototype", output / "prototype", prototype["files"])
+        # After the Atlas and the preview are in: the report is about the tree that is published.
+        # (The check reads proposed pages and the search index. It does not read the Atlas or the
+        # preview: those are main's own generated files, held to their file lists above.)
+        security_errors = check_output(output)
         for page in output.rglob("*.html"):
             add_robots(page)
         portable_fonts(output)

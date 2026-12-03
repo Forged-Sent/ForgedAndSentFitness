@@ -25,6 +25,7 @@ from __future__ import annotations
 import argparse
 import html as html_text
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -213,26 +214,58 @@ def write_published(folder: Path, html: str, driver_data: dict, root: Path = ROO
     return written
 
 
+def remove_preview(folder: Path) -> None:
+    """Remove a published preview this tool wrote, and nothing else.
+
+    `--out` is whatever path was typed. A folder is removed only when all it
+    holds is the preview's own files, by name, as plain files. Anything else
+    in it (a checkout, a home folder, one stray note) and it is left exactly
+    as it is, and the build stops.
+    """
+    if not folder.exists() and not folder.is_symlink():
+        return
+    ours = (not folder.is_symlink() and folder.is_dir()
+            and all(p.name in PUBLISHED_FILES and p.is_file() and not p.is_symlink() for p in folder.iterdir()))
+    if not ours:
+        raise ValueError(f"{folder} holds something that is not a prototype preview this tool wrote. "
+                         "It is not replaced. Name another folder, or empty this one yourself.")
+    shutil.rmtree(folder)
+
+
 def build_published(root: Path, folder: Path, fetch: bool = True) -> dict:
     """Build the published preview into `folder`. Returns what was done, for the site's report.
 
     Turned off in the recipe file, or the pinned commit cannot be fetched: the
     site is built without it, and the result says why. A prototype file that
     is not the pinned one is a fault, and stops the build.
+
+    An older preview in `folder` is replaced only when the new one is whole:
+    it is written beside it first. Where there is to be no preview, the older
+    one is removed, so it cannot be published in its place. Neither happens to
+    a folder that holds anything else (remove_preview).
     """
     data = recipe_file.load(root)
     recipe_file.check(data)
     source = data["source"]
     result = {"published": False, "version": source["version"], "commit": source["commit"], "path": source["path"]}
-    if folder.exists():
-        shutil.rmtree(folder)
     if not data.get("preview", {}).get("publish", False):
+        remove_preview(folder)
         return {**result, "reason": f"turned off: preview.publish is not true in {recipe_file.PATH}"}
     try:
         html = read_source(root, source, fetch)
     except Unavailable as exc:
+        remove_preview(folder)
         return {**result, "reason": str(exc)}
-    files = write_published(folder, html, recipe_file.for_driver(data), root)
+    staging = folder.with_name(folder.name + ".new")
+    remove_preview(staging)
+    try:
+        files = write_published(staging, html, recipe_file.for_driver(data), root)
+        remove_preview(folder)
+        folder.parent.mkdir(parents=True, exist_ok=True)
+        os.replace(staging, folder)
+    finally:
+        if staging.exists():
+            remove_preview(staging)
     return {**result, "published": True, "recipes": len(data["recipes"]), "files": files}
 
 

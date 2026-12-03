@@ -13,7 +13,9 @@
    It writes <folder>/report.md and report.json, and one picture per link:
      - the table: screen, state or view, recipe, landed where it should;
      - every network request any of those pages made;
-     - everything left in the browser's storage for the site afterwards;
+     - what the browser's own storage held for the site in each tab, read from
+       the browser just before the tab was closed (session storage belongs to
+       its tab), and what was left when every tab was closed;
      - whether any text a recipe typed was in any request;
      - whether the prototype's frame may open the device's share sheet.
    It exits 1 if a link did not land, if a request went anywhere but this
@@ -30,11 +32,13 @@
    lists what the prototype writes when nothing holds it back, and fails
    nothing for that.
 
-   Node 22+ (its own WebSocket) and Chrome or Edge. No packages. */
+   How it judges what it saw is in preview_report.mjs, which has a test of
+   its own. Node 22+ (its own WebSocket) and Chrome or Edge. No packages. */
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { judgeRequests, leftBehind, typedIn } from './preview_report.mjs';
 
 const args = Object.fromEntries(process.argv.slice(2).reduce((pairs, word, i, all) => {
   if (word.startsWith('--')) pairs.push([word.slice(2), all[i + 1] && !all[i + 1].startsWith('--') ? all[i + 1] : true]);
@@ -48,7 +52,7 @@ const raw = typeof args.raw === 'string';
 const site = new URL(raw ? args.raw : args.site);
 const out = path.resolve(args.out);
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
-const ALLOWED = new Set([site.origin, 'https://fonts.googleapis.com', 'https://fonts.gstatic.com']);
+const ALLOWED = [site.origin, 'https://fonts.googleapis.com', 'https://fonts.gstatic.com'];
 
 function browser() {
   const places = [args.browser, process.env.CHROME,
@@ -103,6 +107,7 @@ const requests = [];       // every request of every page: {page, url, method, t
 const stopped = [];        // what the content policy stopped, and page errors
 const own = new Set();     // pages opened at one of the prototype's own addresses: no recipe ran
 const shares = [];         // per page: may the prototype's frame open the device's share sheet
+const tabs = [];           // per preview tab, just before it is closed: what the browser's own storage holds
 
 async function open(chrome, address, name) {
   const { targetId } = await chrome.send('Target.createTarget', { url: 'about:blank' });
@@ -122,12 +127,37 @@ async function open(chrome, address, name) {
       stopped.push({ page: name, what: 'page error: ' + (d.exception?.description || d.text).split('\n')[0] + where });
     }
   });
-  for (const domain of ['Page', 'Network', 'Runtime', 'Audits']) await call(domain + '.enable');
+  for (const domain of ['Page', 'Network', 'Runtime', 'Audits', 'DOMStorage']) await call(domain + '.enable');
   await call('Emulation.setDeviceMetricsOverride', { width: 390, height: 960, deviceScaleFactor: 1, mobile: false });
   await call('Page.navigate', { url: address });
   const look = async (expression) => (await call('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true })).result.value;
   const picture = async (file) => writeFileSync(file, Buffer.from((await call('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
   return { look, picture, call, close: () => chrome.send('Target.closeTarget', { targetId }) };
+}
+
+// What the browser itself holds for the site in this tab. It is asked of the browser, not of
+// the page, so a store the page put in the way (memory-storage.js) is not what answers.
+async function native(page) {
+  const held = {};
+  for (const [kind, isLocalStorage] of [['localStorage', true], ['sessionStorage', false]]) {
+    const { entries } = await page.call('DOMStorage.getDOMStorageItems', { storageId: { securityOrigin: site.origin, isLocalStorage } });
+    held[kind] = entries.map((entry) => entry[0]);
+  }
+  return held;
+}
+
+// Before anything is judged: can this check see a write at all? A key is written to both
+// stores in a tab of its own, read back the way every tab is read, and removed.
+async function canary(chrome, address) {
+  const page = await open(chrome, address, 'canary');
+  await sleep(800);
+  await page.look("sessionStorage.setItem('fs-check-canary', '1'); localStorage.setItem('fs-check-canary', '1'); true");
+  const seen = await native(page);
+  await page.look("sessionStorage.removeItem('fs-check-canary'); localStorage.removeItem('fs-check-canary'); true");
+  const gone = await native(page);
+  await page.close();
+  const sees = ['localStorage', 'sessionStorage'].every((kind) => seen[kind].includes('fs-check-canary') && !gone[kind].includes('fs-check-canary'));
+  if (!sees) throw new Error('This check cannot see what a page writes to the browser\'s storage, so it cannot say that nothing was written: ' + JSON.stringify({ seen, gone }));
 }
 
 // What the driver said, the strip's words, and which of the prototype's pages a person can see.
@@ -158,6 +188,7 @@ async function visit(chrome, address, name, file) {
   await sleep(700);
   state = await page.look(STATE);
   shares.push(state.share);
+  tabs.push({ page: name, ...(await native(page)) });
   if (file) await page.picture(file);
   await page.close();
   return state;
@@ -174,6 +205,7 @@ const { chrome, close } = await start();
 const report = { site: site.href, raw, checked: new Date().toISOString(), links: [], others: [], requests: [], storage: null, typed: [], stopped: [], failures: [] };
 try {
   report.browser = (await chrome.send('Browser.getVersion')).userAgent;
+  await canary(chrome, new URL(raw ? 'recipes.js' : 'prototype/frame.css', site).href);
   // The links are the ones the built Atlas shows: its address for the preview, and each view's address.
   let links;
   if (raw) {
@@ -213,7 +245,7 @@ try {
     }
     flow.views.filter((v) => !links.some((l) => l.recipe === v.recipe)).forEach((v) => report.failures.push('a recipe with no link in the Atlas: ' + v.recipe));
   }
-  requests.length = 0;      // the Atlas's own requests are not the prototype's
+  requests.length = 0;      // the Atlas's own requests, and the canary's, are not the prototype's
   const only = typeof args.only === 'string' ? args.only.split(',') : null;
   for (const link of links.filter((l) => !only || only.includes(l.recipe))) {
     const state = await visit(chrome, link.href, link.recipe, path.join(out, link.recipe + '.png'));
@@ -248,40 +280,32 @@ try {
     report.share = [...new Set(shares)];
     if (report.share.some((s) => s !== 'false')) report.failures.push('the prototype\'s frame may open the share sheet (web-share allowed: ' + report.share.join(', ') + ')');
   }
-  // What is left in the browser's storage for this site, read from a page that has no guard of its own.
-  const plain = await open(chrome, new URL(raw ? 'recipes.js' : 'prototype/frame.css', site).href, 'storage');
-  await sleep(800);
-  report.storage = await plain.look(STORED);
-  const usage = await plain.call('Storage.getUsageAndQuota', { origin: site.origin });
-  report.storage.bytes = Object.fromEntries(usage.usageBreakdown.filter((u) => u.usage).map((u) => [u.storageType, u.usage]));
-  await plain.close();
-  const left = [...report.storage.localStorage, ...report.storage.sessionStorage, ...report.storage.indexedDB, ...report.storage.caches];
-  if (!raw && (left.length || report.storage.cookies)) report.failures.push('left in the browser: ' + (left.join(', ') || 'cookies'));
-
-  // Every request, once, with how often. Then: did anything typed leave the page?
-  const counted = new Map();
-  for (const r of requests.filter((r) => r.page !== 'storage' && !r.url.startsWith('data:') && !r.url.startsWith('blob:') && r.url !== 'about:blank')) {
-    const key = r.method + ' ' + r.url;
-    counted.set(key, { method: r.method, url: r.url, type: r.type, times: (counted.get(key)?.times || 0) + 1, body: !!r.sent });
-  }
-  report.requests = [...counted.values()].sort((a, b) => a.url.localeCompare(b.url));
-  for (const r of report.requests) {
-    if (!ALLOWED.has(new URL(r.url).origin)) report.failures.push('a request to another site: ' + r.url);
-    if (r.method !== 'GET' || r.body) report.failures.push('a request that sends something: ' + r.method + ' ' + r.url);
-  }
-  const typed = new Set();
+  // The text the recipes type, read from the preview itself. This is the last page opened:
+  // every request judged below was made before the judging starts, this page's included.
   const page = await open(chrome, new URL(raw ? 'app.html' : 'prototype/', site).href, 'typed');
   await sleep(1500);
   const values = await page.look(`(() => { const f = document.querySelector('#prototype iframe'); const w = ${raw ? 'window' : 'f.contentWindow'};
     return w.FS_PROTOTYPE.recipes.flatMap((r) => (r.steps || []).filter((s) => s.type).map((s) => String(s.value))); })()`);
+  tabs.push({ page: 'typed', ...(await native(page)) });
+  // What is left for this site when every preview tab is closed, asked in the same tab before it
+  // goes: IndexedDB, the cache store and cookies are not kept out of a page's reach by name.
+  await page.call('Page.navigate', { url: new URL(raw ? 'recipes.js' : 'prototype/frame.css', site).href });
+  await sleep(800);
+  report.storage = await page.look(STORED);
+  const usage = await page.call('Storage.getUsageAndQuota', { origin: site.origin });
+  report.storage.bytes = Object.fromEntries(usage.usageBreakdown.filter((u) => u.usage).map((u) => [u.storageType, u.usage]));
   await page.close();
-  values.filter((v) => v.length > 3).forEach((v) => typed.add(v));
-  for (const value of typed) {
-    const hit = requests.filter((r) => [value, encodeURIComponent(value), value.replace(/ /g, '+')].some((form) => r.url.includes(form) || r.sent.includes(form)));
-    report.typed.push({ value, inRequests: hit.length });
-    if (hit.length) report.failures.push(`typed text was in a request: "${value}" in ${hit[0].url}`);
-  }
-  report.stopped = stopped.filter((s) => !['atlas', 'storage'].includes(s.page));
+  report.tabs = tabs;
+  report.left = leftBehind(tabs, { indexedDB: report.storage.indexedDB, caches: report.storage.caches, cookies: report.storage.cookies });
+  if (!raw && report.left.length) report.failures.push('left in the browser: ' + report.left.join('; '));
+
+  // Every request of every page opened since the Atlas was read, judged one by one.
+  const judged = judgeRequests(requests, ALLOWED);
+  report.requests = judged.rows;
+  report.failures.push(...judged.failures);
+  report.typed = typedIn(requests, values.filter((v) => v.length > 3));
+  report.typed.filter((t) => t.inRequests).forEach((t) => report.failures.push(`typed text was in a request: "${t.value}" in ${t.first}`));
+  report.stopped = stopped.filter((s) => !['atlas', 'canary'].includes(s.page));
   report.stopped.forEach((s) => { s.own = own.has(s.page) && s.what.startsWith('page error'); });
   if (!raw) report.stopped.filter((s) => !s.own).forEach((s) => report.failures.push(`${s.page}: ${s.what}`));
 } finally {
@@ -297,9 +321,12 @@ if (report.others.length) lines.push('## Other addresses', '', '| Address | Shou
 lines.push('## Every network request', '', '| Method | Address | Kind | Times | Sends a body |', '|---|---|---|---|---|',
   ...report.requests.map((r) => `| ${r.method} | ${cell(r.url)} | ${r.type} | ${r.times} | ${r.body ? '**yes**' : 'no'} |`), '',
   '## Left in the browser\'s storage for this site', '',
-  `- localStorage: ${report.storage.localStorage.join(', ') || 'nothing'}`, `- sessionStorage: ${report.storage.sessionStorage.join(', ') || 'nothing'}`,
+  `Read from the browser, not from the page, in each of the ${report.tabs.length} preview tabs just before it was closed, and once more at the end.`, '',
+  `- localStorage: ${[...new Set(report.tabs.flatMap((t) => t.localStorage))].join(', ') || 'nothing, in any tab'}`,
+  `- sessionStorage: ${[...new Set(report.tabs.flatMap((t) => t.sessionStorage))].join(', ') || 'nothing, in any tab'}`,
   `- IndexedDB: ${report.storage.indexedDB.join(', ') || 'nothing'}`, `- Cache storage: ${report.storage.caches.join(', ') || 'nothing'}`,
-  `- Cookies: ${report.storage.cookies || 'none'}`, `- Bytes, as Chrome counts them: ${JSON.stringify(report.storage.bytes)}`, '',
+  `- Cookies: ${report.storage.cookies || 'none'}`, `- Bytes, as Chrome counts them: ${JSON.stringify(report.storage.bytes)}`,
+  '- The check wrote a key of its own to both stores first, saw it, and removed it: it can see a write.', '',
   '## Text the recipes typed', '', ...report.typed.map((t) => `- "${t.value}": in ${t.inRequests} requests`), '',
   ...(report.share ? ['## The device\'s share sheet', '', `- May the prototype's frame open it (web-share): ${report.share.join(', ')}`, ''] : []),
   '## Stopped by the content policy, and page errors', '', ...(report.stopped.length ? report.stopped.map((s) => `- ${s.page}: ${s.what}${s.own ? ' (the prototype\'s own address; no recipe ran; listed, not failed)' : ''}`) : ['- nothing']), '',

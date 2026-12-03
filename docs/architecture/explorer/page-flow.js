@@ -143,9 +143,12 @@
       if (data.prototypePreview) head.appendChild(opens(view, null, view.pictures[theme] ? theme : ''));
       var close = button('Close', function () { lightbox.close(); }, 'flow-copy'); head.appendChild(close);
       var row = el('div', 'flow-shots large');
+      // Both stay, as in the panel. One that has no picture in this theme is shown in the theme it has, and says so.
       [['pictures', 'prototype'], ['golden', 'golden']].forEach(function (pair) {
-        var path = view[pair[0]][theme];
-        if (path) row.appendChild(add(el('figure', 'flow-shot'), el('figcaption', null, named(pair[1])), picture(path, pair[1], view.label)));
+        var set = view[pair[0]], shownIn = set[theme] ? theme : set.dark ? 'dark' : set.light ? 'light' : '';
+        if (!shownIn) return;
+        var caption = named(pair[1]) + (shownIn === theme ? '' : ' \u00b7 ' + shownIn + ' only');
+        row.appendChild(add(el('figure', 'flow-shot'), el('figcaption', null, caption), picture(set[shownIn], pair[1], view.label)));
       });
       add(lightbox, head, row, el('p', 'flow-caption', told(view)));
       if (!lightbox.open) lightbox.showModal();

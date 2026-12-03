@@ -140,7 +140,7 @@ The `without` list gives each screen that has no recipe its reason. **A recipe o
 
 `python3 dev/capture_prototype_reference.py --recipes all --out build/prototype-check` takes every picture again into another folder. Use it to check that every recipe still lands, without changing a picture in the repository.
 
-Taking a picture again in place is safe to stop or to fail. A recipe's pictures are taken into a scratch folder and put in place together, only when every one landed, so a miss leaves the old pictures as they were. A recipe with no `date` shows the day it is captured, so its dark and light pictures are always taken together, also when you ask for one theme, and its `shown` is set to that day. `--list` also names any picture under `docs/design/reference/` that no recipe names.
+Taking a picture again in place is safe to stop or to fail. A recipe's pictures are taken into a scratch folder and put in place together, only when every one landed, so a miss leaves the old pictures as they were. While they are put in place, the picture that was there waits beside it as `<name>.old`; if it cannot be put back, it is left under that name and the next capture of that picture stops and names it. The recipe file is written beside itself and moved into place, so a failed write leaves the file that was there. A recipe with no `date` shows the day it is captured, so its dark and light pictures are always taken together, also when you ask for one theme, and its `shown` is set to that day. `--list` also names any picture under `docs/design/reference/` that no recipe names.
 
 #### Where the pictures are, and what each copy of the Atlas shows
 
@@ -178,7 +178,7 @@ To check every button after a change to a recipe, the driver or the preview, bui
 node tooling/prototype/check_preview.mjs --site http://127.0.0.1:43118/ForgedAndSentFitness/ --out build/prototype-links
 ```
 
-It follows every button in headless Chrome, takes a picture of where each one lands, and writes `report.md`: the table of landings, every network request the prototype's page made, what was left in the browser's storage, and whether any text a recipe typed was in a request. It exits 1 on a link that did not land, a request to anywhere but the site and Google Fonts, anything left in storage, or anything the content policy stopped. It needs Node 22 and Chrome or Edge. It is not run in CI.
+It opens every screen's panel in the built Atlas, takes every button as the page wrote it, opens each in headless Chrome and takes a picture of where it lands. It writes `report.md`: the table of landings, every network request the prototype's pages made, what the browser's own storage held in each tab before it was closed, and whether any text a recipe typed was in a request. It exits 1 on a link that did not land or opened in the wrong theme, a request to anywhere but the site and Google Fonts, a request that sends anything, anything left in storage, or anything the content policy stopped. Before it judges storage it writes a key of its own and reads it back, so a check that cannot see a write stops instead of passing. It needs Node 22 and Chrome or Edge. It is not run in CI; how it judges what it saw is tested in `dev/test_prototype_preview_check.cjs`.
 
 ### What the numbers count
 

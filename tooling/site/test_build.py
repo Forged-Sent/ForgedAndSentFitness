@@ -75,8 +75,19 @@ class BuildTests(unittest.TestCase):
                 stack.enter_context(patch.object(build, name, value))
             stack.enter_context(patch.object(build.subprocess, "check_output", return_value=build.QUARTZ_SHA))
             stack.enter_context(redirect_stdout(io.StringIO()))
+            real_check = build.check_output
+
+            def check(output):
+                # The output check runs on the tree that is published: the Atlas and the preview are in it.
+                seen["checked"] = sorted(p.relative_to(output).as_posix() for p in output.rglob("*")
+                                         if p.is_file() and p.parts[len(output.parts)] in ("atlas", "prototype"))
+                return real_check(output)
+
+            stack.enter_context(patch.object(build, "check_output", check))
             result = build.build(root / "quartz", snapshot)
         self.assertEqual(seen["atlas was told"], result["prototype"])
+        self.assertEqual(seen["checked"], ["atlas/assets/docs/design/reference/s1-today/v254-today-dark.png", "atlas/index.html"]
+                         + (["prototype/" + name for name in self.PREVIEW] if prototype else []))
         return result, renders
 
     def test_full_build_retries_with_whole_pr_removed_for_links_and_security(self):

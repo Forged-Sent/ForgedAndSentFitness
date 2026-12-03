@@ -149,32 +149,67 @@ def keep(staged: list[tuple[Path, Path]]) -> None:
     """Put a recipe's finished pictures in their places.
 
     All of them are copied beside their places first. Then each is swapped
-    in. If a swap fails, the ones already swapped are put back, so the
+    in. If a swap fails or is interrupted, every picture is put back, so the
     recipe's pictures are all new or all as they were.
+
+    The picture that was there waits as `<name>.old` during the swap. It is
+    deleted only when every picture is in place. If it cannot be put back, it
+    is left where it is and named, and the next capture of that picture
+    refuses to start until someone has dealt with it: it may be the only copy.
     """
     part = lambda target: target.with_name(target.name + ".part")   # noqa: E731
     old = lambda target: target.with_name(target.name + ".old")     # noqa: E731
-    swapped: list[Path] = []
+    waiting = [old(target) for _, target in staged if old(target).exists()]
+    if waiting:
+        raise SystemExit("An earlier capture could not put these back, and they may be the only copy of the picture. "
+                         "Rename each to its picture's name, or delete it, then capture again: "
+                         + ", ".join(str(path) for path in waiting))
+    had: dict[Path, bool] = {}       # per place, written before it is touched: was a picture there
+    whole = False
     try:
         for taken, target in staged:
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(taken, part(target))
         for _, target in staged:
-            if target.exists():
+            had[target] = target.exists()
+            if had[target]:
                 os.replace(target, old(target))
-            swapped.append(target)
             os.replace(part(target), target)
+        whole = True
     except BaseException:
-        for target in swapped:
-            if old(target).exists():
-                os.replace(old(target), target)
-            elif target.exists():
-                target.unlink()      # there was no picture here before
+        stuck = []
+        for target, there in had.items():
+            try:
+                if old(target).exists():
+                    os.replace(old(target), target)
+                elif not there and target.exists():
+                    target.unlink()      # there was no picture here before
+            except OSError:
+                stuck.append(old(target))
+        if stuck:
+            print("Could not put back: " + ", ".join(str(path) for path in stuck)
+                  + ". Each is the picture that was there before; it is kept under that name.", file=sys.stderr)
         raise
     finally:
         for _, target in staged:
             part(target).unlink(missing_ok=True)
-            old(target).unlink(missing_ok=True)
+            if whole:
+                old(target).unlink(missing_ok=True)
+
+
+def save(path: Path, data: dict) -> None:
+    """Write the recipe file whole, or not at all.
+
+    Three tools read this one file. It is written beside itself and moved
+    into place, so a write that fails or is interrupted leaves the file that
+    was there, still readable.
+    """
+    part = path.with_name(path.name + ".part")
+    try:
+        part.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="")
+        os.replace(part, path)
+    finally:
+        part.unlink(missing_ok=True)
 
 
 def take(jobs: list[tuple[str, str, Path]], shoot, scratch: Path, say=print,
@@ -349,8 +384,7 @@ def main() -> int:
             day = known[ident].get("date", today)
             if known[ident]["shown"] != day:
                 known[ident]["shown"] = day
-                (ROOT / recipe_file.PATH).write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n",
-                                                     encoding="utf-8", newline="")
+                save(ROOT / recipe_file.PATH, data)
                 dated.append(ident)
 
         files, taken, missed = take(jobs, shoot, folder / "shots", done=record)
