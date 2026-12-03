@@ -58,6 +58,7 @@ from __future__ import annotations
 import argparse
 import datetime
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -117,6 +118,7 @@ class Missed(Exception):
 
 
 def capture(browser: str, frame: Path, recipe_id: str, theme: str, target: Path, profile: Path, size: dict) -> None:
+    """Take one picture into the file `target`, which is a scratch file: see `keep`."""
     url = f"{frame.as_uri()}#recipe={recipe_id}&theme={theme}"
     target.parent.mkdir(parents=True, exist_ok=True)
     if target.exists():
@@ -128,9 +130,12 @@ def capture(browser: str, frame: Path, recipe_id: str, theme: str, target: Path,
         # The page's own timers (splash, first-run screens) run on this clock.
         "--virtual-time-budget=90000", f"--screenshot={target}", "--dump-dom", url,
     ]
-    done = subprocess.run(command, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=240)
+    try:
+        done = subprocess.run(command, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=240)
+    except subprocess.TimeoutExpired:
+        raise SystemExit(f"The browser took more than four minutes on {recipe_id} ({theme}). No picture was changed.")
     if done.returncode or not target.is_file():
-        raise SystemExit(f"Browser did not write {target.name}: {done.stderr.strip()[-400:]}")
+        raise SystemExit(f"Browser did not write the picture for {recipe_id} ({theme}): {done.stderr.strip()[-400:]}")
     # The driver says whether it reached the place the recipe describes. A
     # picture of the wrong screen is worse than no picture.
     said = REPORTED.search(done.stdout)
@@ -140,12 +145,63 @@ def capture(browser: str, frame: Path, recipe_id: str, theme: str, target: Path,
         raise Missed(f"{recipe_id} ({theme}) did not land where it should: {status}: {message}")
 
 
+def keep(staged: list[tuple[Path, Path]]) -> None:
+    """Put a recipe's finished pictures in their places.
+
+    Each is copied beside its place and then swapped in, so a picture that was
+    there is replaced whole or left as it was.
+    """
+    for taken, target in staged:
+        target.parent.mkdir(parents=True, exist_ok=True)
+        beside = target.with_name(target.name + ".part")
+        shutil.copyfile(taken, beside)
+        os.replace(beside, target)
+
+
+def take(jobs: list[tuple[str, str, Path]], shoot, scratch: Path, say=print) -> tuple[list[Path], set[str], list[str]]:
+    """Run the jobs one recipe at a time. Returns the files written, the recipes taken and the misses.
+
+    A recipe's pictures are taken into `scratch` first and put in place
+    together, only when every one of them landed. So a miss, a timeout or a
+    browser that fails leaves the pictures that were there as they were, and
+    a recipe's dark and light pictures never come from two different runs.
+    """
+    written, taken, missed = [], set(), []
+    order = list(dict.fromkeys(ident for ident, _, _ in jobs))
+    number = 0
+    for ident in order:
+        staged = []
+        try:
+            for _, theme, target in [job for job in jobs if job[0] == ident]:
+                number += 1
+                shot = scratch / f"{number}.png"
+                shoot(ident, theme, shot, number)
+                staged.append((shot, target))
+        except Missed as exc:
+            # No picture is kept for a recipe that missed. The rest are still taken.
+            missed.append(str(exc))
+            say(f"MISSED {exc}")
+            continue
+        keep(staged)
+        taken.add(ident)
+        for _, target in staged:
+            written.append(target)
+            say(f"wrote {shown_as(target)}")
+    return written, taken, missed
+
+
 def shown_as(path: Path, root: Path = ROOT) -> str:
     return path.relative_to(root).as_posix() if path.is_relative_to(root) else str(path)
 
 
-def plan(args: argparse.Namespace, known: dict[str, dict], root: Path = ROOT):
-    """What to capture: (recipe id, theme, picture file) for each picture, any page recipes, and --out."""
+def plan(args: argparse.Namespace, known: dict[str, dict], root: Path = ROOT, notes: list[str] | None = None):
+    """What to capture: (recipe id, theme, picture file) for each picture, any page recipes, and --out.
+
+    A recipe with no date of its own shows the day it is captured, and its
+    "shown" is one day for all its pictures. So when such a recipe is retaken
+    in place, every picture it names is taken, whatever --themes or "missing"
+    asked for. `notes` is told when that adds a picture.
+    """
     out = None
     if args.out or not args.recipes:
         out = Path(args.out or DEFAULT_OUT)
@@ -163,13 +219,22 @@ def plan(args: argparse.Namespace, known: dict[str, dict], root: Path = ROOT):
             unknown = [i for i in chosen if i not in known]
             if unknown:
                 raise SystemExit(f"No recipe is called {', '.join(unknown)}. Run with --list.")
+        asked = [t.strip() for t in args.themes.split(",")] if args.themes else None
         for ident in chosen:
-            for theme, path in known[ident]["pictures"].items():
-                if args.themes and theme not in [t.strip() for t in args.themes.split(",")]:
-                    continue
-                if args.recipes == "missing" and not out and (root / path).is_file():
-                    continue    # a picture that is there is never taken again by "missing"
+            pictures = known[ident]["pictures"]
+            wanted = [theme for theme, path in pictures.items()
+                      if (not asked or theme in asked)
+                      # A picture that is there is not taken again by "missing"...
+                      and not (args.recipes == "missing" and not out and (root / path).is_file())]
+            if wanted and not out and "date" not in known[ident] and len(wanted) < len(pictures):
+                # ...unless it shares a day with one that is being taken.
+                if notes is not None:
+                    notes.append(f"{ident}: also taking {', '.join(t for t in pictures if t not in wanted)}. "
+                                 "This recipe shows the day it is captured, so its pictures are taken together.")
+                wanted = list(pictures)
+            for theme in wanted:
                 # Under --out the area folder is kept: two areas may use one file name.
+                path = pictures[theme]
                 jobs.append((ident, theme, out.joinpath(*Path(path).parts[-2:]) if out else root / path))
     else:
         # The older form. The file names are the ones the first 28 pictures were given.
@@ -222,31 +287,32 @@ def main() -> int:
             print(f"{recipe['id']}: {place}: {recipe['label']}")
             for theme, path in recipe["pictures"].items():
                 print(f"    {theme}: {path}{'' if (ROOT / path).is_file() else '  (not captured yet)'}")
+        named = {path for recipe in data["recipes"] for path in recipe["pictures"].values()}
+        for path in sorted(p.relative_to(ROOT).as_posix() for p in (ROOT / "docs/design/reference").rglob("*.png")):
+            if path not in named:
+                print(f"no recipe names: {path}")
         return 0
 
-    jobs, extra, out = plan(args, known)
+    notes: list[str] = []
+    jobs, extra, out = plan(args, known, notes=notes)
+    for note in notes:
+        print(note)
     browser = find_browser(args.browser)
     try:
         html = preview.read_revision(ROOT, args.source) if args.source else preview.read_source(ROOT, pinned)
     except ValueError as exc:
         raise SystemExit(str(exc))
-    written, taken, missed = 0, set(), []
     with tempfile.TemporaryDirectory(prefix="fs-prototype-capture-") as tmp:
         folder = Path(tmp)
         preview.write_preview(folder, html, recipe_file.for_driver(data, extra))
         frame = preview.write_capture_frame(folder, size)
-        for number, (ident, theme, target) in enumerate(jobs):
+
+        def shoot(ident: str, theme: str, shot: Path, number: int) -> None:
             # A fresh browser profile each time, so every picture starts from first run.
-            try:
-                capture(browser, frame, ident, theme, target, folder / f"profile-{number}", size)
-            except Missed as exc:
-                # No picture is kept for a recipe that missed. The rest are still taken.
-                missed.append(str(exc))
-                print(f"MISSED {exc}")
-                continue
-            written += target.stat().st_size
-            taken.add(ident)
-            print(f"wrote {shown_as(target)}")
+            capture(browser, frame, ident, theme, shot, folder / f"profile-{number}", size)
+
+        files, taken, missed = take(jobs, shoot, folder / "shots")
+    written = sum(file.stat().st_size for file in files)
 
     # A recipe's "shown" is the day its picture shows. Keep it true when the picture is taken again.
     today = datetime.date.today().isoformat()
@@ -261,11 +327,11 @@ def main() -> int:
                                              encoding="utf-8", newline="")
         print(f"updated the shown dates in {recipe_file.PATH}")
     source = args.source or f"{pinned['commit']}:{pinned['path']}"
-    print(f"{len(jobs) - len(missed)} pictures, {written:,} bytes; source: {source}; "
+    print(f"{len(files)} pictures, {written:,} bytes; source: {source}; "
           f"size {size['width']}x{size['height']}; date: {args.date or 'each recipe has its own, or today'}; "
           f"browser: {browser}")
     if missed:
-        print(f"{len(missed)} did not land where they should, and no picture was kept for them.")
+        print(f"{len(missed)} did not land where they should. No picture of those recipes was written or changed.")
     return 1 if missed else 0
 
 

@@ -120,7 +120,7 @@ A **recipe** says how to reach one screen, or one state or view of it, in the pr
 | `firstRun` | `skip` (the default) agrees to the terms and skips setup; `agree` stops at the setup wizard; `none` leaves the agreement showing |
 | `date` | A day to show, where the screen needs one. It uses the prototype's own test date, so the prototype shows its orange "Test mode" strip |
 | `tab` | The tab to press first |
-| `steps` | In order: `click` a CSS selector, `type` a `value` into one, `scroll`, or `wait`. `text` picks the match that says it; `nth` picks by position |
+| `steps` | In order: `click` a CSS selector, `type` a `value` into one, `scroll`, or `wait`. `text` picks the match that says it, and is a JavaScript regular expression with case ignored; `nth` picks by position |
 | `scroll` | Where to end: `top`, `end`, or a CSS selector to bring to the top |
 | `expect` | What must be showing when the recipe is done: the `page`, or something to `see`. A capture that does not get there keeps no picture |
 | `pictures` | The picture files, `dark` and where the folder has them `light`, under `docs/design/reference/<area>/` |
@@ -139,6 +139,8 @@ The `without` list gives each screen that has no recipe its reason. **A recipe o
 5. `python3 -m unittest discover -s tooling/prototype -p "test_*.py"` and `python3 tooling/architecture/build_explorer.py --check --strict`.
 
 `python3 dev/capture_prototype_reference.py --recipes all --out build/prototype-check` takes every picture again into another folder. Use it to check that every recipe still lands, without changing a picture in the repository.
+
+Taking a picture again in place is safe to stop or to fail. A recipe's pictures are taken into a scratch folder and put in place together, only when every one landed, so a miss leaves the old pictures as they were. A recipe with no `date` shows the day it is captured, so its dark and light pictures are always taken together, also when you ask for one theme, and its `shown` is set to that day. `--list` also names any picture under `docs/design/reference/` that no recipe names.
 
 #### Where the pictures are, and what each copy of the Atlas shows
 

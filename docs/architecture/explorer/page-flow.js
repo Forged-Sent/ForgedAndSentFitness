@@ -98,9 +98,12 @@
       });
       return img;
     }
+    // The theme a view is shown in first: dark, or light when the dark picture is gone.
+    function face(view) { return view.pictures.dark ? 'dark' : view.pictures.light ? 'light' : ''; }
+    function beside(view) { return view.golden[face(view)] || view.golden.dark || view.golden.light || ''; }
     function shot(s, view, kind, caption) {
-      var fig = el('figure', 'flow-shot'), path = (kind === 'golden' ? view.golden : view.pictures).dark;
-      var b = button('', function () { enlarge(s, view, 'dark'); }, 'flow-shot-open');
+      var fig = el('figure', 'flow-shot'), path = kind === 'golden' ? beside(view) : view.pictures[face(view)];
+      var b = button('', function () { enlarge(s, view, face(view)); }, 'flow-shot-open');
       b.setAttribute('aria-label', named(kind) + ': ' + view.label + '. Open larger.');
       b.appendChild(picture(path, kind, view.label));
       return add(fig, el('figcaption', null, caption || named(kind)), b);
@@ -143,15 +146,15 @@
         return add(box, tag(s.prototypeWithout.whyLabel, 'planned'), el('p', 'flow-caption', 'Prototype ' + proto.version + ' has no picture of this screen. ' + s.prototypeWithout.reason));
       }
       var first = views[0], row = el('div', 'flow-shots');
-      if (first.pictures.dark) row.appendChild(shot(s, first, 'prototype'));
+      if (face(first)) row.appendChild(shot(s, first, 'prototype'));
       else row.appendChild(add(el('div', 'flow-shot-missing'), el('span', null, 'The prototype picture for this screen is missing.'), stale('The picture file was renamed or deleted.')));
-      if (first.golden.dark) row.appendChild(shot(s, first, 'golden'));
-      add(box, row, el('p', 'flow-caption', told(first) + (first.golden.dark ? '' : s.availability === 'implemented' ? ' No golden image of the app is paired with this picture.' : ' The app has no golden image of this screen: it is not built.')));
-      var rest = views.slice(1).filter(function (v) { return v.pictures.dark; });
+      if (beside(first)) row.appendChild(shot(s, first, 'golden'));
+      add(box, row, el('p', 'flow-caption', told(first) + (beside(first) ? '' : s.availability === 'implemented' ? ' No golden image of the app is paired with this picture.' : ' The app has no golden image of this screen: it is not built.')));
+      var rest = views.slice(1).filter(face);
       if (rest.length) {
-        box.appendChild(el('p', 'flow-caption', 'More of this screen in the prototype · ' + rest.length + '. Select one to see it larger' + (rest.some(function (v) { return v.golden.dark; }) ? ', beside the app where there is a golden image.' : '.')));
+        box.appendChild(el('p', 'flow-caption', 'More of this screen in the prototype · ' + rest.length + '. Select one to see it larger' + (rest.some(beside) ? ', beside the app where there is a golden image.' : '.')));
         var more = el('div', 'flow-shots small');
-        rest.forEach(function (v) { more.appendChild(shot(s, v, 'prototype', v.label + (v.golden.dark ? ' · with app' : ''))); });
+        rest.forEach(function (v) { more.appendChild(shot(s, v, 'prototype', v.label + (beside(v) ? ' · with app' : ''))); });
         box.appendChild(more);
       }
       views.filter(function (v) { return v.stale; }).forEach(function (v) { add(box, el('p', 'flow-caption', v.label + ' '), stale('A picture file this names was renamed or deleted.')); });
@@ -189,8 +192,8 @@
         lines('Acceptance on record:', (s.acceptance || []).map(function (a) { return a.text; })) +
         lines('Routes:', s.routes.map(function (r) { return r.path; }).concat(s.proposedRoute ? ['proposed, not built: ' + s.proposedRoute.path] : [])) +
         lines('Files:', s.parts.map(function (p) { return p.path + ' (' + p.label + ')'; })) +
-        lines('Prototype pictures' + (proto ? ' (' + proto.version + ')' : '') + ':', s.prototypeViews.filter(function (v) { return v.pictures.dark; }).map(function (v) {
-          return v.pictures.dark + ' (' + v.label + ')' + (v.golden.dark ? ' beside ' + v.golden.dark : '');
+        lines('Prototype pictures' + (proto ? ' (' + proto.version + ')' : '') + ':', s.prototypeViews.filter(face).map(function (v) {
+          return v.pictures[face(v)] + ' (' + v.label + ')' + (beside(v) ? ' beside ' + beside(v) : '');
         }).concat(s.prototypeWithout ? ['none: ' + s.prototypeWithout.whyLabel + '. ' + s.prototypeWithout.reason] : [])) +
         lines('Tests in the contract record:', s.tests) + lines('Seen running:', seen) +
         lines('How he gets here:', incoming.map(function (e) { return byId.get(e.from).label + ': ' + e.label + ' [' + edgeLabels[e.state] + ']'; })) +
@@ -519,11 +522,11 @@
         s.states.forEach(function (st) {
           var li = el('li', null, st.label + ' '); li.appendChild(tag(st.availability === 'implemented' ? 'Built' : 'Planned', st.availability));
           if (st.stale) li.appendChild(stale('The line that showed this state has changed.'));
-          var seenAs = st.prototypeView && s.prototypeViews.find(function (v) { return v.id === st.prototypeView && v.pictures.dark; });
+          var seenAs = st.prototypeView && s.prototypeViews.find(function (v) { return v.id === st.prototypeView && face(v); });
           if (seenAs) {
-            var peek = button('', function () { enlarge(s, seenAs, 'dark'); }, 'flow-state-shot');
+            var peek = button('', function () { enlarge(s, seenAs, face(seenAs)); }, 'flow-state-shot');
             peek.setAttribute('aria-label', 'Prototype ' + proto.version + ' in this state: ' + seenAs.label + '. Open larger.');
-            peek.appendChild(picture(seenAs.pictures.dark, 'prototype', seenAs.label)); li.appendChild(peek);
+            peek.appendChild(picture(seenAs.pictures[face(seenAs)], 'prototype', seenAs.label)); li.appendChild(peek);
           }
           if (mode === 'engineering') evidence(li, st.evidence);
           states.appendChild(li);

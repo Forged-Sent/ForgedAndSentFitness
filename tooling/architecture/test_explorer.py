@@ -120,6 +120,33 @@ class ExplorerTests(unittest.TestCase):
             with self.subTest(path=path), self.assertRaisesRegex(ValueError, "Not a tracked picture"):
                 copy_assets(self.root, self.root/"build", [path], known)
 
+    def test_a_picture_that_is_a_symbolic_link_is_never_copied(self):
+        # Copying follows links: a tracked .png that is a link could carry any file into the Atlas.
+        outside = tempfile.TemporaryDirectory()
+        self.addCleanup(outside.cleanup)
+        secret = Path(outside.name)/"secret.txt"
+        secret.write_text("not for the Atlas", encoding="utf-8")
+        (Path(outside.name)/"folder").mkdir()
+        (Path(outside.name)/"folder/b.png").write_bytes(b"png")
+        (self.root/"docs/design/reference/a").mkdir(parents=True)
+        (self.root/"docs/design/reference/a/real.png").write_bytes(b"png")
+        links = [("docs/design/reference/a/out.png", secret, False),                          # a file outside
+                 ("docs/design/reference/a/in.png", self.root/"docs/design/reference/a/real.png", False),  # a link, even inside
+                 ("docs/design/reference/linked", Path(outside.name)/"folder", True)]          # a linked folder
+        try:
+            for name, to, folder in links:
+                (self.root/name).symlink_to(to, target_is_directory=folder)
+        except OSError:
+            self.skipTest("this machine does not let the test make symbolic links")
+        for path in ("docs/design/reference/a/out.png", "docs/design/reference/a/in.png", "docs/design/reference/linked/b.png"):
+            with self.subTest(path=path), self.assertRaisesRegex(ValueError, "Not a tracked picture"):
+                copy_assets(self.root, self.root/"build", [path], {path})
+            self.assertFalse((self.root/"build/assets"/path).exists())
+
+    def test_a_tracked_picture_that_is_gone_is_refused_not_copied(self):
+        with self.assertRaisesRegex(ValueError, "not a file in the repository"):
+            copy_assets(self.root, self.root/"build", ["docs/design/reference/a/gone.png"], {"docs/design/reference/a/gone.png"})
+
     def test_browser_code_does_not_iterate_query_selector_single_element(self):
         src = (Path(__file__).resolve().parents[2] /
                "docs/architecture/explorer/site.js").read_text(encoding="utf-8")

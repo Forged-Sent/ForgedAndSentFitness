@@ -331,11 +331,21 @@ def copy_assets(root: Path, output: Path, paths: list[str], known: set[str]) -> 
     target = output / "assets"
     if target.exists():
         shutil.rmtree(target)
+    inside = root.resolve()
     for path in paths:
         if not ASSET.fullmatch(path) or ".." in Path(path).parts or path not in known:
             raise ValueError(f"Not a tracked picture the Atlas may copy: {path}")
+        # A tracked name can be a symbolic link, and copying follows links. Copy
+        # only a real file reached through real folders, inside the repository.
+        walked = root
+        for part in Path(path).parts:
+            walked = walked / part
+            if walked.is_symlink():
+                raise ValueError(f"Not a tracked picture the Atlas may copy: {path} (a symbolic link)")
+        if not walked.is_file() or not walked.resolve().is_relative_to(inside):
+            raise ValueError(f"Not a tracked picture the Atlas may copy: {path} (not a file in the repository)")
         (target / path).parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(root / path, target / path)
+        shutil.copyfile(walked, target / path)
 
 
 def write(root: Path, output: Path, catalog: dict) -> None:

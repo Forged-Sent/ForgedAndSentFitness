@@ -570,7 +570,8 @@ def build_page_flow(root: Path, known: set[str], model: dict, raw: dict, strict:
         def picture(path, where, what):
             """The path when the file is there to show; otherwise drift, and no picture."""
             inside(path)
-            if path not in known or not (root / path).is_file():
+            # A symbolic link is not a picture to show: copying would follow it.
+            if path not in known or not (root / path).is_file() or (root / path).is_symlink():
                 drift(where, f"{what} is missing: {path}", path)
                 return None
             assets.append(path)

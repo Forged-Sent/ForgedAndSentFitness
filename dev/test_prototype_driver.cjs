@@ -14,6 +14,8 @@ const RECIPES = [
   {id: 'today-boxes', screen: 'today', state: 'the-day', label: 'The boxes', tab: 'today', expect: {page: 'today'}},
   {id: 'train', screen: 'train', label: 'Train', tab: 'train', date: '2026-11-09', expect: {page: 'train'}},
   {id: 'fuel-ideas', screen: 'fuel', view: 'meal-ideas', label: 'Meal ideas', tab: 'fuel', expect: {page: 'ideas'}},
+  // A pattern Python reads and a browser does not.
+  {id: 'bad-pattern', screen: 'rally', label: 'Rally', steps: [{click: 'button', text: '(?P<name>Today)'}], expect: {page: 'rally'}},
 ];
 
 // A page: an address, a store, and a document with nothing to press.
@@ -127,6 +129,31 @@ function finished(p) {
     assert.strictEqual(result.status, 'missed');
     assert.match(result.message, /nothing to press/);
     assert.deepStrictEqual(p.posted.map((m) => m.fsPrototype.status), ['running', 'missed'], 'a frame around it hears the same');
+  }
+
+  // A step the browser cannot run ends the recipe as missed. It is never left running.
+  {
+    const p = page('#screen=rally');
+    p.driver.before(); p.driver.after();
+    const result = await finished(p);
+    assert.strictEqual(result.status, 'missed');
+    assert.match(result.message, /^the recipe could not be run: /);
+    assert.deepStrictEqual(p.posted.map((m) => m.fsPrototype.status), ['running', 'missed']);
+  }
+
+  // Every "text" in the repository's recipes is a pattern this JavaScript can compile.
+  {
+    const file = path.join(__dirname, '..', 'docs', 'architecture', 'explorer', 'prototype-recipes.json');
+    const recipes = JSON.parse(fs.readFileSync(file, 'utf8')).recipes;
+    let patterns = 0;
+    for (const recipe of recipes) {
+      for (const text of (recipe.steps || []).map((s) => s.text).concat((recipe.expect || {}).text)) {
+        if (text === undefined) continue;
+        assert.doesNotThrow(() => new RegExp(text, 'i'), recipe.id + ': ' + text);
+        patterns += 1;
+      }
+    }
+    assert.ok(recipes.length > 0 && patterns > 0, 'the recipe file was read');
   }
 
   console.log('prototype driver: ok');

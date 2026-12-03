@@ -59,6 +59,11 @@ def address(recipe: dict) -> str:
     return "#" + "&".join(f"{key}={quote(value, safe='')}" for key, value in parts)
 
 
+# Python spellings JavaScript has no meaning for: named groups and their
+# references, comments, flags and conditionals in the pattern, \A and \Z.
+PYTHON_ONLY = re.compile(r"\(\?P|\(\?#|\(\?[aiLmsux-]+[:)]|\(\?\(|\\[AZ]")
+
+
 def check(data: object) -> None:
     """Raise ValueError on the first thing wrong with the shape of the recipe file."""
 
@@ -83,6 +88,11 @@ def check(data: object) -> None:
             fail(f"{where}: unknown field {', '.join(extra)}")
 
     def pattern_ok(value: str, where: str) -> None:
+        # The driver runs "text" as a JavaScript regular expression. Python cannot
+        # compile JavaScript, so this refuses what Python allows and JavaScript
+        # does not; dev/test_prototype_driver.cjs compiles every pattern for real.
+        if PYTHON_ONLY.search(value):
+            fail(f"{where}: text must be a JavaScript pattern; this is Python only: {value!r}")
         try:
             re.compile(value)
         except re.error:

@@ -193,6 +193,10 @@
       if (!recipe) return report('unknown', 'No screen is called "' + (asked.recipe || [asked.screen, asked.state, asked.view].filter(Boolean).join(' / ')) + '". This is Today.');
       var missed = stopped || landed(recipe.expect);
       report(missed ? 'missed' : 'ok', missed);
+    }).catch(function (error) {
+      // Anything a step throws, such as a pattern the browser cannot read, ends
+      // the recipe here. It is never left reported as still running.
+      report(recipe ? 'missed' : 'unknown', 'the recipe could not be run: ' + (error && error.message ? error.message : String(error)));
     });
   }
 

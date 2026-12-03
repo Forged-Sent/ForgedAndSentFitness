@@ -72,6 +72,17 @@ class ShapeTests(unittest.TestCase):
         self.refused("unknown field", lambda d: d["recipes"][1]["steps"].append({"click": "a", "script": "x"}))
         self.refused("type needs the value", lambda d: d["recipes"][1]["steps"].append({"type": "input"}))
         self.refused("text is not a pattern", lambda d: d["recipes"][1]["steps"].append({"click": "a", "text": "("}))
+
+    def test_text_must_be_a_pattern_a_browser_can_run(self):
+        # The driver runs it as a JavaScript regular expression. These are Python only.
+        for pattern in ("(?P<name>Today)", "(?P=name)", "(?i)today", "(?#note)today", r"\Atoday", r"today\Z", "(?(1)a|b)"):
+            with self.subTest(pattern=pattern):
+                self.refused("must be a JavaScript pattern", lambda d: d["recipes"][1]["steps"].append({"click": "a", "text": pattern}))
+                self.refused("must be a JavaScript pattern", lambda d: d["recipes"][1]["expect"].update(text=pattern))
+        for pattern in ("^not now$", "(?:a|b)", "(?=a)", "(?!a)b", r"\bamen\b"):
+            data = minimal()
+            data["recipes"][1]["steps"].append({"click": "a", "text": pattern})
+            recipes.check(data)
         self.refused("wait is a number", lambda d: d["recipes"][1]["steps"].append({"wait": 60000}))
 
     def test_every_recipe_says_how_to_tell_it_landed(self):
@@ -193,11 +204,71 @@ class CapturePlanTests(unittest.TestCase):
                          ["v254-today-dark.png", "v254-today-tasks-dark.png", "v254-today-devo-dark.png", "v254-today-devo-end-dark.png"])
         self.assertEqual(self.names(pages="today+devo", date="2026-02-07", themes="light"), ["v254-today-devo-2026-02-07-light.png"])
 
-    def test_every_reference_picture_in_the_repository_is_named_by_one_recipe(self):
-        named = {path for recipe in recipes.load(ROOT)["recipes"] for path in recipe["pictures"].values()}
-        on_disk = {p.relative_to(ROOT).as_posix() for p in (ROOT / "docs/design/reference").rglob("*.png")}
-        self.assertEqual(on_disk - named, set(), "a reference picture that no recipe names")
-        self.assertEqual(named - on_disk, set(), "a recipe whose picture has not been captured")
+    # No test here looks for the picture files themselves. A picture that was
+    # renamed or deleted is drift: the Atlas lists it under "Needs attention"
+    # (tooling/architecture/test_page_flow.py) and ci-gate stays green.
+    # `capture_prototype_reference.py --list` says which files are not there
+    # and which pictures no recipe names.
+
+    def test_a_recipe_that_shows_the_day_it_is_taken_has_its_pictures_taken_together(self):
+        # One "shown" date covers a recipe's pictures. Taking only one of them
+        # in place would leave the other showing another day under that date.
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            known = {r["id"]: r for r in minimal()["recipes"]}
+            del known["today-boxes"]["date"]
+            there = root / known["today-boxes"]["pictures"]["dark"]
+            there.parent.mkdir(parents=True)
+            there.write_bytes(b"png")
+            both = [("today-boxes", "dark", "docs/design/reference/s1-today/v254-boxes-dark.png"),
+                    ("today-boxes", "light", "docs/design/reference/s1-today/v254-boxes-light.png")]
+            for given in ({"recipes": "missing"}, {"recipes": "today-boxes", "themes": "light"}):
+                notes = []
+                args = argparse.Namespace(**{"recipes": None, "pages": None, "themes": None, "prefix": "v254", "date": "",
+                                             "out": None, "source": None, **given})
+                jobs, _, _ = self.capture.plan(args, known, root, notes)
+                self.assertEqual([(i, t, p.relative_to(root).as_posix()) for i, t, p in jobs if i == "today-boxes"], both, given)
+                self.assertEqual(len(notes), 1, given)
+                self.assertIn("today-boxes: also taking dark", notes[0])
+            # Into another folder nothing in the repository changes, so one theme alone is fine.
+            jobs, _, out = self.plan(known, root, recipes="today-boxes", themes="light", out="check")
+            self.assertEqual([p.relative_to(out).as_posix() for _, _, p in jobs], ["s1-today/v254-boxes-light.png"])
+
+    def test_a_retake_that_fails_leaves_the_pictures_that_were_there(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            dark, light, other = root / "area/boxes-dark.png", root / "area/boxes-light.png", root / "area/today-dark.png"
+            dark.parent.mkdir()
+            for file in (dark, light, other):
+                file.write_bytes(b"old " + file.name.encode())
+            jobs = [("boxes", "dark", dark), ("boxes", "light", light), ("today", "dark", other)]
+            said = []
+
+            def shoot(ident, theme, shot, number):
+                shot.parent.mkdir(parents=True, exist_ok=True)
+                shot.write_bytes(b"new " + f"{ident} {theme}".encode())
+                if (ident, theme) == ("boxes", "light"):
+                    shot.unlink()
+                    raise self.capture.Missed("boxes (light) did not land where it should: missed: nothing to press")
+
+            written, taken, missed = self.capture.take(jobs, shoot, root / "scratch", said.append)
+            # The recipe that missed keeps both of its old pictures, the dark one too, though its retake landed.
+            self.assertEqual(dark.read_bytes(), b"old boxes-dark.png")
+            self.assertEqual(light.read_bytes(), b"old boxes-light.png")
+            self.assertEqual(other.read_bytes(), b"new today dark")
+            self.assertEqual((written, taken, len(missed)), ([other], {"today"}, 1))
+            self.assertTrue(said[0].startswith("MISSED boxes (light)"))
+            self.assertEqual(sorted(p.name for p in dark.parent.iterdir()), ["boxes-dark.png", "boxes-light.png", "today-dark.png"])
+
+            # A browser that fails outright stops the run. Nothing that was there is touched.
+            def broken(ident, theme, shot, number):
+                raise SystemExit("Browser did not write the picture")
+
+            for file in (dark, light):
+                file.write_bytes(b"old " + file.name.encode())
+            with self.assertRaises(SystemExit):
+                self.capture.take(jobs[:2], broken, root / "scratch", said.append)
+            self.assertEqual((dark.read_bytes(), light.read_bytes()), (b"old boxes-dark.png", b"old boxes-light.png"))
 
     def test_the_older_form_becomes_a_recipe_the_driver_runs(self):
         _, extra, _ = self.plan(pages="today+devo@end", date="2026-02-07")
@@ -215,6 +286,7 @@ class CapturePlanTests(unittest.TestCase):
             there.write_bytes(b"png")
             jobs, _, out = self.plan(known, root, recipes="missing")
             self.assertIsNone(out)
+            # today-boxes has a date of its own, so its dark picture, which is there, is left alone.
             self.assertEqual([(i, t, p.relative_to(root).as_posix()) for i, t, p in jobs], [
                 ("today", "dark", "docs/design/reference/s1-today/v254-today-dark.png"),
                 ("today-boxes", "light", "docs/design/reference/s1-today/v254-boxes-light.png")])

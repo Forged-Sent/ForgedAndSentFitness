@@ -631,6 +631,27 @@ class PrototypeTests(Fixture):
         self.assertEqual((view["pictures"]["dark"], view["golden"]), (PICTURE, {}))
         self.assertEqual(self.screen(result, "today")["attention"], 1)
 
+    def test_a_light_picture_that_outlives_its_dark_one_is_still_the_screens_picture(self):
+        (self.root / PICTURE).unlink()
+        (self.root / BOXES).unlink()
+        result, messages = self.drift()
+        self.assertEqual(messages, [f"prototype picture is missing: {PICTURE}", f"prototype picture is missing: {BOXES}"])
+        view = self.screen(result, "today")["prototypeViews"][0]
+        # The page shows the light picture first when there is no dark one (page-flow.js, face()).
+        self.assertEqual((view["pictures"], view["stale"]), ({"light": LIGHT}, True))
+        self.assertEqual(result["prototypeCoverage"]["pictured"], 1)
+        self.assertIn(LIGHT, result["assets"])
+
+    def test_a_picture_that_is_a_symbolic_link_is_listed_and_not_shown(self):
+        (self.root / BOXES).unlink()
+        try:
+            (self.root / BOXES).symlink_to(self.root / PICTURE)
+        except OSError:
+            self.skipTest("this machine does not let the test make symbolic links")
+        result, messages = self.drift()
+        self.assertEqual(messages, [f"prototype picture is missing: {BOXES}"])
+        self.assertNotIn(BOXES, result["assets"])
+
     def test_a_screen_whose_every_picture_is_missing_is_not_counted_as_pictured(self):
         for path in (PICTURE, LIGHT, BOXES):
             (self.root / path).unlink()
