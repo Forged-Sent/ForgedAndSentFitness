@@ -112,6 +112,16 @@
       b.appendChild(picture(path, kind, view.label));
       return add(fig, el('figcaption', null, caption || named(kind)), b);
     }
+    // The live prototype, where this build of the Atlas has it beside it (the docs site).
+    // It opens in the theme of the picture it sits under. Left to itself the prototype follows
+    // the reader's own system, and two people would then see two things from one link.
+    function opens(view, text, theme) {
+      var a = el('a', 'flow-open-proto', (text || 'Open in prototype') + ' \u2197');
+      theme = theme || face(view);
+      a.href = data.prototypePreview + view.address + (theme ? '&theme=' + theme : ''); a.target = '_blank'; a.rel = 'noopener';
+      a.setAttribute('aria-label', 'Open prototype ' + proto.version + ' at: ' + view.label + ' (new tab)');
+      return a;
+    }
     function told(view) {
       return 'Prototype ' + proto.version + ', as it looked on ' + view.shown + '. ' + view.label + '.' + (view.differs ? ' ' + view.differs : '');
     }
@@ -130,6 +140,7 @@
         });
         head.appendChild(pick);
       }
+      if (data.prototypePreview) head.appendChild(opens(view, null, view.pictures[theme] ? theme : ''));
       var close = button('Close', function () { lightbox.close(); }, 'flow-copy'); head.appendChild(close);
       var row = el('div', 'flow-shots large');
       [['pictures', 'prototype'], ['golden', 'golden']].forEach(function (pair) {
@@ -154,14 +165,22 @@
       else row.appendChild(add(el('div', 'flow-shot-missing'), el('span', null, 'The prototype picture for this screen is missing.'), stale('The picture file was renamed or deleted.')));
       if (beside(first)) row.appendChild(shot(s, first, 'golden'));
       add(box, row, el('p', 'flow-caption', told(first) + (beside(first) ? '' : s.availability === 'implemented' ? ' No golden image of the app is paired with this picture.' : ' The app has no golden image of this screen: it is not built.')));
+      if (data.prototypePreview) add(box, add(el('p', 'flow-open'), opens(first)));
+      else box.appendChild(el('p', 'flow-caption', 'The live prototype is not published beside this copy of the Atlas, so there is no Open in prototype button here.'));
       var rest = views.slice(1).filter(face);
       if (rest.length) {
         box.appendChild(el('p', 'flow-caption', 'More of this screen in the prototype · ' + rest.length + '. Select one to see it larger' + (rest.some(beside) ? ', beside the app where there is a golden image.' : '.')));
         var more = el('div', 'flow-shots small');
-        rest.forEach(function (v) { more.appendChild(shot(s, v, 'prototype', v.label + (beside(v) ? ' · with app' : ''))); });
+        rest.forEach(function (v) {
+          var fig = shot(s, v, 'prototype', v.label + (beside(v) ? ' · with app' : ''));
+          if (data.prototypePreview) fig.appendChild(opens(v, 'Open'));
+          more.appendChild(fig);
+        });
         box.appendChild(more);
       }
       views.filter(function (v) { return v.stale; }).forEach(function (v) { add(box, el('p', 'flow-caption', v.label + ' '), stale('A picture file this names was renamed or deleted.')); });
+      // A view whose picture is gone can still be opened.
+      if (data.prototypePreview) views.slice(1).filter(function (v) { return !face(v); }).forEach(function (v) { add(box, add(el('p', 'flow-open'), el('span', 'flow-caption', v.label + ': '), opens(v))); });
       return box;
     }
 
@@ -532,6 +551,8 @@
             peek.setAttribute('aria-label', 'Prototype ' + proto.version + ' in this state: ' + seenAs.label + '. Open larger.');
             peek.appendChild(picture(seenAs.pictures[face(seenAs)], 'prototype', seenAs.label)); li.appendChild(peek);
           }
+          var reached = data.prototypePreview && st.prototypeView && s.prototypeViews.find(function (v) { return v.id === st.prototypeView; });
+          if (reached) li.appendChild(opens(reached, 'Open'));
           if (mode === 'engineering') evidence(li, st.evidence);
           states.appendChild(li);
         });

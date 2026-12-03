@@ -63,7 +63,7 @@ update-by: edit WORK.md then run tooling/knowledge/work_board.py --write
 	**Branch or PR:** branch `claude/atlas-followup`
 	[Edit this row in WORK](WORK.md)
 - [x] **Atlas: every screen shows its prototype picture**
-	**Note:** Maintainer and colleague: use it for the design review. Agents: when a pull request adds a screen or a state, add its recipe and picture as [the Atlas guide](../architecture/explorer/README.md#prototype-pictures) says
+	**Note:** Maintainer and colleague: use it for the design review. Maintainer: the real GitHub Pages deployment of `/prototype/` is NOT VERIFIED until the site is deployed from `main`; to stop publishing the prototype, see [the site guide](../development/DOCS-SITE.md#the-prototype-preview). Agents: when a pull request adds a screen or a state, add its recipe and picture as [the Atlas guide](../architecture/explorer/README.md#prototype-pictures) says
 	**Branch or PR:** branch `claude/atlas-prototype-link`
 	[Edit this row in WORK](WORK.md)
 - [x] **Project 101 teaching path**

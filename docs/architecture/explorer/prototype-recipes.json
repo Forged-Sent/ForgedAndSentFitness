@@ -13,6 +13,10 @@
     "width": 390,
     "height": 844
   },
+  "preview": {
+    "publish": true,
+    "note": "The docs site publishes the live prototype under /prototype/ while this is true (decision record 2026-12-02-docs-site-may-publish-the-prototype-preview). Set it to false to stop publishing it; the Atlas then shows no Open in prototype buttons."
+  },
   "recipes": [
     {
       "id": "shell",

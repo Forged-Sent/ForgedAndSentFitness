@@ -2,6 +2,9 @@
 import argparse
 import copy
 import importlib.util
+import json
+import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -73,6 +76,15 @@ class ShapeTests(unittest.TestCase):
         self.refused("unknown field", lambda d: d["recipes"][1]["steps"].append({"click": "a", "script": "x"}))
         self.refused("type needs the value", lambda d: d["recipes"][1]["steps"].append({"type": "input"}))
         self.refused("text is not a pattern", lambda d: d["recipes"][1]["steps"].append({"click": "a", "text": "("}))
+
+    def test_whether_the_preview_is_published_is_true_or_false_and_nothing_else(self):
+        for good in ({"publish": True}, {"publish": False}, {"publish": True, "note": "why"}, {}):
+            data = minimal()
+            data["preview"] = good
+            recipes.check(data)
+        for bad in ({"publish": "yes"}, {"publish": 1}, {"publish": True, "to": "https://elsewhere.example"}, [True], "true"):
+            with self.subTest(bad=bad):
+                self.refused("preview must be an object", lambda d: d.update(preview=bad))
 
     def test_a_reason_of_the_wrong_kind_is_refused_as_a_fault_in_the_file(self):
         for why in (["from-contract"], {"a": 1}, None, 3, "because"):
@@ -184,6 +196,131 @@ class PreviewTests(unittest.TestCase):
             preview.read_source(self.folder, {**source, "blob": SHA}, fetch=False)
         with self.assertRaisesRegex(ValueError, "is not in this clone"):
             preview.read_source(self.folder, {**source, "commit": SHA}, fetch=False)
+
+    # ---- the form the docs site publishes --------------------------------
+
+    def test_the_published_page_is_the_prototype_file_with_what_is_listed_in_front_and_one_line_behind(self):
+        html = "<style>body{}</style>\n<div id=\"app\"></div>\n<script>var a = 1;</script>\n"
+        page = preview.page(html, published=True)
+        self.assertEqual(page, preview.PUBLISHED_HEAD + html + preview.TAIL)
+        self.assertEqual(page[len(preview.PUBLISHED_HEAD):len(page) - len(preview.TAIL)], html)
+        self.assertEqual(page.count("</head>"), 1)
+        head = preview.PUBLISHED_HEAD
+        # The order matters: the policy and the storage guard are there before any script of the prototype's.
+        order = ["Content-Security-Policy", "window.top === window", "memory-storage.js", "recipes.js", "mock-claude.js",
+                 "driver.js", "FS_PROTOTYPE_DRIVER.before()"]
+        self.assertEqual(sorted(order, key=head.index), order)
+        # Every script the head loads is one of the preview's own files, by its plain name.
+        self.assertEqual(re.findall(r'<script src="([^"]+)"', head), ["memory-storage.js", "recipes.js", "mock-claude.js", "driver.js"])
+
+    def test_the_policy_lets_the_prototype_send_nothing_to_another_site(self):
+        policy = dict(part.strip().split(" ", 1) for part in preview.APP_POLICY.split(";"))
+        self.assertEqual(policy["default-src"], "'none'")
+        self.assertEqual(policy["connect-src"], "'self'")
+        self.assertEqual(policy["form-action"], "'none'")
+        self.assertEqual(policy["base-uri"], "'none'")
+        elsewhere = sorted(set(re.findall(r"https?://[^\s;']+", preview.APP_POLICY)))
+        self.assertEqual(elsewhere, ["https://fonts.googleapis.com", "https://fonts.gstatic.com"])
+        self.assertNotIn("*", preview.APP_POLICY)
+        self.assertNotIn("unsafe-eval", preview.APP_POLICY)
+        # The page around it runs no inline script at all.
+        self.assertIn("script-src 'self';", preview.FRAME_POLICY)
+        self.assertNotIn("unsafe", preview.FRAME_POLICY)
+        self.assertNotIn("http", preview.FRAME_POLICY)
+
+    def test_the_published_preview_is_eight_files_and_the_strip_is_in_the_page_a_reader_opens(self):
+        data = recipes.for_driver(minimal())
+        data["source"]["version"] = 'v254"><script>alert(1)</script>'
+        written = preview.write_published(self.folder, "<p>prototype</p>", data)
+        self.assertEqual(written, sorted(preview.PUBLISHED_FILES))
+        self.assertEqual(sorted(p.name for p in self.folder.iterdir()), sorted(preview.PUBLISHED_FILES))
+        self.assertEqual((self.folder / "app.html").read_text(encoding="utf-8"), preview.page("<p>prototype</p>", published=True))
+        for name, source in (("memory-storage.js", preview.STORAGE), ("frame.js", preview.FRAME_SCRIPT),
+                             ("frame.css", preview.FRAME_STYLE), ("driver.js", preview.DRIVER), ("mock-claude.js", preview.MOCK)):
+            self.assertEqual((self.folder / name).read_bytes(), (ROOT / source).read_bytes(), name)
+        index = (self.folder / "index.html").read_text(encoding="utf-8")
+        self.assertIn("This is the prototype, with made-up data. It is not the app.", index)
+        self.assertIn(preview.FRAME_POLICY, index)
+        self.assertEqual(index.count("</head>"), 1)
+        # Its only script is its own file, and a version that is not a version stays text.
+        self.assertEqual(re.findall(r"<script[^>]*>", index), ['<script src="frame.js">'])
+        self.assertNotIn("<script>alert(1)</script>", index)
+        # The sentence about saving is not in the page. frame.js writes it when the prototype's page has reported.
+        self.assertNotIn("saved or sent", index)
+        self.assertIn("Nothing typed here is saved or sent.", (ROOT / preview.FRAME_SCRIPT).read_text(encoding="utf-8"))
+        # A file that should not be there stops the build.
+        (self.folder / "extra.html").write_text("x", encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "unexpected files"):
+            preview.write_published(self.folder, "<p>prototype</p>", data)
+
+    def repository(self, publish=True):
+        """A small repository with a pinned prototype file and this repository's preview files."""
+        self.git("init", "-q")
+        (self.folder / "versions").mkdir()
+        (self.folder / "versions/app-v254.html").write_text("<p>pinned</p>\n", encoding="utf-8", newline="")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "pinned")
+        data = minimal()
+        data["source"].update(commit=self.git("rev-parse", "HEAD"), blob=self.git("rev-parse", "HEAD:versions/app-v254.html"))
+        if publish is not None:
+            data["preview"] = {"publish": publish}
+        for source in (preview.MOCK, preview.DRIVER, preview.STORAGE, preview.FRAME_SCRIPT, preview.FRAME_STYLE):
+            (self.folder / source).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(ROOT / source, self.folder / source)
+        self.save(data)
+        # The checkout moves on. What is published does not.
+        (self.folder / "versions/app-v254.html").write_text("<p>edited on a branch</p>\n", encoding="utf-8")
+        return data
+
+    def save(self, data):
+        (self.folder / recipes.PATH).parent.mkdir(parents=True, exist_ok=True)
+        (self.folder / recipes.PATH).write_text(json.dumps(data), encoding="utf-8")
+
+    def test_the_site_gets_the_preview_built_from_the_pinned_commit(self):
+        data = self.repository()
+        result = preview.build_published(self.folder, self.folder / "out", fetch=False)
+        self.assertEqual(result, {"published": True, "version": "v254", "commit": data["source"]["commit"],
+                                  "path": "versions/app-v254.html", "recipes": 2, "files": sorted(preview.PUBLISHED_FILES)})
+        app = (self.folder / "out/app.html").read_text(encoding="utf-8")
+        self.assertEqual(app, preview.PUBLISHED_HEAD + "<p>pinned</p>\n" + preview.TAIL)
+        self.assertNotIn("edited on a branch", app)
+
+    def test_turned_off_or_left_out_nothing_is_built_and_the_result_says_why(self):
+        for publish in (False, None):
+            with self.subTest(publish=publish):
+                self.repository(publish) if not (self.folder / ".git").exists() else None
+                data = recipes.load(self.folder)
+                data.pop("preview", None)
+                if publish is False:
+                    data["preview"] = {"publish": False}
+                self.save(data)
+                (self.folder / "out").mkdir(exist_ok=True)
+                (self.folder / "out/app.html").write_text("an older build", encoding="utf-8")
+                result = preview.build_published(self.folder, self.folder / "out", fetch=False)
+                self.assertFalse(result["published"])
+                self.assertIn("turned off", result["reason"])
+                self.assertFalse((self.folder / "out").exists(), "an older build is not left to be published")
+
+    def test_a_commit_that_cannot_be_had_leaves_the_site_without_the_preview(self):
+        data = self.repository()
+        data["source"]["commit"] = SHA
+        self.save(data)
+        result = preview.build_published(self.folder, self.folder / "out", fetch=False)
+        self.assertEqual((result["published"], result["commit"]), (False, SHA))
+        self.assertIn("is not in this clone", result["reason"])
+        self.assertFalse((self.folder / "out").exists())
+        # With fetching allowed and nowhere to fetch from, the same: no preview, and a reason.
+        result = preview.build_published(self.folder, self.folder / "out", fetch=True)
+        self.assertFalse(result["published"])
+        self.assertIn("could not be fetched", result["reason"])
+
+    def test_a_prototype_file_that_is_not_the_pinned_one_stops_the_build(self):
+        data = self.repository()
+        data["source"]["blob"] = SHA
+        self.save(data)
+        with self.assertRaisesRegex(ValueError, "the recipe file pins"):
+            preview.build_published(self.folder, self.folder / "out", fetch=False)
+        self.assertFalse((self.folder / "out").exists())
 
 
 class CapturePlanTests(unittest.TestCase):

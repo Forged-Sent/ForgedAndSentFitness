@@ -191,12 +191,68 @@ def filter_atlas_catalog(source: dict) -> dict:
     return catalog
 
 
-def build_atlas(work: Path) -> None:
+def add_robots(page: Path) -> None:
+    """Put the robots tag in a page's head, and change nothing else in the file.
+
+    Line endings are read and written as they are. The prototype preview's page
+    is the pinned prototype file with a few lines around it, and it stays that
+    on every system: a build on Windows must not rewrite its line endings.
+    """
+    with open(page, encoding="utf-8", newline="") as file:
+        text = file.read()
+    if "</head>" not in text:
+        raise ValueError(f"No head in {page}")
+    with open(page, "w", encoding="utf-8", newline="") as file:
+        file.write(text.replace("</head>", ROBOTS + "</head>", 1))
+
+
+def link_prototype(catalog: dict, prototype: dict) -> dict:
+    """Tell the Atlas where the live prototype is, only when this build publishes it.
+
+    The Atlas shows its "Open in prototype" buttons when the page flow carries
+    this address, and none when it does not. The address is relative, from
+    /atlas/ to /prototype/, so it holds on the hosted site and on a local copy.
+    """
+    if catalog.get("pageFlow") is not None:
+        catalog["pageFlow"]["prototypePreview"] = "../prototype/" if prototype.get("published") else None
+    return catalog
+
+
+def build_prototype(work: Path) -> dict:
+    """Build the prototype preview into <work>/prototype. Returns what was done, for the report.
+
+    The prototype file comes from the commit pinned in the recipe file of this
+    checkout and from nowhere else; the build step and the driver are this
+    checkout's own. See tooling/prototype/preview.py.
+    """
+    tools = runpy.run_path(str(ROOT / "tooling/prototype/preview.py"))
+    result = tools["build_published"](ROOT, work / "prototype")
+    if not result["published"]:
+        # The site is still built. Say so where a person will see it.
+        prefix = "::warning title=Prototype preview not published::" if os.environ.get("GITHUB_ACTIONS") else "WARNING: "
+        print(f"{prefix}The prototype preview is not in this build: {result['reason']}", flush=True)
+    return result
+
+
+def publish_prototype(preview: Path, published: Path, files: list[str]) -> int:
+    """Copy the prototype preview's files, by name, to where the site serves them."""
+    if published.exists():
+        shutil.rmtree(published)
+    published.mkdir(parents=True)
+    found = sorted(p.name for p in preview.iterdir())
+    if found != sorted(files) or any((preview / name).is_symlink() or not (preview / name).is_file() for name in found):
+        raise ValueError(f"Not the prototype preview's files: {found}")
+    for name in found:
+        shutil.copyfile(preview / name, published / name)
+    return len(found)
+
+
+def build_atlas(work: Path, prototype: dict | None = None) -> None:
     run([sys.executable, "tooling/architecture/build_explorer.py", "--write"])
     atlas_tools = runpy.run_path(str(ROOT / "tooling/architecture/build_explorer.py"))
     data_js = (ROOT / "build/architecture-explorer/data.js").read_text(encoding="utf-8")
     catalog = filter_atlas_catalog(json.loads(data_js.split("window.FS_ATLAS_DATA = ", 1)[1].rstrip(";\n")))
-    atlas_tools["write"](ROOT, work / "atlas", catalog)
+    atlas_tools["write"](ROOT, work / "atlas", link_prototype(catalog, prototype or {}))
 
 
 def publish_atlas_pictures(atlas: Path, published: Path) -> int:
@@ -237,18 +293,19 @@ def build(quartz: Path, snapshot: Path, decision_fixtures: Path | None = None) -
     summary = stage_content(ROOT, content, data, decision_fixtures)
     configure_quartz(quartz)
     verify_quartz(quartz, work)
-    build_atlas(work)
+    # The preview first: the Atlas links to it only when it is there.
+    prototype = build_prototype(work)
+    build_atlas(work, prototype)
     while True:
         quartz_build(quartz, content, output)
         security_errors = check_output(output)
         (output / "atlas").mkdir(exist_ok=True)
         shutil.copyfile(work / "atlas/Architecture-Atlas.html", output / "atlas/index.html")
         atlas_pictures = publish_atlas_pictures(work / "atlas", output / "atlas")
+        if prototype["published"]:
+            publish_prototype(work / "prototype", output / "prototype", prototype["files"])
         for page in output.rglob("*.html"):
-            text = page.read_text(encoding="utf-8")
-            if "</head>" not in text:
-                raise ValueError(f"No head in {page}")
-            page.write_text(text.replace("</head>", ROBOTS + "</head>", 1), encoding="utf-8")
+            add_robots(page)
         portable_fonts(output)
         result = audit(output)
         result["security_errors"] = security_errors
@@ -260,7 +317,7 @@ def build(quartz: Path, snapshot: Path, decision_fixtures: Path | None = None) -
                 reset_generated(folder, work)
             summary = stage_content(ROOT, content, data, decision_fixtures)
             continue
-        summary.update(result, atlas_pictures=atlas_pictures)
+        summary.update(result, atlas_pictures=atlas_pictures, prototype=prototype)
         break
     summary.update({"quartz_sha": actual, "build_seconds": round(time.monotonic() - start, 2)})
     (work / "report.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")

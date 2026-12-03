@@ -1,0 +1,310 @@
+#!/usr/bin/env node
+/* Follow every "Open in prototype" link of a built docs site in headless
+   Chrome, and say what the prototype's page did while it was open.
+
+       node tooling/prototype/check_preview.mjs --site http://127.0.0.1:43118/ForgedAndSentFitness/ --out <folder>
+
+   Build and serve the site first (docs/development/DOCS-SITE.md). This opens
+   every screen's panel in the built Atlas and takes every "Open in prototype"
+   link as the page wrote it. It opens each one, waits for the driver to say
+   where it ended, checks the theme the link asks for, and takes a picture. It also opens the prototype's own five
+   addresses, an address that names no screen, and app.html by itself.
+
+   It writes <folder>/report.md and report.json, and one picture per link:
+     - the table: screen, state or view, recipe, landed where it should;
+     - every network request any of those pages made;
+     - everything left in the browser's storage for the site afterwards;
+     - whether any text a recipe typed was in any request;
+     - whether the prototype's frame may open the device's share sheet.
+   It exits 1 if a link did not land, if a request went anywhere but this
+   site and Google Fonts, if anything was left in storage, if the content
+   policy stopped something, or if a page threw an error while a recipe ran.
+   An error the prototype throws at one of its own addresses, where no recipe
+   runs, is listed and fails nothing: that is the prototype, as it is.
+
+   `--only id,id` follows those recipes' links and nothing else; add `--others`
+   to open the other addresses too (`--only none --others` opens only those).
+
+   `--raw <url of a folder>` checks a preview with no strip and no storage
+   guard (python3 tooling/prototype/preview.py --out <folder>, served): it
+   lists what the prototype writes when nothing holds it back, and fails
+   nothing for that.
+
+   Node 22+ (its own WebSocket) and Chrome or Edge. No packages. */
+import { spawn } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+
+const args = Object.fromEntries(process.argv.slice(2).reduce((pairs, word, i, all) => {
+  if (word.startsWith('--')) pairs.push([word.slice(2), all[i + 1] && !all[i + 1].startsWith('--') ? all[i + 1] : true]);
+  return pairs;
+}, []));
+if ((!args.site && !args.raw) || !args.out) {
+  console.error('usage: node tooling/prototype/check_preview.mjs --site <url ending in /> --out <folder> [--raw <url>] [--only id,id] [--others] [--browser <path>]');
+  process.exit(2);
+}
+const raw = typeof args.raw === 'string';
+const site = new URL(raw ? args.raw : args.site);
+const out = path.resolve(args.out);
+const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
+const ALLOWED = new Set([site.origin, 'https://fonts.googleapis.com', 'https://fonts.gstatic.com']);
+
+function browser() {
+  const places = [args.browser, process.env.CHROME,
+    'C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe',
+    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser',
+    'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Microsoft/Edge/Application/msedge.exe'];
+  const found = places.find((place) => typeof place === 'string' && existsSync(place));
+  if (!found) throw new Error('Chrome or Edge was not found. Pass --browser <path>.');
+  return found;
+}
+
+// One connection to the browser. Each page is a session on it.
+class Chrome {
+  constructor(socket) {
+    this.socket = socket; this.next = 0; this.waiting = new Map(); this.listeners = [];
+    socket.addEventListener('message', (event) => {
+      const message = JSON.parse(event.data);
+      if (message.id && this.waiting.has(message.id)) {
+        const { done, fail } = this.waiting.get(message.id); this.waiting.delete(message.id);
+        if (message.error) fail(new Error(message.error.message)); else done(message.result);
+      } else if (message.method) this.listeners.forEach((listen) => listen(message));
+    });
+  }
+  send(method, params = {}, sessionId) {
+    const id = ++this.next;
+    return new Promise((done, fail) => {
+      this.waiting.set(id, { done, fail });
+      this.socket.send(JSON.stringify({ id, method, params, ...(sessionId ? { sessionId } : {}) }));
+    });
+  }
+}
+
+async function start() {
+  const profile = mkdtempSync(path.join(tmpdir(), 'fs-prototype-check-'));
+  const child = spawn(browser(), ['--headless=new', '--disable-gpu', '--hide-scrollbars', '--no-first-run', '--no-default-browser-check',
+    `--user-data-dir=${profile}`, '--remote-debugging-port=0', '--window-size=390,960', 'about:blank'], { stdio: 'ignore' });
+  const portFile = path.join(profile, 'DevToolsActivePort');
+  for (let i = 0; i < 100 && !existsSync(portFile); i++) await sleep(100);
+  const [port, where] = readFileSync(portFile, 'utf8').trim().split('\n');
+  const socket = new WebSocket(`ws://127.0.0.1:${port}${where}`);
+  await new Promise((done, fail) => { socket.addEventListener('open', done); socket.addEventListener('error', fail); });
+  const chrome = new Chrome(socket);
+  const close = async () => {
+    try { await chrome.send('Browser.close'); } catch (e) { child.kill(); }
+    await sleep(500);
+    try { rmSync(profile, { recursive: true, force: true }); } catch (e) { /* the browser may still hold it */ }
+  };
+  return { chrome, close };
+}
+
+const requests = [];       // every request of every page: {page, url, method, type, sent}
+const stopped = [];        // what the content policy stopped, and page errors
+const own = new Set();     // pages opened at one of the prototype's own addresses: no recipe ran
+const shares = [];         // per page: may the prototype's frame open the device's share sheet
+
+async function open(chrome, address, name) {
+  const { targetId } = await chrome.send('Target.createTarget', { url: 'about:blank' });
+  const { sessionId } = await chrome.send('Target.attachToTarget', { targetId, flatten: true });
+  const call = (method, params) => chrome.send(method, params, sessionId);
+  chrome.listeners.push((message) => {
+    if (message.sessionId !== sessionId) return;
+    const p = message.params;
+    if (message.method === 'Network.requestWillBeSent') {
+      requests.push({ page: name, url: p.request.url, method: p.request.method, type: p.type || '', sent: p.request.postData || '' });
+    } else if (message.method === 'Audits.issueAdded' && p.issue.code === 'ContentSecurityPolicyIssue') {
+      const d = p.issue.details.contentSecurityPolicyIssueDetails;
+      stopped.push({ page: name, what: `content policy: ${d.violatedDirective} stopped ${d.blockedURL || 'something inline'}` });
+    } else if (message.method === 'Runtime.exceptionThrown') {
+      const d = p.exceptionDetails, at = d.stackTrace?.callFrames?.[0];
+      const where = at ? ` (${at.functionName || 'top level'}, ${at.url.split('/').pop() || 'the page'} line ${at.lineNumber + 1})` : '';
+      stopped.push({ page: name, what: 'page error: ' + (d.exception?.description || d.text).split('\n')[0] + where });
+    }
+  });
+  for (const domain of ['Page', 'Network', 'Runtime', 'Audits']) await call(domain + '.enable');
+  await call('Emulation.setDeviceMetricsOverride', { width: 390, height: 960, deviceScaleFactor: 1, mobile: false });
+  await call('Page.navigate', { url: address });
+  const look = async (expression) => (await call('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true })).result.value;
+  const picture = async (file) => writeFileSync(file, Buffer.from((await call('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
+  return { look, picture, call, close: () => chrome.send('Target.closeTarget', { targetId }) };
+}
+
+// What the driver said, the strip's words, and which of the prototype's pages a person can see.
+const STATE = `(() => {
+  const frame = document.querySelector('#prototype iframe');
+  const inner = ${raw ? 'window' : '(frame && frame.contentWindow)'};
+  let result = null, showing = [];
+  try {
+    result = inner.FS_PROTOTYPE_RESULT || null;
+    showing = [...inner.document.querySelectorAll('[id^="page-"]')].filter((p) => !p.hidden && p.getClientRects().length).map((p) => p.id.slice(5));
+  } catch (e) {}
+  const text = (id) => (document.getElementById(id) || {}).textContent || '';
+  let share = '', theme = '';
+  try { theme = inner.document.documentElement.getAttribute('data-theme') || ''; } catch (e) {}
+  try { share = inner.document.featurePolicy ? String(inner.document.featurePolicy.allowsFeature('web-share')) : 'unknown'; } catch (e) {}
+  return { result, showing, share, theme, saved: text('strip-saved'), where: text('strip-where'), storage: inner ? inner.FS_PROTOTYPE_STORAGE || '' : '',
+           strip: (document.querySelector('.strip') || {}).innerText || '', href: location.href };
+})()`;
+
+async function visit(chrome, address, name, file) {
+  const page = await open(chrome, address, name);
+  let state = null;
+  for (let i = 0; i < 360; i++) {            // up to 90 seconds
+    await sleep(250);
+    try { state = await page.look(STATE); } catch (e) { continue; }
+    if (state && state.result && state.result.status !== 'running') break;
+  }
+  await sleep(700);
+  state = await page.look(STATE);
+  shares.push(state.share);
+  if (file) await page.picture(file);
+  await page.close();
+  return state;
+}
+
+const STORED = `(async () => {
+  const keys = (store) => { const all = []; for (let i = 0; i < store.length; i++) all.push(store.key(i)); return all; };
+  return { localStorage: keys(localStorage), sessionStorage: keys(sessionStorage), cookies: document.cookie,
+           indexedDB: (await indexedDB.databases()).map((d) => d.name), caches: await caches.keys() };
+})()`;
+
+mkdirSync(out, { recursive: true });
+const { chrome, close } = await start();
+const report = { site: site.href, raw, checked: new Date().toISOString(), links: [], others: [], requests: [], storage: null, typed: [], stopped: [], failures: [] };
+try {
+  report.browser = (await chrome.send('Browser.getVersion')).userAgent;
+  // The links are the ones the built Atlas shows: its address for the preview, and each view's address.
+  let links;
+  if (raw) {
+    const page = await open(chrome, new URL('app.html', site).href, 'recipes');
+    await sleep(1500);
+    links = (await page.look('window.FS_PROTOTYPE.recipes.map((r) => ({ recipe: r.id, screen: r.screen, state: r.state || "", view: r.view || "", label: r.label }))'))
+      .map((link) => ({ ...link, href: new URL('app.html#recipe=' + link.recipe, site).href }));
+    await page.close();
+  } else {
+    // The links are read from the page itself: every screen's panel is opened, and every
+    // "Open in prototype" link in it is taken as the page wrote it.
+    const atlas = new URL('atlas/', site);
+    const page = await open(chrome, atlas.href + '#flow', 'atlas');
+    await sleep(2500);
+    const flow = await page.look(`(() => { const f = window.FS_ATLAS_DATA.pageFlow; return { base: f.prototypePreview,
+      screens: f.screens.map((s) => ({ id: s.id, label: s.label })),
+      views: f.screens.flatMap((s) => s.prototypeViews.map((v) => ({ recipe: v.id, screen: s.id, state: v.state || '', view: v.view || '', label: v.label, address: v.address }))) }; })()`);
+    if (!flow.base) throw new Error('This build of the Atlas has no prototype preview beside it (pageFlow.prototypePreview is empty).');
+    const shown = new Set();
+    for (const screen of flow.screens) {
+      await page.look(`location.hash = '#flow/' + ${JSON.stringify(screen.id)}`);
+      for (let i = 0; i < 40; i++) {
+        await sleep(100);
+        if (await page.look(`(document.querySelector('.flow-selected-title') || {}).textContent === ${JSON.stringify(screen.label)}`)) break;
+      }
+      (await page.look(`[...document.querySelectorAll('.flow-detail a.flow-open-proto')].map((a) => a.href + ' ' + a.target)`)).forEach((a) => shown.add(a));
+    }
+    await page.close();
+    links = [];
+    for (const entry of [...shown].sort()) {
+      const [href, target] = entry.split(' ');
+      const hash = new URL(href).hash, asked = (hash.match(/&theme=(dark|light)$/) || [])[1] || '';
+      const view = flow.views.find((v) => v.address === hash.replace(/&theme=(dark|light)$/, ''));
+      if (target !== '_blank') report.failures.push('a link that does not open a new tab: ' + href);
+      if (!view) { report.failures.push('a link in the Atlas that no recipe answers: ' + href); continue; }
+      links.push({ ...view, href, theme: asked });
+    }
+    flow.views.filter((v) => !links.some((l) => l.recipe === v.recipe)).forEach((v) => report.failures.push('a recipe with no link in the Atlas: ' + v.recipe));
+  }
+  requests.length = 0;      // the Atlas's own requests are not the prototype's
+  const only = typeof args.only === 'string' ? args.only.split(',') : null;
+  for (const link of links.filter((l) => !only || only.includes(l.recipe))) {
+    const state = await visit(chrome, link.href, link.recipe, path.join(out, link.recipe + '.png'));
+    const status = state.result ? state.result.status : 'silent';
+    const themed = !link.theme || state.theme === link.theme;
+    const landed = status === 'ok' && state.result.recipe === link.recipe && themed;
+    if (status === 'ok' && !themed) state.result.message = `the link asks for the ${link.theme} theme and the page shows ${state.theme || 'its own'}`;
+    report.links.push({ ...link, landed, status, message: state.result ? state.result.message : '', showing: state.showing, where: state.where, saved: state.saved });
+    if (!landed) report.failures.push(`${link.recipe} did not land: ${status}: ${state.result ? state.result.message : 'the driver said nothing'}`);
+    console.log(`${landed ? 'landed' : 'MISSED'}  ${link.recipe}  ${state.where || status}`);
+  }
+  if (!raw && (!only || args.others)) {
+    // The prototype's own addresses, an address that names nothing, and its page opened by itself.
+    const others = [['', 'today', 'plain'], ['#today', 'today', 'plain'], ['#fuel', 'fuel', 'plain'], ['#train', 'train', 'plain'],
+      ['#board', 'board', 'plain'], ['#checkin', 'checkin', 'plain'], ['#screen=nowhere', 'today', 'unknown'], ['#screen=today&state=no-such-state', 'today', 'unknown']];
+    for (const [hash, page, expected] of others) {
+      const name = 'address-' + (hash.replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '') || 'none');
+      if (expected === 'plain') own.add(name);
+      const state = await visit(chrome, new URL('prototype/' + hash, site).href, name, path.join(out, name + '.png'));
+      const status = state.result ? state.result.status : 'silent';
+      const good = status === expected && state.showing.includes(page);
+      report.others.push({ address: '/prototype/' + hash, expected: `${expected}, showing ${page}`, status, showing: state.showing, where: state.where, saved: state.saved, good });
+      if (!good) report.failures.push(`/prototype/${hash}: expected ${expected} and the ${page} page, got ${status} and ${state.showing.join(', ') || 'nothing'}`);
+      console.log(`${good ? 'ok    ' : 'WRONG '}  /prototype/${hash}  ${status}  showing ${state.showing.join(', ')}  ${state.where}`);
+    }
+    const alone = await visit(chrome, new URL('prototype/app.html#fuel', site).href, 'app-html-alone', null);
+    const sent = alone.href === new URL('prototype/#fuel', site).href && /made-up data/.test(alone.strip);
+    report.others.push({ address: '/prototype/app.html#fuel', expected: 'sent to /prototype/#fuel, with the strip', status: alone.href, good: sent });
+    if (!sent) report.failures.push('app.html opened by itself did not go to the page with the strip: ' + alone.href);
+    const sentence = report.links.concat(report.others).map((l) => l.saved).filter((s) => s !== undefined);
+    if (sentence.some((s) => s !== 'Nothing typed here is saved or sent.')) report.failures.push('the strip did not say "Nothing typed here is saved or sent." on every page');
+    report.share = [...new Set(shares)];
+    if (report.share.some((s) => s !== 'false')) report.failures.push('the prototype\'s frame may open the share sheet (web-share allowed: ' + report.share.join(', ') + ')');
+  }
+  // What is left in the browser's storage for this site, read from a page that has no guard of its own.
+  const plain = await open(chrome, new URL(raw ? 'recipes.js' : 'prototype/frame.css', site).href, 'storage');
+  await sleep(800);
+  report.storage = await plain.look(STORED);
+  const usage = await plain.call('Storage.getUsageAndQuota', { origin: site.origin });
+  report.storage.bytes = Object.fromEntries(usage.usageBreakdown.filter((u) => u.usage).map((u) => [u.storageType, u.usage]));
+  await plain.close();
+  const left = [...report.storage.localStorage, ...report.storage.sessionStorage, ...report.storage.indexedDB, ...report.storage.caches];
+  if (!raw && (left.length || report.storage.cookies)) report.failures.push('left in the browser: ' + (left.join(', ') || 'cookies'));
+
+  // Every request, once, with how often. Then: did anything typed leave the page?
+  const counted = new Map();
+  for (const r of requests.filter((r) => r.page !== 'storage' && !r.url.startsWith('data:') && !r.url.startsWith('blob:') && r.url !== 'about:blank')) {
+    const key = r.method + ' ' + r.url;
+    counted.set(key, { method: r.method, url: r.url, type: r.type, times: (counted.get(key)?.times || 0) + 1, body: !!r.sent });
+  }
+  report.requests = [...counted.values()].sort((a, b) => a.url.localeCompare(b.url));
+  for (const r of report.requests) {
+    if (!ALLOWED.has(new URL(r.url).origin)) report.failures.push('a request to another site: ' + r.url);
+    if (r.method !== 'GET' || r.body) report.failures.push('a request that sends something: ' + r.method + ' ' + r.url);
+  }
+  const typed = new Set();
+  const page = await open(chrome, new URL(raw ? 'app.html' : 'prototype/', site).href, 'typed');
+  await sleep(1500);
+  const values = await page.look(`(() => { const f = document.querySelector('#prototype iframe'); const w = ${raw ? 'window' : 'f.contentWindow'};
+    return w.FS_PROTOTYPE.recipes.flatMap((r) => (r.steps || []).filter((s) => s.type).map((s) => String(s.value))); })()`);
+  await page.close();
+  values.filter((v) => v.length > 3).forEach((v) => typed.add(v));
+  for (const value of typed) {
+    const hit = requests.filter((r) => [value, encodeURIComponent(value), value.replace(/ /g, '+')].some((form) => r.url.includes(form) || r.sent.includes(form)));
+    report.typed.push({ value, inRequests: hit.length });
+    if (hit.length) report.failures.push(`typed text was in a request: "${value}" in ${hit[0].url}`);
+  }
+  report.stopped = stopped.filter((s) => !['atlas', 'storage'].includes(s.page));
+  report.stopped.forEach((s) => { s.own = own.has(s.page) && s.what.startsWith('page error'); });
+  if (!raw) report.stopped.filter((s) => !s.own).forEach((s) => report.failures.push(`${s.page}: ${s.what}`));
+} finally {
+  await close();
+}
+
+const cell = (text) => String(text).replace(/\|/g, '\\|');
+const lines = [`# Prototype preview check`, '', `- Site: ${report.site}${raw ? ' (a preview with no strip and no storage guard)' : ''}`, `- Browser: ${report.browser}`, `- When: ${report.checked}`, '',
+  '## Where each link landed', '', '| Screen | State or view | Recipe | Link | Landed where it should | The strip said | Picture |', '|---|---|---|---|---|---|---|',
+  ...report.links.map((l) => `| ${l.screen} | ${l.state ? 'state ' + l.state : l.view ? 'view ' + l.view : 'as it opens'} | ${l.recipe} | \`${new URL(l.href).hash}\` | ${l.landed ? 'yes' : '**NO**: ' + cell(l.message)} | ${cell(l.where)} | ${l.recipe}.png |`), ''];
+if (report.others.length) lines.push('## Other addresses', '', '| Address | Should | Did | Right |', '|---|---|---|---|',
+  ...report.others.map((o) => `| \`${o.address}\` | ${o.expected} | ${cell(o.where || o.status)}${o.showing ? ' (showing ' + o.showing.join(', ') + ')' : ''} | ${o.good ? 'yes' : '**NO**'} |`), '');
+lines.push('## Every network request', '', '| Method | Address | Kind | Times | Sends a body |', '|---|---|---|---|---|',
+  ...report.requests.map((r) => `| ${r.method} | ${cell(r.url)} | ${r.type} | ${r.times} | ${r.body ? '**yes**' : 'no'} |`), '',
+  '## Left in the browser\'s storage for this site', '',
+  `- localStorage: ${report.storage.localStorage.join(', ') || 'nothing'}`, `- sessionStorage: ${report.storage.sessionStorage.join(', ') || 'nothing'}`,
+  `- IndexedDB: ${report.storage.indexedDB.join(', ') || 'nothing'}`, `- Cache storage: ${report.storage.caches.join(', ') || 'nothing'}`,
+  `- Cookies: ${report.storage.cookies || 'none'}`, `- Bytes, as Chrome counts them: ${JSON.stringify(report.storage.bytes)}`, '',
+  '## Text the recipes typed', '', ...report.typed.map((t) => `- "${t.value}": in ${t.inRequests} requests`), '',
+  ...(report.share ? ['## The device\'s share sheet', '', `- May the prototype's frame open it (web-share): ${report.share.join(', ')}`, ''] : []),
+  '## Stopped by the content policy, and page errors', '', ...(report.stopped.length ? report.stopped.map((s) => `- ${s.page}: ${s.what}${s.own ? ' (the prototype\'s own address; no recipe ran; listed, not failed)' : ''}`) : ['- nothing']), '',
+  '## Result', '', ...(report.failures.length ? report.failures.map((f) => `- FAILED: ${f}`) : ['- Every check passed.']), '');
+writeFileSync(path.join(out, 'report.md'), lines.join('\n'));
+writeFileSync(path.join(out, 'report.json'), JSON.stringify(report, null, 2) + '\n');
+console.log(`${report.links.filter((l) => l.landed).length} of ${report.links.length} links landed; ${report.requests.length} different requests; report: ${path.join(out, 'report.md')}`);
+if (report.failures.length) { report.failures.forEach((f) => console.error('FAILED: ' + f)); process.exit(1); }

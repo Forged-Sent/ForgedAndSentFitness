@@ -77,7 +77,7 @@
   function report(status, message) {
     document.documentElement.setAttribute('data-fs-recipe', status);
     var note = {status: status, message: message, recipe: recipe ? recipe.id : '', label: recipe ? recipe.label : '',
-                screen: asked.screen || '', asked: wanted};
+                date: recipe && recipe.date ? recipe.date : '', screen: asked.screen || '', asked: wanted};
     window.FS_PROTOTYPE_RESULT = note;
     try { if (window.parent !== window) window.parent.postMessage({fsPrototype: note}, '*'); } catch (e) {}
   }

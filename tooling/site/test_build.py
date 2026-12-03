@@ -14,14 +14,27 @@ from test_proposals import pull
 
 
 class BuildTests(unittest.TestCase):
-    def exercise_build(self, fault, root):
+    PREVIEW = ["app.html", "index.html"]
+
+    def exercise_build(self, fault, root, prototype=True):
         (root / "docs").mkdir()
         (root / "docs/HOME.md").write_text("# Home\n![[LIVE]]\n", encoding="utf-8")
         snapshot = root / "snapshot.json"
         snapshot.write_text(json.dumps({"generated_at": "test", "pull_requests": [pull(100), pull(101)]}), encoding="utf-8")
         renders = []
 
-        def atlas(work):
+        seen = {}
+
+        def preview(work):
+            if not prototype:
+                return {"published": False, "reason": "turned off"}
+            (work / "prototype").mkdir(parents=True)
+            for name in self.PREVIEW:
+                (work / "prototype" / name).write_text(f"<html><head></head><body>{name}</body></html>", encoding="utf-8")
+            return {"published": True, "files": list(self.PREVIEW), "commit": "c" * 40}
+
+        def atlas(work, built):
+            seen["atlas was told"] = built
             (work / "atlas").mkdir()
             (work / "atlas/Architecture-Atlas.html").write_text("<html><head></head><body>Atlas</body></html>", encoding="utf-8")
             picture = work / "atlas/assets/docs/design/reference/s1-today/v254-today-dark.png"
@@ -57,11 +70,13 @@ class BuildTests(unittest.TestCase):
 
         with ExitStack() as stack:
             for name, value in (("ROOT", root), ("configure_quartz", lambda _: None),
-                                ("verify_quartz", lambda *_: None), ("build_atlas", atlas), ("quartz_build", renderer)):
+                                ("verify_quartz", lambda *_: None), ("build_prototype", preview),
+                                ("build_atlas", atlas), ("quartz_build", renderer)):
                 stack.enter_context(patch.object(build, name, value))
             stack.enter_context(patch.object(build.subprocess, "check_output", return_value=build.QUARTZ_SHA))
             stack.enter_context(redirect_stdout(io.StringIO()))
             result = build.build(root / "quartz", snapshot)
+        self.assertEqual(seen["atlas was told"], result["prototype"])
         return result, renders
 
     def test_full_build_retries_with_whole_pr_removed_for_links_and_security(self):
@@ -80,6 +95,10 @@ class BuildTests(unittest.TestCase):
                 self.assertFalse((root / "build/docs-site/public/proposed/pr-100").exists())
                 # The Atlas's pictures are published beside its page, on the last render too.
                 self.assertEqual(result["atlas_pictures"], 1)
+                # So is the prototype preview, with the robots tag every page gets.
+                self.assertTrue(result["prototype"]["published"])
+                for name in self.PREVIEW:
+                    self.assertIn(build.ROBOTS, (root / "build/docs-site/public/prototype" / name).read_text(encoding="utf-8"))
                 self.assertEqual((root / "build/docs-site/public/atlas/assets/docs/design/reference/s1-today/v254-today-dark.png").read_bytes(), b"png")
                 self.assertIn("Preview unavailable", (root / "build/docs-site/content/knowledge/LIVE.md").read_text(encoding="utf-8"))
 
@@ -103,6 +122,69 @@ class BuildTests(unittest.TestCase):
                     self.exercise_build(fault, root)
                 report = json.loads((root / "build/docs-site/report.json").read_text(encoding="utf-8"))
                 self.assertTrue(report["broken_internal_links"] or report["security_errors"])
+
+    def test_a_build_without_the_prototype_preview_publishes_no_prototype_folder(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            result, _ = self.exercise_build("link", root, prototype=False)
+            self.assertEqual(result["prototype"], {"published": False, "reason": "turned off"})
+            self.assertFalse((root / "build/docs-site/public/prototype").exists())
+            self.assertTrue((root / "build/docs-site/public/atlas/index.html").is_file())
+
+    def test_the_atlas_links_to_the_prototype_only_when_it_is_published(self):
+        catalog = {"pageFlow": {"screens": []}}
+        self.assertEqual(build.link_prototype(catalog, {"published": True})["pageFlow"]["prototypePreview"], "../prototype/")
+        self.assertIsNone(build.link_prototype(catalog, {"published": False, "reason": "x"})["pageFlow"]["prototypePreview"])
+        self.assertIsNone(build.link_prototype(catalog, {})["pageFlow"]["prototypePreview"])
+        self.assertEqual(build.link_prototype({"pageFlow": None}, {"published": True}), {"pageFlow": None})
+
+    def test_the_robots_tag_is_the_only_change_to_a_page(self):
+        with tempfile.TemporaryDirectory() as folder:
+            page = Path(folder) / "app.html"
+            # Both kinds of line ending, a lone carriage return and text outside ASCII: none of it may change.
+            before = "<head>\n<meta charset=\"utf-8\">\r\n</head>\n<p>caf\u00e9 \u2713</p>\r\n<script>var a = 'x\ry';</script>\n</head>\n".encode("utf-8")
+            page.write_bytes(before)
+            build.add_robots(page)
+            after = page.read_bytes()
+            self.assertEqual(after, before.replace(b"</head>", build.ROBOTS.encode() + b"</head>", 1))
+            self.assertEqual(after.count(build.ROBOTS.encode()), 1)
+            page.write_bytes(b"<p>no head</p>")
+            with self.assertRaisesRegex(ValueError, "No head in"):
+                build.add_robots(page)
+            self.assertEqual(page.read_bytes(), b"<p>no head</p>")
+
+    def test_only_the_previews_own_files_are_published(self):
+        with tempfile.TemporaryDirectory() as folder:
+            preview, published = Path(folder) / "prototype", Path(folder) / "public/prototype"
+            preview.mkdir()
+            for name in ("index.html", "app.html"):
+                (preview / name).write_text(name, encoding="utf-8")
+            (published / "left-over").mkdir(parents=True)
+            self.assertEqual(build.publish_prototype(preview, published, ["app.html", "index.html"]), 2)
+            self.assertEqual(sorted(p.name for p in published.iterdir()), ["app.html", "index.html"])
+            # One file more, or one fewer, than the preview says it wrote: nothing is published.
+            (preview / "extra.js").write_text("alert(1)", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "Not the prototype preview's files"):
+                build.publish_prototype(preview, published, ["app.html", "index.html"])
+            self.assertFalse((published / "extra.js").exists())
+            (preview / "extra.js").unlink()
+            with self.assertRaisesRegex(ValueError, "Not the prototype preview's files"):
+                build.publish_prototype(preview, published, ["app.html", "index.html", "driver.js"])
+
+    def test_the_real_preview_builder_is_run_from_this_checkout(self):
+        # build_prototype loads tooling/prototype/preview.py of ROOT and nothing else.
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "tooling/prototype").mkdir(parents=True)
+            (root / "tooling/prototype/preview.py").write_text(
+                "def build_published(root, folder):\n"
+                "    return {'published': False, 'reason': 'pinned commit could not be fetched', 'root': str(root), 'folder': str(folder)}\n",
+                encoding="utf-8")
+            out = io.StringIO()
+            with patch.object(build, "ROOT", root), redirect_stdout(out):
+                result = build.build_prototype(root / "work")
+            self.assertEqual((result["root"], result["folder"]), (str(root), str(root / "work/prototype")))
+            self.assertIn("The prototype preview is not in this build: pinned commit could not be fetched", out.getvalue())
 
     def test_only_pictures_are_published_beside_the_atlas(self):
         with tempfile.TemporaryDirectory() as folder:

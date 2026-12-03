@@ -84,7 +84,8 @@ class IsolationTests(unittest.TestCase):
 
     def test_main_cannot_occupy_generated_namespaces(self):
         for name in ("proposed/index.md", "proposed/pr-5/new.md", "atlas/index.md", "proposed.md", "atlas.md", "index.md",
-                     "Proposed/index.md", "ATLAS.md", "Index.md", "decisions/INDEX.md"):
+                     "Proposed/index.md", "ATLAS.md", "Index.md", "decisions/INDEX.md",
+                     "prototype/index.md", "prototype/app.html", "prototype.md", "Prototype/notes.md"):
             with self.subTest(name=name), tempfile.TemporaryDirectory() as folder:
                 root = Path(folder)
                 page = root / "docs" / name

@@ -100,7 +100,10 @@ def check(data: object) -> None:
 
     if not isinstance(data, dict):
         fail("expected an object")
-    unknown_keys(data, {"schema", "about", "source", "size", "recipes", "without"}, "file")
+    unknown_keys(data, {"schema", "about", "source", "size", "preview", "recipes", "without"}, "file")
+    preview = data.get("preview", {})
+    if not isinstance(preview, dict) or set(preview) - {"publish", "note"} or not isinstance(preview.get("publish", False), bool):
+        fail("preview must be an object with publish: true or false")
     if data.get("schema") != SCHEMA:
         fail("unsupported schema")
 

@@ -62,15 +62,47 @@ Without that folder the page says there are no records yet. `decisions/index.md`
 
 ## What is included and omitted
 
-The site omits `docs/knowledge/archive/**`, the handoff template, hidden files including `.obsidian`, and files outside `docs/` except the single-file Atlas and the pictures it shows. Those pictures are tracked PNG files only: the prototype captures under `docs/design/reference/`, and the app's golden images under `mobile/test/**/goldens/` where a prototype recipe names one. The Atlas build copies the files its page flow names and nothing else, and the site build refuses anything in that folder that is not a PNG. References to excluded documents and repository source lead to GitHub instead. Main and proposed content share URL rewriting for inline and reference-style Markdown links, titled/angle-bracket destinations and HTML `href`/`src` attributes; code examples stay unchanged. The site publishes Markdown and document assets; it does not serve arbitrary source scripts from the docs folder. Main-source `docs/proposed/**`, `docs/atlas/**` and their root Markdown aliases are rejected because those namespaces belong to generated output. `docs/index.md` is reserved for HOME and `docs/decisions/index.md` for the register.
+The site omits `docs/knowledge/archive/**`, the handoff template, hidden files including `.obsidian`, and files outside `docs/` except the single-file Atlas, the pictures it shows and [the prototype preview](#the-prototype-preview). Those pictures are tracked PNG files only: the prototype captures under `docs/design/reference/`, and the app's golden images under `mobile/test/**/goldens/` where a prototype recipe names one. The Atlas build copies the files its page flow names and nothing else, and the site build refuses anything in that folder that is not a PNG. References to excluded documents and repository source lead to GitHub instead. Main and proposed content share URL rewriting for inline and reference-style Markdown links, titled/angle-bracket destinations and HTML `href`/`src` attributes; code examples stay unchanged. The site publishes Markdown and document assets; it does not serve arbitrary source scripts from the docs folder. Main-source `docs/proposed/**`, `docs/atlas/**`, `docs/prototype/**` and their root Markdown aliases are rejected because those namespaces belong to generated output. `docs/index.md` is reserved for HOME and `docs/decisions/index.md` for the register.
 
 The work board and teaching board render as plain lists with headings. Resume's Dataview and Tasks blocks become a generated table of active handoff notes and a list of unchecked handoff steps. Unknown plugin queries fail main's build or the affected PR preview instead of silently pretending they ran. Obsidian Base files remain downloadable definitions, not interactive Bases. Buttons or instructions in the original documentation may describe local Obsidian behavior; this site is read-only.
 
-Every HTML page, including the Atlas and generated indexes, gets a `robots` **noindex, nofollow** tag. This requests exclusion from search engines; it does not restrict access. There is no analytics configuration. Type uses Saira Condensed and IBM Plex Sans and colors come from the [design system](../design/DESIGN-SYSTEM.md). Fonts are fetched at build time and served with the site.
+Every HTML page, including the Atlas, both pages of the prototype preview and generated indexes, gets a `robots` **noindex, nofollow** tag. This requests exclusion from search engines; it does not restrict access. There is no analytics configuration. Type uses Saira Condensed and IBM Plex Sans and colors come from the [design system](../design/DESIGN-SYSTEM.md). Fonts are fetched at build time and served with the site, with one exception: the prototype preview loads the prototype's own web fonts from Google when a reader opens it.
+
+### The prototype preview
+
+The site publishes the HTML prototype under `/prototype/`, so that a screen in the Atlas can open the live prototype at that screen ([decision of 2026-12-02](../decisions/2026-12-02-docs-site-may-publish-the-prototype-preview.md)). It is the prototype, with made-up data. It is not the app.
+
+**Where it comes from.** One file: `versions/app-v254.html` at the full commit pinned in the `source` of [prototype-recipes.json](../architecture/explorer/prototype-recipes.json), with its blob id pinned beside it. `tooling/site/build.py` asks `tooling/prototype/preview.py` for it. Where the commit is not in the checkout, that fetches the one commit by its full id from `origin`, read-only, and nothing by branch, tag or pull request. A file whose blob id is not the pinned one stops the build. The build step, the driver and the recipe list are the ones in the checkout that is building: `main` in the publishing workflow. Committed `index.html` and `versions/**` are not read and never edited.
+
+**What is published.** Eight files, and the build refuses any other file in that folder:
+
+| File | What it is |
+|---|---|
+| `index.html` | The page a reader opens: the strip, and a frame that holds the prototype. Generated |
+| `frame.js`, `frame.css` | The strip's script and style, from `tooling/prototype/` |
+| `app.html` | The prototype file, byte for byte, with a head in front of it and one line behind it (below) |
+| `memory-storage.js` | Holds the prototype's browser storage in memory, from `tooling/prototype/` |
+| `recipes.js` | The recipe list as data. Generated from `prototype-recipes.json` |
+| `mock-claude.js` | The made-up data and the stand-in for the hosted runtime, copied from `dev/` |
+| `driver.js` | Runs one recipe: presses, types and scrolls. Copied from `tooling/prototype/` |
+
+`app.html` differs from the pinned file only by what is put around it. In front, in this order: a `charset` line; a content policy; one line that sends a reader who opened `app.html` by itself to the page with the strip; `memory-storage.js`; `recipes.js`; `mock-claude.js`; `driver.js`; and one line that starts the driver's first-run steps. Behind it: one line that tells the driver the prototype has loaded. The site build then adds the `robots` tag, as it does to every page. Nothing inside the prototype file is changed, and a unit test holds the page to exactly that.
+
+**Limits.**
+
+- The data is made up and lives in the page. There is no sign-in, no group, no server and no saving. Opening a screen there shows layout and behavior, not data access, identity, sharing or persistence.
+- The prototype normally keeps a theme, folded sections, a chart range, its test date and a copy of a proof file in the browser. In the preview those are held in memory and are gone when the page is closed or loaded again, and IndexedDB is not offered to it. That is the one way the preview differs from the prototype run from a file, and it is why the strip can say "Nothing typed here is saved or sent." The strip writes that sentence only after the prototype's page reports that it worked.
+- The content policy lets the prototype's page load scripts, styles, pictures and media from the site itself, styles from `fonts.googleapis.com` and fonts from `fonts.gstatic.com`, and nothing else; it may connect only to the site, and may submit no form. Links in the prototype that lead elsewhere (a YouTube video, claude.ai) still open when a reader presses them.
+- The prototype's **Share** buttons hand text to the device's share sheet. The frame is not allowed to open it, so in the preview they fall back to **Copy**, as they do in a browser without sharing. Copy puts the text on the reader's own clipboard, when the reader presses it, and nowhere else.
+- Pictures and video that the hosted prototype kept in its `/_blob/` store are not there. The mock answers for them as it does in `dev/preview.html`.
+- A reader's browser asks Google for the prototype's fonts. That is a request to another host from a page of this site, and it is the only one.
+- `node tooling/prototype/check_preview.mjs` measures the requests and the storage in headless Chrome against a built site. It is run by hand, not in CI, and other browsers are **NOT VERIFIED**.
+
+**Turn the preview off.** Set `"publish": false` under `preview` in `prototype-recipes.json`, in a pull request. The next build publishes no `/prototype/` folder, and the Atlas shows no **Open in prototype** buttons and says in one sentence that the live prototype is not beside it. The pictures stay. The same happens by itself, with a warning in the build log and `"published": false` under `prototype` in `build/docs-site/report.json`, when the pinned commit cannot be fetched, for example after its branch is deleted and the commit is collected.
 
 ## Turn it off
 
-The maintainer can disable the Documentation site workflow to stop future builds, and unpublish the site in repository Settings → Pages to remove the existing deployment. Disabling the workflow alone leaves the last site available. No source documents need to be deleted. Removing the workflow and `tooling/site/` in a later pull request also leaves the Markdown usable in GitHub and Obsidian.
+The maintainer can disable the Documentation site workflow to stop future builds, and unpublish the site in repository Settings → Pages to remove the existing deployment. Disabling the workflow alone leaves the last site available. No source documents need to be deleted. Removing the workflow and `tooling/site/` in a later pull request also leaves the Markdown usable in GitHub and Obsidian. To stop publishing the prototype preview alone, see [Turn the preview off](#the-prototype-preview).
 
 ## Official references
 
