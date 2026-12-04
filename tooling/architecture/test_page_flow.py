@@ -553,6 +553,23 @@ class DecideTests(Fixture):
                 self.assertEqual([q["id"] for q in result["questions"]], ["2026-12-01-what-recovery-keeps"])
                 self.assertEqual(result["questions"][0]["aliases"], ["atlas-recovery"])
 
+    def test_two_records_may_not_claim_one_item(self):
+        self.record(extra="atlas_item: recovery\n")
+        second = RECORD_PATH.replace("what-recovery-keeps", "what-recovery-keeps-again")
+        text = (self.root / RECORD_PATH).read_text(encoding="utf-8").replace("what-recovery-keeps", "what-recovery-keeps-again")
+        (self.root / second).write_text(text, encoding="utf-8")
+        self.known.add(second)
+        for strict in (True, False):
+            with self.assertRaisesRegex(ValueError, "atlas_item: recovery is already claimed by ") as caught:
+                self.build(strict=strict)
+            # The fault names both records, so either can be corrected.
+            self.assertIn(RECORD_PATH, str(caught.exception))
+            self.assertIn(second, str(caught.exception))
+        # A superseded record keeps its field and claims nothing.
+        (self.root / second).write_text(text.replace("status: open", "status: superseded").replace("decided_on:", "decided_on: 2026-12-03"),
+                                        encoding="utf-8")
+        self.assertEqual([q["id"] for q in self.build()["questions"]], ["2026-12-01-what-recovery-keeps"])
+
     def test_an_item_name_that_matches_nothing_is_ignored(self):
         self.record(extra="atlas_item: no-such-item\n")
         result = self.build()

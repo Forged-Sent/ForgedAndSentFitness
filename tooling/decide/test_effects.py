@@ -106,7 +106,9 @@ class EffectsTests(unittest.TestCase):
         self.assertEqual(record["detail"], "Two phones can hold one workout. Which one wins?\nTerms: a workout is one day.")
         self.assertEqual([o["key"] for o in record["options"]], ["A", "B"])
         self.assertEqual(self.run_effects()["questions"][0]["detail"], "")
-        self.assertLessEqual(len(self.run_effects(context="word " * 900 + "\n\n")["questions"][0]["detail"]), effects.DETAIL_LIMIT)
+        cut = self.run_effects(context="word " * 900 + "\n\n")["questions"][0]["detail"]
+        self.assertLessEqual(len(cut), effects.DETAIL_LIMIT + 2)
+        self.assertTrue(cut.endswith(" …"))
 
     def test_what_holds_up_the_most_screens_comes_first(self):
         self.assertEqual([q["id"] for q in self.run_effects()["questions"]], ["2026-12-01-example", "atlas-c-fuel"])
@@ -134,6 +136,24 @@ class EffectsTests(unittest.TestCase):
                 self.assertEqual(len(result["needsUpdate"]), 2)
         result = self.run_effects("decided", " 2026-12-03", f"updated: FNS-005, {WORK}, P08, ADR-0005\n", "One.")
         self.assertEqual((result["needsUpdate"], result["decided"][0]["needsUpdate"]), ({}, []))
+
+    def test_a_path_at_the_top_of_the_repository_is_a_path_too(self):
+        result = self.run_effects("decided", " 2026-12-03", "updated: AGENTS.md, FNS-005\n", "One.", known_extra=("AGENTS.md",))
+        self.assertEqual(set(result["needsUpdate"]), {WORK, PROMPT})
+        with self.assertRaises(Fault):
+            self.run_effects("decided", " 2026-12-03", "updated: NOT-A-FILE.md\n", "One.", known_extra=("AGENTS.md",))
+
+    def test_a_long_answer_is_cut_only_where_it_is_shown(self):
+        whole = "Yes. " + "word " * 200 + "Except on a shared phone."
+        result = self.run_effects("decided", " 2026-12-03", "option: A\n", whole)
+        decided = result["decided"][0]
+        self.assertEqual(decided["answerText"], whole)
+        self.assertLessEqual(len(decided["answer"]), effects.ANSWER_SHOWN + 2)
+        self.assertTrue(decided["answer"].endswith(" …"))
+        # What a task brief carries is never cut.
+        blocker = next(b for b in result["blockers"] if b["id"] == "w1")
+        self.assertEqual(blocker["decision"]["answer"], whole)
+        self.assertEqual(effects.excerpt("short", 600), "short")
 
     def test_a_reference_that_leads_nowhere_is_a_fault(self):
         for name in ("FNS-999", "P99", "ADR-9999", "docs/features/gone/requirements.md", "../outside/file.md",

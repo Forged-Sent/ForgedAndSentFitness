@@ -110,7 +110,8 @@ def collect_answers(api=None) -> list[dict]:
         if not team[login]:
             continue
         kept.append({"number": int(issue["number"]), "author": login, "created_at": str(issue.get("created_at", "")),
-                     "question": fields["question"][:200], "option": fields["option"][:200], "note": fields["note"]})
+                     # The option is compared with the record's full wording later: it is never cut here.
+                     "question": fields["question"][:200], "option": fields["option"], "note": fields["note"]})
     return kept
 
 

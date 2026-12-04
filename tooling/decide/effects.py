@@ -38,6 +38,12 @@ MARKED_PROMPT_KINDS = {"original", "blocked"}
 # contracts and name nothing in an ``updated`` field, so they are never marked.
 TRACKED_FROM = "2026-12-02"
 DETAIL_LIMIT = 1500
+ANSWER_SHOWN = 600
+
+
+def excerpt(text: str, limit: int) -> str:
+    """Text for showing, never for acting on: a cut one ends in an ellipsis."""
+    return text if len(text) <= limit else text[:limit].rstrip() + " …"
 
 
 def load_records(root: Path, known: set[str]) -> dict[str, dict]:
@@ -139,12 +145,13 @@ def decision_effects(root: Path, known: set[str], data: dict, fail) -> None:
                 named.add(adrs[entry])
             elif entry.lower() in prompts:
                 named.add(prompts[entry.lower()]["path"])
-            elif "/" in entry:
-                if entry.startswith("/") or "\\" in entry or ".." in PurePosixPath(entry).parts:
-                    fail(f"{where}: {entry!r} is not a path inside this repository")
-                if entry not in known:
-                    fail(f"{where}: names a file that does not exist: {entry}")
+            elif entry.startswith("/") or "\\" in entry or ".." in PurePosixPath(entry).parts:
+                fail(f"{where}: {entry!r} is not a path inside this repository")
+            elif entry in known:
+                # A path, at the top of the repository (AGENTS.md) or below it.
                 named.add(entry)
+            elif "/" in entry:
+                fail(f"{where}: names a file that does not exist: {entry}")
             else:
                 fail(f"{where}: names {entry!r}, which is not a file, a contract id or a prompt id")
         ids = by_record.get(path, set())
@@ -158,7 +165,7 @@ def decision_effects(root: Path, known: set[str], data: dict, fail) -> None:
         if record["status"] == "open":
             # What the record says besides its lettered lines: the scenario and the terms a
             # colleague needs to choose. One paragraph per line.
-            detail = "\n".join(record["context"])[:DETAIL_LIMIT]
+            detail = excerpt("\n".join(record["context"]), DETAIL_LIMIT)
             questions.append({**summary, "kind": "record", "detail": detail, "options": record["options"]})
         elif record["status"] == "decided":
             for entry in files:
@@ -166,7 +173,9 @@ def decision_effects(root: Path, known: set[str], data: dict, fail) -> None:
             tracked = not record["practice"] and record["decidedOn"] >= TRACKED_FROM
             waiting = [e for e in files if not e["updated"]] if tracked else []
             decided.append({**summary, "decidedOn": record["decidedOn"], "option": record["option"], "tracked": tracked,
-                            "proposedBy": record["proposedBy"], "answer": plain(record["answer"])[:600],
+                            "proposedBy": record["proposedBy"],
+                            # The page shows the excerpt; the prompt that applies the decision gets all of it.
+                            "answer": excerpt(plain(record["answer"]), ANSWER_SHOWN), "answerText": plain(record["answer"]),
                             "needsUpdate": waiting})
             for entry in waiting:
                 needs.setdefault(entry["path"], []).append({"id": record["id"], "title": record["title"], "path": path})
@@ -176,7 +185,8 @@ def decision_effects(root: Path, known: set[str], data: dict, fail) -> None:
                 blockers[ident]["decision"] = {
                     "id": record["id"], "title": record["title"], "path": path, "status": record["status"],
                     "decidedOn": record["decidedOn"], "option": record["option"],
-                    "answer": plain(record["answer"])[:600]}
+                    # All of it: a brief must not lose a condition at the end of a long answer.
+                    "answer": plain(record["answer"])}
 
     for blocker in blockers.values():
         if blocker["type"] != "decision" or not blocker["open"] or blocker.get("record") in records:

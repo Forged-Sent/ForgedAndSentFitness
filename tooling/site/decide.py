@@ -163,7 +163,7 @@ def apply_brief(record: dict) -> str:
     rows = "\n".join(f"- {entry['path']} ({entry['label']})" for entry in record["needsUpdate"])
     return (f"\n\n=== Decision to apply: {record['id']} ===\n"
             f"Record: {record['path']}\nDecided on: {record['decidedOn']}\n"
-            f"Question: {record['title']}\nAnswer: {record['answer']}\n"
+            f"Question: {record['title']}\nAnswer: {record.get('answerText', record['answer'])}\n"
             f"\nMarked \"Needs update\" for this decision:\n{rows}\n")
 
 

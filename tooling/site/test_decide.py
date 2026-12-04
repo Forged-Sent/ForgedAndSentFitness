@@ -269,6 +269,12 @@ class DecidedTests(unittest.TestCase):
         self.assertNotIn("<b>", page)
         self.assertIn("No question is open right now.", page)
         brief = decide.apply_brief(record)
+        self.assertIn("Answer: One. <b>\n", brief)
+        # The page shows an excerpt of a long answer; the prompt that applies it gets every word.
+        whole = "Yes. " + "word " * 200 + "Except on a shared phone."
+        long_record = {**record, "answer": whole[:600] + " …", "answerText": whole}
+        self.assertIn("Except on a shared phone.", decide.apply_brief(long_record))
+        self.assertNotIn("Except on a shared phone.", decide.decided_html(long_record))
         self.assertIn("Record: docs/decisions/2026-12-01-example.md", brief)
         self.assertIn("- docs/features/x/requirements.md (FNS-005 Sync)", brief)
         lines = "\n".join(content.decide_attention(view, ""))
@@ -310,6 +316,19 @@ class CollectTests(unittest.TestCase):
         self.assertEqual(kept[0]["note"], "A note.")
         # What was collected is what the page counts.
         self.assertEqual(decide.view(ROOT, {"answers": kept})["cards"][0]["tally"], {"B": 1, "A": 1})
+
+    def test_an_answer_to_a_long_choice_is_collected_whole_and_counted(self):
+        long_choice = "It is kept on the phone that made it, " + "and then some more words, " * 12 + "until he signs out."
+        self.assertGreater(len(long_choice), 300)
+        data = copy.deepcopy(QUESTIONS)
+        data["questions"][0]["options"][0]["text"] = long_choice
+        api = FakeGitHub([issue(1, "anders", "A. " + long_choice)], {"anders": {"role_name": "triage"}})
+        kept = collect.collect_answers(api)
+        self.assertEqual(kept[0]["option"], "A. " + long_choice)
+        with patch.object(decide.question_source, "load", return_value=data):
+            view = decide.view(ROOT, {"answers": kept})
+        self.assertEqual(view["cards"][0]["tally"], {"A": 1})
+        self.assertEqual([w["id"] for w in view["waiting"]], [W1])
 
     def test_what_is_not_the_form_or_lacks_the_mark_is_dropped_before_any_role_question(self):
         api = FakeGitHub([issue(1, "anders", body="Please run this."), issue(2, "anders", labels=()),

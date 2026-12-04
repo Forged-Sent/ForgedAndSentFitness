@@ -302,9 +302,15 @@ def build_page_flow(root: Path, known: set[str], model: dict, raw: dict, strict:
     blockers = indexed(data["blockers"], "blocker", allow_empty=True)
     # A record written for a question that had none names the item in its optional atlas_item
     # field, and that ties the two with no edit here. A name that matches nothing is ignored.
+    # A superseded record keeps its field and claims nothing: the record that replaced it does.
     for path, record in records.items():
         claimed = blockers.get(record["atlasItem"])
-        if claimed and claimed.get("type") == "decision" and "record" not in claimed:
+        if not claimed or claimed.get("type") != "decision" or record["status"] == "superseded":
+            continue
+        if claimed.get("recordFromItem"):
+            fail(f"{path}: atlas_item: {record['atlasItem']} is already claimed by {claimed['record']}; "
+                 "one of the two records must name another item or supersede the other")
+        if "record" not in claimed:
             claimed["record"], claimed["recordFromItem"] = path, True
     for blocker in blockers.values():
         ident = blocker["id"]
