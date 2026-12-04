@@ -52,6 +52,9 @@
     if (note) parts.push('note=' + encodeURIComponent(note));
     return FORM + '?' + parts.join('&');
   }
+  // The page's text carries invisible word joiners after some punctuation. An answer is
+  // matched on the option's words, so they go out clean.
+  function clean(text) { return text.replace(/[\u2060\u200b\u200c\u200d\ufeff]/g, '').replace(/\s+/g, ' ').trim(); }
   function over(url) { return (SIGN_IN + encodeURIComponent(url)).length - MAX_SIGN_IN; }
 
   var cards = [];
@@ -81,7 +84,9 @@
         var key = item.id.slice((PREFIX + 'opt-' + question + '--').length);
         var pick = byId('pick-' + question + '--' + key), words = item.textContent;
         if (pick) words = words.slice(0, words.length - pick.textContent.length);
-        set.appendChild(choice(key, words.trim(), pick ? pick.textContent : ''));
+        // The answer carries the option's words: if the option is rewritten later, an answer to
+        // the old wording is not counted for the new one.
+        set.appendChild(choice(clean(words), words.trim(), pick ? pick.textContent : ''));
       });
       set.appendChild(choice(TEXT.none, TEXT.none));
       set.appendChild(choice(TEXT.more, TEXT.more));
@@ -164,6 +169,11 @@
   var wanted = decodeURIComponent((location.hash || '').slice(1));
   if (wanted && wanted.indexOf(PREFIX) !== 0 && /^[a-z0-9-]+$/.test(wanted)) {
     var target = byId(wanted);
-    if (target) target.scrollIntoView();
+    // The page above the card settles after this runs (fonts, the controls of earlier cards),
+    // so go to the card now and again once it has.
+    var show = function () { if (target) target.scrollIntoView(); };
+    show();
+    window.addEventListener('load', show, {once: true});
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(show);
   }
 })();

@@ -67,10 +67,13 @@ Without that folder the page says there are no records yet. `decisions/index.md`
 | On a card | Where it comes from |
 |---|---|
 | The question | The record's `title`; for an item with no record, the Atlas's own wording |
+| More about this question | Folded. What the record's Question section says besides its lettered lines. On a card with no choices it is shown open |
 | What waits on it | The screens, parts of screens and release checks the Atlas ties to it |
 | The choices | The lettered lines of the record's Question section, `- **A.** ...`. The one that ends `Claude's pick.` is marked as the recommendation and is not preselected. "None of these" and "I need more information" are always offered |
 | No choices yet | A note box and a line saying the choices are not written yet. Writing them is prompt P17, not this page |
 | What an answer changes | Folded. The contracts, screens, board rows and task prompts the Atlas ties to the question |
+
+An answer to a lettered choice carries the choice's words as the page showed them, not the letter alone. It counts only while the record still says the same, so rewording choice A while a question is open does not move earlier answers to the new wording: they stop being shown, and the people who gave them answer again.
 
 Each card has its own address, `decide/#user-content-<question id>`; the shorter `#<question id>` opens it too. Cards come in the order the Atlas uses for **Waiting on you**: what holds up the most screens first. A filter shows only the questions nobody has answered yet. A practice record (`practice: yes`) comes last, under its own heading, and is left out of every count on the site and in the Atlas.
 

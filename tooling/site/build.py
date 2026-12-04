@@ -221,7 +221,7 @@ def build(quartz: Path, snapshot: Path, decision_fixtures: Path | None = None,
         raise ValueError("Decision fixtures are local verification only; forbidden in Actions")
     if answer_fixtures:
         # Made-up answers for a local look at the page. They replace whatever the snapshot read.
-        data["answers"] = json.loads(answer_fixtures.read_text(encoding="utf-8"))
+        data["answers"] = decide.expand_fixtures(json.loads(answer_fixtures.read_text(encoding="utf-8")), ROOT)
     summary = stage_content(ROOT, content, data, decision_fixtures, bool(answer_fixtures))
     configure_quartz(quartz)
     verify_quartz(quartz, work)

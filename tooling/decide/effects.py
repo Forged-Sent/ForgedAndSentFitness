@@ -37,6 +37,7 @@ MARKED_PROMPT_KINDS = {"original", "blocked"}
 # is tracked. The records decided before the mark existed were written alongside their
 # contracts and name nothing in an ``updated`` field, so they are never marked.
 TRACKED_FROM = "2026-12-02"
+DETAIL_LIMIT = 1500
 
 
 def load_records(root: Path, known: set[str]) -> dict[str, dict]:
@@ -155,8 +156,9 @@ def decision_effects(root: Path, known: set[str], data: dict, fail) -> None:
                    "aliases": aliases, "blockers": sorted(ids), "holds": holds, "affected": files,
                    "weight": weight(holds)}
         if record["status"] == "open":
-            # A record with no lettered options carries its question as prose: show it.
-            detail = "" if record["options"] else plain(record["question"])[:900]
+            # What the record says besides its lettered lines: the scenario and the terms a
+            # colleague needs to choose. One paragraph per line.
+            detail = "\n".join(record["context"])[:DETAIL_LIMIT]
             questions.append({**summary, "kind": "record", "detail": detail, "options": record["options"]})
         elif record["status"] == "decided":
             for entry in files:

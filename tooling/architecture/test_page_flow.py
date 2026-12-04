@@ -545,6 +545,14 @@ class DecideTests(Fixture):
         self.assertEqual((blocker["decision"]["option"], blocker["decision"]["answer"]), ("A", "Everything."))
         self.assertEqual(result["questions"], [])
 
+    def test_a_quoted_item_name_ties_the_record_the_same_way(self):
+        for written in ('"recovery"', "'recovery'", "  recovery  "):
+            with self.subTest(written=written):
+                self.record(extra=f"atlas_item: {written}\n")
+                result = self.build()
+                self.assertEqual([q["id"] for q in result["questions"]], ["2026-12-01-what-recovery-keeps"])
+                self.assertEqual(result["questions"][0]["aliases"], ["atlas-recovery"])
+
     def test_an_item_name_that_matches_nothing_is_ignored(self):
         self.record(extra="atlas_item: no-such-item\n")
         result = self.build()

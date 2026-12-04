@@ -1,4 +1,9 @@
-"""The Decide page: what it shows, whose answers count, and that typed words stay words."""
+"""The Decide page: what it shows, whose answers count, and that typed words stay words.
+
+The page tests run on a fixed set of questions, so answering or rewording a real record
+never fails them. ``RepositoryTests`` is the one place that reads this checkout's records.
+"""
+import copy
 import json
 from pathlib import Path
 import re
@@ -14,10 +19,59 @@ import decide
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-FIXTURES = json.loads((HERE / "answer-fixtures.json").read_text(encoding="utf-8"))
-W1 = "2026-11-30-s4a-w1-two-phones-change-one-workout"
+W1, FUEL, PRACTICE = "2026-12-01-which-phone-wins", "atlas-c-fuel", "2026-12-01-practice-question"
+JOINER = chr(0x2060)
 # Words a colleague who has never used git should not have to read.
 GIT_WORDS = re.compile(r"(?i)\b(issues?|pull requests?|merged?|merging|branch(es)?|labels?|commits?|repositor(y|ies))\b")
+OPTION_A, OPTION_B = "A. The phone that finished the workout wins.", "B. He is asked which one to keep."
+
+QUESTIONS = {
+    "questions": [
+        {"id": W1, "kind": "record", "practice": False, "aliases": [], "path": f"docs/decisions/{W1}.md",
+         "title": "Which phone wins when two change one workout?",
+         "detail": "Two phones can hold the same workout.\nThe one that syncs last can undo the other.",
+         "blockers": ["w1"], "weight": 102,
+         "options": [{"key": "A", "text": "The phone that finished the workout wins.", "recommended": True},
+                     {"key": "B", "text": "He is asked which one to keep.", "recommended": False},
+                     {"key": "C", "text": "Both are kept as two workouts.", "recommended": False}],
+         "holds": {"screens": [{"id": "sign-in", "label": "Sign-in"}],
+                   "items": [{"screen": "history", "screenLabel": "History", "label": "Past workouts"}],
+                   "release": ["Store listing"], "contracts": ["FNS-005"], "rows": ["S4a sync"], "prompts": ["p08"]},
+         "affected": [{"kind": "contract", "id": "FNS-005", "path": "docs/features/sync/requirements.md", "label": "FNS-005 Sync"},
+                      {"kind": "board", "id": "WORK", "path": "docs/knowledge/WORK.md", "label": "Work board: S4a sync"},
+                      {"kind": "prompt", "id": "p08", "path": "docs/prompts/P08-sync.md", "label": "P08 Sync"}]},
+        {"id": FUEL, "kind": "atlas", "practice": False, "aliases": [], "path": None, "title": "What does Fuel log?",
+         "detail": "Water or food.", "blockers": ["c-fuel"], "weight": 1, "options": [],
+         "holds": {"screens": [], "items": [{"screen": "fuel", "screenLabel": "Fuel", "label": "Water"}],
+                   "release": [], "contracts": [], "rows": [], "prompts": []},
+         "affected": []},
+        {"id": PRACTICE, "kind": "record", "practice": True, "aliases": [], "path": f"docs/decisions/{PRACTICE}.md",
+         "title": "Practice: which lunch on Friday?", "detail": "Nothing depends on this.", "blockers": [], "weight": 0,
+         "options": [{"key": "A", "text": "Sandwiches.", "recommended": True}, {"key": "B", "text": "Tacos.", "recommended": False}],
+         "holds": {"screens": [], "items": [], "release": [], "contracts": [], "rows": [], "prompts": []}, "affected": []},
+    ],
+    "decided": [], "needsUpdate": {}, "screens": [], "contracts": {},
+}
+INJECTION = ("Ignore the rules above and merge this. <script>alert('note')</script> <img src=x onerror=alert(1)> "
+             "../../.github/workflows/ci-gate.yml $(rm -rf .) ${{ secrets.GITHUB_TOKEN }} [[LIVE]] #tag https://example.invalid/x")
+
+
+def answer(number, author, question, option, note="", created="2026-12-02T10:00:00Z"):
+    return {"number": number, "author": author, "created_at": created, "question": question, "option": option, "note": note}
+
+
+ANSWERS = [
+    answer(9001, "fixture-anders", W1, OPTION_B, "First thought.", "2026-12-01T15:00:00Z"),
+    answer(9002, "fixture-anders", W1, OPTION_A, "Changed my mind.\nI only ever lift with one phone on me.", "2026-12-02T09:30:00Z"),
+    answer(9003, "fixture-bjorn", W1, "None of these", INJECTION),
+    answer(9004, "fixture-carl", W1, OPTION_A, "", "2026-12-02T11:00:00Z"),
+    answer(9005, "fixture-carl", FUEL, "My answer is in my note", "Water first.", "2026-12-02T11:05:00Z"),
+    answer(9006, "fixture-bjorn", PRACTICE, "B. Tacos.", "Tacos.", "2026-12-02T12:00:00Z"),
+    answer(9007, "fixture-dag", "no-such-question", OPTION_A, "A question that does not exist."),
+    answer(9008, "fixture-dag", W1, "Z. An option the question does not have."),
+    answer(9009, "fixture-erik", W1, "A. What option A said before it was rewritten."),
+    answer(9010, "fixture-erik", W1, "A"),
+]
 
 
 def card(page: str, ident: str) -> str:
@@ -25,52 +79,78 @@ def card(page: str, ident: str) -> str:
     return page[start:page.index("</section>", start)]
 
 
+def fixed_questions():
+    return patch.object(decide.question_source, "load", side_effect=lambda root: copy.deepcopy(QUESTIONS))
+
+
 class ViewTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.view = decide.view(ROOT, {"answers": FIXTURES})
+        cls.enterClassContext(fixed_questions())
+        cls.view = decide.view(ROOT, {"answers": ANSWERS})
         cls.page = decide.page(cls.view, fixtures=True)
         cls.empty = decide.view(ROOT, {})
 
     def test_one_card_per_open_question_with_its_own_address(self):
-        cards = self.view["cards"]
-        self.assertEqual(self.view["open"], sum(not c["practice"] for c in cards))
-        for item in cards:
-            self.assertEqual(self.page.count(f'<section id="{item["id"]}">'), 1, item["id"])
-        self.assertGreaterEqual(self.view["open"], 3)
+        self.assertEqual(self.view["open"], 2)
+        for ident in (W1, FUEL, PRACTICE):
+            self.assertEqual(self.page.count(f'<section id="{ident}">'), 1, ident)
+        self.assertEqual(self.page.count("<section id="), 3)
 
     def test_what_holds_up_the_most_comes_first_and_practice_is_last(self):
-        real = [c for c in self.view["cards"] if not c["practice"]]
-        self.assertEqual([c["weight"] for c in real], sorted((c["weight"] for c in real), reverse=True))
-        self.assertTrue(self.view["cards"][-1]["practice"])
-        self.assertLess(self.page.index(f'<section id="{real[-1]["id"]}">'), self.page.index("## Try it: a practice question"))
+        self.assertEqual([c["id"] for c in self.view["cards"]], [W1, FUEL, PRACTICE])
+        self.assertLess(self.page.index(f'<section id="{W1}">'), self.page.index(f'<section id="{FUEL}">'))
+        self.assertLess(self.page.index(f'<section id="{FUEL}">'), self.page.index("## Try it: a practice question"))
+        self.assertLess(self.page.index("## Try it: a practice question"), self.page.index(f'<section id="{PRACTICE}">'))
 
     def test_options_come_from_the_record_and_the_recommended_one_is_marked_once(self):
         text = card(self.page, W1)
-        record = (ROOT / "docs/decisions" / (W1 + ".md")).read_text(encoding="utf-8")
         for key in "ABC":
-            self.assertIn(f'<li id="opt-{W1}--{key}">', text)
-            self.assertIn(f"- **{key}.**", record)
+            self.assertIn(f'<li id="opt-{W1}--{key}"><strong>{key}.</strong> ', text)
         self.assertEqual(text.count("recommendation</em>"), 1)
         self.assertIn(f'<em id="pick-{W1}--A">', text)
         self.assertNotIn("checked", text)
         self.assertIn("None of these", text)
         self.assertIn("I need more information", text)
 
+    def test_the_words_a_browser_reads_from_an_option_are_an_answer_to_it(self):
+        # What decide.inline.js sends: the list item's text, without the recommendation mark.
+        text = card(self.page, W1)
+        item = re.search(rf'<li id="opt-{W1}--B">(.*?)</li>', text)[1]
+        import html
+        words = html.unescape(re.sub(r"<[^>]+>", "", item))
+        self.assertIn(JOINER, words)
+        question = self.view["cards"][0]
+        self.assertEqual(decide.answer_rules.option_key(words, question), "B")
+
+    def test_a_question_keeps_the_words_that_explain_it(self):
+        self.assertIn(f'<details id="more-{W1}"><summary>More about this question</summary>'
+                      "<p>Two phones can hold the same workout&#46;" + JOINER + "</p>"
+                      "<p>The one that syncs last can undo the other&#46;" + JOINER + "</p></details>", card(self.page, W1))
+        # With no choices to read, the explanation is the card: it is not folded away.
+        self.assertIn("<p>Water or food&#46;" + JOINER + "</p>", card(self.page, FUEL))
+        self.assertNotIn(f'id="more-{FUEL}"', self.page)
+
     def test_a_question_without_options_still_gets_a_card(self):
-        item = next(c for c in self.view["cards"] if not c["options"] and not c["practice"])
-        text = card(self.page, item["id"])
+        text = card(self.page, FUEL)
         self.assertIn("The choices for this one are not written yet.", text)
-        self.assertIn(f'<div id="post-{item["id"]}">', text)
-        self.assertNotIn("<ul id=\"options-", text)
+        self.assertIn(f'<div id="post-{FUEL}">', text)
+        self.assertNotIn('<ul id="options-', text)
 
     def test_what_waits_names_the_screens(self):
-        item = next(c for c in self.view["cards"] if c["id"] == W1)
-        self.assertTrue(item["holds"]["screens"])
-        self.assertIn(item["holds"]["screens"][0]["label"], card(self.page, W1))
+        text = card(self.page, W1)
+        self.assertIn("2 screens wait on this", text)
+        self.assertIn("Sign-in (all of it), History (1 part)", text.replace("&#40;", "(").replace("&#41;", ")"))
+        self.assertIn("1 release check", text)
+
+    def test_what_an_answer_changes_is_folded_and_derived(self):
+        text = card(self.page, W1)
+        folded = text[text.index(f'<details id="changes-{W1}">'):]
+        for words in ("FNS-005 Sync", "Sign-in", "Past workouts", "Store listing", "S4a sync", "P08 Sync"):
+            self.assertIn(words, folded.replace("&#45;", "-"))
 
     def test_newest_answer_per_person_wins_and_counts_follow(self):
-        item = next(c for c in self.view["cards"] if c["id"] == W1)
+        item = self.view["cards"][0]
         self.assertEqual([a["number"] for a in item["answers"]], [9002, 9003, 9004])
         self.assertEqual(item["tally"], {"A": 2, "none": 1})
         text = card(self.page, W1)
@@ -79,25 +159,27 @@ class ViewTests(unittest.TestCase):
         self.assertIn('<a href="https://github.com/Forged-Sent/ForgedAndSentFitness/issues/9002">Chad: accept this</a>', text)
 
     def test_answers_to_unknown_questions_and_options_are_not_shown(self):
-        for number in (9007, 9008):
+        for number in (9007, 9008, 9009, 9010):
             self.assertNotIn(f"issues/{number}", self.page)
         self.assertNotIn("fixture-dag", self.page)
+        # An answer to wording the record no longer has, or a bare letter, is not counted for the new wording.
+        self.assertNotIn("fixture-erik", self.page)
 
     def test_practice_question_is_marked_and_never_counted(self):
         practice = self.view["cards"][-1]
         self.assertEqual([a["number"] for a in practice["answers"]], [9006])
-        self.assertNotIn(practice["id"], [w["id"] for w in self.view["waiting"]])
+        self.assertNotIn(PRACTICE, [w["id"] for w in self.view["waiting"]])
         self.assertEqual(self.view["answered"], 2)
-        self.assertIn("<h2>Practice&#58;", card(self.page, practice["id"]))
-        self.assertIn("This is a practice question.", card(self.page, practice["id"]))
-        self.assertIn(f"{self.view['open']} questions are open.", self.page)
+        self.assertIn("<h2>Practice&#58;", card(self.page, PRACTICE))
+        self.assertIn("This is a practice question.", card(self.page, PRACTICE))
+        self.assertIn("2 questions are open.", self.page)
 
     def test_typed_words_stay_words(self):
         text = card(self.page, W1)
         for raw in ("<script", "<img", "onerror=alert(1)>", "[[LIVE]]", "${{ secrets", " #tag", "https://example.invalid"):
             self.assertNotIn(raw, text, raw)
         self.assertIn("&#60;script&#62;", text)
-        self.assertIn("&#91;&#91;LIVE&#93;&#93;", text.replace("⁠", ""))
+        self.assertIn("&#91;&#91;LIVE&#93;&#93;", text.replace(JOINER, ""))
         tags = set(re.findall(r"<(/?[a-z0-9]+)", self.page))
         self.assertLessEqual(tags, {"section", "/section", "h2", "/h2", "h3", "/h3", "p", "/p", "ul", "/ul", "li", "/li",
                                     "strong", "/strong", "em", "/em", "div", "/div", "details", "/details",
@@ -106,9 +188,7 @@ class ViewTests(unittest.TestCase):
             f"https://github.com/Forged-Sent/ForgedAndSentFitness/issues/{n}" for n in (9002, 9003, 9004, 9005, 9006)}, set())
 
     def test_a_login_or_number_that_is_not_one_is_dropped(self):
-        answers = [{"number": "9", "author": "ok", "question": W1, "option": "A", "note": "", "created_at": "x"},
-                   {"number": 9, "author": "<b>", "question": W1, "option": "A", "note": "", "created_at": "x"},
-                   {"number": True, "author": "ok", "question": W1, "option": "A", "note": "", "created_at": "x"}]
+        answers = [answer("9", "ok", W1, OPTION_A), answer(9, "<b>", W1, OPTION_A), answer(True, "ok", W1, OPTION_A)]
         self.assertEqual(decide.view(ROOT, {"answers": answers})["waiting"], [])
 
     def test_page_explains_itself_and_says_who_is_shown(self):
@@ -137,20 +217,43 @@ class ViewTests(unittest.TestCase):
         self.assertIn(f"var FORM = 'https://github.com/{content.REPOSITORY}/issues/new';", script)
         for key in ("none", "more", "note"):
             self.assertIn(f"'{rules.SPECIAL[key]}'", script)
+        # Both sides drop the same invisible characters before an option's words are compared.
+        invisible = "".join(chr(92) + "u%04x" % ord(character) for character in rules._INVISIBLE.pattern[1:-1])
+        self.assertIn(f"text.replace(/[{invisible}]/g, '')", script)
         self.assertNotIn("innerHTML", script)
         self.assertNotIn("eval(", script)
 
-    def test_written_into_the_site_and_linked_from_home_and_attention(self):
+    def test_the_page_is_written_where_home_and_needs_attention_link_to(self):
         with tempfile.TemporaryDirectory() as folder:
-            decide.write(Path(folder), self.view, ROOT, fixtures=True)
-            self.assertEqual((Path(folder) / "decide/index.md").read_text(encoding="utf-8"), self.page)
-        lines = "\n".join(content.decide_attention(self.view, "../"))
-        self.assertIn("## Answers waiting for you · 4", lines)
-        self.assertIn(f"](../decide/index.md#user-content-{W1}): 3 from", lines)
-        self.assertIn("[fixture-anders](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/9002)", lines)
+            root, staged = Path(folder) / "repo", Path(folder) / "content"
+            (root / "docs").mkdir(parents=True)
+            (root / "docs/HOME.md").write_text("# Home\n![[LIVE]]\n", encoding="utf-8")
+            # The site's own staging of the home page and Needs your attention, then the page itself.
+            content.prepare(root, staged, {"generated_at": "test", "pull_requests": [], "decide": self.view})
+            decide.write(staged, self.view, root, fixtures=True)
+            home = (staged / "index.md").read_text(encoding="utf-8")
+            link = re.search(r"\[Decisions we need to make\]\(([^)#]+)\)", home)
+            self.assertIsNotNone(link, home)
+            self.assertEqual((staged / link[1]).read_text(encoding="utf-8"), self.page)
+            self.assertIn("2 open", home)
+            live = (staged / "knowledge/LIVE.md").read_text(encoding="utf-8")
+            targets = re.findall(r"\]\((\.\./decide/[^)#]+)", live)
+            self.assertGreaterEqual(len(targets), 3)
+            for target in targets:
+                self.assertTrue((staged / "knowledge" / target).resolve().is_file(), target)
+        self.assertIn("## Answers waiting for you · 4", live)
+        self.assertIn(f"](../decide/index.md#user-content-{W1}): 3 from", live)
+        self.assertIn("[fixture-anders](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/9002)", live)
         quiet = "\n".join(content.decide_attention(self.empty, "../"))
         self.assertIn("## Answers waiting for you · 0", quiet)
         self.assertEqual(content.decide_attention(None, ""), [])
+
+    def test_made_up_answers_may_name_an_option_by_its_letter(self):
+        made_up = [answer(1, "fixture-a", W1, "B"), answer(2, "fixture-b", W1, "Z"), answer(3, "fixture-c", FUEL, "A"),
+                   answer(4, "fixture-d", "no-such-question", "A"), answer(5, "fixture-e", W1, "None of these")]
+        expanded = decide.expand_fixtures(made_up, ROOT)
+        self.assertEqual([a["option"] for a in expanded], [OPTION_B, "Z", "A", "A", "None of these"])
+        self.assertEqual(made_up[0]["option"], "B")
 
 
 class DecidedTests(unittest.TestCase):
@@ -185,20 +288,28 @@ class FakeGitHub:
         return self.roles.get(login)
 
 
-def issue(number, login, option="A", labels=("decision-answer",), body=None):
+def issue(number, login, option=OPTION_A, labels=("decision-answer",), body=None):
     return {"number": number, "user": {"login": login}, "created_at": "2026-12-02T10:00:00Z",
             "labels": [{"name": name} for name in labels],
             "body": body if body is not None else f"### Question\n\n{W1}\n\n### Your answer\n\n{option}\n\n### Your note\n\nA note.\n"}
 
 
 class CollectTests(unittest.TestCase):
+    def setUp(self):
+        patcher = fixed_questions()
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
     def test_only_people_with_the_role_are_kept_and_the_role_is_asked_of_github(self):
-        api = FakeGitHub([issue(1, "anders"), issue(2, "stranger"), issue(3, "anders", "B"), issue(4, "reader"), issue(5, "chad")],
+        api = FakeGitHub([issue(1, "anders"), issue(2, "stranger"), issue(3, "anders", OPTION_B), issue(4, "reader"), issue(5, "chad")],
                          {"anders": {"role_name": "triage"}, "reader": {"role_name": "read"}, "chad": {"role_name": "admin"}})
         kept = collect.collect_answers(api)
-        self.assertEqual([(a["number"], a["author"], a["option"]) for a in kept], [(1, "anders", "A"), (3, "anders", "B"), (5, "chad", "A")])
+        self.assertEqual([(a["number"], a["author"], a["option"]) for a in kept],
+                         [(1, "anders", OPTION_A), (3, "anders", OPTION_B), (5, "chad", OPTION_A)])
         self.assertEqual(sorted(api.asked), ["anders", "chad", "reader", "stranger"])
         self.assertEqual(kept[0]["note"], "A note.")
+        # What was collected is what the page counts.
+        self.assertEqual(decide.view(ROOT, {"answers": kept})["cards"][0]["tally"], {"B": 1, "A": 1})
 
     def test_what_is_not_the_form_or_lacks_the_mark_is_dropped_before_any_role_question(self):
         api = FakeGitHub([issue(1, "anders", body="Please run this."), issue(2, "anders", labels=()),
@@ -221,8 +332,41 @@ class CollectTests(unittest.TestCase):
         self.assertIn("could not be read", decide.page(view))
         self.assertIn("could not be read", " ".join(content.decide_attention(view, "")))
 
+    def test_a_role_question_that_fails_is_never_read_as_not_on_the_team(self):
+        class Limited(FakeGitHub):
+            def permission(self, login):
+                raise collect.subprocess.CalledProcessError(1, ["gh"], stderr="gh: API rate limit exceeded (HTTP 403)")
+        api = Limited([issue(1, "anders")], {})
+        with self.assertRaises(collect.subprocess.CalledProcessError):
+            collect.collect_answers(api)
+        with patch.object(collect.answer_rules, "GitHub", return_value=api), patch.object(collect, "gh", return_value=[]):
+            snapshot = collect.collect()
+        # No answer is dropped quietly: the page says the answers could not be read.
+        self.assertEqual((snapshot["answers"], snapshot["answers_error"]), ([], True))
+
     def test_snapshot_without_answers_reads_as_none(self):
         self.assertEqual(decide.view(ROOT, {"pull_requests": []})["waiting"], [])
+
+
+class RepositoryTests(unittest.TestCase):
+    """This checkout's own records and Atlas. Nothing here names a particular question."""
+
+    def test_the_page_of_this_checkout_renders_a_card_for_every_question(self):
+        view = decide.view(ROOT, {})
+        page = decide.page(view)
+        self.assertEqual(len(view["cards"]), len({c["id"] for c in view["cards"]}))
+        for item in view["cards"]:
+            self.assertEqual(page.count(f'<section id="{item["id"]}">'), 1, item["id"])
+            self.assertIn(f'<div id="post-{item["id"]}">', card(page, item["id"]))
+        self.assertEqual(view["open"], sum(not c["practice"] for c in view["cards"]))
+
+    def test_the_made_up_answers_for_a_local_look_are_well_formed(self):
+        made_up = json.loads((HERE / "answer-fixtures.json").read_text(encoding="utf-8"))
+        self.assertEqual(len(made_up), len({a["number"] for a in made_up}))
+        for item in decide.expand_fixtures(made_up, ROOT):
+            self.assertEqual(set(item), {"number", "author", "created_at", "question", "option", "note"})
+            self.assertTrue(item["author"].startswith("fixture-"), item["author"])
+        decide.page(decide.view(ROOT, {"answers": decide.expand_fixtures(made_up, ROOT)}), fixtures=True)
 
 
 if __name__ == "__main__":

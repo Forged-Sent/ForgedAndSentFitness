@@ -223,6 +223,8 @@ def build_page_flow(root: Path, known: set[str], model: dict, raw: dict, strict:
     data["contracts"] = contracts
 
     # Decision records: one question each; "open" until the maintainer's answer is merged.
+    # A quoted value is unquoted as the shared record reader does, so both agree on a name.
+    unquote = runpy.run_path(str(Path(__file__).parents[1] / "decide/records.py"))["unquote"]
     records = {}
     for path in sorted(p for p in known if DECISION_PATH.fullmatch(p)):
         target = root / path
@@ -233,7 +235,7 @@ def build_page_flow(root: Path, known: set[str], model: dict, raw: dict, strict:
             continue
         records[path] = {"path": path, "line": fields["status"][1], "status": fields["status"][0],
                          "title": fields.get("title", (path, 0))[0].strip('"'),
-                         "atlasItem": fields.get("atlas_item", ("", 0))[0].strip()}
+                         "atlasItem": unquote(fields.get("atlas_item", ("", 0))[0])}
     records_used: set[str] = set()
 
     parse_work = runpy.run_path(str(Path(__file__).parents[1] / "knowledge/work_board.py"))["parse_work"]

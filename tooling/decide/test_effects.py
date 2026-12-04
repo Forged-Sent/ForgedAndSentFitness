@@ -24,7 +24,7 @@ supersedes: none
 
 ## Question
 
-- **A.** One. Claude's pick.
+{context}- **A.** One. Claude's pick.
 - **B.** Two.
 
 ## Answer
@@ -75,12 +75,13 @@ def data():
 
 
 class EffectsTests(unittest.TestCase):
-    def run_effects(self, status="open", decided="", extra="", answer="Not answered yet.", known_extra=()):
+    def run_effects(self, status="open", decided="", extra="", answer="Not answered yet.", known_extra=(), context=""):
         self.folder = tempfile.TemporaryDirectory()
         self.addCleanup(self.folder.cleanup)
         root = Path(self.folder.name)
         (root / "docs/decisions").mkdir(parents=True)
-        (root / PATH).write_text(RECORD.format(status=status, decided=decided, extra=extra, answer=answer), encoding="utf-8")
+        (root / PATH).write_text(RECORD.format(status=status, decided=decided, extra=extra, answer=answer, context=context),
+                                 encoding="utf-8")
         known = {PATH, CONTRACT, ADR, PROMPT, GENERAL, WORK, *known_extra}
         result = data()
         effects.decision_effects(root, known, result, fail)
@@ -98,6 +99,14 @@ class EffectsTests(unittest.TestCase):
         self.assertEqual((atlas["title"], atlas["detail"], atlas["options"]), ("What does Fuel log?", "Water or food.", []))
         self.assertEqual(atlas["holds"]["release"], ["Store listing"])
         self.assertEqual((result["decided"], result["needsUpdate"]), ([], {}))
+
+    def test_a_record_with_lettered_options_keeps_the_words_that_explain_them(self):
+        context = "Two phones can hold one workout.\nWhich one wins?\n\nTerms: a **workout** is one day.\n\n"
+        record = self.run_effects(context=context)["questions"][0]
+        self.assertEqual(record["detail"], "Two phones can hold one workout. Which one wins?\nTerms: a workout is one day.")
+        self.assertEqual([o["key"] for o in record["options"]], ["A", "B"])
+        self.assertEqual(self.run_effects()["questions"][0]["detail"], "")
+        self.assertLessEqual(len(self.run_effects(context="word " * 900 + "\n\n")["questions"][0]["detail"]), effects.DETAIL_LIMIT)
 
     def test_what_holds_up_the_most_screens_comes_first(self):
         self.assertEqual([q["id"] for q in self.run_effects()["questions"]], ["2026-12-01-example", "atlas-c-fuel"])
@@ -166,7 +175,7 @@ class EffectsTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
             (root / "docs/decisions").mkdir(parents=True)
-            (root / PATH).write_text(RECORD.format(status="open", decided="", extra="atlas_item: c-fuel\n",
+            (root / PATH).write_text(RECORD.format(status="open", decided="", context="", extra="atlas_item: c-fuel\n",
                                                    answer="Not answered yet."), encoding="utf-8")
             effects.decision_effects(root, {PATH, WORK}, result, fail)
         found = questions.by_id(result)

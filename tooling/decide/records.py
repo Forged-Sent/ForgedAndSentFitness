@@ -88,6 +88,20 @@ def options(question: str) -> list[dict]:
     return result
 
 
+def context(question: str) -> list[str]:
+    """The Question section's prose, one entry per paragraph, without its lettered lines."""
+    paragraphs, current = [], []
+    for line in question.splitlines() + [""]:
+        if _OPTION.fullmatch(line.strip()):
+            continue
+        if line.strip():
+            current.append(line)
+        elif current:
+            paragraphs.append(plain(" ".join(current)))
+            current = []
+    return [paragraph for paragraph in paragraphs if paragraph]
+
+
 def read(text: str, path: str) -> dict | None:
     """One record as plain data, or None when the file is not a decision record."""
     fields, body = split(text)
@@ -103,6 +117,6 @@ def read(text: str, path: str) -> dict | None:
         "practice": fields.get("practice", "").lower() in ("yes", "true"),
         "option": fields.get("option", ""), "proposedBy": fields.get("proposed_by", ""),
         "answerNumber": fields.get("answer_number", ""), "atlasItem": fields.get("atlas_item", ""),
-        "question": question, "options": options(question),
+        "question": question, "options": options(question), "context": context(question),
         "answer": "" if answer == UNANSWERED else answer,
     }

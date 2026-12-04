@@ -53,6 +53,13 @@ class RecordTests(unittest.TestCase):
                          [("A", "The first thing.", True), ("B", "The second thing.", False)])
         self.assertEqual((record["updated"], record["practice"], record["option"], record["atlasItem"]), ([], False, "", ""))
 
+    def test_the_question_keeps_its_prose_apart_from_its_lettered_lines(self):
+        record = records.read(RECORD.replace("Some words first.", "Some words first,\nover two lines.\n\nA [second](x.md) `paragraph`."),
+                              "x.md")
+        self.assertEqual(record["context"], ["Some words first, over two lines.", "A second paragraph.", "- not an option"])
+        self.assertEqual(records.context(""), [])
+        self.assertEqual(records.context("- **A.** Only options.\n- **B.** Here."), [])
+
     def test_optional_fields_are_read_when_present(self):
         text = RECORD.replace("supersedes: none\n", "supersedes: none\noption: B\nproposed_by: someone\nanswer_number: 12\n"
                               "updated: FNS-005, docs/knowledge/WORK.md\npractice: yes\natlas_item: c-fuel\n")

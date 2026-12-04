@@ -1,7 +1,9 @@
 """What counts as an answer, and from whom. Stdlib only; GitHub is a fake here."""
 from pathlib import Path
+import subprocess
 import sys
 import unittest
+from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -11,10 +13,11 @@ LETTERED = {"id": "2026-12-01-example", "options": [{"key": "A", "text": "One.",
                                                       {"key": "B", "text": "Two.", "recommended": False}]}
 OPEN_ENDED = {"id": "atlas-c-fuel", "options": []}
 QUESTIONS = {q["id"]: q for q in (LETTERED, OPEN_ENDED)}
-BODY = "### Question\n\n2026-12-01-example\n\n### Your answer\n\nA\n\n### Your note\n\nBecause.\nSecond line.\n"
+BODY = "### Question\n\n2026-12-01-example\n\n### Your answer\n\nA. One.\n\n### Your note\n\nBecause.\nSecond line.\n"
+JOINER = chr(0x2060)
 
 
-def fields(question="2026-12-01-example", option="A", note=""):
+def fields(question="2026-12-01-example", option="A. One.", note=""):
     return {"question": question, "option": option, "note": note}
 
 
@@ -47,7 +50,7 @@ class FormTests(unittest.TestCase):
     def test_a_note_cannot_add_a_field_of_its_own(self):
         body = BODY + "\n### Question\n\nother-question\n\n### Your answer\n\nB\n"
         parsed = answers.parse_body(body)
-        self.assertEqual((parsed["question"], parsed["option"]), ("2026-12-01-example", "A"))
+        self.assertEqual((parsed["question"], parsed["option"]), ("2026-12-01-example", "A. One."))
         self.assertIn("other-question", parsed["note"])
 
     def test_note_is_plain_text_with_a_limit(self):
@@ -56,8 +59,11 @@ class FormTests(unittest.TestCase):
 
 
 class CheckTests(unittest.TestCase):
-    def test_letters_and_the_two_fixed_answers(self):
-        for typed, key in (("A", "A"), ("b", "B"), (" a. ", "A"), ("None of these", "none"), ("i need more information", "more")):
+    def test_an_option_is_named_by_its_letter_and_its_words(self):
+        typed_and_key = (("A. One.", "A"), ("b. two", "B"), ("  a.   ONE  ", "A"),
+                         (f"A.{JOINER} One.{JOINER}", "A"),  # as a browser hands back the page's text
+                         ("None of these", "none"), ("i need more information.", "more"))
+        for typed, key in typed_and_key:
             with self.subTest(typed=typed):
                 self.assertEqual(answers.check(fields(option=typed), QUESTIONS, set()), ("ok", LETTERED, key))
 
@@ -65,8 +71,13 @@ class CheckTests(unittest.TestCase):
         cases = [(None, "not-the-form"), (fields(question="../../etc/passwd"), "unknown-question"),
                  (fields(question="no-such-question"), "unknown-question"), (fields(question="A" * 300), "unknown-question"),
                  (fields(option="Z"), "unknown-option"), (fields(option="A or B"), "unknown-option"),
+                 (fields(option="Z. One."), "unknown-option"),
+                 # The words are not the record's: option A was rewritten, or only a letter was typed.
+                 (fields(option="A. What option A said last week."), "changed-option"),
+                 (fields(option="A. Two."), "changed-option"), (fields(option="A"), "changed-option"),
+                 (fields(option="b."), "changed-option"),
                  (fields(option="My answer is in my note"), "unknown-option"),
-                 (fields(question="atlas-c-fuel", option="A"), "unknown-option"),
+                 (fields(question="atlas-c-fuel", option="A. One."), "unknown-option"),
                  (fields(question="atlas-c-fuel", option="My answer is in my note"), "note-needed")]
         for given, reason in cases:
             with self.subTest(given=given):
@@ -74,6 +85,15 @@ class CheckTests(unittest.TestCase):
         self.assertEqual(answers.check(fields(), QUESTIONS, {"2026-12-01-example"}), ("already-decided", None, None))
         self.assertEqual(answers.check(fields(question="atlas-c-fuel", option="My answer is in my note", note="Water."),
                                        QUESTIONS, set()), ("ok", OPEN_ENDED, "note"))
+
+    def test_rewriting_an_option_stops_an_answer_to_its_old_words_counting(self):
+        answer = fields(option="A. One.")
+        self.assertEqual(answers.check(answer, QUESTIONS, set())[0], "ok")
+        rewritten = {**LETTERED, "options": [{"key": "A", "text": "Something else entirely.", "recommended": True},
+                                             LETTERED["options"][1]]}
+        self.assertEqual(answers.check(answer, {rewritten["id"]: rewritten}, set()), ("changed-option", None, None))
+        # An answer to the option that was not touched still counts.
+        self.assertEqual(answers.check(fields(option="B. Two."), {rewritten["id"]: rewritten}, set())[0], "ok")
 
     def test_labels(self):
         self.assertEqual(answers.option_label("A", LETTERED), "A. One.")
@@ -95,6 +115,25 @@ class PeopleTests(unittest.TestCase):
         self.assertTrue(answers.is_admin({"role_name": "x", "user": {"permissions": {"admin": True}}}))
         for other in (None, {"role_name": "maintain"}, {"role_name": "write", "user": {"permissions": {"admin": False}}}):
             self.assertFalse(answers.is_admin(other))
+
+    def test_only_a_404_means_not_a_collaborator(self):
+        api = answers.GitHub("owner/repo")
+        failures = {"stranger": "gh: Not Found (HTTP 404)", "limited": "gh: API rate limit exceeded (HTTP 403)",
+                    "broken": "gh: Resource not accessible by integration (HTTP 403)"}
+
+        def run(args, **_):
+            login = args[2].split("/")[-2]
+            if login in failures:
+                raise subprocess.CalledProcessError(1, args, output="{}", stderr=failures[login])
+            return subprocess.CompletedProcess(args, 0, stdout='{"role_name": "triage"}', stderr="")
+
+        with patch.object(answers.subprocess, "run", side_effect=run):
+            self.assertEqual(api.permission("anders"), {"role_name": "triage"})
+            self.assertIsNone(api.permission("stranger"))
+            for login in ("limited", "broken"):
+                with self.assertRaises(subprocess.CalledProcessError):
+                    api.permission(login)
+            self.assertIsNone(api.permission("../not a name"))
 
     def test_author_must_look_like_a_github_name(self):
         self.assertEqual(answers.author({"user": {"login": "some-one"}}), "some-one")

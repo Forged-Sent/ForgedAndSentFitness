@@ -35,7 +35,9 @@ MAX_SIGN_IN_URL = 7000
 QUESTION_ID = re.compile(r"[a-z0-9][a-z0-9-]{0,119}\Z")
 LOGIN = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})\Z")
 TEAM_ROLES = {"triage", "write", "maintain", "admin"}
-_CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f  ]")
+# The site's text helper puts a word joiner after some punctuation; a browser hands it back.
+_INVISIBLE = re.compile("[\u2060\u200b\u200c\u200d\ufeff]")
+_CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f\u2028\u2029]")
 
 
 def clean_note(text: str) -> str:
@@ -64,18 +66,9 @@ def parse_body(body: object) -> dict | None:
     return {"question": question, "option": option, "note": clean_note(text[positions[2].end():])}
 
 
-def option_key(text: str, question: dict) -> str | None:
-    """The option a typed answer names, for this question, or None."""
-    value = " ".join(text.split()).casefold().rstrip(".")
-    letters = {o["key"] for o in question["options"]}
-    if letters:
-        if len(value) == 1 and value.upper() in letters:
-            return value.upper()
-        for key in (NONE, MORE):
-            if value == SPECIAL[key].casefold():
-                return key
-        return None
-    return NOTE if value == SPECIAL[NOTE].casefold() else None
+def _same(text: str) -> str:
+    """Words as compared: no invisible characters, one space, no case, no closing full stop."""
+    return " ".join(_INVISIBLE.sub("", text).split()).casefold().rstrip(".")
 
 
 def option_label(key: str, question: dict) -> str:
@@ -85,9 +78,34 @@ def option_label(key: str, question: dict) -> str:
     return f"{key}. {text}" if text else key
 
 
+def option_key(text: str, question: dict) -> str | None:
+    """The option a typed answer names, for this question, or None.
+
+    A lettered answer carries the option's words as the page showed them, and it counts
+    only while the record still says the same. If option A is rewritten while the question
+    is open, an answer to the old A does not move to the new one. A bare letter is refused.
+    """
+    value = _same(text)
+    if question["options"]:
+        for key in (NONE, MORE):
+            if value == _same(SPECIAL[key]):
+                return key
+        for option in question["options"]:
+            if value == _same(option_label(option["key"], question)):
+                return option["key"]
+        return None
+    return NOTE if value == _same(SPECIAL[NOTE]) else None
+
+
+def names_a_letter(text: str, question: dict) -> bool:
+    """Whether a refused answer starts with a letter this question has: its words changed."""
+    match = re.match(r"([a-z])(?:\. |\Z)", _same(text))
+    return bool(match) and match[1].upper() in {o["key"] for o in question["options"]}
+
+
 def check(fields: dict | None, questions: dict[str, dict], decided: set[str]) -> tuple[str, dict | None, str | None]:
     """('ok', question, key) or (reason, None, None). Reasons: not-the-form, unknown-question,
-    already-decided, unknown-option, note-needed."""
+    already-decided, unknown-option, changed-option, note-needed."""
     if not fields:
         return "not-the-form", None, None
     ident = fields["question"]
@@ -100,7 +118,7 @@ def check(fields: dict | None, questions: dict[str, dict], decided: set[str]) ->
         return "unknown-question", None, None
     key = option_key(fields["option"], question)
     if key is None:
-        return "unknown-option", None, None
+        return ("changed-option" if names_a_letter(fields["option"], question) else "unknown-option"), None, None
     if key == NOTE and not fields["note"]:
         return "note-needed", None, None
     return "ok", question, key
@@ -189,13 +207,19 @@ class GitHub:
         return self._get(f"repos/{self.repository}/issues/{int(number)}/events?per_page=100", paginate=True)
 
     def permission(self, login: str) -> dict | None:
-        """None for someone who is not a collaborator (GitHub answers 404)."""
+        """None for someone who is not a collaborator: GitHub answers 404.
+
+        Any other failure is raised. A rate limit or a token that may not ask must never
+        read as "not on the team": the caller then shows no answers and says so.
+        """
         if not LOGIN.fullmatch(login or ""):
             return None
         try:
             return self._get(f"repos/{self.repository}/collaborators/{login}/permission")
-        except subprocess.CalledProcessError:
-            return None
+        except subprocess.CalledProcessError as error:
+            if "HTTP 404" in (error.stderr or ""):
+                return None
+            raise
 
     def answers(self) -> list[dict]:
         """Every open issue that carries the answer label. Pull requests are left out."""

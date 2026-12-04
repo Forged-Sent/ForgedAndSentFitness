@@ -61,6 +61,21 @@ def view(root: Path, snapshot: dict) -> dict:
             "needs": [d for d in data["decided"] if d["needsUpdate"]]}
 
 
+def expand_fixtures(answers: list[dict], root: Path) -> list[dict]:
+    """Made-up answers may name an option by its letter alone; give each the option's words.
+
+    Only for the local look with --answer-fixtures. A posted answer always carries the words.
+    """
+    known = question_source.by_id(question_source.load(root))
+    expanded = []
+    for answer in answers:
+        question, option = known.get(answer.get("question", "")), str(answer.get("option", ""))
+        if question and len(option) == 1 and any(o["key"] == option for o in question["options"]):
+            answer = {**answer, "option": answer_rules.option_label(option, question)}
+        expanded.append(answer)
+    return expanded
+
+
 def holds_text(holds: dict) -> str:
     names: dict[str, dict] = {}
     for screen in holds["screens"]:
@@ -102,8 +117,12 @@ def card_html(card: dict) -> str:
     if card["practice"]:
         out.append("<p><strong>This is a practice question.</strong> Nothing in the app depends on it and it is "
                    "left out of every count. Use it to try posting an answer.</p>")
-    if card["detail"]:
-        out.append(f"<p>{cell(card['detail'])}</p>")
+    paragraphs = "".join(f"<p>{cell(line)}</p>" for line in card["detail"].split("\n") if line.strip())
+    if paragraphs and card["options"]:
+        # The title is the question in one sentence. The record's own explanation stays one tap away.
+        out.append(f'<details id="more-{ident}"><summary>More about this question</summary>{paragraphs}</details>')
+    elif paragraphs:
+        out.append(paragraphs)
     out.append(f'<p id="waits-{ident}"><strong>What waits on it.</strong> {cell(holds_text(card["holds"]))}</p>')
     if card["options"]:
         out.append("<p><strong>The choices</strong></p>")
