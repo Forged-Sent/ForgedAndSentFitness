@@ -93,6 +93,12 @@ class EmptyPageTests(unittest.TestCase):
 class CheckTests(unittest.TestCase):
     """The check itself, on reports made up here: it has to fail when the page is wrong."""
 
+    def test_an_empty_report_is_right_only_when_there_is_no_question(self):
+        # Needs no browser: the report is made up here.
+        empty = {"slug": "decide/index", "from": "", "cards": []}
+        self.assertEqual(decide_browser.problems(empty, []), [])
+        self.assertNotEqual(decide_browser.problems(empty, copy.deepcopy(QUESTIONS["questions"])), [])
+
     def setUp(self):
         self.questions = copy.deepcopy(QUESTIONS["questions"])
         self.result = {"slug": "decide/index", "from": "", "cards": [

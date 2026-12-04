@@ -168,7 +168,8 @@
   });
 
   // A short address (#question-id) opens the same card as the full one.
-  var wanted = decodeURIComponent((location.hash || '').slice(1));
+  var wanted = '';
+  try { wanted = decodeURIComponent((location.hash || '').slice(1)); } catch (error) { wanted = ''; }   // "#%" is not an address
   if (wanted && wanted.indexOf(PREFIX) !== 0 && /^[a-z0-9-]+$/.test(wanted)) {
     var target = byId(wanted);
     // The page above the card settles after this runs (fonts, the controls of earlier cards),

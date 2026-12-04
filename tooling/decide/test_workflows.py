@@ -96,6 +96,8 @@ def event_inputs(case, workflow, group):
     case.assertEqual(keys, ["name", "run", "name", "working-directory", "env", "run"])
     case.assertEqual(re.findall(r"(?m)^        working-directory:[ \t]*(.*)$", workflow), ["main"])
     case.assertEqual(len(re.findall(r"working-directory", workflow)), 1)
+    # One job, on GitHub's own runner: its token must not be handed to a machine someone else set up.
+    case.assertEqual(re.findall(r"runs-on[ \t]*:[ \t]*(.*)", workflow), ["ubuntu-latest"])
     for setting in ("shell:", "defaults:", "container:", "services:", "BASH_ENV", "PATH:", "LD_PRELOAD", "PYTHONPATH"):
         case.assertNotIn(setting, workflow)
 
@@ -163,6 +165,8 @@ class AnswerWorkflowTests(unittest.TestCase):
             workflow.replace("          ISSUE_NUMBER:", "          GH_REPO: someone/else\n          ISSUE_NUMBER:"),
             workflow.replace("        working-directory: main\n", "        working-directory: main\n        shell: python {0}\n"),
             workflow.replace("        working-directory: main\n", "        working-directory: elsewhere\n"),
+            workflow.replace("    runs-on: ubuntu-latest\n", "    runs-on: self-hosted\n"),
+            workflow.replace("    runs-on: ubuntu-latest\n", "    runs-on: [self-hosted, linux]\n"),
             workflow.replace("    steps:\n", "    env:\n      GH_HOST: example.invalid\n    steps:\n"),
             workflow.replace("    steps:\n", "    defaults:\n      run:\n        shell: sh\n    steps:\n"),
         )
@@ -337,6 +341,7 @@ class SiteWorkflowTests(unittest.TestCase):
             workflow.replace("          ISSUE_NUMBER:", "          GH_REPO: someone/else\n          ISSUE_NUMBER:"),
             workflow.replace("        working-directory: main\n", "        working-directory: main\n        shell: python {0}\n"),
             workflow.replace("        working-directory: main\n", "        working-directory: elsewhere\n"),
+            workflow.replace("    runs-on: ubuntu-latest\n", "    runs-on: self-hosted\n"),
             workflow.replace("      - name: Read main without a credential\n",
                              "      - uses: actions/checkout@main\n      - name: Read main without a credential\n"),
         )

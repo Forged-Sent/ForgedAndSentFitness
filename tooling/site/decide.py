@@ -47,15 +47,17 @@ def view(root: Path, snapshot: dict) -> dict:
                       "question": question["id"], "key": key, "label": answer_rules.SPECIAL.get(key, key),
                       "note": answer_rules.clean_note(str(answer.get("note", "")))})
     current = answer_rules.newest_per_person(valid)
+    # When GitHub could not be asked, nothing is known about who answered: no card may say "nobody".
+    unread = bool(snapshot.get("answers_error"))
     cards = []
     for question in data["questions"]:
         mine = [a for a in current if a["question"] == question["id"]]
         tally: dict[str, int] = {}
         for answer in mine:
             tally[answer["key"]] = tally.get(answer["key"], 0) + 1
-        cards.append({**question, "answers": mine, "tally": tally})
+        cards.append({**question, "answers": mine, "tally": tally, "unread": unread})
     real = [card for card in cards if not card["practice"]]
-    return {"cards": cards, "decided": data["decided"], "unread": bool(snapshot.get("answers_error")),
+    return {"cards": cards, "decided": data["decided"], "unread": unread,
             "open": len(real), "answered": sum(bool(c["answers"]) for c in real),
             "waiting": [{"id": c["id"], "title": c["title"], "answers": c["answers"]} for c in real if c["answers"]],
             "needs": [d for d in data["decided"] if d["needsUpdate"]]}
@@ -150,6 +152,9 @@ def card_html(card: dict) -> str:
                        + (f"<br>{note}" if note else "")
                        + f'<br><a href="{link}">Chad: accept this</a></li>')
         out.append("</ul></div>")
+    elif card.get("unread"):
+        out.append(f'<p id="unread-{ident}"><strong>What people think.</strong> The answers could not be read when this page '
+                   "was built, so it is not known whether anyone has answered.</p>")
     else:
         out.append(f'<p id="quiet-{ident}"><strong>What people think.</strong> Nobody has answered yet.</p>')
     out.append(f'<details id="changes-{ident}"><summary>What an answer changes</summary>')
@@ -185,11 +190,12 @@ def page(data: dict, fixtures: bool = False) -> str:
         lines += ["> **TEST FIXTURES. The answers shown below are made up for a local check. Nobody posted them.**", ""]
     if data.get("unread"):
         lines += ["> **The answers could not be read when this page was built, so none are shown. They are not lost.**", ""]
+    answered = "" if data.get("unread") else f'{plural(data["answered"], "has", "have")} an answer so far. '
     lines += [f"<p>{HOW}</p>", f"<p>{SIGN_IN}</p>",
-              f'<p id="decide-count">{plural(data["open"], "question is", "questions are")} open. '
-              f'{plural(data["answered"], "has", "have")} an answer so far. '
-              "The ones that hold up the most screens come first.</p>",
-              '<div id="decide-filter"></div>', ""]
+              f'<p id="decide-count">{plural(data["open"], "question is", "questions are")} open. {answered}'
+              "The ones that hold up the most screens come first.</p>"]
+    # "Only the questions nobody has answered" cannot be offered when that is not known.
+    lines += ([] if data.get("unread") else ['<div id="decide-filter"></div>']) + [""]
     for card in real:
         lines += [card_html(card), ""]
     if not real:

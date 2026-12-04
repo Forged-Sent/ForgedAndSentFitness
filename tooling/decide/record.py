@@ -201,7 +201,9 @@ def quoted(note: str) -> str:
     """
     longest = max((len(run) for run in re.findall(r"`+", note)), default=0)
     fence = "`" * max(3, longest + 1)
-    return "\n".join([fence, *[("> " + line).rstrip() for line in note.split("\n")], fence])
+    # Every character any reader could take for the end of a line ends a line here, so that
+    # no part of the note can turn up later as a line without the mark.
+    return "\n".join([fence, *[("> " + line).rstrip() for line in (note.splitlines() or [""])], fence])
 
 
 def set_fields(text: str, updates: dict[str, str]) -> str:
@@ -541,9 +543,9 @@ def pull_body(go: dict, change: Change, closes: list[int], repository: str) -> s
         "- [ ] Firebase/Auth/Firestore/Storage/scoring/private data",
         "- [x] Tooling, CI, agent instructions or security settings: one decision record, written by a workflow", "",
         "## Verification (required)", "",
-        "The workflow checked, before pushing: the answer is still the form's, its question is still open on `main`, "
+        "The workflow checked, before making the branch and again before pushing: the answer is still the form's, its question is still open on `main`, "
         "its choice still reads as the record's choice reads, the maintainer accepted it and has the admin role, the answer "
-        "was not changed after he accepted it, the changed file is a valid record, and it is the only path that differs from `main`. **NOT VERIFIED** by the workflow: "
+        "was not changed after he accepted it, `main` had not moved since it was read, the changed file is a valid record, and it is the only path that differs from `main`. **NOT VERIFIED** by the workflow: "
         "that the answer is the right one. That is yours.", "",
         ("Closes " + ", closes ".join(f"#{n}" for n in closes) + "."), "",
     ]
@@ -579,14 +581,29 @@ def record(api, root: Path, go: dict, today: str, token: str, confirm=None) -> s
             f"A pull request for this record is already open: #{found}. Nothing was changed.\n\n"
             "Chad: merge that one, or close it and delete its branch before accepting another answer to the same question."))
         return f"a pull request is already open (#{found}): nothing changed"
-    # Everything that asks GitHub a question is asked before a branch exists.
+    # Everything the pull request will say is worked out before a branch exists.
     title, body = pull_title(change), pull_body(go, change, closing(api, go, change), api.repository)
-    if confirm is not None and not same(go, confirm()):
-        answers.say(api, number, FAMILY, EDITED["marker"], EDITED["text"])
-        raise Refused("the answer changed while it was being recorded; nothing was pushed")
     base = commit(root, change, number)
     branches = f"https://github.com/{api.repository}/branches"
     again = (f"take the label `{answers.LABEL_ACCEPTED}` off this answer and add it again. {OWN_AGAIN}")
+
+    def look(stage: str, left: str, main: bool = True) -> None:
+        """Stop unless this is still the answer he accepted and main is still what was read.
+
+        Asked again right before each thing that leaves this checkout: the branch, the push,
+        the pull request. What is left between the last look and GitHub acting is a moment,
+        and the pull request is his to read before anything is decided.
+        """
+        if confirm is not None and not same(go, confirm()):
+            answers.say(api, number, FAMILY, EDITED["marker"] + stage, EDITED["text"] + left)
+            raise Refused("the answer changed while it was being recorded; no pull request was opened")
+        if main and api.main_sha() != base:
+            answers.say(api, number, FAMILY, f"{FAMILY}:main-moved{stage}", (
+                "`main` changed while this answer was being recorded, so no pull request was opened: "
+                f"the question may have been answered in that moment.{left}\n\nChad: if the question is still open, {again}"))
+            raise Refused("main changed while the answer was being recorded; no pull request was opened")
+
+    look("", "")
     # GitHub makes the branch only if there is none by that name, so two runs cannot both have it
     # and an existing branch is never written over.
     if not api.create_branch(branch, base):
@@ -596,6 +613,7 @@ def record(api, root: Path, go: dict, today: str, token: str, confirm=None) -> s
             f"from a pull request that was closed: delete it (the **Delete branch** button at the bottom of that pull request, or {branches}), "
             f"then {again}"))
         return "the branch already exists: nothing changed"
+    look(":after-branch", f"\n\nThe branch `{branch}` was made a moment before and holds nothing yet. Delete it: {branches}")
     try:
         push(root, branch, token)
     except Refused:
@@ -603,6 +621,8 @@ def record(api, root: Path, go: dict, today: str, token: str, confirm=None) -> s
             f"The branch `{branch}` was made, but the record could not be pushed to it, so there is no pull request.\n\n"
             f"Chad: delete the branch ({branches}), then {again}"))
         raise
+    # main is not asked about again: from here the pull request's own checks run against main as it is.
+    look(":after-push", f"\n\nThe record had already been written to the branch `{branch}`. Delete that branch: {branches}", main=False)
     try:
         pull = api.create_pull(branch, title, body)
     except subprocess.CalledProcessError:

@@ -60,7 +60,7 @@ class FormTests(unittest.TestCase):
 
 class CheckTests(unittest.TestCase):
     def test_an_option_is_named_by_its_letter_and_its_words(self):
-        typed_and_key = (("A. One.", "A"), ("b. two", "B"), ("  a.   ONE  ", "A"),
+        typed_and_key = (("A. One.", "A"), ("b. Two", "B"), ("  a.   One  ", "A"),
                          (f"A.{JOINER} One.{JOINER}", "A"),  # as a browser hands back the page's text
                          ("None of these", "none"), ("i need more information.", "more"))
         for typed, key in typed_and_key:
@@ -179,6 +179,25 @@ class ReplyTests(unittest.TestCase):
     def test_a_person_typing_the_marker_does_not_silence_the_reply(self):
         api = FakeGitHub([{"body": "<!-- decide:thanks -->", "user": {"type": "User", "login": "someone"}}])
         self.assertTrue(answers.reply_once(api, 5, "decide:thanks", "Thank you."))
+
+
+class CaseCountsTests(unittest.TestCase):
+    """A choice's wording is compared as written: "mM" and "mm" are different choices."""
+
+    def test_an_answer_does_not_move_to_a_choice_reworded_only_in_its_capitals(self):
+        question = {"id": "2026-12-01-units", "options": [{"key": "A", "text": "Use mM."}, {"key": "B", "text": "Use mm."}]}
+        self.assertEqual(answers.option_key("A. Use mM.", question), "A")
+        self.assertEqual(answers.option_key("A. Use mM", question), "A")           # the closing full stop is not part of the choice
+        self.assertEqual(answers.option_key("A.  Use​ mM.", question), "A")   # what the page itself tidies
+        self.assertIsNone(answers.option_key("A. Use mm.", question))
+        self.assertEqual(answers.option_key("a. Use mM.", question), "A")          # the letter alone may be typed small
+        self.assertIsNone(answers.option_key("a. use mm.", question))
+        self.assertTrue(answers.names_a_letter("a. Use mm.", question))            # so the reply says the wording changed
+        rewritten = {"id": "2026-12-01-units", "options": [{"key": "A", "text": "Use mm."}]}
+        fields = {"question": rewritten["id"], "option": "A. Use mM.", "note": ""}
+        self.assertEqual(answers.check(fields, {rewritten["id"]: rewritten}, set()), ("changed-option", None, None))
+        # The two fixed choices are this project's own words and are matched as written too.
+        self.assertEqual(answers.option_key(answers.SPECIAL[answers.NONE], question), answers.NONE)
 
 
 if __name__ == "__main__":

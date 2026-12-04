@@ -78,8 +78,9 @@ def parse_body(body: object) -> dict | None:
 
 
 def _same(text: str) -> str:
-    """Words as compared: no invisible characters, one space, no case, no closing full stop."""
-    return " ".join(_INVISIBLE.sub("", text).split()).casefold().rstrip(".")
+    """Words as compared: what the page itself tidies (invisible characters, runs of space) and a
+    closing full stop. Case is kept: the caller decides where it counts."""
+    return " ".join(_INVISIBLE.sub("", text).split()).rstrip(".")
 
 
 def option_label(key: str, question: dict) -> str:
@@ -97,20 +98,23 @@ def option_key(text: str, question: dict) -> str | None:
     is open, an answer to the old A does not move to the new one. A bare letter is refused.
     """
     value = _same(text)
+    fixed = value.casefold()   # this project's own phrases, and the letter, are matched in any case
     if question["options"]:
         for key in (NONE, MORE):
-            if value == _same(SPECIAL[key]):
+            if fixed == _same(SPECIAL[key]).casefold():
                 return key
         for option in question["options"]:
-            if value == _same(option_label(option["key"], question)):
+            label = _same(option_label(option["key"], question))
+            # The choice's own words are compared as written: "mM" and "mm" are different choices.
+            if value[:1].casefold() == label[:1].casefold() and value[1:] == label[1:]:
                 return option["key"]
         return None
-    return NOTE if value == _same(SPECIAL[NOTE]) else None
+    return NOTE if fixed == _same(SPECIAL[NOTE]).casefold() else None
 
 
 def names_a_letter(text: str, question: dict) -> bool:
     """Whether a refused answer starts with a letter this question has: its words changed."""
-    match = re.match(r"([a-z])(?:\. |\Z)", _same(text))
+    match = re.match(r"([a-z])(?:\. |\Z)", _same(text).casefold())
     return bool(match) and match[1].upper() in {o["key"] for o in question["options"]}
 
 
@@ -236,6 +240,10 @@ class GitHub:
         """Every open issue that carries the answer label. Pull requests are left out."""
         issues = self._get(f"repos/{self.repository}/issues?state=open&labels={LABEL_ANSWER}&per_page=100", paginate=True)
         return [issue for issue in issues if "pull_request" not in issue]
+
+    def main_sha(self) -> str:
+        """The commit main is at now."""
+        return str(self._get(f"repos/{self.repository}/git/ref/heads/main")["object"]["sha"])
 
     def open_pulls(self) -> list[dict]:
         return self._get(f"repos/{self.repository}/pulls?state=open&per_page=100", paginate=True)

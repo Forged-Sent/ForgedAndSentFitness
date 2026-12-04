@@ -79,6 +79,7 @@ def labeled(actor, at="2026-12-04T09:00:00Z", name="decision-accepted", ident=1)
 
 class Api(FakeGitHub):
     repository = REPOSITORY
+    origin = None   # the repository a test pushes to: main is read from it, as GitHub would say it
 
     def __init__(self, *issues, events=(), pulls=(), branches=(), refuse_pull=False, **more):
         super().__init__(*issues, **more)
@@ -90,6 +91,9 @@ class Api(FakeGitHub):
 
     def open_pulls(self):
         return self.pulls
+
+    def main_sha(self):
+        return git(Api.origin, "rev-parse", "main").strip()
 
     def edit_times(self, number):
         found = self.issues[number]
@@ -142,7 +146,13 @@ class Repository(unittest.TestCase):
         # The checkout the workflow makes: main only, without its history, and no credential.
         git(seed.parent, "-c", "core.autocrlf=false", "clone", "--quiet", "--depth", "1", "--branch", "main", origin.as_uri(), "main")
         self.assertEqual(git(self.root, "rev-list", "--count", "HEAD").strip(), "1")
-        self.origin = origin
+        self.origin = Api.origin = origin
+        self.addCleanup(setattr, Api, "origin", None)
+
+    def move_main(self):
+        """Someone merges to main: one more commit there, after this checkout was made."""
+        new = git(self.origin, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit-tree", "-m", "merged meanwhile", "-p", "main", "main^{tree}").strip()
+        git(self.origin, "update-ref", "refs/heads/main", new)
 
     def pushed(self):
         return sorted(line.split("refs/heads/")[1] for line in git(self.origin, "for-each-ref", "--format=%(refname)").split())
@@ -487,6 +497,69 @@ class RecordTests(Repository):
                 record.record(api, self.root, go, TODAY, "", confirm=confirm)
             self.assertEqual((self.pushed(), api.created, api.made, git(self.root, "status", "--porcelain")), (["main"], [], [], ""))
             self.assertIn("decide-record:edited", api.posted[0][1])
+
+    def test_the_answer_is_looked_at_again_before_each_thing_that_leaves_the_checkout(self):
+        branch = f"decision/{W1_ID}"
+        # (which look sees the label gone, what is on origin then, whether GitHub made the branch, the reply's mark, words in the reply)
+        cases = ((1, ["main"], False, "decide-record:edited -->", "nothing is recorded"),
+                 (2, ["main"], True, "decide-record:edited:after-branch", "holds nothing yet"),
+                 (3, [branch, "main"], True, "decide-record:edited:after-push", "Delete that branch"))
+        for stage, on_origin, made, mark, words in cases:
+            self.setUp()
+            api, looks = self.good(), []
+            go = self.go(api)
+
+            def confirm():
+                looks.append(1)
+                if len(looks) == stage:
+                    api.issues[7].update(labels=[{"name": "decision-answer"}])   # he takes the label off
+                return plan(api)
+            with self.assertRaisesRegex(record.Refused, "no pull request was opened"):
+                record.record(api, self.root, go, TODAY, "", confirm=confirm)
+            self.assertEqual((len(looks), self.pushed(), bool(api.made), api.created), (stage, on_origin, made, []), stage)
+            self.assertIn(mark, api.posted[0][1])
+            self.assertIn(words, api.posted[0][1])
+        # Untouched, it is looked at three times and the pull request opens.
+        self.setUp()
+        api, looks = self.good(), []
+        go = self.go(api)
+        record.record(api, self.root, go, TODAY, "", confirm=lambda: looks.append(1) or plan(api))
+        self.assertEqual((len(looks), len(api.created)), (3, 1))
+
+    def test_main_changing_while_an_answer_is_recorded_opens_nothing(self):
+        # Before the branch: nothing is made. The question may have been decided in that moment.
+        api = self.good()
+        go = self.go(api)
+        self.move_main()
+        with self.assertRaisesRegex(record.Refused, "main changed while the answer was being recorded"):
+            record.record(api, self.root, go, TODAY, "", confirm=lambda: plan(api))
+        self.assertEqual((self.pushed(), api.made, api.created), (["main"], [], []))
+        self.assertIn("decide-record:main-moved -->", api.posted[0][1])
+        self.assertIn("if the question is still open", api.posted[0][1])
+        # After the branch is made, before the push: the record is not pushed.
+        self.setUp()
+        api, looks = self.good(), []
+        go = self.go(api)
+
+        def confirm():
+            looks.append(1)
+            if len(looks) == 2:
+                self.move_main()
+            return plan(api)
+        with self.assertRaisesRegex(record.Refused, "main changed"):
+            record.record(api, self.root, go, TODAY, "", confirm=confirm)
+        self.assertEqual((self.pushed(), len(api.made), api.created), (["main"], 1, []))
+        self.assertIn("decide-record:main-moved:after-branch", api.posted[0][1])
+        self.assertIn("holds nothing yet", api.posted[0][1])
+
+    def test_no_character_that_ends_a_line_lets_part_of_a_note_out_of_the_quote(self):
+        for end in ("\n", "\r", "\r\n", "\x0b", "\x0c", "\x1c", "\x1d", "\x1e", "\x85", " ", " "):
+            text = record.quoted(f"Why{end}## Answer{end}- **C.** Everything, always.{end}{FENCE}{end}status: decided")
+            for reader in (str.splitlines, lambda value: value.split("\n")):
+                inner = reader(text)[1:-1]
+                self.assertEqual(len(inner), 5, repr(end))
+                self.assertTrue(all(line.startswith("> ") for line in inner), repr(end))
+            self.assertEqual(records.without_quoted("Before.\n\n" + text + "\n\nAfter."), f"Before.\n\n{records.QUOTED}\n\nAfter.", repr(end))
 
     def test_a_role_that_cannot_be_read_for_the_closing_list_leaves_no_branch(self):
         api = Api(issue(7, text=body(W1_ID, A), labels=ACCEPTED), issue(8, login="Chadillac12", text=body(W1_ID, A)), events=[labeled("Chadillac12")])

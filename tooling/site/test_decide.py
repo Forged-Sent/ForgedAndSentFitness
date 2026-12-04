@@ -348,8 +348,19 @@ class CollectTests(unittest.TestCase):
             snapshot = collect.collect()
         self.assertEqual((snapshot["answers"], snapshot["answers_error"]), ([], True))
         view = decide.view(ROOT, snapshot)
-        self.assertIn("could not be read", decide.page(view))
+        page = decide.page(view)
+        self.assertIn("could not be read", page)
         self.assertIn("could not be read", " ".join(content.decide_attention(view, "")))
+        # Not knowing is not the same as nobody: no card says so, nothing is counted, and the filter is not offered.
+        self.assertNotIn("Nobody has answered yet", page)
+        self.assertEqual(page.count("it is not known whether anyone has answered"), len(view["cards"]))
+        self.assertNotIn("an answer so far", page)
+        self.assertNotIn('id="decide-filter"', page)
+        # Read properly, the same page counts, offers the filter and says "nobody" where that is true.
+        known = decide.page(decide.view(ROOT, {"answers": []}))
+        for text in ("Nobody has answered yet", "an answer so far", 'id="decide-filter"'):
+            self.assertIn(text, known)
+        self.assertNotIn("it is not known", known)
 
     def test_a_role_question_that_fails_is_never_read_as_not_on_the_team(self):
         class Limited(FakeGitHub):
