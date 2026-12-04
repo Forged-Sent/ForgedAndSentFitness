@@ -8,7 +8,8 @@ It adds three things to the page-flow data, all derived, none curated:
 * ``decided``: every decided record, with the contracts, board rows and prompts
   the Atlas ties to it, and which of those the record does not yet name in its
   ``updated`` field.
-* ``needsUpdate``: those unnamed files, by path.
+* ``needsUpdate``: those unnamed files, by path. Only records decided on or
+  after ``TRACKED_FROM`` are tracked; a practice record never is.
 
 A file still to update is drift: it is listed and never fails a build, in
 either mode. A record whose ``updated`` field names a file or an id that does
@@ -32,6 +33,10 @@ ATLAS_PREFIX = "atlas-"
 # templates (prepare a task, verify, record a decision, review) take the decision through
 # the brief the Atlas builds for them, so they are never marked.
 MARKED_PROMPT_KINDS = {"original", "blocked"}
+# The maintainer's answer of 2026-12-03: only a record decided on or after the day of D4
+# is tracked. The records decided before the mark existed were written alongside their
+# contracts and name nothing in an ``updated`` field, so they are never marked.
+TRACKED_FROM = "2026-12-02"
 
 
 def load_records(root: Path, known: set[str]) -> dict[str, dict]:
@@ -156,8 +161,9 @@ def decision_effects(root: Path, known: set[str], data: dict, fail) -> None:
         elif record["status"] == "decided":
             for entry in files:
                 entry["updated"] = entry["path"] in named
-            waiting = [] if record["practice"] else [e for e in files if not e["updated"]]
-            decided.append({**summary, "decidedOn": record["decidedOn"], "option": record["option"],
+            tracked = not record["practice"] and record["decidedOn"] >= TRACKED_FROM
+            waiting = [e for e in files if not e["updated"]] if tracked else []
+            decided.append({**summary, "decidedOn": record["decidedOn"], "option": record["option"], "tracked": tracked,
                             "proposedBy": record["proposedBy"], "answer": plain(record["answer"])[:600],
                             "needsUpdate": waiting})
             for entry in waiting:

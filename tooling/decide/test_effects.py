@@ -144,6 +144,21 @@ class EffectsTests(unittest.TestCase):
         result = self.run_effects("decided", " 2026-12-03", "practice: yes\n", "One.")
         self.assertEqual((result["needsUpdate"], result["decided"][0]["needsUpdate"]), ({}, []))
 
+    def test_a_record_decided_before_the_mark_existed_is_never_marked(self):
+        # The maintainer's answer of 2026-12-03: tracked from the day of D4, 2026-12-02.
+        result = self.run_effects("decided", " 2026-12-01", "option: A\n", "One.")
+        self.assertEqual((result["needsUpdate"], result["decided"][0]["needsUpdate"]), ({}, []))
+        self.assertFalse(result["decided"][0]["tracked"])
+        # Its answer still reaches the task brief of what waited on it.
+        blocker = next(b for b in result["blockers"] if b["id"] == "w1")
+        self.assertEqual(blocker["decision"]["answer"], "One.")
+        # A fault in its updated field is still a fault.
+        with self.assertRaises(Fault):
+            self.run_effects("decided", " 2026-12-01", "updated: FNS-999\n", "One.")
+        on_the_day = self.run_effects("decided", " 2026-12-02", "option: A\n", "One.")
+        self.assertTrue(on_the_day["decided"][0]["tracked"])
+        self.assertEqual(set(on_the_day["needsUpdate"]), {CONTRACT, WORK, PROMPT})
+
     def test_a_record_written_for_an_atlas_item_keeps_the_old_address_working(self):
         result = data()
         result["blockers"][1].update(record=PATH, recordFromItem=True)

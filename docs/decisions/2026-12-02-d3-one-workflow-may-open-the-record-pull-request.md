@@ -20,7 +20,7 @@ May anything other than a person or an agent in a session push a branch and open
 
 ## Consequences
 
-Only that workflow's one job holds `contents: write` and `pull-requests: write`, and it stops before pushing if anything outside `docs/decisions/` changed. Every other workflow is as it was. This record does not change the agent push rule in `AGENTS.md`; the maintainer adds the wording there himself.
+Only that workflow's one job holds `contents: write` and `pull-requests: write`, and it stops before pushing if anything outside `docs/decisions/` changed. Every other workflow is as it was. This record does not change the agent push rule in `AGENTS.md`. A bullet under "Protected operations" there states this decision; it was added in the same pull request, at the maintainer's instruction of 2026-12-03.
 
 ## Source
 

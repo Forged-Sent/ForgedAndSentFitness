@@ -21,7 +21,7 @@ This replaces the earlier rule that only the maintainer edits the Decisions page
 
 One file per decision. The file name is the id: `docs/decisions/<decision_id>.md`. Copy [the template](TEMPLATE.md).
 
-The front matter has exactly these nine fields, each a one-line scalar:
+The front matter has these nine required fields, each a one-line scalar:
 
 | Field | What it holds |
 |---|---|
@@ -34,6 +34,17 @@ The front matter has exactly these nine fields, each a one-line scalar:
 | `recorded_from` | Where the answer was given, for example `conversation of 2026-11-28` |
 | `affects` | A comma-separated list of feature ids (`FNS-005`), ADR numbers (`ADR-0011`) or `process` |
 | `supersedes` | The `decision_id` this record replaces, or `none` |
+
+A record may also carry any of these six optional fields. A record without them is valid, and so is every record written before they existed:
+
+| Field | What it holds |
+|---|---|
+| `option` | The option the answer chose: its capital letter in the Question section (`A`), or `note` when the answer was given in words |
+| `proposed_by` | The GitHub name of the person whose answer the maintainer accepted |
+| `answer_number` | The number of that answer on GitHub |
+| `updated` | A comma-separated list of what has been brought into line with this decision: feature ids (`FNS-005`), ADR numbers (`ADR-0011`), prompt ids (`P08`) or paths in this repository (`docs/knowledge/WORK.md`). A name that does not exist fails the build |
+| `practice` | `yes` on the practice question, which is counted nowhere. No other record carries it |
+| `atlas_item` | The id of the decision item in the Atlas inventory that this record was written for |
 
 Quote a value that holds YAML punctuation, such as a colon followed by a space or a ` #`: `title: "Use X: the plan"`. The site's generator refuses a record that breaks these rules, and names the file and the field.
 
