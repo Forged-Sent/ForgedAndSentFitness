@@ -25,6 +25,7 @@
     noteNeeded: 'What do you think?',
     post: 'Post my answer',
     hint: 'This opens a filled-in form in a new tab. Press the green button at the bottom of it and you are done.',
+    shared: 'Your note travels with your answer as soon as the form opens. Once you post, anyone can read it.',
     pick: 'Choose an answer first.',
     write: 'Write what you think in the box first.',
     tooLong: 'Your note is too long to post from here. Shorten it by about ',
@@ -109,6 +110,7 @@
     });
     form.appendChild(noteLabel); form.appendChild(note); form.appendChild(count);
     form.appendChild(post); form.appendChild(status); form.appendChild(el('p', 'decide-hint', TEXT.hint));
+    form.appendChild(el('p', 'decide-hint', TEXT.shared));
     host.replaceChildren(form);
 
     function update() {

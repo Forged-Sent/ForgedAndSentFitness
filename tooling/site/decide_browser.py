@@ -52,8 +52,13 @@ DRIVER = """
     document.body.appendChild(result);
   }
   function ready() {
-    var cards = document.querySelectorAll('section.decide-card');
-    return cards.length > 0 && Array.prototype.every.call(cards, function (card) { return card.querySelector('a.decide-post'); });
+    // The sections the page's script turns into cards: each has a place for the Post button.
+    var asked = document.querySelectorAll('article section[id^="user-content-"]');
+    var waiting = Array.prototype.filter.call(asked, function (section) {
+      return document.getElementById('user-content-post-' + section.id.slice('user-content-'.length));
+    });
+    return document.readyState === 'complete' &&
+      waiting.every(function (section) { return section.classList.contains('decide-card') && section.querySelector('a.decide-post'); });
   }
   function collect() {
     var out = [];

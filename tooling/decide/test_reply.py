@@ -60,7 +60,7 @@ class FakeGitHub:
 
     def comment(self, number, text):
         self.posted.append((number, text))
-        self._comments.append({"id": 100 + len(self._comments), "body": text, "user": {"type": "Bot"}})
+        self._comments.append({"id": 100 + len(self._comments), "body": text, "user": {"type": "Bot", "login": "github-actions[bot]"}})
 
     def edit_comment(self, comment_id, text):
         self.edited.append((comment_id, text))
@@ -252,12 +252,17 @@ class ReplyTests(unittest.TestCase):
     def test_only_its_own_comment_is_rewritten(self):
         api = FakeGitHub(issue())
         api._comments.append({"id": 1, "body": "I agree. <!-- decide-reply:ok:x:A -->", "user": {"type": "User"}})
-        api._comments.append({"id": 2, "body": "Another tool's note.", "user": {"type": "Bot"}})
+        api._comments.append({"id": 2, "body": "Another tool's note. <!-- decide-reply:ok:x:A -->",
+                              "user": {"type": "Bot", "login": "some-other-app[bot]"}})
         self.assertEqual(run(api), "ok: replied")
         api.issues[7]["body"] = body(option="B. A copy is kept for thirty days.")
         self.assertEqual(run(api), "ok: updated")
         self.assertEqual([c["id"] for c in api._comments if "thirty days" in c["body"]], [102])
         self.assertEqual(api._comments[0]["body"], "I agree. <!-- decide-reply:ok:x:A -->")
+        self.assertEqual(api._comments[1]["body"], "Another tool's note. <!-- decide-reply:ok:x:A -->")
+        self.assertEqual([comment_id for comment_id, _ in api.edited], [102])
+        # The older kind of reply, said once, is not silenced by another account either.
+        self.assertFalse(answers.replied(api, 7, "decide-reply:ok:x:A"))
 
     def test_the_maintainers_own_answer_needs_no_acceptance(self):
         api = FakeGitHub(issue(login="Chadillac12", assignees=()))

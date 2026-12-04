@@ -206,6 +206,13 @@ def build_atlas(work: Path) -> None:
     atlas_tools["write"](ROOT, work / "atlas", catalog)
 
 
+def use_answer_fixtures(data: dict, fixtures: Path) -> None:
+    """Made-up answers for a local look at the page. They replace whatever the snapshot read,
+    and with it the mark that says the real answers could not be read."""
+    data["answers"] = decide.expand_fixtures(json.loads(fixtures.read_text(encoding="utf-8")), ROOT)
+    data.pop("answers_error", None)
+
+
 def build(quartz: Path, snapshot: Path, decision_fixtures: Path | None = None,
           answer_fixtures: Path | None = None) -> dict:
     start = time.monotonic()
@@ -220,8 +227,7 @@ def build(quartz: Path, snapshot: Path, decision_fixtures: Path | None = None,
     if (decision_fixtures or answer_fixtures) and os.environ.get("GITHUB_ACTIONS"):
         raise ValueError("Decision fixtures are local verification only; forbidden in Actions")
     if answer_fixtures:
-        # Made-up answers for a local look at the page. They replace whatever the snapshot read.
-        data["answers"] = decide.expand_fixtures(json.loads(answer_fixtures.read_text(encoding="utf-8")), ROOT)
+        use_answer_fixtures(data, answer_fixtures)
     summary = stage_content(ROOT, content, data, decision_fixtures, bool(answer_fixtures))
     configure_quartz(quartz)
     verify_quartz(quartz, work)

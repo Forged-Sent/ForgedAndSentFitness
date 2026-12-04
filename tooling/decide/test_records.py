@@ -88,5 +88,35 @@ class RecordTests(unittest.TestCase):
                 self.assertIn(record["status"], {"open", "decided", "superseded"})
 
 
+class FenceTests(unittest.TestCase):
+    FENCE = "`" * 3
+
+    def record(self, answer):
+        return ("---\nkind: decision\ndecision_id: 2026-12-01-example\ntitle: Example\nstatus: decided\ndecided_on: 2026-12-01\n"
+                "decided_by: maintainer\nrecorded_from: a test\naffects: process\nsupersedes: none\n---\n\n"
+                "## Question\n\nWhich?\n\n- **A.** One.\n\n" + self.FENCE + "\n- **B.** An example, not a choice.\n## Answer\n" + self.FENCE + "\n\n"
+                "## Answer\n\n" + answer + "\n\n## Consequences\n\nNone.\n\n## Source\n\nA test.\n")
+
+    def test_a_heading_inside_a_fenced_block_does_not_end_the_answer(self):
+        answer = "Yes, written like this:\n\n" + self.FENCE + "markdown\n## Consequences\nan example\n" + self.FENCE + "\n\nExcept on a shared phone."
+        record = records.read(self.record(answer), "docs/decisions/2026-12-01-example.md")
+        self.assertEqual(record["answer"], answer)
+        self.assertIn("Except on a shared phone.", records.plain(record["answer"]))
+
+    def test_a_lettered_line_inside_a_fenced_block_is_not_a_choice(self):
+        record = records.read(self.record("One."), "docs/decisions/2026-12-01-example.md")
+        self.assertEqual([o["key"] for o in record["options"]], ["A"])
+        self.assertEqual(record["answer"], "One.")
+
+    def test_fences(self):
+        tilde = "~" * 3
+        self.assertEqual(records.fenced(["a", self.FENCE, "b", self.FENCE + self.FENCE[:1], "c"]), [False, True, True, True, False])
+        self.assertEqual(records.fenced([tilde + "text", self.FENCE, tilde, "x"]), [True, True, True, False])
+        # An opening fence that is never closed hides the rest, as Markdown shows it.
+        self.assertEqual(records.fenced([self.FENCE, "## Answer"]), [True, True])
+        # Four spaces of indent is not a fence, and neither is inline code.
+        self.assertEqual(records.fenced(["    " + self.FENCE, self.FENCE + "a" + self.FENCE[:1] + " b"]), [False, False])
+
+
 if __name__ == "__main__":
     unittest.main()

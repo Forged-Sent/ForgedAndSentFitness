@@ -307,10 +307,12 @@ def build_page_flow(root: Path, known: set[str], model: dict, raw: dict, strict:
         claimed = blockers.get(record["atlasItem"])
         if not claimed or claimed.get("type") != "decision" or record["status"] == "superseded":
             continue
-        if claimed.get("recordFromItem"):
-            fail(f"{path}: atlas_item: {record['atlasItem']} is already claimed by {claimed['record']}; "
+        holder = claimed.get("record")
+        if holder and holder != path:
+            # Whether the inventory names the other record or that record named the item itself.
+            fail(f"{path}: atlas_item: {record['atlasItem']} is already claimed by {holder}; "
                  "one of the two records must name another item or supersede the other")
-        if "record" not in claimed:
+        if not holder:
             claimed["record"], claimed["recordFromItem"] = path, True
     for blocker in blockers.values():
         ident = blocker["id"]

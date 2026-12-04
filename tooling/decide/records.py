@@ -53,9 +53,35 @@ def split(text: str) -> tuple[dict[str, str], str]:
     return fields, body
 
 
+_FENCE = re.compile(r" {0,3}(`{3,}|~{3,})(.*)\Z")
+
+
+def fenced(lines: list[str]) -> list[bool]:
+    """For each line, whether it is inside a fenced code block or is one of its fences."""
+    inside, marker, result = False, "", []
+    for line in lines:
+        match = _FENCE.match(line)
+        if not inside and match and not ("`" in match[2] and match[1][0] == "`"):
+            inside, marker = True, match[1]
+            result.append(True)
+        elif inside:
+            result.append(True)
+            if match and match[1][0] == marker[0] and len(match[1]) >= len(marker) and not match[2].strip():
+                inside = False
+        else:
+            result.append(False)
+    return result
+
+
+def _outside_fences(text: str) -> str:
+    """The text with every fenced line blanked, at the same offsets."""
+    lines = text.split("\n")
+    return "\n".join(" " * len(line) if hidden else line for line, hidden in zip(lines, fenced(lines)))
+
+
 def sections(body: str) -> dict[str, str]:
     """The text under each of the four headings, without the heading."""
-    found = list(_HEADING.finditer(body))
+    found = list(_HEADING.finditer(_outside_fences(body)))
     result = {}
     for index, match in enumerate(found):
         end = found[index + 1].start() if index + 1 < len(found) else len(body)
@@ -77,8 +103,9 @@ def plain(text: str) -> str:
 def options(question: str) -> list[dict]:
     """Lettered options of a Question section: lines of the form ``- **A.** text``."""
     result, seen = [], set()
-    for line in question.splitlines():
-        match = _OPTION.fullmatch(line.strip())
+    lines = question.split("\n")
+    for line, hidden in zip(lines, fenced(lines)):
+        match = None if hidden else _OPTION.fullmatch(line.strip())
         if not match or match[1] in seen:
             continue
         seen.add(match[1])
@@ -91,8 +118,9 @@ def options(question: str) -> list[dict]:
 def context(question: str) -> list[str]:
     """The Question section's prose, one entry per paragraph, without its lettered lines."""
     paragraphs, current = [], []
-    for line in question.splitlines() + [""]:
-        if _OPTION.fullmatch(line.strip()):
+    lines = question.split("\n") + [""]
+    for line, hidden in zip(lines, fenced(lines)):
+        if not hidden and _OPTION.fullmatch(line.strip()):
             continue
         if line.strip():
             current.append(line)

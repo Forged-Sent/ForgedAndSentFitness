@@ -570,6 +570,22 @@ class DecideTests(Fixture):
                                         encoding="utf-8")
         self.assertEqual([q["id"] for q in self.build()["questions"]], ["2026-12-01-what-recovery-keeps"])
 
+    def test_an_item_the_inventory_ties_to_a_record_cannot_be_claimed_by_another(self):
+        self.raw["blockers"][1]["record"] = RECORD_PATH
+        # The record the inventory names may name the item too: that is one claim, not two.
+        self.record(extra="atlas_item: recovery\n")
+        result = self.build()
+        self.assertEqual([q["id"] for q in result["questions"]], ["2026-12-01-what-recovery-keeps"])
+        self.assertEqual(result["questions"][0]["aliases"], [])
+        second = RECORD_PATH.replace("what-recovery-keeps", "what-recovery-keeps-again")
+        text = (self.root / RECORD_PATH).read_text(encoding="utf-8").replace("what-recovery-keeps", "what-recovery-keeps-again")
+        (self.root / second).write_text(text, encoding="utf-8")
+        self.known.add(second)
+        for strict in (True, False):
+            with self.assertRaisesRegex(ValueError, "what-recovery-keeps-again.md: atlas_item: recovery is already claimed by "
+                                                    + RECORD_PATH.replace(".", "[.]")):
+                self.build(strict=strict)
+
     def test_an_item_name_that_matches_nothing_is_ignored(self):
         self.record(extra="atlas_item: no-such-item\n")
         result = self.build()

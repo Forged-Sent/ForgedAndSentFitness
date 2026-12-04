@@ -81,7 +81,14 @@ def event_inputs(case, workflow, group):
     case.assertIn("\n  group: " + group + "-${{ github.event.issue.number }}\n  cancel-in-progress: false\n", workflow)
     remainder = re.sub(r"\$\{\{.*?\}\}", "", workflow, flags=re.S)
     case.assertNotRegex(remainder, r"\b(?:github|secrets|inputs|vars|needs|steps|matrix|env)\s*[.\[]")
+    # The whole environment of the one step that has one, and no setting that changes how a step runs.
+    case.assertEqual(re.findall(r"(?m)^        env:[^\n]*\n((?:          [^\n]*\n)*)", workflow),
+                     ["          GH_TOKEN: ${{ github.token }}\n          ISSUE_NUMBER: ${{ github.event.issue.number }}\n"])
     case.assertEqual(len(re.findall(r"\benv\s*:", workflow)), 1)
+    keys = re.findall(r"(?m)^      (?:- |  )([A-Za-z_-]+):", workflow.split("    steps:\n")[1])
+    case.assertEqual(keys, ["name", "run", "name", "working-directory", "env", "run"])
+    for setting in ("shell:", "defaults:", "container:", "services:", "BASH_ENV", "PATH:", "LD_PRELOAD", "PYTHONPATH"):
+        case.assertNotIn(setting, workflow)
 
 
 class FormTests(unittest.TestCase):
@@ -143,6 +150,11 @@ class AnswerWorkflowTests(unittest.TestCase):
             workflow + "      - name: More\n        run: |\n          echo unexpected\n",
             workflow.replace("        run: python3 tooling/decide/reply.py", "        run: |\n          python3 tooling/decide/reply.py\n          echo more"),
             workflow.replace("          ISSUE_NUMBER:", "          EXTRA: ${{ github.event.issue.user.login }}\n          ISSUE_NUMBER:"),
+            workflow.replace("          ISSUE_NUMBER:", "          PYTHONSTARTUP: /tmp/x.py\n          ISSUE_NUMBER:"),
+            workflow.replace("          ISSUE_NUMBER:", "          GH_REPO: someone/else\n          ISSUE_NUMBER:"),
+            workflow.replace("        working-directory: main\n", "        working-directory: main\n        shell: python {0}\n"),
+            workflow.replace("    steps:\n", "    env:\n      GH_HOST: example.invalid\n    steps:\n"),
+            workflow.replace("    steps:\n", "    defaults:\n      run:\n        shell: sh\n    steps:\n"),
         )
         for number, mutation in enumerate(mutations):
             self.assertNotEqual(mutation, workflow, number)
@@ -183,6 +195,8 @@ class SiteWorkflowTests(unittest.TestCase):
             workflow.replace("run: python3 tooling/decide/rebuild.py", "run: gh workflow run docs-site.yml"),
             workflow.replace("run: python3 tooling/decide/rebuild.py", 'run: python3 tooling/decide/rebuild.py "${{ github.event.issue.body }}"'),
             workflow + "      - run: gh workflow run ci-gate.yml\n",
+            workflow.replace("          ISSUE_NUMBER:", "          GH_REPO: someone/else\n          ISSUE_NUMBER:"),
+            workflow.replace("        working-directory: main\n", "        working-directory: main\n        shell: python {0}\n"),
             workflow.replace("      - name: Read main without a credential\n",
                              "      - uses: actions/checkout@main\n      - name: Read main without a credential\n"),
         )

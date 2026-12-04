@@ -26,6 +26,9 @@ FORM = "decision-answer.yml"
 LABEL_ANSWER, LABEL_ACCEPTED = "decision-answer", "decision-accepted"
 # Who decides, and who an answer is assigned to. The form names him too.
 MAINTAINER = "Chadillac12"
+# Who a comment written with a workflow's own token is by. No other account's comment is
+# ever taken for one of this feature's replies, whatever it contains.
+BOT = "github-actions[bot]"
 HEADINGS = ("Question", "Your answer", "Your note")
 EMPTY = "_No response_"
 MAX_NOTE = 2000
@@ -259,10 +262,15 @@ class GitHub:
                                     {"title": title, "head": head, "base": "main", "body": body}))
 
 
+def own(comment: dict) -> bool:
+    """Whether a workflow of this repository wrote the comment."""
+    user = comment.get("user") or {}
+    return user.get("type") == "Bot" and user.get("login") == BOT
+
+
 def replied(api, number: int, marker: str) -> bool:
     """Whether this script already said this on the answer, so a rerun says it once."""
-    return any(marker in (comment.get("body") or "") and (comment.get("user") or {}).get("type") == "Bot"
-               for comment in api.comments(number))
+    return any(marker in (comment.get("body") or "") and own(comment) for comment in api.comments(number))
 
 
 def say(api, number: int, family: str, marker: str, text: str) -> str:
@@ -272,8 +280,7 @@ def say(api, number: int, family: str, marker: str, text: str) -> str:
     answer was edited, that same comment is rewritten. Returns what was done.
     """
     body = f"{text}\n\n<!-- {marker} -->"
-    mine = [comment for comment in api.comments(number)
-            if (comment.get("user") or {}).get("type") == "Bot" and f"<!-- {family}:" in (comment.get("body") or "")]
+    mine = [comment for comment in api.comments(number) if own(comment) and f"<!-- {family}:" in (comment.get("body") or "")]
     if not mine:
         api.comment(number, body)
         return "replied"

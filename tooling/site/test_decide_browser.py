@@ -69,6 +69,27 @@ class BrowserTests(unittest.TestCase):
         self.assertEqual(fields, {"question": FUEL, "option": "My answer is in my note", "note": decide_browser.NOTE})
 
 
+class EmptyPageTests(unittest.TestCase):
+    def test_a_page_with_no_questions_is_a_page_and_not_a_fault(self):
+        executable = decide_browser.browser()
+        if not executable:
+            self.skipTest("NOT VERIFIED here: no Chrome or Edge was found to run the page's script")
+        empty = {**copy.deepcopy(QUESTIONS), "questions": []}
+        with patch.object(decide.question_source, "load", return_value=empty):
+            view = decide.view(HERE.parents[1], {"answers": []})
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
+            page = Path(folder) / "decide.html"
+            page.write_text(as_served(decide.page(view)), encoding="utf-8")
+            try:
+                result = decide_browser.run(executable, page.as_uri())
+            except decide_browser.BrowserUnavailable as error:
+                self.skipTest(f"NOT VERIFIED here: {error}")
+        self.assertEqual(result["cards"], [])
+        self.assertEqual(decide_browser.problems(result, []), [])
+        # The same empty report is a fault when there are questions to show.
+        self.assertNotEqual(decide_browser.problems(result, QUESTIONS["questions"]), [])
+
+
 class CheckTests(unittest.TestCase):
     """The check itself, on reports made up here: it has to fail when the page is wrong."""
 

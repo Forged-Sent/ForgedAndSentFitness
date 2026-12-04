@@ -30,7 +30,7 @@ class FakeGitHub:
 
     def comment(self, number, body):
         self.posted.append((number, body))
-        self._comments.append({"body": body, "user": {"type": "Bot"}})
+        self._comments.append({"body": body, "user": {"type": "Bot", "login": "github-actions[bot]"}})
 
 
 class FormTests(unittest.TestCase):

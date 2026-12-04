@@ -133,5 +133,15 @@ class BuildTests(unittest.TestCase):
             self.assertTrue(any("--ignore-scripts" in call.args[0] for call in run.call_args_list))
 
 
+class AnswerFixtureTests(unittest.TestCase):
+    def test_made_up_answers_replace_a_failed_read_and_its_notice(self):
+        import build
+        data = {"answers": [], "answers_error": True}
+        build.use_answer_fixtures(data, Path(build.__file__).with_name("answer-fixtures.json"))
+        self.assertNotIn("answers_error", data)
+        self.assertTrue(data["answers"])
+        self.assertTrue(all("option" in answer and "author" in answer for answer in data["answers"]))
+
+
 if __name__ == "__main__":
     unittest.main()

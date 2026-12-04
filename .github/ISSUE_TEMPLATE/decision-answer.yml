@@ -12,6 +12,8 @@ body:
 
         Check it, then press the green button below. Your answer is an opinion. Nothing is decided until Chad accepts an answer.
 
+        This project is public: once you post, anyone can read your answer and your note.
+
         Please leave the first two boxes as they are. To pick something else, go back to the card and post again.
   - type: input
     id: question
