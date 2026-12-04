@@ -24,6 +24,8 @@ REPOSITORY = os.environ.get("GITHUB_REPOSITORY") or "Forged-Sent/ForgedAndSentFi
 SITE = "https://forged-sent.github.io/ForgedAndSentFitness/"
 FORM = "decision-answer.yml"
 LABEL_ANSWER, LABEL_ACCEPTED = "decision-answer", "decision-accepted"
+# Who decides, and who an answer is assigned to. The form names him too.
+MAINTAINER = "Chadillac12"
 HEADINGS = ("Question", "Your answer", "Your note")
 EMPTY = "_No response_"
 MAX_NOTE = 2000
@@ -232,6 +234,10 @@ class GitHub:
     def comment(self, number: int, body: str) -> None:
         self._run(["api", f"repos/{self.repository}/issues/{int(number)}/comments", "--method", "POST", "--input", "-"],
                   {"body": body})
+
+    def assign(self, number: int, login: str) -> None:
+        self._run(["api", f"repos/{self.repository}/issues/{int(number)}/assignees", "--method", "POST", "--input", "-"],
+                  {"assignees": [login]})
 
     def create_pull(self, head: str, title: str, body: str) -> dict:
         return json.loads(self._run(["api", f"repos/{self.repository}/pulls", "--method", "POST", "--input", "-"],

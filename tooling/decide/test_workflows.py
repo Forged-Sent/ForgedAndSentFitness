@@ -1,0 +1,135 @@
+"""The answer form and the workflows this feature adds, checked as text.
+
+The layout is kept deliberately simple so that these checks fail closed: a permission, an
+action, a trigger or an expression that is not listed here is a failure, not something a
+pattern quietly misses.
+"""
+from collections import Counter
+from pathlib import Path
+import re
+import sys
+import unittest
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import answers
+
+ROOT = Path(__file__).resolve().parents[2]
+FORM = ROOT / ".github/ISSUE_TEMPLATE" / answers.FORM
+ANSWER = ROOT / ".github/workflows/decision-answer.yml"
+
+
+def normalize(value):
+    return " ".join(value.split())
+
+
+def jobs(case, workflow):
+    case.assertEqual(workflow.count("\njobs:\n"), 1)
+    text = workflow.split("\njobs:\n")[1]
+    headers = re.findall(r"(?m)^  (\S[^\n]*)$", text)
+    pairs = re.findall(r"(?ms)^  ([A-Za-z_][A-Za-z0-9_-]*):\n(.*?)(?=^  \S|\Z)", text)
+    case.assertTrue(headers)
+    case.assertEqual(len(pairs), len(headers))
+    case.assertEqual(len(dict(pairs)), len(pairs), "duplicate job")
+    return dict(pairs)
+
+
+def permissions(case, workflow, expected):
+    """Top level grants nothing; each job's block is exactly what is expected; no other grant anywhere."""
+    case.assertIn("\npermissions: {}\n", workflow)
+    found = jobs(case, workflow)
+    case.assertEqual(set(found), set(expected))
+    case.assertEqual(len(re.findall(r"\bpermissions\s*:", workflow)), len(found) + 1)
+    for job, text in found.items():
+        blocks = re.findall(r"(?m)^    permissions:([^\n]*)\n((?:      [^\n]*\n)+)", text)
+        case.assertEqual(len(blocks), 1, job)
+        inline, block = blocks[0]
+        case.assertEqual(inline, "", job)
+        entries = []
+        for line in block.splitlines():
+            match = re.fullmatch(r"      ([a-z-]+): (read|write|none)", line)
+            case.assertIsNotNone(match, line)
+            entries.append(match.groups())
+        case.assertEqual(len(dict(entries)), len(entries), "duplicate permission")
+        case.assertEqual(dict(entries), expected[job], job)
+
+
+def expressions(workflow):
+    return Counter(map(normalize, re.findall(r"\$\{\{(.*?)\}\}", workflow, re.S)))
+
+
+class FormTests(unittest.TestCase):
+    def setUp(self):
+        self.form = FORM.read_text(encoding="utf-8")
+
+    def test_the_form_has_the_three_fields_the_page_fills_and_the_scripts_read(self):
+        fields = re.findall(r"(?m)^  - type: (input|textarea)\n    id: ([a-z]+)\n    attributes:\n      label: ([^\n]+)\n", self.form)
+        self.assertEqual([(ident, label) for _, ident, label in fields],
+                         list(zip(("question", "option", "note"), answers.HEADINGS)))
+        # Only fields a person can type into, and no others: nothing to tick, choose or upload.
+        self.assertEqual(re.findall(r"(?m)^  - type: (\S+)", self.form), ["markdown", "input", "textarea", "textarea"])
+        self.assertEqual(re.findall(r"(?m)^      required: (\S+)", self.form), ["true", "true", "false"])
+
+    def test_it_marks_the_answer_and_tells_the_maintainer(self):
+        self.assertIn(f'\nlabels: ["{answers.LABEL_ANSWER}"]\n', self.form)
+        self.assertIn(f"\nassignees:\n  - {answers.MAINTAINER}\n", self.form)
+        self.assertIn('\ntitle: "Answer: "\n', self.form)
+        self.assertIn(answers.SITE + "decide/", self.form)
+
+    def test_the_page_opens_this_form_by_its_file_name(self):
+        self.assertTrue(FORM.is_file())
+        self.assertIn("template=" + answers.FORM, answers.form_url("q", "A. One.", ""))
+
+
+class AnswerWorkflowTests(unittest.TestCase):
+    def setUp(self):
+        self.workflow = ANSWER.read_text(encoding="utf-8")
+
+    def check(self, workflow):
+        permissions(self, workflow, {"reply": {"issues": "write"}})
+        self.assertEqual(re.findall(r"(?ms)^on:\n(.*?)(?=^\S|\Z)", workflow), ["  issues:\n    types: [opened, edited, reopened]\n\n"])
+        # No action at all: nothing to pin, and no checkout that could hold a credential.
+        self.assertNotRegex(workflow, r"\buses\s*:")
+        # The issue's number and the job's own token, and nothing else from the event.
+        self.assertEqual(expressions(workflow), Counter({"github.event.issue.number": 2, "github.token": 1}))
+        self.assertEqual(re.findall(r"(?m)^\s+(\w+): \$\{\{ (.+?) \}\}$", workflow),
+                         [("GH_TOKEN", "github.token"), ("ISSUE_NUMBER", "github.event.issue.number")])
+        self.assertIn("\n  group: decision-answer-${{ github.event.issue.number }}\n  cancel-in-progress: false\n", workflow)
+        self.assertEqual(re.findall(r"(?m)^        run: (.+)$", workflow),
+                         ['git clone --quiet --depth 1 --branch main "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" main',
+                          "python3 tooling/decide/reply.py"])
+        self.assertNotRegex(workflow, r"(?m)^\s+run: [|>]")
+        remainder = re.sub(r"\$\{\{.*?\}\}", "", workflow, flags=re.S)
+        self.assertNotRegex(remainder, r"\b(?:github|secrets|inputs|vars|needs|steps|matrix|env)\s*[.\[]")
+        for forbidden in ("secrets.", "pull_request", "workflow_dispatch", "workflow_run", "GITHUB_EVENT_PATH", "continue-on-error",
+                          "contents:", "pull-requests:", "actions:", "id-token", "write-all", "read-all", "anthropic", "openai", "claude", "codex"):
+            self.assertNotIn(forbidden, workflow.lower() if forbidden.islower() else workflow)
+
+    def test_it_may_write_to_issues_and_to_nothing_else(self):
+        self.check(self.workflow)
+
+    def test_the_guard_refuses_more(self):
+        workflow = self.workflow
+        mutations = (
+            workflow.replace("      issues: write\n", "      issues: write\n      contents: write\n"),
+            workflow.replace("      issues: write\n", "      issues: write\n      pull-requests: write\n"),
+            workflow.replace("permissions: {}", "permissions: write-all"),
+            workflow.replace("    permissions:\n      issues: write\n", "    permissions: write-all\n"),
+            workflow + "  extra:\n    runs-on: ubuntu-latest\n    permissions:\n      contents: write\n    steps: []\n",
+            workflow.replace("types: [opened, edited, reopened]", "types: [opened, edited, reopened, labeled]"),
+            workflow.replace("  issues:\n    types: [opened, edited, reopened]\n", "  issues:\n"),
+            workflow.replace("  issues:\n", "  issue_comment:\n    types: [created]\n  issues:\n"),
+            workflow.replace("ISSUE_NUMBER: ${{ github.event.issue.number }}", "ISSUE_TITLE: ${{ github.event.issue.title }}"),
+            workflow.replace("run: python3 tooling/decide/reply.py", 'run: python3 tooling/decide/reply.py "${{ github.event.issue.body }}"'),
+            workflow.replace("run: python3 tooling/decide/reply.py", "run: python3 tooling/decide/reply.py && gh issue close $ISSUE_NUMBER"),
+            workflow.replace("      - name: Read main without a credential\n",
+                             "      - uses: actions/checkout@main\n      - name: Read main without a credential\n"),
+            workflow.replace("--branch main", "--branch \"$GITHUB_HEAD_REF\""),
+        )
+        for number, mutation in enumerate(mutations):
+            self.assertNotEqual(mutation, workflow, number)
+            with self.subTest(mutation=number), self.assertRaises(AssertionError):
+                self.check(mutation)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -8,16 +8,44 @@ on:
   schedule:
     - cron: '11,26,41,56 * * * *'
   workflow_dispatch:
+  # An answer posted from the Decide page. The gate job decides whether it may start a build.
+  issues:
+    types: [opened, edited, reopened, closed]
 
 permissions: {}
 concurrency:
-  group: docs-site-${{ github.event_name == 'pull_request_target' && github.event.pull_request.number || 'main' }}
+  # An issue's run waits only on runs for the same issue, so an issue from a stranger can
+  # never push a team answer's build out of the queue. The deploy job has a queue of its own.
+  group: docs-site-${{ github.event_name == 'pull_request_target' && github.event.pull_request.number || github.event_name == 'issues' && format('answer-{0}', github.event.issue.number) || 'main' }}
   cancel-in-progress: false
 
 jobs:
+  gate:
+    # Every event passes except an issue. An issue passes only when it is an answer from the
+    # Decide page whose author has the Triage role or higher, asked of GitHub now. Anything
+    # else stops here: no snapshot, no build, no deploy. Nothing a person typed is read.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: read
+    outputs:
+      go: ${{ steps.gate.outputs.go }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+      - id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+        run: python3 tooling/decide/gate.py
+
   collect:
+    needs: gate
     if: >-
-      github.ref == 'refs/heads/main' &&
+      needs.gate.outputs.go == 'yes' && github.ref == 'refs/heads/main' &&
       (github.event_name != 'pull_request_target' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -26,6 +54,7 @@ jobs:
       pull-requests: read
       checks: read
       statuses: read
+      issues: read
     outputs:
       source_sha: ${{ steps.source.outputs.sha }}
     steps:
@@ -55,7 +84,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(github.event_name == 'schedule' && '["ubuntu-latest"]' || '["ubuntu-latest", "macos-26", "windows-latest"]') }}
+        os: ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'issues') && '["ubuntu-latest"]' || '["ubuntu-latest", "macos-26", "windows-latest"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 5
     permissions:
@@ -119,9 +148,13 @@ jobs:
     needs: build
     if: >-
       github.ref == 'refs/heads/main' &&
-      (github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+      (github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'issues')
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # One deploy at a time, whichever run it belongs to.
+    concurrency:
+      group: docs-site-deploy
+      cancel-in-progress: false
     permissions:
       pages: write
       id-token: write
