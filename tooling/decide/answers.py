@@ -240,6 +240,16 @@ class GitHub:
     def open_pulls(self) -> list[dict]:
         return self._get(f"repos/{self.repository}/pulls?state=open&per_page=100", paginate=True)
 
+    def branch_exists(self, branch: str) -> bool:
+        """Whether this repository has the branch. The name is this code's own, never typed text."""
+        try:
+            self._get(f"repos/{self.repository}/git/ref/heads/{branch}")
+        except subprocess.CalledProcessError as error:
+            if "HTTP 404" in (error.stderr or ""):
+                return False
+            raise
+        return True
+
     def comment(self, number: int, body: str) -> None:
         self._run(["api", f"repos/{self.repository}/issues/{int(number)}/comments", "--method", "POST", "--input", "-"],
                   {"body": body})

@@ -90,8 +90,10 @@ For a local look with made-up answers, add `--answer-fixtures tooling/site/answe
 | One comment on the answer: thanks and where to see it, or what is wrong and what to do. If the answer is edited, the same comment is rewritten | [decision-answer.yml](../../.github/workflows/decision-answer.yml), which runs [reply.py](../../tooling/decide/reply.py) | `issues: write` and nothing else. It cannot change a file, a branch, a pull request or the site |
 | The site build is started, for an answer from the team and for nothing else | [decision-site.yml](../../.github/workflows/decision-site.yml), which runs [rebuild.py](../../tooling/decide/rebuild.py) | `actions: write` and `issues: read`. It starts the Documentation site workflow on `main`. It cannot change a file, a branch, a pull request or an issue |
 | The answers are read for the page | The `collect` job of [docs-site.yml](../../.github/workflows/docs-site.yml), [collect.py](../../tooling/site/collect.py) | Read only |
+| An answer the maintainer accepted is checked, and a refusal is said on the answer | The `accept` job of [decision-record.yml](../../.github/workflows/decision-record.yml), which runs [record.py](../../tooling/decide/record.py) | `issues: write` and nothing else |
+| The record is changed on a branch `decision/<record id>` and a pull request is opened | The `record` job of the same workflow, which runs only after `accept` says yes and checks everything again | `contents: write`, `pull-requests: write`, `issues: write`. The only job in this repository that may push. It never merges |
 
-Both small workflows use no action. Each reads `main` as anyone can read a public repository, with no token, and runs one script from it. The maintainer chose the separate starting workflow on 2026-12-03: every site build then waits in the one queue it always has, so an older snapshot can never be deployed over a newer one.
+These workflows use no action. Each job reads `main` as anyone can read a public repository, with no token, and runs one script from it. The maintainer chose the separate starting workflow on 2026-12-03: every site build then waits in the one queue it always has, so an older snapshot can never be deployed over a newer one.
 
 **Who is shown.** An answer is shown, counted and listed under "Answers waiting for you" only when its author has the Triage role or higher on this repository. GitHub is asked for the role each time: by the reply, by the workflow that starts the build, and at every build. An answer from anyone else gets one polite reply. It is never held by the site, and it starts no build and no deploy: no run of the site workflow starts for it at all. If GitHub cannot be asked, nobody is treated as off the team by mistake: the reply and the starting workflow fail and do nothing, and the page shows no answers and says they could not be read.
 
@@ -100,6 +102,30 @@ Both small workflows use no action. Each reads `main` as anyone can read a publi
 **What the page shows.** Under each card: who thinks what, with the note, and a count for each choice. A person's newest answer to a question replaces his older ones. Each answer has a link, "Chad: accept this", that opens that answer on GitHub. The home page's "Needs your attention" gains "Answers waiting for you" with the count and links.
 
 **How long it takes.** A scheduled build of this site takes about a minute and a half from start to deployed (measured on 2026-12-03: collect 15 s, tests 9 s, build 37 s, deploy 12 s, plus waiting for runners). The workflow that starts it adds one short job in front. So an answer from the team should be on the page two to three minutes after it is posted, or a build later if one was already running. If that run is lost, the scheduled build picks the answer up within fifteen minutes. An answer that is closed leaves the page the same way. Removing the label from an answer, or deleting it, waits for the scheduled build. **NOT VERIFIED**: none of this can run until these workflows are on `main`.
+
+### Accepting an answer
+
+The maintainer accepts an answer by adding the label `decision-accepted` to it, or by posting the answer himself: his own answer needs no label. [decision-record.yml](../../.github/workflows/decision-record.yml) then opens a pull request that writes the answer into the question's record. **Nothing is decided until he merges that pull request**, and a record keeps `decided_by: maintainer`. His steps, and how to say no, are in [Decide from the site](DECIDE-FROM-THE-SITE.md).
+
+**Who can accept.** GitHub is asked who last added the label and what role that person has. Only the admin role counts. A label added by anyone else gets one reply saying so, and nothing is recorded. An answer whose author is not on the team is refused even when the maintainer labels it. A new issue from anyone but the maintainer does not start this workflow's jobs at all.
+
+**What is checked, twice.** First in the job that can only write to issues, then again in the job that can push: the answer is still the form's three boxes, its question is still open on `main`, its choice still reads as the record's choice reads, and its author has no newer answer to the same question. An answer that fails any of these gets one reply that says which, in the script's own words.
+
+**What is written.** One file under `docs/decisions/`, and nothing else:
+
+| The answer | What the pull request changes |
+|---|---|
+| A lettered choice | `status: decided`, `decided_on` (the date in UTC on which the workflow ran), `option`, `proposed_by` and `answer_number`. The Answer section becomes the choice in the record's own words and who proposed and accepted it. One line is added under Source. `recorded_from`, the Question and the Consequences stay as they were |
+| "None of these" or "I need more information" | Nothing is decided. A dated open note is added to the end of the Question section, and the record stays `open` |
+| An answer in words, to an Atlas item that has no record | A new record `docs/decisions/<date>-<item id>.md` in the record format, with the Atlas item's wording as its Question, `option: note` and `atlas_item` |
+
+A note travels as data. It is copied into the record inside a fenced block with `> ` at the start of every line, so no line of it can be read as a heading, a lettered choice or a field, by Markdown or by this project's own readers; the fence is longer than any run of backticks in the note. The note is in no command, path, branch name, commit message, pull request title or pull request description. It is also left out of everything derived from the record: on a card, in a list and in the task brief an agent copies, one line says that what was typed is quoted in the record, and the typed text itself stays in the record's own file. The description tells the maintainer to read the note under **Files changed** before he merges.
+
+**What stops it.** Before pushing, the script fails unless the one path that differs from `main` is that record. If a pull request for the record is already open it changes nothing and replies with a link to it. If the branch is left over from a closed pull request it changes nothing and says to delete the branch: it never pushes over a branch. If GitHub refuses to open the pull request it says which setting to tick. The pull request closes every open team answer to the question when it merges; an open note closes only the answer it came from.
+
+**What the maintainer must set once.** Settings, then Actions, then General; under "Workflow permissions", tick **Allow GitHub Actions to create and approve pull requests**. On 2026-12-04 it was off for this repository (`can_approve_pull_request_reviews: false`). Because a workflow opens the pull request, its checks wait until he presses **Approve workflows to run** in the merge box.
+
+**NOT VERIFIED**: the script was run against a made-up GitHub and a real git repository on a workstation. Nothing here can run on GitHub until the workflow is on `main`.
 
 ## What is included and omitted
 
@@ -111,7 +137,7 @@ Every HTML page, including the Atlas and generated indexes, gets a `robots` **no
 
 ## Turn it off
 
-The maintainer can disable the Documentation site workflow to stop future builds, and unpublish the site in repository Settings → Pages to remove the existing deployment. To stop answers only: disable the workflows **Answer to a decision** (no more replies) and **Answer shows on the site** (an answer then waits for the scheduled build), and delete `.github/ISSUE_TEMPLATE/decision-answer.yml` in a pull request (**Post my answer** then opens a blank page on GitHub instead of the form). Answers already posted stay on GitHub; closing one takes it off the page. Disabling the workflow alone leaves the last site available. No source documents need to be deleted. Removing the workflow and `tooling/site/` in a later pull request also leaves the Markdown usable in GitHub and Obsidian.
+The maintainer can disable the Documentation site workflow to stop future builds, and unpublish the site in repository Settings → Pages to remove the existing deployment. To stop answers only: disable the workflows **Answer to a decision** (no more replies), **Answer shows on the site** (an answer then waits for the scheduled build) and **Record an accepted answer** (accepting an answer then opens no pull request, and a decision is recorded with prompt P17 as before), and delete `.github/ISSUE_TEMPLATE/decision-answer.yml` in a pull request (**Post my answer** then opens a blank page on GitHub instead of the form). Answers already posted stay on GitHub; closing one takes it off the page. Disabling the workflow alone leaves the last site available. No source documents need to be deleted. Removing the workflow and `tooling/site/` in a later pull request also leaves the Markdown usable in GitHub and Obsidian.
 
 ## Official references
 

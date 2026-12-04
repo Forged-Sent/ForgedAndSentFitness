@@ -24,7 +24,7 @@ import runpy
 from pathlib import Path, PurePosixPath
 
 _records = runpy.run_path(str(Path(__file__).with_name("records.py")))
-read_record, plain = _records["read"], _records["plain"]
+read_record, plain, without_quoted = _records["read"], _records["plain"], _records["without_quoted"]
 
 DECISIONS = re.compile(r"docs/decisions/\d{4}-\d{2}-\d{2}-[^/]+\.md\Z")
 WORK = "docs/knowledge/WORK.md"
@@ -39,6 +39,15 @@ MARKED_PROMPT_KINDS = {"original", "blocked"}
 TRACKED_FROM = "2026-12-02"
 DETAIL_LIMIT = 1500
 ANSWER_SHOWN = 600
+
+
+def said(answer: str) -> str:
+    """A record's answer as it is passed on to a page or a task brief.
+
+    A note a person typed, which the record workflow quotes in the record, is not passed on:
+    one line says it is there. An agent that applies a decision reads the record for it.
+    """
+    return plain(without_quoted(answer))
 
 
 def excerpt(text: str, limit: int) -> str:
@@ -175,7 +184,7 @@ def decision_effects(root: Path, known: set[str], data: dict, fail) -> None:
             decided.append({**summary, "decidedOn": record["decidedOn"], "option": record["option"], "tracked": tracked,
                             "proposedBy": record["proposedBy"],
                             # The page shows the excerpt; the prompt that applies the decision gets all of it.
-                            "answer": excerpt(plain(record["answer"]), ANSWER_SHOWN), "answerText": plain(record["answer"]),
+                            "answer": excerpt(said(record["answer"]), ANSWER_SHOWN), "answerText": said(record["answer"]),
                             "needsUpdate": waiting})
             for entry in waiting:
                 needs.setdefault(entry["path"], []).append({"id": record["id"], "title": record["title"], "path": path})
@@ -186,7 +195,7 @@ def decision_effects(root: Path, known: set[str], data: dict, fail) -> None:
                     "id": record["id"], "title": record["title"], "path": path, "status": record["status"],
                     "decidedOn": record["decidedOn"], "option": record["option"],
                     # All of it: a brief must not lose a condition at the end of a long answer.
-                    "answer": plain(record["answer"])}
+                    "answer": said(record["answer"])}
 
     for blocker in blockers.values():
         if blocker["type"] != "decision" or not blocker["open"] or blocker.get("record") in records:

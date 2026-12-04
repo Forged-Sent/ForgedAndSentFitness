@@ -1,0 +1,68 @@
+name: Record an accepted answer
+# When the maintainer accepts an answer (he adds the label decision-accepted, or the answer
+# is his own), this opens a pull request that writes it into the question's record under
+# docs/decisions/. It never merges. Nothing is decided until he merges that pull request.
+#
+# Two jobs. "accept" can only write to issues: it asks GitHub who added the label and what
+# role each person has, checks the answer against main, and says why when nothing is to be
+# recorded. "record" runs only after that and checks everything again; it is the one job in
+# this repository's answer workflows that may push a branch and open a pull request, and
+# its script refuses to push when anything but one record changed.
+#
+# What a person typed is never in this file's expressions or commands. The script reads it
+# from GitHub's API and copies a note into the record as quoted text, nowhere else.
+# No AI model runs here. No action is used. See docs/development/DECIDE-FROM-THE-SITE.md.
+on:
+  issues:
+    types: [opened, labeled]
+
+permissions: {}
+
+jobs:
+  accept:
+    # A new issue from anyone but the maintainer starts nothing here, and neither does any other label.
+    if: (github.event.action == 'opened' && github.event.issue.user.login == 'Chadillac12') || (github.event.action == 'labeled' && github.event.label.name == 'decision-accepted')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    outputs:
+      go: ${{ steps.check.outputs.go }}
+    steps:
+      # main, read as anyone may read a public repository: no token, no action, nothing kept.
+      - name: Read main without a credential
+        run: git clone --quiet --depth 1 --branch main "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" main
+      - name: Check who accepted the answer, and the answer against main
+        id: check
+        working-directory: main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          EVENT_ACTION: ${{ github.event.action }}
+          EVENT_LABEL: ${{ github.event.label.name }}
+        run: python3 tooling/decide/record.py accept
+
+  record:
+    needs: accept
+    if: needs.accept.outputs.go == 'yes'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # One record at a time, so two accepted answers cannot race for one branch.
+    concurrency:
+      group: decision-record
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    steps:
+      - name: Read main without a credential
+        run: git clone --quiet --depth 1 --branch main "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" main
+      - name: Check again, change the one record, push its branch and open the pull request
+        working-directory: main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          EVENT_ACTION: ${{ github.event.action }}
+          EVENT_LABEL: ${{ github.event.label.name }}
+        run: python3 tooling/decide/record.py record

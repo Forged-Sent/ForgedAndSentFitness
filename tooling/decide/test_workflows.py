@@ -17,6 +17,7 @@ ROOT = Path(__file__).resolve().parents[2]
 FORM = ROOT / ".github/ISSUE_TEMPLATE" / answers.FORM
 ANSWER = ROOT / ".github/workflows/decision-answer.yml"
 SITE = ROOT / ".github/workflows/decision-site.yml"
+RECORD = ROOT / ".github/workflows/decision-record.yml"
 CLONE = 'git clone --quiet --depth 1 --branch main "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" main'
 FORBIDDEN = ("secrets.", "pull_request", "workflow_dispatch", "workflow_run", "GITHUB_EVENT_PATH", "continue-on-error",
              "contents:", "pull-requests:", "id-token", "write-all", "read-all", "anthropic", "openai", "claude", "codex")
@@ -160,6 +161,116 @@ class AnswerWorkflowTests(unittest.TestCase):
             self.assertNotEqual(mutation, workflow, number)
             with self.subTest(mutation=number), self.assertRaises(AssertionError):
                 self.check(mutation)
+
+
+class RecordWorkflowTests(unittest.TestCase):
+    """decision-record.yml: the one job that may push a branch and open a pull request."""
+
+    ENV = ("          GH_TOKEN: ${{ github.token }}\n          ISSUE_NUMBER: ${{ github.event.issue.number }}\n"
+           "          EVENT_ACTION: ${{ github.event.action }}\n          EVENT_LABEL: ${{ github.event.label.name }}\n")
+    STEP_KEYS = {"accept": ["name", "run", "name", "id", "working-directory", "env", "run"],
+                 "record": ["name", "run", "name", "working-directory", "env", "run"]}
+    JOB_KEYS = {"accept": ["if", "runs-on", "timeout-minutes", "permissions", "outputs", "steps"],
+                "record": ["needs", "if", "runs-on", "timeout-minutes", "concurrency", "permissions", "steps"]}
+
+    def setUp(self):
+        self.workflow = RECORD.read_text(encoding="utf-8")
+
+    def check(self, workflow):
+        permissions(self, workflow, {"accept": {"issues": "write"},
+                                     "record": {"contents": "write", "issues": "write", "pull-requests": "write"}})
+        self.assertEqual(re.findall(r"(?ms)^on:\n(.*?)(?=^\S|\Z)", workflow), ["  issues:\n    types: [opened, labeled]\n\n"])
+        # No action at all, so there is none to pin; every step runs one listed command.
+        self.assertNotRegex(workflow, r"\buses\s*:")
+        self.assertEqual(re.findall(r"(?m)^\s+(?:- )?run:[ \t]*(.*)$", workflow),
+                         [CLONE, "python3 tooling/decide/record.py accept", CLONE, "python3 tooling/decide/record.py record"])
+        self.assertEqual(len(re.findall(r"\brun\s*:", workflow)), 4)
+        self.assertEqual(len(re.findall(r"(?m)^\s*- ", workflow.split("\njobs:\n")[1])), 4, "a list item that is not a step")
+        # What comes from the event: the issue's number, which event it was, and the name of the
+        # label added. Nothing a person typed. Each goes into the environment, never a command.
+        self.assertEqual(expressions(workflow), Counter({"github.token": 2, "github.event.issue.number": 2, "github.event.action": 2,
+                                                         "github.event.label.name": 2, "steps.check.outputs.go": 1}))
+        self.assertEqual(re.findall(r"(?m)^        env:[^\n]*\n((?:          [^\n]*\n)*)", workflow), [self.ENV, self.ENV])
+        self.assertEqual(len(re.findall(r"\benv\s*:", workflow)), 2)
+        self.assertEqual(re.findall(r"(?m)^    if: (.*)$", workflow),
+                         ["(github.event.action == 'opened' && github.event.issue.user.login == 'Chadillac12') || (github.event.action == 'labeled' && github.event.label.name == 'decision-accepted')",
+                          "needs.accept.outputs.go == 'yes'"])
+        self.assertEqual(len(re.findall(r"\bif\s*:", workflow)), 2)
+        found = jobs(self, workflow)
+        for job, text in found.items():
+            self.assertEqual(re.findall(r"(?m)^    ([a-z-]+):", text), self.JOB_KEYS[job], job)
+            self.assertEqual(re.findall(r"(?m)^      (?:- |  )([A-Za-z_-]+):", text.split("    steps:\n")[1]), self.STEP_KEYS[job], job)
+            self.assertIn("    runs-on: ubuntu-latest\n", text)
+        self.assertIn(f"github.event.issue.user.login == '{answers.MAINTAINER}'", workflow)
+        # The job that can push runs only after the job that cannot, and only on its yes.
+        self.assertIn("    needs: accept\n    if: needs.accept.outputs.go == 'yes'\n", found["record"])
+        self.assertIn("    outputs:\n      go: ${{ steps.check.outputs.go }}\n", found["accept"])
+        self.assertIn("    concurrency:\n      group: decision-record\n      cancel-in-progress: false\n", found["record"])
+        remainder = re.sub(r"(?m)^    if: .*$", "", re.sub(r"\$\{\{.*?\}\}", "", workflow, flags=re.S))
+        self.assertNotRegex(remainder, r"\b(?:github|secrets|inputs|vars|needs|steps|matrix|env)\s*[.\[]")
+        for forbidden in ("secrets.", "pull_request", "workflow_dispatch", "workflow_run", "GITHUB_EVENT_PATH", "continue-on-error",
+                          "id-token", "write-all", "read-all", "anthropic", "openai", "claude", "codex", "shell:", "defaults:",
+                          "container:", "services:", "BASH_ENV", "PATH:", "LD_PRELOAD", "PYTHONPATH", "--force", "issue.title",
+                          "issue.body", "comment.body", "user.name", "sender", "actor", "actions: write", "pages:"):
+            self.assertNotIn(forbidden, workflow.lower() if forbidden.islower() else workflow)
+
+    def test_one_job_may_push_and_open_a_pull_request_and_the_other_may_only_reply(self):
+        self.check(self.workflow)
+
+    def test_the_guard_refuses_more(self):
+        workflow = self.workflow
+        mutations = (
+            workflow.replace("    permissions:\n      issues: write\n    outputs:", "    permissions:\n      issues: write\n      contents: write\n    outputs:"),
+            workflow.replace("      pull-requests: write\n", "      pull-requests: write\n      actions: write\n"),
+            workflow.replace("permissions: {}", "permissions:\n  contents: write"),
+            workflow.replace("    needs: accept\n", ""),
+            workflow.replace("    if: needs.accept.outputs.go == 'yes'\n", ""),
+            workflow.replace("needs.accept.outputs.go == 'yes'", "always()"),
+            workflow.replace("github.event.issue.user.login == 'Chadillac12'", "github.event.issue.user.login != ''"),
+            workflow.replace("types: [opened, labeled]", "types: [opened, labeled, edited]"),
+            workflow.replace("  issues:\n", "  issue_comment:\n    types: [created]\n  issues:\n"),
+            workflow.replace("  issues:\n    types: [opened, labeled]\n", "  pull_request_target:\n"),
+            workflow.replace("          EVENT_LABEL: ${{ github.event.label.name }}\n        run: python3 tooling/decide/record.py record",
+                             "          TITLE: ${{ github.event.issue.title }}\n        run: python3 tooling/decide/record.py record"),
+            workflow.replace("run: python3 tooling/decide/record.py record", 'run: python3 tooling/decide/record.py record "${{ github.event.issue.body }}"'),
+            workflow.replace("run: python3 tooling/decide/record.py record", "run: git push --force origin HEAD:main"),
+            workflow.replace("run: python3 tooling/decide/record.py accept", 'run: echo "${{ github.event.label.name }}"'),
+            workflow + "      - run: gh pr merge --auto\n",
+            workflow.replace("      - name: Read main without a credential\n", "      - uses: actions/checkout@main\n      - name: Read main without a credential\n", 1),
+            workflow.replace("        working-directory: main\n", "        working-directory: main\n        shell: python {0}\n", 1),
+            workflow.replace("          ISSUE_NUMBER:", "          GH_REPO: someone/else\n          ISSUE_NUMBER:", 1),
+            workflow.replace("    runs-on: ubuntu-latest\n    timeout-minutes: 10\n", "    runs-on: self-hosted\n    timeout-minutes: 10\n"),
+            workflow.replace("      cancel-in-progress: false\n", "      cancel-in-progress: true\n"),
+            workflow + "  merge:\n    runs-on: ubuntu-latest\n    permissions:\n      contents: write\n    steps: []\n",
+        )
+        for number, mutation in enumerate(mutations):
+            self.assertNotEqual(mutation, workflow, number)
+            with self.subTest(mutation=number), self.assertRaises(AssertionError):
+                self.check(mutation)
+
+    def test_no_other_workflow_of_this_repository_may_write_contents(self):
+        writers = sorted(path.name for path in (ROOT / ".github/workflows").glob("*.y*ml")
+                         if re.search(r"(?m)^\s*contents:\s*write\b|write-all", path.read_text(encoding="utf-8")))
+        self.assertEqual(writers, ["decision-record.yml"])
+
+    def test_the_agent_instructions_name_this_job_and_no_other(self):
+        rules = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
+        self.assertIn("It is the `record` job of `.github/workflows/decision-record.yml`, the only job in this repository with `contents: write`.", rules)
+
+    def test_it_adds_no_job_to_the_required_gate(self):
+        gate = (ROOT / ".github/workflows/ci-gate.yml").read_text(encoding="utf-8")
+        self.assertNotIn("decision-record", gate)
+        self.assertNotIn("record.py", gate)
+
+    def test_the_script_takes_from_the_event_only_what_the_workflow_gives_it(self):
+        script = (ROOT / "tooling/decide/record.py").read_text(encoding="utf-8")
+        self.assertEqual(sorted(set(re.findall(r"os\.environ(?:\.get\(|\[)\"([A-Z_]+)\"", script))),
+                         ["EVENT_ACTION", "EVENT_LABEL", "GH_TOKEN", "GITHUB_OUTPUT", "ISSUE_NUMBER"])
+        for forbidden in ("shell=True", "os.system", "eval(", "exec(", "--force", "GITHUB_EVENT_PATH", "git\", \"merge", "pulls/{", "/merge"):
+            self.assertNotIn(forbidden, script)
+        # Every git and gh command is a list of this code's own words.
+        self.assertEqual(len(re.findall(r"subprocess\.run\(", script)), 1)
+        self.assertIn('subprocess.run(["git", *args]', script)
 
 
 class SiteWorkflowTests(unittest.TestCase):

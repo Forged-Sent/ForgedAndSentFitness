@@ -50,4 +50,8 @@ Quote a value that holds YAML punctuation, such as a colon followed by a space o
 
 The body has four sections, each a heading of its own: **Question**, **Answer**, **Consequences**, **Source**. Keep each short. The Answer quotes the maintainer. Consequences says what changes and where, and what the record does not decide. Source says where the answer was given and which pull request, contract or board row it belongs to.
 
+## A record changed by the workflow
+
+By the maintainer's decision D3 of 2026-12-02, one workflow may open the pull request that records an answer he accepted on the [Decide page](../development/DOCS-SITE.md#accepting-an-answer). It fills in `status`, `decided_on`, `option`, `proposed_by` and `answer_number`, writes the Answer section in the record's own words for the choice, and adds one line under Source. A note that came with the answer is copied as quoted text in a fenced block, exactly as typed. "None of these" and "I need more information" decide nothing: they add a dated open note to the Question section. The rule above is unchanged: the record means what it says only once he merges that pull request.
+
 `README.md` and `TEMPLATE.md` in this folder are not records; the generator skips those two names. `index.md` is reserved for the generated register.
