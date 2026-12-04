@@ -95,6 +95,18 @@ Every decision the app still needs is a question: each decision record under `do
 
 A record written for an item that had none says so in an optional `atlas_item` field holding the item's id. That ties the two with no edit to `page-flow.json`: the item then opens and closes with the record. An `atlas_item` that matches no decision item is ignored. Two records that claim the same item fail the build and the fault names both, unless one of them is superseded. A record with `practice: yes` is a practice question: it is shown last on the Decide page and counted nowhere, here or there.
 
+### What a decision changes, and what still has to follow it
+
+All of this is worked out at build time from the decision records. No file is edited by it.
+
+- **What an answer changes.** For each open question the builder lists the files tied to it: the contracts it affects (its `affects` field, and the contracts of what it holds up), the work board when it holds up a row, and the task prompts written for one slice (kinds `original` and `blocked`). General prompts such as P15 and P17 are templates and are never listed. The Decide page shows the list on the card, folded.
+- **Task briefs read decided records.** Once a record reads `status: decided`, every brief copied for a screen or release item that waited on it carries one line under "Decided, and to be followed": the question, the date, the answer in the record's words, and the record's path. Text a person typed that is quoted in the record is left out of the line and replaced by a pointer to the record. A superseded record gives a brief nothing; the record that replaced it does.
+- **Needs update.** A decided record names what has been brought into line with it in its optional `updated` field: feature ids, ADR numbers, prompt ids or paths. Any file on the derived list that the record does not name is marked **Needs update: <the question>**: on that contract, prompt or work-board row in a selected screen, in the brief (so an agent knows the file is behind the decision), in a **Decided, still to apply** block near the top of the page flow, on the Decide page under the same heading, and on the site's home page under "Needs your attention". The mark clears when the record names the file. File dates are never compared.
+- **Only from 2026-12-02.** A record decided before that date is never marked, whatever it names. The 33 records recorded before the mark existed would otherwise all have listed themselves. A practice record is never marked either.
+- **It is drift, not a failure.** "Needs update" never turns `ci-gate` red for a pull request that did not touch it, with or without `--strict`. What does fail the build, in every mode, is a record that names something that does not exist: an unknown feature id, ADR, prompt or path in `affects` or `updated`.
+
+The page prints these; it works none of them out. `tooling/decide/effects.py` builds the list, the marks and each brief's line, and its tests cover every kind of reference. `page-flow.js` has no automated test of its own for this: it was checked in a browser on a trial copy.
+
 ### What the numbers count
 
 - **Built:** scope items that exist in the Flutter app, out of every item listed for the finished app.

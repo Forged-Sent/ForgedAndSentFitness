@@ -50,6 +50,18 @@ def said(answer: str) -> str:
     return plain(without_quoted(answer))
 
 
+def brief_line(decision: dict, waiting: list[str]) -> str:
+    """One decided answer as a task brief states it: the question, the answer, its record."""
+    # Said once: a record's Answer usually opens with the letter itself ("A. ...").
+    lettered = len(decision["option"]) == 1 and not decision["answer"].startswith(decision["option"] + ". ")
+    chosen = f", option {decision['option']}" if lettered else ""
+    line = (f"{decision['title']} Decided {decision['decidedOn']}{chosen}: {decision['answer']} "
+            f"[record: {decision['path']}]")
+    if waiting:
+        line += " [not yet brought into line with it: " + "; ".join(waiting) + "]"
+    return line
+
+
 def excerpt(text: str, limit: int) -> str:
     """Text for showing, never for acting on: a cut one ends in an ellipsis."""
     return text if len(text) <= limit else text[:limit].rstrip() + " …"
@@ -189,13 +201,18 @@ def decision_effects(root: Path, known: set[str], data: dict, fail) -> None:
             for entry in waiting:
                 needs.setdefault(entry["path"], []).append({"id": record["id"], "title": record["title"], "path": path})
         if record["status"] != "open":
+            decision = {
+                "id": record["id"], "title": record["title"], "path": path, "status": record["status"],
+                "decidedOn": record["decidedOn"], "option": record["option"],
+                # All of it: a brief must not lose a condition at the end of a long answer.
+                "answer": said(record["answer"])}
+            if record["status"] == "decided":
+                # The line a task brief carries for anything that waited on this. A superseded
+                # record carries none: the record that replaced it is the one to follow.
+                decision["brief"] = brief_line(decision, [e["path"] for e in files if not e.get("updated", True)]
+                                               if record["decidedOn"] >= TRACKED_FROM and not record["practice"] else [])
             for ident in ids:
-                # A task brief for something that waited on this carries the answer.
-                blockers[ident]["decision"] = {
-                    "id": record["id"], "title": record["title"], "path": path, "status": record["status"],
-                    "decidedOn": record["decidedOn"], "option": record["option"],
-                    # All of it: a brief must not lose a condition at the end of a long answer.
-                    "answer": said(record["answer"])}
+                blockers[ident]["decision"] = decision
 
     for blocker in blockers.values():
         if blocker["type"] != "decision" or not blocker["open"] or blocker.get("record") in records:
