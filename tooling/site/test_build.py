@@ -134,6 +134,12 @@ class BuildTests(unittest.TestCase):
 
 
 class AnswerFixtureTests(unittest.TestCase):
+    def test_a_practice_answer_is_not_counted_in_the_summary(self):
+        view = {"cards": [{"practice": False, "answers": [{"number": 1}, {"number": 2}]},
+                          {"practice": False, "answers": []},
+                          {"practice": True, "answers": [{"number": 3}]}]}
+        self.assertEqual(build.answers_shown(view), 2)
+
     def test_made_up_answers_replace_a_failed_read_and_its_notice(self):
         import build
         data = {"answers": [], "answers_error": True}

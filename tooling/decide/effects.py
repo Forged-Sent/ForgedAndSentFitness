@@ -180,9 +180,12 @@ def decision_effects(root: Path, known: set[str], data: dict, fail) -> None:
         files = affected(holds, record["affects"])
         # An answer posted before the record existed still finds its question.
         aliases = [ATLAS_PREFIX + ident for ident in sorted(ids) if blockers[ident].get("recordFromItem")]
+        # `affects` may name a contract that is not on this branch yet (one still proposed, for
+        # example), so a name that matches nothing cannot be a fault. It is passed on and shown.
+        not_here = [name for name in record["affects"] if name != "process" and name not in contracts and name not in adrs]
         summary = {"id": record["id"], "title": record["title"], "path": path, "practice": record["practice"],
                    "aliases": aliases, "blockers": sorted(ids), "holds": holds, "affected": files,
-                   "weight": weight(holds)}
+                   "notHere": not_here, "weight": weight(holds)}
         if record["status"] == "open":
             # What the record says besides its lettered lines: the scenario and the terms a
             # colleague needs to choose. One paragraph per line.
@@ -221,7 +224,7 @@ def decision_effects(root: Path, known: set[str], data: dict, fail) -> None:
         questions.append({"id": ATLAS_PREFIX + blocker["id"], "kind": "atlas", "practice": False, "aliases": [],
                           "title": blocker["label"], "detail": blocker["detail"], "path": None,
                           "blockers": [blocker["id"]], "options": [], "holds": holds,
-                          "affected": affected(holds, []), "weight": weight(holds)})
+                          "affected": affected(holds, []), "notHere": [], "weight": weight(holds)})
 
     # What holds up the most comes first; the practice question is always last.
     questions.sort(key=lambda q: (q["practice"], -q["weight"], q["id"]))

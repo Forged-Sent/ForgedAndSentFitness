@@ -67,7 +67,11 @@ DRIVER = """
       var note = section.querySelector('textarea');
       var card = {id: section.id, before: post.getAttribute('href'), disabled: post.getAttribute('aria-disabled'),
                   preselected: Array.prototype.some.call(radios, function (r) { return r.checked; }), urls: []};
-      if (radios.length) Array.prototype.forEach.call(radios, function (radio) { radio.click(); card.urls.push(post.href); });
+      if (radios.length) {
+        Array.prototype.forEach.call(radios, function (radio) { radio.click(); card.urls.push(post.href); });
+        // With the last choice still selected, a note is typed: both must be in the address.
+        note.value = %(note)s; note.dispatchEvent(new Event('input')); card.noted = post.href;
+      }
       else { note.value = %(note)s; note.dispatchEvent(new Event('input')); card.urls.push(post.href); }
       out.push(card);
     });
@@ -136,6 +140,8 @@ def read_address(url: str) -> dict:
     query = parse_qs(parts.query, keep_blank_values=True)
     if not set(query) <= {"template", "title", "question", "option", "note"} or any(len(v) != 1 for v in query.values()):
         raise ValueError("the address carries something other than the form's fields")
+    if not {"template", "title", "question", "option"} <= set(query):
+        raise ValueError("the address leaves out one of the form's fields")
     if query.get("template") != [decide.answer_rules.FORM] or query.get("title") != ["Answer: " + query.get("question", [""])[0]]:
         raise ValueError("the address names the wrong form or title")
     if decide.answer_rules.too_long(url):
@@ -182,6 +188,16 @@ def problems(result: dict, questions: list[dict]) -> list[str]:
             keys.append(key)
         if keys != expected:
             found.append(f"{question['id']}: choices {keys}, expected {expected}")
+        if question["options"]:
+            # A note typed on a card with choices travels with the choice, whole.
+            try:
+                fields = read_address(card.get("noted") or "")
+            except ValueError as error:
+                found.append(f"{question['id']}: with a note typed, {error}")
+                continue
+            status, asked, key = decide.answer_rules.check(fields, known, set())
+            if (status, key) != ("ok", "more") or asked is not question or fields["note"] != NOTE:
+                found.append(f"{question['id']}: a note typed beside a choice did not come back with that choice, as typed")
     return found
 
 

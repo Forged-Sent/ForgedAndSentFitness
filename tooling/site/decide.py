@@ -104,6 +104,7 @@ def changes(card: dict) -> list[str]:
             lines.append("<ul>" + "".join(f"<li>{cell(row)}</li>" for row in rows) + "</ul>")
 
     group("Contracts", [e["label"] for e in card["affected"] if e["kind"] == "contract"])
+    group("Named by the record, with nothing written here for it yet", card.get("notHere") or [])
     group("Screens", [s["label"] for s in holds["screens"]])
     group("Parts of screens", [f"{i['screenLabel']}: {i['label']}" for i in holds["items"]])
     group("Release checks", holds["release"])

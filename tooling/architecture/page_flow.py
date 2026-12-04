@@ -235,8 +235,24 @@ def build_page_flow(root: Path, known: set[str], model: dict, raw: dict, strict:
             continue
         records[path] = {"path": path, "line": fields["status"][1], "status": fields["status"][0],
                          "title": fields.get("title", (path, 0))[0].strip('"'),
-                         "atlasItem": unquote(fields.get("atlas_item", ("", 0))[0])}
+                         "atlasItem": unquote(fields.get("atlas_item", ("", 0))[0]),
+                         "id": unquote(fields.get("decision_id", ("", 0))[0]),
+                         "supersedes": [name.strip() for name in unquote(fields.get("supersedes", ("", 0))[0]).split(",")
+                                        if name.strip() and name.strip() != "none"]}
     records_used: set[str] = set()
+
+    def replaces(record, other_path):
+        """Whether the record says it supersedes the other one, itself or through the records between."""
+        by_id = {found["id"]: found for found in records.values() if found["id"]}
+        target, seen, queue = records.get(other_path, {}).get("id"), set(), list(record["supersedes"])
+        while target and queue:
+            name = queue.pop()
+            if name == target:
+                return True
+            if name not in seen and name in by_id:
+                seen.add(name)
+                queue.extend(by_id[name]["supersedes"])
+        return False
 
     parse_work = runpy.run_path(str(Path(__file__).parents[1] / "knowledge/work_board.py"))["parse_work"]
     try:
@@ -308,8 +324,8 @@ def build_page_flow(root: Path, known: set[str], model: dict, raw: dict, strict:
         if not claimed or claimed.get("type") != "decision" or record["status"] == "superseded":
             continue
         holder = claimed.get("record")
-        if holder and holder != path and records.get(holder, {}).get("status") == "superseded":
-            # The inventory still names the record this one replaced: the live record takes the item.
+        if holder and holder != path and records.get(holder, {}).get("status") == "superseded" and replaces(record, holder):
+            # The inventory still names the record this one says it replaced: the live record takes the item.
             holder = None
         if holder and holder != path:
             # Whether the inventory names the other record or that record named the item itself.

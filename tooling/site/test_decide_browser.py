@@ -104,7 +104,8 @@ class CheckTests(unittest.TestCase):
         self.result = {"slug": "decide/index", "from": "", "cards": [
             {"id": "user-content-" + q["id"], "before": None, "disabled": "true", "preselected": False,
              "urls": [decide.answer_rules.form_url(q["id"], decide.answer_rules.option_label(key, q), "" if q["options"] else decide_browser.NOTE)
-                      for key in ([o["key"] for o in q["options"]] + ["none", "more"] if q["options"] else ["note"])]}
+                      for key in ([o["key"] for o in q["options"]] + ["none", "more"] if q["options"] else ["note"])],
+             **({"noted": decide.answer_rules.form_url(q["id"], decide.answer_rules.option_label("more", q), decide_browser.NOTE)} if q["options"] else {})}
             for q in self.questions]}
 
     def card(self, name):
@@ -157,10 +158,26 @@ class CheckTests(unittest.TestCase):
     def test_an_address_is_the_form_and_nothing_else(self):
         good = decide.answer_rules.form_url(W1, "None of these", "A note.")
         self.assertEqual(decide_browser.read_address(good), {"question": W1, "option": "None of these", "note": "A note."})
+        # One note, far too long, in an address that is otherwise the form's own.
+        too_long = decide.answer_rules.form_url(W1, "None of these", "x" * 9000)
+        self.assertEqual(too_long.count("note="), 1)
+        self.assertTrue(decide.answer_rules.too_long(too_long))
+        without_option = "&".join(part for part in good.split("&") if not part.startswith("option="))
+        self.assertNotIn("option=", without_option)
         for bad in (good + "#x", good.replace("issues/new", "pulls/new"), good + "&assignees=someone",
-                    good.replace("template=decision-answer.yml", "template=other.yml"), good + "&note=" + "x" * 8000):
-            with self.assertRaises(ValueError):
+                    good.replace("template=decision-answer.yml", "template=other.yml"), good + "&note=again", too_long, without_option):
+            with self.assertRaises(ValueError, msg=bad[:160]):
                 decide_browser.read_address(bad)
+
+    def test_a_note_typed_beside_a_choice_has_to_come_back_with_it(self):
+        with_choices = next(q for q in self.questions if q["options"])
+        card = self.card(with_choices["id"])
+        self.assertEqual(decide_browser.problems(self.result, self.questions), [])
+        for noted in (None, card["urls"][-1],                                                    # the note was dropped
+                      decide.answer_rules.form_url(with_choices["id"], decide.answer_rules.option_label("none", with_choices), decide_browser.NOTE),
+                      decide.answer_rules.form_url(with_choices["id"], decide.answer_rules.option_label("more", with_choices), "Water first")):
+            card["noted"] = noted
+            self.assertNotEqual(decide_browser.problems(self.result, self.questions), [], noted)
 
 
 if __name__ == "__main__":

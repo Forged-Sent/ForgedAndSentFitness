@@ -551,6 +551,21 @@ class RecordTests(Repository):
         self.assertEqual((self.pushed(), len(api.made), api.created), (["main"], 1, []))
         self.assertIn("decide-record:main-moved:after-branch", api.posted[0][1])
         self.assertIn("holds nothing yet", api.posted[0][1])
+        # After the push, before the pull request: the record is on its branch and no pull request is opened.
+        self.setUp()
+        api, looks = self.good(), []
+        go = self.go(api)
+
+        def late():
+            looks.append(1)
+            if len(looks) == 3:
+                self.move_main()
+            return plan(api)
+        with self.assertRaisesRegex(record.Refused, "main changed"):
+            record.record(api, self.root, go, TODAY, "", confirm=late)
+        self.assertEqual((self.pushed(), api.created), ([f"decision/{W1_ID}", "main"], []))
+        self.assertIn("decide-record:main-moved:after-push", api.posted[0][1])
+        self.assertIn("Delete that branch", api.posted[0][1])
 
     def test_no_character_that_ends_a_line_lets_part_of_a_note_out_of_the_quote(self):
         for end in ("\n", "\r", "\r\n", "\x0b", "\x0c", "\x1c", "\x1d", "\x1e", "\x85", " ", " "):

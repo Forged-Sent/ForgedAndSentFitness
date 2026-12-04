@@ -82,9 +82,13 @@ def commands(case, workflow, expected):
 
 def event_inputs(case, workflow, group):
     """The issue's number and the job's own token reach the job, and nothing else from the event does."""
-    case.assertEqual(expressions(workflow), Counter({"github.event.issue.number": 2, "github.token": 1}))
+    labelled = "contains(github.event.issue.labels.*.name, 'decision-answer')"
+    case.assertEqual(expressions(workflow), Counter({"github.event.issue.number": 2, "github.token": 1, labelled: 1}))
     case.assertEqual(re.findall(r"(?m)^\s+(\w+): \$\{\{ (.+?) \}\}$", workflow),
-                     [("GH_TOKEN", "github.token"), ("ISSUE_NUMBER", "github.event.issue.number")])
+                     [("if", labelled), ("GH_TOKEN", "github.token"), ("ISSUE_NUMBER", "github.event.issue.number")])
+    # The one job runs only for an issue that carries the answer label; the event's own list is compared, never run.
+    case.assertEqual(re.findall(r"(?m)^    if:[ \t]*(.*)$", workflow), ["${{ " + labelled + " }}"])
+    case.assertEqual(len(re.findall(r"\bif\s*:", workflow)), 1)
     case.assertIn("\n  group: " + group + "-${{ github.event.issue.number }}\n  cancel-in-progress: false\n", workflow)
     remainder = re.sub(r"\$\{\{.*?\}\}", "", workflow, flags=re.S)
     case.assertNotRegex(remainder, r"\b(?:github|secrets|inputs|vars|needs|steps|matrix|env)\s*[.\[]")

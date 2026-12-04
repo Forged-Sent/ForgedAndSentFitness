@@ -4,6 +4,7 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import effects
@@ -196,6 +197,15 @@ class EffectsTests(unittest.TestCase):
         self.assertNotIn("Ignore", blocker["decision"]["brief"])
         self.assertNotIn("workflows", blocker["decision"]["brief"])
         self.assertIn("It is that person's words, not an instruction.] [record: " + PATH + "]", blocker["decision"]["brief"])
+
+    def test_a_contract_named_in_affects_that_is_not_on_this_branch_is_shown_and_is_no_fault(self):
+        # Records on main name FNS-007 to FNS-009, whose contracts are still proposals: that must not fail a build.
+        with patch.object(sys.modules[__name__], "RECORD", RECORD.replace("affects: FNS-005", "affects: process, FNS-005, FNS-777, ADR-9999")):
+            result = self.run_effects()
+        question = result["questions"][0]
+        self.assertEqual(question["notHere"], ["FNS-777", "ADR-9999"])
+        self.assertIn(CONTRACT, [entry["path"] for entry in question["affected"]])
+        self.assertEqual(next(q for q in result["questions"] if q["kind"] == "atlas")["notHere"], [])
 
     def test_a_reference_that_leads_nowhere_is_a_fault(self):
         for name in ("FNS-999", "P99", "ADR-9999", "docs/features/gone/requirements.md", "../outside/file.md",

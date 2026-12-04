@@ -543,7 +543,7 @@ def pull_body(go: dict, change: Change, closes: list[int], repository: str) -> s
         "- [ ] Firebase/Auth/Firestore/Storage/scoring/private data",
         "- [x] Tooling, CI, agent instructions or security settings: one decision record, written by a workflow", "",
         "## Verification (required)", "",
-        "The workflow checked, before making the branch and again before pushing: the answer is still the form's, its question is still open on `main`, "
+        "The workflow checked, before making the branch, before pushing and before opening this pull request: the answer is still the form's, its question is still open on `main`, "
         "its choice still reads as the record's choice reads, the maintainer accepted it and has the admin role, the answer "
         "was not changed after he accepted it, `main` had not moved since it was read, the changed file is a valid record, and it is the only path that differs from `main`. **NOT VERIFIED** by the workflow: "
         "that the answer is the right one. That is yours.", "",
@@ -587,7 +587,7 @@ def record(api, root: Path, go: dict, today: str, token: str, confirm=None) -> s
     branches = f"https://github.com/{api.repository}/branches"
     again = (f"take the label `{answers.LABEL_ACCEPTED}` off this answer and add it again. {OWN_AGAIN}")
 
-    def look(stage: str, left: str, main: bool = True) -> None:
+    def look(stage: str, left: str) -> None:
         """Stop unless this is still the answer he accepted and main is still what was read.
 
         Asked again right before each thing that leaves this checkout: the branch, the push,
@@ -597,7 +597,7 @@ def record(api, root: Path, go: dict, today: str, token: str, confirm=None) -> s
         if confirm is not None and not same(go, confirm()):
             answers.say(api, number, FAMILY, EDITED["marker"] + stage, EDITED["text"] + left)
             raise Refused("the answer changed while it was being recorded; no pull request was opened")
-        if main and api.main_sha() != base:
+        if api.main_sha() != base:
             answers.say(api, number, FAMILY, f"{FAMILY}:main-moved{stage}", (
                 "`main` changed while this answer was being recorded, so no pull request was opened: "
                 f"the question may have been answered in that moment.{left}\n\nChad: if the question is still open, {again}"))
@@ -621,8 +621,7 @@ def record(api, root: Path, go: dict, today: str, token: str, confirm=None) -> s
             f"The branch `{branch}` was made, but the record could not be pushed to it, so there is no pull request.\n\n"
             f"Chad: delete the branch ({branches}), then {again}"))
         raise
-    # main is not asked about again: from here the pull request's own checks run against main as it is.
-    look(":after-push", f"\n\nThe record had already been written to the branch `{branch}`. Delete that branch: {branches}", main=False)
+    look(":after-push", f"\n\nThe record had already been written to the branch `{branch}`. Delete that branch: {branches}")
     try:
         pull = api.create_pull(branch, title, body)
     except subprocess.CalledProcessError:

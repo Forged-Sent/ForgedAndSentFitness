@@ -100,6 +100,11 @@ def reset_generated(folder: Path, work: Path) -> None:
     folder.mkdir(parents=True)
 
 
+def answers_shown(view: dict) -> int:
+    """Answers to real questions. The practice question is left out of every count, this one too."""
+    return sum(len(card["answers"]) for card in view["cards"] if not card["practice"])
+
+
 def stage_content(root: Path, content: Path, data: dict, fixtures: Path | None = None,
                   answer_fixtures: bool = False) -> dict:
     # Worked out first: the home page and Needs your attention both show its counts.
@@ -112,7 +117,7 @@ def stage_content(root: Path, content: Path, data: dict, fixtures: Path | None =
     write_register(root / "docs", content, proposals, fixtures)
     decide.write(content, data["decide"], root, answer_fixtures)
     summary.update(proposed_pages=len(proposals), open_questions=data["decide"]["open"],
-                   answers_shown=sum(len(c["answers"]) for c in data["decide"]["cards"]),
+                   answers_shown=answers_shown(data["decide"]),
                    proposal_errors={str(pr["number"]): pr["proposal_error"] for pr in data["pull_requests"]
                                     if pr.get("proposal_error")})
     return summary

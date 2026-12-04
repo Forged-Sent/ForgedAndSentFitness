@@ -591,11 +591,23 @@ class DecideTests(Fixture):
         self.record("superseded", " 2026-12-02", "", "Everything.")
         second = RECORD_PATH.replace("what-recovery-keeps", "what-recovery-keeps-again")
         text = FULL_RECORD.format(status="decided", decided=" 2026-12-03", extra="atlas_item: recovery\noption: A\n", answer="Only the last week.")
-        (self.root / second).write_text(text.replace("what-recovery-keeps", "what-recovery-keeps-again"), encoding="utf-8")
+        text = text.replace("decision_id: 2026-12-01-what-recovery-keeps", "decision_id: 2026-12-01-what-recovery-keeps-again")
+        # A record that only names the same item is not the one that replaced it: the build says so.
+        (self.root / second).write_text(text, encoding="utf-8")
         self.known.add(second)
-        result = self.build()
-        blocker = next(b for b in result["blockers"] if b["id"] == "recovery")
-        self.assertEqual((blocker["record"], blocker["open"], blocker["decision"]["answer"]), (second, False, "Only the last week."))
+        with self.assertRaisesRegex(ValueError, "atlas_item: recovery is already claimed by " + RECORD_PATH):
+            self.build()
+        # The record that says it supersedes the old one takes the item, directly or through another record.
+        between = RECORD_PATH.replace("what-recovery-keeps", "what-recovery-keeps-between")
+        for supersedes, extra_record in (("2026-12-01-what-recovery-keeps", None), ("2026-12-01-what-recovery-keeps-between", between)):
+            (self.root / second).write_text(text.replace("atlas_item: recovery\n", f"atlas_item: recovery\nsupersedes: {supersedes}\n"), encoding="utf-8")
+            if extra_record:
+                middle = FULL_RECORD.format(status="superseded", decided=" 2026-12-02", extra="supersedes: 2026-12-01-what-recovery-keeps\n", answer="Half.")
+                (self.root / extra_record).write_text(middle.replace("decision_id: 2026-12-01-what-recovery-keeps", "decision_id: 2026-12-01-what-recovery-keeps-between"), encoding="utf-8")
+                self.known.add(extra_record)
+            result = self.build()
+            blocker = next(b for b in result["blockers"] if b["id"] == "recovery")
+            self.assertEqual((blocker["record"], blocker["open"], blocker["decision"]["answer"]), (second, False, "Only the last week."))
 
     def test_an_item_name_that_matches_nothing_is_ignored(self):
         self.record(extra="atlas_item: no-such-item\n")
