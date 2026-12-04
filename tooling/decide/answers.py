@@ -37,9 +37,15 @@ MAX_SIGN_IN_URL = 7000
 QUESTION_ID = re.compile(r"[a-z0-9][a-z0-9-]{0,119}\Z")
 LOGIN = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})\Z")
 TEAM_ROLES = {"triage", "write", "maintain", "admin"}
+NUMBER = re.compile(r"[1-9][0-9]{0,9}")
 # The site's text helper puts a word joiner after some punctuation; a browser hands it back.
 _INVISIBLE = re.compile("[\u2060\u200b\u200c\u200d\ufeff]")
 _CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f\u2028\u2029]")
+
+
+def issue_number(text: object) -> int | None:
+    """An issue's number as GitHub writes it, or None. Nothing else is taken from an event."""
+    return int(text) if isinstance(text, str) and NUMBER.fullmatch(text) else None
 
 
 def clean_note(text: str) -> str:
@@ -239,6 +245,15 @@ class GitHub:
         self._run(["api", f"repos/{self.repository}/issues/{int(number)}/assignees", "--method", "POST", "--input", "-"],
                   {"assignees": [login]})
 
+    def edit_comment(self, comment_id: int, body: str) -> None:
+        self._run(["api", f"repos/{self.repository}/issues/comments/{int(comment_id)}", "--method", "PATCH", "--input", "-"],
+                  {"body": body})
+
+    def dispatch(self, workflow: str, ref: str, inputs: dict[str, str]) -> None:
+        """Start a workflow that can be started by hand. The names are this code's own."""
+        self._run(["api", f"repos/{self.repository}/actions/workflows/{workflow}/dispatches", "--method", "POST", "--input", "-"],
+                  {"ref": ref, "inputs": inputs})
+
     def create_pull(self, head: str, title: str, body: str) -> dict:
         return json.loads(self._run(["api", f"repos/{self.repository}/pulls", "--method", "POST", "--input", "-"],
                                     {"title": title, "head": head, "base": "main", "body": body}))
@@ -248,6 +263,24 @@ def replied(api, number: int, marker: str) -> bool:
     """Whether this script already said this on the answer, so a rerun says it once."""
     return any(marker in (comment.get("body") or "") and (comment.get("user") or {}).get("type") == "Bot"
                for comment in api.comments(number))
+
+
+def say(api, number: int, family: str, marker: str, text: str) -> str:
+    """Keep one comment of this family on the answer, saying what is true now.
+
+    The first time it is written. When what there is to say has changed, because the
+    answer was edited, that same comment is rewritten. Returns what was done.
+    """
+    body = f"{text}\n\n<!-- {marker} -->"
+    mine = [comment for comment in api.comments(number)
+            if (comment.get("user") or {}).get("type") == "Bot" and f"<!-- {family}:" in (comment.get("body") or "")]
+    if not mine:
+        api.comment(number, body)
+        return "replied"
+    if f"<!-- {marker} -->" in (mine[-1].get("body") or ""):
+        return "already said"
+    api.edit_comment(mine[-1]["id"], body)
+    return "updated"
 
 
 def reply_once(api, number: int, marker: str, text: str) -> bool:

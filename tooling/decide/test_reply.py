@@ -1,15 +1,14 @@
-"""What the gate lets through, and what is said on an answer. GitHub is a fake here."""
+"""Which answer starts a site build, and what is said on an answer. GitHub is a fake here."""
 import os
 from pathlib import Path
 import subprocess
 import sys
-import tempfile
 import unittest
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import answers
-import gate
+import rebuild
 import reply
 
 W1 = {"id": "2026-12-01-what-is-kept", "title": "What is kept on the phone?", "practice": False, "aliases": ["atlas-recovery"],
@@ -42,7 +41,7 @@ class FakeGitHub:
     def __init__(self, *issues, roles=ROLES, fail_permission=False):
         self.issues = {item["number"]: item for item in issues}
         self.roles, self.fail_permission = roles, fail_permission
-        self.posted, self.assigned, self.asked, self._comments = [], [], [], []
+        self.posted, self.edited, self.assigned, self.asked, self.dispatched, self._comments = [], [], [], [], [], []
 
     def issue(self, number):
         return self.issues[number]
@@ -61,10 +60,17 @@ class FakeGitHub:
 
     def comment(self, number, text):
         self.posted.append((number, text))
-        self._comments.append({"body": text, "user": {"type": "Bot"}})
+        self._comments.append({"id": 100 + len(self._comments), "body": text, "user": {"type": "Bot"}})
+
+    def edit_comment(self, comment_id, text):
+        self.edited.append((comment_id, text))
+        next(c for c in self._comments if c["id"] == comment_id)["body"] = text
 
     def assign(self, number, login):
         self.assigned.append((number, login))
+
+    def dispatch(self, workflow, ref, inputs):
+        self.dispatched.append((workflow, ref, inputs))
 
 
 def never():
@@ -75,47 +81,52 @@ def run(api, number=7, data=DATA):
     return reply.act(api, number, lambda: data)
 
 
-class GateTests(unittest.TestCase):
-    def test_every_event_but_an_issue_passes_without_asking_anything(self):
-        for event in ("push", "schedule", "workflow_dispatch", "pull_request_target"):
-            self.assertEqual(gate.decide(event, "", None), (True, "not an answer event"))
-
-    def test_an_answer_from_the_team_passes(self):
+class RebuildTests(unittest.TestCase):
+    def test_an_answer_from_the_team_starts_the_ordinary_build_on_main(self):
         for state in ("open", "closed"):
             api = FakeGitHub(issue(state=state))
-            self.assertEqual(gate.decide("issues", "7", api), (True, "an answer from the team"))
+            self.assertEqual(rebuild.act("7", api), "Build started: an answer from the team")
             self.assertEqual(api.asked, ["anders"])
+            self.assertEqual(api.dispatched, [("docs-site.yml", "main", {"quick": "true"})])
 
-    def test_an_answer_from_anyone_else_stops(self):
-        api = FakeGitHub(issue(login="stranger"))
-        self.assertEqual(gate.decide("issues", "7", api)[0], False)
-        self.assertEqual(gate.decide("issues", "7", FakeGitHub(issue(login="nobody")))[0], False)
-        self.assertEqual(gate.decide("issues", "7", FakeGitHub(issue(login="not a name")))[0], False)
+    def test_an_answer_from_anyone_else_starts_nothing(self):
+        for login in ("stranger", "nobody", "not a name"):
+            api = FakeGitHub(issue(login=login))
+            self.assertEqual(rebuild.act("7", api), "No build: the author does not have the Triage role or higher")
+            self.assertEqual(api.dispatched, [])
 
-    def test_an_issue_that_is_not_an_answer_stops_before_any_role_question(self):
+    def test_an_issue_that_is_not_an_answer_starts_nothing_and_asks_for_no_role(self):
         for other in (issue(labels=()), issue(labels=("bug",)), issue(pull_request={"url": "x"})):
             api = FakeGitHub(other)
-            self.assertEqual(gate.decide("issues", "7", api), (False, "not an answer from the Decide page"))
-            self.assertEqual(api.asked, [])
+            self.assertEqual(rebuild.act("7", api), "No build: not an answer from the Decide page")
+            self.assertEqual((api.asked, api.dispatched), ([], []))
 
     def test_the_issue_is_named_by_a_plain_number_or_not_at_all(self):
         for bad in ("", "0", "07", "7; rm -rf .", "7\n8", "-1", "1e3", None, 7, "12345678901"):
-            self.assertEqual(gate.decide("issues", bad, None), (False, "the event names no issue"), bad)
+            self.assertEqual(rebuild.decide(bad, None), (False, "the event names no issue"), bad)
 
-    def test_a_failed_question_to_github_is_not_a_no(self):
+    def test_a_failed_question_to_github_starts_nothing_and_is_not_a_no(self):
+        api = FakeGitHub(issue(), fail_permission=True)
         with self.assertRaises(subprocess.CalledProcessError):
-            gate.decide("issues", "7", FakeGitHub(issue(), fail_permission=True))
+            rebuild.act("7", api)
+        self.assertEqual(api.dispatched, [])
 
-    def test_main_writes_one_word_for_the_next_job(self):
-        with tempfile.TemporaryDirectory() as folder:
-            output = Path(folder) / "out"
-            for login, word in (("anders", "yes"), ("stranger", "no")):
-                env = {"GITHUB_EVENT_NAME": "issues", "ISSUE_NUMBER": "7", "GITHUB_OUTPUT": str(output)}
-                with patch.dict(os.environ, env), patch.object(answers, "GitHub", return_value=FakeGitHub(issue(login=login))), \
-                        patch("builtins.print") as printed:
-                    self.assertEqual(gate.main(), 0)
-                self.assertEqual(output.read_text(encoding="utf-8").splitlines()[-1], "go=" + word)
-                self.assertNotIn(login, " ".join(str(c) for c in printed.call_args_list))
+    def test_main_prints_its_own_words_only(self):
+        for login, words in (("anders", "Build started: an answer from the team"),
+                             ("stranger", "No build: the author does not have the Triage role or higher")):
+            api = FakeGitHub(issue(login=login, text=body(note=HOSTILE)))
+            with patch.dict(os.environ, {"ISSUE_NUMBER": "7"}), patch.object(answers, "GitHub", return_value=api), \
+                    patch("builtins.print") as printed:
+                self.assertEqual(rebuild.main(), 0)
+            printed.assert_called_once_with(words)
+
+    def test_the_call_that_starts_it_names_the_workflow_main_and_one_fixed_input(self):
+        calls = []
+        api = answers.GitHub("Forged-Sent/ForgedAndSentFitness")
+        with patch.object(api, "_run", side_effect=lambda args, payload=None: calls.append((args, payload)) or ""):
+            api.dispatch(rebuild.SITE_WORKFLOW, "main", {"quick": "true"})
+        self.assertEqual(calls, [(["api", "repos/Forged-Sent/ForgedAndSentFitness/actions/workflows/docs-site.yml/dispatches",
+                                   "--method", "POST", "--input", "-"], {"ref": "main", "inputs": {"quick": "true"}})])
 
 
 class ReplyTests(unittest.TestCase):
@@ -211,18 +222,42 @@ class ReplyTests(unittest.TestCase):
                          issue(number=6, login="Chadillac12"), issue(number=4, text=body(question=FUEL["id"], option="My answer is in my note", note="x")))
         self.assertEqual(run(api), "ok: replied")
         self.assertIn("It replaces your earlier answer on the site: #5.", api.posted[0][1])
+        # A newer one that does not count replaces nothing: its choice's words have changed.
+        api.issues[9] = issue(number=9, text=body(option="A. It stays on the phone for a week."))
+        api.issues[7]["body"] = body(option="B. A copy is kept for thirty days.")
+        self.assertEqual(run(api), "ok: updated")
+        self.assertNotIn("newer answer", api._comments[0]["body"])
+        self.assertIn("It replaces your earlier answer on the site: #5.", api._comments[0]["body"])
         # The older one is not said to replace the newer.
         older = FakeGitHub(issue(number=5), issue(number=7))
         run(older, number=5)
         self.assertNotIn("replaces your earlier", older.posted[0][1])
         self.assertIn("You have a newer answer to this question, #7. The newest is the one the site shows.", older.posted[0][1])
 
-    def test_changing_his_mind_in_place_is_answered_again(self):
+    def test_an_edited_answer_keeps_one_comment_that_says_what_is_true_now(self):
         api = FakeGitHub(issue())
         run(api)
         api.issues[7]["body"] = body(option="B. A copy is kept for thirty days.")
+        self.assertEqual(run(api), "ok: updated")
+        api.issues[7]["body"] = body(option="B. Something he typed over it.")
+        self.assertEqual(run(api), "changed-option: updated")
+        self.assertEqual(run(api), "changed-option: already said")
+        api.issues[7]["body"] = body()
+        self.assertEqual(run(api), "ok: updated")
+        # One comment was written, and it was rewritten three times.
+        self.assertEqual((len(api.posted), len(api.edited), len(api._comments)), (1, 3, 1))
+        self.assertIn("> A. It never leaves the phone.", api._comments[0]["body"])
+        self.assertNotIn("Something he typed", " ".join(text for _, text in api.edited))
+
+    def test_only_its_own_comment_is_rewritten(self):
+        api = FakeGitHub(issue())
+        api._comments.append({"id": 1, "body": "I agree. <!-- decide-reply:ok:x:A -->", "user": {"type": "User"}})
+        api._comments.append({"id": 2, "body": "Another tool's note.", "user": {"type": "Bot"}})
         self.assertEqual(run(api), "ok: replied")
-        self.assertIn("> B. A copy is kept for thirty days.", api.posted[1][1])
+        api.issues[7]["body"] = body(option="B. A copy is kept for thirty days.")
+        self.assertEqual(run(api), "ok: updated")
+        self.assertEqual([c["id"] for c in api._comments if "thirty days" in c["body"]], [102])
+        self.assertEqual(api._comments[0]["body"], "I agree. <!-- decide-reply:ok:x:A -->")
 
     def test_the_maintainers_own_answer_needs_no_acceptance(self):
         api = FakeGitHub(issue(login="Chadillac12", assignees=()))

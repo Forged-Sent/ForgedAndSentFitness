@@ -16,6 +16,10 @@ import answers
 ROOT = Path(__file__).resolve().parents[2]
 FORM = ROOT / ".github/ISSUE_TEMPLATE" / answers.FORM
 ANSWER = ROOT / ".github/workflows/decision-answer.yml"
+SITE = ROOT / ".github/workflows/decision-site.yml"
+CLONE = 'git clone --quiet --depth 1 --branch main "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" main'
+FORBIDDEN = ("secrets.", "pull_request", "workflow_dispatch", "workflow_run", "GITHUB_EVENT_PATH", "continue-on-error",
+             "contents:", "pull-requests:", "id-token", "write-all", "read-all", "anthropic", "openai", "claude", "codex")
 
 
 def normalize(value):
@@ -57,6 +61,29 @@ def expressions(workflow):
     return Counter(map(normalize, re.findall(r"\$\{\{(.*?)\}\}", workflow, re.S)))
 
 
+def commands(case, workflow, expected):
+    """Every step of every job runs one listed command: no action, no extra step, no block of script."""
+    case.assertNotRegex(workflow, r"\buses\s*:")
+    found = re.findall(r"(?m)^\s+(?:- )?run:[ \t]*(.*)$", workflow)
+    case.assertEqual(found, expected)
+    case.assertEqual(len(re.findall(r"\brun\s*:", workflow)), len(expected))
+    steps = re.findall(r"(?m)^      - ", workflow)
+    case.assertEqual(len(steps), len(expected))
+    case.assertEqual(len(re.findall(r"(?m)^\s*- ", workflow.split("\njobs:\n")[1])), len(expected), "a list item that is not a step")
+    case.assertEqual(len(re.findall(r"\bsteps\s*:", workflow)), 1)
+
+
+def event_inputs(case, workflow, group):
+    """The issue's number and the job's own token reach the job, and nothing else from the event does."""
+    case.assertEqual(expressions(workflow), Counter({"github.event.issue.number": 2, "github.token": 1}))
+    case.assertEqual(re.findall(r"(?m)^\s+(\w+): \$\{\{ (.+?) \}\}$", workflow),
+                     [("GH_TOKEN", "github.token"), ("ISSUE_NUMBER", "github.event.issue.number")])
+    case.assertIn("\n  group: " + group + "-${{ github.event.issue.number }}\n  cancel-in-progress: false\n", workflow)
+    remainder = re.sub(r"\$\{\{.*?\}\}", "", workflow, flags=re.S)
+    case.assertNotRegex(remainder, r"\b(?:github|secrets|inputs|vars|needs|steps|matrix|env)\s*[.\[]")
+    case.assertEqual(len(re.findall(r"\benv\s*:", workflow)), 1)
+
+
 class FormTests(unittest.TestCase):
     def setUp(self):
         self.form = FORM.read_text(encoding="utf-8")
@@ -87,21 +114,9 @@ class AnswerWorkflowTests(unittest.TestCase):
     def check(self, workflow):
         permissions(self, workflow, {"reply": {"issues": "write"}})
         self.assertEqual(re.findall(r"(?ms)^on:\n(.*?)(?=^\S|\Z)", workflow), ["  issues:\n    types: [opened, edited, reopened]\n\n"])
-        # No action at all: nothing to pin, and no checkout that could hold a credential.
-        self.assertNotRegex(workflow, r"\buses\s*:")
-        # The issue's number and the job's own token, and nothing else from the event.
-        self.assertEqual(expressions(workflow), Counter({"github.event.issue.number": 2, "github.token": 1}))
-        self.assertEqual(re.findall(r"(?m)^\s+(\w+): \$\{\{ (.+?) \}\}$", workflow),
-                         [("GH_TOKEN", "github.token"), ("ISSUE_NUMBER", "github.event.issue.number")])
-        self.assertIn("\n  group: decision-answer-${{ github.event.issue.number }}\n  cancel-in-progress: false\n", workflow)
-        self.assertEqual(re.findall(r"(?m)^        run: (.+)$", workflow),
-                         ['git clone --quiet --depth 1 --branch main "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" main',
-                          "python3 tooling/decide/reply.py"])
-        self.assertNotRegex(workflow, r"(?m)^\s+run: [|>]")
-        remainder = re.sub(r"\$\{\{.*?\}\}", "", workflow, flags=re.S)
-        self.assertNotRegex(remainder, r"\b(?:github|secrets|inputs|vars|needs|steps|matrix|env)\s*[.\[]")
-        for forbidden in ("secrets.", "pull_request", "workflow_dispatch", "workflow_run", "GITHUB_EVENT_PATH", "continue-on-error",
-                          "contents:", "pull-requests:", "actions:", "id-token", "write-all", "read-all", "anthropic", "openai", "claude", "codex"):
+        commands(self, workflow, [CLONE, "python3 tooling/decide/reply.py"])
+        event_inputs(self, workflow, "decision-answer")
+        for forbidden in FORBIDDEN + ("actions:",):
             self.assertNotIn(forbidden, workflow.lower() if forbidden.islower() else workflow)
 
     def test_it_may_write_to_issues_and_to_nothing_else(self):
@@ -124,11 +139,67 @@ class AnswerWorkflowTests(unittest.TestCase):
             workflow.replace("      - name: Read main without a credential\n",
                              "      - uses: actions/checkout@main\n      - name: Read main without a credential\n"),
             workflow.replace("--branch main", "--branch \"$GITHUB_HEAD_REF\""),
+            workflow + "      - run: echo unexpected\n",
+            workflow + "      - name: More\n        run: |\n          echo unexpected\n",
+            workflow.replace("        run: python3 tooling/decide/reply.py", "        run: |\n          python3 tooling/decide/reply.py\n          echo more"),
+            workflow.replace("          ISSUE_NUMBER:", "          EXTRA: ${{ github.event.issue.user.login }}\n          ISSUE_NUMBER:"),
         )
         for number, mutation in enumerate(mutations):
             self.assertNotEqual(mutation, workflow, number)
             with self.subTest(mutation=number), self.assertRaises(AssertionError):
                 self.check(mutation)
+
+
+class SiteWorkflowTests(unittest.TestCase):
+    """decision-site.yml: the one job that may start the site build for an answer."""
+
+    def setUp(self):
+        self.workflow = SITE.read_text(encoding="utf-8")
+
+    def check(self, workflow):
+        permissions(self, workflow, {"rebuild": {"actions": "write", "issues": "read"}})
+        self.assertEqual(re.findall(r"(?ms)^on:\n(.*?)(?=^\S|\Z)", workflow),
+                         ["  issues:\n    types: [opened, edited, reopened, closed]\n\n"])
+        commands(self, workflow, [CLONE, "python3 tooling/decide/rebuild.py"])
+        event_inputs(self, workflow, "decision-site")
+        for forbidden in FORBIDDEN:
+            self.assertNotIn(forbidden, workflow.lower() if forbidden.islower() else workflow)
+
+    def test_it_may_start_a_workflow_and_read_issues_and_nothing_else(self):
+        self.check(self.workflow)
+
+    def test_the_guard_refuses_more(self):
+        workflow = self.workflow
+        mutations = (
+            workflow.replace("      issues: read\n", "      issues: write\n"),
+            workflow.replace("      issues: read\n", "      issues: read\n      contents: write\n"),
+            workflow.replace("      actions: write\n", "      actions: write\n      pages: write\n"),
+            workflow.replace("permissions: {}", "permissions: write-all"),
+            workflow + "  extra:\n    runs-on: ubuntu-latest\n    permissions:\n      contents: write\n    steps: []\n",
+            workflow.replace("types: [opened, edited, reopened, closed]", "types: [opened, edited, reopened, closed, labeled]"),
+            workflow.replace("  issues:\n    types: [opened, edited, reopened, closed]\n", "  issues:\n"),
+            workflow.replace("  issues:\n", "  issue_comment:\n    types: [created]\n  issues:\n"),
+            workflow.replace("ISSUE_NUMBER: ${{ github.event.issue.number }}", "ISSUE_TITLE: ${{ github.event.issue.title }}"),
+            workflow.replace("run: python3 tooling/decide/rebuild.py", "run: gh workflow run docs-site.yml"),
+            workflow.replace("run: python3 tooling/decide/rebuild.py", 'run: python3 tooling/decide/rebuild.py "${{ github.event.issue.body }}"'),
+            workflow + "      - run: gh workflow run ci-gate.yml\n",
+            workflow.replace("      - name: Read main without a credential\n",
+                             "      - uses: actions/checkout@main\n      - name: Read main without a credential\n"),
+        )
+        for number, mutation in enumerate(mutations):
+            self.assertNotEqual(mutation, workflow, number)
+            with self.subTest(mutation=number), self.assertRaises(AssertionError):
+                self.check(mutation)
+
+    def test_the_site_workflow_it_starts_takes_no_issue_event_and_one_fixed_input(self):
+        site = (ROOT / ".github/workflows/docs-site.yml").read_text(encoding="utf-8")
+        triggers = re.findall(r"(?ms)^on:\n(.*?)(?=^\S|\Z)", site)[0]
+        self.assertEqual(re.findall(r"(?m)^  ([a-z_]+):", triggers), ["push", "pull_request_target", "schedule", "workflow_dispatch"])
+        self.assertIn("  workflow_dispatch:\n    inputs:\n      quick:\n", triggers)
+        self.assertEqual(re.findall(r"(?m)^      ([a-z_]+):$", triggers), ["quick"])
+        sys.path.insert(0, str(ROOT / "tooling/decide"))
+        import rebuild
+        self.assertTrue((ROOT / ".github/workflows" / rebuild.SITE_WORKFLOW).is_file())
 
 
 if __name__ == "__main__":

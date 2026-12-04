@@ -6,9 +6,10 @@ is looked up in the questions of this checkout, which is main. The reply is this
 own words with the question's title and the choice's wording from the record: nothing the
 person typed is repeated, run, or used to choose a file.
 
-It writes a comment, and for a counted answer it makes sure the maintainer is assigned.
-It changes nothing else. An answer from someone without the Triage role gets one reply,
-once, and nothing more happens.
+It keeps one comment on an answer: it writes it the first time, and rewrites that same
+comment when the answer is edited and there is something else to say. For a counted answer
+it makes sure the maintainer is assigned. It changes nothing else. An answer from someone
+without the Triage role gets one reply and nothing more happens.
 
 Python 3.11+, stdlib only.
 """
@@ -20,7 +21,6 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import answers  # noqa: E402
-import gate  # noqa: E402
 import questions as question_source  # noqa: E402
 
 PAGE = answers.SITE + "decide/"
@@ -46,14 +46,15 @@ def decided_record(data: dict, ident: str) -> dict | None:
     return next((r for r in data["decided"] if ident == r["id"] or ident in r.get("aliases", [])), None)
 
 
-def others(api, issue: dict, login: str, question: dict, known: dict) -> tuple[list[int], list[int]]:
-    """This person's other open answers to the same question: (older, newer) than this one."""
+def others(api, issue: dict, login: str, question: dict, known: dict, decided: set[str]) -> tuple[list[int], list[int]]:
+    """This person's other open answers to the same question that count: (older, newer) than this one."""
     older, newer = [], []
     for other in api.answers():
         if other.get("number") == issue.get("number") or (answers.author(other) or "").casefold() != login.casefold():
             continue
-        fields = answers.parse_body(other.get("body"))
-        if fields and known.get(fields["question"]) is question:
+        # An answer the site would drop replaces nothing.
+        status, asked, _ = answers.check(answers.parse_body(other.get("body")), known, decided)
+        if status == "ok" and asked is question:
             (older if int(other["number"]) < int(issue["number"]) else newer).append(int(other["number"]))
     return sorted(older), sorted(newer)
 
@@ -98,7 +99,7 @@ def consider(api, number: int, load) -> dict | None:
     lines = [f"Thanks. Your answer to **{question['title']}** is in:", f"> {label}"]
     if question.get("practice"):
         lines.append("This is the practice question. It decides nothing and is counted nowhere.")
-    older, newer = others(api, issue, login, question, known)
+    older, newer = others(api, issue, login, question, known, question_source.decided_ids(data))
     if newer:
         lines.append(f"You have a newer answer to this question, #{newer[-1]}. The newest is the one the site shows.")
     elif older:
@@ -113,7 +114,7 @@ def consider(api, number: int, load) -> dict | None:
 
 
 def act(api, number: int, load) -> str:
-    """Reply once. Returns what happened, in this script's own words."""
+    """Say it in the one comment this script keeps. Returns what happened, in this script's own words."""
     result = consider(api, number, load)
     if result is None:
         return "not an open answer from the Decide page: nothing said"
@@ -122,12 +123,12 @@ def act(api, number: int, load) -> str:
         assigned = {(a.get("login") or "").casefold() for a in issue.get("assignees") or [] if isinstance(a, dict)}
         if answers.MAINTAINER.casefold() not in assigned:
             api.assign(number, answers.MAINTAINER)
-    said = answers.reply_once(api, number, result["marker"], result["text"])
-    return f"{result['marker'].split(':')[1]}: {'replied' if said else 'already said'}"
+    done = answers.say(api, number, "decide-reply", result["marker"], result["text"])
+    return f"{result['marker'].split(':')[1]}: {done}"
 
 
 def main() -> int:
-    number = gate.issue_number(os.environ.get("ISSUE_NUMBER", ""))
+    number = answers.issue_number(os.environ.get("ISSUE_NUMBER", ""))
     if number is None:
         print("The event names no issue.")
         return 1

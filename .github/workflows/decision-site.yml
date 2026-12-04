@@ -1,0 +1,32 @@
+name: Answer shows on the site
+# A colleague's answer should reach the Decide page within minutes. This starts the ordinary
+# site build on main, and only for an answer whose author has the Triage role or higher.
+# For anyone else it starts nothing. Its one job may start a workflow and read issues; it
+# cannot change a file, a branch, a pull request, an issue or a setting.
+# No AI model runs here. See docs/development/DOCS-SITE.md, "Answers".
+on:
+  issues:
+    types: [opened, edited, reopened, closed]
+
+permissions: {}
+concurrency:
+  group: decision-site-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  rebuild:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      issues: read
+    steps:
+      # main, read as anyone may read a public repository: no token, no action, nothing kept.
+      - name: Read main without a credential
+        run: git clone --quiet --depth 1 --branch main "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" main
+      - name: Start the site build for an answer from the team, and for nothing else
+        working-directory: main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+        run: python3 tooling/decide/rebuild.py
