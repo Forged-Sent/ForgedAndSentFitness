@@ -9,8 +9,10 @@ main, changes one record under ``docs/decisions/``, pushes the branch
 until the maintainer merges that pull request.
 
 An answer is recorded when the maintainer added the label ``decision-accepted`` to it, or
-when the answer is the maintainer's own. Who added the label, and each person's role, is
-asked of GitHub at the time.
+when the answer is the maintainer's own. Who added the label comes from GitHub's own event
+and its record of the issue; each person's role is asked of GitHub at the time. What is
+recorded is the answer as it read when he accepted it: an answer changed since then is
+refused, in both jobs and once more just before anything is pushed.
 
 What a person typed is data. The question and the choice are looked up in the questions of
 this checkout, and only that list names a file. A note is copied into the record as quoted
@@ -24,6 +26,7 @@ from __future__ import annotations
 
 import base64
 from dataclasses import dataclass
+import hashlib
 from datetime import datetime, timezone
 import json
 import os
@@ -58,26 +61,55 @@ class Refused(Exception):
 
 # ---------------------------------------------------------------- who accepted, and what
 
-def accepted_by(api, number: int, sleep=time.sleep, tries: int = 4) -> str | None:
-    """Who last added the label that accepts an answer, as GitHub's record of the issue says."""
+TIME = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z\Z")
+DIGEST = re.compile(r"[0-9a-f]{64}\Z")
+
+
+def acceptance(api, number: int, sleep=time.sleep, tries: int = 4) -> tuple[str, str] | None:
+    """Who put the accepting label on as it stands now, and when, as GitHub's record of the issue says.
+
+    The label's latest event has to be an addition. None when it is a removal, or when GitHub
+    shows no such event after a few tries: the caller then records nothing.
+    """
     for attempt in range(tries):
-        added = [event for event in api.events(number)
-                 if event.get("event") == "labeled" and (event.get("label") or {}).get("name") == answers.LABEL_ACCEPTED]
-        if added:
-            added.sort(key=lambda event: (str(event.get("created_at", "")), event.get("id", 0)))
-            login = (added[-1].get("actor") or {}).get("login")
-            return login if isinstance(login, str) and answers.LOGIN.fullmatch(login) else None
+        events = [event for event in api.events(number)
+                  if event.get("event") in ("labeled", "unlabeled") and (event.get("label") or {}).get("name") == answers.LABEL_ACCEPTED]
+        events.sort(key=lambda event: (str(event.get("created_at", "")), event.get("id", 0)))
+        if events and events[-1].get("event") == "labeled":
+            login, when = (events[-1].get("actor") or {}).get("login"), events[-1].get("created_at")
+            if isinstance(login, str) and answers.LOGIN.fullmatch(login) and isinstance(when, str) and TIME.fullmatch(when):
+                return login, when
+            return None
         if attempt + 1 < tries:
             sleep(2)
     return None
+
+
+def digest(issue: dict) -> str:
+    """A fixed-format mark of the answer's text as it was read, to tell whether it changed since."""
+    return hashlib.sha256((issue.get("body") or "").replace("\r\n", "\n").encode("utf-8")).hexdigest()
 
 
 def refuse(status: str, text: str) -> dict:
     return {"kind": "refuse", "marker": f"{FAMILY}:{status}", "text": text}
 
 
-def plan(api, number: int, action: str, label: str, load, sleep=time.sleep) -> dict:
-    """What to do about one event: {'kind': 'ignore' | 'refuse' | 'go', ...}."""
+NOT_HIM = refuse("not-admin", (
+    f"The label `{answers.LABEL_ACCEPTED}` was added by someone other than Chad, so nothing is recorded. "
+    "Only Chad can accept an answer.\n\n"
+    "Chad: to accept this answer, remove the label and add it again yourself."))
+EDITED = refuse("edited", (
+    "This answer was changed after Chad accepted it, so nothing is recorded.\n\n"
+    f"Chad: read it again. To accept it as it reads now, take the label `{answers.LABEL_ACCEPTED}` off and add it again. "
+    "If the answer is your own, close it and post it again from the card."))
+
+
+def plan(api, number: int, action: str, label: str, sender: str, load, sleep=time.sleep) -> dict:
+    """What to do about one event: {'kind': 'ignore' | 'refuse' | 'go', ...}.
+
+    ``sender`` is who caused the event, as GitHub's own event says: the person who added the
+    label, or who opened the issue. Each role is asked of GitHub here.
+    """
     issue = api.issue(number)
     if (not isinstance(issue, dict) or "pull_request" in issue or issue.get("state") != "open"
             or answers.LABEL_ANSWER not in answers.labels(issue)):
@@ -85,29 +117,36 @@ def plan(api, number: int, action: str, label: str, load, sleep=time.sleep) -> d
     login = answers.author(issue)
     if not login:
         return {"kind": "ignore", "why": "the answer has no readable author"}
+    him = answers.MAINTAINER.casefold()
     if action == "opened":
         # His own answer needs no label. Anyone else's waits for him; the reply workflow answers them.
-        if login.casefold() != answers.MAINTAINER.casefold() or not answers.is_admin(api.permission(login)):
+        if login.casefold() != him or sender.casefold() != him or not answers.is_admin(api.permission(login)):
             return {"kind": "ignore", "why": "a new answer that is not the maintainer's own"}
-        own = True
+        own, since = True, None
     elif action == "labeled":
         if label != answers.LABEL_ACCEPTED or answers.LABEL_ACCEPTED not in answers.labels(issue):
             return {"kind": "ignore", "why": "not the label that accepts an answer"}
-        who = accepted_by(api, number, sleep)
-        if who is None:
-            raise Refused("GitHub did not say who added the label; nothing is recorded")
-        if not answers.is_admin(api.permission(who)):
-            return refuse("not-admin", (
-                f"The label `{answers.LABEL_ACCEPTED}` was added by someone other than Chad, so nothing is recorded. "
-                "Only Chad can accept an answer.\n\n"
-                "Chad: to accept this answer, remove the label and add it again yourself."))
-        own = login.casefold() == answers.MAINTAINER.casefold()
+        # The maintainer and nobody else: his name, and the admin role as GitHub gives it now.
+        if sender.casefold() != him or not answers.is_admin(api.permission(sender)):
+            return NOT_HIM
+        found = acceptance(api, number, sleep)
+        if found is None:
+            raise Refused("GitHub does not show the label as added and still there; nothing is recorded")
+        if found[0].casefold() != him:
+            # He added it, and since then someone took it off and put it back.
+            return NOT_HIM
+        own, since = login.casefold() == him, found[1]
     else:
         return {"kind": "ignore", "why": "not an event that records anything"}
     if not answers.is_team(api.permission(login)):
         return refuse("not-on-the-team", (
             "This answer cannot be accepted. Its author is not on the project team, and only the team's answers count.\n\n"
             "Chad: if you agree with it, post your own answer from the question's card. Your own answer is recorded without a label."))
+    # What he accepted is the text as it stood when he added the label, or when he posted it.
+    times = api.edit_times(number)
+    edited = times.get("lastEditedAt")
+    if edited and (edited >= since if since else edited != times.get("createdAt")):
+        return EDITED
     data = load()
     known, decided = question_source.by_id(data), question_source.decided_ids(data)
     fields = answers.parse_body(issue.get("body"))
@@ -132,7 +171,13 @@ def plan(api, number: int, action: str, label: str, load, sleep=time.sleep) -> d
             f"This answer cannot be recorded. Its author has a newer answer to the same question, #{newer[-1]}, "
             "and a person's newest answer is the one that counts.\n\nChad: accept that one instead."))
     return {"kind": "go", "issue": issue, "number": int(issue["number"]), "login": login, "own": own,
-            "question": question, "key": key, "note": fields["note"], "data": data}
+            "question": question, "key": key, "note": fields["note"], "data": data, "digest": digest(issue)}
+
+
+def same(first: dict, again: dict) -> bool:
+    """Whether a second look at the answer found what the first one did."""
+    return (again.get("kind") == "go" and again["digest"] == first["digest"] and again["key"] == first["key"]
+            and again["question"]["id"] == first["question"]["id"] and again["login"] == first["login"])
 
 
 # ---------------------------------------------------------------- the change to one record
@@ -275,7 +320,7 @@ def build_change(root: Path, go: dict, today: str, repository: str) -> Change:
         if not match or match[1] != question["id"]:
             raise Refused("the question's record is not a file this script may change")
         path, record_id = question["path"], match[1]
-        before = (root / path).read_text(encoding="utf-8").replace("\r\n", "\n").lstrip("﻿")
+        before = record_file(root, path).read_text(encoding="utf-8").replace("\r\n", "\n").lstrip("﻿")
         if decides:
             # recorded_from stays: it says where the question came from. Where the answer came
             # from goes in the new fields and under Source.
@@ -292,7 +337,7 @@ def build_change(root: Path, go: dict, today: str, repository: str) -> Change:
             raise Refused("a question with no record takes an answer in words only")
         record_id, text = new_record(go, today, link)
         path, before, new = f"{DECISIONS_DIR}{record_id}.md", "", True
-        if (root / path).exists():
+        if record_file(root, path).exists():
             raise Refused("a record with that name already exists")
     check_change(before, text, path, go, decides, new)
     return Change(record_id, path, text, decides, new, question["title"])
@@ -364,10 +409,20 @@ def only_the_record(paths: list[str], change: Change) -> None:
         raise Refused(f"refusing to push: more than the one record changed ({len(paths)} paths; others: {outside})")
 
 
+def record_file(root: Path, path: str) -> Path:
+    """The record's file in this checkout, refused if any part of its path is a link that leads elsewhere."""
+    if not RECORD_PATH.fullmatch(path):
+        raise Refused("the question's record is not a file this script may change")
+    target = root / path
+    if target.is_symlink() or target.resolve() != root.resolve().joinpath(*path.split("/")):
+        raise Refused("the record's path leads outside docs/decisions; nothing was read or written")
+    return target
+
+
 def commit(root: Path, change: Change, number: int) -> str:
-    """Write the record, check that nothing else changed, and commit it. Returns the commit."""
+    """Write the record, check that nothing else changed, and commit it. Returns the commit it was made on."""
     base = git(root, "rev-parse", "HEAD").strip()
-    target = root / change.path
+    target = record_file(root, change.path)
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(change.text, encoding="utf-8", newline="\n")
     only_the_record(changed_paths(root), change)
@@ -379,11 +434,11 @@ def commit(root: Path, change: Change, number: int) -> str:
     only_the_record(sorted(filter(None, git(root, "diff", "--name-only", "-z", base, "HEAD").split("\0"))), change)
     if changed_paths(root):
         raise Refused("refusing to push: the checkout is not clean after the commit")
-    return git(root, "rev-parse", "HEAD").strip()
+    return base
 
 
 def push(root: Path, branch: str, token: str) -> None:
-    """Push the commit to a new branch. Never forced: a branch that exists stops it."""
+    """Push the commit to the branch this run has just made. Never forced: a branch that moved stops it."""
     if not re.fullmatch(r"decision/\d{4}-\d{2}-\d{2}-[a-z0-9]+(?:-[a-z0-9]+)*", branch):
         raise Refused("not a branch this script may push")
     env = {}
@@ -446,6 +501,10 @@ def pull_body(go: dict, change: Change, closes: list[int], repository: str) -> s
         "This pull request was opened by the workflow `decision-record.yml`. It changes that one file and nothing else. "
         "No AI model wrote any of it. **Nothing is decided until you merge it**, and closing it without merging leaves the question open.", "",
     ]
+    if question.get("practice"):
+        lines += ["**This is the practice question.** Nothing depends on it. To reset it, press **Close pull request** without merging, "
+                  "then **Delete branch**, and close the practice answers. Merging it would mark the practice record decided and take "
+                  "the practice card off the Decide page.", ""]
     if go["note"]:
         lines += ["The answer came with a note. The note is copied into the record as quoted text. Read it before you merge: "
                   "after the merge it is part of the record.", ""]
@@ -483,49 +542,81 @@ def pull_body(go: dict, change: Change, closes: list[int], repository: str) -> s
         "- [x] Tooling, CI, agent instructions or security settings: one decision record, written by a workflow", "",
         "## Verification (required)", "",
         "The workflow checked, before pushing: the answer is still the form's, its question is still open on `main`, "
-        "its choice still reads as the record's choice reads, the person who accepted it has the admin role, the changed "
-        "file is a valid record, and it is the only path that differs from `main`. **NOT VERIFIED** by the workflow: "
+        "its choice still reads as the record's choice reads, the maintainer accepted it and has the admin role, the answer "
+        "was not changed after he accepted it, the changed file is a valid record, and it is the only path that differs from `main`. **NOT VERIFIED** by the workflow: "
         "that the answer is the right one. That is yours.", "",
         ("Closes " + ", closes ".join(f"#{n}" for n in closes) + "."), "",
     ]
     return "\n".join(lines)
 
 
-def record(api, root: Path, go: dict, today: str, token: str) -> str:
-    """Write, push and open the pull request. Returns what happened, in this script's own words."""
+def open_pull(api, change: Change) -> int | None:
+    """The open pull request that already records this question, if there is one.
+
+    A record's branch is ``decision/<record id>``. A record written for an Atlas item has the
+    day in its name, so for one of those a branch for the same item made on any day counts.
+    """
+    wanted = re.compile(re.escape(BRANCH_PREFIX) + (r"\d{4}-\d{2}-\d{2}-" + re.escape(change.record_id[11:]) if change.new
+                                                     else re.escape(change.record_id)) + r"\Z")
+    for pull in api.open_pulls():
+        head = pull.get("head") or {}
+        if wanted.match(str(head.get("ref", ""))) and (head.get("repo") or {}).get("full_name", "").casefold() == api.repository.casefold():
+            return int(pull["number"])
+    return None
+
+
+def record(api, root: Path, go: dict, today: str, token: str, confirm=None) -> str:
+    """Write, push and open the pull request. Returns what happened, in this script's own words.
+
+    ``confirm`` looks at the answer once more, just before anything leaves this checkout.
+    """
     change = build_change(root, go, today, api.repository)
     branch = BRANCH_PREFIX + change.record_id
     number = go["number"]
-    existing = [pull for pull in api.open_pulls()
-                if (pull.get("head") or {}).get("ref") == branch
-                and ((pull.get("head") or {}).get("repo") or {}).get("full_name", "").casefold() == api.repository.casefold()]
-    if existing:
-        found = int(existing[0]["number"])
+    found = open_pull(api, change)
+    if found:
         answers.say(api, number, FAMILY, f"{FAMILY}:pull:{found}", (
             f"A pull request for this record is already open: #{found}. Nothing was changed.\n\n"
             "Chad: merge that one, or close it and delete its branch before accepting another answer to the same question."))
         return f"a pull request is already open (#{found}): nothing changed"
+    # Everything that asks GitHub a question is asked before a branch exists.
+    title, body = pull_title(change), pull_body(go, change, closing(api, go, change), api.repository)
+    if confirm is not None and not same(go, confirm()):
+        answers.say(api, number, FAMILY, EDITED["marker"], EDITED["text"])
+        raise Refused("the answer changed while it was being recorded; nothing was pushed")
+    base = commit(root, change, number)
     branches = f"https://github.com/{api.repository}/branches"
-    if api.branch_exists(branch):
+    again = (f"take the label `{answers.LABEL_ACCEPTED}` off this answer and add it again. {OWN_AGAIN}")
+    # GitHub makes the branch only if there is none by that name, so two runs cannot both have it
+    # and an existing branch is never written over.
+    if not api.create_branch(branch, base):
         answers.say(api, number, FAMILY, f"{FAMILY}:branch-left", (
-            f"The branch `{branch}` is left over from an earlier pull request, so nothing was changed.\n\n"
-            f"Chad: delete that branch (the **Delete branch** button at the bottom of the closed pull request, or {branches}), "
-            f"then take the label `{answers.LABEL_ACCEPTED}` off this answer and add it again. {OWN_AGAIN}"))
-        return "a branch is left over from an earlier pull request: nothing changed"
-    commit(root, change, number)
-    push(root, branch, token)
+            f"The branch `{branch}` already exists, so nothing was changed.\n\n"
+            "Chad: if a pull request for it is open, or opens in the next minute, use that one. If not, the branch is left over "
+            f"from a pull request that was closed: delete it (the **Delete branch** button at the bottom of that pull request, or {branches}), "
+            f"then {again}"))
+        return "the branch already exists: nothing changed"
     try:
-        pull = api.create_pull(branch, pull_title(change), pull_body(go, change, closing(api, go, change), api.repository))
+        push(root, branch, token)
+    except Refused:
+        answers.say(api, number, FAMILY, f"{FAMILY}:push-failed", (
+            f"The branch `{branch}` was made, but the record could not be pushed to it, so there is no pull request.\n\n"
+            f"Chad: delete the branch ({branches}), then {again}"))
+        raise
+    try:
+        pull = api.create_pull(branch, title, body)
     except subprocess.CalledProcessError:
         answers.say(api, number, FAMILY, f"{FAMILY}:pull-failed", (
             f"The record was written to the branch `{branch}`, but the pull request could not be opened.\n\n"
             f"Chad: the usual cause is a repository setting. Open {SETTING}. Then delete the branch `{branch}` "
-            f"({branches}), take the label `{answers.LABEL_ACCEPTED}` off this answer and add it again. {OWN_AGAIN}"))
+            f"({branches}) and {again}"))
         raise Refused("the branch was pushed but GitHub refused to open the pull request") from None
     found = int(pull["number"])
     done = "records this answer" if change.decides else "adds this answer to the question as an open note"
+    practice = (" This is the practice question: close that pull request without merging it, and delete its branch, to reset it."
+                if go["question"].get("practice") else "")
     answers.say(api, number, FAMILY, f"{FAMILY}:pull:{found}", (
-        f"A pull request that {done} is open: #{found}.\n\n"
+        f"A pull request that {done} is open: #{found}.{practice}\n\n"
         "Nothing is decided until Chad merges it. Chad: its description says what to press."))
     return f"opened pull request #{found} for {change.record_id}"
 
@@ -544,21 +635,33 @@ def main(argv: list[str] | None = None) -> int:
     root = HERE.parents[1]
     api = answers.GitHub()
     action, label = os.environ.get("EVENT_ACTION", ""), os.environ.get("EVENT_LABEL", "")
+    sender = os.environ.get("EVENT_SENDER", "")
+
+    def look() -> dict:
+        return plan(api, number, action, label, sender, lambda: question_source.load(root))
+
     try:
-        result = plan(api, number, action, label, lambda: question_source.load(root))
+        result = look()
         if result["kind"] == "refuse":
             done = answers.say(api, number, FAMILY, result["marker"], result["text"])
             print(f"Not recorded ({result['marker'].split(':')[1]}): {done}")
         elif result["kind"] == "ignore":
             print("Nothing to record: " + result["why"])
         elif command == "record":
+            # The first job said yes to one text. This job records that text or nothing.
+            accepted = os.environ.get("ACCEPTED_DIGEST", "")
+            if not DIGEST.fullmatch(accepted) or accepted != result["digest"]:
+                answers.say(api, number, FAMILY, EDITED["marker"], EDITED["text"])
+                raise Refused("the answer is not the text the first job checked; nothing is recorded")
             today = datetime.now(timezone.utc).date().isoformat()
-            print(record(api, root, result, today, os.environ.get("GH_TOKEN", "")))
+            print(record(api, root, result, today, os.environ.get("GH_TOKEN", ""), confirm=look))
         else:
             print("To be recorded.")
         if command == "accept" and os.environ.get("GITHUB_OUTPUT"):
             with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as handle:
                 handle.write(f"go={'yes' if result['kind'] == 'go' else 'no'}\n")
+                if result["kind"] == "go":
+                    handle.write(f"digest={result['digest']}\n")
     except Refused as error:
         print(f"Stopped: {error}")
         return 1

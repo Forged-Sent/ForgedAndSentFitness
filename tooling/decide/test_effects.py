@@ -215,10 +215,12 @@ class EffectsTests(unittest.TestCase):
         self.assertIs(found["atlas-c-fuel"], found["2026-12-01-example"])
         self.assertIn("atlas-w1", found)
 
-    def test_input_is_not_needed_twice(self):
-        first = self.run_effects()
-        again = copy.deepcopy(first)
-        self.assertEqual(first["questions"], again["questions"])
+    def test_running_it_again_on_its_own_result_adds_nothing(self):
+        result = self.run_effects("decided", " 2026-12-03", "option: A\n", "One.")
+        first = copy.deepcopy(result)
+        effects.decision_effects(Path(self.folder.name), {PATH, CONTRACT, ADR, PROMPT, GENERAL, WORK}, result, fail)
+        for key in ("questions", "decided", "needsUpdate"):
+            self.assertEqual(result[key], first[key], key)
 
 
 class RepositoryTests(unittest.TestCase):

@@ -240,12 +240,31 @@ class GitHub:
     def open_pulls(self) -> list[dict]:
         return self._get(f"repos/{self.repository}/pulls?state=open&per_page=100", paginate=True)
 
-    def branch_exists(self, branch: str) -> bool:
-        """Whether this repository has the branch. The name is this code's own, never typed text."""
+    def edit_times(self, number: int) -> dict:
+        """When the issue was made and when its text was last edited: {'createdAt', 'lastEditedAt'}.
+
+        ``lastEditedAt`` is None for a text nobody has edited. Only GitHub's GraphQL API tells this.
+        """
+        owner, name = self.repository.split("/", 1)
+        query = ("query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name)"
+                 "{issue(number:$number){createdAt lastEditedAt}}}")
+        found = json.loads(self._run(["api", "graphql", "-f", f"query={query}", "-f", f"owner={owner}", "-f", f"name={name}",
+                                      "-F", f"number={int(number)}"]))["data"]["repository"]["issue"]
+        if not isinstance(found, dict) or not found.get("createdAt"):
+            raise ValueError("GitHub did not say when the issue was made and edited")
+        return found
+
+    def create_branch(self, branch: str, sha: str) -> bool:
+        """Make the branch at a commit GitHub already has. False when a branch by that name exists.
+
+        GitHub creates the reference or refuses: it never moves one that is there. The name is
+        this code's own, never typed text.
+        """
         try:
-            self._get(f"repos/{self.repository}/git/ref/heads/{branch}")
+            self._run(["api", f"repos/{self.repository}/git/refs", "--method", "POST", "--input", "-"],
+                      {"ref": f"refs/heads/{branch}", "sha": sha})
         except subprocess.CalledProcessError as error:
-            if "HTTP 404" in (error.stderr or ""):
+            if "Reference already exists" in f"{error.stderr or ''}{error.stdout or ''}":
                 return False
             raise
         return True

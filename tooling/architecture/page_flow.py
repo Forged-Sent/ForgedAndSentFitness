@@ -308,6 +308,9 @@ def build_page_flow(root: Path, known: set[str], model: dict, raw: dict, strict:
         if not claimed or claimed.get("type") != "decision" or record["status"] == "superseded":
             continue
         holder = claimed.get("record")
+        if holder and holder != path and records.get(holder, {}).get("status") == "superseded":
+            # The inventory still names the record this one replaced: the live record takes the item.
+            holder = None
         if holder and holder != path:
             # Whether the inventory names the other record or that record named the item itself.
             fail(f"{path}: atlas_item: {record['atlasItem']} is already claimed by {holder}; "

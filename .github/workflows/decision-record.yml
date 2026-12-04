@@ -3,11 +3,12 @@ name: Record an accepted answer
 # is his own), this opens a pull request that writes it into the question's record under
 # docs/decisions/. It never merges. Nothing is decided until he merges that pull request.
 #
-# Two jobs. "accept" can only write to issues: it asks GitHub who added the label and what
-# role each person has, checks the answer against main, and says why when nothing is to be
-# recorded. "record" runs only after that and checks everything again; it is the one job in
-# this repository's answer workflows that may push a branch and open a pull request, and
-# its script refuses to push when anything but one record changed.
+# Two jobs. "accept" can only write to issues: it checks that the maintainer himself added
+# the label, asks GitHub what role each person has, checks the answer against main, and
+# says why when nothing is to be recorded. "record" runs only after that, for the same text
+# of the answer, and checks everything again; it is the one job in this repository that may
+# push a branch and open a pull request, and its script refuses to push when anything but
+# one record changed. GitHub makes the branch only if none by that name exists.
 #
 # What a person typed is never in this file's expressions or commands. The script reads it
 # from GitHub's API and copies a note into the record as quoted text, nowhere else.
@@ -28,6 +29,7 @@ jobs:
       issues: write
     outputs:
       go: ${{ steps.check.outputs.go }}
+      digest: ${{ steps.check.outputs.digest }}
     steps:
       # main, read as anyone may read a public repository: no token, no action, nothing kept.
       - name: Read main without a credential
@@ -40,6 +42,7 @@ jobs:
           ISSUE_NUMBER: ${{ github.event.issue.number }}
           EVENT_ACTION: ${{ github.event.action }}
           EVENT_LABEL: ${{ github.event.label.name }}
+          EVENT_SENDER: ${{ github.event.sender.login }}
         run: python3 tooling/decide/record.py accept
 
   record:
@@ -47,10 +50,6 @@ jobs:
     if: needs.accept.outputs.go == 'yes'
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    # One record at a time, so two accepted answers cannot race for one branch.
-    concurrency:
-      group: decision-record
-      cancel-in-progress: false
     permissions:
       contents: write
       issues: write
@@ -65,4 +64,6 @@ jobs:
           ISSUE_NUMBER: ${{ github.event.issue.number }}
           EVENT_ACTION: ${{ github.event.action }}
           EVENT_LABEL: ${{ github.event.label.name }}
+          EVENT_SENDER: ${{ github.event.sender.login }}
+          ACCEPTED_DIGEST: ${{ needs.accept.outputs.digest }}
         run: python3 tooling/decide/record.py record

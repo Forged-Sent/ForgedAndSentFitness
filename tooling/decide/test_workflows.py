@@ -58,6 +58,12 @@ def permissions(case, workflow, expected):
         case.assertEqual(dict(entries), expected[job], job)
 
 
+def writes_contents(workflow):
+    """Whether a workflow's text grants contents: write anywhere, in block or flow style, quoted or not."""
+    text = re.sub(r"(?m)^\s*#.*$", "", workflow)
+    return bool(re.search(r"""["']?\bcontents["']?\s*:\s*["']?write\b|\bwrite-all\b""", text))
+
+
 def expressions(workflow):
     return Counter(map(normalize, re.findall(r"\$\{\{(.*?)\}\}", workflow, re.S)))
 
@@ -88,6 +94,8 @@ def event_inputs(case, workflow, group):
     case.assertEqual(len(re.findall(r"\benv\s*:", workflow)), 1)
     keys = re.findall(r"(?m)^      (?:- |  )([A-Za-z_-]+):", workflow.split("    steps:\n")[1])
     case.assertEqual(keys, ["name", "run", "name", "working-directory", "env", "run"])
+    case.assertEqual(re.findall(r"(?m)^        working-directory:[ \t]*(.*)$", workflow), ["main"])
+    case.assertEqual(len(re.findall(r"working-directory", workflow)), 1)
     for setting in ("shell:", "defaults:", "container:", "services:", "BASH_ENV", "PATH:", "LD_PRELOAD", "PYTHONPATH"):
         case.assertNotIn(setting, workflow)
 
@@ -154,6 +162,7 @@ class AnswerWorkflowTests(unittest.TestCase):
             workflow.replace("          ISSUE_NUMBER:", "          PYTHONSTARTUP: /tmp/x.py\n          ISSUE_NUMBER:"),
             workflow.replace("          ISSUE_NUMBER:", "          GH_REPO: someone/else\n          ISSUE_NUMBER:"),
             workflow.replace("        working-directory: main\n", "        working-directory: main\n        shell: python {0}\n"),
+            workflow.replace("        working-directory: main\n", "        working-directory: elsewhere\n"),
             workflow.replace("    steps:\n", "    env:\n      GH_HOST: example.invalid\n    steps:\n"),
             workflow.replace("    steps:\n", "    defaults:\n      run:\n        shell: sh\n    steps:\n"),
         )
@@ -167,11 +176,13 @@ class RecordWorkflowTests(unittest.TestCase):
     """decision-record.yml: the one job that may push a branch and open a pull request."""
 
     ENV = ("          GH_TOKEN: ${{ github.token }}\n          ISSUE_NUMBER: ${{ github.event.issue.number }}\n"
-           "          EVENT_ACTION: ${{ github.event.action }}\n          EVENT_LABEL: ${{ github.event.label.name }}\n")
+           "          EVENT_ACTION: ${{ github.event.action }}\n          EVENT_LABEL: ${{ github.event.label.name }}\n"
+           "          EVENT_SENDER: ${{ github.event.sender.login }}\n")
+    DIGEST = "          ACCEPTED_DIGEST: ${{ needs.accept.outputs.digest }}\n"
     STEP_KEYS = {"accept": ["name", "run", "name", "id", "working-directory", "env", "run"],
                  "record": ["name", "run", "name", "working-directory", "env", "run"]}
     JOB_KEYS = {"accept": ["if", "runs-on", "timeout-minutes", "permissions", "outputs", "steps"],
-                "record": ["needs", "if", "runs-on", "timeout-minutes", "concurrency", "permissions", "steps"]}
+                "record": ["needs", "if", "runs-on", "timeout-minutes", "permissions", "steps"]}
 
     def setUp(self):
         self.workflow = RECORD.read_text(encoding="utf-8")
@@ -189,8 +200,12 @@ class RecordWorkflowTests(unittest.TestCase):
         # What comes from the event: the issue's number, which event it was, and the name of the
         # label added. Nothing a person typed. Each goes into the environment, never a command.
         self.assertEqual(expressions(workflow), Counter({"github.token": 2, "github.event.issue.number": 2, "github.event.action": 2,
-                                                         "github.event.label.name": 2, "steps.check.outputs.go": 1}))
-        self.assertEqual(re.findall(r"(?m)^        env:[^\n]*\n((?:          [^\n]*\n)*)", workflow), [self.ENV, self.ENV])
+                                                         "github.event.label.name": 2, "github.event.sender.login": 2,
+                                                         "steps.check.outputs.go": 1, "steps.check.outputs.digest": 1,
+                                                         "needs.accept.outputs.digest": 1}))
+        self.assertEqual(re.findall(r"(?m)^        env:[^\n]*\n((?:          [^\n]*\n)*)", workflow), [self.ENV, self.ENV + self.DIGEST])
+        self.assertEqual(re.findall(r"(?m)^        working-directory:[ \t]*(.*)$", workflow), ["main", "main"])
+        self.assertEqual(len(re.findall(r"working-directory", workflow)), 2)
         self.assertEqual(len(re.findall(r"\benv\s*:", workflow)), 2)
         self.assertEqual(re.findall(r"(?m)^    if: (.*)$", workflow),
                          ["(github.event.action == 'opened' && github.event.issue.user.login == 'Chadillac12') || (github.event.action == 'labeled' && github.event.label.name == 'decision-accepted')",
@@ -204,14 +219,16 @@ class RecordWorkflowTests(unittest.TestCase):
         self.assertIn(f"github.event.issue.user.login == '{answers.MAINTAINER}'", workflow)
         # The job that can push runs only after the job that cannot, and only on its yes.
         self.assertIn("    needs: accept\n    if: needs.accept.outputs.go == 'yes'\n", found["record"])
-        self.assertIn("    outputs:\n      go: ${{ steps.check.outputs.go }}\n", found["accept"])
-        self.assertIn("    concurrency:\n      group: decision-record\n      cancel-in-progress: false\n", found["record"])
+        self.assertIn("    outputs:\n      go: ${{ steps.check.outputs.go }}\n      digest: ${{ steps.check.outputs.digest }}\n    steps:\n", found["accept"])
+        # No shared queue: GitHub keeps one waiting run for a group and drops the rest, which would
+        # lose an acceptance without a word. GitHub's refusal to make a branch twice settles a race.
+        self.assertNotIn("concurrency", workflow)
         remainder = re.sub(r"(?m)^    if: .*$", "", re.sub(r"\$\{\{.*?\}\}", "", workflow, flags=re.S))
         self.assertNotRegex(remainder, r"\b(?:github|secrets|inputs|vars|needs|steps|matrix|env)\s*[.\[]")
         for forbidden in ("secrets.", "pull_request", "workflow_dispatch", "workflow_run", "GITHUB_EVENT_PATH", "continue-on-error",
                           "id-token", "write-all", "read-all", "anthropic", "openai", "claude", "codex", "shell:", "defaults:",
                           "container:", "services:", "BASH_ENV", "PATH:", "LD_PRELOAD", "PYTHONPATH", "--force", "issue.title",
-                          "issue.body", "comment.body", "user.name", "sender", "actor", "actions: write", "pages:"):
+                          "issue.body", "comment.body", "user.name", "sender.name", "sender.email", "github.actor", "triggering_actor", "actions: write", "pages:"):
             self.assertNotIn(forbidden, workflow.lower() if forbidden.islower() else workflow)
 
     def test_one_job_may_push_and_open_a_pull_request_and_the_other_may_only_reply(self):
@@ -230,8 +247,8 @@ class RecordWorkflowTests(unittest.TestCase):
             workflow.replace("types: [opened, labeled]", "types: [opened, labeled, edited]"),
             workflow.replace("  issues:\n", "  issue_comment:\n    types: [created]\n  issues:\n"),
             workflow.replace("  issues:\n    types: [opened, labeled]\n", "  pull_request_target:\n"),
-            workflow.replace("          EVENT_LABEL: ${{ github.event.label.name }}\n        run: python3 tooling/decide/record.py record",
-                             "          TITLE: ${{ github.event.issue.title }}\n        run: python3 tooling/decide/record.py record"),
+            workflow.replace("          ACCEPTED_DIGEST: ${{ needs.accept.outputs.digest }}\n", "          TITLE: ${{ github.event.issue.title }}\n"),
+            workflow.replace("      digest: ${{ steps.check.outputs.digest }}\n", "      digest: ${{ github.event.issue.body }}\n"),
             workflow.replace("run: python3 tooling/decide/record.py record", 'run: python3 tooling/decide/record.py record "${{ github.event.issue.body }}"'),
             workflow.replace("run: python3 tooling/decide/record.py record", "run: git push --force origin HEAD:main"),
             workflow.replace("run: python3 tooling/decide/record.py accept", 'run: echo "${{ github.event.label.name }}"'),
@@ -240,7 +257,10 @@ class RecordWorkflowTests(unittest.TestCase):
             workflow.replace("        working-directory: main\n", "        working-directory: main\n        shell: python {0}\n", 1),
             workflow.replace("          ISSUE_NUMBER:", "          GH_REPO: someone/else\n          ISSUE_NUMBER:", 1),
             workflow.replace("    runs-on: ubuntu-latest\n    timeout-minutes: 10\n", "    runs-on: self-hosted\n    timeout-minutes: 10\n"),
-            workflow.replace("      cancel-in-progress: false\n", "      cancel-in-progress: true\n"),
+            workflow.replace("    timeout-minutes: 10\n", "    timeout-minutes: 10\n    concurrency:\n      group: decision-record\n      cancel-in-progress: false\n"),
+            workflow.replace("          ACCEPTED_DIGEST: ${{ needs.accept.outputs.digest }}\n", ""),
+            workflow.replace("          EVENT_SENDER: ${{ github.event.sender.login }}\n", "          EVENT_SENDER: ${{ github.actor }}\n", 1),
+            workflow.replace("        working-directory: main\n", "        working-directory: elsewhere\n", 1),
             workflow + "  merge:\n    runs-on: ubuntu-latest\n    permissions:\n      contents: write\n    steps: []\n",
         )
         for number, mutation in enumerate(mutations):
@@ -249,9 +269,17 @@ class RecordWorkflowTests(unittest.TestCase):
                 self.check(mutation)
 
     def test_no_other_workflow_of_this_repository_may_write_contents(self):
-        writers = sorted(path.name for path in (ROOT / ".github/workflows").glob("*.y*ml")
-                         if re.search(r"(?m)^\s*contents:\s*write\b|write-all", path.read_text(encoding="utf-8")))
+        writers = sorted(path.name for path in (ROOT / ".github/workflows").glob("*.y*ml") if writes_contents(path.read_text(encoding="utf-8")))
         self.assertEqual(writers, ["decision-record.yml"])
+
+    def test_a_grant_to_write_contents_is_found_however_it_is_written(self):
+        for text in ("    permissions:\n      contents: write\n", "permissions: {contents: write}\n", "permissions: { issues: read, contents:  write }\n",
+                     'permissions:\n  "contents": "write"\n', "permissions:\n  'contents': 'write'\n", "permissions: write-all\n",
+                     "permissions:\n  contents:   write   # for the push\n", "permissions:\n  contents:\n    write\n"):
+            self.assertTrue(writes_contents(text), text)
+        for text in ("permissions:\n  contents: read\n", "permissions: {contents: read, issues: write}\n", "permissions: {}\n",
+                     "# contents: write is what this job does not have\npermissions:\n  contents: read\n", "permissions:\n  discussions: write\n"):
+            self.assertFalse(writes_contents(text), text)
 
     def test_the_agent_instructions_name_this_job_and_no_other(self):
         rules = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
@@ -265,7 +293,7 @@ class RecordWorkflowTests(unittest.TestCase):
     def test_the_script_takes_from_the_event_only_what_the_workflow_gives_it(self):
         script = (ROOT / "tooling/decide/record.py").read_text(encoding="utf-8")
         self.assertEqual(sorted(set(re.findall(r"os\.environ(?:\.get\(|\[)\"([A-Z_]+)\"", script))),
-                         ["EVENT_ACTION", "EVENT_LABEL", "GH_TOKEN", "GITHUB_OUTPUT", "ISSUE_NUMBER"])
+                         ["ACCEPTED_DIGEST", "EVENT_ACTION", "EVENT_LABEL", "EVENT_SENDER", "GH_TOKEN", "GITHUB_OUTPUT", "ISSUE_NUMBER"])
         for forbidden in ("shell=True", "os.system", "eval(", "exec(", "--force", "GITHUB_EVENT_PATH", "git\", \"merge", "pulls/{", "/merge"):
             self.assertNotIn(forbidden, script)
         # Every git and gh command is a list of this code's own words.
@@ -308,6 +336,7 @@ class SiteWorkflowTests(unittest.TestCase):
             workflow + "      - run: gh workflow run ci-gate.yml\n",
             workflow.replace("          ISSUE_NUMBER:", "          GH_REPO: someone/else\n          ISSUE_NUMBER:"),
             workflow.replace("        working-directory: main\n", "        working-directory: main\n        shell: python {0}\n"),
+            workflow.replace("        working-directory: main\n", "        working-directory: elsewhere\n"),
             workflow.replace("      - name: Read main without a credential\n",
                              "      - uses: actions/checkout@main\n      - name: Read main without a credential\n"),
         )

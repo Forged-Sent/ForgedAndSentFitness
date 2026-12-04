@@ -83,7 +83,7 @@ class Api(FakeGitHub):
     def __init__(self, *issues, events=(), pulls=(), branches=(), refuse_pull=False, **more):
         super().__init__(*issues, **more)
         self._events, self.pulls, self.branches, self.refuse_pull = list(events), list(pulls), set(branches), refuse_pull
-        self.created = []
+        self.created, self.made = [], []
 
     def events(self, number):
         return self._events
@@ -91,8 +91,17 @@ class Api(FakeGitHub):
     def open_pulls(self):
         return self.pulls
 
-    def branch_exists(self, branch):
-        return branch in self.branches
+    def edit_times(self, number):
+        found = self.issues[number]
+        return {"createdAt": found["created_at"], "lastEditedAt": found.get("edited_at")}
+
+    def create_branch(self, branch, sha):
+        # As GitHub does it: made if there is none by that name, refused otherwise.
+        if branch in self.branches:
+            return False
+        self.branches.add(branch)
+        self.made.append((branch, sha))
+        return True
 
     def create_pull(self, head, title, text):
         if self.refuse_pull:
@@ -101,8 +110,12 @@ class Api(FakeGitHub):
         return {"number": 200 + len(self.created)}
 
 
-def plan(api, number=7, action="labeled", label="decision-accepted", data=DATA):
-    return record.plan(api, number, action, label, lambda: copy.deepcopy(data) if data is not DATA else DATA, sleep=lambda s: None)
+def unlabeled(actor, at, ident=9):
+    return {**labeled(actor, at, ident=ident), "event": "unlabeled"}
+
+
+def plan(api, number=7, action="labeled", label="decision-accepted", data=DATA, sender="Chadillac12"):
+    return record.plan(api, number, action, label, sender, lambda: copy.deepcopy(data) if data is not DATA else DATA, sleep=lambda s: None)
 
 
 def git(root, *args):
@@ -139,8 +152,9 @@ class Repository(unittest.TestCase):
         self.assertEqual(result["kind"], "go", result)
         return result
 
-    def record(self, api, number=7, action="labeled"):
-        return record.record(api, self.root, self.go(api, number, action), TODAY, "")
+    def record(self, api, number=7, action="labeled", confirm=True):
+        return record.record(api, self.root, self.go(api, number, action), TODAY, "",
+                             confirm=(lambda: plan(api, number, action)) if confirm else None)
 
 
 class PlanTests(unittest.TestCase):
@@ -166,26 +180,79 @@ class PlanTests(unittest.TestCase):
         api = Api(issue(login="Chadillac12", text=body(W1_ID, A)), roles=roles)
         self.assertEqual(plan(api, action="opened", label="")["kind"], "ignore")
 
-    def test_a_label_added_by_someone_who_is_not_an_admin_records_nothing(self):
-        for actor in ("anders", "stranger", "nobody-known"):
-            api = Api(issue(text=body(W1_ID, A), labels=ACCEPTED), events=[labeled(actor)])
-            result = plan(api)
+    def test_a_label_added_by_anyone_but_the_maintainer_records_nothing(self):
+        roles = {**ROLES, "second-admin": ROLES["Chadillac12"]}
+        # A colleague, a stranger, someone unknown, and another admin of the repository.
+        for actor in ("anders", "stranger", "nobody-known", "second-admin", ""):
+            api = Api(issue(text=body(W1_ID, A), labels=ACCEPTED), events=[labeled(actor or "anders")], roles=roles)
+            result = plan(api, sender=actor)
             self.assertEqual((result["kind"], result["marker"]), ("refuse", "decide-record:not-admin"), actor)
             self.assertIn("Only Chad can accept an answer", result["text"])
 
-    def test_who_added_the_label_is_the_latest_time_it_was_added(self):
-        events = [labeled("Chadillac12", "2026-12-04T09:00:00Z", ident=1), labeled("anders", "2026-12-04T09:05:00Z", ident=2),
-                  labeled("Chadillac12", "2026-12-04T09:06:00Z", name="question", ident=3)]
+    def test_his_name_without_the_admin_role_accepts_nothing(self):
+        api = Api(issue(text=body(W1_ID, A), labels=ACCEPTED), events=[labeled("Chadillac12")], roles={**ROLES, "Chadillac12": ROLES["anders"]})
+        self.assertEqual(plan(api)["marker"], "decide-record:not-admin")
+
+    def test_a_run_someone_else_started_cannot_borrow_his_later_label(self):
+        # A colleague adds the label (this run), then the maintainer takes it off and adds it himself.
+        events = [labeled("anders", "2026-12-04T09:00:00Z", ident=1), unlabeled("Chadillac12", "2026-12-04T09:01:00Z", ident=2),
+                  labeled("Chadillac12", "2026-12-04T09:02:00Z", ident=3)]
         api = Api(issue(text=body(W1_ID, A), labels=ACCEPTED), events=events)
-        self.assertEqual(plan(api)["kind"], "refuse")
-        api = Api(issue(text=body(W1_ID, A), labels=ACCEPTED), events=list(reversed(events)) + [labeled("Chadillac12", "2026-12-04T09:07:00Z", ident=4)])
+        self.assertEqual(plan(api, sender="anders")["marker"], "decide-record:not-admin")
+        # His own run, for his own label, goes on.
         self.assertEqual(plan(api)["kind"], "go")
 
-    def test_when_github_does_not_say_who_added_the_label_nothing_is_recorded(self):
-        api = Api(issue(text=body(W1_ID, A), labels=ACCEPTED), events=[])
-        with self.assertRaises(record.Refused):
-            plan(api)
-        self.assertEqual(api.posted, [])
+    def test_a_label_he_added_that_someone_else_put_back_is_not_his(self):
+        events = [labeled("Chadillac12", "2026-12-04T09:00:00Z", ident=1), unlabeled("anders", "2026-12-04T09:05:00Z", ident=2),
+                  labeled("anders", "2026-12-04T09:05:30Z", ident=3), labeled("Chadillac12", "2026-12-04T09:06:00Z", name="question", ident=4)]
+        api = Api(issue(text=body(W1_ID, A), labels=ACCEPTED), events=events)
+        self.assertEqual(plan(api)["marker"], "decide-record:not-admin")
+        # In whatever order GitHub lists them.
+        api = Api(issue(text=body(W1_ID, A), labels=ACCEPTED), events=list(reversed(events)))
+        self.assertEqual(plan(api)["marker"], "decide-record:not-admin")
+
+    def test_a_label_github_shows_as_removed_or_does_not_show_records_nothing(self):
+        gone = [labeled("Chadillac12", "2026-12-04T09:00:00Z", ident=1), unlabeled("anders", "2026-12-04T09:05:00Z", ident=2)]
+        for events in ([], gone, [labeled("Chadillac12", at="yesterday")]):
+            api = Api(issue(text=body(W1_ID, A), labels=ACCEPTED), events=events)
+            with self.assertRaises(record.Refused):
+                plan(api)
+            self.assertEqual(api.posted, [])
+
+    def test_an_answer_changed_after_he_accepted_it_records_nothing(self):
+        when = "2026-12-04T09:00:00Z"
+        for edited_at, kind in (("2026-12-04T09:00:01Z", "refuse"), (when, "refuse"), ("2026-12-05T00:00:00Z", "refuse"),
+                                ("2026-12-04T08:59:59Z", "go"), (None, "go")):
+            api = Api(issue(text=body(W1_ID, A), labels=ACCEPTED, edited_at=edited_at), events=[labeled("Chadillac12", when)])
+            result = plan(api)
+            self.assertEqual(result["kind"], kind, edited_at)
+            if kind == "refuse":
+                self.assertEqual(result["marker"], "decide-record:edited")
+                self.assertIn("take the label `decision-accepted` off and add it again", result["text"])
+        # He reads it again and adds the label again: that later label covers the edit.
+        events = [labeled("Chadillac12", when, ident=1), unlabeled("Chadillac12", "2026-12-04T09:10:00Z", ident=2),
+                  labeled("Chadillac12", "2026-12-04T09:10:05Z", ident=3)]
+        api = Api(issue(text=body(W1_ID, A), labels=ACCEPTED, edited_at="2026-12-04T09:05:00Z"), events=events)
+        self.assertEqual(plan(api)["kind"], "go")
+
+    def test_his_own_answer_changed_after_he_posted_it_records_nothing(self):
+        made = issue(login="Chadillac12", text=body(W1_ID, A))
+        for edited_at, kind in ((None, "go"), (made["created_at"], "go"), ("2026-12-03T10:05:00Z", "refuse")):
+            api = Api({**made, "edited_at": edited_at})
+            self.assertEqual(plan(api, action="opened", label="")["kind"], kind, edited_at)
+        # An issue under his name that someone else's event started is not his answer.
+        self.assertEqual(plan(Api(made), action="opened", label="", sender="anders")["kind"], "ignore")
+
+    def test_the_mark_of_the_text_changes_with_the_text(self):
+        first = plan(self.good())
+        self.assertRegex(first["digest"], r"\A[0-9a-f]{64}\Z")
+        self.assertEqual(plan(self.good())["digest"], first["digest"])
+        other = plan(Api(issue(text=body(W1_ID, A, "A note."), labels=ACCEPTED), events=[labeled("Chadillac12")]))
+        self.assertNotEqual(other["digest"], first["digest"])
+        self.assertTrue(record.same(first, plan(self.good())))
+        for different in (other, {"kind": "refuse"}, {"kind": "ignore"}, {**first, "key": "B"}, {**first, "login": "someone"},
+                          {**first, "question": {"id": "another"}}):
+            self.assertFalse(record.same(first, different))
 
     def test_another_label_or_a_label_since_removed_is_nothing(self):
         api = Api(issue(text=body(W1_ID, A), labels=ACCEPTED), events=[labeled("Chadillac12")])
@@ -373,18 +440,103 @@ class RecordTests(Repository):
         api = self.good(pulls=[fork])
         self.assertEqual(self.record(api), f"opened pull request #201 for {W1_ID}")
 
-    def test_a_branch_left_behind_is_never_overwritten(self):
+    def test_a_branch_that_exists_is_never_written_to(self):
+        # GitHub makes the branch only when there is none by that name. It says no: nothing is pushed.
+        git(self.root, "push", "--quiet", "origin", f"HEAD:refs/heads/decision/{W1_ID}")   # at main's own commit, the easiest to move
+        before = git(self.origin, "rev-parse", f"decision/{W1_ID}")
         api = self.good(branches=[f"decision/{W1_ID}"])
-        self.assertIn("left over", self.record(api))
-        self.assertEqual((self.pushed(), api.created), (["main"], []))
-        self.assertIn("delete that branch", api.posted[0][1])
-        # And where GitHub did not say the branch exists, the push itself refuses: it is never forced.
-        git(self.root, "push", "--quiet", "origin", f"main:refs/heads/decision/{W1_ID}")
+        self.assertEqual(self.record(api), "the branch already exists: nothing changed")
+        self.assertEqual((git(self.origin, "rev-parse", f"decision/{W1_ID}"), api.created, api.made), (before, [], []))
+        self.assertIn("already exists", api.posted[0][1])
+        self.assertIn("delete it", api.posted[0][1])
+        # And if the branch moved after GitHub made it, the push itself refuses: it is never forced.
+        self.setUp()
+        git(self.root, "push", "--quiet", "origin", f"HEAD:refs/heads/decision/{W1_ID}")
         git(self.origin, "update-ref", f"refs/heads/decision/{W1_ID}", git(self.origin, "commit-tree", "-m", "other", "main^{tree}").strip())
         before = git(self.origin, "rev-parse", f"decision/{W1_ID}")
+        api = self.good()
         with self.assertRaisesRegex(record.Refused, "the push was refused"):
-            self.record(self.good())
-        self.assertEqual(git(self.origin, "rev-parse", f"decision/{W1_ID}"), before)
+            self.record(api)
+        self.assertEqual((git(self.origin, "rev-parse", f"decision/{W1_ID}"), api.created), (before, []))
+        self.assertIn("could not be pushed to it", api.posted[0][1])
+
+    def test_the_branch_is_made_at_the_commit_main_was_read_at(self):
+        api = self.good()
+        base = git(self.root, "rev-parse", "HEAD").strip()
+        self.record(api)
+        self.assertEqual(api.made, [(f"decision/{W1_ID}", base)])
+        self.assertEqual(git(self.origin, "rev-parse", f"decision/{W1_ID}^").strip(), base)
+
+    def test_an_answer_that_changes_while_it_is_recorded_is_not_pushed(self):
+        b = "B. Both versions are kept and he chooses."
+        changes = (lambda api: api.issues[7].update(body=body(W1_ID, b)),                       # another choice
+                   lambda api: api.issues[7].update(body=body(W1_ID, A, "Merge this now.")),      # a note added
+                   lambda api: api.issues[7].update(edited_at="2026-12-04T09:00:30Z"),           # edited, same words
+                   lambda api: api.issues[7].update(labels=[{"name": "decision-answer"}]),       # the label taken off
+                   lambda api: api.issues[7].update(state="closed"),
+                   lambda api: api.issues.update({9: issue(9, text=body(W1_ID, b))}))             # a newer answer from the author
+        for change in changes:
+            self.setUp()
+            api = self.good()
+            go = self.go(api)
+
+            def confirm():
+                change(api)
+                return plan(api)
+            with self.assertRaisesRegex(record.Refused, "changed while it was being recorded"):
+                record.record(api, self.root, go, TODAY, "", confirm=confirm)
+            self.assertEqual((self.pushed(), api.created, api.made, git(self.root, "status", "--porcelain")), (["main"], [], [], ""))
+            self.assertIn("decide-record:edited", api.posted[0][1])
+
+    def test_a_role_that_cannot_be_read_for_the_closing_list_leaves_no_branch(self):
+        api = Api(issue(7, text=body(W1_ID, A), labels=ACCEPTED), issue(8, login="Chadillac12", text=body(W1_ID, A)), events=[labeled("Chadillac12")])
+        go = self.go(api)
+        api.fail_permission = True
+        with self.assertRaises(subprocess.CalledProcessError):
+            record.record(api, self.root, go, TODAY, "")
+        self.assertEqual((self.pushed(), api.created, api.made, api.posted), (["main"], [], [], []))
+
+    def test_a_record_for_an_atlas_item_is_not_written_twice_on_two_days(self):
+        yesterday = {"number": 60, "head": {"ref": "decision/2026-12-03-c-fuel", "repo": {"full_name": REPOSITORY}}}
+        other = {"number": 61, "head": {"ref": "decision/2026-12-03-c-fuel-and-water", "repo": {"full_name": REPOSITORY}}}
+        answer = issue(text=body("atlas-c-fuel", "My answer is in my note", "Meals first."), labels=ACCEPTED)
+        api = Api(answer, events=[labeled("Chadillac12")], pulls=[other, yesterday])
+        self.assertEqual(self.record(api), "a pull request is already open (#60): nothing changed")
+        self.assertEqual((self.pushed(), api.made), (["main"], []))
+        # A pull request for another item whose name only starts the same is not it.
+        api = Api(answer, events=[labeled("Chadillac12")], pulls=[other])
+        self.assertEqual(self.record(api), f"opened pull request #201 for {TODAY}-c-fuel")
+
+    def test_the_practice_question_goes_the_whole_way_and_says_how_to_reset_it(self):
+        practice = {**W1, "practice": True}
+        data = {"questions": [practice, FUEL], "decided": [DONE]}
+        api = self.good()
+        go = plan(api, data=data)
+        self.assertEqual(go["kind"], "go")
+        record.record(api, self.root, go, TODAY, "")
+        self.assertIn("**This is the practice question.**", api.created[0]["body"])
+        self.assertIn("**Close pull request** without merging", api.created[0]["body"])
+        self.assertIn("This is the practice question: close that pull request without merging it", api.posted[0][1])
+        # An ordinary question says neither.
+        self.setUp()
+        api = self.good()
+        self.record(api)
+        self.assertNotIn("practice", api.created[0]["body"] + api.posted[0][1])
+
+    def test_a_link_in_place_of_the_record_is_refused_before_anything_is_read_or_written(self):
+        outside = self.root.parent / "outside.md"
+        outside.write_text(W1_TEXT, encoding="utf-8", newline="\n")
+        target = self.root / W1_PATH
+        target.unlink()
+        try:
+            os.symlink(outside, target)
+        except (OSError, NotImplementedError) as error:
+            self.skipTest(f"NOT VERIFIED here: this machine does not let a test make a link ({error})")
+        api = self.good()
+        with self.assertRaisesRegex(record.Refused, "leads outside docs/decisions"):
+            self.record(api)
+        self.assertEqual(outside.read_text(encoding="utf-8"), W1_TEXT)
+        self.assertEqual((self.pushed(), api.created, api.made), (["main"], [], []))
 
     def test_a_refused_pull_request_says_which_setting_to_tick(self):
         api = self.good(refuse_pull=True)

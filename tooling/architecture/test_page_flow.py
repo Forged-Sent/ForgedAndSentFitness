@@ -586,6 +586,17 @@ class DecideTests(Fixture):
                                                     + RECORD_PATH.replace(".", "[.]")):
                 self.build(strict=strict)
 
+    def test_a_record_that_replaces_the_one_the_inventory_names_takes_the_item(self):
+        self.raw["blockers"][1]["record"] = RECORD_PATH
+        self.record("superseded", " 2026-12-02", "", "Everything.")
+        second = RECORD_PATH.replace("what-recovery-keeps", "what-recovery-keeps-again")
+        text = FULL_RECORD.format(status="decided", decided=" 2026-12-03", extra="atlas_item: recovery\noption: A\n", answer="Only the last week.")
+        (self.root / second).write_text(text.replace("what-recovery-keeps", "what-recovery-keeps-again"), encoding="utf-8")
+        self.known.add(second)
+        result = self.build()
+        blocker = next(b for b in result["blockers"] if b["id"] == "recovery")
+        self.assertEqual((blocker["record"], blocker["open"], blocker["decision"]["answer"]), (second, False, "Only the last week."))
+
     def test_an_item_name_that_matches_nothing_is_ignored(self):
         self.record(extra="atlas_item: no-such-item\n")
         result = self.build()

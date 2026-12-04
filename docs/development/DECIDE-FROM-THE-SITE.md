@@ -39,7 +39,9 @@ Answers waiting for you are listed on the site's home page under **Needs your at
 1. Open the answer. In the right-hand column, under **Labels**, add `decision-accepted`.
 2. Or answer the question yourself from its card. Your own answer needs no label.
 
-About a minute later a reply under the answer links a pull request named "Decision: ..." with the question's title. If something is wrong, the reply says what instead: the label was added by someone else, the question is already decided, the choice's wording changed since the answer was written, the author has a newer answer, or a pull request for that record is already open.
+About a minute later a reply under the answer links a pull request named "Decision: ..." with the question's title. If something is wrong, the reply says what instead: the label was added by someone else, the answer was edited after you accepted it, the question is already decided, the choice's wording changed since the answer was written, the author has a newer answer, or a pull request for that record is already open.
+
+Only your own label counts, and it covers the answer as it read when you added it. If the answer is edited afterwards, nothing is recorded: read it again, take the label off and add it again.
 
 "None of these" and "I need more information" can be accepted too. They decide nothing: the pull request adds a dated open note under the question, and the card stays open.
 

@@ -20,7 +20,7 @@ update-by: edit WORK.md then run tooling/knowledge/work_board.py --write
 ## Waiting
 
 - [ ] **Decide from the site**
-	**Waiting on:** Maintainer: create the two labels, tick the Actions setting, give colleagues Triage, then run the practice question
+	**Waiting on:** Maintainer: tick the Actions setting that lets a workflow open pull requests, give colleagues the Triage role, then run the practice question. The steps are in `docs/development/DECIDE-FROM-THE-SITE.md`
 	**Branch or PR:** branch `claude/decide-from-the-site`
 	[Edit this row in WORK](WORK.md)
 - [ ] **Read-only documentation website**
