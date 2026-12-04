@@ -462,7 +462,7 @@ class RecordTests(Repository):
         # And if the branch moved after GitHub made it, the push itself refuses: it is never forced.
         self.setUp()
         git(self.root, "push", "--quiet", "origin", f"HEAD:refs/heads/decision/{W1_ID}")
-        git(self.origin, "update-ref", f"refs/heads/decision/{W1_ID}", git(self.origin, "commit-tree", "-m", "other", "main^{tree}").strip())
+        git(self.origin, "update-ref", f"refs/heads/decision/{W1_ID}", git(self.origin, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit-tree", "-m", "other", "main^{tree}").strip())
         before = git(self.origin, "rev-parse", f"decision/{W1_ID}")
         api = self.good()
         with self.assertRaisesRegex(record.Refused, "the push was refused"):
