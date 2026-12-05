@@ -318,21 +318,31 @@ def build_page_flow(root: Path, known: set[str], model: dict, raw: dict, strict:
     blockers = indexed(data["blockers"], "blocker", allow_empty=True)
     # A record written for a question that had none names the item in its optional atlas_item
     # field, and that ties the two with no edit here. A name that matches nothing is ignored.
-    # A superseded record keeps its field and claims nothing: the record that replaced it does.
+    # One live record holds an item. A superseded record keeps its field and holds nothing, and
+    # the live one has to say it supersedes it: a record that merely names the same item is not
+    # the one that replaced it, and must not close the question with another answer.
+    claims: dict[str, list[str]] = {}
     for path, record in records.items():
         claimed = blockers.get(record["atlasItem"])
-        if not claimed or claimed.get("type") != "decision" or record["status"] == "superseded":
-            continue
+        if claimed and claimed.get("type") == "decision":
+            claims.setdefault(record["atlasItem"], []).append(path)
+    for item, paths in claims.items():
+        claimed = blockers[item]
         holder = claimed.get("record")
-        if holder and holder != path and records.get(holder, {}).get("status") == "superseded" and replaces(record, holder):
-            # The inventory still names the record this one says it replaced: the live record takes the item.
-            holder = None
-        if holder and holder != path:
-            # Whether the inventory names the other record or that record named the item itself.
-            fail(f"{path}: atlas_item: {record['atlasItem']} is already claimed by {holder}; "
+        # Whether the inventory names a record or the record named the item itself.
+        everyone = ([holder] if holder else []) + [path for path in paths if path != holder]
+        live = [path for path in everyone if records.get(path, {}).get("status") != "superseded"]
+        if len(live) > 1:
+            fail(f"{live[1]}: atlas_item: {item} is already claimed by {live[0]}; "
                  "one of the two records must name another item or supersede the other")
-        if not holder:
-            claimed["record"], claimed["recordFromItem"] = path, True
+        if not live:
+            continue
+        for old in everyone:
+            if old != live[0] and not replaces(records[live[0]], old):
+                fail(f"{live[0]}: atlas_item: {item} is already claimed by {old}, which is superseded; "
+                     f"{live[0]} must name it in its supersedes field, or name another item")
+        if holder != live[0]:
+            claimed["record"], claimed["recordFromItem"] = live[0], True
     for blocker in blockers.values():
         ident = blocker["id"]
         required(blocker, ident, type=str, label=str, waitingOn=str, detail=str)

@@ -108,11 +108,26 @@ def parse_record(text: str, path: str, proposal: int | None = None) -> Decision:
     # exists is checked where the Atlas is built, which knows the files (tooling/decide/effects.py).
     if "updated" in values and (not values["updated"] or any(not part.strip() for part in values["updated"].split(","))):
         fail("updated", "comma-separated entries must not be empty")
-    headings = set(re.findall(r"(?m)^#{1,6}[ \t]+(Question|Answer|Consequences|Source)[ \t]*#*[ \t]*$", body))
+    headings = set(re.findall(r"(?m)^#{1,6}[ \t]+(Question|Answer|Consequences|Source)[ \t]*#*[ \t]*$", outside_fences(body)))
     for heading in ("Question", "Answer", "Consequences", "Source"):
         if heading not in headings:
             fail(heading, "required body section missing")
     return Decision(path, values, proposal)
+
+
+def outside_fences(body: str) -> str:
+    """The body without what stands inside a fenced block: an example there is not part of the record."""
+    kept, fence = [], None
+    for line in body.replace("\r\n", "\n").split("\n"):
+        mark = re.match(r" {0,3}(`{3,}|~{3,})", line)
+        if fence is None:
+            if mark:
+                fence = mark[1]
+            else:
+                kept.append(line)
+        elif mark and mark[1][0] == fence[0] and len(mark[1]) >= len(fence) and not line.strip().strip(fence[0]):
+            fence = None
+    return "\n".join(kept)
 
 
 def load_records(docs: Path, proposals: list[dict]) -> list[Decision]:

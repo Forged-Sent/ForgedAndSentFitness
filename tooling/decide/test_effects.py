@@ -279,6 +279,9 @@ class AtlasPageTests(unittest.TestCase):
     def test_the_marks_come_from_the_builders_list(self):
         self.assertIn("function needs(path) { return (data.needsUpdate || {})[path] || []; }", self.script)
         self.assertEqual(self.script.count("needsTag("), 4)       # its definition, and a contract, a prompt and a board row
+        # In a copied brief: a screen's contracts and board rows, and a release item's board rows.
+        self.assertEqual(self.script.count("needsNote("), 4)
+        self.assertEqual(self.script.count("needsNote(rowNeeds(w.title))"), 2)
         self.assertIn("'Decided, still to apply · '", self.script)
         self.assertIn("it does not fail the build", self.script)
 

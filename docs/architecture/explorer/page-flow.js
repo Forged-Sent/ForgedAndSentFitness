@@ -120,7 +120,7 @@
         '\nWhere it stands: ' + (i.state === 'closed' ? 'Closed' : i.state === 'blocked' ? 'Blocked' : 'Open') +
         '\nNext action: ' + i.nextAction + ' (waiting on: ' + waitingOn(i.waitingOn) + ')\n' +
         lines('In its way:', i.openBlockers.map(blockerLine)) + decisionLines(i.blockedBy) +
-        lines('Work-board rows:', i.workItems.map(function (w) { return w.title + ' [' + w.state + ']' + (w.nextAction ? ' Next: ' + w.nextAction : ''); })) +
+        lines('Work-board rows:', i.workItems.map(function (w) { return w.title + ' [' + w.state + ']' + (w.nextAction ? ' Next: ' + w.nextAction : '') + needsNote(rowNeeds(w.title)); })) +
         lines('Records:', (i.evidence || []).map(function (r) { return r.path + (r.contains ? ' ("' + r.contains + '")' : ''); })) +
         '\nClosing it: mark the item closed in docs/architecture/explorer/page-flow.json, with the record or the Done work-board row that shows it, in the same pull request as the work.\n' +
         'Review: the tool that did not write the change reviews it (P10). An Atlas number is not approval, and nothing here authorizes a release.\n';

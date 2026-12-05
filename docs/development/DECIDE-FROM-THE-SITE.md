@@ -41,7 +41,7 @@ Answers waiting for you are listed on the site's home page under **Needs your at
 
 About a minute later a reply under the answer links a pull request named "Decision: ..." with the question's title. If something is wrong, the reply says what instead: the label was added by someone else, the answer was edited after you accepted it, the question is already decided, the choice's wording changed since the answer was written, the author has a newer answer, a pull request for that record is already open, or `main` changed in the seconds it took (then add the label again).
 
-Only your own label counts, and it covers the answer as it read when you added it. If the answer is edited afterwards, nothing is recorded: read it again, take the label off and add it again.
+Only your own label counts, and it covers the answer as it read when you added it. If the answer is edited afterwards, nothing is recorded: read it again, take the label off and add it again. Your own answer needs no label only while it is unedited; if you edit it, add the label to it.
 
 "None of these" and "I need more information" can be accepted too. They decide nothing: the pull request adds a dated open note under the question, and the card stays open.
 
@@ -64,6 +64,7 @@ The merge is the decision. The site rebuilds, the card leaves the Decide page, t
 
 - **Close it** on GitHub. It leaves the page within a few minutes.
 - **Delete it** (the issue's right-hand column, **Delete issue**) if it should not stay on GitHub at all. It leaves the page at the next scheduled build, within fifteen minutes.
+- **Take the label `decision-answer` off it** and it stops counting. That alone does not rebuild the site: it leaves the page at the next scheduled build, within fifteen minutes.
 - An answer from someone who is not on the team is never shown, so there is nothing to remove from the site. Close or delete it on GitHub as you see fit.
 
 ### Turn it all off

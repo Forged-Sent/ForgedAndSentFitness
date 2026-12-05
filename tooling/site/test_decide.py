@@ -393,10 +393,34 @@ class RepositoryTests(unittest.TestCase):
     def test_the_made_up_answers_for_a_local_look_are_well_formed(self):
         made_up = json.loads((HERE / "answer-fixtures.json").read_text(encoding="utf-8"))
         self.assertEqual(len(made_up), len({a["number"] for a in made_up}))
-        for item in decide.expand_fixtures(made_up, ROOT):
+        expanded = decide.expand_fixtures(made_up, ROOT)
+        for item in expanded:
             self.assertEqual(set(item), {"number", "author", "created_at", "question", "option", "note"})
             self.assertTrue(item["author"].startswith("fixture-"), item["author"])
-        decide.page(decide.view(ROOT, {"answers": decide.expand_fixtures(made_up, ROOT)}), fixtures=True)
+        view = decide.view(ROOT, {"answers": expanded})
+        page = decide.page(view, fixtures=True)
+        self.assertIn("TEST FIXTURES", page)
+        # What the local look should show is worked out here on its own, from the questions as they
+        # are today: each person's newest answer to a question that is open and has that choice.
+        # The file names real questions, so a fixture goes quiet when its question is decided;
+        # this fails only if an answer that should be on the page is not, or one that should not be is.
+        open_now = {card["id"]: card for card in view["cards"]}
+        fixed = {decide.answer_rules.SPECIAL[key] for key in (decide.answer_rules.NONE, decide.answer_rules.MORE)}
+        newest = {}
+        for raw in sorted(made_up, key=lambda a: a["created_at"]):
+            question = open_now.get(raw["question"])
+            if not question:
+                continue
+            letters = {option["key"] for option in question["options"]}
+            fits = (raw["option"] in letters or raw["option"] in fixed) if letters else raw["option"] == decide.answer_rules.SPECIAL[decide.answer_rules.NOTE]
+            if fits:
+                newest[(raw["author"], raw["question"])] = raw["number"]
+        shown = {answer["number"]: card["id"] for card in view["cards"] for answer in card["answers"]}
+        self.assertEqual(shown, {number: question for (_, question), number in newest.items()})
+        for number, question in shown.items():
+            self.assertIn(f"/issues/{number}\"", card(page, question))
+        # The two that are there to be refused never show, whatever the questions are.
+        self.assertTrue({9007, 9008}.isdisjoint(shown))
 
 
 if __name__ == "__main__":

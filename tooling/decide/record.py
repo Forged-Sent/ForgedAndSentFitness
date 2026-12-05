@@ -101,7 +101,8 @@ NOT_HIM = refuse("not-admin", (
 EDITED = refuse("edited", (
     "This answer was changed after Chad accepted it, so nothing is recorded.\n\n"
     f"Chad: read it again. To accept it as it reads now, take the label `{answers.LABEL_ACCEPTED}` off and add it again. "
-    "If the answer is your own, close it and post it again from the card."))
+    f"If the answer is your own, add the label `{answers.LABEL_ACCEPTED}` to it once it reads as you mean it, "
+    "or close it and post it again from the card."))
 
 
 def plan(api, number: int, action: str, label: str, sender: str, load, sleep=time.sleep) -> dict:
@@ -145,7 +146,9 @@ def plan(api, number: int, action: str, label: str, sender: str, load, sleep=tim
     # What he accepted is the text as it stood when he added the label, or when he posted it.
     times = api.edit_times(number)
     edited = times.get("lastEditedAt")
-    if edited and (edited >= since if since else edited != times.get("createdAt")):
+    # His own answer has no label to date it by, so any edit GitHub records refuses it, one in the
+    # second it was posted included. He can still accept it as it reads now by adding the label.
+    if edited and (since is None or edited >= since):
         return EDITED
     data = load()
     known, decided = question_source.by_id(data), question_source.decided_ids(data)

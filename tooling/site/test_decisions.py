@@ -70,6 +70,16 @@ class DecisionTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "bad.md: " + field):
                     parse_record(self.text.replace(before, after), "bad.md")
 
+    def test_a_heading_inside_a_fenced_example_is_not_a_section(self):
+        self.assertEqual(self.text.count("\n## Answer\n"), 1)
+        for fence in ("```", "~~~", "````"):
+            hidden = self.text.replace("\n## Answer\n", f"\n{fence}\n## Answer\n{fence}\n")
+            with self.subTest(fence=fence), self.assertRaisesRegex(ValueError, "bad.md: Answer"):
+                parse_record(hidden, "bad.md")
+        # A fenced example beside the real heading changes nothing, and neither does a fence left open below it.
+        parse_record(self.text.replace("\n## Answer\n", "\n```\n## Answer\n```\n\n## Answer\n"), "good.md")
+        parse_record(self.text + "\n```\n## Not a section\n", "good.md")
+
     def test_open_empty_date_and_quoted_scalars(self):
         text = self.text.replace("status: decided", "status: open").replace("decided_on: 2026-11-28", 'decided_on: ""')
         self.assertEqual(parse_record(text, "open.md").values["decided_on"], "")

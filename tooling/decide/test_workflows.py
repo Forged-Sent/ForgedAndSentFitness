@@ -58,10 +58,52 @@ def permissions(case, workflow, expected):
         case.assertEqual(dict(entries), expected[job], job)
 
 
+class NotPlain(AssertionError):
+    """A workflow writes its permissions in a way this check will not try to read."""
+
+
+def grants(workflow):
+    """Every (scope, level) a workflow grants, at the top or on a job.
+
+    YAML can spell one grant many ways: quoted, as a flow map, through an anchor, with an
+    escape inside double quotes. This does not try to read them all. It accepts the one plain
+    form, `permissions:` with `scope: level` lines under it, or `permissions: {}`, and raises
+    NotPlain for anything else, so a grant it cannot read is never taken for no grant.
+    """
+    lines = [re.sub(r"\s+#.*$", "", line).rstrip() for line in workflow.split("\n")]
+    lines = [line for line in lines if line.strip() and not line.lstrip().startswith("#")]
+    if re.search(r"\\[uUxN]", workflow) or any(re.match(r"\s*(?:- )?<<\s*:", line) for line in lines):
+        raise NotPlain("an escape or a merge key")
+    found, index = [], 0
+    while index < len(lines):
+        line = lines[index]
+        index += 1
+        if not re.search(r"(?<![\w-])permissions(?![\w-])", line):
+            continue
+        match = re.fullmatch(r"( *)permissions:(?: (\{\}))?", line)
+        if not match:
+            raise NotPlain(line.strip())
+        if match[2]:
+            continue
+        depth, any_line = len(match[1]), False
+        while index < len(lines) and len(lines[index]) - len(lines[index].lstrip(" ")) > depth:
+            grant = re.fullmatch(r" +([a-z][a-z-]*): (read|write|none)", lines[index])
+            if not grant:
+                raise NotPlain(lines[index].strip())
+            found.append((grant[1], grant[2]))
+            any_line = True
+            index += 1
+        if not any_line:
+            raise NotPlain("permissions with nothing under it")
+    return found
+
+
 def writes_contents(workflow):
-    """Whether a workflow's text grants contents: write anywhere, in block or flow style, quoted or not."""
-    text = re.sub(r"(?m)^\s*#.*$", "", workflow)
-    return bool(re.search(r"""["']?\bcontents["']?\s*:\s*["']?write\b|\bwrite-all\b""", text))
+    """Whether a workflow may write to the repository's files, or grants something this check cannot read."""
+    try:
+        return ("contents", "write") in grants(workflow)
+    except NotPlain:
+        return True
 
 
 def expressions(workflow):
@@ -281,13 +323,30 @@ class RecordWorkflowTests(unittest.TestCase):
         self.assertEqual(writers, ["decision-record.yml"])
 
     def test_a_grant_to_write_contents_is_found_however_it_is_written(self):
-        for text in ("    permissions:\n      contents: write\n", "permissions: {contents: write}\n", "permissions: { issues: read, contents:  write }\n",
-                     'permissions:\n  "contents": "write"\n', "permissions:\n  'contents': 'write'\n", "permissions: write-all\n",
-                     "permissions:\n  contents:   write   # for the push\n", "permissions:\n  contents:\n    write\n"):
+        plain = ("    permissions:\n      contents: write\n", "permissions:\n  issues: read\n  contents: write   # for the push\n",
+                 "permissions: {}\njobs:\n  a:\n    permissions:\n      contents: write\n")
+        # Ways YAML can say the same thing that this check does not try to read: each counts as a writer.
+        unread = ("permissions: {contents: write}\n", "permissions: { issues: read, contents:  write }\n", "permissions: write-all\n",
+                  'permissions:\n  "contents": "write"\n', "permissions:\n  'contents': 'write'\n", "permissions:\n  contents:\n    write\n",
+                  'permissions:\n  contents: "wr\\u0069te"\n', 'permissions:\n  "c\\u006fntents": write\n', '"permissions":\n  contents: write\n',
+                  '"perm\\x69ssions":\n  contents: write\n', "permissions: &all\n  contents: write\n", "permissions: *all\n",
+                  "jobs:\n  a:\n    <<: *writer\n", "permissions:\n  contents:   write\n", "permissions:\n", "permissions: read-all\n",
+                  "permissions : {}\n", "? permissions\n: {contents: write}\n")
+        for text in plain + unread:
             self.assertTrue(writes_contents(text), text)
-        for text in ("permissions:\n  contents: read\n", "permissions: {contents: read, issues: write}\n", "permissions: {}\n",
-                     "# contents: write is what this job does not have\npermissions:\n  contents: read\n", "permissions:\n  discussions: write\n"):
+        for text in unread:
+            with self.assertRaises(NotPlain, msg=text):
+                grants(text)
+        for text in ("permissions:\n  contents: read\n", "permissions: {}\n", "permissions: {}   # nothing\n",
+                     "# contents: write is what this job does not have\npermissions:\n  contents: read\n", "permissions:\n  discussions: write\n",
+                     "with:\n  additional_permissions: |\n    contents: write\n", "permissions:\n  contents: none\n  id-token: write\n"):
             self.assertFalse(writes_contents(text), text)
+
+    def test_every_workflow_of_this_repository_writes_its_permissions_the_plain_way(self):
+        for path in sorted((ROOT / ".github/workflows").glob("*.y*ml")):
+            with self.subTest(workflow=path.name):
+                found = grants(path.read_text(encoding="utf-8"))
+                self.assertTrue(all(level in ("read", "write", "none") for _, level in found))
 
     def test_the_agent_instructions_name_this_job_and_no_other(self):
         rules = (ROOT / "AGENTS.md").read_text(encoding="utf-8")

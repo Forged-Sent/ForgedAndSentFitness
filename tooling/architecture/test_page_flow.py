@@ -565,9 +565,13 @@ class DecideTests(Fixture):
             # The fault names both records, so either can be corrected.
             self.assertIn(RECORD_PATH, str(caught.exception))
             self.assertIn(second, str(caught.exception))
-        # A superseded record keeps its field and claims nothing.
+        # A superseded record keeps its field and holds nothing, once the live record says it supersedes it.
         (self.root / second).write_text(text.replace("status: open", "status: superseded").replace("decided_on:", "decided_on: 2026-12-03"),
                                         encoding="utf-8")
+        for strict in (True, False):
+            with self.assertRaisesRegex(ValueError, "what-recovery-keeps-again.md, which is superseded; .* must name it in its supersedes field"):
+                self.build(strict=strict)
+        self.record(extra="atlas_item: recovery\nsupersedes: 2026-12-01-what-recovery-keeps-again\n")
         self.assertEqual([q["id"] for q in self.build()["questions"]], ["2026-12-01-what-recovery-keeps"])
 
     def test_an_item_the_inventory_ties_to_a_record_cannot_be_claimed_by_another(self):

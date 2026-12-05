@@ -247,9 +247,12 @@ class PlanTests(unittest.TestCase):
 
     def test_his_own_answer_changed_after_he_posted_it_records_nothing(self):
         made = issue(login="Chadillac12", text=body(W1_ID, A))
-        for edited_at, kind in ((None, "go"), (made["created_at"], "go"), ("2026-12-03T10:05:00Z", "refuse")):
+        for edited_at, kind in ((None, "go"), (made["created_at"], "refuse"), ("2026-12-03T10:05:00Z", "refuse")):
             api = Api({**made, "edited_at": edited_at})
             self.assertEqual(plan(api, action="opened", label="")["kind"], kind, edited_at)
+        # He can still accept his own edited answer as it reads now, with the label, like anyone's.
+        own = {**made, "edited_at": "2026-12-03T10:05:00Z", "labels": [{"name": name} for name in ACCEPTED]}
+        self.assertEqual(plan(Api(own, events=[labeled("Chadillac12", "2026-12-03T10:06:00Z")]))["kind"], "go")
         # An issue under his name that someone else's event started is not his answer.
         self.assertEqual(plan(Api(made), action="opened", label="", sender="anders")["kind"], "ignore")
 
