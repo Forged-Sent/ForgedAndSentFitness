@@ -23,7 +23,7 @@ This contract covers the Atlas item `c-challenges`: the challenge page reached f
 
 - **L11** ([Decisions page](../../reviews/2026-11-10-prototype-to-flutter/01-DECISIONS.md)): `seed/` is the one source of the challenge content (52 weeks, the Family, Iron and Endure slots, the seasons). The content is settled; its scoring in `seed/weekly-challenges.json` reads `"status": "proposed"`.
 - **Q1**: Bold Step and the Instagram share are left out until scoring is decided. **Q2**: faith points count toward the team total only. **Q5**: point values are hidden until server scoring exists.
-- **`AGENTS.md`**: team challenges and scoreboards are server-authoritative; no spirituality-quality scoring; group and role authorization on the server; adult men's groups only.
+- **`AGENTS.md`**: team challenges and scoreboards are server-authoritative; no spirituality-quality scoring and no points for eating less; private prayers, reflections, nutrition, injuries and body measurements never in group queries; group and role authorization on the server; adult men's groups only.
 - **ADR-0007**: clients write facts (attempts), a server function scores them into a ledger. What a rule set, a week and a season are is not decided there.
 - **Parked in S4b, not asked here:** B2 (the official rule set and point values), B3 and B4 (teams and team totals), B7 (how late an event may arrive), B12 and B13 (which points can be worked out and which boxes are faith), B18 (the board period).
 - **Not decided:** "video proof in the first challenge release". The 2026-11-10 review calls it the approved direction (06-SCREENS-AND-UI, 02-BUILD-PLAN), citing a reconciliation matrix of 2026-10-27 that is not in this repository and was not carried into a record. It is asked below.
@@ -37,7 +37,7 @@ Proposed acceptance:
 1. **The page.** The week's challenges from `seed/`, each with its target, what to record, equipment, scripture, its Standard, Alternate and Scaled versions and its movement standards. Which challenges the first release has is **BLOCKED** on record `2026-12-05-challenges-first-release`.
 2. **An attempt.** He enters a result in the challenge's own form (time, with an optional stopwatch; reps; rounds and reps; distance; total), picks the version, adds a note, and sends it. His best Standard attempt is the one that counts (the seed's proposal; scoring is S4b's).
 3. **Proof.** Whether proof is required is **BLOCKED** on record `2026-12-05-challenges-proof`; who may watch it is **BLOCKED** on record `2026-12-05-challenges-proof-viewers`.
-4. **The deadline.** The server refuses an attempt after the week closes, whatever the phone's clock says. When it closes is **BLOCKED** on record `2026-12-05-challenges-deadline`.
+4. **The deadline.** The server accepts an attempt only before the week closes, by its own clock, whatever the phone's clock says. When it closes, and whether anything arriving after it counts, is **BLOCKED** on record `2026-12-05-challenges-deadline`.
 5. **Standings.** The server works out each standing; the phone only shows it. How men are grouped for ranking is **BLOCKED** on record `2026-12-05-challenges-age-brackets`. Point values stay hidden until S4b (Q5).
 6. **Out of scope:** Bold Step and Protector's points (Q1, no record for Protector), the Instagram share, the junior challenge (archived, D3a of 2026-11-30), and anything across groups.
 
@@ -45,19 +45,20 @@ Proposed acceptance:
 
 | Actor | Resource | Read | Write | Delete |
 |---|---|---|---|---|
-| The man | His attempts | Yes | Create, while the week is open | His own, while the week is open |
-| A member of his group | His results in the standings | The result and version, as the server shows them | No | No |
+| The man | His attempts | Yes | Send, while the week is open; the server accepts or refuses it | Whether he may take one back is **BLOCKED** on record `2026-12-05-challenges-withdraw` |
+| A member of his group | His results in the standings | Only what the server puts in the standings: his name, result and version; never his note | No | No |
 | A member of his group | His proof | Only as record `2026-12-05-challenges-proof-viewers` decides (**BLOCKED**) | No | No |
 | A man of another group, or a signed-out client | Anything | **No** | No | No |
 | The server | Standings and scores | Yes | Only the server | Only the server |
 
-- Attempts live under the group's path (ADR-0006); scores are written only by the server (ADR-0007), never by a phone.
+- Attempts live under the group's path (ADR-0006). A phone never writes an accepted attempt or a score: the server checks membership and the deadline first and only then records the attempt, and only the server scores (ADR-0007).
+- His note on an attempt is his alone. Nothing from his private records (prayers, reflections, nutrition, injuries, body measurements) is part of an attempt the group can read; a proof video is his own recording and its viewers are as the viewer record decides.
 - A man's birthday, if age brackets are chosen, is his and is never shown; only what the brackets record allows is shared.
-- Proof videos show faces, homes and bodies: they are kept under the keeping rule Rally's record decides for media unless this contract's own answer differs, and removed with his account.
+- Proof videos show faces, homes and bodies, sometimes of other people. How long they are kept is **BLOCKED** on record `2026-12-05-rally-keeping` (Rally's media, proposed in another pull request), unless the maintainer answers it apart for challenges; they are removed with his account.
 
 ## Failure, offline and migration behavior
 
-- An attempt is written with an id made on the phone and kept on the phone until the server has it, with its own copy of any proof file; a retry never makes two attempts.
+- An attempt has an id made on the phone and is kept on the phone, with its own copy of any proof file, until the server acknowledges it. A retry with the same id after the close returns what the server already accepted; it never makes a second attempt and is never refused for a result accepted in time.
 - Offline, he can enter a result and it waits; the page says it is waiting and that the week may close before it is sent. An attempt the server refuses for the deadline says so plainly and is kept on his phone as his own record.
 - A failed upload of proof says so and keeps the file.
 - Undecided items are BLOCKED above, each with its record.
@@ -77,3 +78,4 @@ Proposed acceptance:
 | Who may watch a man's proof? | `2026-12-05-challenges-proof-viewers` | Proof rules, the standings page |
 | When does the week close? | `2026-12-05-challenges-deadline` | The server's deadline check |
 | How are men grouped for ranking? | `2026-12-05-challenges-age-brackets` | Standings, the birthday field |
+| May a man take back an attempt? | `2026-12-05-challenges-withdraw` | Remove, and standings during the week |

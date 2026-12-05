@@ -5,7 +5,7 @@ Design page for [FNS-013](requirements.md). **Proposed, not approved, and not bu
 ## Shape
 
 - The challenge content is read from the bundled copy of `seed/weekly-challenges.json` (L11).
-- An attempt is a fact the phone writes once under the group's path, with an id made on the phone (ADR-0006, ADR-0007). A server function checks the deadline against the server's clock and refuses a late attempt; another works out standings into the ledger. The phone never computes a score.
+- The phone sends an attempt, with an id made on the phone, to a server function; it cannot write an accepted attempt itself, and the rules deny it. The function checks his membership and the deadline against the server's clock, and only then writes the accepted attempt under the group's path (ADR-0006). A refused attempt leaves nothing the group can read and nothing to score. Another function works out standings into the ledger (ADR-0007). The phone never computes a score. Tests send a late attempt straight to the database, bypassing the app, and see it refused, and replay an accepted attempt after the close and get the same answer.
 - Proof, if the proof record keeps it, goes to Storage under the group's path with size and type rules, read rules as the viewer record decides, and removal with his account.
 - The page lives under `mobile/lib/src/features/challenges/` with a view, a view model and a repository (ADR-0005); Firebase types stay in a data adapter.
 

@@ -15,9 +15,9 @@ atlas_item: c-challenges-viewers
 
 In the prototype any member can open any man's attempts and watch every photo and video he sent as proof, from an icon beside his name in the standings. A proof video can show a man's face, body, home and family. What the owner may see in general is parked for S4b (B5). Who may watch a man's challenge proof?
 
-- **A.** The man and his group owner, who checks it.
+- **A.** The man and his group owner.
 - **B.** Every member of his group, as the prototype does. Claude's pick.
-- **C.** The man and one member of the group picked as checker for that challenge.
+- **C.** The man and one member of the group picked for that challenge.
 
 **Why B:** a ranking is trusted when the men ranked can see why, and the group already trains together.
 
