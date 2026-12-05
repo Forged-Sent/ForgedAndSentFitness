@@ -33,7 +33,7 @@ Not answered yet.
 
 ## Consequences
 
-What waits on it: "Attach up to four pictures or videos" on the Rally screen in the Atlas, the storage rules for Rally, and the contents part of the proposed contract FNS-012 (`docs/features/rally/requirements.md`), which marks this BLOCKED. Whether challenge proof shares Rally's storage is for the challenges contract.
+What waits on it: "Pictures or videos in a post" on the Rally screen in the Atlas, the storage rules for Rally, and the contents part of the proposed contract FNS-012 (`docs/features/rally/requirements.md`), which marks this BLOCKED. Whether challenge proof shares Rally's storage is for the challenges contract.
 
 It does not approve FNS-012.
 

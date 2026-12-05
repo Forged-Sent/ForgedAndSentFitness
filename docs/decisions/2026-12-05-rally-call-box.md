@@ -33,7 +33,7 @@ Not answered yet.
 
 ## Consequences
 
-What waits on it: "Posting checks the day's Rally Call box once" on the Rally screen and the Rally Call box on Today in the Atlas, and the box part of the proposed contract FNS-012 (`docs/features/rally/requirements.md`), which marks this BLOCKED. A change to Today's boxes is a change to FNS-002 too, made after the answer with prompt P18. It does not decide points (S4b, B2) and does not approve FNS-012.
+What waits on it: "Whether posting checks the Rally Call box" on the Rally screen and the Rally Call box on Today in the Atlas, and the box part of the proposed contract FNS-012 (`docs/features/rally/requirements.md`), which marks this BLOCKED. A change to Today's boxes is a change to FNS-002 too, made after the answer with prompt P18. It does not decide points (S4b, B2) and does not approve FNS-012.
 
 ## Source
 
