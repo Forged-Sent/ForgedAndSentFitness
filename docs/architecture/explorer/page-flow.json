@@ -462,7 +462,7 @@
       "type": "contract",
       "label": "Help, Ask and the header buttons (FNS-010) is proposed, not approved",
       "waitingOn": "maintainer-approval",
-      "detail": "Help on each page, the search button, the tour and the pen in every header. Proposed contract with two open questions, each an open record: what the search button does, and whether there is a tour. Approve it or change it once they are answered.",
+      "detail": "Help on each page, the search button, the tour, and the pen on other pages (proposed). Proposed contract with two open questions, each an open record: what the search button does, and whether there is a tour. Approve it or change it once they are answered.",
       "prompts": [
         "p17",
         "p15"
@@ -4551,7 +4551,7 @@
           "state": "remaining"
         },
         {
-          "label": "Ask: keyword search with 'take me there'",
+          "label": "The search button: what it does is an open question (a search with 'take me there' is one choice)",
           "state": "remaining",
           "blockedBy": [
             "c-help-search"

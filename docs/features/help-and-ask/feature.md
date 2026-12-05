@@ -7,7 +7,7 @@ owner: maintainer
 source_ref: claude/contract-help
 source_sha: 4f26f6e301be26dc37a7162fbe8d34181a47e719
 approved_by: none
-test_plan: help sheet widget tests for each built page (opens, reads by screen reader, closes with back and Escape), search tests (a word finds its page, nothing found says so, a destination that is not built is never offered), take me there opens the right page, header button tests on every tab, text scale 1.3 and 390 by 844 golden images in dark and light
+test_plan: help sheet widget tests for each built page (opens, reads by screen reader, closes with back and Escape), search tests (a word finds its page, nothing found says so, a destination that is not built is never offered), take me there opens the right page, header button tests on every tab, text scale 1.3 and 390 by 844 golden images in dark and light, and if a tour is chosen: offered once at the end of setup, not offered again after Finish or Skip, shown again from Settings
 verified_tests: none
 implementation_paths: none
 verification: none
@@ -32,15 +32,16 @@ This contract covers the Atlas item `c-help`: the round search and help buttons 
 1. **Find out how a page works from the page itself.** Each built page has a round help button in its header. It opens a short sheet: what the page is for, in one line, and three to six plain steps. It closes with "Got it", with the close button, with Android's back and with Escape, and focus goes back to the button.
 2. **Search how the app works.** The round search button opens a search. What it searches, and whether it exists in the first release, is open: **BLOCKED** on record `2026-12-05-help-search-button`.
 3. **Be shown around once.** Whether a tour is offered at the end of setup, and what it shows, is open: **BLOCKED** on record `2026-12-05-help-tour`.
-4. **Start a journal entry from any page.** The pen in the header opens a new journal entry, as it does on Today since S2 ([FNS-003](../private-journal/requirements.md)). Nothing new to decide: the same action on every page that draws the pen.
+4. **Start a journal entry from any page (proposed).** On Today the pen in the header opens a new journal entry, since S2 ([FNS-003](../private-journal/requirements.md)). This contract proposes the same action on every page that draws the pen; it holds only once the maintainer approves this contract.
 
 ## Acceptance and failure cases (proposed)
 
-- Every page that draws a help button opens help written for that page. A page whose help is not written does not draw the button: no button does nothing.
+- The first release ships help for each page that is built when it ships: today Today, the reading, the journal, Train, the workout page and Settings. Each of these draws a help button that opens help written for that page.
+- A page whose help is not written does not draw the help button: no help button does nothing. A test checks every tab for this.
 - Help describes only what is built in the app it ships with. It never describes a screen, a button or a rule that is planned, archived or only in the prototype.
 - Help states no point value while Q5 hides them, and says the streak counts days with the devotional done (Q6).
 - The help sheet reads in order with a screen reader, fits at 390 by 844 and at text scale 1.3 without cutting text, and keeps the page under it as it was.
-- If search is built: a typed word that matches a built page lists it with "take me there"; "take me there" opens that page, and the part of it the answer names; nothing found says so in one line; a destination that is not built is never offered. What he types never leaves the phone and is not stored.
+- If the first release has the search on the phone that record `2026-12-05-help-search-button` offers as choice A: a typed word that matches a built page lists it with "take me there"; "take me there" opens that page, and the part of it the answer names; nothing found says so in one line; a destination that is not built is never offered; what he types never leaves the phone and is not stored. Anything sent off the phone would be decided on its own.
 - Failure: help content that cannot be read (a missing or malformed bundled file) shows one line, "Help for this page could not be opened", and the page keeps working.
 
 ## What the prototype does that the app should not copy

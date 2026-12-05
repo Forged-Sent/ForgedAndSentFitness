@@ -17,7 +17,7 @@ Every page's header has a round search button, from v254's layout (decision Q1);
 
 - **A.** A search over help that is built, run on the phone: he types a few words, sees up to six answers, and "take me there" opens the page each is about. What he types is not kept and not sent. Claude's pick.
 - **B.** No search in the first release: only each page's help. The search button is not drawn until search is built.
-- **C.** The search of A now, and later an answer in his own words from an outside AI service, which would be decided and built on its own.
+- **C.** The search of A now, with an answer in his own words from an outside AI service recorded as the direction for later; the service itself is decided and built on its own.
 
 **Why A:** it is what the prototype shows the finished app contains, it needs nothing outside the phone, and it is a small, testable piece.
 
@@ -25,7 +25,7 @@ Every page's header has a round search button, from v254's layout (decision Q1);
 
 **B in full.** He sees one fewer round button in each header than the prototype shows, and help on each page. It costs nothing beyond help itself. Later, adding search means drawing the button again and every page's search words then. No privacy, safety, scoring or licence consequence.
 
-**C in full.** He sees what A gives, and later an answer written for his question. The later part costs much more: a server or an outside service, its terms and cost, a text that tells him his question leaves the phone, and a way to keep it within what the app may say. It makes later harder: what he types is his own words and could be personal, it would be the first thing in the app sent to an outside AI service, and the development rules keep the app off cloud services until decided (ADR-0002). Choosing C now commits to that direction; the later part is still its own decision.
+**C in full.** He sees what A gives now. Choosing C builds A and records that an answer in his own words from an outside AI service is where search is meant to go; it authorizes no service, no sending of his words, no cost and no wording, and the later decision can still refuse all of them. The later part would cost much more: a server or an outside service, its terms and cost, a text that tells him his question leaves the phone, and limits on what an answer may say. Privacy: what he types is his own words and could be personal, and it would be the first thing in the app sent to an outside AI service; the development rules keep the app off cloud services until decided (ADR-0002). Safety and licence: an answer written by a model could give health advice or quote scripture beyond the decided limit (Q7); the later decision has to assess both before any service is approved.
 
 ## Answer
 
