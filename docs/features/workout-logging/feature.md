@@ -91,7 +91,6 @@ The emulator test has to run on a lifting day whatever day it really is, so `sta
 
 - A workout that is never finished stays "in progress" on Train for good.
 - The rest timer's alert comes late on Android when he left the app or locked the phone more than about a minute before zero: from 41 seconds to 2 minutes 14 seconds late, measured. That holds on Android 14 and later until he switches the phone's "Alarms & reminders" on for the app, which a button on the workout page opens; with it on, the alert came 1.0 second after zero (the proposed addition below).
-- When "That did not save" appears above the set rows, the box he is typing in loses the keyboard and shows what is stored.
 
 **What must not change**
 

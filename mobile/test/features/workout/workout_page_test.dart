@@ -89,6 +89,31 @@ String _typed(WidgetTester tester, Finder field) => tester
     .controller
     .text;
 
+/// Whether a number box has the keyboard: its text field has the focus.
+bool _hasKeyboard(WidgetTester tester, Finder field) => tester
+    .widget<EditableText>(
+      find.descendant(of: field, matching: find.byType(EditableText)),
+    )
+    .focusNode
+    .hasFocus;
+
+/// Types [text] into [field] with the page at its top, where the first set
+/// rows and the line that says a change did not save are both in view.
+/// With [failing], the store refuses what he types.
+Future<void> _typeAtTop(
+  WidgetTester tester,
+  Finder field,
+  String text, {
+  TestWorkoutRepository? failing,
+}) async {
+  tester.state<ScrollableState>(workoutScrollable).position.jumpTo(0);
+  await tester.pumpAndSettle();
+  expect(field, findsOneWidget, reason: 'the box is in view at the top');
+  if (failing != null) failing.failWrites = true;
+  await tester.enterText(field, text);
+  await tester.pumpAndSettle();
+}
+
 String _trainStatus(WidgetTester tester) => _text(
   tester,
   find.descendant(
@@ -520,9 +545,88 @@ void main() {
         135,
       );
 
-      // The reps are stored: both are.
+      // The box kept the keyboard and his "5" through all of that. He
+      // leaves it, and it shows what is stored: nothing.
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pumpAndSettle();
+      await showOnWorkoutPage(tester, repsField(0, 0));
+      expect(_typed(tester, repsField(0, 0)), '');
+
+      // He types the reps again. They are stored: both are.
       await typeNumber(tester, repsField(0, 0), '5');
       await expectNotice(findsNothing);
+    });
+
+    testWidgets('the box he is typing in keeps the keyboard and what he '
+        'typed when "That did not save" appears', (tester) async {
+      final app = await pumpApp(tester, clock: TestClock(liftingEvening));
+      await openTodaysWorkout(tester);
+      await startWorkout(tester);
+      final workouts = app.store.workouts as TestWorkoutRepository;
+      expect(_saveFailedNotice, findsNothing);
+
+      // The reps he types into set 1 cannot be stored, and the line comes
+      // in above the set rows while he is still in the box.
+      await _typeAtTop(tester, repsField(0, 0), '5', failing: workouts);
+      expect(_saveFailedNotice, findsOneWidget);
+
+      // The box is the one he was in: it has the keyboard and what he
+      // typed, not what is stored.
+      expect(_typed(tester, repsField(0, 0)), '5');
+      expect(_hasKeyboard(tester, repsField(0, 0)), isTrue);
+      expect(tester.testTextInput.hasAnyClients, isTrue);
+      expect(
+        (await app.savedSession(tester, _monday))!.exercises.first.sets[0].reps,
+        isNull,
+      );
+
+      // He types on in the same box, and that is what is stored.
+      workouts.failWrites = false;
+      tester.testTextInput.enterText('6');
+      await tester.pumpAndSettle();
+      expect(_typed(tester, repsField(0, 0)), '6');
+      expect(
+        (await app.savedSession(tester, _monday))!.exercises.first.sets[0].reps,
+        6,
+      );
+    });
+
+    testWidgets('the box he is typing in keeps the keyboard and what he '
+        'typed when "That did not save" goes away', (tester) async {
+      final app = await pumpApp(tester, clock: TestClock(liftingEvening));
+      await openTodaysWorkout(tester);
+      await startWorkout(tester);
+      final workouts = app.store.workouts as TestWorkoutRepository;
+
+      // The reps of set 1 could not be stored: the line is there.
+      await _typeAtTop(tester, repsField(0, 0), '5', failing: workouts);
+      workouts.failWrites = false;
+      expect(_saveFailedNotice, findsOneWidget);
+
+      // He is in that box and types the reps again. They are stored, so
+      // the line goes away above him.
+      await tester.tap(repsField(0, 0));
+      await tester.pump();
+      expect(_hasKeyboard(tester, repsField(0, 0)), isTrue);
+      tester.testTextInput.enterText('6');
+      await tester.pumpAndSettle();
+      expect(_saveFailedNotice, findsNothing);
+      expect(
+        (await app.savedSession(tester, _monday))!.exercises.first.sets[0].reps,
+        6,
+      );
+
+      // The box is still the one he is in, with what he typed, and he
+      // types on.
+      expect(_typed(tester, repsField(0, 0)), '6');
+      expect(_hasKeyboard(tester, repsField(0, 0)), isTrue);
+      expect(tester.testTextInput.hasAnyClients, isTrue);
+      tester.testTextInput.enterText('7');
+      await tester.pumpAndSettle();
+      expect(
+        (await app.savedSession(tester, _monday))!.exercises.first.sets[0].reps,
+        7,
+      );
     });
 
     testWidgets('leaving the page while a change is still being written '

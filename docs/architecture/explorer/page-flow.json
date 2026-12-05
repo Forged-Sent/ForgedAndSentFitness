@@ -2388,9 +2388,19 @@
         },
         {
           "label": "The box he is typing in keeps the keyboard when 'That did not save' appears",
-          "state": "remaining",
+          "state": "built",
           "work": [
             "The box he is typing in keeps the keyboard when \"That did not save\" appears"
+          ],
+          "tests": [
+            {
+              "path": "mobile/test/features/workout/workout_page_test.dart",
+              "contains": "typed when \"That did not save\" appears"
+            },
+            {
+              "path": "mobile/test/features/workout/workout_page_test.dart",
+              "contains": "typed when \"That did not save\" goes away"
+            }
           ]
         },
         {
