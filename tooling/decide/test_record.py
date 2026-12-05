@@ -9,17 +9,20 @@ import tempfile
 import unittest
 from contextlib import redirect_stdout
 import io
+import json
 from unittest.mock import patch
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent / "site"))
+sys.path.insert(0, str(HERE.parent / "architecture"))
 import answers
 import decisions as validator
 import questions as question_source
 import record
 import records
 from test_reply import FakeGitHub, HOSTILE, ROLES, body, issue
+import test_page_flow as atlas_tests   # the Atlas tests' own small Atlas, for a checkout that has one
 
 TODAY = "2026-12-04"
 REPOSITORY = "Forged-Sent/ForgedAndSentFitness"
@@ -121,8 +124,9 @@ def unlabeled(actor, at, ident=9):
     return {**labeled(actor, at, ident=ident), "event": "unlabeled"}
 
 
-def plan(api, number=7, action="labeled", label="decision-accepted", data=DATA, sender="Chadillac12"):
-    return record.plan(api, number, action, label, sender, lambda: copy.deepcopy(data) if data is not DATA else DATA, sleep=lambda s: None)
+def plan(api, number=7, action="labeled", label="decision-accepted", data=DATA, sender="Chadillac12", load=None):
+    return record.plan(api, number, action, label, sender, load or (lambda: copy.deepcopy(data) if data is not DATA else DATA),
+                       sleep=lambda s: None)
 
 
 def git(root, *args):
@@ -139,6 +143,9 @@ class Repository(unittest.TestCase):
         (seed / "docs/decisions").mkdir(parents=True)
         (seed / W1_PATH).write_text(W1_TEXT, encoding="utf-8", newline="\n")
         (seed / "README.md").write_text("Not a record.\n", encoding="utf-8", newline="\n")
+        for path, text in self.seed_files().items():
+            (seed / path).parent.mkdir(parents=True, exist_ok=True)
+            (seed / path).write_text(text, encoding="utf-8", newline="\n")
         git(seed.parent, "init", "--quiet", "--bare", str(origin))
         git(seed, "init", "--quiet", "--initial-branch=main")
         git(seed, "config", "core.autocrlf", "false")
@@ -151,6 +158,10 @@ class Repository(unittest.TestCase):
         self.assertEqual(git(self.root, "rev-list", "--count", "HEAD").strip(), "1")
         self.origin = Api.origin = origin
         self.addCleanup(setattr, Api, "origin", None)
+
+    def seed_files(self):
+        """More files for main, by path. None here."""
+        return {}
 
     def move_main(self):
         """Someone merges to main: one more commit there, after this checkout was made."""
@@ -167,7 +178,7 @@ class Repository(unittest.TestCase):
 
     def record(self, api, number=7, action="labeled", confirm=True):
         return record.record(api, self.root, self.go(api, number, action), TODAY, "",
-                             confirm=(lambda: plan(api, number, action)) if confirm else None)
+                             confirm=(lambda read: plan(api, number, action, load=read)) if confirm else None)
 
 
 class PlanTests(unittest.TestCase):
@@ -525,9 +536,9 @@ class RecordTests(Repository):
             api = self.good()
             go = self.go(api)
 
-            def confirm():
+            def confirm(read):
                 change(api)
-                return plan(api)
+                return plan(api, load=read)
             with self.assertRaisesRegex(record.Refused, "changed while it was being recorded"):
                 record.record(api, self.root, go, TODAY, "", confirm=confirm)
             self.assertEqual((self.pushed(), api.created, api.made, git(self.root, "status", "--porcelain")), (["main"], [], [], ""))
@@ -544,11 +555,11 @@ class RecordTests(Repository):
             api, looks = self.good(), []
             go = self.go(api)
 
-            def confirm():
+            def confirm(read):
                 looks.append(1)
                 if len(looks) == stage:
                     api.issues[7].update(labels=[{"name": "decision-answer"}])   # he takes the label off
-                return plan(api)
+                return plan(api, load=read)
             with self.assertRaisesRegex(record.Refused, "no pull request was opened"):
                 record.record(api, self.root, go, TODAY, "", confirm=confirm)
             self.assertEqual((len(looks), self.pushed(), bool(api.made), api.created), (stage, on_origin, made, []), stage)
@@ -563,8 +574,22 @@ class RecordTests(Repository):
         self.setUp()
         api, looks = self.good(), []
         go = self.go(api)
-        record.record(api, self.root, go, TODAY, "", confirm=lambda: looks.append(1) or plan(api))
+        record.record(api, self.root, go, TODAY, "", confirm=lambda read: looks.append(1) or plan(api, load=read))
         self.assertEqual((len(looks), len(api.created)), (3, 1))
+
+    def test_each_later_look_is_handed_the_questions_as_read_before_anything_was_written(self):
+        api = self.good()
+        go = self.go(api)
+        before, handed = copy.deepcopy(go["data"]), []
+
+        def confirm(read):
+            mine = read()
+            handed.append(copy.deepcopy(mine))
+            mine["questions"].clear()       # what one look does to its copy stays in that copy
+            return plan(api, load=read)
+        self.assertEqual(record.record(api, self.root, go, TODAY, "", confirm=confirm), f"opened pull request #201 for {W1_ID}")
+        self.assertEqual(handed, [before] * 3)
+        self.assertEqual(go["data"], before)
 
     def test_main_changing_while_an_answer_is_recorded_opens_nothing(self):
         # Before the branch: nothing is made. The question may have been decided in that moment.
@@ -572,7 +597,7 @@ class RecordTests(Repository):
         go = self.go(api)
         self.move_main()
         with self.assertRaisesRegex(record.Refused, "main changed while the answer was being recorded"):
-            record.record(api, self.root, go, TODAY, "", confirm=lambda: plan(api))
+            record.record(api, self.root, go, TODAY, "", confirm=lambda read: plan(api, load=read))
         self.assertEqual((self.pushed(), api.made, api.created), (["main"], [], []))
         self.assertIn("decide-record:main-moved -->", api.posted[0][1])
         self.assertIn("if the question is still open", api.posted[0][1])
@@ -581,11 +606,11 @@ class RecordTests(Repository):
         api, looks = self.good(), []
         go = self.go(api)
 
-        def confirm():
+        def confirm(read):
             looks.append(1)
             if len(looks) == 2:
                 self.move_main()
-            return plan(api)
+            return plan(api, load=read)
         with self.assertRaisesRegex(record.Refused, "main changed"):
             record.record(api, self.root, go, TODAY, "", confirm=confirm)
         self.assertEqual((self.pushed(), len(api.made), api.created), ([f"decision/{W1_ID}", "main"], 1, []))
@@ -598,11 +623,11 @@ class RecordTests(Repository):
         api, looks = self.good(), []
         go = self.go(api)
 
-        def late():
+        def late(read):
             looks.append(1)
             if len(looks) == 3:
                 self.move_main()
-            return plan(api)
+            return plan(api, load=read)
         with self.assertRaisesRegex(record.Refused, "main changed"):
             record.record(api, self.root, go, TODAY, "", confirm=late)
         self.assertEqual((self.pushed(), api.created), ([f"decision/{W1_ID}", "main"], []))
@@ -782,6 +807,105 @@ class RealQuestionTests(unittest.TestCase):
     def status(root):
         return subprocess.run(["git", "status", "--porcelain", "--", "docs/decisions"], cwd=root, capture_output=True, text=True,
                               check=True).stdout
+
+
+def small_atlas() -> dict[str, str]:
+    """The Atlas tests' own small Atlas, as the files of a repository, with its decision item tied to W1."""
+    fixture = atlas_tests.Fixture("setUp")
+    fixture.setUp()
+    try:
+        files = {path: (fixture.root / path).read_text(encoding="utf-8") for path in sorted(fixture.known)}
+        raw, model = copy.deepcopy(fixture.raw), dict(fixture.model)
+    finally:
+        fixture.doCleanups()
+    next(item for item in raw["blockers"] if item["type"] == "decision")["record"] = W1_PATH
+    model["pageFlowSource"] = "docs/architecture/explorer/page-flow.json"
+    files[question_source.MODEL] = json.dumps(model, indent=1)
+    files[model["pageFlowSource"]] = json.dumps(raw, indent=1)
+    return files
+
+
+class RealLoaderTests(Repository):
+    """The two jobs end to end, through main(), as the workflow runs them.
+
+    Each job reads the questions with questions.load from its checkout of main, here one that
+    holds a small Atlas and the open record W1. The record job then writes the record in that
+    same checkout and looks at the answer again before each thing that leaves it. Every other
+    test hands plan() a fixed set of questions, which cannot show what the checkout says once
+    the record is written there.
+    """
+
+    def seed_files(self):
+        return small_atlas()
+
+    def job(self, api, command, **env):
+        values = {"ISSUE_NUMBER": "7", "EVENT_ACTION": "labeled", "EVENT_LABEL": answers.LABEL_ACCEPTED,
+                  "EVENT_SENDER": "Chadillac12", "GH_TOKEN": "", "ACCEPTED_DIGEST": "", "GITHUB_OUTPUT": "", **env}
+        said = io.StringIO()
+        # The script runs from the checkout's own tooling/decide, so main() takes that checkout as root.
+        with patch.dict(os.environ, values), patch.object(answers, "GitHub", return_value=api), \
+                patch.object(record, "HERE", self.root / "tooling" / "decide"), patch.object(sys, "path", list(sys.path)), \
+                redirect_stdout(said):
+            code = record.main([command])
+        return code, said.getvalue()
+
+    def accept(self, api):
+        """The first job. It hands the second the mark of what it checked, as the workflow does."""
+        output = self.root.parent / "github-output.txt"
+        output.write_text("", encoding="utf-8")
+        code, said = self.job(api, "accept", GITHUB_OUTPUT=str(output))
+        handed = dict(line.split("=", 1) for line in output.read_text(encoding="utf-8").split())
+        self.assertEqual((code, handed.get("go")), (0, "yes"), said)
+        return handed["digest"]
+
+    def test_an_accepted_answer_is_recorded_when_its_question_is_read_from_the_checkout_it_changes(self):
+        # One answer that decides W1, and one that leaves it open with a dated note under its question.
+        for option, status in ((A, "decided"), ("None of these", "open")):
+            with self.subTest(option=option):
+                self.setUp()
+                self.assertIn(W1_ID, [q["id"] for q in question_source.load(self.root)["questions"]])
+                api = Api(issue(text=body(W1_ID, option), labels=ACCEPTED), events=[labeled("Chadillac12")])
+                digest = self.accept(api)
+                loads, real = [], question_source.load
+                with patch.object(question_source, "load", lambda root: loads.append(git(root, "rev-parse", "HEAD").strip()) or real(root)):
+                    code, said = self.job(api, "record", ACCEPTED_DIGEST=digest)
+                self.assertEqual(code, 0, said)
+                self.assertIn(f"opened pull request #201 for {W1_ID}", said)
+                branch = f"decision/{W1_ID}"
+                self.assertEqual([pull["head"] for pull in api.created], [branch])
+                self.assertEqual(git(self.origin, "diff", "--name-only", "main", branch).split(), [W1_PATH])
+                written = records.read(git(self.origin, "show", f"{branch}:{W1_PATH}"), W1_PATH)
+                self.assertEqual(written["status"], status)
+                # The looks after the record was written here judged the question on what was read
+                # before: the questions were read once, from main as cloned, and never after.
+                main_sha = git(self.origin, "rev-parse", "main").strip()
+                self.assertEqual(loads, [main_sha])
+                self.assertEqual(git(self.root, "rev-parse", "HEAD^").strip(), main_sha)
+                self.assertNotIn(":edited", " ".join(text for _, text in api.posted))
+                self.assertIn(f"<!-- {record.FAMILY}:pull:201 -->", api.posted[-1][1])
+
+    def test_after_the_record_is_written_here_the_answer_and_main_are_still_looked_at_again(self):
+        def edit_the_answer(api):
+            api.issues[7].update(body=body(W1_ID, A, "Added after he accepted it."), edited_at="2026-12-04T09:30:00Z")
+
+        def merge_to_main(api):
+            self.move_main()
+
+        for meanwhile, mark in ((edit_the_answer, f"<!-- {record.FAMILY}:edited -->"), (merge_to_main, f"<!-- {record.FAMILY}:main-moved -->")):
+            with self.subTest(meanwhile=meanwhile.__name__):
+                self.setUp()
+                api = Api(issue(text=body(W1_ID, A), labels=ACCEPTED), events=[labeled("Chadillac12")])
+                digest = self.accept(api)
+                real = record.commit
+
+                def commit_then(root, change, number):
+                    base = real(root, change, number)
+                    meanwhile(api)
+                    return base
+                with patch.object(record, "commit", commit_then):
+                    code, said = self.job(api, "record", ACCEPTED_DIGEST=digest)
+                self.assertEqual((code, api.made, api.created, self.pushed()), (1, [], [], ["main"]), said)
+                self.assertIn(mark, api.posted[-1][1])
 
 
 class MainTests(unittest.TestCase):

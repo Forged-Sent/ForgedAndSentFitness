@@ -25,6 +25,7 @@ Python 3.11+, stdlib only.
 from __future__ import annotations
 
 import base64
+import copy
 from dataclasses import dataclass
 import hashlib
 from datetime import datetime, timezone
@@ -606,8 +607,16 @@ def open_pull(api, change: Change) -> int | None:
 def record(api, root: Path, go: dict, today: str, token: str, confirm=None) -> str:
     """Write, push and open the pull request. Returns what happened, in this script's own words.
 
-    ``confirm`` looks at the answer once more, just before anything leaves this checkout.
+    ``confirm(read)`` looks at the answer again, just before each thing that leaves this checkout.
+    It asks GitHub for the answer afresh, and judges the question against ``read()``: the questions
+    as the first look read them, before anything was written here. From ``commit()`` on, this
+    checkout holds the record as it is about to be pushed, not as ``main`` has it, so it is never
+    read for the question again. Whether ``main`` moved is asked of GitHub at each look, by its
+    commit: while it has not, ``main`` says what was read.
     """
+    # Taken before anything is written, and handed out as a fresh copy each time, so nothing
+    # done to go["data"] or to one look's copy reaches the next look.
+    read = copy.deepcopy(go["data"])
     change = build_change(root, go, today, api.repository)
     branch = BRANCH_PREFIX + change.record_id
     number = go["number"]
@@ -630,7 +639,7 @@ def record(api, root: Path, go: dict, today: str, token: str, confirm=None) -> s
         the pull request. What is left between the last look and GitHub acting is a moment,
         and the pull request is his to read before anything is decided.
         """
-        if confirm is not None and not same(go, confirm()):
+        if confirm is not None and not same(go, confirm(lambda: copy.deepcopy(read))):
             answers.say(api, number, FAMILY, EDITED["marker"] + stage, EDITED["text"] + left)
             raise Refused("the answer changed while it was being recorded; no pull request was opened")
         if api.main_sha() != base:
@@ -692,8 +701,10 @@ def main(argv: list[str] | None = None) -> int:
     action, label = os.environ.get("EVENT_ACTION", ""), os.environ.get("EVENT_LABEL", "")
     sender = os.environ.get("EVENT_SENDER", "")
 
-    def look() -> dict:
-        return plan(api, number, action, label, sender, lambda: question_source.load(root))
+    def look(load=None) -> dict:
+        # The first look reads the questions from this checkout: main, as it was cloned. The looks
+        # record() takes after it has written the record here are handed what that one read.
+        return plan(api, number, action, label, sender, load or (lambda: question_source.load(root)))
 
     try:
         result = look()
