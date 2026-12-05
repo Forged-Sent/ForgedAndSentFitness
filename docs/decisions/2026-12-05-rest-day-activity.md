@@ -15,9 +15,9 @@ atlas_item: rest-day-activity
 
 The maintainer asked on 2026-11-21 that on a rest day a man can do and log something anyway: an optional workout or another activity. Today a rest day (the weekly rest day, or the optional fourth day while it is off) has nothing to start or log, and Today's Workout box reads "Rest day" and is not a to-do, so it does not keep the day from being complete (his decision of 2026-11-21). What is a rest-day activity, and does it check a box?
 
-- **A.** On the optional fourth day while it is off he can still start that day's workout, and on any rest day he can log his own activity in a few words ("walk, stretch"); neither checks the Workout box, which stays "Rest day". Claude's pick.
+- **A.** On the optional fourth day while it is off he can still start the workout of that day, and on any rest day he can log his own activity in a few words ("walk, stretch"); neither checks the Workout box, which stays "Rest day". Claude's pick.
 - **B.** The same two things, and doing either one checks the Workout box; neither is needed for the day to be complete, which the other boxes decide as today.
-- **C.** Only the plan's optional fourth day: he turns it on in plan setup and it is a workout day like any other; nothing new on a rest day.
+- **C.** Only the optional fourth day of his plan: he turns it on in plan setup and it is a workout day like any other; nothing new on a rest day.
 
 **Why A:** it gives him both things he asked for and keeps his rule that a rest day is not a to-do.
 

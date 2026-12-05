@@ -15,9 +15,9 @@ atlas_item: reorder
 
 The maintainer asked on 2026-11-21 that a man can drag the exercises of a workout into another order. Today they stand in the plan's order, copied into the session when he starts it, and cannot be moved. In the app on `main` a superset's two lifts stand side by side; the first of the two has no rest timer and the second has one, as FNS-004 was approved. Drawing the pair as one group is built and is a proposed addition to FNS-004, whose approval is the open record `2026-12-05-fns-004-add-a-set-and-supersets`. Does a new order hold for that session only, and do a superset's two lifts move as one?
 
-- **A.** For that session only, and a superset's two lifts move together as one block. Claude's pick.
+- **A.** For that session only, and the two lifts of a superset move together as one block. Claude's pick.
 - **B.** For that session only, and each lift moves alone; a superset whose two lifts no longer stand side by side stops being one, and each gets its own rest timer.
-- **C.** The new order is kept for that day of his plan in later weeks too, and a superset's two lifts move together as one block.
+- **C.** The new order is kept for that day of his plan in later weeks too, and the two lifts of a superset move together as one block.
 
 **Why A:** it gives him the order he wants today without touching his plan, and the superset's rest-timer rule stays as it is.
 
