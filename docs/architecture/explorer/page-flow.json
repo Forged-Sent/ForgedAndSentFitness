@@ -207,11 +207,17 @@
       "type": "decision",
       "label": "The exact words of the one emergency line on the Stop screen",
       "waitingOn": "maintainer-approval",
-      "detail": "The draft sentence was given on 2026-11-28 and is not approved. The line is blocked until its words are.",
+      "detail": "The draft of 2026-11-28 and two shorter lines, in an open record. A: the draft, naming three signs (Claude's pick). B: no sign named. C: 'call 911'. The line is BLOCKED in FNS-008 until its words are approved.",
       "prompts": [
         "p17"
       ],
-      "pr": 109
+      "record": "docs/decisions/2026-12-05-emergency-line-words.md",
+      "pr": 109,
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-05-emergency-line-words.md"
+        }
+      ]
     },
     {
       "id": "fns-009",
@@ -230,14 +236,18 @@
       "type": "decision",
       "label": "ADR-0011 (rest alert notifications) and its contract addition are proposed",
       "waitingOn": "maintainer-approval",
-      "detail": "Built. Accept or change the ADR and the addition to FNS-004. The alert has never been seen on iOS.",
+      "detail": "Built. In an open record: A: approve as written. B: approve with named changes: iOS after a run on an iPhone, the setting's way on the 'alerts are off' line, a receiver for the setting, and the third review's High fixed first (Claude's pick). C: not for the pilot. Approving the record does not approve the ADR or the contract by itself.",
       "prompts": [
         "p17"
       ],
+      "record": "docs/decisions/2026-12-05-adr-0011-and-the-rest-alert-addition.md",
       "work": "The rest timer alerts at zero, also when the phone is locked",
       "evidence": [
         {
           "path": "docs/architecture/ADR-0011-rest-alert-notifications.md"
+        },
+        {
+          "path": "docs/decisions/2026-12-05-adr-0011-and-the-rest-alert-addition.md"
         }
       ]
     },
@@ -246,14 +256,18 @@
       "type": "decision",
       "label": "Two additions to FNS-004 await approval: add or remove a set, and supersets drawn as one group",
       "waitingOn": "maintainer-approval",
-      "detail": "Both are built and marked proposed in the contract. Their golden images are drawn and not approved.",
+      "detail": "Both built and marked proposed in the contract. In an open record: A: approve both, with the eight golden images once seen (Claude's pick). B: approve with named changes to the prescription line and added rows. C: not for the pilot.",
       "prompts": [
         "p17"
       ],
+      "record": "docs/decisions/2026-12-05-fns-004-add-a-set-and-supersets.md",
       "evidence": [
         {
           "path": "docs/features/workout-logging/feature.md",
           "contains": "## Proposed addition, written after the approval: add or remove a set"
+        },
+        {
+          "path": "docs/decisions/2026-12-05-fns-004-add-a-set-and-supersets.md"
         }
       ]
     },
@@ -262,44 +276,68 @@
       "type": "decision",
       "label": "What to keep, and what to tell him, when the database file is corrupt",
       "waitingOn": "maintainer-decision",
-      "detail": "Today the app opens on Build status at every start until its data is cleared.",
+      "detail": "Today the app opens on Build status at every start until its data is cleared. In an open record: A: ask him, then set the file aside and start over (Claude's pick). B: start over by itself. C: save what can be read.",
       "prompts": [
         "p17"
       ],
-      "work": "Recover from a corrupt database file"
+      "record": "docs/decisions/2026-12-05-corrupt-database-recovery.md",
+      "work": "Recover from a corrupt database file",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-05-corrupt-database-recovery.md"
+        }
+      ]
     },
     {
       "id": "never-finished",
       "type": "decision",
       "label": "How long a started workout may stay open, and what happens to it then",
       "waitingOn": "maintainer-decision",
-      "detail": "A started session stays open with no limit; the only way to clear it is to finish it.",
+      "detail": "A started session stays open with no limit; the only way to clear it is to finish it. In an open record: A: he ends it himself, Finish now or Discard (Claude's pick). B: it closes by itself the next day, kept as not finished. C: no limit.",
       "prompts": [
         "p17"
       ],
-      "work": "A workout that is never finished"
+      "record": "docs/decisions/2026-12-05-workout-never-finished.md",
+      "work": "A workout that is never finished",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-05-workout-never-finished.md"
+        }
+      ]
     },
     {
       "id": "reorder",
       "type": "decision",
       "label": "Reordering exercises: for that session only, and do the two lifts of a superset move as one?",
       "waitingOn": "maintainer-decision",
-      "detail": "Asked for on 2026-11-21.",
+      "detail": "Asked for on 2026-11-21. In an open record: A: that session only, a superset moves as one (Claude's pick). B: that session only, each lift alone. C: kept in the plan for later weeks.",
       "prompts": [
         "p17"
       ],
-      "work": "Reorder exercises within a workout"
+      "record": "docs/decisions/2026-12-05-reorder-exercises.md",
+      "work": "Reorder exercises within a workout",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-05-reorder-exercises.md"
+        }
+      ]
     },
     {
       "id": "rest-day-activity",
       "type": "decision",
       "label": "What a rest-day activity is, and whether it checks a box on Today",
       "waitingOn": "maintainer-decision",
-      "detail": "Asked for on 2026-11-21.",
+      "detail": "Asked for on 2026-11-21. In an open record: A: the fourth day's workout or his own activity, and neither checks the box (Claude's pick). B: the same, and either checks the box. C: only the plan's optional fourth day.",
       "prompts": [
         "p17"
       ],
-      "work": "An optional or extra activity on a rest day"
+      "record": "docs/decisions/2026-12-05-rest-day-activity.md",
+      "work": "An optional or extra activity on a rest day",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-05-rest-day-activity.md"
+        }
+      ]
     },
     {
       "id": "c-today",
@@ -5692,6 +5730,7 @@
     }
   ],
   "tooling": [
+    "Seven questions written as open records",
     "Decide from the site",
     "Read-only documentation website",
     "App page flow and delivery progress",

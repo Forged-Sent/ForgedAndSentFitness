@@ -1,0 +1,42 @@
+---
+kind: decision
+decision_id: 2026-12-05-reorder-exercises
+title: When he moves the exercises of a workout into another order, does it hold for that session only, and do a superset's two lifts move as one?
+status: open
+decided_on:
+decided_by: maintainer
+recorded_from: the overnight run of 2026-12-05, from the Atlas item reorder
+affects: FNS-004
+supersedes: none
+atlas_item: reorder
+---
+
+## Question
+
+The maintainer asked on 2026-11-21 that a man can drag the exercises of a workout into another order. Today they stand in the plan's order, copied into the session when he starts it, and cannot be moved. A superset's two lifts stand side by side and are drawn as one group; the first of the two has no rest timer and the second has one. Does a new order hold for that session only, and do a superset's two lifts move as one?
+
+- **A.** For that session only, and a superset's two lifts move together as one block. Claude's pick.
+- **B.** For that session only, and each lift moves alone; a superset whose two lifts no longer stand side by side stops being one, and each gets its own rest timer.
+- **C.** The new order is kept for that day of his plan in later weeks too.
+
+**Why A:** it gives him the order he wants today without touching his plan, and the superset and its rest-timer rule stay as they are.
+
+**A in full.** He drags an exercise, or a superset as one block, to another place in today's workout; next week the plan's order comes back. It costs a medium change: storing the new order in the session, a drag that works with large text and a screen reader, and tests including close and reopen. "Last time" is found by the exercise, not by its place, so it is not affected. Later, nothing to undo in his plan; S4a as proposed sends a finished workout with the order it was done in. No privacy, safety, scoring or licence consequence.
+
+**B in full.** He can split a superset by moving one of its lifts away. It costs what A costs and more: the superset mark has to be dropped or worked out again when the pair is apart, and the rest timer then needs a rule for a lift that was the first of a pair. Later, a superset he split by mistake cannot be put back as one without a rule for that too. No privacy, safety, scoring or licence consequence.
+
+**C in full.** He moves the exercises once and the plan remembers. It costs much more: a plan that stores its own order per day, which needs the plan setup still proposed in FNS-007 (pull request #109) and touches whether his plan syncs (S4a's open record W3). Later, the program's own order and his diverge for good. No privacy, safety, scoring or licence consequence.
+
+## Answer
+
+Not answered yet.
+
+## Consequences
+
+What waits on it: the work-board row "Reorder exercises within a workout" (no prompt yet) and the Atlas item `reorder`. The prototype has no way to reorder exercises (its "Move" moves a whole day of the plan), so no choice here is the prototype's behavior.
+
+This record does not decide skipping or swapping an exercise, or adding one, which belong to the rest of the workout page.
+
+## Source
+
+The work-board row "Reorder exercises within a workout", which carries the maintainer's ask of 2026-11-21 and the two questions; FNS-004's superset section and its rest timer rule; the session's stored order on `main` (`WorkoutExercises.position` and the stored superset mark in `app_database.dart`). Written as an open record by the overnight run of 2026-12-05 (decision D1 of that day), branch `claude/open-questions-seven`, for the Atlas item `reorder`.

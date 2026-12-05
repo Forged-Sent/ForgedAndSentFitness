@@ -19,6 +19,11 @@ update-by: edit WORK.md then run tooling/knowledge/work_board.py --write
 
 ## Waiting
 
+- [ ] **Seven questions written as open records**
+	**Waiting on:** Maintainer: answer each on the Decide page or in conversation. Nothing is decided by these records; the files each answer changes are brought into line afterwards with prompt P18
+	**Branch or PR:** branch `claude/open-questions-seven`
+	**State in WORK:** Decision needed
+	[Edit this row in WORK](WORK.md)
 - [ ] **Decide from the site**
 	**Waiting on:** Maintainer: tick the Actions setting that lets a workflow open pull requests, give colleagues the Triage role, then run the practice question. The steps are in `docs/development/DECIDE-FROM-THE-SITE.md`
 	**Branch or PR:** branch `claude/decide-from-the-site`
@@ -189,10 +194,10 @@ update-by: edit WORK.md then run tooling/knowledge/work_board.py --write
 ## Later
 
 - [ ] **Reorder exercises within a workout**
-	**Prompt:** No prompt yet. Asked for by the maintainer on 2026-11-21, after [#85](https://github.com/Forged-Sent/ForgedAndSentFitness/pull/85). Needs a decision: whether the new order holds for that one session only, and whether the two exercises of a superset move as one
+	**Prompt:** No prompt yet. Asked for by the maintainer on 2026-11-21, after [#85](https://github.com/Forged-Sent/ForgedAndSentFitness/pull/85). Needs a decision, now the open record `2026-12-05-reorder-exercises` with three choices
 	[Edit this row in WORK](WORK.md)
 - [ ] **An optional or extra activity on a rest day**
-	**Prompt:** No prompt yet. Asked for by the maintainer on 2026-11-21, after [#85](https://github.com/Forged-Sent/ForgedAndSentFitness/pull/85). Needs a decision: what it is (the plan's optional fourth day, or any activity he names) and whether it checks a box on Today
+	**Prompt:** No prompt yet. Asked for by the maintainer on 2026-11-21, after [#85](https://github.com/Forged-Sent/ForgedAndSentFitness/pull/85). Needs a decision, now the open record `2026-12-05-rest-day-activity` with three choices
 	[Edit this row in WORK](WORK.md)
 - [ ] **Whether a lift needs a weight comes from `seed/`**
 	**Prompt:** No prompt yet. **Required before any pilot** (the maintainer, 2026-11-22). `seed/` is the one source (decision L11): the field is added there, and the bundled copy and the copy inside `index.html` follow by their scripts. A list of the movements where the name gives a doubtful answer was written up for him on 2026-11-22
@@ -228,13 +233,13 @@ update-by: edit WORK.md then run tooling/knowledge/work_board.py --write
 	**Prompt:** No prompt yet. Review finding (Codex, medium) on `mobile/lib/src/features/devotional/presentation/devotional_page.dart`: tie the lock to the date of the reading on screen, refuse Amen while that differs from today's date, and test it with a new day's data that arrives late. Found in S1's last review round and left unfixed at the maintainer's direction
 	[Edit this row in WORK](WORK.md)
 - [ ] **Recover from a corrupt database file**
-	**Prompt:** No prompt yet. Found in S1 while fixing the start-up check (Codex's review of #65 on GitHub). Needs a decision on what to keep and what to tell him
+	**Prompt:** No prompt yet. Found in S1 while fixing the start-up check (Codex's review of #65 on GitHub). Needs a decision on what to keep and what to tell him, now the open record `2026-12-05-corrupt-database-recovery` with three choices
 	[Edit this row in WORK](WORK.md)
 - [ ] **Movements have stable ids**
 	**Prompt:** No prompt yet. Found in S3. Do it before any movement is renamed: give each movement an id in `seed/`, store it with new sessions, and map the names already stored
 	[Edit this row in WORK](WORK.md)
 - [ ] **A workout that is never finished**
-	**Prompt:** No prompt yet. Found in S3. Needs a decision: how long a session may stay open, and what happens to it then
+	**Prompt:** No prompt yet. Found in S3. Needs a decision, now the open record `2026-12-05-workout-never-finished` with three choices
 	[Edit this row in WORK](WORK.md)
 - [ ] **The box he is typing in keeps the keyboard when "That did not save" appears**
 	**Prompt:** No prompt yet. Found in S3 while holding Finish for an unsaved set. Not blocking: give the rows of the page's list keys of their own, and test that the box keeps the keyboard
