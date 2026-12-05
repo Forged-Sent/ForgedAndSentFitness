@@ -318,7 +318,7 @@
       "type": "contract",
       "label": "Fuel: water, fasting and food (FNS-011) is proposed, not approved",
       "waitingOn": "maintainer-approval",
-      "detail": "Proposed contract, all of it private and on the phone. Four questions in it are open records: what the first release holds, Today's Hydrate and Calories boxes, where a food's numbers come from, and calorie targets. Fasting is decided private and unscored (Q3). Approve it or change it once they are answered.",
+      "detail": "Proposed contract for the Fuel tab: nutrition never in a group read, and as proposed kept on the phone. Four questions in it are open records: what the first release holds, Today's Hydrate and Calories boxes, where a food's numbers come from (two of whose choices send searches out), and calorie targets. Fasting is decided private and unscored (Q3). Approve it or change it once they are answered.",
       "prompts": [
         "p17",
         "p15"
@@ -336,7 +336,7 @@
       "type": "decision",
       "label": "What the Fuel tab holds in the first release",
       "waitingOn": "maintainer-decision",
-      "detail": "A: water only. B: water and a private 'Fasting today' (Claude's pick). C: B and a food log he types himself. D: the prototype's whole Fuel.",
+      "detail": "Four choices, from water only to the whole Fuel of the prototype. Decides the size of the first slice.",
       "prompts": [
         "p17"
       ],
@@ -353,7 +353,7 @@
       "type": "decision",
       "label": "Whether Today's Hydrate and Calories boxes check, and how",
       "waitingOn": "maintainer-decision",
-      "detail": "A: Hydrate from his water; Calories stays off until a food log (Claude's pick). B: both by his own tap. C: as the prototype, from a calorie window, a fast checks Calories.",
+      "detail": "Three choices: checked from his water, by his own tap, or as the prototype does from a calorie window. Decides Today's two boxes and whether a fast touches one.",
       "prompts": [
         "p17"
       ],
@@ -370,7 +370,7 @@
       "type": "decision",
       "label": "If Fuel has a food log, where a food's numbers come from",
       "waitingOn": "maintainer-decision",
-      "detail": "A: only what he types (Claude's pick). B: a licensed food database. C: an outside AI estimate, as the prototype.",
+      "detail": "Three choices: only what he types, a licensed food database, or an outside AI estimate. Matters only if the first release has a food log.",
       "prompts": [
         "p17"
       ],
@@ -387,7 +387,7 @@
       "type": "decision",
       "label": "Whether the app suggests a daily calorie target",
       "waitingOn": "maintainer-decision",
-      "detail": "A: no, he types his own (Claude's pick). B: worked out from his body numbers, as the prototype. C: as B, after a clinician approves it.",
+      "detail": "Three choices: no suggested target, a calculator as the prototype has, or a calculator a clinician approves first. Matters only if there is a food log.",
       "prompts": [
         "p17"
       ],
@@ -1691,8 +1691,7 @@
           "state": "remaining",
           "blockedBy": [
             "c-settings",
-            "c-fuel",
-            "c-fuel-targets"
+            "c-fuel"
           ]
         },
         {

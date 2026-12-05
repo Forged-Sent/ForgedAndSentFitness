@@ -25,7 +25,7 @@ In the prototype, Settings works out a daily calorie target from his age, height
 
 **B in full.** He enters his body numbers and sees a target and macros. It costs the calculator, its fields, the floor and warning, and tests. Later, the app owns the advice and has to keep it right. Privacy: age, height and weight are body data and stay on the phone (Q8's pattern). Safety: a pace for losing fat and a floor are health advice in the app's voice, for men some of whom count to their harm. No scoring or licence consequence.
 
-**C in full.** He sees B, with wording a clinician has approved. It costs B, and a clinician's review and sign-off before it ships. Later, each change to the advice goes back to review. Privacy as B. Safety: reviewed advice, still advice.
+**C in full.** He sees B, with wording a clinician has approved. It costs B, and a clinician's review and sign-off before it ships. Later, each change to the advice goes back to review. Privacy as B. Safety: reviewed advice, still advice. No scoring or licence consequence.
 
 ## Answer
 

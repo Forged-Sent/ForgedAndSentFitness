@@ -7,7 +7,7 @@ Design page for [FNS-011](requirements.md). **Proposed, not approved, and not bu
 - A Fuel page under `mobile/lib/src/features/fuel/`, with a view, a Riverpod view model and a repository (ADR-0005), as the other features.
 - Local data in Drift, in the app's one database file: a water entry per change (date, amount, a client-made id), and a fasting row per date if the first release has fasting. A food entry table only if the food records choose a food log.
 - Today reads Fuel's totals through the repository, never through a shared document.
-- No Firebase, no network client, no outside service in this feature. A food database or an AI estimate, if chosen, would be a separate data adapter with its own decision.
+- No Firebase, no network client, no outside service in this feature as proposed. A food database or an AI estimate, if record `2026-12-05-fuel-food-source` chooses one, would be a separate data adapter, added with the amendment the requirements page describes.
 
 ## Trust boundaries
 

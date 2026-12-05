@@ -15,17 +15,17 @@ atlas_item: c-fuel-boxes
 
 Today shows seven boxes. Hydrate and Calories are drawn faded and read "Not active yet" (FNS-002). In the prototype, Hydrate checks itself when his water reaches his goal, Calories checks itself when his day's calories land in a window around his target (for losing fat, 15% under to 10% over), and a fast day checks Calories by itself. Points are hidden until S4 (Q5), no point may come from eating less (`AGENTS.md`), and fasting earns nothing (Q3). Do the two boxes become boxes he checks, and how?
 
-- **A.** Hydrate checks itself when his water reaches his goal; Calories stays "Not active yet" until there is a food log, and is then asked about again. Claude's pick.
-- **B.** Both become boxes he checks himself with one tap, on his honor, with no numbers behind them.
-- **C.** As the prototype: Hydrate from his water, Calories from landing in his calorie window, and a fast day checks Calories.
+- **A.** Hydrate checks itself when his water reaches his goal; Calories stays "Not active yet" until there is a food log, and is then asked about again; a fast changes no box. Claude's pick.
+- **B.** Both become boxes he checks himself with one tap, on his honor, with no numbers behind them; a fast changes no box.
+- **C.** As the prototype does: Hydrate from his water, Calories from landing in his calorie window, and a fast day checks Calories.
 
 **Why A:** it turns on the box Fuel can stand behind with no rule about eating, and keeps Calories off until a rule for it is decided.
 
-**A in full.** He sees Hydrate check when his water bar fills, and Calories still faded. It costs a small change to Today's rules, its tests and golden images. Later, Calories needs its own answer once food is logged. Privacy: the check is on his phone, like Today's other boxes; nothing of the total leaves. Scoring: none; a check counts toward Today's ring as other boxes do. No safety or licence consequence.
+**A in full.** He sees Hydrate check when his water bar fills, and Calories still faded. It costs a small change to Today's rules, its tests and golden images. Later, Calories needs its own answer once food is logged. Privacy: the check is on his phone, like Today's other boxes; nothing of the total leaves, and the box is never in a group read. Scoring: none; a check counts toward Today's ring as other boxes do. No safety or licence consequence.
 
-**B in full.** He sees two boxes he can tap, like the devotional's, with nothing measured. It costs a small change to Today and its tests, and no Fuel data at all for the boxes. Later, if Fuel measures water or food, the two ways of checking have to be reconciled. Privacy: nothing is measured. Scoring: none. No safety or licence consequence.
+**B in full.** He sees two boxes he can tap, like the devotional's, with nothing measured. It costs a small change to Today and its tests, and no Fuel data at all for the boxes. Later, if Fuel measures water or food, the two ways of checking have to be reconciled. Privacy: nothing is measured, and the boxes are never in a group read. Scoring: none; each check counts toward Today's ring. No safety or licence consequence.
 
-**C in full.** He sees both boxes check by themselves from his numbers. It costs a food log and targets first, then Today's rules. Later, the Calories box rewards eating within a band below his target, and a fast checks it: close to the points for eating less that `AGENTS.md` rules out, and against Q3 for a fast if the box is ever shared. Privacy: the box's state is derived from private food totals. Safety: a box that rewards eating less is unsafe for a man for whom counting has been unhealthy; the prototype itself offers him a way to stop counting.
+**C in full.** He sees both boxes check by themselves from his numbers. It costs a food log and targets first, then Today's rules. Later, the Calories box rewards eating within a band below his target, and a fast checks it: close to the points for eating less that `AGENTS.md` rules out. Each check counts toward Today's ring and earns no points. Privacy: the box's state is derived from private food totals and a private fast, so it is never in a group read or a score, whatever S4b decides. Safety: a box that rewards eating less may harm a man for whom counting has been unhealthy; the prototype itself offers him a way to stop counting. No licence consequence.
 
 ## Answer
 
