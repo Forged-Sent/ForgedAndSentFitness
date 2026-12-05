@@ -23,6 +23,44 @@ Within a few minutes a reply appears under your answer on GitHub, and your answe
 
 If the reply says your answer was not counted, it also says why and what to do. The usual reason is that Chad has not added you to the project yet.
 
+## Who is told that a question waits
+
+Nobody has to tell the team by hand. By the maintainer's decisions D2, D3 and D5 of 2026-12-05, one workflow, **Tell the team a decision waits** ([decision-notify.yml](../../.github/workflows/decision-notify.yml)), does it on GitHub, in one issue: **Decisions waiting for the team**.
+
+- **When a question opens.** A pull request that adds an open record, or sets a record back to open, is merged into `main`. A few minutes later one comment on that issue names each question that opened, links its card on the Decide page, says what waits on it and mentions the people asked for it. GitHub tells them as it tells anyone who is mentioned: on github.com and, if they have it turned on, by email.
+- **Every Monday at 07:00 Arizona time.** One comment lists every question still open but the practice question, oldest first, with how many days it has been open and who is asked. The age counts from the date in the question's record; a record that was decided and set back to open keeps its first date. A question with no record yet has no date and comes last. Nothing is posted when nothing is open. GitHub can start a scheduled run late when it is busy.
+- **The issue.** If it does not exist, the workflow opens it first. Its text says what it is for and that answers go on the Decide page, not there. Nothing written on the issue is read as an answer.
+- **Who is asked.** The file [`.github/decision-people.yml`](../../.github/decision-people.yml). Today: everyone on the team `Forged-Sent/app-reviewers` for every question, and Chad always. A record may name its own people in its `ask` field; then the file's default is not used for that question, and Chad is still asked. Each card on the Decide page says **Asked:** with the names, and the date the question was opened.
+- **Each person is mentioned once in a comment**, in the last line, however many questions he is asked about. A comment that would be too long for GitHub is split, and each part mentions its own people.
+- **A record's words cannot mention anyone.** A question's title is escaped before it goes into a comment: an `@` or a `#` in it gets an invisible character after it, so GitHub reads no mention and no link to an issue, and a link to anywhere but this site or this repository is removed.
+- **A name that cannot be mentioned is not mentioned.** A person who is not a collaborator on this repository, a team of another organisation, or a name GitHub could not be asked about, is left out, and the site lists it under **Needs your attention**, "Names that are not mentioned".
+
+**What the workflow's token may do.** GitHub's narrowest grant for writing a comment is write access to every issue of this repository; there is no grant for one issue. The script finds its one issue by its title, its author (github-actions) and a hidden mark in its text, and comments there and nowhere else. A record names a team only if this file names that team too: a team that only a record's `ask` names is never mentioned.
+
+**One run at a time.** Two runs of the workflow never overlap, so the issue is opened once. GitHub keeps one waiting run and cancels an older waiting one; a notice lost that way is in the next Monday list.
+
+**A team mention.** GitHub's documentation says that when a member of the organisation mentions a team, every member of the team is told. It does not say what happens when a workflow mentions one, and the workflow is not a member of the organisation. So the file can list a team's members under `team_members`; then they are mentioned by name in place of the team. While a team has no members listed, the team itself is mentioned. The test after merging, below, shows which works.
+
+### Change who is asked
+
+Edit `.github/decision-people.yml` in a pull request and merge it. Every name in it is mentioned in public, so add only someone who agreed to be asked, and who is a collaborator on this repository (Settings, then Collaborators and teams). A name with a slash is a team of this organisation. To ask particular people about one question, put their names in that record's `ask` field, separated by commas, without `@`. Agents never add a name to either.
+
+### Turn the notices off
+
+**Actions**, then **Tell the team a decision waits**, then the **...** menu, then **Disable workflow**. Nothing more is posted; the issue and its comments stay. To stop mentioning one person, take the name out of the file. Closing the issue does not stop the workflow: the next notice opens a new one.
+
+### The test after merging
+
+The workflow runs only from `main`, so it cannot be tried before. Do these in order once this is merged. If a step does not do what is written here, disable the workflow and say what you saw.
+
+1. **Post the first list by hand.** **Actions**, then **Tell the team a decision waits**, then **Run workflow** on `main`. *Expect,* within a minute or two: a new issue **Decisions waiting for the team**, opened by github-actions, and one comment on it that lists every open question, oldest first, each with its age in days, a link to its card and **Asked:** `Forged-Sent/app-reviewers`, `Chadillac12`; its last line mentions `@Forged-Sent/app-reviewers @Chadillac12`. The practice question is not in it.
+2. **See who was told.** Chad: your notifications on github.com show the mention. Ask one member of `app-reviewers` whether GitHub told them. If they were not told, the team mention by a workflow does not reach its members: list the team's members under `team_members` in the people file, in a pull request, and run step 1 again.
+3. **Run it by hand again.** *Expect:* a second list comment. A list started by hand always posts; a scheduled list posts once a day at most.
+4. **Set the practice question back to open.** It has to be decided first. If it is still open, accept a practice answer as in "The first test" below and this time merge the pull request it opens: the practice question then reads as decided. Then press **Revert** on that merged pull request and merge the pull request GitHub opens, which sets the record back to `status: open`. *Expect,* a few minutes after that second merge: one comment that names "Practice: which of these would you rather have for lunch on Friday?", says it is a practice question, links its card, says "No screen waits on this yet." and mentions the same people once. The merge that decided it posts nothing, and neither does a merge that changes nothing under `docs/decisions/`.
+5. **Wait for Monday.** *Expect,* on Monday soon after 07:00 Arizona time: one list comment, as in step 1.
+
+**NOT VERIFIED.** The script was run against a made-up GitHub and real git repositories on a workstation. No comment has been posted, nobody has been notified, and the schedule has not run.
+
 ## For the maintainer
 
 ### Once
@@ -89,6 +127,7 @@ Each of these is separate, and none deletes anything:
 | The site rebuilding for each answer | Disable **Answer shows on the site**. Answers then show at the next scheduled build |
 | The filled-in form | Delete `.github/ISSUE_TEMPLATE/decision-answer.yml` in a pull request. **Post my answer** then opens GitHub's blank new-issue page. Anyone can still open an issue by hand, as on any public repository; one without the form's three fields is not read as an answer, and with the workflows above disabled nothing reads it at all |
 | Any workflow opening a pull request | Untick **Allow GitHub Actions to create and approve pull requests** |
+| Notices that a question waits, and the weekly list | Disable **Tell the team a decision waits** the same way |
 
 Answers already posted stay on GitHub. Closing one takes it off the page.
 
@@ -129,5 +168,6 @@ All are optional. A record without them is valid. The full format is in [Decisio
 | `atlas_item` | The workflow, for a question that had no record | The Atlas item the record was written for |
 | `updated` | An agent, after the decision | What has been brought into line with the decision: feature ids, ADR numbers, prompt ids or paths |
 | `practice` | Nobody; only the practice question has it | `yes`, which keeps that record out of every count |
+| `ask` | The maintainer; agents never add a name | GitHub names of the people asked about this question, in place of the people file's routing. Chad is asked as well |
 
 **NOT VERIFIED.** The pages, the scripts and the record change were run on a workstation against made-up answers. The form, the replies, the rebuild and the pull request cannot run until these workflows are on `main`: "The first test" above is how to find out. Prompt P18 has not been run by an agent on a real decision either, because no decision recorded since 2026-12-02 has left a file behind.
