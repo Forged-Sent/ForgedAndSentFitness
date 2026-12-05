@@ -65,7 +65,9 @@ def view(root: Path, snapshot: dict) -> dict:
         for answer in mine:
             tally[answer["key"]] = tally.get(answer["key"], 0) + 1
         cards.append({**question, "answers": mine, "tally": tally, "unread": unread,
-                      "asked": people_rules.asked(config, question)})
+                      # A people file that cannot be read asks nobody, as the notice does.
+                      "asked": [] if people_error else people_rules.asked(config, question),
+                      "peopleError": bool(people_error)})
     real = [card for card in cards if not card["practice"]]
     return {"cards": cards, "decided": data["decided"], "unread": unread,
             "open": len(real), "answered": sum(bool(c["answers"]) for c in real),
@@ -89,11 +91,16 @@ def unmentioned(config: dict, error: str, cards: list[dict], checked: dict | Non
             if why:
                 drift.setdefault((name, why), {"name": name, "where": card.get("path") or card["id"], "why": why})
     states = (checked or {}).get("states") or {}
+    unchecked = []
     for name, state in states.items():
-        if state != people_rules.OK and not people_rules.offline(name, organisation):
+        if state == people_rules.UNCHECKED:
+            # GitHub could not be asked about this one name this time: said apart, not called drift.
+            unchecked.append(name)
+        elif state != people_rules.OK and not people_rules.offline(name, organisation):
             drift.setdefault((name, state), {"name": name, "where": people_rules.PEOPLE + " or a record's ask field",
                                              "why": state})
     return {"error": error, "unchecked": checked is None or bool((checked or {}).get("error")),
+            "uncheckedNames": sorted(unchecked, key=str.casefold),
             "drift": sorted(drift.values(), key=lambda p: (p["name"].casefold(), p["why"]))}
 
 
@@ -173,7 +180,8 @@ def card_html(card: dict) -> str:
     elif paragraphs:
         out.append(paragraphs)
     out.append(f'<p id="waits-{ident}"><strong>What waits on it.</strong> {cell(holds_text(card["holds"]))}</p>')
-    asked = ", ".join(cell(name) for name in card.get("asked", [])) or "nobody is named for it"
+    asked = (", ".join(cell(name) for name in card.get("asked", [])) or "nobody is named for it") if not card.get(
+        "peopleError") else "not known: the list of who is asked could not be read when this page was built"
     opened = (f"Opened {cell(card['opened'])}." if card.get("opened")
               else "Opened before it had a decision record, so no date is recorded.")
     out.append(f'<p id="asked-{ident}"><strong>Asked:</strong> {asked}. {opened}</p>')

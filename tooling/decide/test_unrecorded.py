@@ -52,12 +52,45 @@ class AddedTests(unittest.TestCase):
         # A row in another table does not borrow the record of the row beside it.
         self.assertEqual(len(unrecorded.added("", f"| a | BLOCKED |\n| b | {OPEN} |\n", {OPEN})), 1)
 
+    def test_words_moved_from_an_example_into_the_text_are_new(self):
+        before = "# C\n\n```text\nThe box is **BLOCKED**.\n```\n"
+        after = before + "\nThe box is **BLOCKED**.\n"
+        self.assertEqual([entry["line"] for entry in unrecorded.added(before, after, set())], [7])
+
+    def test_other_list_markers_start_their_own_item(self):
+        for first, second in (("+ ", "+ "), ("1) ", "2) ")):
+            after = f"{first}The box. BLOCKED.\n{second}Recorded as {OPEN}.\n"
+            with self.subTest(marker=first):
+                self.assertEqual(len(unrecorded.added("", after, {OPEN})), 1)
+
     def test_only_contracts_and_prompts_are_watched(self):
         self.assertTrue(unrecorded.watched("docs/features/fuel/requirements.md"))
         self.assertTrue(unrecorded.watched("docs/reviews/2026-11-10-prototype-to-flutter/prompts/P15-next-app-screen-task.md"))
         for path in ("docs/features/TEMPLATE-HIGH-RISK.md", "docs/features/README.md", "docs/knowledge/WORK.md",
                      "docs/decisions/README.md", "docs/features/fuel/TEMPLATE.md", "README.md"):
             self.assertFalse(unrecorded.watched(path), path)
+
+
+class WorkingTreeTests(unittest.TestCase):
+    def test_a_new_contract_not_yet_added_is_read(self):
+        import subprocess
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+
+            def git(*args):
+                subprocess.run(["git", *args], cwd=root, check=True, capture_output=True)
+
+            git("init", "-q")
+            git("config", "user.email", "t@example.invalid")
+            git("config", "user.name", "T")
+            (root / "docs/decisions").mkdir(parents=True)
+            (root / "docs/decisions/x.txt").write_text("x", encoding="utf-8")
+            git("add", "-A")
+            git("commit", "-q", "-m", "base")
+            (root / "docs/features/fuel").mkdir(parents=True)
+            (root / "docs/features/fuel/requirements.md").write_text("# Fuel\n\nWater. BLOCKED.\n", encoding="utf-8")
+            found = unrecorded.against(root, "HEAD")
+            self.assertEqual([(entry["path"], entry["line"]) for entry in found], [("docs/features/fuel/requirements.md", 3)])
 
 
 class PullRequestTests(unittest.TestCase):

@@ -101,7 +101,7 @@ class AskedTests(unittest.TestCase):
         self.assertIn(f"Forged-Sent&#47;{JOINER}app-reviewers, Chadillac12. Opened before it had a decision record",
                       card(page, FUEL))
         lines = "\n".join(content.decide_attention(view, "../"))
-        self.assertIn("## Names that are never mentioned · 2", lines)
+        self.assertIn("## Names that are not mentioned · 2", lines)
         self.assertIn(f"Other-Org&#47;{JOINER}team: a team of another organisation", lines)
         self.assertIn("gone-away: not a collaborator on this repository", lines)
 
@@ -109,7 +109,7 @@ class AskedTests(unittest.TestCase):
         view = decide.view(ROOT, {"answers": [], "people": {"error": True}})
         self.assertIn("GitHub could not be asked", "\n".join(content.decide_attention(view, "")))
         view = decide.view(ROOT, {"answers": [], "people": {"states": {"Chadillac12": "ok"}}})
-        self.assertNotIn("never mentioned", "\n".join(content.decide_attention(view, "")))
+        self.assertNotIn("not mentioned", "\n".join(content.decide_attention(view, "")))
 
     def test_a_pull_request_that_writes_a_question_without_a_record_is_listed(self):
         pr = {"number": 321, "documents": {"docs/features/fuel/requirements.md": "# Fuel\n\nWater. **BLOCKED** on Chad.\n"}}

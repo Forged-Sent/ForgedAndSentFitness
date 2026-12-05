@@ -8,15 +8,16 @@ Two things, and nothing else:
   comment about them on the issue "Decisions waiting for the team": each question's title,
   a link to its card on the Decide page, what waits on it, and the people asked for it.
 * ``list``: once a week and when started by hand, post one comment that lists every open
-  question, oldest first, with its age in days and its people. Nothing is posted when no
-  question is open.
+  question but the practice one, oldest first, with its age in days and its people.
+  Nothing is posted when no question is open.
 
 If the issue does not exist it is opened first. This script decides nothing, changes no
 file, and posts nowhere else. Who is asked comes from ``.github/decision-people.yml`` and a
 record's own ``ask`` field (``people.py``); a name is mentioned only when GitHub says it is
 a collaborator, or when it is a team of this organisation, and each person at most once in
 a comment. Every value taken from a record is data: before it goes into a comment it is made
-unable to mention anyone, link an issue, or lead anywhere but this site and this repository.
+unable to mention anyone, link an issue, or lead anywhere but this site and this
+repository's files.
 
 Python 3.11+, stdlib only.
 """
@@ -41,9 +42,12 @@ TITLE = "Decisions waiting for the team"
 PAGE = answers.SITE + "decide/"
 REPO_URL = f"https://github.com/{answers.REPOSITORY}"
 # GitHub does not document the longest comment it takes. It refuses one over 65,536
-# characters, as people report; a comment is cut well before that.
+# characters, as people report; a comment is kept well under that.
 LIMIT = 60000
+# The most names written out under one question. The rest are counted.
+NAMES_SHOWN = 20
 DECISIONS = re.compile(r"docs/decisions/\d{4}-\d{2}-\d{2}-[^/]+\.md\Z")
+RECORD_ID = re.compile(r"\d{4}-\d{2}-\d{2}-[a-z0-9]+(?:-[a-z0-9]+)*\Z")
 SHA = re.compile(r"[0-9a-f]{40}\Z")
 ZERO = "0" * 40
 ARIZONA = ZoneInfo("America/Phoenix")
@@ -60,7 +64,10 @@ BODY = (f"This issue is where the project says that a decision question is waiti
 
 # ---- what a record says, made safe for a comment ------------------------------------------
 
-_ALLOWED = (answers.SITE.rstrip("/"), REPO_URL)
+# A link from a record is kept only when it leads to this site, or to a file or folder of this
+# repository. A link to an issue or a pull request, here or anywhere else, is removed: GitHub
+# would add a mention of this comment to that issue's timeline.
+_ALLOWED = (answers.SITE.rstrip("/") + "/", answers.SITE.rstrip("/") + "#", REPO_URL + "/blob/", REPO_URL + "/tree/")
 _LINK = re.compile(r"!?\[([^\]\n]*)\]\(<?([^)\s>]*)>?(?:\s+\"[^\"]*\")?\)")
 _URL = re.compile(r"(?i)\b(?:[a-z][a-z0-9+.-]*://|www\.)[^\s<>()\[\]]*")
 _TAG = re.compile(r"<[^>\n]*>")
@@ -72,14 +79,14 @@ _HOLD, _END = "", ""
 
 
 def allowed(url: str) -> bool:
-    """A link this script keeps: to this site or this repository, and nowhere else.
+    """A link this script keeps: to this site, or to a file or folder of this repository.
 
     Only plain characters are taken, and no ``..`` or encoded dot or slash, so the address
-    cannot be turned into one that leads to another repository once a browser or GitHub reads it.
+    cannot be turned into one that leads somewhere else once a browser or GitHub reads it.
     """
     if not _URL_CHARS.fullmatch(url) or ".." in url or "%2e" in url.lower() or "%2f" in url.lower():
         return False
-    return any(url == base or url.startswith((base + "/", base + "#", base + "?")) for base in _ALLOWED)
+    return url == answers.SITE or url.startswith(_ALLOWED)
 
 
 def escape(text: str) -> str:
@@ -92,17 +99,20 @@ def escape(text: str) -> str:
     return re.sub(r"(?i)\b(GH)-", lambda m: m[1] + WORD_JOINER + "-", text)
 
 
-def safe(value: object, limit: int = 600) -> str:
+def safe(value: object, limit: int = 600, links: bool = True) -> str:
     """Text from a record, for a comment: it can mention nobody, link no issue, and lead nowhere else.
 
-    * A Markdown link keeps its words; its address is kept only when it leads to this site or
-      this repository. A bare address anywhere else is replaced by "(link removed)".
+    * A Markdown link keeps its words; its address is kept only when ``links`` is true and it
+      leads to this site or a file of this repository. A bare address that is not kept is
+      replaced by "(link removed)".
     * An HTML tag is removed, and ``&``, ``<`` and ``>`` are written as entities, so an entity
       typed into a record cannot turn into an ``@`` once GitHub renders it.
     * ``@`` and ``#`` get an invisible word joiner after them, and so does ``GH-``: GitHub then
       reads no mention, no team, no issue or pull request reference and no closing keyword.
     * Backslashes, backticks, asterisks, underscores, brackets and the like are escaped, so the
       text reads as it was written and cannot open a code block, a link or a heading.
+
+    With ``links`` false the result holds no link at all, for use inside another link's words.
     """
     text = " ".join(str(value).replace(_HOLD, "").replace(_END, "").split())
     if len(text) > limit:
@@ -113,9 +123,9 @@ def safe(value: object, limit: int = 600) -> str:
         kept.append((words, url))
         return f"{_HOLD}{len(kept) - 1}{_END}"
 
-    text = _LINK.sub(lambda m: hold(m[1], m[2]) if allowed(m[2]) else m[1], text)
+    text = _LINK.sub(lambda m: hold(m[1], m[2]) if links and allowed(m[2]) else m[1], text)
     text = _TAG.sub("", text)
-    text = _URL.sub(lambda m: hold("", m[0]) if allowed(m[0]) else "(link removed)", text)
+    text = _URL.sub(lambda m: hold("", m[0]) if links and allowed(m[0]) else "(link removed)", text)
     text = escape(text)
 
     def restore(match: re.Match) -> str:
@@ -126,8 +136,19 @@ def safe(value: object, limit: int = 600) -> str:
 
 
 def plain_name(name: str) -> str:
-    """A person's or a team's name, written so that it mentions nobody."""
-    return "`" + name.replace("`", "") + "`"
+    """A well-formed GitHub name, written so that it mentions nobody."""
+    return "`" + name + "`"
+
+
+def marker(*parts: str) -> str:
+    """A hidden line that says what a comment already covers. Only this script writes one."""
+    return "<!-- decision-notify:" + ":".join(parts) + " -->"
+
+
+def said_lines(api, number: int) -> set[str]:
+    """Every whole line of this script's own comments on the issue. A marker counts only as a line of its own."""
+    return {line for comment in api.comments(number) if answers.own(comment)
+            for line in (comment.get("body") or "").split("\n")}
 
 
 # ---- which records opened -----------------------------------------------------------------
@@ -137,19 +158,30 @@ def git(root: Path, *args: str) -> str:
                           encoding="utf-8").stdout
 
 
-def status_at(root: Path, sha: str, path: str) -> str | None:
-    """The record's status at a commit, or None when the file is not there or not a record."""
+def record_at(root: Path, sha: str, path: str) -> dict | None:
+    """The record at a commit, read by the shared reader, or None when it is not there or not a record."""
     try:
         text = git(root, "show", f"{sha}:{path}")
     except subprocess.CalledProcessError:
         return None
-    fields, _ = records.split(text)
-    return fields.get("status") if fields.get("kind") == "decision" else None
+    return records.read(text, path)
+
+
+def open_ids_at(root: Path, sha: str) -> set[str]:
+    """The ids of every record that reads status: open at a commit."""
+    listing = git(root, "ls-tree", "-r", "--name-only", "-z", sha, "--", "docs/decisions/")
+    found = set()
+    for path in (p for p in listing.split("\0") if DECISIONS.fullmatch(p)):
+        record = record_at(root, sha, path)
+        if record and record["status"] == "open" and record["id"]:
+            found.add(record["id"])
+    return found
 
 
 def opened_between(root: Path, before: str, after: str) -> list[str]:
-    """The paths of records that are open at ``after`` and were not open at ``before``.
+    """The paths of records that are open at ``after`` and whose question was not open at ``before``.
 
+    A record is known by its ``decision_id``, so a renamed record that stayed open is not new.
     Both commits are this code's own reading of GitHub's event, checked to be commit ids.
     Raises ValueError when either one cannot be read, so that nothing is said on a guess.
     """
@@ -161,11 +193,14 @@ def opened_between(root: Path, before: str, after: str) -> list[str]:
         except subprocess.CalledProcessError:
             raise ValueError(f"the commit {sha} is not in this clone") from None
     changed = git(root, "diff", "--name-only", "--no-renames", "-z", before, after, "--", "docs/decisions/")
+    candidates = [p for p in sorted(changed.split("\0")) if DECISIONS.fullmatch(p)]
+    if not candidates:
+        return []
+    was_open = open_ids_at(root, before)
     found = []
-    for path in sorted(p for p in changed.split("\0") if p):
-        if not DECISIONS.fullmatch(path):
-            continue
-        if status_at(root, after, path) == "open" and status_at(root, before, path) != "open":
+    for path in candidates:
+        record = record_at(root, after, path)
+        if record and record["status"] == "open" and record["id"] not in was_open:
             found.append(path)
     return found
 
@@ -195,10 +230,16 @@ def holds_text(holds: dict) -> str:
 
 
 def age(opened: str, today: date) -> int | None:
+    """Days since the date a record gives, never fewer than none. None without a date."""
     try:
-        return (today - date.fromisoformat(opened)).days
+        return max(0, (today - date.fromisoformat(opened)).days)
     except ValueError:
         return None
+
+
+def question_id(question: dict) -> str:
+    ident = question.get("id", "")
+    return ident if RECORD_ID.fullmatch(ident) or re.fullmatch(r"atlas-[a-z0-9-]+", ident) else "unnamed"
 
 
 class Notice:
@@ -209,7 +250,8 @@ class Notice:
         self.states: dict[str, str] = {}
 
     def asked(self, question: dict) -> list[str]:
-        return people_rules.asked(self.config, question)
+        # A name that is not a GitHub name or a team is never written into a comment at all.
+        return [name for name in people_rules.asked(self.config, question) if people_rules.well_formed(name)]
 
     def prepare(self, questions: list[dict]) -> None:
         names = []
@@ -224,6 +266,14 @@ class Notice:
             names += self.asked(question)
         return people_rules.to_mention(self.config, people_rules.unique(names), self.states)
 
+    def names_line(self, question: dict) -> str:
+        asked = self.asked(question)
+        if not asked:
+            return "Asked: nobody is named for it"
+        shown = ", ".join(plain_name(n) for n in asked[:NAMES_SHOWN])
+        more = len(asked) - NAMES_SHOWN
+        return "Asked: " + shown + (f" and {more} more" if more > 0 else "")
+
     def skipped(self) -> list[str]:
         return [f"{name}: {why}" for name, why in self.states.items() if why != people_rules.OK]
 
@@ -232,10 +282,9 @@ def block_opened(question: dict, notice: Notice) -> str:
     lines = [f"### {safe(question['title'])}"]
     if question.get("practice"):
         lines.append("_Practice question: nothing in the app depends on it, and it is counted nowhere._")
-    lines.append(f"Card: {answers.card_url(question['id'])}")
+    lines.append(f"Card: {answers.card_url(question_id(question))}")
     lines.append(f"What waits on it: {safe(holds_text(question['holds']))}")
-    asked = notice.asked(question)
-    lines.append("Asked: " + (", ".join(plain_name(n) for n in asked) if asked else "nobody is named for it"))
+    lines.append(notice.names_line(question))
     return "\n".join(lines)
 
 
@@ -243,33 +292,39 @@ def block_listed(question: dict, notice: Notice, today: date) -> str:
     days = age(question.get("opened", ""), today)
     since = (f"open {days} day{'s' if days != 1 else ''}, since {question['opened']}" if days is not None
              else "opened on a date no record gives")
-    asked = notice.asked(question)
-    return (f"- [{safe(question['title'], 300)}]({answers.card_url(question['id'])}): {since}. "
-            f"Asked: {', '.join(plain_name(n) for n in asked) if asked else 'nobody is named for it'}")
+    # The title is the words of a link, so it may hold no link of its own.
+    return (f"- [{safe(question['title'], 300, links=False)}]({answers.card_url(question_id(question))}): {since}. "
+            f"{notice.names_line(question)}")
 
 
-def comments(head: str, blocks: list[tuple[str, dict]], notice: Notice, marker: str, joiner: str) -> list[str]:
-    """The comments to post: as few as fit under the limit, each mentioning its people once."""
-    tail = f"Answer on the Decide page, not here: {PAGE}"
+def render(head: str, blocks: list[str], mentioned: list[str], joiner: str, part: str, last: str) -> str:
+    lines = [head + part, "", joiner.join(blocks), ""]
+    if mentioned:
+        lines += ["Asking " + " ".join("@" + name for name in mentioned), ""]
+    lines += [f"Answer on the Decide page, not here: {PAGE}", "", last]
+    return "\n".join(lines)
+
+
+def comments(head: str, blocks: list[tuple[str, dict]], notice: Notice, joiner: str, last: str) -> list[str]:
+    """The comments to post: as few as fit under the limit, each mentioning its people once.
+
+    Each comment is measured as it will be written, with the line that mentions its people and
+    the marker it ends with, before another question is added to it.
+    """
     groups: list[list[tuple[str, dict]]] = [[]]
     for block in blocks:
         trial = groups[-1] + [block]
-        size = len(head) + len(tail) + 400 + sum(len(text) + len(joiner) for text, _ in trial) + 40 * len(
-            notice.mentions([q for _, q in trial]))
-        if groups[-1] and size > LIMIT:
+        text = render(head, [b for b, _ in trial], notice.mentions([q for _, q in trial]), joiner,
+                      " (part 99 of 99)", last + ":99")
+        if groups[-1] and len(text) > LIMIT:
             groups.append([block])
         else:
             groups[-1] = trial
     out = []
     for index, group in enumerate(groups, start=1):
         part = f" (part {index} of {len(groups)})" if len(groups) > 1 else ""
-        mentioned = notice.mentions([q for _, q in group])
-        lines = [head + part, "", joiner.join(text for text, _ in group), ""]
-        if mentioned:
-            lines += ["Asking " + " ".join("@" + name for name in mentioned), ""]
-        lines += [tail, "", f"<!-- {marker}:{index} -->"]
-        text = "\n".join(lines)
-        out.append(text if len(text) <= LIMIT + 5000 else text[:LIMIT] + "\n\n(cut: too long for one comment)")
+        out.append(render(head, [b for b, _ in group], notice.mentions([q for _, q in group]), joiner, part,
+                          f"{last[:-4]}:{index} -->" if last.endswith(" -->") else last))
     return out
 
 
@@ -282,24 +337,17 @@ def find_issue(api) -> int | None:
     return min((int(issue["number"]) for issue in found), default=None)
 
 
-def post(api, texts: list[str], marker: str) -> str:
+def issue_number(api) -> int:
     number = find_issue(api)
     if number is None:
         number = int(api.create_issue(TITLE, BODY)["number"])
-    said = {comment.get("body") or "" for comment in api.comments(number) if answers.own(comment)} if marker else set()
-    posted = 0
-    for index, text in enumerate(texts, start=1):
-        if marker and any(f"<!-- {marker}:{index} -->" in body for body in said):
-            continue
-        api.comment(number, text)
-        posted += 1
-    return f"posted {posted} comment{'s' if posted != 1 else ''} on issue #{number}"
+    return number
 
 
 # ---- the two things it does ---------------------------------------------------------------
 
 def opened(api, root: Path, before: str, after: str, load=None, config=None) -> str:
-    """After a push to main: one notice for the questions that opened in it."""
+    """After a push to main: one notice for the questions that opened in it, each said once."""
     try:
         paths = opened_between(root, before, after)
     except ValueError as error:
@@ -311,36 +359,51 @@ def opened(api, root: Path, before: str, after: str, load=None, config=None) -> 
     waiting = [q for q in data["questions"] if q.get("path") in paths]
     if not waiting:
         return "nothing said: the records that opened are no longer open on main"
+    number = issue_number(api)
+    # A question already announced for this push, by an earlier run, is not announced again,
+    # however the comments were split then.
+    said = said_lines(api, number)
+    waiting = [q for q in waiting if marker("opened", after, question_id(q)) not in said]
+    if not waiting:
+        return f"nothing said: every question that opened in this push is already on issue #{number}"
     notice = Notice(config if config is not None else people_rules.load(root), api, answers.REPOSITORY.split("/")[0])
     notice.prepare(waiting)
     count = len(waiting)
     head = f"**{count} question{'s are' if count != 1 else ' is'} now open on the Decide page.**"
-    texts = comments(head, [(block_opened(q, notice), q) for q in waiting], notice,
-                     f"decision-notify:opened:{after}", "\n\n")
-    result = post(api, texts, f"decision-notify:opened:{after}")
+    blocks = [(block_opened(q, notice) + "\n" + marker("opened", after, question_id(q)), q) for q in waiting]
+    texts = comments(head, blocks, notice, "\n\n", marker("opened", after, "comment"))
+    for text in texts:
+        api.comment(number, text)
     skipped = notice.skipped()
-    return result + (f"; not mentioned: {'; '.join(skipped)}" if skipped else "")
+    return (f"posted {len(texts)} comment{'s' if len(texts) != 1 else ''} on issue #{number}"
+            + (f"; not mentioned: {'; '.join(skipped)}" if skipped else ""))
 
 
 def listed(api, root: Path, today: date, scheduled: bool, load=None, config=None, run: str = "") -> str:
-    """The list of every open question, oldest first. Nothing when none is open."""
+    """The list of every open question but the practice one, oldest first. Nothing when none is open."""
     data = (load or (lambda: question_source.load(root)))()
     waiting = [q for q in data["questions"] if not q.get("practice")]
     if not waiting:
         return "nothing said: no question is open"
     waiting.sort(key=lambda q: (q.get("opened") or "9999-99-99", q["id"]))
+    number = issue_number(api)
+    # A scheduled list is said once a day, however often the schedule fires. A run started by
+    # hand always posts: that is how the maintainer asks for it.
+    day = marker("list", today.isoformat())
+    if scheduled and any(line.startswith(day[:-4] + ":") for line in said_lines(api, number)):
+        return f"nothing said: today's list is already on issue #{number}"
     notice = Notice(config if config is not None else people_rules.load(root), api, answers.REPOSITORY.split("/")[0])
     notice.prepare(waiting)
     count = len(waiting)
     head = (f"**{count} question{'s are' if count != 1 else ' is'} open on the Decide page**, as of {today.isoformat()}, "
             "the oldest first.")
-    # A scheduled list is said once a day, however often the schedule fires. A run started by
-    # hand always posts: that is how the maintainer asks for it.
-    marker = f"decision-notify:list:{today.isoformat()}" if scheduled else f"decision-notify:list-by-hand:{run}"
-    texts = comments(head, [(block_listed(q, notice, today), q) for q in waiting], notice, marker, "\n")
-    result = post(api, texts, marker if scheduled else "")
+    last = day if scheduled else marker("list-by-hand", re.sub(r"[^0-9]", "", run) or "0")
+    texts = comments(head, [(block_listed(q, notice, today), q) for q in waiting], notice, "\n", last)
+    for text in texts:
+        api.comment(number, text)
     skipped = notice.skipped()
-    return result + (f"; not mentioned: {'; '.join(skipped)}" if skipped else "")
+    return (f"posted {len(texts)} comment{'s' if len(texts) != 1 else ''} on issue #{number}"
+            + (f"; not mentioned: {'; '.join(skipped)}" if skipped else ""))
 
 
 def main(argv: list[str] | None = None) -> int:

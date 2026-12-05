@@ -514,6 +514,7 @@ class NotifyWorkflowTests(unittest.TestCase):
 
     def check(self, workflow):
         permissions(self, workflow, {"notify": {"contents": "read", "issues": "write"}})
+        self.assertIn("\nconcurrency:\n  group: decision-notify\n  cancel-in-progress: false\n", workflow)
         self.assertEqual(re.findall(r"(?ms)^on:\n(.*?)(?=^\S|\Z)", workflow), [self.ON])
         commands(self, workflow, [NOTIFY_CLONE, "python3 tooling/decide/notify.py"])
         self.assertEqual(expressions(workflow), Counter({"github.token": 1, "github.event_name": 1, "github.event.before": 1,
@@ -557,6 +558,7 @@ class NotifyWorkflowTests(unittest.TestCase):
             workflow.replace("    runs-on: ubuntu-latest\n", "    runs-on: self-hosted\n"),
             workflow.replace("        working-directory: main\n", "        working-directory: main\n        shell: python {0}\n"),
             workflow.replace("    steps:\n", "    if: github.actor == 'x'\n    steps:\n"),
+            workflow.replace("  cancel-in-progress: false\n", "  cancel-in-progress: true\n"),
         )
         for number, mutation in enumerate(mutations):
             self.assertNotEqual(mutation, workflow, number)

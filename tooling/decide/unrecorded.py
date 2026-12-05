@@ -41,7 +41,7 @@ def watched(path: str) -> bool:
 
 def starts_block(line: str) -> bool:
     text = line.lstrip()
-    return text.startswith(("- ", "* ", "#", "|")) or bool(re.match(r"\d+\. ", text))
+    return text.startswith(("- ", "* ", "+ ", "#", "|")) or bool(re.match(r"\d+[.)] ", text))
 
 
 def block_of(lines: list[str], index: int) -> str:
@@ -60,7 +60,10 @@ def block_of(lines: list[str], index: int) -> str:
 
 def added(before: str, after: str, open_ids: set[str]) -> list[dict]:
     """Lines of ``after`` that say BLOCKED or Your call, are not in ``before``, and name no open record."""
-    old = Counter(line.strip() for line in before.replace("\r\n", "\n").split("\n") if MARKER.search(line))
+    earlier = before.replace("\r\n", "\n").split("\n")
+    # Both sides leave out fenced examples, so moving an example's words into the text is a new line.
+    old = Counter(line.strip() for line, hidden in zip(earlier, records.fenced(earlier))
+                  if not hidden and MARKER.search(line))
     lines = after.replace("\r\n", "\n").split("\n")
     hidden = records.fenced(lines)
     found = []
@@ -114,10 +117,12 @@ def git(root: Path, *args: str) -> str:
 def against(root: Path, base: str) -> list[dict]:
     """This checkout's working tree compared with a base commit."""
     names = git(root, "diff", "--name-only", "-z", base, "--", "docs/").split("\0")
+    # A new file that is not added yet is part of the working tree too.
+    names += git(root, "ls-files", "--others", "--exclude-standard", "-z", "--", "docs/").split("\0")
     open_ids = open_record_ids({p.relative_to(root).as_posix(): p.read_text(encoding="utf-8")
                                 for p in (root / "docs/decisions").glob("*.md")})
     found = []
-    for path in sorted(n for n in names if n and watched(n)):
+    for path in sorted({n for n in names if n and watched(n)}):
         target = root / path
         if not target.is_file():
             continue

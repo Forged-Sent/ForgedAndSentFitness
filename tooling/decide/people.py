@@ -196,19 +196,34 @@ def check(names: list[str], organisation: str, collaborator) -> dict[str, str]:
     return states
 
 
+def state(states: dict[str, str], name: str) -> str | None:
+    """A name's state, whatever its case: GitHub names are the same name in any case."""
+    folded = name.casefold()
+    return next((value for key, value in states.items() if key.casefold() == folded), None)
+
+
 def to_mention(config: dict, names: list[str], states: dict[str, str]) -> list[str]:
     """Who is mentioned for these names: a team's listed members in place of the team, each once.
 
     A name whose state is not OK is left out, and so is a listed member whose state is not OK:
     every name passed here, and every member of a team among them, has to have been checked.
+    When a team has members listed, only those who are people are mentioned, never the team
+    and never a team named among its members, even when none of them may be mentioned.
     """
     out = []
     for name in names:
-        members = members_of(config, name)
-        if states.get(name) != OK:
+        if state(states, name) != OK:
             continue
-        out += [person for person in (members or [name]) if states.get(person) == OK]
+        if name_is_listed_team(config, name):
+            out += [person for person in members_of(config, name)
+                    if not is_team(person) and state(states, person) == OK]
+        else:
+            out.append(name)
     return unique(out)
+
+
+def name_is_listed_team(config: dict, name: str) -> bool:
+    return is_team(name) and bool(members_of(config, name))
 
 
 def members_of(config: dict, team: str) -> list[str]:

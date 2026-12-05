@@ -25,6 +25,11 @@ on:
   workflow_dispatch:
 
 permissions: {}
+# One run at a time, so two runs cannot both open the issue. GitHub keeps one waiting run
+# and cancels an older waiting one; a notice lost that way is in the next Monday list.
+concurrency:
+  group: decision-notify
+  cancel-in-progress: false
 
 jobs:
   notify:

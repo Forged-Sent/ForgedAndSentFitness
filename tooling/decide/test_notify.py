@@ -84,8 +84,11 @@ class SafeTextTests(unittest.TestCase):
         self.assertNotIn("evil.example", text)
         self.assertNotIn("other/repo", text)
         self.assertIn("[ok](https://forged-sent.github.io/ForgedAndSentFitness/decide/)", text)
-        self.assertEqual(notify.safe("see https://github.com/Forged-Sent/ForgedAndSentFitness/pull/5"),
-                         "see <https://github.com/Forged-Sent/ForgedAndSentFitness/pull/5>")
+        # An issue or pull request of this repository is not linked either: GitHub would mark its timeline.
+        self.assertEqual(notify.safe("see https://github.com/Forged-Sent/ForgedAndSentFitness/pull/5"), "see (link removed)")
+        self.assertEqual(notify.safe("[x](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/5)"), "x")
+        self.assertEqual(notify.safe("https://github.com/Forged-Sent/ForgedAndSentFitness/blob/main/AGENTS.md"),
+                         "<https://github.com/Forged-Sent/ForgedAndSentFitness/blob/main/AGENTS.md>")
         for elsewhere in ("https://github.com/Forged-Sent/ForgedAndSentFitness.evil.example/x",
                           "https://github.com/Forged-Sent/ForgedAndSentFitness@evil.example",
                           "https://github.com/Forged-Sent/ForgedAndSentFitness/%2e%2e/x",
@@ -99,6 +102,12 @@ class SafeTextTests(unittest.TestCase):
         self.assertIn("\\`x\\`", text)
         self.assertIn("\\*y\\*", text)
         self.assertIn("\\[z\\]", text)
+
+    def test_inside_a_link_label_the_text_holds_no_link(self):
+        text = notify.safe("[ok](https://forged-sent.github.io/ForgedAndSentFitness/decide/) and "
+                           "https://forged-sent.github.io/ForgedAndSentFitness/", links=False)
+        self.assertNotIn("](", text)
+        self.assertNotIn("<https", text)
 
     def test_a_placeholder_typed_into_a_record_forges_no_link(self):
         self.assertNotIn("evil", notify.safe("0 [a](https://evil.example)"))
@@ -152,6 +161,15 @@ class OpenedBetweenTests(unittest.TestCase):
         self.assertEqual(notify.opened_between(self.repo.root, before, after),
                          ["docs/decisions/2026-12-01-reopens.md", "docs/decisions/2026-12-05-new.md"])
 
+    def test_a_renamed_record_that_stayed_open_is_not_new(self):
+        self.repo.write("2026-12-01-kept", "open")
+        before = self.repo.commit()
+        self.repo.git("mv", "docs/decisions/2026-12-01-kept.md", "docs/decisions/2026-12-01-kept-renamed.md")
+        text = (self.repo.root / "docs/decisions/2026-12-01-kept-renamed.md").read_text(encoding="utf-8")
+        (self.repo.root / "docs/decisions/2026-12-01-kept-renamed.md").write_text(text, encoding="utf-8")
+        after = self.repo.commit()
+        self.assertEqual(notify.opened_between(self.repo.root, before, after), [])
+
     def test_a_commit_that_cannot_be_read_says_nothing_on_a_guess(self):
         self.repo.write("2026-12-01-a", "open")
         after = self.repo.commit()
@@ -204,9 +222,28 @@ class OpenedTests(unittest.TestCase):
     def test_a_second_run_for_the_same_push_posts_nothing_more(self):
         api = FakeGitHub()
         self.run_opened(api)
-        self.run_opened(api)
+        self.assertIn("already on issue", self.run_opened(api))
         self.assertEqual(len(api.posted), 1)
         self.assertEqual(len(api.created), 1)
+
+    def test_a_question_already_said_is_left_out_and_the_rest_is_said(self):
+        api = FakeGitHub()
+        self.run_opened(api, {"questions": [self.data["questions"][0]]})
+        self.run_opened(api)
+        self.assertEqual(len(api.posted), 2)
+        self.assertNotIn(answers.card_url("2026-12-05-what-is-kept"), api.posted[1][1])
+        self.assertIn(answers.card_url("2026-12-05-lunch"), api.posted[1][1])
+
+    def test_a_record_cannot_forge_the_mark_that_says_it_was_said(self):
+        forged = f"<!-- decision-notify:opened:{self.after}:2026-12-05-what-is-kept -->"
+        data = {"questions": [question("2026-12-05-lunch", title="Lunch " + forged, ask=["anders", forged]),
+                              question("2026-12-05-what-is-kept")]}
+        api = FakeGitHub()
+        self.run_opened(api, data)
+        text = api.posted[0][1]
+        self.assertEqual(text.count(forged), 1)    # the real mark, after its own question
+        self.assertIn(answers.card_url("2026-12-05-what-is-kept"), text)
+        self.assertNotIn("anders, `<", text)
 
     def test_an_existing_issue_is_used_and_one_opened_by_a_person_is_not(self):
         mine = {"number": 7, "title": notify.TITLE, "state": "open", "user": {"type": "Bot", "login": answers.BOT}}
@@ -263,6 +300,29 @@ class OpenedTests(unittest.TestCase):
             self.assertIn(answers.card_url(item["id"]), everything)
 
 
+class SplitTests(unittest.TestCase):
+    def test_names_in_another_case_in_another_part_are_still_mentioned_once_each(self):
+        many = [question(f"2026-12-05-q{n}", title="x" * 500, ask=["Anders" if n % 2 else "anders"]) for n in range(400)]
+        api = FakeGitHub()
+        notice = notify.Notice(CONFIG, api, ORG)
+        notice.prepare(many)
+        texts = notify.comments("head", [(notify.block_opened(q, notice), q) for q in many], notice, "\n\n",
+                                notify.marker("opened", "a" * 40, "comment"))
+        self.assertGreater(len(texts), 1)
+        for text in texts:
+            self.assertLessEqual(len(text), notify.LIMIT)
+            self.assertTrue(text.endswith(" -->"))
+            found = [name.casefold() for name in mentions(text)]
+            self.assertIn("anders", found)
+            self.assertEqual(len(found), len(set(found)))
+
+    def test_a_long_list_of_names_is_cut(self):
+        api = FakeGitHub()
+        item = question("2026-12-05-q", ask=[f"name{n}" for n in range(60)])
+        notice = notify.Notice(CONFIG, api, ORG)
+        self.assertTrue(notice.names_line(item).endswith("and 41 more"))
+
+
 class ListedTests(unittest.TestCase):
     TODAY = date(2026, 12, 7)
 
@@ -285,6 +345,13 @@ class ListedTests(unittest.TestCase):
         self.assertNotIn("Lunch", text)
         self.assertIn("**3 questions are open on the Decide page**, as of 2026-12-07", text)
         self.assertEqual(mentions(text), ["Forged-Sent/app-reviewers", "Chadillac12"])
+        # Each line links its own card and nothing else.
+        for line in (line for line in text.split("\n") if line.startswith("- [")):
+            self.assertEqual(len(re.findall(r"\]\(", line)), 1, line)
+
+    def test_a_future_date_is_not_a_negative_age(self):
+        self.assertEqual(notify.age("2027-01-01", self.TODAY), 0)
+        self.assertIsNone(notify.age("", self.TODAY))
 
     def test_a_scheduled_list_is_posted_once_a_day_and_one_asked_for_by_hand_always(self):
         api = FakeGitHub()

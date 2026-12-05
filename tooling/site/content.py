@@ -105,14 +105,17 @@ def decide_attention(decide: dict | None, prefix: str) -> list[str]:
                      f"{len(entry['answers'])} from {people}")
     people = decide.get("unmentioned") or {}
     drift = people.get("drift") or []
-    if people.get("error") or drift or people.get("unchecked"):
-        lines += ["", f"## Names that are never mentioned · {len(drift)}", "",
+    if people.get("error") or drift or people.get("unchecked") or people.get("uncheckedNames"):
+        lines += ["", f"## Names that are not mentioned · {len(drift)}", "",
                   "Who is asked about a question comes from `.github/decision-people.yml` and a record's `ask` field. "
                   "A name below is never mentioned when a question opens: change it in a pull request."]
         if people.get("error"):
             lines.append(f"- The people file could not be read, so nobody is asked: {cell(people['error'])}")
         if people.get("unchecked"):
             lines.append("- GitHub could not be asked which names are collaborators when this page was built.")
+        if people.get("uncheckedNames"):
+            lines.append("- GitHub could not be asked about these names when this page was built, so they would not be "
+                         "mentioned now: " + ", ".join(cell(name) for name in people["uncheckedNames"]))
         for entry in drift:
             lines.append(f"- {cell(entry['name'])}: {cell(entry['why'])} ({cell(entry['where'])})")
     unrecorded = decide.get("unrecorded") or []

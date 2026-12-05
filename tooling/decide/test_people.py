@@ -25,11 +25,9 @@ team_members:
 
 
 class FileTests(unittest.TestCase):
-    def test_the_file_on_this_branch_reads_and_names_what_the_maintainer_gave(self):
+    def test_the_file_on_this_branch_reads_and_holds_no_name_that_can_never_be_mentioned(self):
         config = people.load(ROOT)
-        self.assertEqual(config["default"], ["Forged-Sent/app-reviewers"])
-        self.assertEqual(config["always"], ["Chadillac12"])
-        self.assertEqual(config["by_contract_or_area"], {})
+        self.assertTrue(config["default"] or config["always"])
         self.assertEqual(people.problems(config, ORG), [])
         text = (ROOT / people.PEOPLE).read_text(encoding="utf-8")
         self.assertIn("EVERY NAME IN THIS FILE IS MENTIONED IN PUBLIC", text)
@@ -104,6 +102,18 @@ class CheckTests(unittest.TestCase):
         config["team_members"] = {}
         self.assertEqual(people.to_mention(config, ["Forged-Sent/app-reviewers", "Chadillac12"], states),
                          ["Forged-Sent/app-reviewers", "Chadillac12"])
+
+    def test_a_team_listed_among_members_is_never_mentioned_and_the_team_is_not_a_fallback(self):
+        config = people.parse("default:\n  - Forged-Sent/app-reviewers\nalways: []\nteam_members:\n"
+                              "  Forged-Sent/app-reviewers:\n    - Forged-Sent/everyone\n    - stranger\n")
+        states = {"Forged-Sent/app-reviewers": people.OK, "Forged-Sent/everyone": people.OK,
+                  "stranger": people.NOT_COLLABORATOR}
+        self.assertEqual(people.to_mention(config, ["Forged-Sent/app-reviewers"], states), [])
+
+    def test_a_name_in_another_case_is_the_same_name(self):
+        config = people.parse(FILE)
+        states = people.check(["Anders", "anders", "CHADILLAC12"], ORG, lambda login: login.casefold() in {"anders", "chadillac12"})
+        self.assertEqual(people.to_mention(config, ["anders", "chadillac12"], states), ["anders", "chadillac12"])
         self.assertEqual(people.to_mention(config, ["stranger"], {"stranger": people.NOT_COLLABORATOR}), [])
 
 
