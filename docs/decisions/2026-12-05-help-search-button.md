@@ -1,0 +1,42 @@
+---
+kind: decision
+decision_id: 2026-12-05-help-search-button
+title: What does the search button in every page's header do in the first release?
+status: open
+decided_on:
+decided_by: maintainer
+recorded_from: the overnight run of 2026-12-05, drafting the proposed contract FNS-010 (help and Ask)
+affects: FNS-010
+supersedes: none
+atlas_item: c-help-search
+---
+
+## Question
+
+Every page's header has a round search button, from v254's layout (decision Q1); in the app it does nothing yet. In the prototype it opens "Ask": a search over a fixed list of answers and every page's help, run on the phone, where each answer has a "take me there" button that opens the page it is about. Its footer promises an answer "in his own words" from a coach, which does not exist. What does the search button do in the first release?
+
+- **A.** A search over help that is built, run on the phone: he types a few words, sees up to six answers, and "take me there" opens the page each is about. What he types is not kept and not sent. Claude's pick.
+- **B.** No search in the first release: only each page's help. The search button is not drawn until search is built.
+- **C.** The search of A now, and later an answer in his own words from an outside AI service, which would be decided and built on its own.
+
+**Why A:** it is what the prototype shows the finished app contains, it needs nothing outside the phone, and it is a small, testable piece.
+
+**A in full.** He sees a search box with a few suggestions, answers as he types, and a way to each page. It costs one or two small slices: the search over bundled help, a deep link for each built page and the part of it an answer names, and tests that a page not built is never offered. Later, every new page has to add its help and its search words in the pull request that builds it, or the search falls behind. No privacy consequence: nothing leaves the phone. No safety, scoring or licence consequence, so long as help quotes no scripture beyond the decided limit (Q7).
+
+**B in full.** He sees one fewer round button in each header than the prototype shows, and help on each page. It costs nothing beyond help itself. Later, adding search means drawing the button again and every page's search words then. No privacy, safety, scoring or licence consequence.
+
+**C in full.** He sees what A gives, and later an answer written for his question. The later part costs much more: a server or an outside service, its terms and cost, a text that tells him his question leaves the phone, and a way to keep it within what the app may say. It makes later harder: what he types is his own words and could be personal, it would be the first thing in the app sent to an outside AI service, and the development rules keep the app off cloud services until decided (ADR-0002). Choosing C now commits to that direction; the later part is still its own decision.
+
+## Answer
+
+Not answered yet.
+
+## Consequences
+
+What waits on it: the search button in every page's header, "Ask" with "take me there" on the Help and Ask screen in the Atlas, and the proposed contract FNS-010 (`docs/features/help-and-ask/feature.md`), which marks this BLOCKED.
+
+This record does not decide what help says on each page, and does not approve FNS-010.
+
+## Source
+
+The Atlas items blocked by `c-help`; the prototype v254 (`openAsk`, `askSearch`, `askGo` in `versions/app-v254.html` on branch `app/v241-bold`), whose behavior is described here and is not decided; the shell's header on `main` (`mobile/lib/src/app/shell_destinations.dart`). Written as an open record by the overnight run of 2026-12-05 (decisions D1 and D4 of that day), branch `claude/contract-help`.
