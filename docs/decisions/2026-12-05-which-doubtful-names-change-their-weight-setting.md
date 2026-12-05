@@ -24,7 +24,7 @@ Not answered yet.
 
 ## Consequences
 
-Until it is answered, `seed/movements.json` keeps every value the old rule gave, and the test `mobile/test/features/workout/weight_by_equipment_test.dart` holds it to them. A change, whichever, is made in `seed/movements.json`, its bundled copy and the copy inside `index.html` (by their scripts), and lists each changed name in the test, in the same pull request. A workout already started keeps the setting it was started with. This record does not decide whether the prototype reads the field: that is record `2026-12-05-prototype-reads-the-weight-field`.
+Until it is answered, `seed/movements.json` keeps every value the old rule gave, and the test `mobile/test/features/workout/weight_by_equipment_test.dart` holds it to them. A change, whichever, is made in `seed/movements.json`, its bundled copy and the copy inside `index.html` (by their scripts), and lists each changed movement and setup in the test, in the same pull request. A workout already started keeps the setting it was started with. This record does not decide whether the prototype reads the field: that is record `2026-12-05-prototype-reads-the-weight-field`.
 
 ## Source
 

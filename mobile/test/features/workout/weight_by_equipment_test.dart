@@ -15,12 +15,13 @@ const List<String> _setups = <String>[
   'Bodyweight Only',
 ];
 
-/// Names whose value in `weightByEquipment` was changed on purpose after
-/// the field was added, each with the value it has now. Empty: every value
-/// is the one the name rule gave. A change to a value adds its name here,
-/// in the same pull request, so the test below keeps showing that nothing
-/// else moved.
-const Map<String, WeightMode> _changedOnPurpose = <String, WeightMode>{};
+/// Values in `weightByEquipment` changed on purpose after the field was
+/// added, by movement and setup, each with the value it has now. Empty:
+/// every value is the one the name rule gave. A change to a value adds its
+/// movement and setup here, in the same pull request, so the test below
+/// keeps showing that nothing else moved.
+const Map<(String, String), WeightMode> _changedOnPurpose =
+    <(String, String), WeightMode>{};
 
 /// `seed/movements.json`, read from the repository. Tests run in `mobile/`.
 Map<String, dynamic> _seedMovements() =>
@@ -40,6 +41,23 @@ void main() {
   final library = loadBundledWorkoutLibrary();
 
   group('whether a set needs a weight comes from seed/movements.json', () {
+    test('the bundled copy gives the same values as seed/, also where the '
+        'app would fall back', () {
+      // Compared as written, so a value missing from the copy cannot hide
+      // behind the fallback of weightModeOf.
+      final bundled =
+          json.decode(File(WorkoutLibrary.movementsAsset).readAsStringSync())
+              as Map<String, dynamic>;
+      expect(bundled.keys, unorderedEquals(seed.keys));
+      for (final MapEntry(key: id, value: movement) in seed.entries) {
+        expect(
+          (bundled[id] as Map<String, dynamic>)['weightByEquipment'],
+          (movement as Map<String, dynamic>)['weightByEquipment'],
+          reason: id,
+        );
+      }
+    });
+
     test('every movement gives one of the three values for each of its four '
         'setups, and for no other', () {
       for (final MapEntry(key: id, value: movement) in seed.entries) {
@@ -73,7 +91,7 @@ void main() {
         for (final setup in _setups) {
           final shown = byEquipment[setup] as String;
           final expected =
-              _changedOnPurpose[shown] ??
+              _changedOnPurpose[(id, setup)] ??
               _nameRuleAt4f26f6e(
                 shownName: shown,
                 bodyweightName: bodyweightName,
