@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:forged_and_sent/src/core/clock.dart';
 import 'package:forged_and_sent/src/core/local_date.dart';
 import 'package:forged_and_sent/src/design/fs_button.dart';
 import 'package:forged_and_sent/src/design/fs_colors.dart';
@@ -508,18 +509,21 @@ void main() {
       expect(_amen(tester).onPressed, isNotNull);
 
       // The clock moves to the 11th, then back to the 10th, as after a
-      // change of time zone.
+      // change of time zone. No midnight timer fires on the way back: the
+      // app's own clock check, every [clockCheckInterval], re-reads it.
       app.clock.time = DateTime(2026, 11, 11, 0, 0, 5);
-      await tester.pump(const Duration(minutes: 1));
+      await tester.pump(clockCheckInterval);
       await tester.pumpAndSettle();
       expect(find.text('November 11'), findsOneWidget);
       app.clock.time = DateTime(2026, 11, 10, 23, 30);
-      await tester.pump(const Duration(minutes: 1));
+      await tester.pump(clockCheckInterval);
       await tester.pumpAndSettle();
+      // The app has seen the clock go back before anything else is checked.
+      expect(find.text('November 11'), findsNothing);
+      expect(find.text('November 10'), findsOneWidget);
 
       // The 10th's reading is back, from the top, and locked until it is
       // read to its end again.
-      expect(find.text('November 10'), findsOneWidget);
       expect(_verse(tester), reading.bsbText);
       expect(readerPosition(tester).pixels, 0);
       expect(_amen(tester).onPressed, isNull);
