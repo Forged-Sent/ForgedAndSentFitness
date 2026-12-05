@@ -16,7 +16,7 @@ atlas_item: c-challenges-keeping
 The prototype's Terms say "Rally and challenge-proof photos and videos are deleted after 30 days", and nothing in it does so (finding I4). A proof video can show a man's body, home and family. This matters only if proof is kept at all (record `2026-12-05-challenges-proof`). How long is a proof video kept?
 
 - **A.** Until 30 days after the week it was sent for has closed; the result stays. Claude's pick.
-- **B.** Until the season ends, so a season's standings can be checked to the end.
+- **B.** Until the season ends, so the standings of a season can be checked to the end.
 - **C.** Until he deletes it or deletes his account.
 
 **Why A:** long enough for anyone to look into a doubtful result that week, and no longer.
