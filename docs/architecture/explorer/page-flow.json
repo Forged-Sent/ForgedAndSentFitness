@@ -459,15 +459,55 @@
     },
     {
       "id": "c-help",
-      "type": "decision",
-      "label": "Help, Ask and the header buttons",
-      "waitingOn": "maintainer-decision",
-      "detail": "Per-page help, the keyword search with 'take me there', the round search and help buttons in every page header, and the tour offered at the end of setup.",
+      "type": "contract",
+      "label": "Help, Ask and the header buttons (FNS-010) is proposed, not approved",
+      "waitingOn": "maintainer-approval",
+      "detail": "Help on each page, the search button, the tour, and the pen on other pages (proposed). Proposed contract with two open questions, each an open record: what the search button does, and whether there is a tour. Approve it or change it once they are answered.",
       "prompts": [
         "p17",
         "p15"
       ],
-      "family": "No approved contract yet"
+      "contract": "FNS-010",
+      "work": "Help, Ask and the header buttons: proposed contract",
+      "evidence": [
+        {
+          "path": "docs/features/help-and-ask/feature.md"
+        }
+      ]
+    },
+    {
+      "id": "c-help-search",
+      "type": "decision",
+      "label": "What the search button in every header does in the first release",
+      "waitingOn": "maintainer-decision",
+      "detail": "A: a search over built help on the phone, with take me there (Claude's pick). B: no search yet, button not drawn. C: A now, and later an answer from an outside AI service, decided on its own.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-05-help-search-button.md",
+      "family": "Help and Ask (FNS-010): questions open in the contract",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-05-help-search-button.md"
+        }
+      ]
+    },
+    {
+      "id": "c-help-tour",
+      "type": "decision",
+      "label": "Whether there is a 'Show me around' tour, and what it shows",
+      "waitingOn": "maintainer-decision",
+      "detail": "A: no tour. B: a short tour of built tabs, written fresh, once and again from Settings (Claude's pick). C: the prototype's eight cards.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-05-help-tour.md",
+      "family": "Help and Ask (FNS-010): questions open in the contract",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-05-help-tour.md"
+        }
+      ]
     },
     {
       "id": "c-owner",
@@ -739,7 +779,8 @@
           "label": "Header buttons on the other pages: search, help, new journal entry, tags, profile",
           "state": "remaining",
           "blockedBy": [
-            "c-help"
+            "c-help",
+            "c-help-search"
           ]
         },
         {
@@ -1329,7 +1370,8 @@
           "label": "Search button in the page's bar",
           "state": "remaining",
           "blockedBy": [
-            "c-help"
+            "c-help",
+            "c-help-search"
           ]
         },
         {
@@ -4501,7 +4543,7 @@
       "availability": "planned",
       "outcome": "Find out how a page works from the page itself.",
       "gap": "Not started. Every page header already draws a search button and a help button that do nothing.",
-      "nextAction": "Agree the help content and whether Ask uses any outside service.",
+      "nextAction": "Answer the two open questions in FNS-010 (the search button, the tour), then approve or change the contract.",
       "waitingOn": "maintainer-decision",
       "items": [
         {
@@ -4509,13 +4551,19 @@
           "state": "remaining"
         },
         {
-          "label": "Ask: keyword search with 'take me there'",
-          "state": "remaining"
+          "label": "The search button: what it does is an open question (a search with 'take me there' is one choice)",
+          "state": "remaining",
+          "blockedBy": [
+            "c-help-search"
+          ]
         },
         {
           "label": "'Show me around': the tour of the tabs offered at the end of setup",
           "state": "remaining",
-          "note": "In the prototype only. No contract says whether the app keeps it."
+          "note": "In the prototype only. No contract says whether the app keeps it.",
+          "blockedBy": [
+            "c-help-tour"
+          ]
         }
       ],
       "blockedBy": [
@@ -4565,6 +4613,9 @@
         "p17",
         "p15",
         "p10"
+      ],
+      "requirements": [
+        "FNS-010"
       ]
     },
     {

@@ -19,6 +19,11 @@ update-by: edit WORK.md then run tooling/knowledge/work_board.py --write
 
 ## Waiting
 
+- [ ] **Help, Ask and the header buttons: proposed contract**
+	**Waiting on:** Maintainer: answer the two open records, then approve FNS-010 or change it. It is proposed and nothing is built
+	**Branch or PR:** branch `claude/contract-help`
+	**State in WORK:** Decision needed
+	[Edit this row in WORK](WORK.md)
 - [ ] **Decide from the site**
 	**Waiting on:** Maintainer: tick the Actions setting that lets a workflow open pull requests, give colleagues the Triage role, then run the practice question. The steps are in `docs/development/DECIDE-FROM-THE-SITE.md`
 	**Branch or PR:** branch `claude/decide-from-the-site`
