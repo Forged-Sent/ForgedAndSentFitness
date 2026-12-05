@@ -2173,9 +2173,9 @@
       "group": "train",
       "availability": "implemented",
       "outcome": "Log sets, rest, and finish into a summary that stays.",
-      "gap": "Three fixes are ready to build. The rest alert and two additions await approval, and it has never run on a phone. Swaps, warm-ups, coaching and history are not built.",
-      "nextAction": "Add the 'needs a weight' field to seed/ for all 218 movements; it is required before any pilot.",
-      "waitingOn": "agent-build",
+      "gap": "Fixes named under its remaining items are ready to build. The rest alert and three additions to the contract await approval, 26 names' weight settings await a decision, and it has never run on a phone. Swaps, warm-ups, coaching and history are not built.",
+      "nextAction": "Answer the open record 'Which doubtful names change their weight setting?' (2026-12-05): Band Pull-Apart is the one a pilot man meets, from plan day 57.",
+      "waitingOn": "maintainer-decision",
       "items": [
         {
           "label": "Prayer gate with Amen and 'Not now' (Q11)",
@@ -2374,9 +2374,20 @@
         },
         {
           "label": "Whether a lift needs a weight comes from seed/, not from the movement's name",
-          "state": "remaining",
+          "state": "built",
           "work": [
             "Whether a lift needs a weight comes from seed/"
+          ],
+          "note": "Built with every value the name rule gave; the contract addition awaits approval, and which doubtful names change is the open record 2026-12-05-which-doubtful-names-change-their-weight-setting.",
+          "tests": [
+            {
+              "path": "mobile/test/features/workout/weight_by_equipment_test.dart",
+              "contains": "every value is the one the name rule gave when the field was "
+            },
+            {
+              "path": "mobile/test/features/workout/weight_by_equipment_test.dart",
+              "contains": "the app reads the value, not the name"
+            }
           ]
         },
         {
@@ -2664,6 +2675,7 @@
         "mobile/test/features/workout/workout_golden_test.dart",
         "mobile/test/features/workout/drift_workout_repository_test.dart",
         "mobile/test/features/workout/prescription_test.dart",
+        "mobile/test/features/workout/weight_by_equipment_test.dart",
         "mobile/test/features/workout/rest_alert_test.dart",
         "mobile/test/features/workout/rest_alert_keeper_test.dart",
         "mobile/integration_test/workout_restart_1_start_test.dart",
@@ -2754,6 +2766,10 @@
         },
         {
           "path": "docs/features/workout-logging/feature.md"
+        },
+        {
+          "path": "docs/features/workout-logging/doubtful-weight-names.md",
+          "label": "Doubtful weight names"
         }
       ],
       "work": [
