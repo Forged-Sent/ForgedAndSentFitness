@@ -236,7 +236,7 @@
       "type": "decision",
       "label": "ADR-0011 (rest alert notifications) and its contract addition are proposed",
       "waitingOn": "maintainer-approval",
-      "detail": "Built. In an open record: A: approve as written. B: approve with named changes: iOS after a run on an iPhone, the setting's way on the 'alerts are off' line, a receiver for the setting, and the third review's High fixed first (Claude's pick). C: not for the pilot, which needs the rule that the alert is required before any pilot to change. Approving the record does not approve the ADR or the contract by itself.",
+      "detail": "Implemented on Android and measured on one Android 16 emulator; never run on iOS. In an open record: A: approve as written. B: approve for Android now with named changes (the setting's way on the 'alerts are off' line, a receiver for the setting, the third review's High fixed first), and iOS after a run on an iPhone (Claude's pick). C: not for the pilot, which needs the rule that the alert is required before any pilot to change. Approving the record does not approve the ADR or the contract by itself.",
       "prompts": [
         "p17"
       ],
@@ -256,7 +256,7 @@
       "type": "decision",
       "label": "Two additions to FNS-004 await approval: add or remove a set, and supersets drawn as one group",
       "waitingOn": "maintainer-approval",
-      "detail": "Both built and marked proposed in the contract. In an open record: A: approve both as written (Claude's pick). B: approve with named changes to the prescription line and added rows. C: not for the pilot. Approving the record does not approve FNS-004 by itself, and the eight golden images are approved apart.",
+      "detail": "Both built and marked proposed in the contract. In an open record: A: approve both as written (Claude's pick). B: approve with named changes to the prescription line and added rows. C: not for the pilot. Approving the record does not approve FNS-004 by itself, and the eight golden images still wait for his separate approval.",
       "prompts": [
         "p17"
       ],
