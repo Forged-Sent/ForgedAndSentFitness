@@ -1205,9 +1205,9 @@
       "group": "today",
       "availability": "implemented",
       "outcome": "Read the day's devotional, say Amen, and write a private reflection.",
-      "gap": "For a moment after the day changes, yesterday's reading can unlock Amen for today. The search and help buttons in the page's bar are not built.",
-      "nextAction": "Tie Amen's lock to the date of the reading on screen, with a test where the new day's data arrives late.",
-      "waitingOn": "agent-build",
+      "gap": "The search and help buttons in the page's bar are not built.",
+      "nextAction": "Agree what the search and help buttons in the page's bar open; they are part of Help.",
+      "waitingOn": "maintainer-decision",
       "items": [
         {
           "label": "Amen unlocks at the end of the scroll and is reachable by a screen reader",
@@ -1320,7 +1320,21 @@
         },
         {
           "label": "Amen's lock follows the reading on screen",
-          "state": "remaining",
+          "state": "built",
+          "tests": [
+            {
+              "path": "mobile/test/features/devotional/devotional_page_test.dart",
+              "contains": "while it loads, the end of the old reading does not unlock "
+            },
+            {
+              "path": "mobile/test/features/devotional/devotional_page_test.dart",
+              "contains": "when it arrives it is shown from the top, locked until he "
+            },
+            {
+              "path": "mobile/test/features/devotional/devotional_page_test.dart",
+              "contains": "a day read to its end and returned to after the clock moved "
+            }
+          ],
           "work": [
             "Amen's lock follows the reading on screen"
           ]
