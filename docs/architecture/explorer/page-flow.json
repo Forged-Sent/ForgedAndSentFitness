@@ -557,6 +557,13 @@
       "note": "For an item that waits on you. The agent lays out the question and options from the records, and opens a small pull request with your answer; your merge approves it."
     },
     {
+      "id": "p18",
+      "label": "P18 · Apply a decision",
+      "path": "docs/reviews/2026-11-10-prototype-to-flutter/prompts/P18-apply-a-decision.md",
+      "kind": "implement",
+      "note": "For a decision that is recorded while a contract, board row or task prompt still says what it said before. The agent brings those files into line, names them in the record and opens one pull request. It never changes the decision and never approves a contract."
+    },
+    {
       "id": "p15",
       "label": "P15 · Prepare the next screen task",
       "path": "docs/reviews/2026-11-10-prototype-to-flutter/prompts/P15-next-app-screen-task.md",

@@ -38,6 +38,7 @@ For current screen work, start in the [Atlas page flow](../../architecture/explo
 | P15 | [Prepare the next app screen task](prompts/P15-next-app-screen-task.md) | Any screen | Choose one remaining member outcome in the Atlas | Screen name, or use the Atlas copy button | Current feature contract, WORK and applicable decisions |
 | P16 | [Verify a screen for release](prompts/P16-screen-release-verification.md) | Any screen | A bounded screen slice works and needs acceptance evidence | Screen name, or use the Atlas copy button | Current feature contract and release requirements |
 | P17 | [Record a decision](prompts/P17-record-a-decision.md) | Any item | The Atlas lists it under Waiting on you | Item name, or use the Atlas copy button | The records the item rests on |
+| P18 | [Apply a decision](prompts/P18-apply-a-decision.md) | Any decision | The Decide page or the Atlas lists it under Decided, still to apply | Nothing: use the copy button beside the decision | The decision record it names |
 | P00 | [Orchestrator kickoff: Claude builds, Codex reviews](prompts/P00-orchestrator-kickoff.md) | Run everything | Every answer on the Decisions page is filled in | Nothing | None |
 
 ## One prompt per pull request
@@ -59,6 +60,7 @@ For current screen work, start in the [Atlas page flow](../../architecture/explo
 - [ ] [P15](prompts/P15-next-app-screen-task.md) Prepare one next screen task (reusable)
 - [ ] [P16](prompts/P16-screen-release-verification.md) Verify one screen for release (reusable)
 - [ ] [P17](prompts/P17-record-a-decision.md) Lay out one decision and record the answer (reusable)
+- [ ] [P18](prompts/P18-apply-a-decision.md) Bring the files behind one recorded decision into line (reusable)
 
 > [!TIP] Run them all from one session
 > [P00](prompts/P00-orchestrator-kickoff.md) starts Claude Code as the orchestrator: it runs the prompts in order, has Codex review each change, and stops for your pushes and merges.

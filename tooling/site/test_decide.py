@@ -281,6 +281,28 @@ class DecidedTests(unittest.TestCase):
         self.assertIn("## Decided, still to apply · 1", lines)
         self.assertIn("Needs update: FNS-005 Sync", lines)
 
+    def test_the_file_the_copy_button_reads_is_the_prompt_of_this_checkout_and_the_decision(self):
+        record = {"id": "2026-12-01-example", "title": "Which one?", "path": "docs/decisions/2026-12-01-example.md",
+                  "decidedOn": "2026-12-03", "answer": "One.", "needsUpdate": [
+                      {"kind": "contract", "id": "FNS-005", "path": "docs/features/x/requirements.md", "label": "FNS-005 Sync"}]}
+        view = {"cards": [], "decided": [record], "open": 0, "answered": 0, "waiting": [], "needs": [record]}
+        with tempfile.TemporaryDirectory() as folder:
+            decide.write(Path(folder), view, ROOT)
+            written = sorted(path.name for path in (Path(folder) / "decide").iterdir())
+            self.assertEqual(written, ["apply-2026-12-01-example.txt", "index.md"])
+            text = (Path(folder) / "decide/apply-2026-12-01-example.txt").read_text(encoding="utf-8")
+        prompt, _, decision = text.partition("\n\n=== Decision to apply: 2026-12-01-example ===\n")
+        self.assertTrue(prompt.startswith("Apply one recorded decision"))
+        self.assertTrue(prompt.endswith("Deliver the pull request, or the question you stopped on."))
+        self.assertNotIn("```", text)
+        self.assertIn("Never set a contract's status to approved", prompt)
+        self.assertEqual("\n\n=== Decision to apply: 2026-12-01-example ===\n" + decision, decide.apply_brief(record))
+        self.assertIn("- docs/features/x/requirements.md (FNS-005 Sync)\n", decision)
+        # A practice question, and a decision with nothing left to apply, get no file.
+        with tempfile.TemporaryDirectory() as folder:
+            decide.write(Path(folder), {**view, "needs": []}, ROOT)
+            self.assertEqual([path.name for path in (Path(folder) / "decide").iterdir()], ["index.md"])
+
 
 class FakeGitHub:
     def __init__(self, issues, roles):

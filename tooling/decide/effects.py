@@ -62,6 +62,15 @@ def brief_line(decision: dict, waiting: list[str]) -> str:
     return line
 
 
+def apply_brief(record: dict) -> str:
+    """What prompt P18 is given for one decided record. Plain text, from the repository only."""
+    rows = "\n".join(f"- {entry['path']} ({entry['label']})" for entry in record["needsUpdate"])
+    return (f"\n\n=== Decision to apply: {record['id']} ===\n"
+            f"Record: {record['path']}\nDecided on: {record['decidedOn']}\n"
+            f"Question: {record['title']}\nAnswer: {record.get('answerText', record['answer'])}\n"
+            f"\nMarked \"Needs update\" for this decision:\n{rows}\n")
+
+
 def excerpt(text: str, limit: int) -> str:
     """Text for showing, never for acting on: a cut one ends in an ellipsis."""
     return text if len(text) <= limit else text[:limit].rstrip() + " …"
@@ -201,6 +210,9 @@ def decision_effects(root: Path, known: set[str], data: dict, fail) -> None:
                             # The page shows the excerpt; the prompt that applies the decision gets all of it.
                             "answer": excerpt(said(record["answer"]), ANSWER_SHOWN), "answerText": said(record["answer"]),
                             "needsUpdate": waiting})
+            if waiting:
+                # The words the Decide page hands to prompt P18, for the Atlas's copy button too.
+                decided[-1]["applyBrief"] = apply_brief(decided[-1])
             for entry in waiting:
                 needs.setdefault(entry["path"], []).append({"id": record["id"], "title": record["title"], "path": path})
         if record["status"] != "open":

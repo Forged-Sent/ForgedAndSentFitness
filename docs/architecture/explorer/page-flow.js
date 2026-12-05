@@ -178,17 +178,25 @@
     }
     function applyPanel() {
       var list = (data.decided || []).filter(function (d) { return d.needsUpdate.length; });
-      if (!list.length) return null;
-      var panel = el('details', 'flow-attention flow-apply'); panel.open = true;
+      var panel = el('details', list.length ? 'flow-attention flow-apply' : 'flow-release flow-apply'); panel.open = list.length > 0;
       panel.appendChild(el('summary', null, 'Decided, still to apply · ' + list.length));
-      panel.appendChild(el('p', null, 'Each of these is decided, and the files under it still say what they said before. This is reported, not enforced: it does not fail the build. ' +
-        'A file clears when the decision record names it in its updated field.'));
+      panel.appendChild(el('p', null, list.length
+        ? 'Each of these is decided, and the files under it still say what they said before. This is reported, not enforced: it does not fail the build. A file clears when the decision record names it in its updated field.'
+        : 'Nothing is waiting. A decision is listed here while a contract, a work-board row or a task prompt it affects still says what it said before.'));
+      var apply = prompts.get('p18');
+      if (apply) {
+        var how = el('p', 'flow-caption', 'An agent applies one decision with ');
+        add(how, source({path: apply.path, line: 1}, apply.label), document.createTextNode('. It never changes the decision and never approves a contract.'));
+        panel.appendChild(how);
+      }
       var rows = el('ul');
       list.forEach(function (d) {
         var li = el('li'); add(li, el('strong', null, d.title), el('span', 'flow-caption', ' Decided ' + d.decidedOn + '. '), source({path: d.path, line: 1}, 'Decision record'));
         var files = el('ul');
         d.needsUpdate.forEach(function (e) { var f = el('li'); add(f, tag('Needs update', 'stale'), document.createTextNode(' '), source({path: e.path, line: 1}, e.label)); files.appendChild(f); });
-        li.appendChild(files); rows.appendChild(li);
+        li.appendChild(files);
+        if (apply && d.applyBrief) li.appendChild(copyButton('Copy apply brief', template('p18') + d.applyBrief));
+        rows.appendChild(li);
       });
       panel.appendChild(rows);
       var link = el('a', 'flow-evidence', 'Open "Decided, still to apply" on the Decide page ↗');

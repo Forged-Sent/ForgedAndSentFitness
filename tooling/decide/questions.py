@@ -5,6 +5,7 @@ so the page a colleague answers from and the check his answer gets agree.
 """
 from __future__ import annotations
 
+import argparse
 import json
 import runpy
 from pathlib import Path
@@ -43,3 +44,28 @@ def by_id(data: dict) -> dict[str, dict]:
 
 def decided_ids(data: dict) -> set[str]:
     return {name for record in data["decided"] for name in [record["id"], *record.get("aliases", [])]}
+
+
+def needs_update(data: dict, only: str = "") -> list[str]:
+    """One line per file a decided record has not named yet. Empty when nothing is left."""
+    return [f"{record['id']}: {entry['path']} ({entry['label']})"
+            for record in data["decided"] if not only or record["id"] == only
+            for entry in record["needsUpdate"]]
+
+
+def main(argv: list[str] | None = None) -> int:
+    """A report, for prompt P18. It reads this checkout and never fails for what it finds."""
+    parser = argparse.ArgumentParser(description="What the Atlas derives from the decision records of this checkout.")
+    parser.add_argument("--needs-update", nargs="?", const="", default=None, metavar="RECORD_ID",
+                        help="list the files each decided record has not named in its updated field; with an id, for that record only")
+    args = parser.parse_args(argv)
+    if args.needs_update is None:
+        parser.print_help()
+        return 2
+    lines = needs_update(load(TOOLING.parent), args.needs_update)
+    print("\n".join(lines) if lines else "Nothing is marked Needs update" + (f" for {args.needs_update}." if args.needs_update else "."))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

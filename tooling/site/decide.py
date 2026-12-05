@@ -18,6 +18,7 @@ from content import REPO_URL, cell
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "decide"))
 import answers as answer_rules  # noqa: E402
+import effects as decision_effects  # noqa: E402
 import questions as question_source  # noqa: E402
 
 TITLE = "Decisions we need to make"
@@ -165,12 +166,8 @@ def card_html(card: dict) -> str:
 
 
 def apply_brief(record: dict) -> str:
-    """What P18 is given for one decided record. Plain text, read from the repository only."""
-    rows = "\n".join(f"- {entry['path']} ({entry['label']})" for entry in record["needsUpdate"])
-    return (f"\n\n=== Decision to apply: {record['id']} ===\n"
-            f"Record: {record['path']}\nDecided on: {record['decidedOn']}\n"
-            f"Question: {record['title']}\nAnswer: {record.get('answerText', record['answer'])}\n"
-            f"\nMarked \"Needs update\" for this decision:\n{rows}\n")
+    """What P18 is given for one decided record: the same words the Atlas's copy button gives."""
+    return decision_effects.apply_brief(record)
 
 
 def decided_html(record: dict) -> str:

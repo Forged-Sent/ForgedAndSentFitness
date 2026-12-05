@@ -60,6 +60,17 @@ The merge is the decision. The site rebuilds, the card leaves the Decide page, t
 
 **To say no**, press **Close pull request**, then **Delete branch**, and take the label `decision-accepted` off the answer. The question is open exactly as before. The branch has to go: while `decision/<record id>` exists, accepting another answer to the same question opens nothing and tells you to delete it.
 
+### After the merge: bring the files into line
+
+A decision usually leaves files that still say what they said before: a contract, a row on the work board, a task prompt. The site lists them under **Decided, still to apply**, on the Decide page and on the home page, and the Atlas marks each one "Needs update".
+
+1. On the Decide page, under **Decided, still to apply**, press **Chad: copy the prompt that applies this** beside the decision. In the Atlas, **Copy apply brief** gives the same text.
+2. Paste it into a fresh agent session in this repository.
+3. The agent changes those files, names them in the record's `updated` field, and opens one pull request. It may not change the decision and may not approve a contract. If the answer does not settle what a file should say, it stops and asks you.
+4. Read that pull request and merge it. At the next build the decision leaves the list.
+
+The prompt is [P18](../reviews/2026-11-10-prototype-to-flutter/prompts/P18-apply-a-decision.md). Nothing forces this step: "Needs update" is a reminder and never fails a check.
+
 ### Remove an answer
 
 - **Close it** on GitHub. It leaves the page within a few minutes.
@@ -81,6 +92,31 @@ Each of these is separate, and none deletes anything:
 
 Answers already posted stay on GitHub. Closing one takes it off the page.
 
+## The practice question
+
+At the bottom of the Decide page, under **Try it: a practice question**, is a question about Friday's lunch. It is marked as practice, nothing depends on it, and it is left out of every count on the site and in the Atlas. It goes the same way as a real question, so it is how to try all of this.
+
+**To reset it,** close the pull request it produced without merging: **Close pull request**, then **Delete branch**. The record on `main` never changed, so the question is open again at once. Close the practice answers on GitHub when you are done, so they leave the card. To try again, post a new answer, or take the label `decision-accepted` off an old one and add it again.
+
+If the practice pull request is merged by mistake, the practice question reads as decided and leaves the page. To bring it back, press **Revert** on that merged pull request and merge the pull request GitHub then opens.
+
+## The first test, once this is on `main`
+
+None of the workflows can run before then. Do these in order, on the practice question only. If a step does not do what is written here, stop, turn that workflow off (the table above) and say what you saw. Nothing else depends on it.
+
+1. Do the two steps under "Once": tick the setting, and give one colleague the Triage role. A second account of your own with Triage does as well.
+2. **As the colleague:** open the Decide page, go to the practice question at the bottom, pick **B**, type a note, press **Post my answer**, and press the green button on GitHub. *Expect:* within a few minutes a reply under the answer saying it counts, and Chad is assigned to it.
+3. *Expect, a few minutes later:* under **Actions**, a run of **Answer shows on the site** and then one of **Documentation site**. On the Decide page the practice card shows the answer under **What people think**. The home page does not list it: practice answers are not counted there.
+4. **As someone without the role** (signed in with an account that is not on the project): post an answer to the practice question. *Expect:* a reply saying it is not counted and why, nothing on the site, and no run of **Documentation site** for it.
+5. **As the colleague:** add the label `decision-accepted` to your own answer. *Expect:* a reply saying the label was added by someone other than Chad, and no pull request. Take the label off again.
+6. **As Chad:** open the colleague's answer and add the label `decision-accepted`. *Expect, in about a minute:* under **Actions**, a run of **Record an accepted answer** with both jobs green, and a reply under the answer linking a pull request named "Decision: Practice: ...".
+7. Open that pull request. *Expect:* **Files changed** shows one file, `docs/decisions/2026-12-02-practice-question.md`, with `status: decided`, `option: B`, the colleague's name in `proposed_by`, and the note as quoted text. The description says it is the practice question.
+8. Press **Approve workflows to run** and wait. *Expect:* `ci-gate` turns green.
+9. **Do not merge.** Press **Close pull request**, then **Delete branch**. *Expect:* the practice question is still on the Decide page, open.
+10. **As the colleague:** edit the answer on GitHub and change the note. **As Chad:** take the label off and add it again. *Expect:* a new pull request whose file shows the note as it reads now. Close it and delete its branch.
+11. **As Chad:** post your own answer to the practice question from its card. *Expect:* a pull request in about a minute, with no label. If the reply says instead that the answer was changed after you accepted it, GitHub reports a new answer as edited and the rule for your own answers is too strict: add the label to the answer, and report it. Close the pull request and delete its branch.
+12. Close the practice answers.
+
 ## The record fields this adds
 
 All are optional. A record without them is valid. The full format is in [Decision records](../decisions/README.md#the-format).
@@ -94,4 +130,4 @@ All are optional. A record without them is valid. The full format is in [Decisio
 | `updated` | An agent, after the decision | What has been brought into line with the decision: feature ids, ADR numbers, prompt ids or paths |
 | `practice` | Nobody; only the practice question has it | `yes`, which keeps that record out of every count |
 
-**NOT VERIFIED.** The pages, the scripts and the record change were run on a workstation against made-up answers. The form, the replies, the rebuild and the pull request cannot run until these workflows are on `main`.
+**NOT VERIFIED.** The pages, the scripts and the record change were run on a workstation against made-up answers. The form, the replies, the rebuild and the pull request cannot run until these workflows are on `main`: "The first test" above is how to find out. Prompt P18 has not been run by an agent on a real decision either, because no decision recorded since 2026-12-02 has left a file behind.
