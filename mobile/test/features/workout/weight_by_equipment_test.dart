@@ -66,9 +66,9 @@ void main() {
       final counts = <WeightMode, int>{};
       var pairs = 0;
       for (final MapEntry(key: id, value: movement) in seed.entries) {
-        final byEquipment =
-            (movement as Map<String, dynamic>)['byEquipment']
-                as Map<String, dynamic>;
+        final fields = movement as Map<String, dynamic>;
+        final byEquipment = fields['byEquipment'] as Map<String, dynamic>;
+        final inSeed = fields['weightByEquipment'] as Map<String, dynamic>;
         final bodyweightName = byEquipment['Bodyweight Only'] as String;
         for (final setup in _setups) {
           final shown = byEquipment[setup] as String;
@@ -80,6 +80,8 @@ void main() {
               );
           final given = library.weightModeOf(id, setup);
 
+          // What the app reads is what seed/ says, and both are the rule's.
+          expect(given.name, inSeed[setup], reason: '$id, $setup: "$shown"');
           expect(given, expected, reason: '$id, $setup: "$shown"');
           pairs++;
           names.add(shown);
@@ -219,21 +221,28 @@ void main() {
 
     test('every movement of the Forged program resolves to a name and a '
         'value of its own', () {
-      final weights = <String, Object?>{
-        for (final MapEntry(key: id, value: movement) in seed.entries)
-          id: (movement as Map<String, dynamic>)['weightByEquipment'],
-      };
       for (final day in library.days) {
         for (final exercise in day.exercises) {
+          final movement = seed[exercise.movementId] as Map<String, dynamic>?;
+          expect(movement, isNotNull, reason: exercise.movementId);
+          final name =
+              (movement!['byEquipment'] as Map<String, dynamic>)['Full Gym']
+                  as String?;
+          final weight =
+              (movement['weightByEquipment']
+                  as Map<String, dynamic>?)?['Full Gym'];
+
+          // Its own name from seed/, not the id the library falls back to.
+          expect(name?.trim(), isNotEmpty, reason: exercise.movementId);
           expect(
-            library.nameFor(exercise.movementId, 'Full Gym').trim(),
-            isNotEmpty,
+            library.nameFor(exercise.movementId, 'Full Gym'),
+            name,
             reason: exercise.movementId,
           );
+          expect(weight, isNotNull, reason: exercise.movementId);
           expect(
-            (weights[exercise.movementId]
-                as Map<String, dynamic>?)?['Full Gym'],
-            isNotNull,
+            library.weightModeOf(exercise.movementId, 'Full Gym').name,
+            weight,
             reason: exercise.movementId,
           );
         }
