@@ -318,7 +318,7 @@
       "type": "contract",
       "label": "Fuel: water, fasting and food (FNS-011) is proposed, not approved",
       "waitingOn": "maintainer-approval",
-      "detail": "Proposed contract for the Fuel tab: nutrition never in a group read, and as proposed kept on the phone. Four questions in it are open records: what the first release holds, Today's Hydrate and Calories boxes, where a food's numbers come from (two of whose choices send searches out), and calorie targets. Fasting is decided private and unscored (Q3). Approve it or change it once they are answered.",
+      "detail": "Proposed contract for the Fuel tab: nutrition never in a group read, and as proposed kept on the phone. Six questions in it are open records: what the first release holds, Today's Hydrate and Calories boxes, the water goal, and, only if there is a food log, where a food's numbers come from (two choices send searches out), calorie targets and food modes. Fasting is decided private and unscored (Q3). Approve it or change it once they are answered.",
       "prompts": [
         "p17",
         "p15"
@@ -396,6 +396,40 @@
       "evidence": [
         {
           "path": "docs/decisions/2026-12-05-fuel-calorie-targets.md"
+        }
+      ]
+    },
+    {
+      "id": "c-fuel-water",
+      "type": "decision",
+      "label": "Whether the app gives a water goal, or he sets his own",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: he sets his own, 3 L for everyone as the prototype, or no goal. Decides the water bar and when Hydrate can check.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-05-fuel-water-goal.md",
+      "family": "Fuel (FNS-011): questions open in the contract",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-05-fuel-water-goal.md"
+        }
+      ]
+    },
+    {
+      "id": "c-fuel-mode",
+      "type": "decision",
+      "label": "If there is a food log, whether he may choose not to count calories",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: no modes, the three modes of the prototype, or count or not. Matters only if there is a food log.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-05-fuel-food-mode.md",
+      "family": "Fuel (FNS-011): questions open in the contract",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-05-fuel-food-mode.md"
         }
       ]
     },
@@ -1031,7 +1065,8 @@
           "state": "remaining",
           "blockedBy": [
             "c-fuel",
-            "c-fuel-boxes"
+            "c-fuel-boxes",
+            "c-fuel-water"
           ]
         },
         {
@@ -1039,7 +1074,8 @@
           "state": "remaining",
           "blockedBy": [
             "c-fuel",
-            "c-fuel-boxes"
+            "c-fuel-boxes",
+            "c-fuel-mode"
           ]
         },
         {
@@ -1691,7 +1727,8 @@
           "state": "remaining",
           "blockedBy": [
             "c-settings",
-            "c-fuel"
+            "c-fuel",
+            "c-fuel-mode"
           ]
         },
         {
@@ -3075,7 +3112,7 @@
       "availability": "placeholder",
       "outcome": "Nutrition, water and fasting, kept private.",
       "gap": "The tab is a titled placeholder. Fasting is decided as private and unscored (Q3); nothing else is specified.",
-      "nextAction": "Answer the four open questions in FNS-011, then approve or change the contract.",
+      "nextAction": "Answer the first-release record of FNS-011, then the others it leaves open, then approve or change the contract.",
       "waitingOn": "maintainer-decision",
       "items": [
         {
@@ -3088,7 +3125,10 @@
         },
         {
           "label": "Water",
-          "state": "remaining"
+          "state": "remaining",
+          "blockedBy": [
+            "c-fuel-water"
+          ]
         },
         {
           "label": "Fasting, private and unscored (Q3)",

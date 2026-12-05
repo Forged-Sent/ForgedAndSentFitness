@@ -17,18 +17,20 @@ The Fuel tab is a titled placeholder. The prototype's Fuel has water, a fasting 
 
 - **A.** Water only: a private daily water total against a goal.
 - **B.** Water, and a private "Fasting today" switch that gives no advice about fasting. Claude's pick.
-- **C.** B, and a private food log he fills in himself (a name and the numbers he knows), with daily totals.
-- **D.** The whole Fuel of the prototype: B and C with planned fast days, food found by an outside service, photo and voice entry, macro bars, copy day, a 7-day chart and meal ideas shared with the group.
+- **C.** B, and a private food log with daily totals; where a food's numbers come from is the record `2026-12-05-fuel-food-source`.
+- **D.** C, with macro bars, copy day and a 7-day chart.
 
 **Why B:** it gives him the two things Q3 and the Hydrate box already point at, all on his phone, in one small slice, and leaves food, the most sensitive part, to be decided on its own.
 
 **A in full.** He sees a water bar with +8, -8 and a typed amount, and his total for the day. It costs one small slice: a table, a migration, the page and tests. Later, fasting and food are added to a page that exists. Privacy: water totals are nutrition and stay on the phone. No safety, scoring or licence consequence.
 
-**B in full.** He sees A, and a switch that marks today as a fast day for himself. It costs A and a little more: one row per date and its tests. Later, the "ask the brothers to pray" action is added when S4b builds groups (FNS-006, B8). Privacy: a fast is private (Q3) and stays on the phone. Scoring: none. Safety: the switch says nothing about how to fast. Whether Fuel ever shows text about fasting safely is not asked here; if he wants such text, it becomes a record of its own, because it is health advice.
+**B in full.** He sees A, and a switch that marks today as a fast day for himself. It costs A and a little more: one row per date and its tests. Later, the "ask the brothers to pray" action is added when S4b builds groups (FNS-006, B8). Privacy: a fast is private (Q3) and stays on the phone. Scoring: none. No licence consequence. Safety: the switch says nothing about how to fast. Whether Fuel ever shows text about fasting safely is not asked here; if he wants such text, it becomes a record of its own, because it is health advice.
 
-**C in full.** He sees B, and meals he types in with their calories and macros, adding up for the day. It costs a medium slice more: food tables, entry and edit, totals, and tests. Later, the food records (where numbers come from, and whether the app suggests a target) have to be answered before it is built. Privacy: a food log is private nutrition data; it stays on the phone and in his export. Scoring: none. Safety: totals invite targets; see the targets record. No licence consequence while he types the numbers.
+**C in full.** He sees B, and meals he logs with their calories and macros, adding up for the day. It costs a medium slice more: food tables, entry and edit, totals, export, and tests, plus whatever the food-source record chooses. Later, the food-source, targets and food-mode records have to be answered before it is built. Privacy: a food log is private nutrition data; it stays on the phone and in his export unless the food-source record sends searches out. Scoring: none. Safety: totals invite targets; see the targets record. Licence: none if he types the numbers; a food service brings its own terms.
 
-**D in full.** He sees what the prototype shows. It costs several slices more, and each of these needs a decision of its own before it is built: an outside food service (record `2026-12-05-fuel-food-source`), photo and voice entry (what is kept, and whether a photo or a voice leaves the phone), planned fast days (private, like a fast), and shared meal ideas (what is shared, moderation, storage, and report and block, which wait on S4b and Rally). Later, every part adds private data to export, erase and any future sync. Privacy: what he types for a food search leaves the phone; a meal idea he shares is seen by his group, though it is a recipe and not his own intake. Scoring: none may come from eating less. Licence: a food service brings its own terms.
+**D in full.** He sees C, with bars against his targets, a way to copy an earlier day, and a chart of the last seven days. It costs a slice more than C, and the targets record has to be answered for the bars. Later, every view adds private data to what export and erase must cover. Privacy as C. Scoring: none may come from eating less. Safety: a chart of calories against a target invites eating less; how targets are set is the targets record. Licence as C.
+
+In every choice, meal ideas shared with the group, photos of meals, voice entry and planned fast days are left for later, each with its own record before it is built.
 
 ## Answer
 

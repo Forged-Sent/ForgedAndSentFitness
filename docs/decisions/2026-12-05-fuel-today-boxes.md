@@ -15,7 +15,7 @@ atlas_item: c-fuel-boxes
 
 Today shows seven boxes. Hydrate and Calories are drawn faded and read "Not active yet" (FNS-002). In the prototype, Hydrate checks itself when his water reaches his goal, Calories checks itself when his day's calories land in a window around his target (for losing fat, 15% under to 10% over), and a fast day checks Calories by itself. Points are hidden until S4 (Q5), no point may come from eating less (`AGENTS.md`), and fasting earns nothing (Q3). Do the two boxes become boxes he checks, and how?
 
-- **A.** Hydrate checks itself when his water reaches his goal; Calories stays "Not active yet" until there is a food log, and is then asked about again; a fast changes no box. Claude's pick.
+- **A.** Hydrate checks itself when his water reaches his goal; Calories stays "Not active yet" for the whole first release, and what it does once there is a food log is the record `2026-12-05-fuel-food-mode`; a fast changes no box. Claude's pick.
 - **B.** Both become boxes he checks himself with one tap, on his honor, with no numbers behind them; a fast changes no box.
 - **C.** As the prototype does: Hydrate from his water, Calories from landing in his calorie window, and a fast day checks Calories.
 

@@ -23,9 +23,9 @@ In the prototype a man searches for a food and gets up to six results with calor
 
 **A in full.** He types "chicken and rice, 650, 45 g protein". It costs the entry form and its tests. Later, a search can be added on top without changing what is stored. Privacy: nothing leaves the phone. No safety, scoring or licence consequence; the numbers are as good as his.
 
-**B in full.** He types "chicken breast" and picks from the database's entries with servings. It costs a service and its licence or fee, a network adapter, what to do offline, and tests; the development rules keep the app off cloud services until decided (ADR-0002). Later, the app depends on that service's terms and price. Privacy: what he searches for leaves the phone. Licence: the database's terms decide what may be stored and shown.
+**B in full.** He types "chicken breast" and picks from the database's entries with servings. It costs a service and its licence or fee, a network adapter, what to do offline, and tests; the development rules keep the app off cloud services until decided (ADR-0002). Later, the app depends on that service's terms and price. Privacy: what he searches for leaves the phone. Safety: a database's numbers are usually close, and still estimates for a home-cooked meal. Scoring: none. Licence: the database's terms decide what may be stored and shown.
 
-**C in full.** He types anything and gets an estimate. It costs an outside AI service, its cost per search, text that tells him the numbers are estimates and his words leave the phone, and tests. Later, the app depends on the service and its answers can change. Privacy: what he types leaves the phone. Safety: wrong numbers can mislead a man who is counting carefully.
+**C in full.** He types anything and gets an estimate. It costs an outside AI service, its cost per search, text that tells him the numbers are estimates and his words leave the phone, and tests. Later, the app depends on the service and its answers can change. Privacy: what he types leaves the phone. Safety: wrong numbers can mislead a man who is counting carefully. Scoring: none. Licence: the service's terms decide what may be sent, stored and shown, and have to be read before it is chosen.
 
 ## Answer
 
