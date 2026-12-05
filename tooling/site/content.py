@@ -103,6 +103,28 @@ def decide_attention(decide: dict | None, prefix: str) -> list[str]:
         people = ", ".join(f"[{cell(a['author'])}]({REPO_URL}/issues/{int(a['number'])})" for a in entry["answers"])
         lines.append(f"- [{cell(entry['title'])}]({page}#user-content-{quote(entry['id'], safe='-')}): "
                      f"{len(entry['answers'])} from {people}")
+    people = decide.get("unmentioned") or {}
+    drift = people.get("drift") or []
+    if people.get("error") or drift or people.get("unchecked"):
+        lines += ["", f"## Names that are never mentioned · {len(drift)}", "",
+                  "Who is asked about a question comes from `.github/decision-people.yml` and a record's `ask` field. "
+                  "A name below is never mentioned when a question opens: change it in a pull request."]
+        if people.get("error"):
+            lines.append(f"- The people file could not be read, so nobody is asked: {cell(people['error'])}")
+        if people.get("unchecked"):
+            lines.append("- GitHub could not be asked which names are collaborators when this page was built.")
+        for entry in drift:
+            lines.append(f"- {cell(entry['name'])}: {cell(entry['why'])} ({cell(entry['where'])})")
+    unrecorded = decide.get("unrecorded") or []
+    if unrecorded:
+        lines += ["", f"## Questions written without a record · {len(unrecorded)}", "",
+                  "A pull request adds BLOCKED or Your call to a contract or a prompt with no open decision record "
+                  "beside it. Each question only Chad can answer is an open record, in the same pull request. "
+                  "This is a report: it fails nothing."]
+        for entry in unrecorded:
+            number = int(entry["number"])
+            lines.append(f"- [PR #{number}]({REPO_URL}/pull/{number}): {cell(entry['path'])}, line {int(entry['line'])}: "
+                         f"{cell(entry['text'])}")
     if needs:
         lines += ["", f"## Decided, still to apply · {len(needs)}", ""]
         for record in needs:

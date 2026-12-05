@@ -14,21 +14,33 @@ supersedes: none
 # answer_number: 123
 # updated: FNS-000, P00, docs/knowledge/WORK.md
 # atlas_item: the-atlas-item-id
+# ask: a-github-name, Forged-Sent/a-team
 ---
 
-Copy this file to `docs/decisions/<decision_id>.md` and replace every value above. The rules are in the [README](README.md). This file is not a record.
+Copy this file to `docs/decisions/<decision_id>.md` and replace every value above. While the record is open, the Answer stays "Not answered yet."; the maintainer's answer replaces it, quoted as he gave it. The rules are in the [README](README.md). This file is not a record.
 
 ## Question
 
-What was asked, in one or two sentences, and where it was asked.
+What is asked, in one or two sentences, in the maintainer's terms: what a man sees or what is stored. What is already decided around it, and where the question came from.
+
+- **A.** What a man sees with this choice, in one line. Claude's pick.
+- **B.** What a man sees with this choice, in one line.
+
+**Why A:** one sentence.
+
+**A in full.** What a man sees. What it costs to build. What it makes harder later. Any privacy, safety, scoring or licence consequence.
+
+**B in full.** The same four things.
+
+Two to four choices. The rules are under "Writing an open question" in the README.
 
 ## Answer
 
-The maintainer's answer, quoted as he gave it. Empty while the record is open.
+Not answered yet.
 
 ## Consequences
 
-What changes because of the answer, and where. What it does not decide.
+What waits on the answer, and what changes because of it, and where. What it does not decide.
 
 ## Source
 
