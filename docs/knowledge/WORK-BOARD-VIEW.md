@@ -37,6 +37,11 @@ update-by: edit WORK.md then run tooling/knowledge/work_board.py --write
 	**Branch or PR:** branch `claude/rest-timer-alert`
 	**State in WORK:** Decision needed
 	[Edit this row in WORK](WORK.md)
+- [ ] **Whether a lift needs a weight comes from `seed/`**
+	**Waiting on:** Built. The maintainer: answer the open record [Which doubtful names change their weight setting?](../decisions/2026-12-05-which-doubtful-names-change-their-weight-setting.md). It covers 28 names where the rule's answer is doubtful, listed on [the doubtful names page](../features/workout-logging/doubtful-weight-names.md); only Band Pull-Apart reaches a pilot man, from plan day 57. Also open: [whether the prototype reads the field too](../decisions/2026-12-05-prototype-reads-the-weight-field.md); its code is unchanged and still decides from the name. Approve the addition to the [contract](../features/workout-logging/feature.md), marked there as proposed. **Required before any pilot** (the maintainer, 2026-11-22). The workout restart pair passed on one iPhone 17 simulator (iOS 27.2) on 2026-12-05; not run on a phone
+	**Branch or PR:** branch `claude/seed-weight-field`
+	**State in WORK:** Decision needed
+	[Edit this row in WORK](WORK.md)
 - [ ] **Hosted AI review gate (PR #48, [handoff](handoffs/flutter-ai-review-gate.md))**
 	**Waiting on:** It guards an app with almost no code yet. `ci-gate` stays required
 	**Unblocks when:** S4 adds sign-in, rules or scoring
@@ -193,9 +198,6 @@ update-by: edit WORK.md then run tooling/knowledge/work_board.py --write
 	[Edit this row in WORK](WORK.md)
 - [ ] **An optional or extra activity on a rest day**
 	**Prompt:** No prompt yet. Asked for by the maintainer on 2026-11-21, after [#85](https://github.com/Forged-Sent/ForgedAndSentFitness/pull/85). Needs a decision: what it is (the plan's optional fourth day, or any activity he names) and whether it checks a box on Today
-	[Edit this row in WORK](WORK.md)
-- [ ] **Whether a lift needs a weight comes from `seed/`**
-	**Prompt:** No prompt yet. **Required before any pilot** (the maintainer, 2026-11-22). `seed/` is the one source (decision L11): the field is added there, and the bundled copy and the copy inside `index.html` follow by their scripts. A list of the movements where the name gives a doubtful answer was written up for him on 2026-11-22
 	[Edit this row in WORK](WORK.md)
 - [ ] **S4b Groups, teams, scoring, first board**
 	**Prompt:** Starts after S4a is merged. The [stub](../features/groups-teams-board/requirements.md) holds the parked questions and the constraints; they are not asked before then. Prompts [P08](../reviews/2026-11-10-prototype-to-flutter/prompts/P08-S4-contract-identity-groups-board.md) and [P09](../reviews/2026-11-10-prototype-to-flutter/prompts/P09-S4-implement-identity-groups-board.md) were written for one S4 and are not rewritten yet
