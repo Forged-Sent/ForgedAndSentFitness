@@ -177,8 +177,9 @@ def decision_effects(root: Path, known: set[str], data: dict, fail) -> None:
                 named.add(prompts[entry.lower()]["path"])
             elif entry.startswith("/") or "\\" in entry or ".." in PurePosixPath(entry).parts:
                 fail(f"{where}: {entry!r} is not a path inside this repository")
-            elif entry in known:
-                # A path, at the top of the repository (AGENTS.md) or below it.
+            elif entry in known and (root / entry).is_file():
+                # A path, at the top of the repository (AGENTS.md) or below it. Tracked and present:
+                # a file deleted from the checkout cannot be what was brought into line.
                 named.add(entry)
             elif "/" in entry:
                 fail(f"{where}: names a file that does not exist: {entry}")

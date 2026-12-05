@@ -55,7 +55,7 @@
   }
   // The page's text carries invisible word joiners after some punctuation. An answer is
   // matched on the option's words, so they go out clean.
-  function clean(text) { return text.replace(/[\u2060\u200b\u200c\u200d\ufeff]/g, '').replace(/\s+/g, ' ').trim(); }
+  function clean(text) { return text.replace(/[\u2060]/g, '').replace(/\s+/g, ' ').trim(); }
   function over(url) { return (SIGN_IN + encodeURIComponent(url)).length - MAX_SIGN_IN; }
 
   var cards = [];

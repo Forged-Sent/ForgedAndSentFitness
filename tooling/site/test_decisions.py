@@ -79,6 +79,10 @@ class DecisionTests(unittest.TestCase):
         # A fenced example beside the real heading changes nothing, and neither does a fence left open below it.
         parse_record(self.text.replace("\n## Answer\n", "\n```\n## Answer\n```\n\n## Answer\n"), "good.md")
         parse_record(self.text + "\n```\n## Not a section\n", "good.md")
+        # A line that only looks like the start of a fence hides nothing below it.
+        parse_record(self.text.replace("\n## Answer\n", "\n```not`a fence\n\n## Answer\n"), "good.md")
+        with self.assertRaisesRegex(ValueError, "bad.md: Answer"):
+            parse_record(self.text.replace("\n## Answer\n", "\n```text\n## Answer\n``` not the end\n"), "bad.md")
 
     def test_open_empty_date_and_quoted_scalars(self):
         text = self.text.replace("status: decided", "status: open").replace("decided_on: 2026-11-28", 'decided_on: ""')

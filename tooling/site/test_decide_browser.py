@@ -101,12 +101,16 @@ class CheckTests(unittest.TestCase):
 
     def setUp(self):
         self.questions = copy.deepcopy(QUESTIONS["questions"])
-        self.result = {"slug": "decide/index", "from": "", "cards": [
-            {"id": "user-content-" + q["id"], "before": None, "disabled": "true", "preselected": False,
-             "urls": [decide.answer_rules.form_url(q["id"], decide.answer_rules.option_label(key, q), "" if q["options"] else decide_browser.NOTE)
-                      for key in ([o["key"] for o in q["options"]] + ["none", "more"] if q["options"] else ["note"])],
-             **({"noted": decide.answer_rules.form_url(q["id"], decide.answer_rules.option_label("more", q), decide_browser.NOTE)} if q["options"] else {})}
-            for q in self.questions]}
+        def reported(q):
+            rules = decide.answer_rules
+            card = {"id": "user-content-" + q["id"], "before": None, "disabled": "true", "preselected": False,
+                    "urls": [rules.form_url(q["id"], rules.option_label(key, q), "" if q["options"] else decide_browser.NOTE)
+                             for key in ([o["key"] for o in q["options"]] + ["none", "more"] if q["options"] else ["note"])]}
+            if q["options"]:
+                card["noted"] = rules.form_url(q["id"], rules.option_label(q["options"][0]["key"], q), decide_browser.NOTE)
+            card["pressed"] = {"cancelled": False, "href": card.get("noted") or card["urls"][-1]}
+            return card
+        self.result = {"slug": "decide/index", "from": "", "cards": [reported(q) for q in self.questions]}
 
     def card(self, name):
         return next(c for c in self.result["cards"] if c["id"] == "user-content-" + name)
@@ -145,12 +149,33 @@ class CheckTests(unittest.TestCase):
         def wrong_page(result):
             result["slug"] = "index"
 
+        def note_only_with_a_choice_that_is_not_lettered(result):
+            card = self.card(W1)
+            question = next(q for q in self.questions if q["id"] == W1)
+            card["noted"] = decide.answer_rules.form_url(W1, decide.answer_rules.option_label("more", question), decide_browser.NOTE)
+            card["pressed"]["href"] = card["noted"]
+
+        def note_dropped_beside_a_choice(result):
+            card = self.card(W1)
+            card["noted"] = card["urls"][0]
+            card["pressed"]["href"] = card["noted"]
+
+        def press_cancelled(result):
+            self.card(W1)["pressed"]["cancelled"] = True
+
+        def press_goes_elsewhere(result):
+            self.card(FUEL)["pressed"]["href"] = self.card(W1)["urls"][0]
+
+        def press_never_heard(result):
+            self.card(FUEL)["pressed"] = None
+
         def never_ready(result):
             result.clear()
             result["error"] = "the controls never appeared"
 
         for change in (letter_only, missing_choice, other_question, elsewhere, extra_field, preselected,
-                       postable_at_once, card_dropped, wrong_page, never_ready):
+                       postable_at_once, card_dropped, wrong_page, never_ready, note_only_with_a_choice_that_is_not_lettered,
+                       note_dropped_beside_a_choice, press_cancelled, press_goes_elsewhere, press_never_heard):
             self.setUp()
             change(self.result)
             self.assertNotEqual(decide_browser.problems(self.result, self.questions), [], change.__name__)

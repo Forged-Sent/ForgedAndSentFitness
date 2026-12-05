@@ -119,13 +119,14 @@ def outside_fences(body: str) -> str:
     """The body without what stands inside a fenced block: an example there is not part of the record."""
     kept, fence = [], None
     for line in body.replace("\r\n", "\n").split("\n"):
-        mark = re.match(r" {0,3}(`{3,}|~{3,})", line)
+        mark = re.match(r" {0,3}(`{3,}|~{3,})(.*)\Z", line)
         if fence is None:
-            if mark:
+            # A line of backticks with another backtick after it opens nothing: Markdown shows it as text.
+            if mark and not (mark[1][0] == "`" and "`" in mark[2]):
                 fence = mark[1]
             else:
                 kept.append(line)
-        elif mark and mark[1][0] == fence[0] and len(mark[1]) >= len(fence) and not line.strip().strip(fence[0]):
+        elif mark and mark[1][0] == fence[0] and len(mark[1]) >= len(fence) and not mark[2].strip():
             fence = None
     return "\n".join(kept)
 

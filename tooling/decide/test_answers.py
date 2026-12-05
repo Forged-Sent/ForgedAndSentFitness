@@ -33,6 +33,56 @@ class FakeGitHub:
         self._comments.append({"body": body, "user": {"type": "Bot", "login": "github-actions[bot]"}})
 
 
+class Racing(FakeGitHub):
+    """Another run writes its comment between this run's look and this run's own comment."""
+
+    def __init__(self):
+        super().__init__()
+        self.deleted = []
+
+    def comment(self, number, body):
+        bot = {"type": "Bot", "login": "github-actions[bot]"}
+        if not self._comments:
+            self._comments.append({"id": 1, "body": body, "user": bot})
+        self.posted.append((number, body))
+        self._comments.append({"id": 1 + max(c["id"] for c in self._comments), "body": body, "user": bot})
+
+    def delete_comment(self, comment_id):
+        self.deleted.append(comment_id)
+        self._comments = [c for c in self._comments if c["id"] != comment_id]
+
+
+class OneReplyTests(unittest.TestCase):
+    def test_two_runs_that_both_found_no_reply_leave_one(self):
+        for write in (lambda api: answers.say(api, 7, "decide-reply", "decide-reply:ok", "Counted."),
+                      lambda api: answers.reply_once(api, 7, "decide:thanks", "Thanks.")):
+            api = Racing()
+            write(api)
+            self.assertEqual(([c["id"] for c in api.comments(7)], api.deleted), ([1], [2]))
+            # The next run finds the one that stayed and writes nothing.
+            write(api)
+            self.assertEqual((len(api.posted), [c["id"] for c in api.comments(7)], api.deleted), (1, [1], [2]))
+
+    def test_only_this_scripts_own_comments_of_that_kind_are_taken_away(self):
+        api = Racing()
+        api._comments = [{"id": 1, "body": "Counted.\n\n<!-- decide-reply:ok -->", "user": {"type": "User", "login": "someone"}},
+                         {"id": 2, "body": "Recorded.\n\n<!-- decide-record:done -->", "user": {"type": "Bot", "login": "github-actions[bot]"}}]
+        answers.say(api, 7, "decide-reply", "decide-reply:ok", "Counted.")
+        self.assertEqual(([c["id"] for c in api.comments(7)], api.deleted), ([1, 2, 3], []))
+
+    def test_a_comment_that_is_already_gone_is_no_failure(self):
+        api = answers.GitHub("owner/repo")
+        gone = subprocess.CalledProcessError(1, "gh", stderr="gh: Not Found (HTTP 404)")
+        with patch.object(answers.GitHub, "_run", side_effect=gone) as run:
+            api.delete_comment(12)
+        self.assertEqual(run.call_args.args[0], ["api", "repos/owner/repo/issues/comments/12", "--method", "DELETE"])
+        refused = subprocess.CalledProcessError(1, "gh", stderr="gh: Forbidden (HTTP 403)")
+        with patch.object(answers.GitHub, "_run", side_effect=refused), self.assertRaises(subprocess.CalledProcessError):
+            api.delete_comment(12)
+        with self.assertRaises(ValueError):
+            api.delete_comment("12/../../issues/1")
+
+
 class FormTests(unittest.TestCase):
     def test_reads_the_three_fields_of_the_form(self):
         self.assertEqual(answers.parse_body(BODY), fields(note="Because.\nSecond line."))
@@ -85,6 +135,16 @@ class CheckTests(unittest.TestCase):
         self.assertEqual(answers.check(fields(), QUESTIONS, {"2026-12-01-example"}), ("already-decided", None, None))
         self.assertEqual(answers.check(fields(question="atlas-c-fuel", option="My answer is in my note", note="Water."),
                                        QUESTIONS, set()), ("ok", OPEN_ENDED, "note"))
+
+    def test_a_joiner_that_is_part_of_a_choice_counts_and_the_one_the_page_adds_does_not(self):
+        person, laptop, glue = chr(0x1F9D1), chr(0x1F4BB), chr(0x200D)
+        question = {"options": [{"key": "A", "text": f"Pair {person}{glue}{laptop} up."}]}
+        self.assertEqual(answers.option_key(f"A. Pair {person}{glue}{laptop} up.", question), "A")
+        self.assertEqual(answers.option_key(f"A.{JOINER} Pair {person}{glue}{laptop} up.{JOINER}", question), "A")
+        # The same choice rewritten without the joiner is another choice: an answer to it does not move across.
+        self.assertIsNone(answers.option_key(f"A. Pair {person}{laptop} up.", question))
+        for other in (chr(0x200B), chr(0x200C), chr(0xFEFF)):
+            self.assertIsNone(answers.option_key(f"A. Pair{other} {person}{glue}{laptop} up.", question), hex(ord(other)))
 
     def test_rewriting_an_option_stops_an_answer_to_its_old_words_counting(self):
         answer = fields(option="A. One.")
@@ -188,7 +248,7 @@ class CaseCountsTests(unittest.TestCase):
         question = {"id": "2026-12-01-units", "options": [{"key": "A", "text": "Use mM."}, {"key": "B", "text": "Use mm."}]}
         self.assertEqual(answers.option_key("A. Use mM.", question), "A")
         self.assertEqual(answers.option_key("A. Use mM", question), "A")           # the closing full stop is not part of the choice
-        self.assertEqual(answers.option_key("A.  Use​ mM.", question), "A")   # what the page itself tidies
+        self.assertEqual(answers.option_key(f"A.  Use{JOINER} mM.", question), "A")   # what the page itself tidies
         self.assertIsNone(answers.option_key("A. Use mm.", question))
         self.assertEqual(answers.option_key("a. Use mM.", question), "A")          # the letter alone may be typed small
         self.assertIsNone(answers.option_key("a. use mm.", question))

@@ -69,10 +69,19 @@ DRIVER = """
                   preselected: Array.prototype.some.call(radios, function (r) { return r.checked; }), urls: []};
       if (radios.length) {
         Array.prototype.forEach.call(radios, function (radio) { radio.click(); card.urls.push(post.href); });
-        // With the last choice still selected, a note is typed: both must be in the address.
+        // Back on the first choice, a lettered one, a note is typed: both must be in the address.
+        radios[0].click();
         note.value = %(note)s; note.dispatchEvent(new Event('input')); card.noted = post.href;
       }
       else { note.value = %(note)s; note.dispatchEvent(new Event('input')); card.urls.push(post.href); }
+      // Post is pressed as a reader would press it. This listener hears the click after the page's
+      // own, says whether the page cancelled it, and stops it there: nothing is sent to GitHub.
+      var heard = null;
+      function hear(event) { heard = {cancelled: event.defaultPrevented, href: post.getAttribute('href')}; event.preventDefault(); }
+      document.addEventListener('click', hear);
+      post.click();
+      document.removeEventListener('click', hear);
+      card.pressed = heard;
       out.push(card);
     });
     report({cards: out, slug: document.body.getAttribute('data-slug'), from: document.referrer});
@@ -188,6 +197,10 @@ def problems(result: dict, questions: list[dict]) -> list[str]:
             keys.append(key)
         if keys != expected:
             found.append(f"{question['id']}: choices {keys}, expected {expected}")
+        shown = card.get("noted") if question["options"] else (card["urls"][-1] if card["urls"] else None)
+        pressed = card.get("pressed")
+        if not isinstance(pressed, dict) or pressed.get("cancelled") is not False or not shown or pressed.get("href") != shown:
+            found.append(f"{question['id']}: pressing Post did not go to the address the card showed")
         if question["options"]:
             # A note typed on a card with choices travels with the choice, whole.
             try:
@@ -196,7 +209,7 @@ def problems(result: dict, questions: list[dict]) -> list[str]:
                 found.append(f"{question['id']}: with a note typed, {error}")
                 continue
             status, asked, key = decide.answer_rules.check(fields, known, set())
-            if (status, key) != ("ok", "more") or asked is not question or fields["note"] != NOTE:
+            if (status, key) != ("ok", question["options"][0]["key"]) or asked is not question or fields["note"] != NOTE:
                 found.append(f"{question['id']}: a note typed beside a choice did not come back with that choice, as typed")
     return found
 

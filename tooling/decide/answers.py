@@ -42,7 +42,8 @@ LOGIN = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})\Z")
 TEAM_ROLES = {"triage", "write", "maintain", "admin"}
 NUMBER = re.compile(r"[1-9][0-9]{0,9}")
 # The site's text helper puts a word joiner after some punctuation; a browser hands it back.
-_INVISIBLE = re.compile("[\u2060\u200b\u200c\u200d\ufeff]")
+# Nothing else is dropped: a joiner inside an emoji, say, is part of the choice's own words.
+_INVISIBLE = re.compile("[\u2060]")
 _CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f\u2028\u2029]")
 
 
@@ -285,6 +286,14 @@ class GitHub:
         self._run(["api", f"repos/{self.repository}/issues/{int(number)}/assignees", "--method", "POST", "--input", "-"],
                   {"assignees": [login]})
 
+    def delete_comment(self, comment_id: int) -> None:
+        """Take one comment away. One that is already gone is not a failure."""
+        try:
+            self._run(["api", f"repos/{self.repository}/issues/comments/{int(comment_id)}", "--method", "DELETE"])
+        except subprocess.CalledProcessError as error:
+            if "HTTP 404" not in (error.stderr or ""):
+                raise
+
     def edit_comment(self, comment_id: int, body: str) -> None:
         self._run(["api", f"repos/{self.repository}/issues/comments/{int(comment_id)}", "--method", "PATCH", "--input", "-"],
                   {"body": body})
@@ -310,6 +319,17 @@ def replied(api, number: int, marker: str) -> bool:
     return any(marker in (comment.get("body") or "") and own(comment) for comment in api.comments(number))
 
 
+def keep_one(api, number: int, belongs) -> None:
+    """After writing a comment: two runs can both have found none and both have written one.
+
+    GitHub lists comments oldest first. The oldest stays and this script's later ones go, so
+    every run that looks afterwards settles on the same one.
+    """
+    mine = [comment for comment in api.comments(number) if own(comment) and belongs(comment.get("body") or "")]
+    for extra in mine[1:]:
+        api.delete_comment(extra["id"])
+
+
 def say(api, number: int, family: str, marker: str, text: str) -> str:
     """Keep one comment of this family on the answer, saying what is true now.
 
@@ -320,6 +340,7 @@ def say(api, number: int, family: str, marker: str, text: str) -> str:
     mine = [comment for comment in api.comments(number) if own(comment) and f"<!-- {family}:" in (comment.get("body") or "")]
     if not mine:
         api.comment(number, body)
+        keep_one(api, number, lambda written: f"<!-- {family}:" in written)
         return "replied"
     if f"<!-- {marker} -->" in (mine[-1].get("body") or ""):
         return "already said"
@@ -331,4 +352,5 @@ def reply_once(api, number: int, marker: str, text: str) -> bool:
     if replied(api, number, marker):
         return False
     api.comment(number, f"{text}\n\n<!-- {marker} -->")
+    keep_one(api, number, lambda written: marker in written)
     return True

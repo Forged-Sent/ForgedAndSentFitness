@@ -62,7 +62,7 @@ class Refused(Exception):
 # ---------------------------------------------------------------- who accepted, and what
 
 TIME = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z\Z")
-DIGEST = re.compile(r"[0-9a-f]{64}\Z")
+DIGEST = re.compile(r"[0-9a-f]{64}:[0-9a-f]{64}\Z")
 
 
 def acceptance(api, number: int, sleep=time.sleep, tries: int = 4) -> tuple[str, str] | None:
@@ -88,6 +88,27 @@ def acceptance(api, number: int, sleep=time.sleep, tries: int = 4) -> tuple[str,
 def digest(issue: dict) -> str:
     """A fixed-format mark of the answer's text as it was read, to tell whether it changed since."""
     return hashlib.sha256((issue.get("body") or "").replace("\r\n", "\n").encode("utf-8")).hexdigest()
+
+
+def asked(question: dict) -> str:
+    """The same kind of mark for the question as it was read: its name, its words and its choices."""
+    read = {"id": question["id"], "title": question.get("title") or "", "detail": question.get("detail") or "",
+            "options": [[option["key"], option["text"]] for option in question.get("options") or []]}
+    return hashlib.sha256(json.dumps(read, sort_keys=True, ensure_ascii=True).encode("utf-8")).hexdigest()
+
+
+def mark(go: dict) -> str:
+    """What the first job hands to the second: the answer's mark and the question's."""
+    return f"{go['digest']}:{go['asked']}"
+
+
+def accepted_as_read(handed: str, again: dict) -> dict | None:
+    """None when the second job reads what the first job checked. Otherwise the refusal to reply with."""
+    if not DIGEST.fullmatch(handed or "") or handed.split(":")[0] != again["digest"]:
+        return EDITED
+    if handed.split(":")[1] != again["asked"]:
+        return QUESTION_CHANGED
+    return None
 
 
 def refuse(status: str, text: str) -> dict:
@@ -174,13 +195,21 @@ def plan(api, number: int, action: str, label: str, sender: str, load, sleep=tim
             f"This answer cannot be recorded. Its author has a newer answer to the same question, #{newer[-1]}, "
             "and a person's newest answer is the one that counts.\n\nChad: accept that one instead."))
     return {"kind": "go", "issue": issue, "number": int(issue["number"]), "login": login, "own": own,
-            "question": question, "key": key, "note": fields["note"], "data": data, "digest": digest(issue)}
+            "question": question, "key": key, "note": fields["note"], "data": data, "digest": digest(issue),
+            "asked": asked(question)}
 
 
 def same(first: dict, again: dict) -> bool:
     """Whether a second look at the answer found what the first one did."""
-    return (again.get("kind") == "go" and again["digest"] == first["digest"] and again["key"] == first["key"]
+    return (again.get("kind") == "go" and again["digest"] == first["digest"] and again.get("asked") == first.get("asked")
+            and again["key"] == first["key"]
             and again["question"]["id"] == first["question"]["id"] and again["login"] == first["login"])
+
+
+QUESTION_CHANGED = refuse("question-changed", (
+    "The question was changed on `main` after Chad accepted this answer, so nothing is recorded.\n\n"
+    "Chad: read the question again on the Decide page. To accept this answer for the question as it reads now, "
+    f"take the label `{answers.LABEL_ACCEPTED}` off and add it again. " + OWN_AGAIN))
 
 
 # ---------------------------------------------------------------- the change to one record
@@ -521,7 +550,9 @@ def pull_body(go: dict, change: Change, closes: list[int], repository: str) -> s
         waiting += [f"{len(holds['items'])} parts of screens"] if holds.get("items") else []
         waiting += [f"{len(holds['release'])} release checks"] if holds.get("release") else []
         lines += ["Stops waiting on this question once merged: " + ("; ".join(waiting) if waiting else "nothing the Atlas ties to it") + ".", ""]
-        if affected:
+        if question.get("practice"):
+            lines += ["Nothing is marked **Needs update** for the practice question.", ""]
+        elif affected:
             lines += ["Hand-written files the Atlas ties to this question. None is changed here. After the merge each shows "
                       "**Needs update** in the Atlas and on the Decide page until prompt P18 has brought it into line and named it "
                       "in the record's `updated` field:", ""]
@@ -671,10 +702,10 @@ def main(argv: list[str] | None = None) -> int:
             print("Nothing to record: " + result["why"])
         elif command == "record":
             # The first job said yes to one text. This job records that text or nothing.
-            accepted = os.environ.get("ACCEPTED_DIGEST", "")
-            if not DIGEST.fullmatch(accepted) or accepted != result["digest"]:
-                answers.say(api, number, FAMILY, EDITED["marker"], EDITED["text"])
-                raise Refused("the answer is not the text the first job checked; nothing is recorded")
+            stop = accepted_as_read(os.environ.get("ACCEPTED_DIGEST", ""), result)
+            if stop:
+                answers.say(api, number, FAMILY, stop["marker"], stop["text"])
+                raise Refused("the answer or its question is not what the first job checked; nothing is recorded")
             today = datetime.now(timezone.utc).date().isoformat()
             print(record(api, root, result, today, os.environ.get("GH_TOKEN", ""), confirm=look))
         else:
@@ -683,7 +714,7 @@ def main(argv: list[str] | None = None) -> int:
             with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as handle:
                 handle.write(f"go={'yes' if result['kind'] == 'go' else 'no'}\n")
                 if result["kind"] == "go":
-                    handle.write(f"digest={result['digest']}\n")
+                    handle.write(f"digest={mark(result)}\n")
     except Refused as error:
         print(f"Stopped: {error}")
         return 1

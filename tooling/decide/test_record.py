@@ -105,6 +105,9 @@ class Api(FakeGitHub):
             return False
         self.branches.add(branch)
         self.made.append((branch, sha))
+        if Api.origin:
+            # At that commit, in the repository the test then pushes to: the push that follows moves a branch that exists.
+            git(Api.origin, "update-ref", f"refs/heads/{branch}", sha)
         return True
 
     def create_pull(self, head, title, text):
@@ -255,6 +258,27 @@ class PlanTests(unittest.TestCase):
         self.assertEqual(plan(Api(own, events=[labeled("Chadillac12", "2026-12-03T10:06:00Z")]))["kind"], "go")
         # An issue under his name that someone else's event started is not his answer.
         self.assertEqual(plan(Api(made), action="opened", label="", sender="anders")["kind"], "ignore")
+
+    def test_the_second_job_records_only_the_text_and_the_question_the_first_job_checked(self):
+        first = plan(self.good())
+        handed = record.mark(first)
+        self.assertRegex(handed, r"\A[0-9a-f]{64}:[0-9a-f]{64}\Z")
+        self.assertIsNone(record.accepted_as_read(handed, plan(self.good())))
+        # The answer's text changed between the two jobs.
+        other = plan(Api(issue(text=body(W1_ID, A, "A note."), labels=ACCEPTED), events=[labeled("Chadillac12")]))
+        self.assertIs(record.accepted_as_read(handed, other), record.EDITED)
+        # The question changed on main between the two jobs, under the same name and with the chosen words as they were.
+        for change in ({"title": "What happens when three phones change one workout?"}, {"detail": "Only when he is offline."},
+                       {"options": [W1["options"][0], {**W1["options"][1], "text": "Both are kept."}]},
+                       {"options": W1["options"] + [{"key": "C", "text": "Neither.", "recommended": False}]}):
+            again = plan(self.good(), data={"questions": [{**W1, **change}, FUEL], "decided": [DONE]})
+            self.assertEqual((again["kind"], again["digest"]), ("go", first["digest"]), change)
+            self.assertIs(record.accepted_as_read(handed, again), record.QUESTION_CHANGED, change)
+            self.assertFalse(record.same(first, again))
+        for bad in ("", first["digest"], handed + "\n", handed.upper() if handed != handed.upper() else "", "x" * 64 + ":" + "y" * 64,
+                    handed + ":more", None):
+            self.assertIs(record.accepted_as_read(bad, first), record.EDITED, bad)
+        self.assertIn("decide-record:question-changed", record.QUESTION_CHANGED["marker"])
 
     def test_the_mark_of_the_text_changes_with_the_text(self):
         first = plan(self.good())
@@ -464,13 +488,20 @@ class RecordTests(Repository):
         self.assertIn("delete it", api.posted[0][1])
         # And if the branch moved after GitHub made it, the push itself refuses: it is never forced.
         self.setUp()
-        git(self.root, "push", "--quiet", "origin", f"HEAD:refs/heads/decision/{W1_ID}")
-        git(self.origin, "update-ref", f"refs/heads/decision/{W1_ID}", git(self.origin, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit-tree", "-m", "other", "main^{tree}").strip())
-        before = git(self.origin, "rev-parse", f"decision/{W1_ID}")
         api = self.good()
+        make = api.create_branch
+
+        def made_then_moved(branch, sha):
+            done = make(branch, sha)
+            other = git(self.origin, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit-tree", "-m", "other", "main^{tree}")
+            git(self.origin, "update-ref", f"refs/heads/{branch}", other.strip())
+            return done
+        api.create_branch = made_then_moved
         with self.assertRaisesRegex(record.Refused, "the push was refused"):
             self.record(api)
-        self.assertEqual((git(self.origin, "rev-parse", f"decision/{W1_ID}"), api.created), (before, []))
+        left = git(self.origin, "rev-parse", f"decision/{W1_ID}").strip()
+        self.assertEqual((git(self.origin, "log", "-1", "--format=%s", left).strip(), api.created), ("other", []))
+        self.assertNotEqual(left, api.made[0][1])
         self.assertIn("could not be pushed to it", api.posted[0][1])
 
     def test_the_branch_is_made_at_the_commit_main_was_read_at(self):
@@ -505,7 +536,7 @@ class RecordTests(Repository):
         branch = f"decision/{W1_ID}"
         # (which look sees the label gone, what is on origin then, whether GitHub made the branch, the reply's mark, words in the reply)
         cases = ((1, ["main"], False, "decide-record:edited -->", "nothing is recorded"),
-                 (2, ["main"], True, "decide-record:edited:after-branch", "holds nothing yet"),
+                 (2, [branch, "main"], True, "decide-record:edited:after-branch", "holds nothing yet"),
                  (3, [branch, "main"], True, "decide-record:edited:after-push", "Delete that branch"))
         for stage, on_origin, made, mark, words in cases:
             self.setUp()
@@ -520,6 +551,11 @@ class RecordTests(Repository):
             with self.assertRaisesRegex(record.Refused, "no pull request was opened"):
                 record.record(api, self.root, go, TODAY, "", confirm=confirm)
             self.assertEqual((len(looks), self.pushed(), bool(api.made), api.created), (stage, on_origin, made, []), stage)
+            if made:
+                # Made at main's commit, it holds nothing; only the push puts the record on it.
+                at_main = git(self.origin, "rev-parse", branch).strip() == git(self.origin, "rev-parse", "main").strip()
+                self.assertEqual(at_main, stage == 2, stage)
+                self.assertEqual(api.made, [(branch, git(self.origin, "rev-parse", "main").strip())])
             self.assertIn(mark, api.posted[0][1])
             self.assertIn(words, api.posted[0][1])
         # Untouched, it is looked at three times and the pull request opens.
@@ -551,7 +587,9 @@ class RecordTests(Repository):
             return plan(api)
         with self.assertRaisesRegex(record.Refused, "main changed"):
             record.record(api, self.root, go, TODAY, "", confirm=confirm)
-        self.assertEqual((self.pushed(), len(api.made), api.created), (["main"], 1, []))
+        self.assertEqual((self.pushed(), len(api.made), api.created), ([f"decision/{W1_ID}", "main"], 1, []))
+        # The branch stayed where GitHub made it: the record was never pushed to it.
+        self.assertEqual(git(self.origin, "rev-parse", f"decision/{W1_ID}").strip(), api.made[0][1])
         self.assertIn("decide-record:main-moved:after-branch", api.posted[0][1])
         self.assertIn("holds nothing yet", api.posted[0][1])
         # After the push, before the pull request: the record is on its branch and no pull request is opened.
@@ -668,6 +706,14 @@ class RecordTests(Repository):
             with self.assertRaisesRegex(record.Refused, "not a file this script may change"):
                 record.build_change(self.root, go, TODAY, REPOSITORY)
 
+    def test_the_practice_question_promises_no_mark_on_any_file(self):
+        go = {"question": W1, "key": "A", "note": "", "number": 7, "login": "anders", "own": False, "data": DATA}
+        change = record.build_change(self.root, go, TODAY, REPOSITORY)
+        self.assertIn("After the merge each shows **Needs update**", record.pull_body(go, change, [7], REPOSITORY))
+        said = record.pull_body({**go, "question": {**W1, "practice": True}}, change, [7], REPOSITORY)
+        self.assertNotIn("each shows", said)
+        self.assertIn("Nothing is marked **Needs update** for the practice question.", said)
+
     def test_a_change_that_would_reach_another_section_is_refused(self):
         go = {"question": W1, "key": "A", "note": "", "number": 7, "login": "anders", "own": False, "data": DATA}
         change = record.build_change(self.root, go, TODAY, REPOSITORY)
@@ -710,7 +756,6 @@ class RealQuestionTests(unittest.TestCase):
     def test_every_answer_to_every_open_question_gives_a_valid_change(self):
         root = HERE.parents[1]
         data = question_source.load(root)
-        self.assertTrue(data["questions"], "this checkout has no open questions to try")
         before = self.status(root)
         tried = 0
         for question in data["questions"]:
@@ -727,7 +772,8 @@ class RealQuestionTests(unittest.TestCase):
                     text = record.pull_body(go, change, [7], REPOSITORY)
                     self.assertNotIn("A note.", text)
                     tried += 1
-        self.assertGreater(tried, 20)
+        # However many questions are open today: the shapes of answer are covered by the fixed questions above.
+        self.assertEqual(tried, sum(2 * (len(q["options"]) + 2 if q["options"] else 1) for q in data["questions"]))
         # Nothing was written: build_change only reads.
         self.assertEqual(self.status(root), before)
 

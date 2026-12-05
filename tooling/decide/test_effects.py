@@ -80,7 +80,7 @@ def data():
 
 
 class EffectsTests(unittest.TestCase):
-    def run_effects(self, status="open", decided="", extra="", answer="Not answered yet.", known_extra=(), context=""):
+    def run_effects(self, status="open", decided="", extra="", answer="Not answered yet.", known_extra=(), context="", gone=()):
         self.folder = tempfile.TemporaryDirectory()
         self.addCleanup(self.folder.cleanup)
         root = Path(self.folder.name)
@@ -88,6 +88,9 @@ class EffectsTests(unittest.TestCase):
         (root / PATH).write_text(RECORD.format(status=status, decided=decided, extra=extra, answer=answer, context=context),
                                  encoding="utf-8")
         known = {PATH, CONTRACT, ADR, PROMPT, GENERAL, WORK, *known_extra}
+        for name in known - {PATH} - set(gone):
+            (root / name).parent.mkdir(parents=True, exist_ok=True)
+            (root / name).write_text("", encoding="utf-8")
         result = data()
         effects.decision_effects(root, known, result, fail)
         return result
@@ -208,6 +211,14 @@ class EffectsTests(unittest.TestCase):
         self.assertEqual(set(result["needsUpdate"]), {WORK, PROMPT})
         with self.assertRaises(Fault):
             self.run_effects("decided", " 2026-12-03", "updated: NOT-A-FILE.md\n", "One.", known_extra=("AGENTS.md",))
+
+    def test_a_tracked_file_that_is_gone_from_the_checkout_cannot_be_named_as_updated(self):
+        named = "option: A\nupdated: docs/knowledge/WORK.md\n"
+        self.assertNotIn(WORK, self.run_effects("decided", " 2026-12-03", named, "One.")["needsUpdate"])
+        with self.assertRaisesRegex(Fault, "updated: names a file that does not exist: docs/knowledge/WORK.md"):
+            self.run_effects("decided", " 2026-12-03", named, "One.", gone=(WORK,))
+        with self.assertRaises(Fault):
+            self.run_effects("decided", " 2026-12-03", "option: A\nupdated: AGENTS.md\n", "One.", known_extra=("AGENTS.md",), gone=("AGENTS.md",))
 
     def test_a_long_answer_is_cut_only_where_it_is_shown(self):
         whole = "Yes. " + "word " * 200 + "Except on a shared phone."
