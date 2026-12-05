@@ -7,7 +7,7 @@ owner: maintainer
 source_ref: claude/contract-challenges
 source_sha: 4f26f6e301be26dc37a7162fbe8d34181a47e719
 approved_by: none
-test_plan: rules tests in the emulator for a member, another member, a man of another group and a signed-out client reading and writing attempts and proof; the server refuses an attempt after the deadline whatever the phone clock says; proof visible only to those the viewer record names; scores written only by the server; account deletion removes his attempts and proof; widget tests for each result type, a failed upload, offline and a closed week; text scale 1.3 and 390 by 844 golden images in dark and light
+test_plan: rules tests in the emulator for a member, another member, a man of another group and a signed-out client reading and writing attempts and proof; the server refuses an attempt after the cutoff the deadline record sets, tested just before and just after it and through the server function as well as by a direct write; proof visible only to those the viewer record names; scores written only by the server; account deletion removes his attempts and proof; widget tests for each result type, a failed upload, offline and a closed week; text scale 1.3 and 390 by 844 golden images in dark and light
 verified_tests: none
 implementation_paths: none
 verification: none
@@ -37,9 +37,9 @@ Proposed acceptance:
 1. **The page.** The week's challenges from `seed/`, each with its target, what to record, equipment, scripture, its Standard, Alternate and Scaled versions and its movement standards. Which challenges the first release has is **BLOCKED** on record `2026-12-05-challenges-first-release`.
 2. **An attempt.** He enters a result in the challenge's own form (time, with an optional stopwatch; reps; rounds and reps; distance; total), picks the version, adds a note, and sends it. His best Standard attempt is the one that counts (the seed's proposal; scoring is S4b's).
 3. **Proof.** Whether proof is required is **BLOCKED** on record `2026-12-05-challenges-proof`; who may watch it is **BLOCKED** on record `2026-12-05-challenges-proof-viewers`.
-4. **The deadline.** The server accepts an attempt only before the week closes, by its own clock, whatever the phone's clock says. When it closes, and whether anything arriving after it counts, is **BLOCKED** on record `2026-12-05-challenges-deadline`.
+4. **The deadline.** The server accepts an attempt only before the cutoff the deadline record sets, by its own clock, whatever the phone's clock says. When it closes, and whether anything arriving after it counts, is **BLOCKED** on record `2026-12-05-challenges-deadline`.
 5. **Standings.** The server works out each standing; the phone only shows it. How men are grouped for ranking is **BLOCKED** on record `2026-12-05-challenges-age-brackets`. Point values stay hidden until S4b (Q5).
-6. **Out of scope:** Bold Step and Protector's points (Q1, no record for Protector), the Instagram share, the junior challenge (archived, D3a of 2026-11-30), and anything across groups.
+6. **Out of scope:** Bold Step (Q1); Protector is asked in the first-release record; the Instagram share, the junior challenge (archived, D3a of 2026-11-30), and anything across groups.
 
 ## Authorization, privacy and data ownership
 
@@ -54,7 +54,7 @@ Proposed acceptance:
 - Attempts live under the group's path (ADR-0006). A phone never writes an accepted attempt or a score: the server checks membership and the deadline first and only then records the attempt, and only the server scores (ADR-0007).
 - His note on an attempt is his alone. Nothing from his private records (prayers, reflections, nutrition, injuries, body measurements) is part of an attempt the group can read; a proof video is his own recording and its viewers are as the viewer record decides.
 - A man's birthday, if age brackets are chosen, is his and is never shown; only what the brackets record allows is shared.
-- Proof videos show faces, homes and bodies, sometimes of other people. How long they are kept is **BLOCKED** on record `2026-12-05-rally-keeping` (Rally's media, proposed in another pull request), unless the maintainer answers it apart for challenges; they are removed with his account.
+- Proof videos show faces, homes and bodies, sometimes of other people. How long they are kept is **BLOCKED** on record `2026-12-05-challenges-proof-keeping`; they are removed with his account.
 
 ## Failure, offline and migration behavior
 
@@ -79,3 +79,4 @@ Proposed acceptance:
 | When does the week close? | `2026-12-05-challenges-deadline` | The server's deadline check |
 | How are men grouped for ranking? | `2026-12-05-challenges-age-brackets` | Standings, the birthday field |
 | May a man take back an attempt? | `2026-12-05-challenges-withdraw` | Remove, and standings during the week |
+| How long is a proof video kept? | `2026-12-05-challenges-proof-keeping` | The storage lifecycle for proof |

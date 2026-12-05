@@ -378,7 +378,7 @@
       "type": "contract",
       "label": "Weekly challenges (FNS-013) is proposed, not approved",
       "waitingOn": "maintainer-approval",
-      "detail": "Proposed contract: content from seed/ (L11), attempts under the group path, a deadline the server keeps, scores only from the server. Six questions in it are open records: which challenges the first release has, whether video proof is required, who may watch it, when the week closes, how men are grouped for ranking, and whether an attempt can be taken back. Scoring waits on S4b.",
+      "detail": "Proposed contract: content from seed/ (L11), attempts under the group path, a deadline the server keeps, scores only from the server. Seven questions in it are open records: which challenges the first release has, whether video proof is required, who may watch it, how long it is kept, when the week closes, how men are grouped for ranking, and whether an attempt can be taken back. Scoring waits on S4b.",
       "prompts": [
         "p17",
         "p15"
@@ -396,7 +396,7 @@
       "type": "decision",
       "label": "Which weekly challenges the first challenge release has",
       "waitingOn": "maintainer-decision",
-      "detail": "Three choices: Family, Iron and Endure; Family first and the ranked two later; or all three listed and not ranked until S4b scores.",
+      "detail": "Four choices: all three, standings once S4b scores; Family first; all three listed and not ranked; or Family first with Protector added.",
       "prompts": [
         "p17"
       ],
@@ -490,6 +490,23 @@
       "evidence": [
         {
           "path": "docs/decisions/2026-12-05-challenges-withdraw.md"
+        }
+      ]
+    },
+    {
+      "id": "c-challenges-keeping",
+      "type": "decision",
+      "label": "How long a challenge proof video is kept",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: 30 days after the week closes; until the season ends; until he deletes it.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-05-challenges-proof-keeping.md",
+      "family": "Weekly challenges (FNS-013): questions open in the contract",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-05-challenges-proof-keeping.md"
         }
       ]
     },
@@ -3017,7 +3034,7 @@
       "availability": "planned",
       "outcome": "Take part in a challenge whose results can be trusted.",
       "gap": "Not started. The prototype checks the deadline against the phone's clock. Whether video proof is required is an open record of the proposed contract FNS-013.",
-      "nextAction": "Answer the five open questions in FNS-013, then approve or change the contract; scoring waits on S4b.",
+      "nextAction": "Answer the seven open questions in FNS-013, then approve or change the contract; scoring waits on S4b.",
       "waitingOn": "maintainer-decision",
       "items": [
         {
@@ -3028,7 +3045,7 @@
           ]
         },
         {
-          "label": "Standings by age bracket",
+          "label": "Challenge standings",
           "state": "remaining",
           "blockedBy": [
             "c-challenges-brackets"
@@ -3046,7 +3063,8 @@
           "state": "remaining",
           "blockedBy": [
             "c-challenges-proof",
-            "c-challenges-viewers"
+            "c-challenges-viewers",
+            "c-challenges-keeping"
           ]
         },
         {

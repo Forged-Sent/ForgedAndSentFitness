@@ -21,11 +21,11 @@ In the prototype a man can remove a submission while the week is open, and keeps
 
 **Why A:** a sent result is a fact the server has scored from; a better attempt replaces it in the standings without anything being taken back.
 
-**A in full.** He sees his attempts and the best one marked. It costs nothing more than attempts. Later, a mistyped result stays in his list, below his best. No privacy, safety or licence consequence. Scoring: facts are never removed, which suits the ledger of ADR-0007.
+**A in full.** He sees his attempts and the best one marked. It costs nothing more than attempts. Later, a mistyped result stays in his list, and a mistyped result higher than his real one stays his best, with nobody able to correct it. Privacy: his results and their proof stay visible to his group as long as the keeping records allow. No safety or licence consequence. Scoring: facts are never removed, which suits the ledger of ADR-0007.
 
-**B in full.** He sees a Remove button until the close. It costs a withdrawal the server accepts, standings and scores worked out again, and tests. Later, standings can move backwards during the week. No privacy, safety or licence consequence. Scoring: a fact can be withdrawn, which the ledger has to allow.
+**B in full.** He sees a Remove button until the close. It costs a withdrawal the server accepts, standings and scores worked out again, and tests. Later, standings can move backwards during the week. Privacy: a withdrawn result and its proof leave the group's view. No safety or licence consequence. Scoring: a fact can be withdrawn, which the ledger has to allow.
 
-**C in full.** He sees "Undo" for a short time after sending. It costs B with a timer. Later, the same as B within its window. No privacy, safety or licence consequence.
+**C in full.** He sees "Undo" for a short time after sending. It costs B with a timer. Later, the same as B within its window; a mistake noticed later stays. Privacy: as B within the window, as A after it. No safety or licence consequence.
 
 ## Answer
 

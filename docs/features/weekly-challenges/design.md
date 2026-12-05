@@ -5,13 +5,13 @@ Design page for [FNS-013](requirements.md). **Proposed, not approved, and not bu
 ## Shape
 
 - The challenge content is read from the bundled copy of `seed/weekly-challenges.json` (L11).
-- The phone sends an attempt, with an id made on the phone, to a server function; it cannot write an accepted attempt itself, and the rules deny it. The function checks his membership and the deadline against the server's clock, and only then writes the accepted attempt under the group's path (ADR-0006). A refused attempt leaves nothing the group can read and nothing to score. Another function works out standings into the ledger (ADR-0007). The phone never computes a score. Tests send a late attempt straight to the database, bypassing the app, and see it refused, and replay an accepted attempt after the close and get the same answer.
+- The phone sends an attempt, with an id made on the phone, to a server function; it cannot write an accepted attempt itself, and the rules deny it. The function checks his membership and the deadline against the server's clock, and only then writes the accepted attempt under the group's path (ADR-0006). A refused attempt leaves nothing the group can read and nothing to score. Another function works out standings into the ledger (ADR-0007). The phone never computes a score. Tests: a rules test that a direct write of an accepted attempt is refused for every client; a late attempt sent through the function with a new id creates no accepted attempt and no score; an id accepted before the cutoff, replayed after it, returns the original result.
 - Proof, if the proof record keeps it, goes to Storage under the group's path with size and type rules, read rules as the viewer record decides, and removal with his account.
 - The page lives under `mobile/lib/src/features/challenges/` with a view, a view model and a repository (ADR-0005); Firebase types stay in a data adapter.
 
-## What the prototype does that the app should not copy
+## What the prototype does
 
-Observations of v254, not decided behavior:
+Observations of v254, not decided behavior. Some are offered as choices in the open records (optional proof, proof any member can watch); the others the proposal does not take up:
 
 - **The deadline is checked against the phone's clock** (`chalIsOpen` with the device date): a man can change his phone's date.
 - **Scores are worked out in every browser from everyone's results** (`chalStandings`), including an age bracket from a birthday each man types in, which every member's phone can read.

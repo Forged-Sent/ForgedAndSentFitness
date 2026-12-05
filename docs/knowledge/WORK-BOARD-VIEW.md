@@ -20,7 +20,7 @@ update-by: edit WORK.md then run tooling/knowledge/work_board.py --write
 ## Waiting
 
 - [ ] **Weekly challenges: proposed contract**
-	**Waiting on:** Maintainer: answer the six open records, then approve FNS-013 or change it. Scoring waits on S4b
+	**Waiting on:** Maintainer: answer the seven open records, then approve FNS-013 or change it. Scoring waits on S4b
 	**Branch or PR:** branch `claude/contract-challenges`
 	**State in WORK:** Decision needed
 	[Edit this row in WORK](WORK.md)

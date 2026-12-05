@@ -15,9 +15,10 @@ atlas_item: c-challenges-scope
 
 `seed/` holds three challenge slots a week for 52 weeks (L11): Family (done or not, not ranked), Iron and Endure (ranked against the group). The prototype adds two more slots in its code, Protector and Bold Step; Bold Step is left out until scoring is decided (Q1), and no record covers Protector. Ranking needs S4b's rule set (B2) and the Board. Which challenges does the first challenge release have?
 
-- **A.** Family, Iron and Endure, as `seed/` holds them, with standings shown once scoring from S4b exists.
+- **A.** Family, Iron and Endure, as `seed/` holds them; until S4b scores, he sees only his own results, and standings appear once it does.
 - **B.** Family first, done or not and not ranked; Iron and Endure in a later release, once scoring and proof are in place. Claude's pick.
-- **C.** All three, with results listed and not ranked until scoring from S4b exists.
+- **C.** All three, and the results of his group listed, not ranked, until scoring from S4b exists.
+- **D.** As B, with Protector written into `seed/` as a fourth slot, done or not and not ranked.
 
 **Why B:** a man can take part from the first release, and nothing ranked ships before the rules that make a ranking fair.
 
@@ -25,7 +26,9 @@ atlas_item: c-challenges-scope
 
 **B in full.** He sees the week's Family challenge and marks it done. It costs the page and attempts, without proof or standings. Later, Iron and Endure are added with their proof and scoring. Privacy: whether he did it is seen by his group, if S4b shows it. Scoring: Family's points are S4b's (B13 asks whether they are faith points). No safety or licence consequence.
 
-**C in full.** He sees three challenges each week, sends results, and sees his group's results listed without a ranking. It costs the page, attempts, the server deadline and proof as its record says, without standings. Later, ranking is switched on when S4b scores, and men may compare results by eye before then. Privacy: results are seen by his group. Scoring: none until S4b. No licence consequence. Protector and Bold Step, which the prototype adds in code, stay out in every choice (Q1 for Bold Step; no record covers Protector).
+**C in full.** He sees three challenges each week, sends results, and sees his group's results listed without a ranking. It costs the page, attempts, the server deadline and proof as its record says, without standings. Later, ranking is switched on when S4b scores, and men may compare results by eye before then. Privacy: results are seen by his group. Scoring: none until S4b. No licence consequence.
+
+**D in full.** He sees B, and a fourth challenge, Protector ("Stand in the Gap" in the prototype), to mark done. It costs B and writing Protector into `seed/` for every week, which `seed/` does not hold today. Later, a fourth slot in every week to keep. Privacy as B. Safety: its content is new and has to be read for safety like the others. Scoring: none until S4b. Bold Step stays out in every choice (Q1).
 
 ## Answer
 
