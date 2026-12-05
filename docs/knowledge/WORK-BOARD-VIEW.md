@@ -140,6 +140,10 @@ update-by: edit WORK.md then run tooling/knowledge/work_board.py --write
 	**Note:** None for the maintainer beyond his review. The finding of the hosted review of [#85](https://github.com/Forged-Sent/ForgedAndSentFitness/pull/85) that was open when #85 merged; fixed at his direction of 2026-11-23, with tests that failed first. No change to what is stored
 	**Branch or PR:** branch `claude/finish-closes-set-boxes`
 	[Edit this row in WORK](WORK.md)
+- [x] **The box he is typing in keeps the keyboard when "That did not save" appears**
+	**Note:** None for the maintainer beyond his review. Found in S3 while holding Finish for an unsaved set. Each row of the workout page's list has a key of its own, so a line that comes or goes above the set rows moves them instead of building them again from what is stored; two widget tests, one for the line coming and one for it going, failed first. No change to the wording, to what is stored or when, or to the database. Not run on a phone
+	**Branch or PR:** branch `claude/set-box-keeps-keyboard`
+	[Edit this row in WORK](WORK.md)
 - [x] **Add or remove a set during a workout**
 	**Note:** The maintainer: approve the addition to the [contract](../features/workout-logging/feature.md), which is marked there as proposed and added after his approval of FNS-004, and look at the two redrawn golden images (logging sets, dark and light), which are **not approved**. Built to his rules of 2026-11-22. While a workout is being finished, "Add set" and "Remove" take nothing, as the set boxes do. No change to the database: an added set is a row in the session's existing set table. Not on a phone
 	**Branch or PR:** branch `claude/s3-add-remove-set`
@@ -235,9 +239,6 @@ update-by: edit WORK.md then run tooling/knowledge/work_board.py --write
 	[Edit this row in WORK](WORK.md)
 - [ ] **A workout that is never finished**
 	**Prompt:** No prompt yet. Found in S3. Needs a decision: how long a session may stay open, and what happens to it then
-	[Edit this row in WORK](WORK.md)
-- [ ] **The box he is typing in keeps the keyboard when "That did not save" appears**
-	**Prompt:** No prompt yet. Found in S3 while holding Finish for an unsaved set. Not blocking: give the rows of the page's list keys of their own, and test that the box keeps the keyboard
 	[Edit this row in WORK](WORK.md)
 - [ ] **Plan setup and editor**
 	**Prompt:** No prompt yet. Out of scope for S3 (prompt P07)
