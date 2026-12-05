@@ -411,15 +411,123 @@
     },
     {
       "id": "c-rally",
-      "type": "decision",
-      "label": "Rally: posts, media, moderation",
-      "waitingOn": "maintainer-decision",
-      "detail": "Report and block are unreachable in the prototype (U7). Posting, moderation and privacy rules need a contract, and the group itself waits on S4b.",
+      "type": "contract",
+      "label": "Rally: posts, media, moderation (FNS-012) is proposed, not approved",
+      "waitingOn": "maintainer-approval",
+      "detail": "Proposed contract for the group's room: posts and replies only within the group, report and block working from the first release, rules enforced on the server. Six questions in it are open records: what the first release holds, what a post may contain, who reviews a report, what Block does, how long posts are kept, and the Rally Call box. It waits on S4b for groups.",
       "prompts": [
         "p17",
         "p15"
       ],
-      "family": "No approved contract yet"
+      "contract": "FNS-012",
+      "work": "Rally: proposed contract",
+      "evidence": [
+        {
+          "path": "docs/features/rally/requirements.md"
+        }
+      ]
+    },
+    {
+      "id": "c-rally-scope",
+      "type": "decision",
+      "label": "What the first release of Rally holds besides posts, replies, report and block",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: nothing else, reactions and mentions too, or the prototype as it is.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-05-rally-first-release.md",
+      "family": "Rally (FNS-012): questions open in the contract",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-05-rally-first-release.md"
+        }
+      ]
+    },
+    {
+      "id": "c-rally-contents",
+      "type": "decision",
+      "label": "What a Rally post may contain in the first release",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: text only, text and photos, or text, photos and videos as the prototype.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-05-rally-post-contents.md",
+      "family": "Rally (FNS-012): questions open in the contract",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-05-rally-post-contents.md"
+        }
+      ]
+    },
+    {
+      "id": "c-rally-moderation",
+      "type": "decision",
+      "label": "Who reviews a reported Rally post, and what happens to it",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: the owner; the owner and the maintainer when the owner is reported or does not act; or hidden after a set number of reports.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-05-rally-moderation.md",
+      "family": "Rally (FNS-012): questions open in the contract",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-05-rally-moderation.md"
+        }
+      ]
+    },
+    {
+      "id": "c-rally-block",
+      "type": "decision",
+      "label": "What Block does in Rally",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: he stops seeing the other; neither sees the other, kept by the server; or that, and the owner is told.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-05-rally-block.md",
+      "family": "Rally (FNS-012): questions open in the contract",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-05-rally-block.md"
+        }
+      ]
+    },
+    {
+      "id": "c-rally-keeping",
+      "type": "decision",
+      "label": "How long Rally posts and their pictures are kept",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: posts until deleted and pictures 30 days; everything 30 days; everything until deleted.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-05-rally-keeping.md",
+      "family": "Rally (FNS-012): questions open in the contract",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-05-rally-keeping.md"
+        }
+      ]
+    },
+    {
+      "id": "c-rally-box",
+      "type": "decision",
+      "label": "Whether posting checks Today's Rally Call box, and which posts count",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: any post or reply, confirmed by the server; a box he checks himself; only posts of his own words.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-05-rally-call-box.md",
+      "family": "Rally (FNS-012): questions open in the contract",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-05-rally-call-box.md"
+        }
+      ]
     },
     {
       "id": "c-team",
@@ -949,7 +1057,8 @@
           "state": "remaining",
           "blockedBy": [
             "c-rally",
-            "s4b"
+            "s4b",
+            "c-rally-box"
           ]
         },
         {
@@ -3916,7 +4025,7 @@
       "availability": "placeholder",
       "outcome": "Post to his group and encourage his brothers.",
       "gap": "A titled placeholder. Report and block are unreachable in the prototype (U7).",
-      "nextAction": "Agree the Rally and moderation contract; the group itself waits on S4b.",
+      "nextAction": "Answer the six open questions in FNS-012, then approve or change the contract; the group itself waits on S4b.",
       "waitingOn": "maintainer-decision",
       "items": [
         {
@@ -3925,7 +4034,11 @@
         },
         {
           "label": "Attach up to four pictures or videos",
-          "state": "remaining"
+          "state": "remaining",
+          "blockedBy": [
+            "c-rally-contents",
+            "c-rally-keeping"
+          ]
         },
         {
           "label": "Replies",
@@ -3933,23 +4046,39 @@
         },
         {
           "label": "Mentions",
-          "state": "remaining"
+          "state": "remaining",
+          "blockedBy": [
+            "c-rally-scope"
+          ]
         },
         {
           "label": "Reactions",
-          "state": "remaining"
+          "state": "remaining",
+          "blockedBy": [
+            "c-rally-scope"
+          ]
         },
         {
           "label": "Tag bell",
-          "state": "remaining"
+          "state": "remaining",
+          "blockedBy": [
+            "c-rally-scope"
+          ]
         },
         {
           "label": "Report and block that work",
-          "state": "remaining"
+          "state": "remaining",
+          "blockedBy": [
+            "c-rally-moderation",
+            "c-rally-block"
+          ]
         },
         {
           "label": "Posting checks the day's Rally Call box once",
-          "state": "remaining"
+          "state": "remaining",
+          "blockedBy": [
+            "c-rally-box"
+          ]
         }
       ],
       "blockedBy": [
@@ -4016,6 +4145,9 @@
         "p17",
         "p15",
         "p10"
+      ],
+      "requirements": [
+        "FNS-012"
       ]
     },
     {
