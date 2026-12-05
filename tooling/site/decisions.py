@@ -15,6 +15,7 @@ FIELDS = ("kind", "decision_id", "title", "status", "decided_on", "decided_by",
 STATUSES = {"open", "decided", "superseded"}
 # Guidance pages at the top of docs/decisions/, not records (see its README).
 NOT_RECORDS = {"README.md", "TEMPLATE.md"}
+_NAME = r"[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}(?:/[A-Za-z0-9][A-Za-z0-9_-]{0,99})?"
 # Optional fields. A record without any of them is valid, and so is every record written
 # before they existed. Each one that is present must read as below.
 OPTIONAL = {
@@ -23,6 +24,10 @@ OPTIONAL = {
     "answer_number": (r"[1-9][0-9]{0,9}", "a whole number"),
     "practice": (r"yes|no", "yes or no"),
     "atlas_item": (r"[a-z0-9]+(?:-[a-z0-9]+)*", "an Atlas item id"),
+    # Who is asked about this question, in place of .github/decision-people.yml's routing:
+    # GitHub names, a team as organisation/team, separated by commas. Whether each one may be
+    # mentioned is asked of GitHub at build time (tooling/decide/people.py), never here.
+    "ask": (rf"{_NAME}(?:, ?{_NAME})*", "GitHub names separated by commas, a team as organisation/team"),
 }
 
 
