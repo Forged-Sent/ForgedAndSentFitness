@@ -26,7 +26,7 @@ Detail for every row, with actions, data and acceptance criteria: [screens and U
 | Board | Not started | S4 | R1, R2; client-computed totals |
 | Campaign and team | Not started | Later, not yet scheduled | Tab placement differs between forks |
 | Rally | Not started | Later, not yet scheduled | Report and block unreachable (U7) |
-| Profile | Not started | Later, not yet scheduled | Two unrelated PR systems Proposed contract FNS-014 has four open records. |
+| Profile | Not started | Later, not yet scheduled | Two unrelated PR systems in the prototype. Proposed contract FNS-014 has four open records. |
 | Settings | In progress | S1 for one switch; the rest later, not yet scheduled | Only the preview points switch (decision Q5), a way into the journal (S2), the scripture credits and the way to the build status page exist. Reminders and health are stubs in the prototype; delete is incomplete (U8) |
 | Owner tools | Not started | Later, not yet scheduled | Owner gating is hidden-flag only |
 | Paul & Timothy | Not started | Later, not yet scheduled | The forks disagree; `main` deferred it for privacy |
