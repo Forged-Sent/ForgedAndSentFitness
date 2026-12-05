@@ -17,15 +17,15 @@ The prototype closes a week's challenges on Sunday at 8:00 in the morning, Arizo
 
 - **A.** One time for every group, by the clock of the server: Sunday 8:00 AM Arizona time, as the prototype does. Claude's pick.
 - **B.** A time the owner of each group sets, by the clock of the server.
-- **C.** As A, and an attempt whose video was recorded before the close still counts if it arrives up to a day later.
+- **C.** As A, and an attempt the server receives within one hour after the close still counts.
 
-**Why A:** one clear time, checked by the server, that the men in the pilot already keep.
+**Why A:** one clear time, checked by the server, the cutoff the prototype already uses.
 
 **A in full.** He sees "Closes Sunday 8:00 AM Arizona time" and, after it, a plain refusal. It costs a server check against the server's clock, and a test with the phone's clock set back. Later, a group in another time zone gets an odd hour. No privacy, safety or licence consequence. Scoring: a late attempt is not scored.
 
 **B in full.** He sees his group's own closing time. It costs a setting for the owner and its rules. Later, groups close at different times, which matters if groups are ever compared. No privacy, safety or licence consequence.
 
-**C in full.** He sees A, and a late upload with an earlier recording still counts. It costs A, and reading a video's recording time, which a phone can set wrong. Later, the server trusts a time the phone gives. No privacy or licence consequence. Scoring: more men count; a little less certainty.
+**C in full.** He sees A, and an attempt that arrives in the hour after the close still counts, by the server's clock. It costs A and a second time in the server check. Later, the real close is an hour later than the one shown. No privacy or licence consequence. Scoring: a little more room for a man with a weak signal.
 
 ## Answer
 

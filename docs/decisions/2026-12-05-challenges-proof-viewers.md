@@ -13,7 +13,7 @@ atlas_item: c-challenges-viewers
 
 ## Question
 
-In the prototype any member can open any man's attempts and watch every photo and video he sent as proof, from an icon beside his name in the standings. A proof video can show a man's face, body, home and family. What the owner may see in general is parked for S4b (B5). Who may watch a man's challenge proof?
+In the prototype any member can open any man's attempts and watch every photo and video he sent as proof, from an icon beside his name in the standings. A proof video can show a man's face, body, home and family. What the owner may see in general is parked for S4b (B5). Who may watch a man's challenge proof? This asks who may watch, not whether a check is needed before an attempt is ranked: under choice B of the proof record a video alone makes it rankable.
 
 - **A.** The man and his group owner.
 - **B.** Every member of his group, as the prototype does. Claude's pick.
@@ -21,11 +21,11 @@ In the prototype any member can open any man's attempts and watch every photo an
 
 **Why B:** a ranking is trusted when the men ranked can see why, and the group already trains together.
 
-**A in full.** He sends a video; only the owner sees it and marks it checked. It costs read rules for the owner only, an owner queue, and tests. Later, the owner carries every check, and a video of the owner is checked by no one. Privacy: the least exposure. Safety: one man decides. No scoring or licence consequence.
+**A in full.** He sends a video; only the owner can watch it. It costs read rules for the owner only, and tests. Later, the owner is the only one who can look into a doubtful result, and nobody can look into the owner's. Privacy: the least exposure. Safety: one man decides. No scoring or licence consequence.
 
-**B in full.** Any brother can watch the proof of a result above his. It costs read rules for the group, and tests that no one outside the group can read it. Later, a man shy of being filmed may not send. Privacy: his group sees his video; nothing leaves the group. No safety, scoring or licence consequence.
+**B in full.** Any brother can watch the proof of a result above his. It costs read rules for the group, and tests that no one outside the group can read it. Later, a man shy of being filmed may not send. Privacy: his group sees his video. The rules keep it in the group, but anyone who can watch it can copy it with another phone. Safety: a video may show other people, his family or his home; the men should be told that before they record. No scoring or licence consequence.
 
-**C in full.** One brother, picked for that challenge, watches and checks. It costs a checker role, how he is picked, and its rules. Later, a role to design and explain. Privacy: one other man sees it. Safety: a check that does not fall on the owner. No scoring or licence consequence.
+**C in full.** One brother, picked for that challenge, can watch it. It costs a role, how he is picked, and its rules. Later, a role to design and explain. Privacy: one other man sees it. Safety: a check that does not fall on the owner. No scoring or licence consequence.
 
 ## Answer
 

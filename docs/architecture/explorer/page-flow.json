@@ -378,7 +378,7 @@
       "type": "contract",
       "label": "Weekly challenges (FNS-013) is proposed, not approved",
       "waitingOn": "maintainer-approval",
-      "detail": "Proposed contract: content from seed/ (L11), attempts under the group path, a deadline the server keeps, scores only from the server. Five questions in it are open records: which challenges the first release has, whether video proof is required, who may watch it, when the week closes, and how men are grouped for ranking. Scoring waits on S4b.",
+      "detail": "Proposed contract: content from seed/ (L11), attempts under the group path, a deadline the server keeps, scores only from the server. Six questions in it are open records: which challenges the first release has, whether video proof is required, who may watch it, when the week closes, how men are grouped for ranking, and whether an attempt can be taken back. Scoring waits on S4b.",
       "prompts": [
         "p17",
         "p15"
@@ -396,7 +396,7 @@
       "type": "decision",
       "label": "Which weekly challenges the first challenge release has",
       "waitingOn": "maintainer-decision",
-      "detail": "Three choices: Family, Iron and Endure; Family first and the ranked two later; or Protector added as a fourth slot.",
+      "detail": "Three choices: Family, Iron and Endure; Family first and the ranked two later; or all three listed and not ranked until S4b scores.",
       "prompts": [
         "p17"
       ],
@@ -447,7 +447,7 @@
       "type": "decision",
       "label": "When a weekly challenge closes, and for whom",
       "waitingOn": "maintainer-decision",
-      "detail": "Three choices: one server time, Sunday 8 AM Arizona; a time each owner sets; or A with a day of grace for an earlier recording.",
+      "detail": "Three choices: one server time, Sunday 8 AM Arizona; a time each owner sets; or A with an hour of grace by the server clock.",
       "prompts": [
         "p17"
       ],
@@ -473,6 +473,23 @@
       "evidence": [
         {
           "path": "docs/decisions/2026-12-05-challenges-age-brackets.md"
+        }
+      ]
+    },
+    {
+      "id": "c-challenges-withdraw",
+      "type": "decision",
+      "label": "Whether a man may take back a challenge attempt he has sent",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: no, a better attempt replaces it; yes, while the week is open; or only his last, within ten minutes.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-05-challenges-withdraw.md",
+      "family": "Weekly challenges (FNS-013): questions open in the contract",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-05-challenges-withdraw.md"
         }
       ]
     },
@@ -2999,7 +3016,7 @@
       "group": "train",
       "availability": "planned",
       "outcome": "Take part in a challenge whose results can be trusted.",
-      "gap": "Not started. The prototype enforces the deadline on the phone's clock; the approved direction needs video proof in the first challenge release.",
+      "gap": "Not started. The prototype checks the deadline against the phone's clock. Whether video proof is required is an open record of the proposed contract FNS-013.",
       "nextAction": "Answer the five open questions in FNS-013, then approve or change the contract; scoring waits on S4b.",
       "waitingOn": "maintainer-decision",
       "items": [
@@ -3019,7 +3036,10 @@
         },
         {
           "label": "Attempts",
-          "state": "remaining"
+          "state": "remaining",
+          "blockedBy": [
+            "c-challenges-withdraw"
+          ]
         },
         {
           "label": "Video proof",
