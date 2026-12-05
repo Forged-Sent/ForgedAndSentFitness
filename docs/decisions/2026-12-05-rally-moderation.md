@@ -1,7 +1,7 @@
 ---
 kind: decision
 decision_id: 2026-12-05-rally-moderation
-title: When a man reports a Rally post, who reviews it, and what happens to the post?
+title: When a man reports a Rally post or reply, who reviews it, and what happens to it?
 status: open
 decided_on:
 decided_by: maintainer
@@ -13,11 +13,11 @@ atlas_item: c-rally-moderation
 
 ## Question
 
-In the prototype, the group owner sees reported posts in his own tools and keeps or removes each one, but nothing in the app sends a report (finding U7), a report has no reason, and the man who reported hears nothing. The review notes that app stores ask for a way to report and block, and a timely response (finding U7, Apple guideline 1.2). What the owner may do in general is parked for S4b (B5). When a man reports a post, who reviews it, and what happens to it?
+In the prototype, the group owner sees reported posts in his own tools and keeps or removes each one, but nothing in the app sends a report (finding U7), a report has no reason, and the man who reported hears nothing. The review notes that app stores ask for a way to report and block, and a timely response (finding U7, Apple guideline 1.2). What the owner may do in general is parked for S4b (B5). When a man reports a post or a reply, who reviews it, and what happens to it? In every choice the reviewer reads the reported item and the post it answers, and nothing else of the group; keeping or removing acts on the reported item only.
 
 - **A.** The group owner reviews it, keeps it or removes it, and the man who reported is told which.
 - **B.** As A, and the maintainer reviews it too when the owner is the one reported or has not acted within three days. Claude's pick.
-- **C.** As A, and a post is hidden from the group as soon as three men have reported it, until it is reviewed.
+- **C.** As A, and a post or reply is hidden from the group as soon as three men have reported it, until it is reviewed.
 
 **Why B:** a report about the owner still reaches someone, and a report is not left waiting on one man.
 

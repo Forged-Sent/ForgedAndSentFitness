@@ -30,11 +30,11 @@ This contract covers the Atlas item `c-rally`: the Rally tab (today a titled pla
 
 ## Approved user outcome and scope
 
-None yet. Proposed: a man posts to his own group, reads and answers his brothers, and can report a post and block a man, and nothing he posts is seen outside his group.
+None yet. Proposed: a man posts to his own group, reads and answers his brothers, and can report a post and block a man. His group's feed is seen by his group only; whether a reviewer outside the group may read a reported post is **BLOCKED** on record `2026-12-05-rally-moderation`.
 
 Proposed acceptance:
 
-1. **Post and reply.** He writes a post to his group, or a reply; he edits or deletes his own. The prototype allows 1,000 characters for a post and 500 for a reply; those limits are proposed here, not decided. Only members of his group can read them (ADR-0006). What a post may contain besides text is **BLOCKED** on record `2026-12-05-rally-post-contents`.
+1. **Post and reply.** He writes a post to his group, or a reply; he edits or deletes his own. The prototype allows 1,000 characters for a post and 500 for a reply; those limits are proposed here, not decided. Only members of his group can read the feed (ADR-0006); the one possible exception, a reviewer reading a reported item, is **BLOCKED** on record `2026-12-05-rally-moderation`. What a post may contain besides text is **BLOCKED** on record `2026-12-05-rally-post-contents`.
 2. **Report and block work, from the first release.** Every post and reply has Report and Block in its menu. What a report does and who reviews it is **BLOCKED** on record `2026-12-05-rally-moderation`; what Block does is **BLOCKED** on record `2026-12-05-rally-block`.
 3. **The Rally Call box.** Whether and how posting checks Today's Rally Call box is **BLOCKED** on record `2026-12-05-rally-call-box`.
 4. **What the first release holds** (reactions, mentions, the tag bell, team chat, the unread badge): **BLOCKED** on record `2026-12-05-rally-first-release`. Team chat also waits on what a team is (S4b, B3).
@@ -54,7 +54,7 @@ Proposed acceptance:
 | The reviewer the moderation record names | A reported post | Only that post, and only as record `2026-12-05-rally-moderation` decides (**BLOCKED**); never the group's feed | Removal of that post, as that record decides (**BLOCKED**) | As that record decides |
 
 - Every rule is enforced by server rules with negative tests in the emulator (ADR-0002, ADR-0006, ADR-0008), never by the app alone.
-- A post holds only what he typed or chose to share. Nothing in the private categories (private prayers, reflections, nutrition, injuries, body measurements, fasting) is ever part of a post or a shared card, including a card he chooses to share: a shared workout card holds the workout's lifts, sets and weights and nothing from those categories. Sharing a card is his explicit act each time (ADR-0009). Negative tests check every kind of post and card for each category.
+- The app never puts anything from his private records (private prayers, reflections, nutrition, injuries, body measurements, fasting) into a post, a reply or a card it makes for him, and no group query returns those records. What a shared workout card holds is the workout page's contract (Atlas item `c-workout`); this contract requires only that it hold nothing from those records. Sharing a card is his explicit act each time (ADR-0009). Negative tests check each kind of card the first release has. What he types himself is his own words.
 - A notification about a post carries no text of the post (ADR-0009).
 - Deleting his account removes his posts, replies, reactions and media.
 

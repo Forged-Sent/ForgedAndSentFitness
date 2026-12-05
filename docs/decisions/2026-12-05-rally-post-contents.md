@@ -15,17 +15,17 @@ atlas_item: c-rally-contents
 
 In the prototype a post is up to 1,000 characters with up to four photos or videos: photos made smaller on the phone (2,048 px, 2 MB), videos up to 20 MB and three minutes. The review found that a 30-day deletion of media is promised in the prototype's Terms and that no code does it (finding I4). What may a post contain in the first release?
 
-- **A.** Text only; a shared workout is a text card. Claude's pick.
-- **B.** Text and photos, made smaller on the phone.
+- **A.** Text only. Claude's pick.
+- **B.** Text and up to four photos, made smaller on the phone.
 - **C.** Text, photos and videos, as the prototype does.
 
 **Why A:** it opens the room without storing anyone's pictures, and photos can be added once their rules are in place.
 
-**A in full.** He writes words; there is no attach button. It costs nothing for media: no storage rules, no limits, no lifecycle. Later, photos are added as their own step. No privacy, safety or licence consequence from media.
+**A in full.** He writes words; there is no attach button. What a shared workout card shows is the workout page's contract. It costs nothing for media: no storage rules, no limits, no lifecycle. Later, photos are added as their own step. No privacy, safety, scoring or licence consequence from media.
 
-**B in full.** He can attach up to four photos. It costs storage rules under the group path, size and type checks, the keeping record's lifecycle, removal with his account, and moderation of images. Later, video is a further step. Privacy: photos show faces, homes and bodies, and his group sees them. Safety: an image can break the group's standards, so the moderation record matters more. Licence: he may only post what he may share.
+**B in full.** He can attach up to four photos (the prototype's limit, proposed; answering B approves four photos at 2,048 px and 2 MB each unless the answer says otherwise). It costs storage rules under the group path, size and type checks, the keeping record's lifecycle, removal with his account, and moderation of images. Later, video is a further step. Privacy: photos show faces, homes and bodies, and his group sees them. Safety: an image can break the group's standards, so the moderation record matters more. Licence: he may only post what he may share. Scoring: none.
 
-**C in full.** He can attach photos and videos as the prototype allows. It costs B and more: video size and length limits, storage cost, and moderation of video. Later, the largest storage bill and moderation load of any part of the app. Privacy and licence as B, with more in a video than a photo.
+**C in full.** He can attach photos and videos as the prototype allows. It costs B and more: video size and length limits, storage cost, and moderation of video. Later, more storage and more to review than photos, since a video holds more than a picture. Privacy and licence as B, with more in a video than a photo. Safety: more to moderate, and harder to review quickly. Scoring: none.
 
 ## Answer
 

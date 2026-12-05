@@ -19,7 +19,7 @@ The prototype's Rally has posts, replies, two reactions (held down to pick), men
 - **B.** A, with reactions and mentions inside his group.
 - **C.** The prototype as it is: B, with the tag bell, the unread badge and team chat channels (editing is already in the proposed baseline).
 
-**Why A:** it is the smallest room that is safe to open, and each later part can be asked about with the room in use.
+**Why A:** it is the smallest first room to build and to moderate; its safeguards are the moderation, block and keeping records, and each later part can be asked about with the room in use.
 
 **A in full.** He sees his group's posts, writes and answers, and can report and block. It costs the rules, the feed, the composer and moderation. Later, reactions and mentions are added to a room that exists. No privacy, safety, scoring or licence consequence beyond the contract's.
 

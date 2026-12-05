@@ -414,7 +414,7 @@
       "type": "contract",
       "label": "Rally: posts, media, moderation (FNS-012) is proposed, not approved",
       "waitingOn": "maintainer-approval",
-      "detail": "Proposed contract FNS-012 for the group's room. It proposes posts and replies seen only by the group, report and block from the first release, and rules on the server. Six questions in it are open records: what the first release holds, what a post may contain, who reviews a report, what Block does, how long posts are kept, and the Rally Call box. It waits on S4b for groups.",
+      "detail": "Proposed contract FNS-012 for the group's room. It proposes posts and replies whose feed only the group sees (a reviewer exception for a reported item is an open question), report and block from the first release, and rules on the server. Six questions in it are open records: what the first release holds, what a post may contain, who reviews a report, what Block does, how long posts are kept, and the Rally Call box. It waits on S4b for groups.",
       "prompts": [
         "p17",
         "p15"
