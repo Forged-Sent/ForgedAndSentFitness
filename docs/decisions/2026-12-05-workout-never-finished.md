@@ -19,9 +19,9 @@ A workout he starts belongs to the day he started it and stays open past midnigh
 - **B.** It closes by itself at the end of the day after the one he started it on; what he logged is kept in his history marked "not finished", and nothing is checked.
 - **C.** No limit, as today: it stays open until he finishes it.
 
-**Why A:** he decides what happens to his own sets, nothing is counted that he did not finish, and the card no longer stays for good.
+**Why A:** it gives him a way to clear the card himself, he decides what happens to his own sets, and nothing is counted that he did not finish.
 
-**A in full.** He sees the same card with two buttons, and a confirmation before anything is deleted. It costs a small to medium change: a delete in the store, the buttons, and tests for both, including close and reopen. Later, a discarded workout is gone from the phone; with S4a as proposed (a workout travels once, when it is finished, open record `2026-11-30-s4a-w1-two-phones-change-one-workout`), a discarded one never left the phone. Scoring: "Finish now" checks a past day's box, as finishing late does today. No privacy, safety or licence consequence.
+**A in full.** He sees the same card with two buttons, and a confirmation before anything is deleted. If he taps neither, the card stays, as today. It costs a small to medium change: a delete in the store, the buttons, and tests for both, including close and reopen. Later, a discarded workout and its sets are gone from the phone. Whether an unfinished workout could ever have left the phone depends on how S4a is decided (open record `2026-11-30-s4a-w1-two-phones-change-one-workout`; its pick sends a workout only once it is finished). Scoring: "Finish now" checks a past day's box, as finishing late does today. Privacy: Discard deletes his own data at his request. No safety or licence consequence.
 
 **B in full.** He sees the card go by itself, and his history shows the sets of a workout he did not finish, marked so. It costs more: a "not finished" state in the database (a schema change and its migration), what the history and the summary show for it, and tests. Later, every feature that reads workouts has to know a third state, and so does S4a if it ever sends them. Scoring: nothing is checked, which keeps "checked by finishing and by nothing else". No privacy, safety or licence consequence.
 

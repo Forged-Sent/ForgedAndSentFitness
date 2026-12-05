@@ -25,7 +25,7 @@ The Stop screen of the check-in and pain flow carries one fixed emergency line, 
 
 **B in full.** He reads one sentence that tells him to call emergency services if he thinks it may be an emergency. It does not name any sign, so it does not tell him when; it leaves the judgment to him, as the cut of 2026-11-24 ("should be with there doctor") leans toward. Same cost as A. Later, nothing to keep in step. Safety: a man unsure whether chest pain counts gets no help from the line. No privacy, scoring or licence consequence.
 
-**C in full.** He reads that in an emergency he calls 911. It names the number, as the prototype's health disclaimer does ("Call 911 in an emergency"), and names no sign. Same cost as A. Later, the number is right in the United States and Canada and wrong elsewhere: a man abroad, or a later release outside North America, needs another line. Safety: a number he can dial at once, and nothing about when. No privacy, scoring or licence consequence.
+**C in full.** He reads that in an emergency he calls 911. It names the number, adapted from the prototype's health disclaimer ("Call 911 in an emergency"), and names no sign. Same cost as A. Later, 911 is the number in the United States and Canada and may not reach emergency services where a man is outside them; a later release elsewhere needs another line. Safety: a number he can dial at once, and nothing about when. No privacy, scoring or licence consequence.
 
 ## Answer
 
@@ -35,8 +35,8 @@ Not answered yet.
 
 What waits on it: the emergency line on the Stop screen of FNS-008 (check-in and pain, proposed in pull request #109), which is BLOCKED there until its words are approved, and so the Stop screen's build. Answering this approves only the words of the line. It does not approve FNS-008, change that there is one line, or add a symptom list, a question or advice: those were cut on purpose (record `2026-11-28-fns-008-item-7-one-emergency-line`).
 
-Pull request #109 carries an earlier open record for the same words, `2026-11-28-fns-008-emergency-line-words`, written before records had choices and not on `main`. Once this record is answered, that one is answered by it; which of the two files stays when #109 is next brought up to date is a housekeeping step for that pull request, not a product question.
+Pull request #109 carries an earlier open record for the same words, `2026-11-28-fns-008-emergency-line-words`, written before records had choices and not on `main`. The two ask the same thing. Whether that one is dropped from #109, or this one is later marked as superseding it, is to be settled when #109 is next brought up to date; until then they are two open records for one question, and only this one is on the Decide page.
 
 ## Source
 
-The draft sentence is the maintainer's, quoted in record `2026-11-28-fns-008-item-7-one-emergency-line` and in FNS-008's requirements in pull request #109. Choice B is written from his cut of 2026-11-24, quoted in FNS-008's requirements. Choice C is the wording of the prototype's health disclaimer (`LEGAL_DOCS` in v254, `versions/app-v254.html` on branch `app/v241-bold`); the prototype has no Stop screen of its own. Written as an open record by the overnight run of 2026-12-05 (the maintainer's decision D1 of that day), branch `claude/open-questions-seven`, for the Atlas item `emergency-words`.
+The draft sentence is the maintainer's, quoted in record `2026-11-28-fns-008-item-7-one-emergency-line` and in FNS-008's requirements in pull request #109. Choice B is written from his cut of 2026-11-24, quoted in FNS-008's requirements. Choice C is adapted from the prototype's health disclaimer (`LEGAL_DOCS` in v254, `versions/app-v254.html` on branch `app/v241-bold`); the prototype has no Stop screen of its own. Written as an open record by the overnight run of 2026-12-05 (the maintainer's decision D1 of that day), branch `claude/open-questions-seven`, for the Atlas item `emergency-words`.

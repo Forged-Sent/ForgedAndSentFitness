@@ -236,7 +236,7 @@
       "type": "decision",
       "label": "ADR-0011 (rest alert notifications) and its contract addition are proposed",
       "waitingOn": "maintainer-approval",
-      "detail": "Built. In an open record: A: approve as written. B: approve with named changes: iOS after a run on an iPhone, the setting's way on the 'alerts are off' line, a receiver for the setting, and the third review's High fixed first (Claude's pick). C: not for the pilot. Approving the record does not approve the ADR or the contract by itself.",
+      "detail": "Built. In an open record: A: approve as written. B: approve with named changes: iOS after a run on an iPhone, the setting's way on the 'alerts are off' line, a receiver for the setting, and the third review's High fixed first (Claude's pick). C: not for the pilot, which needs the rule that the alert is required before any pilot to change. Approving the record does not approve the ADR or the contract by itself.",
       "prompts": [
         "p17"
       ],
@@ -256,7 +256,7 @@
       "type": "decision",
       "label": "Two additions to FNS-004 await approval: add or remove a set, and supersets drawn as one group",
       "waitingOn": "maintainer-approval",
-      "detail": "Both built and marked proposed in the contract. In an open record: A: approve both, with the eight golden images once seen (Claude's pick). B: approve with named changes to the prescription line and added rows. C: not for the pilot.",
+      "detail": "Both built and marked proposed in the contract. In an open record: A: approve both as written (Claude's pick). B: approve with named changes to the prescription line and added rows. C: not for the pilot. Approving the record does not approve FNS-004 by itself, and the eight golden images are approved apart.",
       "prompts": [
         "p17"
       ],
@@ -276,7 +276,7 @@
       "type": "decision",
       "label": "What to keep, and what to tell him, when the database file is corrupt",
       "waitingOn": "maintainer-decision",
-      "detail": "Today the app opens on Build status at every start until its data is cleared. In an open record: A: ask him, then set the file aside and start over (Claude's pick). B: start over by itself. C: save what can be read.",
+      "detail": "Today the app opens on Build status at every start until its data is cleared. In an open record: A: ask him, then set the damaged file aside until he deletes it. B: ask him, then delete it (Claude's pick). C: start over by itself. D: save what can be read.",
       "prompts": [
         "p17"
       ],
