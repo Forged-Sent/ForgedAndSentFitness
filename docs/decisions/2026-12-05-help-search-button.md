@@ -16,7 +16,7 @@ atlas_item: c-help-search
 Every page's header has a round search button, from v254's layout (decision Q1); in the app it does nothing yet. In the prototype it opens "Ask": a search over a fixed list of answers and every page's help, run on the phone, where each answer has a "take me there" button that opens the page it is about. Its footer promises an answer "in his own words" from a coach, which does not exist. What does the search button do in the first release?
 
 - **A.** A search over help that is built, run on the phone: he types a few words, sees up to six answers, and "take me there" opens the page each is about. What he types is not kept and not sent. Claude's pick.
-- **B.** No search in the first release: only each page's help. The search button is not drawn until search is built.
+- **B.** No search in the first release: only the help on each page. The search button is not drawn until search is built.
 - **C.** The search of A now, with an answer in his own words from an outside AI service recorded as the direction for later; the service itself is decided and built on its own.
 
 **Why A:** it keeps what he types on the phone, it is small and can be tested whole, and it fills a button v254's layout already draws.
