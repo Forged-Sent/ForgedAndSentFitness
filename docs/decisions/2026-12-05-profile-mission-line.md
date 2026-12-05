@@ -1,0 +1,40 @@
+---
+kind: decision
+decision_id: 2026-12-05-profile-mission-line
+title: Who sees the mission line he writes for himself?
+status: open
+decided_on:
+decided_by: maintainer
+recorded_from: the overnight run of 2026-12-05, drafting the proposed contract FNS-014 (profile)
+affects: FNS-014, FNS-002
+supersedes: none
+atlas_item: c-profile-mission
+---
+
+## Question
+
+In the prototype a man writes a short mission line ("My Mission"), shown on Today, in a morning dialog and on his profile, which every member can read. A man may write something private in it, a prayer or a struggle, which `AGENTS.md` keeps out of group queries. Who sees the mission line?
+
+- **A.** His group, as the prototype does.
+- **B.** Only he, unless he turns on "Show on my profile". Claude's pick.
+- **C.** Only he, always.
+
+**Why B:** what he writes for himself stays his until he chooses to share it, as ADR-0009 makes sharing an explicit act.
+
+**A in full.** His brothers see his line on his profile. It costs a field in his shared profile. Later, a line written as a prayer is already shared. Privacy: shared by default. No safety, scoring or licence consequence.
+
+**B in full.** He sees his line on Today; his brothers see it only if he turns sharing on. It costs the field, one switch and its rules. Later, nothing to undo. Privacy: private until he chooses. No safety, scoring or licence consequence.
+
+**C in full.** Only he sees it, on Today. It costs the field. Later, a man who wants to share it cannot. Privacy: never shared. No safety, scoring or licence consequence.
+
+## Answer
+
+Not answered yet.
+
+## Consequences
+
+What waits on it: the "Creed" item on the profile screen in the Atlas (the mission line), the line on Today, and that part of the proposed contract FNS-014 (`docs/features/profile/requirements.md`), which marks this BLOCKED. Showing it on Today is a change to FNS-002 made after the answer with prompt P18. It does not approve FNS-014.
+
+## Source
+
+The prototype v254 (`openMotto`, "My Mission" in `versions/app-v254.html` on branch `app/v241-bold`), described here and not decided; `AGENTS.md`; ADR-0009. Written as an open record by the overnight run of 2026-12-05 (decisions D1 and D4 of that day), branch `claude/contract-profile`.
