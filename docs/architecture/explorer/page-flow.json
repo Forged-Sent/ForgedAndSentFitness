@@ -1329,6 +1329,10 @@
             {
               "path": "mobile/test/features/devotional/devotional_page_test.dart",
               "contains": "when it arrives it is shown from the top, locked until he "
+            },
+            {
+              "path": "mobile/test/features/devotional/devotional_page_test.dart",
+              "contains": "a day read to its end and returned to after the clock moved "
             }
           ],
           "work": [

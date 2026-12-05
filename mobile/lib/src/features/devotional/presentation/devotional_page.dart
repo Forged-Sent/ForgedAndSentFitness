@@ -72,7 +72,8 @@ class _DevotionalPageState extends ConsumerState<DevotionalPage> {
 
   /// The date of the reading he has scrolled to its end, or null. Amen is
   /// unlocked only while the reading on screen is of that date and that date
-  /// is today. It stays unlocked if he scrolls back up, as in the prototype.
+  /// is today. It stays unlocked if he scrolls back up, as in the prototype,
+  /// and is cleared whenever the day or the reading on screen changes.
   LocalDate? _endReachedOn;
 
   /// Decision Q7: the verse opens in the BSB every time.
@@ -97,13 +98,13 @@ class _DevotionalPageState extends ConsumerState<DevotionalPage> {
     if (metrics.maxScrollExtent <= 0 ||
         metrics.pixels >= metrics.maxScrollExtent - _endMargin) {
       // Scroll notifications arrive during layout; change state after it.
-      // By then the page may be showing another reading. The end he reached
-      // is kept with the date of the reading he scrolled, so it never
-      // unlocks another one.
+      // By then the page may be showing another reading: the end counts
+      // only if the reading he scrolled is still the one on screen. It is
+      // kept with that reading's date, so it never unlocks another one.
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && _endReachedOn != shown) {
-          setState(() => _endReachedOn = shown);
-        }
+        if (!mounted || _endReachedOn == shown) return;
+        if (ref.read(todayViewModelProvider).value?.date != shown) return;
+        setState(() => _endReachedOn = shown);
       });
     }
   }
@@ -113,6 +114,7 @@ class _DevotionalPageState extends ConsumerState<DevotionalPage> {
   void _onNewDay(LocalDate? previous, LocalDate next) {
     if (previous == next) return;
     setState(() {
+      _endReachedOn = null;
       _translation = Translation.bsb;
       _saveFailed = false;
       _newDay = true;
@@ -125,7 +127,10 @@ class _DevotionalPageState extends ConsumerState<DevotionalPage> {
   /// moment, the new one still opens at the top, in the BSB.
   void _onShownDay(LocalDate? previous, LocalDate? next) {
     if (previous == null || next == null || previous == next) return;
-    setState(() => _translation = Translation.bsb);
+    setState(() {
+      _endReachedOn = null;
+      _translation = Translation.bsb;
+    });
     if (_scroll.hasClients) _scroll.jumpTo(0);
   }
 

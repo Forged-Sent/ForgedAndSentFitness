@@ -133,7 +133,7 @@ update-by: edit WORK.md then run tooling/knowledge/work_board.py --write
 	**Branch or PR:** branch `claude/s1b-v254-readings`
 	[Edit this row in WORK](WORK.md)
 - [x] **Amen's lock follows the reading on screen**
-	**Note:** None for the maintainer beyond his review. The review finding (Codex, medium) on `mobile/lib/src/features/devotional/presentation/devotional_page.dart` from S1's last review round, left unfixed then at his direction: Amen's lock now holds the date of the reading he scrolled, and Amen is refused while that differs from the reading on screen or from today's date. Two widget tests in which the new day's data arrives late failed before the fix and pass after it. No wording, schema or golden image changed. Not run on a phone
+	**Note:** None for the maintainer beyond his review. The review finding (Codex, medium) on `mobile/lib/src/features/devotional/presentation/devotional_page.dart` from S1's last review round, left unfixed then at his direction: Amen's lock now holds the date of the reading he scrolled, and Amen is refused while that differs from the reading on screen or from today's date. Two widget tests in which the new day's data arrives late failed on `main` and pass after the fix; a third keeps a day he returns to after the clock moved back locked until he reads it again. No wording, schema or golden image changed. Not run on a phone
 	**Branch or PR:** branch `claude/amen-lock-follows-reading`
 	[Edit this row in WORK](WORK.md)
 - [x] **S3 Workout logging**

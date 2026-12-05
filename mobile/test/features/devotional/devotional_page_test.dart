@@ -498,6 +498,35 @@ void main() {
       expect((await app.savedDay(tester, _nov11)).isDone(_devotional), isTrue);
       expect((await app.savedDay(tester, _nov10)).items, isEmpty);
     });
+
+    testWidgets('a day read to its end and returned to after the clock moved '
+        'back is locked again', (tester) async {
+      final app = await pumpApp(tester);
+      await openDevotional(tester);
+      // He reads the 10th to its end and does not say Amen.
+      await scrollReaderToEnd(tester);
+      expect(_amen(tester).onPressed, isNotNull);
+
+      // The clock moves to the 11th, then back to the 10th, as after a
+      // change of time zone.
+      app.clock.time = DateTime(2026, 11, 11, 0, 0, 5);
+      await tester.pump(const Duration(minutes: 1));
+      await tester.pumpAndSettle();
+      expect(find.text('November 11'), findsOneWidget);
+      app.clock.time = DateTime(2026, 11, 10, 23, 30);
+      await tester.pump(const Duration(minutes: 1));
+      await tester.pumpAndSettle();
+
+      // The 10th's reading is back, from the top, and locked until it is
+      // read to its end again.
+      expect(find.text('November 10'), findsOneWidget);
+      expect(_verse(tester), reading.bsbText);
+      expect(readerPosition(tester).pixels, 0);
+      expect(_amen(tester).onPressed, isNull);
+      expect(_amen(tester).label, 'Scroll to the bottom to say Amen');
+      await scrollReaderToEnd(tester);
+      expect(_amen(tester).onPressed, isNotNull);
+    });
   });
 
   group('Amen tapped just after midnight, before the page has changed', () {
