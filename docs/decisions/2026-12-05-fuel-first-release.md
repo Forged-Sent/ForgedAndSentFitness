@@ -17,7 +17,7 @@ The Fuel tab is a titled placeholder. The prototype's Fuel has water, a fasting 
 
 - **A.** Water only: a private daily water total against a goal.
 - **B.** Water, and a private "Fasting today" switch that gives no advice about fasting. Claude's pick.
-- **C.** B, and a private food log with daily totals; where a food's numbers come from is the record `2026-12-05-fuel-food-source`.
+- **C.** B, and a private food log with daily totals; where the numbers for a food come from is the record `2026-12-05-fuel-food-source`.
 - **D.** C, with macro bars, copy day and a 7-day chart.
 
 **Why B:** it gives him the two things Q3 and the Hydrate box already point at, all on his phone, in one small slice, and leaves food, the most sensitive part, to be decided on its own.
