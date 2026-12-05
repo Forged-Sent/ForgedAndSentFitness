@@ -116,7 +116,8 @@ class BuildTests(unittest.TestCase):
             root = Path(folder)
             config = root / "tooling/site"
             config.mkdir(parents=True)
-            for name in ("quartz.config.ts", "quartz.layout.ts", "Navigation.tsx", "Proposed.tsx", "Titles.ts", "proposed.test.mjs", "package.json", "package-lock.json"):
+            for name in ("quartz.config.ts", "quartz.layout.ts", "Navigation.tsx", "Proposed.tsx", "Titles.ts", "Decide.tsx",
+                         "decide.inline.js", "proposed.test.mjs", "package.json", "package-lock.json"):
                 (config / name).write_text("fixture", encoding="utf-8")
             quartz = root / "quartz"
             for path, value in (("site/node_modules/rehype-sanitize/package.json", "sanitizer"),
@@ -130,6 +131,22 @@ class BuildTests(unittest.TestCase):
             self.assertEqual((quartz / "node_modules/@types/hast/index.d.ts").read_text(encoding="utf-8"), "Quartz types")
             self.assertEqual((quartz / "node_modules/rehype-sanitize/node_modules/@types/hast/index.d.ts").read_text(encoding="utf-8"), "sanitizer types")
             self.assertTrue(any("--ignore-scripts" in call.args[0] for call in run.call_args_list))
+
+
+class AnswerFixtureTests(unittest.TestCase):
+    def test_a_practice_answer_is_not_counted_in_the_summary(self):
+        view = {"cards": [{"practice": False, "answers": [{"number": 1}, {"number": 2}]},
+                          {"practice": False, "answers": []},
+                          {"practice": True, "answers": [{"number": 3}]}]}
+        self.assertEqual(build.answers_shown(view), 2)
+
+    def test_made_up_answers_replace_a_failed_read_and_its_notice(self):
+        import build
+        data = {"answers": [], "answers_error": True}
+        build.use_answer_fixtures(data, Path(build.__file__).with_name("answer-fixtures.json"))
+        self.assertNotIn("answers_error", data)
+        self.assertTrue(data["answers"])
+        self.assertTrue(all("option" in answer and "author" in answer for answer in data["answers"]))
 
 
 if __name__ == "__main__":

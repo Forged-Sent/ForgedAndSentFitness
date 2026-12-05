@@ -2,6 +2,8 @@
 
 Use this for an item the [Atlas page flow](../../../architecture/explorer/README.md#app-page-flow-and-delivery) lists under **Waiting on you**. The agent does not decide anything. It lays the question out from the records, and after the maintainer answers it opens one small pull request that records the answer. The maintainer's merge is the approval.
 
+Colleagues can also say what they think about an open question on the [Decide page](https://forged-sent.github.io/ForgedAndSentFitness/decide/), and an answer the maintainer accepts there is recorded for him; once a decision is merged, [P18](P18-apply-a-decision.md) brings the files behind it into line.
+
 Copy the block. The Atlas's **Copy for [item]** button appends the item, what it blocks, the records it rests on and the source revision.
 
 ```text

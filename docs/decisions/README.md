@@ -21,7 +21,7 @@ This replaces the earlier rule that only the maintainer edits the Decisions page
 
 One file per decision. The file name is the id: `docs/decisions/<decision_id>.md`. Copy [the template](TEMPLATE.md).
 
-The front matter has exactly these nine fields, each a one-line scalar:
+The front matter has these nine required fields, each a one-line scalar:
 
 | Field | What it holds |
 |---|---|
@@ -35,8 +35,23 @@ The front matter has exactly these nine fields, each a one-line scalar:
 | `affects` | A comma-separated list of feature ids (`FNS-005`), ADR numbers (`ADR-0011`) or `process` |
 | `supersedes` | The `decision_id` this record replaces, or `none` |
 
+A record may also carry any of these six optional fields. A record without them is valid, and so is every record written before they existed:
+
+| Field | What it holds |
+|---|---|
+| `option` | The option the answer chose: its capital letter in the Question section (`A`), or `note` when the answer was given in words |
+| `proposed_by` | The GitHub name of the person whose answer the maintainer accepted |
+| `answer_number` | The number of that answer on GitHub |
+| `updated` | A comma-separated list of what has been brought into line with this decision: feature ids (`FNS-005`), ADR numbers (`ADR-0011`), prompt ids (`P08`) or paths in this repository (`docs/knowledge/WORK.md`). A name that does not exist fails the build |
+| `practice` | `yes` on the practice question, which is counted nowhere. No other record carries it |
+| `atlas_item` | The id of the decision item in the Atlas inventory that this record was written for |
+
 Quote a value that holds YAML punctuation, such as a colon followed by a space or a ` #`: `title: "Use X: the plan"`. The site's generator refuses a record that breaks these rules, and names the file and the field.
 
 The body has four sections, each a heading of its own: **Question**, **Answer**, **Consequences**, **Source**. Keep each short. The Answer quotes the maintainer. Consequences says what changes and where, and what the record does not decide. Source says where the answer was given and which pull request, contract or board row it belongs to.
+
+## A record changed by the workflow
+
+By the maintainer's decision D3 of 2026-12-02, one workflow may open the pull request that records an answer he accepted on the [Decide page](../development/DOCS-SITE.md#accepting-an-answer). It fills in `status`, `decided_on`, `option`, `proposed_by` and `answer_number`, writes the Answer section in the record's own words for the choice, and adds one line under Source. A note that came with the answer is copied as quoted text in a fenced block. It is the person's words with five things done to them: line endings made one kind, control characters removed, blank space at each end trimmed, blank space at the end of each line trimmed, and anything past 2,000 characters cut. "None of these" and "I need more information" decide nothing: they add a dated open note to the Question section. The rule above is unchanged: the record means what it says only once he merges that pull request.
 
 `README.md` and `TEMPLATE.md` in this folder are not records; the generator skips those two names. `index.md` is reserved for the generated register.

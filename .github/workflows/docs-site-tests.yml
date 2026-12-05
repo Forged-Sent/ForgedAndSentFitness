@@ -38,3 +38,5 @@ jobs:
         run: npm ci --no-audit --no-fund
       - name: Test sanitizer, security canaries and full offline build
         run: python3 tooling/site/build.py --quartz build/site-quartz --snapshot tooling/site/offline-snapshot.json
+      - name: Drive the built Decide page in a browser
+        run: python3 tooling/site/decide_browser.py --require-browser

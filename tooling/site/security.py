@@ -1,4 +1,4 @@
-"""Canaries and emitted-output checks for untrusted proposed Markdown."""
+"""Canaries and emitted-output checks for untrusted proposed Markdown and the Decide page."""
 from __future__ import annotations
 
 from html.parser import HTMLParser
@@ -52,7 +52,10 @@ class ProposalHTML(HTMLParser):
 def check_output(output: Path) -> list[dict]:
     """Return page-attributed failures; the caller decides isolation vs failure."""
     errors = []
-    for path in sorted((output / "proposed").rglob("*.html")):
+    # The Decide page carries notes typed by the team. It is held to the same rule as a
+    # proposed page, and a failure there is not isolated: it fails the build.
+    decide = [output / "decide.html"] if (output / "decide.html").is_file() else []
+    for path in sorted([*(output / "proposed").rglob("*.html"), *(output / "decide").rglob("*.html"), *decide]):
         parser = ProposalHTML()
         parser.feed(path.read_text(encoding="utf-8"))
         if parser.errors:
@@ -139,6 +142,19 @@ CANARY --> SAFE
 ''', "index.md", {"index.md", "knowledge/LIVE.md"}), encoding="utf-8")
     prepare_proposals(content, data)
     (content / "knowledge/LIVE.md").write_text(live_page(data), encoding="utf-8")
+    # The Decide page escapes every typed word before it gets here. This canary skips that
+    # on purpose, to show the sanitizer alone is enough.
+    (content / "decide").mkdir()
+    (content / "decide/index.md").write_text('''# Decide canary
+
+<section id="canary-card" class="CANARY" onclick="CANARY" style="CANARY">
+<p>DECIDE CANARY TEXT</p>
+<script>CANARY</script><img src="x" onerror="CANARY"><a href="javascript:CANARY">bad URL</a>
+<form action="https://example.invalid/"><input formaction="javascript:CANARY"></form>
+<iframe srcdoc="CANARY"></iframe><style>CANARY</style><svg onload="CANARY"></svg>
+<details id="canary-changes"><summary>Kept</summary><p>Folded text</p></details>
+</section>
+''', encoding="utf-8")
 
 
 def check_canaries(output: Path) -> None:
@@ -189,3 +205,10 @@ def check_canaries(output: Path) -> None:
         text = (output / name).read_text(encoding="utf-8")
         if "U+007F" not in text or "Preview unavailable" not in text:
             raise ValueError(f"{name}: rejected control-character canary was not reported")
+    decide = (output / "decide/index.html").read_text(encoding="utf-8")
+    article = decide[decide.index("<article"):decide.index("</article>")]
+    for kept in ('id="user-content-canary-card"', 'id="user-content-canary-changes"', "DECIDE CANARY TEXT", "<summary>Kept</summary>"):
+        if kept not in article:
+            raise ValueError(f"decide/index.html: the Decide page lost what it needs: {kept}")
+    if "CANARY\"" in article or "class=\"CANARY" in article:
+        raise ValueError("decide/index.html: a typed attribute survived the sanitizer")

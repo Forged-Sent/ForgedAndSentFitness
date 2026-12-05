@@ -4,11 +4,16 @@ import rehypeSanitize, { defaultSchema } from "rehype-sanitize"
 import { visit } from "unist-util-visit"
 import { Root } from "hast"
 
+// Pages that carry words typed by people outside a merged pull request: proposed
+// documents, and the Decide page with the team's answers. Both get the same treatment.
+export const untrusted = (slug?: string) =>
+  !!slug && (slug.startsWith("proposed/") || slug === "decide" || slug.startsWith("decide/"))
+
 export const ProposedSafety: QuartzTransformerPlugin = () => ({
   name: "ProposedSafety",
   markdownPlugins() {
     return [() => (tree, file) => {
-      if (!file.data.slug?.startsWith("proposed/")) return
+      if (!untrusted(file.data.slug)) return
       // Proposed diagrams remain source code; they never reach Mermaid's runtime.
       visit(tree, "code", (node) => { if (node.lang === "mermaid") node.lang = "text" })
     }]
@@ -27,7 +32,7 @@ export const SanitizeProposed: QuartzTransformerPlugin = () => ({
         [tag, rules.filter((rule) => !formAttributes.has(Array.isArray(rule) ? rule[0] : rule))])),
     })
     return [() => (tree: Root, file) => {
-      if (!file.data.slug?.startsWith("proposed/")) return
+      if (!untrusted(file.data.slug)) return
       // OFM has already parsed body tags. Keep proposed tags as readable text,
       // without adding unapproved pages to shared tag listings or search tags.
       if (file.data.frontmatter) file.data.frontmatter.tags = []

@@ -93,6 +93,7 @@ jobs:
           python3 -m unittest discover -s tooling/architecture -p 'test_*.py' -v
           python3 tooling/architecture/generate.py --check
           python3 tooling/architecture/build_explorer.py --check
+          python3 -m unittest discover -s tooling/decide -p 'test_*.py' -v
           python3 -m unittest discover -s tooling/review -p 'test_*.py' -v
           python3 tooling/review/review.py --help
       - name: Validate exact PR diff is reviewable in bounded slices (no AI calls)

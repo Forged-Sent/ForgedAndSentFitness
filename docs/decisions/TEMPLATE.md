@@ -8,6 +8,12 @@ decided_by: maintainer
 recorded_from: conversation of 2026-01-01
 affects: FNS-000
 supersedes: none
+# Optional fields. Remove the "# " to use one. Each is described in the README.
+# option: A
+# proposed_by: github-name
+# answer_number: 123
+# updated: FNS-000, P00, docs/knowledge/WORK.md
+# atlas_item: the-atlas-item-id
 ---
 
 Copy this file to `docs/decisions/<decision_id>.md` and replace every value above. The rules are in the [README](README.md). This file is not a record.

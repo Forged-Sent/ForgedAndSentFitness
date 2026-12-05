@@ -8,6 +8,11 @@ on:
   schedule:
     - cron: '11,26,41,56 * * * *'
   workflow_dispatch:
+    inputs:
+      quick:
+        description: Test on Linux only, as a scheduled run does. Set by the workflow that rebuilds the site for a team answer.
+        type: boolean
+        default: false
 
 permissions: {}
 concurrency:
@@ -26,6 +31,7 @@ jobs:
       pull-requests: read
       checks: read
       statuses: read
+      issues: read
     outputs:
       source_sha: ${{ steps.source.outputs.sha }}
     steps:
@@ -55,7 +61,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(github.event_name == 'schedule' && '["ubuntu-latest"]' || '["ubuntu-latest", "macos-26", "windows-latest"]') }}
+        os: ${{ fromJSON((github.event_name == 'schedule' || inputs.quick) && '["ubuntu-latest"]' || '["ubuntu-latest", "macos-26", "windows-latest"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 5
     permissions:

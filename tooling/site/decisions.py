@@ -15,6 +15,15 @@ FIELDS = ("kind", "decision_id", "title", "status", "decided_on", "decided_by",
 STATUSES = {"open", "decided", "superseded"}
 # Guidance pages at the top of docs/decisions/, not records (see its README).
 NOT_RECORDS = {"README.md", "TEMPLATE.md"}
+# Optional fields. A record without any of them is valid, and so is every record written
+# before they existed. Each one that is present must read as below.
+OPTIONAL = {
+    "option": (r"[A-Z]|note", "one capital letter, or note"),
+    "proposed_by": (r"[A-Za-z0-9][A-Za-z0-9-]{0,38}", "a GitHub name"),
+    "answer_number": (r"[1-9][0-9]{0,9}", "a whole number"),
+    "practice": (r"yes|no", "yes or no"),
+    "atlas_item": (r"[a-z0-9]+(?:-[a-z0-9]+)*", "an Atlas item id"),
+}
 
 
 @dataclass(frozen=True)
@@ -92,11 +101,34 @@ def parse_record(text: str, path: str, proposal: int | None = None) -> Decision:
             fail("decided_on", "expected a valid YYYY-MM-DD date")
     if any(not part.strip() for part in values["affects"].split(",")):
         fail("affects", "comma-separated entries must not be empty")
-    headings = set(re.findall(r"(?m)^#{1,6}[ \t]+(Question|Answer|Consequences|Source)[ \t]*#*[ \t]*$", body))
+    for key, (pattern, meaning) in OPTIONAL.items():
+        if key in values and not re.fullmatch(pattern, values[key]):
+            fail(key, f"expected {meaning}")
+    # What was updated for a decision: contract ids, prompt ids or paths. Whether each one
+    # exists is checked where the Atlas is built, which knows the files (tooling/decide/effects.py).
+    if "updated" in values and (not values["updated"] or any(not part.strip() for part in values["updated"].split(","))):
+        fail("updated", "comma-separated entries must not be empty")
+    headings = set(re.findall(r"(?m)^#{1,6}[ \t]+(Question|Answer|Consequences|Source)[ \t]*#*[ \t]*$", outside_fences(body)))
     for heading in ("Question", "Answer", "Consequences", "Source"):
         if heading not in headings:
             fail(heading, "required body section missing")
     return Decision(path, values, proposal)
+
+
+def outside_fences(body: str) -> str:
+    """The body without what stands inside a fenced block: an example there is not part of the record."""
+    kept, fence = [], None
+    for line in body.replace("\r\n", "\n").split("\n"):
+        mark = re.match(r" {0,3}(`{3,}|~{3,})(.*)\Z", line)
+        if fence is None:
+            # A line of backticks with another backtick after it opens nothing: Markdown shows it as text.
+            if mark and not (mark[1][0] == "`" and "`" in mark[2]):
+                fence = mark[1]
+            else:
+                kept.append(line)
+        elif mark and mark[1][0] == fence[0] and len(mark[1]) >= len(fence) and not mark[2].strip():
+            fence = None
+    return "\n".join(kept)
 
 
 def load_records(docs: Path, proposals: list[dict]) -> list[Decision]:
@@ -140,6 +172,8 @@ def load_records(docs: Path, proposals: list[dict]) -> list[Decision]:
 
 
 def render(records: list[Decision], fixtures: bool = False) -> str:
+    # A practice record is not a decision: it is validated like any record and listed nowhere.
+    records = [r for r in records if r.values.get("practice") != "yes"]
     lines = ["# Decision register", ""]
     if fixtures:
         lines += ["> **TEST FIXTURES — demonstration records, not project decisions.**", ""]
