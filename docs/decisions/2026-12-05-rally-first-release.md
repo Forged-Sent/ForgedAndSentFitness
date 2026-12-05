@@ -17,15 +17,15 @@ The prototype's Rally has posts, replies, two reactions (held down to pick), men
 
 - **A.** Nothing else: posts, replies, report and block. Claude's pick.
 - **B.** A, with reactions and mentions inside his group.
-- **C.** The prototype as it is: B, with the tag bell, the unread badge and team chat channels.
+- **C.** The prototype as it is: B, with the tag bell, the unread badge and team chat channels (editing is already in the proposed baseline).
 
 **Why A:** it is the smallest room that is safe to open, and each later part can be asked about with the room in use.
 
 **A in full.** He sees his group's posts, writes and answers, and can report and block. It costs the rules, the feed, the composer and moderation. Later, reactions and mentions are added to a room that exists. No privacy, safety, scoring or licence consequence beyond the contract's.
 
-**B in full.** He also sees two reactions on a post and can name a brother with "@". It costs a reaction per man per post, a member picker limited to his group, and tests. Later, a mention that notifies needs push messages with no text of the post (ADR-0009). Privacy: the picker shows only his own group. No scoring consequence while reactions earn nothing.
+**B in full.** He also sees two reactions on a post and can name a brother with "@". It costs a reaction per man per post, a member picker limited to his group, and tests. Later, a mention that notifies needs push messages with no text of the post (ADR-0009). Privacy: the picker shows only his own group. Safety: a mention can be unwelcome; block, as its record decides, covers it. No scoring consequence while reactions earn nothing. No licence consequence.
 
-**C in full.** He sees what the prototype shows. It costs B, push notifications for the tag bell, an unread count, and team chat, which needs "what is a team" answered first (S4b, B3) and is its own area (Atlas item `c-team`). Later, more for every rule to cover. Privacy: team chat is a smaller room inside the group, with its own rules. No licence consequence.
+**C in full.** He sees what the prototype shows. It costs B, push notifications for the tag bell, an unread count, and team chat, which needs "what is a team" answered first (S4b, B3) and is its own area (Atlas item `c-team`). Later, more for every rule to cover. Privacy: team chat is a smaller room inside the group, with its own rules. Safety: a second room needs report and block too. Scoring: none, though an unread badge pulls him back to the app. No licence consequence.
 
 ## Answer
 

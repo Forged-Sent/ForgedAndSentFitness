@@ -15,13 +15,13 @@ atlas_item: c-rally-box
 
 Today has a Rally Call box ("Post in the thread today"), not active yet. In the prototype, the app checks it after any post, including a shared workout, a shared challenge and the "Own it" post after a missed day, and deleting the post does not uncheck it. The 2026-11-10 review proposes that the server work out the credit from the post (journey J5). Points are hidden until server scoring (Q5) and are S4b's (B2). Does posting check the box, and which posts count?
 
-- **A.** Yes, once a day, for any post or reply he writes, confirmed by the server from the post. Claude's pick.
+- **A.** Yes, once a day, for any post or reply he writes, confirmed by the server from the post; deleting the post later does not uncheck it. Claude's pick.
 - **B.** No: the Rally Call box is a box he checks himself, and posting is separate.
 - **C.** Yes, once a day, but only for a post of his own words; shared workout and challenge cards do not count.
 
 **Why A:** it keeps the box tied to what it asks for, and the server, not the phone, decides it.
 
-**A in full.** He posts or replies, and the box checks once the server has the post. It costs a server function that marks the day for him when his first post of the day arrives, rules that let only it write the mark, and tests including a deleted post. Later, whether a deleted post unchecks the box needs a rule. Privacy: the box shows his group that he posted, which the post already shows. Scoring: the box counts toward Today's ring; any points are S4b's. No safety or licence consequence.
+**A in full.** He posts or replies, and the box checks once the server has the post. It costs a server function that marks the day for him when his first post of the day arrives, rules that let only it write the mark, and tests including a deleted post. Later, a post removed by review leaves the box checked too, unless that is changed. Privacy: the mark is on his own Today; whether any box is ever seen by his group is S4b's. Scoring: the box counts toward Today's ring; any points are S4b's. No safety or licence consequence.
 
 **B in full.** He taps the box himself, like the devotional's. It costs a small change to Today. Later, the box no longer reflects the room. Privacy: none. Scoring: as A. No safety or licence consequence.
 

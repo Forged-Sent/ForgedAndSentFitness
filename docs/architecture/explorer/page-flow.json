@@ -414,7 +414,7 @@
       "type": "contract",
       "label": "Rally: posts, media, moderation (FNS-012) is proposed, not approved",
       "waitingOn": "maintainer-approval",
-      "detail": "Proposed contract for the group's room: posts and replies only within the group, report and block working from the first release, rules enforced on the server. Six questions in it are open records: what the first release holds, what a post may contain, who reviews a report, what Block does, how long posts are kept, and the Rally Call box. It waits on S4b for groups.",
+      "detail": "Proposed contract FNS-012 for the group's room. It proposes posts and replies seen only by the group, report and block from the first release, and rules on the server. Six questions in it are open records: what the first release holds, what a post may contain, who reviews a report, what Block does, how long posts are kept, and the Rally Call box. It waits on S4b for groups.",
       "prompts": [
         "p17",
         "p15"
@@ -4033,7 +4033,7 @@
           "state": "remaining"
         },
         {
-          "label": "Attach up to four pictures or videos",
+          "label": "Pictures or videos in a post (an open question)",
           "state": "remaining",
           "blockedBy": [
             "c-rally-contents",
@@ -4074,7 +4074,7 @@
           ]
         },
         {
-          "label": "Posting checks the day's Rally Call box once",
+          "label": "Whether posting checks the Rally Call box (an open question)",
           "state": "remaining",
           "blockedBy": [
             "c-rally-box"

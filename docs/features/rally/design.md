@@ -4,16 +4,16 @@ Design page for [FNS-012](requirements.md). **Proposed, not approved, and not bu
 
 ## Shape
 
-- Posts and replies are documents under the group's path (`groups/{gid}/posts/{postId}`, replies beneath), as ADR-0006 requires. The post id is made on the phone and is the document id, created once (no overwrite), so a retry is safe.
+- Posts and replies are documents under the group's path (`groups/{gid}/posts/{postId}`, replies beneath), as ADR-0006 requires. The post id is made on the phone and is the document id, created once (no overwrite). A post waiting to send is kept in the app's own database with its id until the server has it, so it survives a restart. After an error the app reads the document by its id: if it is there and is his, it counts as sent, and nothing is written again. Tests cover a create the server committed whose answer was lost.
 - The app reads the feed with the Firebase SDK's listener and cache; it is not copied into Drift.
-- A server function, not the app, writes anything derived from a post: the Rally Call box's confirmation if the box record keeps it, report intake, and the removal of a reported post.
+- A server function, not the app, writes anything derived from a post: the Rally Call box's confirmation if record `2026-12-05-rally-call-box` chooses one, report intake, and the removal of a reported post as record `2026-12-05-rally-moderation` decides.
 - Media, if the contents record allows it, go to Storage under the group's path, with size and type rules and a lifecycle rule as the keeping record says.
 - The view and view model never import Firebase types (ADR-0005); a repository and a data adapter hold the SDK calls.
 
 ## Trust boundaries
 
 - Membership is read from membership documents by the rules (ADR-0008), never from the app's claim.
-- A blocked man and a removed man are filtered by the server's rules or queries, not only in the app.
+- A removed man is refused by the server's rules. What a block hides is **BLOCKED** on record `2026-12-05-rally-block`; whatever is chosen is enforced by the rules for a direct read of a document, not only by the queries the app makes.
 - Notifications carry no text from the post.
 
 ## What the prototype does that the app should not copy

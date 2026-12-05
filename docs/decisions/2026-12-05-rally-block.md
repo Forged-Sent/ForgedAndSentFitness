@@ -13,7 +13,7 @@ atlas_item: c-rally-block
 
 ## Question
 
-In the prototype a blocked man's posts and replies would be hidden from the man who blocked him, by a setting on his own phone, but nothing in the app can set it (finding U7). In a group of about a dozen men who meet in person, a block is rare and serious. When a man blocks a brother, what changes?
+In the prototype a blocked man's posts and replies would be hidden from the man who blocked him, by a setting on his own phone, but nothing in the app can set it (finding U7). In a group of about a dozen men who meet in person, a block is a serious step. When a man blocks a brother, what changes?
 
 - **A.** He no longer sees the posts and replies of the blocked man, on any of his phones; the blocked man sees no change.
 - **B.** Neither sees the posts and replies of the other, and the server enforces it. Claude's pick.

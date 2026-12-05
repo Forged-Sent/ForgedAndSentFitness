@@ -34,10 +34,10 @@ None yet. Proposed: a man posts to his own group, reads and answers his brothers
 
 Proposed acceptance:
 
-1. **Post and reply.** He writes a post of up to 1,000 characters to his group, or a reply of up to 500; he edits or deletes his own. Only members of his group can read them (ADR-0006). What a post may contain besides text is **BLOCKED** on record `2026-12-05-rally-post-contents`.
+1. **Post and reply.** He writes a post to his group, or a reply; he edits or deletes his own. The prototype allows 1,000 characters for a post and 500 for a reply; those limits are proposed here, not decided. Only members of his group can read them (ADR-0006). What a post may contain besides text is **BLOCKED** on record `2026-12-05-rally-post-contents`.
 2. **Report and block work, from the first release.** Every post and reply has Report and Block in its menu. What a report does and who reviews it is **BLOCKED** on record `2026-12-05-rally-moderation`; what Block does is **BLOCKED** on record `2026-12-05-rally-block`.
 3. **The Rally Call box.** Whether and how posting checks Today's Rally Call box is **BLOCKED** on record `2026-12-05-rally-call-box`.
-4. **What the first release holds** (reactions, mentions, the tag bell, team chat, the unread badge): **BLOCKED** on record `2026-12-05-rally-first-release`.
+4. **What the first release holds** (reactions, mentions, the tag bell, team chat, the unread badge): **BLOCKED** on record `2026-12-05-rally-first-release`. Team chat also waits on what a team is (S4b, B3).
 5. **How long posts and media are kept:** **BLOCKED** on record `2026-12-05-rally-keeping`.
 6. **Share to Rally** from a workout is an explicit act he chooses each time (ADR-0009); what the shared card shows belongs to the workout page's contract (Atlas item `c-workout`).
 7. **Out of scope:** the Instagram share and Bold Step (Q1); Paul and Timothy mentoring (archived, D3a of 2026-11-30); anything across groups.
@@ -51,16 +51,16 @@ Proposed acceptance:
 | A man of another group | Any of this group's posts | **No** | No | No |
 | A signed-out client | Any post | **No** | No | No |
 | A man removed from the group | The group's posts | **No**, from the moment the server removes him | No | His own, by deleting his account |
-| The reviewer the moderation record names | Reported posts | As that record says | Remove a reported post | As that record says |
+| The reviewer the moderation record names | A reported post | Only that post, and only as record `2026-12-05-rally-moderation` decides (**BLOCKED**); never the group's feed | Removal of that post, as that record decides (**BLOCKED**) | As that record decides |
 
 - Every rule is enforced by server rules with negative tests in the emulator (ADR-0002, ADR-0006, ADR-0008), never by the app alone.
-- A post holds only what he typed or chose to share. Nothing private (prayers, reflections, nutrition, injuries, body measurements, fasting) is ever added to a post by the app; sharing a workout card is his explicit act each time.
+- A post holds only what he typed or chose to share. Nothing in the private categories (private prayers, reflections, nutrition, injuries, body measurements, fasting) is ever part of a post or a shared card, including a card he chooses to share: a shared workout card holds the workout's lifts, sets and weights and nothing from those categories. Sharing a card is his explicit act each time (ADR-0009). Negative tests check every kind of post and card for each category.
 - A notification about a post carries no text of the post (ADR-0009).
 - Deleting his account removes his posts, replies, reactions and media.
 
 ## Failure, offline and migration behavior
 
-- A post is written with an id made on the phone, so a retry never makes two posts. Until the server has it, it shows as sending; a post that fails says so and keeps his words.
+- A post is written with an id made on the phone, so a retry never makes two posts. Until the server has it, it shows as sending, and it is kept on the phone with its id and words, so it survives the app being closed; a post that fails says so and keeps his words. If the server already has a post with that id from him, the post counts as sent.
 - Reading Rally needs the network; with none, the page says so and shows nothing stale as current. The feed is not copied into the app's own database (07-ARCHITECTURE: "Do not mirror feeds into Drift").
 - Accessibility: every control is labelled; text scale 1.3 does not cut text.
 - Undecided items are BLOCKED above, each with its record.
@@ -80,4 +80,4 @@ Proposed acceptance:
 | Who reviews a report, and what does it do? | `2026-12-05-rally-moderation` | Report, the reviewer's screen, store requirements |
 | What does Block do? | `2026-12-05-rally-block` | Block, the rules that read it |
 | How long are posts and media kept? | `2026-12-05-rally-keeping` | Storage lifecycle, the Terms text, account deletion |
-| Does a post check the Rally Call box? | `2026-12-05-rally-call-box` | Today's Rally Call box, a server function |
+| Does a post check the Rally Call box? | `2026-12-05-rally-call-box` | Today's Rally Call box, and a server function if the record chooses one |

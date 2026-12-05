@@ -21,11 +21,11 @@ The prototype's Terms say "Rally and challenge-proof photos and videos are delet
 
 **Why A:** it keeps the words of encouragement, keeps the promise the prototype made about media, and holds the least of what is heaviest and most personal.
 
-**A in full.** He can scroll back through the group's words; a picture is gone after 30 days and its post says so. It costs a storage lifecycle rule and a placeholder for an expired picture; if posts are text only, nothing. Later, the Terms say the same. Privacy: pictures of faces and homes do not stay. No safety, scoring or licence consequence.
+**A in full.** He can scroll back through the group's words; a picture is gone after 30 days and its post says so. It costs a storage lifecycle rule, a placeholder for an expired picture, and the removal of a post's pictures when the post is deleted; if posts are text only, nothing beyond deletion. Replies stay with their post. Later, the Terms say the same. Privacy: pictures of faces and homes do not stay. No safety, scoring or licence consequence.
 
-**B in full.** He sees the last month only. It costs a scheduled server job that removes old posts, and tests. Later, the group loses its history. Privacy: the least kept. No safety, scoring or licence consequence.
+**B in full.** He sees the last month only. It costs a scheduled server job that removes old posts with their replies and pictures, and tests. Later, the group loses its history. Privacy: the least kept. No safety, scoring or licence consequence.
 
-**C in full.** He sees everything since the group began. It costs nothing to build and the most to store. Later, removing it all is only through deletion, so account deletion must reach every post, reply and picture. Privacy: the most kept, the longest. No safety, scoring or licence consequence.
+**C in full.** He sees everything since the group began. It costs the least scheduled work: deletion by him, by the owner if the moderation record allows it, and with his account, each removing replies and pictures with the post, with rules and tests for each. It stores the most. Later, removing it all is only through deletion, so account deletion must reach every post, reply and picture. Privacy: the most kept, the longest. No safety, scoring or licence consequence.
 
 ## Answer
 
