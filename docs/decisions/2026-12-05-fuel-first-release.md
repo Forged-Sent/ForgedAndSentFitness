@@ -18,7 +18,7 @@ The Fuel tab is a titled placeholder. The prototype's Fuel has water, a fasting 
 - **A.** Water only: a private daily water total against a goal.
 - **B.** Water, and a private "Fasting today" switch that changes no box. Claude's pick.
 - **C.** B, and a private food log he fills in himself (a name and the numbers he knows), with daily totals.
-- **D.** The prototype's whole Fuel: B and C, food found by an outside service, photo and voice entry, macro bars, a 7-day chart and meal ideas shared with the group.
+- **D.** The whole Fuel of the prototype: B and C, food found by an outside service, photo and voice entry, macro bars, a 7-day chart and meal ideas shared with the group.
 
 **Why B:** it gives him the two things Q3 and the Hydrate box already point at, all on his phone, in one small slice, and leaves food, the most sensitive part, to be decided on its own.
 
