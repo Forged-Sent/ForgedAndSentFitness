@@ -1,0 +1,26 @@
+# Weekly challenges design (proposed)
+
+Design page for [FNS-013](requirements.md). **Proposed, not approved, and not built.** Everything here is a proposal for the implementing pull requests to confirm or change in review. The open questions and their records are on the requirements page.
+
+## Shape
+
+- The challenge content is read from the bundled copy of `seed/weekly-challenges.json` (L11).
+- An attempt is a fact the phone writes once under the group's path, with an id made on the phone (ADR-0006, ADR-0007). A server function checks the deadline against the server's clock and refuses a late attempt; another works out standings into the ledger. The phone never computes a score.
+- Proof, if the proof record keeps it, goes to Storage under the group's path with size and type rules, read rules as the viewer record decides, and removal with his account.
+- The page lives under `mobile/lib/src/features/challenges/` with a view, a view model and a repository (ADR-0005); Firebase types stay in a data adapter.
+
+## What the prototype does that the app should not copy
+
+Observations of v254, not decided behavior:
+
+- **The deadline is checked against the phone's clock** (`chalIsOpen` with the device date): a man can change his phone's date.
+- **Scores are worked out in every browser from everyone's results** (`chalStandings`), including an age bracket from a birthday each man types in, which every member's phone can read.
+- **Every member can read every attempt and watch every proof video** (`openChalProof`).
+- **Proof is "optional, on your honor"**, while the review calls video proof the direction.
+- **Protector and Bold Step are challenge slots added in code** and not in `seed/`, carrying points with no decision.
+- **Account deletion does not remove challenge results or proof media.**
+- **The "Under 30" bracket starts at 0**, with nothing that keeps the app to adults.
+
+## Options
+
+The choices for each open question, with their costs, are in the records listed on the requirements page. Claude's picks there are recommendations only.

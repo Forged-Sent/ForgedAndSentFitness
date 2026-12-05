@@ -375,15 +375,106 @@
     },
     {
       "id": "c-challenges",
-      "type": "decision",
-      "label": "Weekly challenges",
-      "waitingOn": "maintainer-decision",
-      "detail": "The approved direction needs video proof in the first challenge release, and a deadline the server enforces. Scoring waits on S4b.",
+      "type": "contract",
+      "label": "Weekly challenges (FNS-013) is proposed, not approved",
+      "waitingOn": "maintainer-approval",
+      "detail": "Proposed contract: content from seed/ (L11), attempts under the group path, a deadline the server keeps, scores only from the server. Five questions in it are open records: which challenges the first release has, whether video proof is required, who may watch it, when the week closes, and how men are grouped for ranking. Scoring waits on S4b.",
       "prompts": [
         "p17",
         "p15"
       ],
-      "family": "No approved contract yet"
+      "contract": "FNS-013",
+      "work": "Weekly challenges: proposed contract",
+      "evidence": [
+        {
+          "path": "docs/features/weekly-challenges/requirements.md"
+        }
+      ]
+    },
+    {
+      "id": "c-challenges-scope",
+      "type": "decision",
+      "label": "Which weekly challenges the first challenge release has",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: Family, Iron and Endure; Family first and the ranked two later; or Protector added as a fourth slot.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-05-challenges-first-release.md",
+      "family": "Weekly challenges (FNS-013): questions open in the contract",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-05-challenges-first-release.md"
+        }
+      ]
+    },
+    {
+      "id": "c-challenges-proof",
+      "type": "decision",
+      "label": "Whether video proof is required for a ranked challenge attempt",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: required to send; required to be ranked; or optional as the prototype. The review's 'approved direction' is not a record.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-05-challenges-proof.md",
+      "family": "Weekly challenges (FNS-013): questions open in the contract",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-05-challenges-proof.md"
+        }
+      ]
+    },
+    {
+      "id": "c-challenges-viewers",
+      "type": "decision",
+      "label": "Who may watch a man's challenge proof",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: the man and the owner; every member of his group; or one member picked as checker.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-05-challenges-proof-viewers.md",
+      "family": "Weekly challenges (FNS-013): questions open in the contract",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-05-challenges-proof-viewers.md"
+        }
+      ]
+    },
+    {
+      "id": "c-challenges-deadline",
+      "type": "decision",
+      "label": "When a weekly challenge closes, and for whom",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: one server time, Sunday 8 AM Arizona; a time each owner sets; or A with a day of grace for an earlier recording.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-05-challenges-deadline.md",
+      "family": "Weekly challenges (FNS-013): questions open in the contract",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-05-challenges-deadline.md"
+        }
+      ]
+    },
+    {
+      "id": "c-challenges-brackets",
+      "type": "decision",
+      "label": "Whether ranked challenge results are grouped by age",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: five brackets from a private birthday; one ranking; or brackets that merge when small.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-05-challenges-age-brackets.md",
+      "family": "Weekly challenges (FNS-013): questions open in the contract",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-05-challenges-age-brackets.md"
+        }
+      ]
     },
     {
       "id": "c-journal",
@@ -1965,7 +2056,8 @@
           "label": "Weekly challenge buttons",
           "state": "remaining",
           "blockedBy": [
-            "c-challenges"
+            "c-challenges",
+            "c-challenges-scope"
           ]
         },
         {
@@ -2908,16 +3000,22 @@
       "availability": "planned",
       "outcome": "Take part in a challenge whose results can be trusted.",
       "gap": "Not started. The prototype enforces the deadline on the phone's clock; the approved direction needs video proof in the first challenge release.",
-      "nextAction": "Write the challenge contract after S4b; scoring is server data.",
+      "nextAction": "Answer the five open questions in FNS-013, then approve or change the contract; scoring waits on S4b.",
       "waitingOn": "maintainer-decision",
       "items": [
         {
           "label": "Challenge versions and standards",
-          "state": "remaining"
+          "state": "remaining",
+          "blockedBy": [
+            "c-challenges-scope"
+          ]
         },
         {
           "label": "Standings by age bracket",
-          "state": "remaining"
+          "state": "remaining",
+          "blockedBy": [
+            "c-challenges-brackets"
+          ]
         },
         {
           "label": "Attempts",
@@ -2925,7 +3023,11 @@
         },
         {
           "label": "Video proof",
-          "state": "remaining"
+          "state": "remaining",
+          "blockedBy": [
+            "c-challenges-proof",
+            "c-challenges-viewers"
+          ]
         },
         {
           "label": "Stopwatch",
@@ -2933,7 +3035,10 @@
         },
         {
           "label": "The server rejects a submission after the deadline",
-          "state": "remaining"
+          "state": "remaining",
+          "blockedBy": [
+            "c-challenges-deadline"
+          ]
         }
       ],
       "blockedBy": [
@@ -2990,6 +3095,9 @@
         "p17",
         "p15",
         "p10"
+      ],
+      "requirements": [
+        "FNS-013"
       ]
     },
     {
