@@ -98,6 +98,8 @@
         lines('Built, with no test of its own on record:', s.items.filter(function (i) { return i.built && !i.tested; }).map(function (i) { return i.label; })) +
         lines('What he moves through on this screen:', s.states.map(function (st) { return st.label + ' [' + (st.availability === 'implemented' ? 'Built' : 'Planned') + ']'; })) +
         lines('Contracts:', s.contracts.map(function (c) { return c.id + ' ' + c.title + ' [' + c.status + ']' + (c.path ? ' ' + c.path : c.pr ? ' in PR #' + c.pr : '') + (c.path ? needsNote(needs(c.path)) : ''); })) +
+        lines('Task prompts that still say what they said before a decision:', s.prompts.map(function (id) { return prompts.get(id); })
+          .filter(function (p) { return needs(p.path).length; }).map(function (p) { return p.label + ' ' + p.path + needsNote(needs(p.path)); })) +
         lines('Acceptance on record:', (s.acceptance || []).map(function (a) { return a.text; })) +
         lines('Routes:', s.routes.map(function (r) { return r.path; }).concat(s.proposedRoute ? ['proposed, not built: ' + s.proposedRoute.path] : [])) +
         lines('Files:', s.parts.map(function (p) { return p.path + ' (' + p.label + ')'; })) +

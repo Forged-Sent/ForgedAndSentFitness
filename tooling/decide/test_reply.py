@@ -56,11 +56,13 @@ class FakeGitHub:
         return self.roles.get(login)
 
     def comments(self, number):
-        return self._comments
+        # Only that answer's. A comment a test adds by hand, with no number, is on answer 7.
+        return [comment for comment in self._comments if comment.get("issue", 7) == number]
 
     def comment(self, number, text):
         self.posted.append((number, text))
-        self._comments.append({"id": 100 + len(self._comments), "body": text, "user": {"type": "Bot", "login": "github-actions[bot]"}})
+        self._comments.append({"id": 100 + len(self._comments), "issue": number, "body": text,
+                               "user": {"type": "Bot", "login": "github-actions[bot]"}})
 
     def edit_comment(self, comment_id, text):
         self.edited.append((comment_id, text))
@@ -248,6 +250,20 @@ class ReplyTests(unittest.TestCase):
         self.assertEqual((len(api.posted), len(api.edited), len(api._comments)), (1, 3, 1))
         self.assertIn("> A. It never leaves the phone.", api._comments[0]["body"])
         self.assertNotIn("Something he typed", " ".join(text for _, text in api.edited))
+
+    def test_a_reply_under_one_answer_leaves_the_reply_under_another_alone(self):
+        api = FakeGitHub(issue(number=5, login="Chadillac12"), issue(number=7))
+        run(api, number=5)
+        self.assertEqual([c["issue"] for c in api._comments], [5])
+        first = dict(api.comments(5)[0])
+        self.assertEqual(run(api, number=7), "ok: replied")
+        self.assertEqual((len(api.posted), api.edited), (2, []))
+        self.assertEqual((api.comments(5), [c["issue"] for c in api.comments(7)]), ([first], [7]))
+        # Editing the second answer rewrites the reply under the second answer and no other.
+        api.issues[7]["body"] = body(option="B. A copy is kept for thirty days.")
+        self.assertEqual(run(api, number=7), "ok: updated")
+        self.assertEqual(api.comments(5), [first])
+        self.assertEqual([ident for ident, _ in api.edited], [api.comments(7)[0]["id"]])
 
     def test_only_its_own_comment_is_rewritten(self):
         api = FakeGitHub(issue())

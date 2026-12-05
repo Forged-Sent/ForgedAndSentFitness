@@ -87,7 +87,7 @@ Each of these is separate, and none deletes anything:
 | Pull requests opening when you accept | **Actions**, then **Record an accepted answer**, then the **...** menu, then **Disable workflow**. A decision is then recorded with prompt P17, as before |
 | Replies under answers | Disable **Answer to a decision** the same way |
 | The site rebuilding for each answer | Disable **Answer shows on the site**. Answers then show at the next scheduled build |
-| Colleagues posting at all | Delete `.github/ISSUE_TEMPLATE/decision-answer.yml` in a pull request. **Post my answer** then opens a blank page on GitHub |
+| The filled-in form | Delete `.github/ISSUE_TEMPLATE/decision-answer.yml` in a pull request. **Post my answer** then opens GitHub's blank new-issue page. Anyone can still open an issue by hand, as on any public repository; one without the form's three fields is not read as an answer, and with the workflows above disabled nothing reads it at all |
 | Any workflow opening a pull request | Untick **Allow GitHub Actions to create and approve pull requests** |
 
 Answers already posted stay on GitHub. Closing one takes it off the page.

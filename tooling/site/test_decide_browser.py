@@ -9,7 +9,9 @@ wrong address fails.
 The page as Quartz really emits it is driven the same way by ``decide_browser.py`` run as
 a script, after a build; the pull request workflow does that.
 """
+import contextlib
 import copy
+import io
 from pathlib import Path
 import re
 import sys
@@ -93,6 +95,40 @@ class EmptyPageTests(unittest.TestCase):
 class CheckTests(unittest.TestCase):
     """The check itself, on reports made up here: it has to fail when the page is wrong."""
 
+    def test_the_sandbox_is_given_up_only_when_the_browser_cannot_start_with_it(self):
+        # Needs no browser: the two ways of starting it are stood in for here.
+        tried = []
+
+        def starts_either_way(executable, address, sandbox):
+            tried.append(sandbox)
+            return {"cards": []}
+
+        def needs_no_sandbox(executable, address, sandbox):
+            tried.append(sandbox)
+            if sandbox:
+                raise decide_browser.BrowserUnavailable("the browser returned no page (exit 1)")
+            return {"cards": []}
+
+        def never_starts(executable, address, sandbox):
+            tried.append(sandbox)
+            raise decide_browser.BrowserUnavailable("with" if sandbox else "without")
+
+        with patch.object(decide_browser, "load", starts_either_way):
+            self.assertEqual(decide_browser.run("chrome", "http://127.0.0.1/"), {"cards": []})
+        self.assertEqual(tried, [True])
+        tried.clear()
+        said = io.StringIO()
+        with patch.object(decide_browser, "load", needs_no_sandbox), contextlib.redirect_stderr(said):
+            self.assertEqual(decide_browser.run("chrome", "http://127.0.0.1/"), {"cards": []})
+        self.assertEqual(tried, [True, False])
+        self.assertIn("it was run without it", said.getvalue())
+        tried.clear()
+        with patch.object(decide_browser, "load", never_starts), self.assertRaisesRegex(decide_browser.BrowserUnavailable, "^with$"):
+            decide_browser.run("chrome", "http://127.0.0.1/")
+        self.assertEqual(tried, [True, False])
+        source = Path(decide_browser.__file__).read_text(encoding="utf-8")
+        self.assertEqual(source.count('"--no-sandbox"'), 1)
+
     def test_an_empty_report_is_right_only_when_there_is_no_question(self):
         # Needs no browser: the report is made up here.
         empty = {"slug": "decide/index", "from": "", "cards": []}
@@ -169,13 +205,16 @@ class CheckTests(unittest.TestCase):
         def press_never_heard(result):
             self.card(FUEL)["pressed"] = None
 
+        def card_twice(result):
+            result["cards"].append(copy.deepcopy(self.card(W1)))
+
         def never_ready(result):
             result.clear()
             result["error"] = "the controls never appeared"
 
         for change in (letter_only, missing_choice, other_question, elsewhere, extra_field, preselected,
                        postable_at_once, card_dropped, wrong_page, never_ready, note_only_with_a_choice_that_is_not_lettered,
-                       note_dropped_beside_a_choice, press_cancelled, press_goes_elsewhere, press_never_heard):
+                       note_dropped_beside_a_choice, press_cancelled, press_goes_elsewhere, press_never_heard, card_twice):
             self.setUp()
             change(self.result)
             self.assertNotEqual(decide_browser.problems(self.result, self.questions), [], change.__name__)

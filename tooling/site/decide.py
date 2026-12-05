@@ -49,7 +49,8 @@ def view(root: Path, snapshot: dict) -> dict:
                       "note": answer_rules.clean_note(str(answer.get("note", "")))})
     current = answer_rules.newest_per_person(valid)
     # When GitHub could not be asked, nothing is known about who answered: no card may say "nobody".
-    unread = bool(snapshot.get("answers_error"))
+    # The same when the snapshot was made without asking at all: no "answers" in it is not an empty list.
+    unread = bool(snapshot.get("answers_error")) or "answers" not in snapshot
     cards = []
     for question in data["questions"]:
         mine = [a for a in current if a["question"] == question["id"]]

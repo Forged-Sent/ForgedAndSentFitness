@@ -92,7 +92,9 @@ def digest(issue: dict) -> str:
 
 def asked(question: dict) -> str:
     """The same kind of mark for the question as it was read: its name, its words and its choices."""
+    # `wording` is the builder's mark of the question's full text; `detail` is only what a card shows of it.
     read = {"id": question["id"], "title": question.get("title") or "", "detail": question.get("detail") or "",
+            "wording": question.get("wording") or "",
             "options": [[option["key"], option["text"]] for option in question.get("options") or []]}
     return hashlib.sha256(json.dumps(read, sort_keys=True, ensure_ascii=True).encode("utf-8")).hexdigest()
 

@@ -98,8 +98,24 @@ def grants(workflow):
     return found
 
 
+def declares(workflow):
+    """Whether every job's token is limited by a permissions line: one at the top, or one on each job.
+
+    A job with neither gets the repository's default token, and that default may be read and write.
+    A comment line is not read, so one at the left margin cannot end the list of jobs early.
+    """
+    workflow = "\n".join(line for line in workflow.split("\n") if not line.lstrip().startswith("#"))
+    if re.search(r"(?m)^permissions:", workflow):
+        return True
+    body = re.search(r"(?ms)^jobs:\n(.*?)(?=^\S|\Z)", workflow)
+    jobs = re.split(r"(?m)^  (?=[A-Za-z_][\w-]*:)", body[1])[1:] if body else []
+    return bool(jobs) and all(re.search(r"(?m)^    permissions:", job) for job in jobs)
+
+
 def writes_contents(workflow):
-    """Whether a workflow may write to the repository's files, or grants something this check cannot read."""
+    """Whether a workflow may write to the repository's files, grants something this check cannot read, or limits nothing."""
+    if not declares(workflow):
+        return True
     try:
         return ("contents", "write") in grants(workflow)
     except NotPlain:
@@ -382,8 +398,19 @@ class RecordWorkflowTests(unittest.TestCase):
                 grants(text)
         for text in ("permissions:\n  contents: read\n", "permissions: {}\n", "permissions: {}   # nothing\n",
                      "# contents: write is what this job does not have\npermissions:\n  contents: read\n", "permissions:\n  discussions: write\n",
-                     "with:\n  additional_permissions: |\n    contents: write\n", "permissions:\n  contents: none\n  id-token: write\n"):
+                     "permissions: {}\nwith:\n  additional_permissions: |\n    contents: write\n", "permissions:\n  contents: none\n  id-token: write\n",
+                     "jobs:\n  a:\n    permissions:\n      contents: read\n  b:\n    permissions: {}\n"):
             self.assertFalse(writes_contents(text), text)
+
+    def test_a_workflow_that_limits_nothing_counts_as_a_writer(self):
+        for text in ("on: push\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps: []\n", "on: push\n", "",
+                     "jobs:\n  a:\n    permissions:\n      contents: read\n  b:\n    runs-on: ubuntu-latest\n",
+                     "# permissions: {}\njobs:\n  a:\n    steps:\n      - permissions: {}\n", "  permissions: {}\njobs:\n  a:\n    runs-on: x\n",
+                     "jobs:\n  a:\n    permissions: {}\n# the next job\n  b:\n    runs-on: ubuntu-latest\n"):
+            self.assertFalse(declares(text), text)
+            self.assertTrue(writes_contents(text), text)
+        for path in sorted((ROOT / ".github/workflows").glob("*.y*ml")):
+            self.assertTrue(declares(path.read_text(encoding="utf-8")), path.name)
 
     def test_every_workflow_of_this_repository_writes_its_permissions_the_plain_way(self):
         for path in sorted((ROOT / ".github/workflows").glob("*.y*ml")):

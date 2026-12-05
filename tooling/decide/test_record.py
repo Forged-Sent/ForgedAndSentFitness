@@ -269,6 +269,7 @@ class PlanTests(unittest.TestCase):
         self.assertIs(record.accepted_as_read(handed, other), record.EDITED)
         # The question changed on main between the two jobs, under the same name and with the chosen words as they were.
         for change in ({"title": "What happens when three phones change one workout?"}, {"detail": "Only when he is offline."},
+                       {"wording": "a condition past what a card shows was rewritten"},
                        {"options": [W1["options"][0], {**W1["options"][1], "text": "Both are kept."}]},
                        {"options": W1["options"] + [{"key": "C", "text": "Neither.", "recommended": False}]}):
             again = plan(self.good(), data={"questions": [{**W1, **change}, FUEL], "decided": [DONE]})
@@ -779,7 +780,8 @@ class RealQuestionTests(unittest.TestCase):
 
     @staticmethod
     def status(root):
-        return subprocess.run(["git", "status", "--porcelain", "--", "docs/decisions"], cwd=root, capture_output=True, text=True).stdout
+        return subprocess.run(["git", "status", "--porcelain", "--", "docs/decisions"], cwd=root, capture_output=True, text=True,
+                              check=True).stdout
 
 
 class MainTests(unittest.TestCase):

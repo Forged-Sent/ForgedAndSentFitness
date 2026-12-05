@@ -125,9 +125,25 @@ class BrowserUnavailable(Exception):
 
 
 def run(executable: str, address: str) -> dict:
-    """Load one address and return what the driver reported."""
+    """Load one address and return what the driver reported.
+
+    The browser runs with its sandbox. Some runners do not let it start that way; only then is it
+    run once more without, and that is said. The pages are this repository's own, served from loopback.
+    """
+    try:
+        return load(executable, address, sandbox=True)
+    except BrowserUnavailable as first:
+        try:
+            result = load(executable, address, sandbox=False)
+        except BrowserUnavailable:
+            raise first from None
+        print(f"NOTE: the browser did not start with its sandbox ({first}); it was run without it.", file=sys.stderr)
+        return result
+
+
+def load(executable: str, address: str, sandbox: bool) -> dict:
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
-        command = [executable, "--headless=new", "--disable-gpu", "--no-sandbox", "--no-first-run", "--disable-extensions",
+        command = [executable, "--headless=new", "--disable-gpu", *([] if sandbox else ["--no-sandbox"]), "--no-first-run", "--disable-extensions",
                    f"--user-data-dir={Path(folder) / 'profile'}", "--virtual-time-budget=20000", "--dump-dom", address]
         try:
             done = subprocess.run(command, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=180)
@@ -173,6 +189,9 @@ def problems(result: dict, questions: list[dict]) -> list[str]:
     known = decide.question_source.by_id({"questions": questions})
     cards = {card["id"].removeprefix("user-content-"): card for card in result["cards"]}
     found = []
+    if len(cards) != len(result["cards"]):
+        names = [card["id"] for card in result["cards"]]
+        found.append(f"a card is on the page more than once: {sorted({name for name in names if names.count(name) > 1})[:5]}")
     if set(cards) != {q["id"] for q in questions}:
         found.append(f"the cards are not the open questions: {sorted(set(cards) ^ {q['id'] for q in questions})[:5]}")
     for question in questions:

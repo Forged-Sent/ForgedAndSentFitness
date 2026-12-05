@@ -396,8 +396,17 @@ class CollectTests(unittest.TestCase):
         # No answer is dropped quietly: the page says the answers could not be read.
         self.assertEqual((snapshot["answers"], snapshot["answers_error"]), ([], True))
 
-    def test_snapshot_without_answers_reads_as_none(self):
-        self.assertEqual(decide.view(ROOT, {"pull_requests": []})["waiting"], [])
+    def test_a_snapshot_without_answers_was_not_read_and_does_not_say_nobody(self):
+        view = decide.view(ROOT, {"pull_requests": []})
+        self.assertEqual((view["waiting"], view["unread"]), ([], True))
+        page = decide.page(view)
+        self.assertIn("could not be read", page)
+        self.assertNotIn("Nobody has answered yet", page)
+        self.assertNotIn('id="decide-filter"', page)
+        # An empty list is an answer from GitHub: nobody has.
+        read = decide.view(ROOT, {"pull_requests": [], "answers": []})
+        self.assertFalse(read["unread"])
+        self.assertIn("Nobody has answered yet", decide.page(read))
 
 
 class RepositoryTests(unittest.TestCase):

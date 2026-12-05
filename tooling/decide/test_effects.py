@@ -212,6 +212,29 @@ class EffectsTests(unittest.TestCase):
         with self.assertRaises(Fault):
             self.run_effects("decided", " 2026-12-03", "updated: NOT-A-FILE.md\n", "One.", known_extra=("AGENTS.md",))
 
+    def test_a_change_past_what_a_card_shows_still_changes_the_questions_mark(self):
+        long = "The scenario.\n\n" + "word " * 600
+        first = self.run_effects(context=long + "Only on a shared phone.\n\n")["questions"]
+        second = self.run_effects(context=long + "Only on his own phone.\n\n")["questions"]
+        one, other = (next(q for q in found if q["id"] == "2026-12-01-example") for found in (first, second))
+        self.assertEqual(one["detail"], other["detail"])
+        self.assertNotIn("shared phone", one["detail"])
+        self.assertRegex(one["wording"], r"\A[0-9a-f]{64}\Z")
+        self.assertNotEqual(one["wording"], other["wording"])
+        again = next(q for q in self.run_effects(context=long + "Only on a shared phone.\n\n")["questions"] if q["id"] == "2026-12-01-example")
+        self.assertEqual(one["wording"], again["wording"])
+        # A question with no record has its words in the inventory: the mark is of those.
+        atlas = next(q for q in first if q["id"] == "atlas-c-fuel")
+        self.assertEqual(atlas["wording"], effects.wording("What does Fuel log?", "Water or food.", []))
+        self.assertNotEqual(atlas["wording"], effects.wording("What does Fuel log?", "Water, food or both.", []))
+
+    def test_a_file_named_by_its_id_has_to_be_in_the_checkout_too(self):
+        for named, path in (("FNS-005", CONTRACT), ("P08", PROMPT), ("ADR-0005", ADR)):
+            extra = f"option: A\nupdated: {named}\n"
+            self.run_effects("decided", " 2026-12-03", extra, "One.")
+            with self.subTest(named=named), self.assertRaisesRegex(Fault, f"updated: names a file that does not exist: {named} \\({path}\\)"):
+                self.run_effects("decided", " 2026-12-03", extra, "One.", gone=(path,))
+
     def test_a_tracked_file_that_is_gone_from_the_checkout_cannot_be_named_as_updated(self):
         named = "option: A\nupdated: docs/knowledge/WORK.md\n"
         self.assertNotIn(WORK, self.run_effects("decided", " 2026-12-03", named, "One.")["needsUpdate"])
@@ -331,8 +354,11 @@ class AtlasPageTests(unittest.TestCase):
         self.assertIn("function needs(path) { return (data.needsUpdate || {})[path] || []; }", self.script)
         self.assertEqual(self.script.count("needsTag("), 4)       # its definition, and a contract, a prompt and a board row
         # In a copied brief: a screen's contracts and board rows, and a release item's board rows.
-        self.assertEqual(self.script.count("needsNote("), 4)
+        self.assertEqual(self.script.count("needsNote("), 5)
         self.assertEqual(self.script.count("needsNote(rowNeeds(w.title))"), 2)
+        # A screen's brief names each of its task prompts that a decision has overtaken.
+        self.assertIn(".filter(function (p) { return needs(p.path).length; }).map(function (p) { return p.label + ' ' + p.path + needsNote(needs(p.path)); })",
+                      self.script)
         self.assertIn("'Decided, still to apply · '", self.script)
         self.assertIn("it does not fail the build", self.script)
 

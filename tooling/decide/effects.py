@@ -19,6 +19,8 @@ Python 3.11+, stdlib only.
 """
 from __future__ import annotations
 
+import hashlib
+import json
 import re
 import runpy
 from pathlib import Path, PurePosixPath
@@ -69,6 +71,16 @@ def apply_brief(record: dict) -> str:
             f"Record: {record['path']}\nDecided on: {record['decidedOn']}\n"
             f"Question: {record['title']}\nAnswer: {record.get('answerText', record['answer'])}\n"
             f"\nMarked \"Needs update\" for this decision:\n{rows}\n")
+
+
+def wording(title: str, context: str, options: list[dict]) -> str:
+    """A fixed-format mark of everything a question says, to tell whether it changed. Shown nowhere.
+
+    A card shows an excerpt of a long question. The workflow that records an accepted answer
+    compares this mark instead, so a change beyond the excerpt is still a change.
+    """
+    read = {"title": title, "context": context, "options": [[option["key"], option["text"]] for option in options]}
+    return hashlib.sha256(json.dumps(read, sort_keys=True, ensure_ascii=True).encode("utf-8")).hexdigest()
 
 
 def excerpt(text: str, limit: int) -> str:
@@ -170,21 +182,26 @@ def decision_effects(root: Path, known: set[str], data: dict, fail) -> None:
         for entry in record["updated"]:
             # A reference that leads nowhere is a fault in the record, never drift.
             if entry in contracts:
-                named.add(contracts[entry]["path"])
+                found = contracts[entry]["path"]
             elif entry in adrs:
-                named.add(adrs[entry])
+                found = adrs[entry]
             elif entry.lower() in prompts:
-                named.add(prompts[entry.lower()]["path"])
+                found = prompts[entry.lower()]["path"]
             elif entry.startswith("/") or "\\" in entry or ".." in PurePosixPath(entry).parts:
                 fail(f"{where}: {entry!r} is not a path inside this repository")
-            elif entry in known and (root / entry).is_file():
-                # A path, at the top of the repository (AGENTS.md) or below it. Tracked and present:
-                # a file deleted from the checkout cannot be what was brought into line.
-                named.add(entry)
-            elif "/" in entry:
-                fail(f"{where}: names a file that does not exist: {entry}")
+                continue
+            elif entry in known or "/" in entry:
+                # A path, at the top of the repository (AGENTS.md) or below it.
+                found = entry
             else:
                 fail(f"{where}: names {entry!r}, which is not a file, a contract id or a prompt id")
+                continue
+            # Tracked and present, whichever way it was named: a file that is not in the checkout
+            # cannot be what was brought into line.
+            if not found or found not in known or not (root / found).is_file():
+                fail(f"{where}: names a file that does not exist: {entry}" + ("" if found in (entry, None) else f" ({found})"))
+                continue
+            named.add(found)
         ids = by_record.get(path, set())
         holds = held(ids)
         files = affected(holds, record["affects"])
@@ -200,7 +217,8 @@ def decision_effects(root: Path, known: set[str], data: dict, fail) -> None:
             # What the record says besides its lettered lines: the scenario and the terms a
             # colleague needs to choose. One paragraph per line.
             detail = excerpt("\n".join(record["context"]), DETAIL_LIMIT)
-            questions.append({**summary, "kind": "record", "detail": detail, "options": record["options"]})
+            questions.append({**summary, "kind": "record", "detail": detail, "options": record["options"],
+                              "wording": wording(record["title"], "\n".join(record["context"]), record["options"])})
         elif record["status"] == "decided":
             for entry in files:
                 entry["updated"] = entry["path"] in named
@@ -237,7 +255,8 @@ def decision_effects(root: Path, known: set[str], data: dict, fail) -> None:
         questions.append({"id": ATLAS_PREFIX + blocker["id"], "kind": "atlas", "practice": False, "aliases": [],
                           "title": blocker["label"], "detail": blocker["detail"], "path": None,
                           "blockers": [blocker["id"]], "options": [], "holds": holds,
-                          "affected": affected(holds, []), "notHere": [], "weight": weight(holds)})
+                          "affected": affected(holds, []), "notHere": [], "weight": weight(holds),
+                          "wording": wording(blocker["label"], blocker["detail"], [])})
 
     # What holds up the most comes first; the practice question is always last.
     questions.sort(key=lambda q: (q["practice"], -q["weight"], q["id"]))
