@@ -19,6 +19,10 @@ update-by: edit WORK.md then run tooling/knowledge/work_board.py --write
 
 ## Waiting
 
+- [ ] **Tell the team when a question waits**
+	**Waiting on:** Maintainer: after the merge, run **Tell the team a decision waits** by hand and check who was told, then set the practice question back to open. The steps are in `docs/development/DECIDE-FROM-THE-SITE.md` under "The test after merging". Nothing has been posted yet
+	**Branch or PR:** branch `claude/decisions-rule-and-notify`
+	[Edit this row in WORK](WORK.md)
 - [ ] **Decide from the site**
 	**Waiting on:** Maintainer: tick the Actions setting that lets a workflow open pull requests, give colleagues the Triage role, then run the practice question. The steps are in `docs/development/DECIDE-FROM-THE-SITE.md`
 	**Branch or PR:** branch `claude/decide-from-the-site`

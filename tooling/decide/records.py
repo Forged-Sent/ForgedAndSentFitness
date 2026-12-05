@@ -11,7 +11,7 @@ import re
 
 SECTIONS = ("Question", "Answer", "Consequences", "Source")
 # Optional fields a record may carry. A record without them is valid.
-OPTIONAL_FIELDS = ("option", "proposed_by", "answer_number", "updated", "practice", "atlas_item")
+OPTIONAL_FIELDS = ("option", "proposed_by", "answer_number", "updated", "practice", "atlas_item", "ask")
 # The answers every question takes besides its own lettered options.
 NONE, MORE, NOTE = "none", "more", "note"
 SPECIAL = {NONE: "None of these", MORE: "I need more information", NOTE: "My answer is in my note"}
@@ -175,6 +175,8 @@ def read(text: str, path: str) -> dict | None:
         "practice": fields.get("practice", "").lower() in ("yes", "true"),
         "option": fields.get("option", ""), "proposedBy": fields.get("proposed_by", ""),
         "answerNumber": fields.get("answer_number", ""), "atlasItem": fields.get("atlas_item", ""),
+        # Who is asked about this question instead of the people file's routing. Empty when not named.
+        "ask": listed(fields.get("ask", "")),
         "question": question, "options": options(question), "context": context(question),
         "answer": "" if answer == UNANSWERED else answer,
     }
