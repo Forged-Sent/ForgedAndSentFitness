@@ -736,6 +736,7 @@ flowchart LR
 - fn dispose()
 - fn _onMetrics()
 - fn _onNewDay()
+- fn _onShownDay()
 - fn _amen()
 - fn _undo()
 - fn build()
