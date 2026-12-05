@@ -17,7 +17,7 @@ In the prototype any member can open any man's attempts and watch every photo an
 
 - **A.** The man and his group owner, who checks it.
 - **B.** Every member of his group, as the prototype does. Claude's pick.
-- **C.** The man and one member of the group picked as that challenge's checker.
+- **C.** The man and one member of the group picked as checker for that challenge.
 
 **Why B:** a ranking is trusted when the men ranked can see why, and the group already trains together.
 

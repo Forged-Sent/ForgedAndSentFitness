@@ -15,8 +15,8 @@ atlas_item: c-challenges-deadline
 
 The prototype closes a week's challenges on Sunday at 8:00 in the morning, Arizona time, and checks it against the phone's own clock, which a man can change. `seed/weekly-challenges.json` proposes a week from Monday 12:00 AM to Sunday 11:59 PM. The proposed contract FNS-013 has the server refuse a late attempt whatever the phone says. What a board period is, is parked for S4b (B18), and so is how late an event may arrive (B7). When does a week's challenge close, and for whom?
 
-- **A.** One time for every group, by the server's clock: Sunday 8:00 AM Arizona time, as the prototype does. Claude's pick.
-- **B.** A time each group's owner sets, by the server's clock.
+- **A.** One time for every group, by the clock of the server: Sunday 8:00 AM Arizona time, as the prototype does. Claude's pick.
+- **B.** A time the owner of each group sets, by the clock of the server.
 - **C.** As A, and an attempt whose video was recorded before the close still counts if it arrives up to a day later.
 
 **Why A:** one clear time, checked by the server, that the men in the pilot already keep.
