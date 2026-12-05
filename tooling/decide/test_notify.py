@@ -72,12 +72,12 @@ class SafeTextTests(unittest.TestCase):
         text = notify.safe("Ask @octocat and @Forged-Sent/owners, ＠wide, &#64;someone")
         self.assertEqual(mentions(text), [])
         self.assertNotIn("&#64;", text)       # an entity typed into a record stays text: its & is escaped
-        self.assertIn("@⁠octocat", text)
+        self.assertIn("@\u2060octocat", text)
 
     def test_an_issue_reference_or_closing_keyword_references_nothing(self):
         text = notify.safe("closes #12, fixes GH-3 and org/repo#4")
         self.assertIsNone(re.search(r"#\d|GH-\d", text))
-        self.assertIn("#⁠12", text)
+        self.assertIn("#\u206012", text)
 
     def test_a_link_elsewhere_is_removed_and_one_here_is_kept(self):
         text = notify.safe(HOSTILE)
@@ -109,8 +109,14 @@ class SafeTextTests(unittest.TestCase):
         self.assertNotIn("](", text)
         self.assertNotIn("<https", text)
 
+    def test_controls_that_reorder_text_and_commit_ids_are_neutral(self):
+        text = notify.safe("abc\u202edef\u2066x\u2069 commit 1a2b3c4d5e6f")
+        self.assertNotRegex(text, "[\u202a-\u202e\u2066-\u2069]")
+        self.assertNotRegex(text, r"\b[0-9a-f]{7,}\b")
+        self.assertIn("1a2b3c\u20604d5e6f", text)
+
     def test_a_placeholder_typed_into_a_record_forges_no_link(self):
-        self.assertNotIn("evil", notify.safe("0 [a](https://evil.example)"))
+        self.assertNotIn("evil", notify.safe("\ue0000\ue001 [a](https://evil.example)"))
 
     def test_a_long_title_is_cut(self):
         self.assertLessEqual(len(notify.safe("a" * 5000)), 700)
@@ -159,7 +165,7 @@ class OpenedBetweenTests(unittest.TestCase):
         (self.repo.root / "docs/decisions/README.md").write_text("status: open\n", encoding="utf-8")
         after = self.repo.commit()
         self.assertEqual(notify.opened_between(self.repo.root, before, after),
-                         ["docs/decisions/2026-12-01-reopens.md", "docs/decisions/2026-12-05-new.md"])
+                         ["2026-12-01-reopens", "2026-12-05-new"])
 
     def test_a_renamed_record_that_stayed_open_is_not_new(self):
         self.repo.write("2026-12-01-kept", "open")
@@ -246,7 +252,8 @@ class OpenedTests(unittest.TestCase):
         self.assertNotIn("anders, `<", text)
 
     def test_an_existing_issue_is_used_and_one_opened_by_a_person_is_not(self):
-        mine = {"number": 7, "title": notify.TITLE, "state": "open", "user": {"type": "Bot", "login": answers.BOT}}
+        mine = {"number": 7, "title": notify.TITLE, "state": "open", "user": {"type": "Bot", "login": answers.BOT},
+                "body": notify.BODY}
         theirs = {"number": 3, "title": notify.TITLE, "state": "open", "user": {"type": "User", "login": "anders"}}
         api = FakeGitHub([mine, theirs])
         self.run_opened(api)
@@ -261,6 +268,27 @@ class OpenedTests(unittest.TestCase):
         self.assertEqual(mentions(text), ["anders", "Chadillac12"])
         self.assertIn("not mentioned", result)
         self.assertIn("stranger: not a collaborator", result)
+
+    def test_a_team_only_a_record_names_is_never_mentioned(self):
+        data = {"questions": [question("2026-12-05-what-is-kept", ask=["Forged-Sent/everyone", "anders"])]}
+        api = FakeGitHub()
+        result = self.run_opened(api, data)
+        self.assertEqual(mentions(api.posted[0][1]), ["anders", "Chadillac12"])
+        self.assertIn("a team the people file does not name", result)
+
+    def test_an_issue_without_the_mark_is_not_used(self):
+        renamed = {"number": 5, "title": notify.TITLE, "state": "open", "user": {"type": "Bot", "login": answers.BOT},
+                   "body": "Another workflow's issue, renamed."}
+        api = FakeGitHub([renamed])
+        self.run_opened(api)
+        self.assertEqual(len(api.created), 1)
+        self.assertNotEqual(api.posted[0][0], 5)
+
+    def test_a_question_is_found_by_its_id_after_a_rename(self):
+        moved = dict(self.data["questions"][0], path="docs/decisions/elsewhere.md")
+        api = FakeGitHub()
+        self.run_opened(api, {"questions": [moved]})
+        self.assertIn(answers.card_url("2026-12-05-what-is-kept"), api.posted[0][1])
 
     def test_a_name_github_cannot_check_is_not_mentioned(self):
         api = FakeGitHub(fail_for={"Chadillac12"})
@@ -361,6 +389,29 @@ class ListedTests(unittest.TestCase):
         notify.listed(api, Path("."), self.TODAY, scheduled=False, load=self.data, config=CONFIG, run="1")
         notify.listed(api, Path("."), self.TODAY, scheduled=False, load=self.data, config=CONFIG, run="2")
         self.assertEqual(len(api.posted), 3)
+
+    def test_a_list_that_stopped_part_way_posts_only_what_is_missing(self):
+        many = {"questions": [question(f"2026-11-{n % 28 + 1:02d}-q{n}", title="x" * 290, opened=f"2026-11-{n % 28 + 1:02d}")
+                              for n in range(400)]}
+        api = FakeGitHub()
+        failing = {"left": 1}
+        real = api.comment
+
+        def flaky(number, text):
+            if failing["left"] == 0:
+                raise RuntimeError("HTTP 502")
+            failing["left"] -= 1
+            real(number, text)
+
+        api.comment = flaky
+        with self.assertRaises(RuntimeError):
+            notify.listed(api, Path("."), self.TODAY, scheduled=True, load=lambda: many, config=CONFIG)
+        self.assertEqual(len(api.posted), 1)
+        api.comment = real
+        notify.listed(api, Path("."), self.TODAY, scheduled=True, load=lambda: many, config=CONFIG)
+        marks = [text.rsplit("\n", 1)[-1] for _, text in api.posted]
+        self.assertGreater(len(marks), 1)
+        self.assertEqual(len(marks), len(set(marks)))
 
     def test_nothing_is_posted_when_nothing_is_open(self):
         api = FakeGitHub()

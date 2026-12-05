@@ -25,9 +25,10 @@ USER = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}\Z")
 TEAM = re.compile(r"([A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38})/([A-Za-z0-9][A-Za-z0-9_-]{0,99})\Z")
 KEY = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,99}\Z")
 # What a check of one name can find. Only "ok" is ever mentioned.
-OK, NOT_COLLABORATOR, OTHER_ORGANISATION, MALFORMED, UNCHECKED = (
+OK, NOT_COLLABORATOR, OTHER_ORGANISATION, MALFORMED, UNCHECKED, UNLISTED_TEAM = (
     "ok", "not a collaborator on this repository", "a team of another organisation",
-    "not a GitHub name or a team", "could not be checked with GitHub")
+    "not a GitHub name or a team", "could not be checked with GitHub",
+    "a team the people file does not name")
 
 
 def is_team(name: str) -> bool:
@@ -173,13 +174,20 @@ def everyone(config: dict, extra: list[list[str]] = ()) -> list[str]:
     return unique(names)
 
 
-def check(names: list[str], organisation: str, collaborator) -> dict[str, str]:
+def teams_named(config: dict) -> set[str]:
+    """The teams the maintainer's file names anywhere, in lower case."""
+    found = {name for name in everyone(config) if is_team(name)}
+    return {name.casefold() for name in found}
+
+
+def check(names: list[str], organisation: str, collaborator, teams: set[str] | None = None) -> dict[str, str]:
     """Each name's state: OK or why it is never mentioned.
 
     ``collaborator(login)`` asks GitHub whether a person is a collaborator on this repository:
-    True, False, or an exception when GitHub could not be asked. A team is a team of this
-    organisation or it is not: the workflow's token cannot read an organisation's teams, so
-    whether a team by that name exists is not asked.
+    True, False, or an exception when GitHub could not be asked. The workflow's token cannot
+    read an organisation's teams, so a team is mentioned only when it is a team of this
+    organisation and the maintainer's people file names it (``teams``, in lower case). A team
+    that only a record's ``ask`` names is never mentioned.
     """
     states = {}
     for name in unique(names):
@@ -187,7 +195,7 @@ def check(names: list[str], organisation: str, collaborator) -> dict[str, str]:
         if why:
             states[name] = why
         elif is_team(name):
-            states[name] = OK
+            states[name] = OK if teams is not None and name.casefold() in teams else UNLISTED_TEAM
         else:
             try:
                 states[name] = OK if collaborator(name) else NOT_COLLABORATOR

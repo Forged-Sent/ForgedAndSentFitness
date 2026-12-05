@@ -57,6 +57,15 @@ class AddedTests(unittest.TestCase):
         after = before + "\nThe box is **BLOCKED**.\n"
         self.assertEqual([entry["line"] for entry in unrecorded.added(before, after, set())], [7])
 
+    def test_a_line_moved_away_from_its_record_is_new(self):
+        before = f"First. **BLOCKED** until he says.\nSee `{OPEN}`.\n\nOther text.\n"
+        after = f"See `{OPEN}`.\n\nOther text.\nFirst. **BLOCKED** until he says.\n"
+        self.assertEqual(len(unrecorded.added(before, after, {OPEN})), 1)
+
+    def test_a_record_inside_an_example_right_below_does_not_count(self):
+        after = f"The box. BLOCKED.\n```text\n{OPEN}\n```\n"
+        self.assertEqual(len(unrecorded.added("", after, {OPEN})), 1)
+
     def test_other_list_markers_start_their_own_item(self):
         for first, second in (("+ ", "+ "), ("1) ", "2) ")):
             after = f"{first}The box. BLOCKED.\n{second}Recorded as {OPEN}.\n"
@@ -106,6 +115,11 @@ class PullRequestTests(unittest.TestCase):
             documents[f"docs/decisions/{OPEN}.md"] = RECORD
             found = unrecorded.for_pull_request(root, documents)
             self.assertEqual([(entry["path"], entry["line"]) for entry in found], [("docs/features/fuel/requirements.md", 7)])
+            # A record the pull request deletes does not count, even when it is open on the base.
+            (root / f"docs/decisions/{OPEN}.md").write_text(RECORD, encoding="utf-8")
+            del documents[f"docs/decisions/{OPEN}.md"]
+            found = unrecorded.for_pull_request(root, documents, [f"docs/decisions/{OPEN}.md"])
+            self.assertEqual([entry["line"] for entry in found], [5, 7])
 
 
 if __name__ == "__main__":

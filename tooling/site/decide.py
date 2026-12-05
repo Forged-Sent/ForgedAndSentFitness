@@ -52,7 +52,7 @@ def view(root: Path, snapshot: dict) -> dict:
     current = answer_rules.newest_per_person(valid)
     try:
         config, people_error = people_rules.load(root), ""
-    except ValueError as error:
+    except (ValueError, OSError) as error:
         # A people file that cannot be read asks nobody, and says why under Needs your attention.
         config, people_error = people_rules.parse("default: []\nalways: []\n"), str(error)
     # When GitHub could not be asked, nothing is known about who answered: no card may say "nobody".
@@ -87,7 +87,9 @@ def unmentioned(config: dict, error: str, cards: list[dict], checked: dict | Non
     drift = {(p["name"], p["why"]): p for p in people_rules.problems(config, organisation)}
     for card in cards:
         for name in card.get("asked", []):
-            why = people_rules.offline(name, organisation)
+            why = people_rules.offline(name, organisation) or (
+                people_rules.UNLISTED_TEAM if people_rules.is_team(name)
+                and name.casefold() not in people_rules.teams_named(config) else "")
             if why:
                 drift.setdefault((name, why), {"name": name, "where": card.get("path") or card["id"], "why": why})
     states = (checked or {}).get("states") or {}
@@ -111,7 +113,8 @@ def unrecorded_in_pulls(root: Path, snapshot: dict) -> list[dict]:
         documents = pr.get("documents") or {}
         if not documents or pr.get("proposal_error"):
             continue
-        for entry in unrecorded.for_pull_request(root, documents):
+        removed = [change["path"] for change in pr.get("changed_docs") or [] if change.get("status") == "removed"]
+        for entry in unrecorded.for_pull_request(root, documents, removed):
             found.append({"number": int(pr["number"]), **entry})
     return found
 

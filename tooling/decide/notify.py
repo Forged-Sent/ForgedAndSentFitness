@@ -44,22 +44,24 @@ REPO_URL = f"https://github.com/{answers.REPOSITORY}"
 # GitHub does not document the longest comment it takes. It refuses one over 65,536
 # characters, as people report; a comment is kept well under that.
 LIMIT = 60000
-# The most names written out under one question. The rest are counted.
+# The most names written out under one question, and mentioned in one comment. The rest are counted.
 NAMES_SHOWN = 20
+MENTIONS = 200
 DECISIONS = re.compile(r"docs/decisions/\d{4}-\d{2}-\d{2}-[^/]+\.md\Z")
 RECORD_ID = re.compile(r"\d{4}-\d{2}-\d{2}-[a-z0-9]+(?:-[a-z0-9]+)*\Z")
 SHA = re.compile(r"[0-9a-f]{40}\Z")
 ZERO = "0" * 40
 ARIZONA = ZoneInfo("America/Phoenix")
-WORD_JOINER = "⁠"
+WORD_JOINER = "\u2060"
 
+ISSUE_MARK = "<!-- decision-notify:issue -->"
 BODY = (f"This issue is where the project says that a decision question is waiting.\n\n"
         f"When a question opens, a comment here names it, links its card on the Decide page, says what waits on it "
         f"and mentions the people asked. Every Monday morning, Arizona time, a comment lists every question still open.\n\n"
         f"**Answer on the Decide page, not here:** {PAGE}\n\n"
         "Nothing written on this issue is read as an answer or counted. The comments are made by a workflow; "
         "no AI runs in it and it decides nothing. How it works, who is asked and how to turn it off: "
-        f"{REPO_URL}/blob/main/docs/development/DECIDE-FROM-THE-SITE.md")
+        f"{REPO_URL}/blob/main/docs/development/DECIDE-FROM-THE-SITE.md\n\n{ISSUE_MARK}")
 
 
 # ---- what a record says, made safe for a comment ------------------------------------------
@@ -75,7 +77,7 @@ _URL_CHARS = re.compile(r"[A-Za-z0-9/._~:?#=&%+-]+\Z")
 _MARKDOWN = re.compile(r"([\\`*_{}\[\]!|~])")
 # Placeholders for the links that are kept while the rest is escaped: private-use characters,
 # taken out of the text first so that what a record says cannot forge one.
-_HOLD, _END = "", ""
+_HOLD, _END = "\ue000", "\ue001"
 
 
 def allowed(url: str) -> bool:
@@ -96,7 +98,11 @@ def escape(text: str) -> str:
     # GitHub finds mentions and references in the text it renders, so a backslash does not stop
     # them. An invisible word joiner after the sign does: "@" then a joiner is not "@name".
     text = re.sub(r"([@#＠＃])", lambda m: m[1] + WORD_JOINER, text)
-    return re.sub(r"(?i)\b(GH)-", lambda m: m[1] + WORD_JOINER + "-", text)
+    text = re.sub(r"(?i)\b(GH)-", lambda m: m[1] + WORD_JOINER + "-", text)
+    # GitHub links a run of seven to forty hexadecimal digits as a commit. Every sixth digit is
+    # followed by a joiner, so no seven of them stand together.
+    return re.sub(r"\b(?=[0-9a-fA-F]*[0-9])[0-9a-fA-F]{7,40}\b",
+                  lambda m: WORD_JOINER.join(m[0][i:i + 6] for i in range(0, len(m[0]), 6)), text)
 
 
 def safe(value: object, limit: int = 600, links: bool = True) -> str:
@@ -114,7 +120,9 @@ def safe(value: object, limit: int = 600, links: bool = True) -> str:
 
     With ``links`` false the result holds no link at all, for use inside another link's words.
     """
-    text = " ".join(str(value).replace(_HOLD, "").replace(_END, "").split())
+    # Controls that reorder text on screen are taken out, with the placeholders' own characters.
+    text = re.sub("[\u200e\u200f\u202a-\u202e\u2066-\u2069\u061c]", "", str(value))
+    text = " ".join(text.replace(_HOLD, "").replace(_END, "").split())
     if len(text) > limit:
         text = text[:limit].rstrip() + " …"
     kept: list[tuple[str, str]] = []
@@ -159,12 +167,14 @@ def git(root: Path, *args: str) -> str:
 
 
 def record_at(root: Path, sha: str, path: str) -> dict | None:
-    """The record at a commit, read by the shared reader, or None when it is not there or not a record."""
-    try:
-        text = git(root, "show", f"{sha}:{path}")
-    except subprocess.CalledProcessError:
+    """The record at a commit, read by the shared reader, or None when it is not there or not a record.
+
+    Whether the file is there is read from the commit's tree. A file that is there and cannot
+    be read (the clone fetches file contents when asked) raises, so nothing is said on a guess.
+    """
+    if not git(root, "ls-tree", "--name-only", sha, "--", path).strip():
         return None
-    return records.read(text, path)
+    return records.read(git(root, "show", f"{sha}:{path}"), path)
 
 
 def open_ids_at(root: Path, sha: str) -> set[str]:
@@ -179,7 +189,7 @@ def open_ids_at(root: Path, sha: str) -> set[str]:
 
 
 def opened_between(root: Path, before: str, after: str) -> list[str]:
-    """The paths of records that are open at ``after`` and whose question was not open at ``before``.
+    """The ids of records that are open at ``after`` and whose question was not open at ``before``.
 
     A record is known by its ``decision_id``, so a renamed record that stayed open is not new.
     Both commits are this code's own reading of GitHub's event, checked to be commit ids.
@@ -201,7 +211,7 @@ def opened_between(root: Path, before: str, after: str) -> list[str]:
     for path in candidates:
         record = record_at(root, after, path)
         if record and record["status"] == "open" and record["id"] not in was_open:
-            found.append(path)
+            found.append(record["id"])
     return found
 
 
@@ -258,7 +268,8 @@ class Notice:
         for question in questions:
             for name in self.asked(question):
                 names += [name, *people_rules.members_of(self.config, name)]
-        self.states = people_rules.check(names, self.organisation, self.api.is_collaborator)
+        self.states = people_rules.check(names, self.organisation, self.api.is_collaborator,
+                                         people_rules.teams_named(self.config))
 
     def mentions(self, questions: list[dict]) -> list[str]:
         names = []
@@ -274,7 +285,7 @@ class Notice:
         more = len(asked) - NAMES_SHOWN
         return "Asked: " + shown + (f" and {more} more" if more > 0 else "")
 
-    def skipped(self) -> list[str]:
+    def skipped(self) -> list[str]:  # noqa: D401 - for the run's log
         return [f"{name}: {why}" for name, why in self.states.items() if why != people_rules.OK]
 
 
@@ -297,12 +308,20 @@ def block_listed(question: dict, notice: Notice, today: date) -> str:
             f"{notice.names_line(question)}")
 
 
-def render(head: str, blocks: list[str], mentioned: list[str], joiner: str, part: str, last: str) -> str:
-    lines = [head + part, "", joiner.join(blocks), ""]
+def render(head: str, blocks: list[str], mentioned: list[str], joiner: str, part: str, last: str,
+           cut: bool = True) -> str:
+    """One comment. Whatever its questions say, it is never longer than the limit and ends with its mark."""
+    tail = []
     if mentioned:
-        lines += ["Asking " + " ".join("@" + name for name in mentioned), ""]
-    lines += [f"Answer on the Decide page, not here: {PAGE}", "", last]
-    return "\n".join(lines)
+        more = len(mentioned) - MENTIONS
+        tail += ["Asking " + " ".join("@" + name for name in mentioned[:MENTIONS])
+                 + (f" and {more} more, not mentioned in this comment" if more > 0 else ""), ""]
+    tail += [f"Answer on the Decide page, not here: {PAGE}", "", last]
+    body = joiner.join(blocks)
+    room = LIMIT - len(head + part) - len("\n".join(tail)) - 10
+    if cut and len(body) > room:
+        body = body[:max(0, room - 40)].rstrip() + "\n\n(cut: too long for one comment)"
+    return "\n".join([head + part, "", body, ""] + tail)
 
 
 def comments(head: str, blocks: list[tuple[str, dict]], notice: Notice, joiner: str, last: str) -> list[str]:
@@ -315,7 +334,7 @@ def comments(head: str, blocks: list[tuple[str, dict]], notice: Notice, joiner: 
     for block in blocks:
         trial = groups[-1] + [block]
         text = render(head, [b for b, _ in trial], notice.mentions([q for _, q in trial]), joiner,
-                      " (part 99 of 99)", last + ":99")
+                      " (part 9999 of 9999)", last[:-4] + ":9999 -->", cut=False)
         if groups[-1] and len(text) > LIMIT:
             groups.append([block])
         else:
@@ -333,7 +352,8 @@ def comments(head: str, blocks: list[tuple[str, dict]], notice: Notice, joiner: 
 def find_issue(api) -> int | None:
     """The open issue this script keeps: the oldest one with the title that a workflow opened."""
     found = [issue for issue in api.bot_issues() if isinstance(issue, dict) and "pull_request" not in issue
-             and issue.get("title") == TITLE and issue.get("state") == "open" and answers.own(issue)]
+             and issue.get("title") == TITLE and issue.get("state") == "open" and answers.own(issue)
+             and ISSUE_MARK in (issue.get("body") or "").split("\n")]
     return min((int(issue["number"]) for issue in found), default=None)
 
 
@@ -344,19 +364,37 @@ def issue_number(api) -> int:
     return number
 
 
+def post_parts(api, number: int, texts: list[str], by_mark: bool = True) -> int:
+    """Post each comment whose closing mark is not already a line of this script's comments there.
+
+    A run that stopped after part one of two posts only part two when it runs again. A notice that
+    a question opened is kept from being said twice by the mark after each question instead
+    (``by_mark`` false), because its parts are made again from what is still to say.
+    """
+    said = said_lines(api, number)
+    posted = 0
+    for text in texts:
+        if by_mark and text.rsplit("\n", 1)[-1] in said:
+            continue
+        api.comment(number, text)
+        posted += 1
+    return posted
+
+
 # ---- the two things it does ---------------------------------------------------------------
 
 def opened(api, root: Path, before: str, after: str, load=None, config=None) -> str:
     """After a push to main: one notice for the questions that opened in it, each said once."""
     try:
-        paths = opened_between(root, before, after)
+        ids = opened_between(root, before, after)
     except ValueError as error:
         return f"nothing said: {error}"
-    if not paths:
+    if not ids:
         return "nothing said: no record opened in this push"
     data = (load or (lambda: question_source.load(root)))()
-    # What is open now: a question answered in the seconds since the push is no longer waiting.
-    waiting = [q for q in data["questions"] if q.get("path") in paths]
+    # What is open now, by the record's id: a question answered in the seconds since the push is
+    # no longer waiting, and a record renamed since is still the same question.
+    waiting = [q for q in data["questions"] if q.get("id") in ids]
     if not waiting:
         return "nothing said: the records that opened are no longer open on main"
     number = issue_number(api)
@@ -372,10 +410,9 @@ def opened(api, root: Path, before: str, after: str, load=None, config=None) -> 
     head = f"**{count} question{'s are' if count != 1 else ' is'} now open on the Decide page.**"
     blocks = [(block_opened(q, notice) + "\n" + marker("opened", after, question_id(q)), q) for q in waiting]
     texts = comments(head, blocks, notice, "\n\n", marker("opened", after, "comment"))
-    for text in texts:
-        api.comment(number, text)
+    posted = post_parts(api, number, texts, by_mark=False)
     skipped = notice.skipped()
-    return (f"posted {len(texts)} comment{'s' if len(texts) != 1 else ''} on issue #{number}"
+    return (f"posted {posted} comment{'s' if posted != 1 else ''} on issue #{number}"
             + (f"; not mentioned: {'; '.join(skipped)}" if skipped else ""))
 
 
@@ -390,8 +427,6 @@ def listed(api, root: Path, today: date, scheduled: bool, load=None, config=None
     # A scheduled list is said once a day, however often the schedule fires. A run started by
     # hand always posts: that is how the maintainer asks for it.
     day = marker("list", today.isoformat())
-    if scheduled and any(line.startswith(day[:-4] + ":") for line in said_lines(api, number)):
-        return f"nothing said: today's list is already on issue #{number}"
     notice = Notice(config if config is not None else people_rules.load(root), api, answers.REPOSITORY.split("/")[0])
     notice.prepare(waiting)
     count = len(waiting)
@@ -399,10 +434,9 @@ def listed(api, root: Path, today: date, scheduled: bool, load=None, config=None
             "the oldest first.")
     last = day if scheduled else marker("list-by-hand", re.sub(r"[^0-9]", "", run) or "0")
     texts = comments(head, [(block_listed(q, notice, today), q) for q in waiting], notice, "\n", last)
-    for text in texts:
-        api.comment(number, text)
+    posted = post_parts(api, number, texts)
     skipped = notice.skipped()
-    return (f"posted {len(texts)} comment{'s' if len(texts) != 1 else ''} on issue #{number}"
+    return (f"posted {posted} comment{'s' if posted != 1 else ''} on issue #{number}"
             + (f"; not mentioned: {'; '.join(skipped)}" if skipped else ""))
 
 

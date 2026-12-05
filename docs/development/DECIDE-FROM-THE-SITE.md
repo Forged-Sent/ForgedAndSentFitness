@@ -35,6 +35,8 @@ Nobody has to tell the team by hand. By the maintainer's decisions D2, D3 and D5
 - **A record's words cannot mention anyone.** A question's title is escaped before it goes into a comment: an `@` or a `#` in it gets an invisible character after it, so GitHub reads no mention and no link to an issue, and a link to anywhere but this site or this repository is removed.
 - **A name that cannot be mentioned is not mentioned.** A person who is not a collaborator on this repository, a team of another organisation, or a name GitHub could not be asked about, is left out, and the site lists it under **Needs your attention**, "Names that are not mentioned".
 
+**What the workflow's token may do.** GitHub's narrowest grant for writing a comment is write access to every issue of this repository; there is no grant for one issue. The script finds its one issue by its title, its author (github-actions) and a hidden mark in its text, and comments there and nowhere else. A record names a team only if this file names that team too: a team that only a record's `ask` names is never mentioned.
+
 **One run at a time.** Two runs of the workflow never overlap, so the issue is opened once. GitHub keeps one waiting run and cancels an older waiting one; a notice lost that way is in the next Monday list.
 
 **A team mention.** GitHub's documentation says that when a member of the organisation mentions a team, every member of the team is told. It does not say what happens when a workflow mentions one, and the workflow is not a member of the organisation. So the file can list a team's members under `team_members`; then they are mentioned by name in place of the team. While a team has no members listed, the team itself is mentioned. The test after merging, below, shows which works.

@@ -85,11 +85,12 @@ class CheckTests(unittest.TestCase):
                 raise RuntimeError("HTTP 502")
             return login in {"anders", "Chadillac12"}
 
-        states = people.check(["anders", "stranger", "Forged-Sent/app-reviewers", "Other/team", "broken", "-x", "ANDERS"],
-                              ORG, collaborator)
+        states = people.check(["anders", "stranger", "Forged-Sent/app-reviewers", "Other/team", "broken", "-x", "ANDERS",
+                               "Forged-Sent/everyone"], ORG, collaborator, {"forged-sent/app-reviewers"})
         self.assertEqual(states, {"anders": people.OK, "stranger": people.NOT_COLLABORATOR,
                                   "Forged-Sent/app-reviewers": people.OK, "Other/team": people.OTHER_ORGANISATION,
-                                  "broken": people.UNCHECKED, "-x": people.MALFORMED})
+                                  "broken": people.UNCHECKED, "-x": people.MALFORMED,
+                                  "Forged-Sent/everyone": people.UNLISTED_TEAM})
         # A team is never asked about, nor a malformed name; a name is asked once, whatever its case.
         self.assertEqual(asked, ["anders", "stranger", "broken"])
 

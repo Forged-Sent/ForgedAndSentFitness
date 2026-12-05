@@ -44,36 +44,41 @@ def starts_block(line: str) -> bool:
     return text.startswith(("- ", "* ", "+ ", "#", "|")) or bool(re.match(r"\d+[.)] ", text))
 
 
-def block_of(lines: list[str], index: int) -> str:
-    """The paragraph, list item, heading or table row that holds a line."""
+def block_of(lines: list[str], index: int, hidden: list[bool] | None = None) -> str:
+    """The paragraph, list item, heading or table row that holds a line. A fenced block ends it."""
+    hidden = hidden or [False] * len(lines)
     if lines[index].lstrip().startswith("|"):
         return lines[index]
     start = index
     while (start > 0 and not starts_block(lines[start]) and lines[start - 1].strip()
-           and not lines[start - 1].lstrip().startswith("|")):
+           and not lines[start - 1].lstrip().startswith("|") and not hidden[start - 1]):
         start -= 1
     end = index
-    while end + 1 < len(lines) and lines[end + 1].strip() and not starts_block(lines[end + 1]):
+    while (end + 1 < len(lines) and lines[end + 1].strip() and not starts_block(lines[end + 1])
+           and not hidden[end + 1]):
         end += 1
     return "\n".join(lines[start:end + 1])
 
 
+def markers(text: str) -> list[tuple[int, str, tuple[str, ...]]]:
+    """Each line outside a fence that says BLOCKED or Your call: (index, the line, the record ids beside it)."""
+    lines = text.replace("\r\n", "\n").split("\n")
+    hidden = records.fenced(lines)
+    return [(index, line, tuple(sorted(set(RECORD_ID.findall(block_of(lines, index, hidden))))))
+            for index, line in enumerate(lines) if not hidden[index] and MARKER.search(line)]
+
+
 def added(before: str, after: str, open_ids: set[str]) -> list[dict]:
     """Lines of ``after`` that say BLOCKED or Your call, are not in ``before``, and name no open record."""
-    earlier = before.replace("\r\n", "\n").split("\n")
-    # Both sides leave out fenced examples, so moving an example's words into the text is a new line.
-    old = Counter(line.strip() for line, hidden in zip(earlier, records.fenced(earlier))
-                  if not hidden and MARKER.search(line))
-    lines = after.replace("\r\n", "\n").split("\n")
-    hidden = records.fenced(lines)
+    # A line counts as already there only with the same records beside it: both sides leave out
+    # fenced examples, and a line moved away from its record is a new line.
+    old = Counter((line.strip(), named) for _, line, named in markers(before))
     found = []
-    for index, line in enumerate(lines):
-        if hidden[index] or not MARKER.search(line):
+    for index, line, named_ids in markers(after):
+        if old[(line.strip(), named_ids)] > 0:
+            old[(line.strip(), named_ids)] -= 1
             continue
-        if old[line.strip()] > 0:
-            old[line.strip()] -= 1
-            continue
-        named = set(RECORD_ID.findall(block_of(lines, index)))
+        named = set(named_ids)
         if not named & open_ids:
             found.append({"line": index + 1, "text": " ".join(line.split())[:200],
                           "named": sorted(named)})
@@ -91,7 +96,7 @@ def open_record_ids(texts: dict[str, str]) -> set[str]:
     return ids
 
 
-def for_pull_request(root: Path, documents: dict[str, str]) -> list[dict]:
+def for_pull_request(root: Path, documents: dict[str, str], removed: list[str] = ()) -> list[dict]:
     """For one pull request's changed documents: what it adds without a record, file by file.
 
     ``documents`` maps a path to the pull request's text of it. The base is this checkout.
@@ -99,6 +104,8 @@ def for_pull_request(root: Path, documents: dict[str, str]) -> list[dict]:
     """
     base = {str(p.relative_to(root).as_posix()): p.read_text(encoding="utf-8")
             for p in (root / "docs/decisions").glob("*.md")} if (root / "docs/decisions").is_dir() else {}
+    for path in removed:
+        base.pop(path, None)
     open_ids = open_record_ids({**base, **documents})
     found = []
     for path in sorted(documents):

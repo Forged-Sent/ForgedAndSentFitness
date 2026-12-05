@@ -133,7 +133,8 @@ def collect_people(root: Path | None = None, api=None) -> dict:
         if record and record["status"] == "open":
             asked.append(record["ask"])
     names = people_rules.everyone(config, asked)
-    return {"states": people_rules.check(names, REPOSITORY.split("/")[0], api.is_collaborator)}
+    return {"states": people_rules.check(names, REPOSITORY.split("/")[0], api.is_collaborator,
+                                         people_rules.teams_named(config))}
 
 
 def collect() -> dict:
