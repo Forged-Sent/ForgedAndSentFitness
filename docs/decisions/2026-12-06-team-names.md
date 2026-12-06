@@ -13,19 +13,19 @@ atlas_item: c-team-names
 
 ## Question
 
-In prototype v254 the man who raises a team is its captain; he types its name, up to 32 characters, or picks one of twelve names taken from scripture ("Gideon's 300", "The Watchmen" and ten more), and picks one of ten banners, and the owner can rename a team whose name "isn't fitting". A team's name is shown to his group on the Board. What a team is, who makes one and how a man joins are parked in S4b (B3, B6) and not asked here; this asks only how a team is named. Found writing the proposed team section of FNS-006.
+In prototype v254 the man who raises a team is its captain; he types its name, up to 32 characters, or picks one of twelve names taken from scripture ("Gideon's 300", "The Watchmen" and ten more), and picks one of ten banners, and the owner can rename a team whose name "isn't fitting". A team's name is shown to his group on the Board. What a team is, who makes one, who may name it and how a man joins are parked in S4b (B3, B6), and what an owner may do is parked too (B5); none is asked here. This asks only how a name and a banner are chosen, whoever chooses them. Found writing the proposed team section of FNS-006.
 
-- **A.** The captain types a name or picks one from the list, and a banner; an owner can rename a name that is not fitting. This is what the prototype does.
-- **B.** The captain picks a name and a banner from fixed lists only; nothing is typed. Claude's pick.
-- **C.** The captain types a name, and the group sees it only after an owner has approved it.
+- **A.** A name is typed, up to 32 characters, or picked from the list, and a banner is picked from its list; a name that is not fitting can be changed afterwards. This is what the prototype does.
+- **B.** A name and a banner are picked from fixed lists only; nothing is typed. Claude's pick.
+- **C.** A name is typed and a banner picked from its list; the banner shows at once, and the name only once it has been approved.
 
 **Why B:** a name nobody types cannot carry anything offensive or private, so no one has to watch names or rename a team.
 
-**A in full.** He types his team's name or taps one of the twelve, and picks a banner; his group sees it at once. It costs a name field with limits, a check on the server that it is not empty or too long, the lists, a way for an owner to rename it, and tests. Later, every team name is text a man typed that the whole group sees, so it needs the same report and review as a Rally post (record `2026-12-05-rally-moderation`). Privacy: a man can put something about himself or another man in a name. No safety, scoring or licence consequence: the twelve names cite scripture references, not quoted text.
+**A in full.** The name is typed or tapped from the twelve, a banner is picked, and his group sees both at once; who may change a name that is not fitting, and who names a team at all, wait on B3 and B5. It costs a name field with limits, a check on the server that it is not empty or too long, the lists, a way to change a name, and tests. Later, every team name is text a man typed that the whole group sees, so it needs the same report and review as a Rally post (record `2026-12-05-rally-moderation`). Privacy: a man can put something about himself or another man in a name. No safety, scoring or licence consequence: the twelve names cite scripture references, not quoted text.
 
-**B in full.** He taps one of the names and one of the banners; two teams in one group cannot take the same name. It costs the two lists, a check on the server that the name is one of them and free in the group, and tests. Later, the list may run short in a large group, and a new name is a change to the list in a pull request. No privacy, safety, scoring or licence consequence.
+**B in full.** One of the names and one of the banners are tapped; two teams in one group cannot take the same name. It costs the two lists, a check on the server that the name is one of them and free in the group, and tests. Later, the list may run short in a large group, and a new name is a change to the list in a pull request. No privacy, safety, scoring or licence consequence.
 
-**C in full.** He types a name and sees "Waiting for approval" until an owner approves it; his group sees the team with no name, or a placeholder, until then. It costs A, plus a waiting state, an owner action to approve or refuse, and what the team is called meanwhile. Later, a team cannot be shown by name until an owner acts, so an owner has to be at hand at the start of every campaign. Privacy: nothing typed is shown before an owner has read it. No safety, scoring or licence consequence.
+**C in full.** The name is typed and the banner picked; his group sees the banner and "Waiting for a name" until the name is approved. Who approves waits on B5. It costs A, plus a waiting state, an action to approve or refuse, and what the team is called meanwhile. Later, a team cannot be shown by name until someone approves it, so someone has to be at hand at the start of every campaign. Privacy: nothing typed is shown before it has been read. No safety, scoring or licence consequence.
 
 ## Answer
 

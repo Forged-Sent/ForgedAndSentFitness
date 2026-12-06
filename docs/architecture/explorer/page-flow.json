@@ -919,7 +919,7 @@
       "type": "decision",
       "label": "How a team gets its name and banner",
       "waitingOn": "maintainer-decision",
-      "detail": "Three choices: typed or picked, renamed by an owner (the prototype); picked from fixed lists only (Claude's pick); typed and approved by an owner first.",
+      "detail": "Three choices: typed or picked, and changed later if not fitting (the prototype); picked from fixed lists only (Claude's pick); typed, and shown once approved. Who names a team, and who may change or approve a name, stay parked in S4b (B3, B5).",
       "prompts": [
         "p17"
       ],
@@ -936,7 +936,7 @@
       "type": "decision",
       "label": "Where the people who run Forged & Sent do their owner work",
       "waitingOn": "maintainer-decision",
-      "detail": "Three choices: a page in the app for an account the server marks as owner (Claude's pick); outside the app, in the console or scripts; a separate owner page on the web.",
+      "detail": "Three choices: a page in the app for an account the server marks as owner (Claude's pick); outside the app, as scripts in the repository; a separate owner page on the web. What an owner may do and see stays parked in S4b (B5).",
       "prompts": [
         "p17"
       ],

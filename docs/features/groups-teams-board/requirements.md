@@ -82,11 +82,11 @@ These come from the reviews of the earlier single draft and of the Phase 0 recor
 **Proposed acceptance**, each subject to the parked questions it names:
 
 1. **Rosters and totals are server data.** A team, its roster and every total on the page are written only by the server; the phone shows what the server computed (ADR-0006, ADR-0007, `AGENTS.md`). What a team is and who may join one wait on B3 and B6.
-2. **Each man's total, never a breakdown,** and never faith points per man, as Q2 says for an expanded team. How a team's total is computed waits on B4; whether faith points can be worked out waits on B12.
+2. **Each man's total, never a breakdown,** and never faith points per man, as Q2 says for an expanded team. How a team's total is computed waits on B4. No roster with totals is shown before the tests of constraint 7 pass, so faith points cannot be worked out from it; how that is met waits on B12.
 3. **The roster is the one the totals were computed from** (constraint 2 above). Whether a roster locks at a campaign's start, and whether a man may change team, wait on B3.
 4. **No points on screen** until server scoring exists (Q5). The weekly double, the 25-point bonus and any campaign points are part of the official rule set (B2) and are not proposed here.
 5. **A team's name and banner** follow record `2026-12-06-team-names`.
-6. **Team chat** belongs to Rally's first release (record `2026-12-05-rally-first-release`); this page draws none of its own.
+6. **No chat of its own.** Whether there is a team chat at all is part of Rally's first-release record (`2026-12-05-rally-first-release`), and this page draws none.
 7. **Out of scope:** Paul and Timothy (archived, D3a of 2026-11-30); points for recruiting.
 
 **Parked in S4b, not asked here:** B2 (the rule set, the weekly double, the bonus), B3 (what a team is, its size, the captain, a locked roster), B4 (a team's total), B6 (joining a team), B11 and B12 (hiding a total, faith points worked out), B17 (what members see of each other), B18 (what period the board covers, and so whether there are campaigns of fixed weeks).
