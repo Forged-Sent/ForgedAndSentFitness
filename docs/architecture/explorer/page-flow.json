@@ -353,15 +353,123 @@
     },
     {
       "id": "c-fuel",
-      "type": "decision",
-      "label": "Fuel: nutrition, water and fasting",
-      "waitingOn": "maintainer-decision",
-      "detail": "The fasting rule (R3) is decided as private and unscored (Q3). Nothing else about Fuel, the Hydrate box or the Calories box is specified.",
+      "type": "contract",
+      "label": "Fuel: water, fasting and food (FNS-011) is proposed, not approved",
+      "waitingOn": "maintainer-approval",
+      "detail": "Proposed contract for the Fuel tab: nutrition never in a group read, and as proposed kept on the phone. Six questions in it are open records: what the first release holds, Today's Hydrate and Calories boxes, the water goal, and, only if there is a food log, where a food's numbers come from (two choices send searches out), calorie targets and food modes. Fasting is decided private and unscored (Q3). Approve it or change it once they are answered.",
       "prompts": [
         "p17",
         "p15"
       ],
-      "family": "No approved contract yet"
+      "contract": "FNS-011",
+      "work": "Fuel: proposed contract",
+      "evidence": [
+        {
+          "path": "docs/features/fuel/requirements.md"
+        }
+      ]
+    },
+    {
+      "id": "c-fuel-scope",
+      "type": "decision",
+      "label": "What the Fuel tab holds in the first release",
+      "waitingOn": "maintainer-decision",
+      "detail": "Four choices, from water only to the whole Fuel of the prototype. Decides the size of the first slice.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-05-fuel-first-release.md",
+      "family": "Fuel (FNS-011): questions open in the contract",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-05-fuel-first-release.md"
+        }
+      ]
+    },
+    {
+      "id": "c-fuel-boxes",
+      "type": "decision",
+      "label": "Whether Today's Hydrate and Calories boxes check, and how",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: checked from his water, by his own tap, or as the prototype does from a calorie window. Decides Today's two boxes and whether a fast touches one.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-05-fuel-today-boxes.md",
+      "family": "Fuel (FNS-011): questions open in the contract",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-05-fuel-today-boxes.md"
+        }
+      ]
+    },
+    {
+      "id": "c-fuel-food",
+      "type": "decision",
+      "label": "If Fuel has a food log, where a food's numbers come from",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: only what he types, a licensed food database, or an outside AI estimate. Matters only if the first release has a food log.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-05-fuel-food-source.md",
+      "family": "Fuel (FNS-011): questions open in the contract",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-05-fuel-food-source.md"
+        }
+      ]
+    },
+    {
+      "id": "c-fuel-targets",
+      "type": "decision",
+      "label": "Whether the app suggests a daily calorie target",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: no suggested target, a calculator as the prototype has, or a calculator a clinician approves first. Matters only if there is a food log.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-05-fuel-calorie-targets.md",
+      "family": "Fuel (FNS-011): questions open in the contract",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-05-fuel-calorie-targets.md"
+        }
+      ]
+    },
+    {
+      "id": "c-fuel-water",
+      "type": "decision",
+      "label": "Whether the app gives a water goal, or he sets his own",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: he sets his own, 3 L for everyone as the prototype, or no goal. Decides the water bar and when Hydrate can check.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-05-fuel-water-goal.md",
+      "family": "Fuel (FNS-011): questions open in the contract",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-05-fuel-water-goal.md"
+        }
+      ]
+    },
+    {
+      "id": "c-fuel-mode",
+      "type": "decision",
+      "label": "If there is a food log, whether he may choose not to count calories",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: no modes, the three modes of the prototype, or count or not. Matters only if there is a food log.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-05-fuel-food-mode.md",
+      "family": "Fuel (FNS-011): questions open in the contract",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-05-fuel-food-mode.md"
+        }
+      ]
     },
     {
       "id": "c-steps",
@@ -1035,14 +1143,18 @@
           "label": "Hydrate box",
           "state": "remaining",
           "blockedBy": [
-            "c-fuel"
+            "c-fuel",
+            "c-fuel-boxes",
+            "c-fuel-water"
           ]
         },
         {
           "label": "Calories box",
           "state": "remaining",
           "blockedBy": [
-            "c-fuel"
+            "c-fuel",
+            "c-fuel-boxes",
+            "c-fuel-mode"
           ]
         },
         {
@@ -1709,7 +1821,8 @@
           "state": "remaining",
           "blockedBy": [
             "c-settings",
-            "c-fuel"
+            "c-fuel",
+            "c-fuel-mode"
           ]
         },
         {
@@ -3119,16 +3232,23 @@
       "availability": "placeholder",
       "outcome": "Nutrition, water and fasting, kept private.",
       "gap": "The tab is a titled placeholder. Fasting is decided as private and unscored (Q3); nothing else is specified.",
-      "nextAction": "Agree the Fuel scope and its sensitive-data rules before any code.",
+      "nextAction": "Answer the first-release record of FNS-011, then the others it leaves open, then approve or change the contract.",
       "waitingOn": "maintainer-decision",
       "items": [
         {
           "label": "Macro bars",
-          "state": "remaining"
+          "state": "remaining",
+          "blockedBy": [
+            "c-fuel-food",
+            "c-fuel-targets"
+          ]
         },
         {
           "label": "Water",
-          "state": "remaining"
+          "state": "remaining",
+          "blockedBy": [
+            "c-fuel-water"
+          ]
         },
         {
           "label": "Fasting, private and unscored (Q3)",
@@ -3136,15 +3256,24 @@
         },
         {
           "label": "Food log",
-          "state": "remaining"
+          "state": "remaining",
+          "blockedBy": [
+            "c-fuel-food"
+          ]
         },
         {
           "label": "Copy day",
-          "state": "remaining"
+          "state": "remaining",
+          "blockedBy": [
+            "c-fuel-food"
+          ]
         },
         {
           "label": "7-day chart",
-          "state": "remaining"
+          "state": "remaining",
+          "blockedBy": [
+            "c-fuel-food"
+          ]
         },
         {
           "label": "Meal ideas",
@@ -3152,7 +3281,8 @@
         }
       ],
       "blockedBy": [
-        "c-fuel"
+        "c-fuel",
+        "c-fuel-scope"
       ],
       "parity": [
         "Fuel"
@@ -3223,6 +3353,9 @@
         "p17",
         "p15",
         "p10"
+      ],
+      "requirements": [
+        "FNS-011"
       ]
     },
     {
