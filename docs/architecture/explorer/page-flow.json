@@ -1,5 +1,6 @@
 {
   "schema": 2,
+  "prototypeRecipes": "docs/architecture/explorer/prototype-recipes.json",
   "methodology": "Built = scope items that exist in the Flutter app, out of every item listed. Tested = built items that name a test of their own: a test file in a linked contract's verified_tests record, and a line of it quoted here. A screen having tests earns its items nothing, and no test is re-run by this page. Verified = tested items on a screen with a recorded passing run on a real Android phone and a real iPhone. Release = release checklist items closed. Every item counts the same; nothing is weighted by effort or time. Unbuilt work stays in the count, and an item leaves it only by a recorded decision (see Archived). These are counts of recorded facts at this revision. They are not an estimate and not permission to release.",
   "groups": [
     {
@@ -486,38 +487,330 @@
     {
       "id": "c-train",
       "type": "decision",
-      "label": "The rest of Train",
-      "waitingOn": "maintainer-decision",
-      "detail": "Calendar strip and other weeks, move day, reset week, own workouts, the alternate-day choice, the volume and weight charts, 'New to the gym' and 'Ready to protect'.",
+      "label": "The rest of Train: a proposed section of FNS-004, not approved",
+      "waitingOn": "maintainer-approval",
+      "detail": "Proposed section of FNS-004 for what S3 left out of Train. Two questions of its own are open records: moving a day, and 'Ready to protect'; own workouts and 'New to the gym' share records with the workout page. Proposed without a question: the calendar strip and other weeks, where later days are read-only, an unfinished earlier workout can still be opened and only today's session can be started, and a volume chart from his own workouts. Plan setup is FNS-007 in #109, the alternate-day choice the open record on rest-day activity; the steps chart waits on c-steps, and the weight chart on whether the app records body weight at all (c-today). Approve the section or change it once they are answered.",
       "prompts": [
         "p17",
         "p15"
       ],
-      "family": "No approved contract yet"
+      "family": "Workout area: proposed in FNS-004 and FNS-020",
+      "work": "Workout area: proposed sections and FNS-020",
+      "evidence": [
+        {
+          "path": "docs/features/workout-logging/feature.md",
+          "contains": "## Proposed addition, written after the approval: the rest of Train"
+        }
+      ]
     },
     {
       "id": "c-workout",
       "type": "decision",
-      "label": "The rest of the workout page",
-      "waitingOn": "maintainer-decision",
-      "detail": "Swaps, add exercise, PR points, share to Rally, the workout image, warm-up and cool-down, the coach's guidance, ratings, weight advice, lift notes and history, warm-up sets, auto-fill, pause, and unlock to edit. S3 left these out.",
+      "label": "The rest of the workout page: a proposed section of FNS-004, not approved",
+      "waitingOn": "maintainer-approval",
+      "detail": "Proposed section of FNS-004 for what S3 left out of the workout page. Eleven questions in it are open records: swaps, adding an exercise, warm-up sets, auto-fill, personal records, sharing a finished workout, weight advice, lift notes, pausing the clock, changing a finished workout, and whether the guidance speaks as a named coach. Proposed without a question: the warm-up and cool-down overview and a lift's history. Readiness and Stop · Pain are FNS-008 and the set timer FNS-009, proposed in #109; the after-workout ratings stay out, as FNS-004 was approved. Approve the section or change it once they are answered.",
       "prompts": [
         "p17",
         "p15"
       ],
-      "family": "No approved contract yet"
+      "family": "Workout area: proposed in FNS-004 and FNS-020",
+      "work": "Workout area: proposed sections and FNS-020",
+      "evidence": [
+        {
+          "path": "docs/features/workout-logging/feature.md",
+          "contains": "## Proposed addition, written after the approval: the rest of the workout page"
+        }
+      ]
     },
     {
       "id": "c-exercise",
-      "type": "decision",
-      "label": "Exercise detail",
-      "waitingOn": "maintainer-decision",
-      "detail": "The prototype's video is an outbound link; the reference media and content need checking.",
+      "type": "contract",
+      "label": "Exercise detail (FNS-020) is proposed, not approved",
+      "waitingOn": "maintainer-approval",
+      "detail": "Proposed contract for the page that shows how to do a movement: its name for his setup, the muscles as text, the cue and how-to from seed/, all with no network. A contract of its own because it reads the library, writes nothing and is opened from several places. Four questions are open records: which instructions show when his equipment makes it another exercise, whether a drawn muscle figure is shown, where the video comes from, and whether the guidance speaks as a named coach. Approve it or change it once they are answered.",
       "prompts": [
         "p17",
         "p15"
       ],
-      "family": "No approved contract yet"
+      "contract": "FNS-020",
+      "work": "Workout area: proposed sections and FNS-020",
+      "evidence": [
+        {
+          "path": "docs/features/exercise-detail/feature.md"
+        }
+      ]
+    },
+    {
+      "id": "c-workout-swaps",
+      "type": "decision",
+      "label": "When he swaps a lift, which reasons he may pick from",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: alternates for equipment and low impact, with body areas left to plan setup; every reason the seed lists, body areas included, as the prototype; or no swap on the page. Session only in every choice; Stop · Pain's two outcomes stand.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-06-workout-swaps.md",
+      "family": "Workout area (FNS-004 sections, FNS-020): questions open in the proposal",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-06-workout-swaps.md"
+        }
+      ]
+    },
+    {
+      "id": "c-workout-add",
+      "type": "decision",
+      "label": "Whether he can add an exercise, and log a workout of his own",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: add an exercise from the library to today's workout; that and his own named workouts beside the plan, against the one-session-a-day rule; or neither.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-06-workout-add-exercise-and-own-workouts.md",
+      "family": "Workout area (FNS-004 sections, FNS-020): questions open in the proposal",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-06-workout-add-exercise-and-own-workouts.md"
+        }
+      ]
+    },
+    {
+      "id": "c-workout-prs",
+      "type": "decision",
+      "label": "Whether a finished workout marks a personal record, and what counts",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: a heavier working set than ever; that and a volume PR as the prototype; or none until S4b. No points in any choice.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-06-workout-personal-records.md",
+      "family": "Workout area (FNS-004 sections, FNS-020): questions open in the proposal",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-06-workout-personal-records.md"
+        }
+      ]
+    },
+    {
+      "id": "c-workout-share",
+      "type": "decision",
+      "label": "Whether he can share a finished workout, and where",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: an image he saves or sends from the phone; that and a post to Rally once Rally exists; or no sharing. The Instagram share stays out (Q1).",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-06-workout-share.md",
+      "family": "Workout area (FNS-004 sections, FNS-020): questions open in the proposal",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-06-workout-share.md"
+        }
+      ]
+    },
+    {
+      "id": "c-workout-advice",
+      "type": "decision",
+      "label": "Whether the workout page suggests today's weight",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: no suggestion, as built; a plain rule from his log; or that rule with a reps-left question. Nothing about his body in any choice.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-06-workout-weight-advice.md",
+      "family": "Workout area (FNS-004 sections, FNS-020): questions open in the proposal",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-06-workout-weight-advice.md"
+        }
+      ]
+    },
+    {
+      "id": "c-workout-notes",
+      "type": "decision",
+      "label": "Whether he keeps a note on a lift, and where",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: a note kept on the phone only, apart from anything sent; a note written into his private journal; or no notes.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-06-workout-lift-notes.md",
+      "family": "Workout area (FNS-004 sections, FNS-020): questions open in the proposal",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-06-workout-lift-notes.md"
+        }
+      ]
+    },
+    {
+      "id": "c-workout-pause",
+      "type": "decision",
+      "label": "Whether the workout clock pauses, and what a pause stops",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: no pause, as approved; a pause of the clock only; or a pause that also closes the page as the prototype.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-06-workout-pause.md",
+      "family": "Workout area (FNS-004 sections, FNS-020): questions open in the proposal",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-06-workout-pause.md"
+        }
+      ]
+    },
+    {
+      "id": "c-workout-unlock",
+      "type": "decision",
+      "label": "Whether he can change a workout after finishing it",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: it stays locked, as approved; he can fix a set until midnight; or unlock any time as the prototype.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-06-workout-change-a-finished-workout.md",
+      "family": "Workout area (FNS-004 sections, FNS-020): questions open in the proposal",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-06-workout-change-a-finished-workout.md"
+        }
+      ]
+    },
+    {
+      "id": "c-workout-coach",
+      "type": "decision",
+      "label": "Whether the program's guidance speaks as a named coach",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: the program's own text under plain headings; Coach Gideon with his badge and verse as the prototype; or no guidance yet. Reaches the workout page, 'New to the gym' and the exercise page.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-06-workout-coach-voice.md",
+      "family": "Workout area (FNS-004 sections, FNS-020): questions open in the proposal",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-06-workout-coach-voice.md"
+        }
+      ]
+    },
+    {
+      "id": "c-train-move",
+      "type": "decision",
+      "label": "Whether he can move a day's workout to another day of the week",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: trade two days of this week, never his rest day, with Reset week; no moving, only plan setup; or moves into next week too.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-06-train-move-day.md",
+      "family": "Workout area (FNS-004 sections, FNS-020): questions open in the proposal",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-06-train-move-day.md"
+        }
+      ]
+    },
+    {
+      "id": "c-train-protect",
+      "type": "decision",
+      "label": "Whether Train has the five 'Ready to protect' standards",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: a private list with its two ranks, shown only once plan setup's health check exists and has not stopped his plan; the list without ranks; or not yet. No points; the marks never leave the phone.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-06-train-ready-to-protect.md",
+      "family": "Workout area (FNS-004 sections, FNS-020): questions open in the proposal",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-06-train-ready-to-protect.md"
+        }
+      ]
+    },
+    {
+      "id": "c-exercise-video",
+      "type": "decision",
+      "label": "Where an exercise's video comes from, and whether it plays in the app",
+      "waitingOn": "maintainer-decision",
+      "detail": "Four choices: a button that opens YouTube; YouTube's player in the page; no video yet; or videos made or licensed for the app.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-06-exercise-video.md",
+      "family": "Workout area (FNS-004 sections, FNS-020): questions open in the proposal",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-06-exercise-video.md"
+        }
+      ]
+    },
+    {
+      "id": "c-workout-warmup-sets",
+      "type": "decision",
+      "label": "Whether he can log warm-up sets, and whether they count",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: warm-up rows kept apart and never counted; no warm-up rows; or warm-up rows counted like other sets.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-06-workout-warm-up-sets.md",
+      "family": "Workout area (FNS-004 sections, FNS-020): questions open in the proposal",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-06-workout-warm-up-sets.md"
+        }
+      ]
+    },
+    {
+      "id": "c-workout-autofill",
+      "type": "decision",
+      "label": "Whether empty sets are filled in for him",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: no setting, FNS-009's keypad carries the weight to the next set; two switches in Settings, off at first, as the prototype; or the same switches on at first.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-06-workout-auto-fill.md",
+      "family": "Workout area (FNS-004 sections, FNS-020): questions open in the proposal",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-06-workout-auto-fill.md"
+        }
+      ]
+    },
+    {
+      "id": "c-exercise-setup",
+      "type": "decision",
+      "label": "Which instructions the exercise page shows when his equipment changes the exercise",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: steps only where the seed marks his version as the same exercise; the library's steps for every version with a line saying so; or steps written for every version first.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-06-exercise-instructions-for-his-setup.md",
+      "family": "Workout area (FNS-004 sections, FNS-020): questions open in the proposal",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-06-exercise-instructions-for-his-setup.md"
+        }
+      ]
+    },
+    {
+      "id": "c-exercise-figure",
+      "type": "decision",
+      "label": "Whether the exercise page shows a drawn figure of the muscles",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: text only; the prototype's figure once its origin and the right to use it are recorded; or a figure drawn or licensed for the app.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-06-exercise-muscle-figure.md",
+      "family": "Workout area (FNS-004 sections, FNS-020): questions open in the proposal",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-06-exercise-muscle-figure.md"
+        }
+      ]
     },
     {
       "id": "c-challenges",
@@ -1719,7 +2012,7 @@
           ]
         },
         {
-          "label": "The day: the ring and the boxes",
+          "id": "the-day", "label": "The day: the ring and the boxes",
           "availability": "implemented",
           "evidence": [
             {
@@ -2022,7 +2315,7 @@
           ]
         },
         {
-          "label": "Reading, Amen locked: 'Scroll to the bottom to say Amen'",
+          "id": "amen-locked", "label": "Reading, Amen locked: 'Scroll to the bottom to say Amen'",
           "availability": "implemented",
           "evidence": [
             {
@@ -2032,7 +2325,7 @@
           ]
         },
         {
-          "label": "At the end, Amen unlocked",
+          "id": "amen-unlocked", "label": "At the end, Amen unlocked",
           "availability": "implemented",
           "evidence": [
             {
@@ -2042,7 +2335,7 @@
           ]
         },
         {
-          "label": "Done: 'Your Daily Devotional box is checked.'",
+          "id": "done", "label": "Done: 'Your Daily Devotional box is checked.'",
           "availability": "implemented",
           "evidence": [
             {
@@ -2446,7 +2739,7 @@
       "availability": "implemented",
       "outcome": "See this week of his program and get back into an unfinished workout.",
       "gap": "Every member gets the Forged program, a full gym, rest on Sunday and lifting on Monday, Wednesday and Friday. There is no plan setup, no other week and no chart.",
-      "nextAction": "Approve the plan-setup contract in PR #109; the rest of Train needs its scope agreed.",
+      "nextAction": "Approve the plan-setup contract in PR #109; the rest of Train is a proposed section of FNS-004 whose two questions of its own are open records (moving a day, 'Ready to protect').",
       "waitingOn": "maintainer-approval",
       "items": [
         {
@@ -2540,14 +2833,16 @@
           "label": "'New to the gym'",
           "state": "remaining",
           "blockedBy": [
-            "c-train"
+            "c-train",
+            "c-workout-coach"
           ]
         },
         {
           "label": "'Ready to protect'",
           "state": "remaining",
           "blockedBy": [
-            "c-train"
+            "c-train",
+            "c-train-protect"
           ]
         },
         {
@@ -2561,21 +2856,24 @@
           "label": "Move day and reset week",
           "state": "remaining",
           "blockedBy": [
-            "c-train"
+            "c-train",
+            "c-train-move"
           ]
         },
         {
           "label": "Own workouts",
           "state": "remaining",
           "blockedBy": [
-            "c-train"
+            "c-train",
+            "c-workout-add"
           ]
         },
         {
           "label": "Alternate-day choice",
           "state": "remaining",
           "blockedBy": [
-            "c-train"
+            "c-train",
+            "rest-day-activity"
           ]
         },
         {
@@ -2596,7 +2894,8 @@
           "label": "Weight chart",
           "state": "remaining",
           "blockedBy": [
-            "c-train"
+            "c-train",
+            "c-today"
           ]
         }
       ],
@@ -3046,14 +3345,16 @@
           "label": "Swaps",
           "state": "remaining",
           "blockedBy": [
-            "c-workout"
+            "c-workout",
+            "c-workout-swaps"
           ]
         },
         {
           "label": "Add exercise",
           "state": "remaining",
           "blockedBy": [
-            "c-workout"
+            "c-workout",
+            "c-workout-add"
           ]
         },
         {
@@ -3061,6 +3362,7 @@
           "state": "remaining",
           "blockedBy": [
             "c-workout",
+            "c-workout-prs",
             "s4b"
           ]
         },
@@ -3069,6 +3371,7 @@
           "state": "remaining",
           "blockedBy": [
             "c-workout",
+            "c-workout-share",
             "c-rally"
           ]
         },
@@ -3076,39 +3379,62 @@
           "label": "Workout image",
           "state": "remaining",
           "blockedBy": [
-            "c-workout"
+            "c-workout",
+            "c-workout-share"
           ]
         },
         {
           "label": "Warm-up and cool-down",
           "state": "remaining",
           "blockedBy": [
-            "c-workout"
+            "c-workout",
+            "c-workout-coach"
           ]
         },
         {
           "label": "Coach's guidance",
           "state": "remaining",
           "blockedBy": [
-            "c-workout"
+            "c-workout",
+            "c-workout-coach"
           ]
         },
         {
-          "label": "Readiness and after-workout ratings",
+          "label": "Readiness check before a workout",
+          "state": "remaining",
+          "requirements": [
+            "FNS-008"
+          ],
+          "blockedBy": [
+            "fns-008"
+          ]
+        },
+        {
+          "label": "After-workout ratings",
           "state": "remaining",
           "blockedBy": [
             "c-workout"
-          ]
+          ],
+          "note": "Left out of every proposal, as FNS-004 was approved: the app stores nothing about his body."
         },
         {
           "label": "Weight advice",
           "state": "remaining",
           "blockedBy": [
-            "c-workout"
+            "c-workout",
+            "c-workout-advice"
           ]
         },
         {
-          "label": "Lift notes and history",
+          "label": "Lift notes",
+          "state": "remaining",
+          "blockedBy": [
+            "c-workout",
+            "c-workout-notes"
+          ]
+        },
+        {
+          "label": "Lift history",
           "state": "remaining",
           "blockedBy": [
             "c-workout"
@@ -3118,28 +3444,33 @@
           "label": "Warm-up sets",
           "state": "remaining",
           "blockedBy": [
-            "c-workout"
+            "c-workout",
+            "c-workout-warmup-sets"
           ]
         },
         {
           "label": "Auto-fill",
           "state": "remaining",
           "blockedBy": [
-            "c-workout"
+            "c-workout",
+            "c-workout-autofill",
+            "fns-009"
           ]
         },
         {
           "label": "Pause",
           "state": "remaining",
           "blockedBy": [
-            "c-workout"
+            "c-workout",
+            "c-workout-pause"
           ]
         },
         {
           "label": "Unlock to edit",
           "state": "remaining",
           "blockedBy": [
-            "c-workout"
+            "c-workout",
+            "c-workout-unlock"
           ]
         }
       ],
@@ -3193,7 +3524,7 @@
           ]
         },
         {
-          "label": "Before it is started: the plan and 'Pray, then train'",
+          "id": "before", "label": "Before it is started: the plan and 'Pray, then train'",
           "availability": "implemented",
           "evidence": [
             {
@@ -3203,7 +3534,7 @@
           ]
         },
         {
-          "label": "The workout prayer",
+          "id": "prayer", "label": "The workout prayer",
           "availability": "implemented",
           "evidence": [
             {
@@ -3213,7 +3544,7 @@
           ]
         },
         {
-          "label": "Logging sets, with rest",
+          "id": "logging", "label": "Logging sets, with rest",
           "availability": "implemented",
           "evidence": [
             {
@@ -3223,7 +3554,7 @@
           ]
         },
         {
-          "label": "Finish check",
+          "id": "finish-check", "label": "Finish check",
           "availability": "implemented",
           "evidence": [
             {
@@ -3233,7 +3564,7 @@
           ]
         },
         {
-          "label": "Locked summary",
+          "id": "locked", "label": "Locked summary",
           "availability": "implemented",
           "evidence": [
             {
@@ -3430,21 +3761,31 @@
       "group": "train",
       "availability": "planned",
       "outcome": "See how to do a movement.",
-      "gap": "Not started. The prototype's video is an outbound link, and five movements' instructions disagree with themselves in seed/.",
-      "nextAction": "Agree what the page shows and where its media comes from.",
+      "gap": "Not started. A proposed contract, FNS-020, has four open questions: which instructions show when his equipment makes it another exercise, whether a drawn muscle figure is shown, where the video comes from, and whether the guidance speaks as a named coach. Some movements' instructions disagree with themselves in seed/.",
+      "nextAction": "Answer the four open records, then approve FNS-020 or change it.",
       "waitingOn": "maintainer-decision",
       "items": [
         {
           "label": "Muscles worked",
-          "state": "remaining"
+          "state": "remaining",
+          "blockedBy": [
+            "c-exercise-figure"
+          ]
         },
         {
           "label": "Video",
-          "state": "remaining"
+          "state": "remaining",
+          "blockedBy": [
+            "c-exercise-video"
+          ]
         },
         {
           "label": "Coach tabs: cues and how-to",
-          "state": "remaining"
+          "state": "remaining",
+          "blockedBy": [
+            "c-workout-coach",
+            "c-exercise-setup"
+          ]
         }
       ],
       "blockedBy": [
@@ -3493,6 +3834,9 @@
         "p17",
         "p15",
         "p10"
+      ],
+      "requirements": [
+        "FNS-020"
       ]
     },
     {
@@ -3973,7 +4317,7 @@
           ]
         },
         {
-          "label": "Nothing written yet",
+          "id": "nothing-written", "label": "Nothing written yet",
           "availability": "implemented",
           "evidence": [
             {
@@ -3983,7 +4327,7 @@
           ]
         },
         {
-          "label": "His entries, newest first",
+          "id": "entries", "label": "His entries, newest first",
           "availability": "implemented",
           "evidence": [
             {
@@ -4215,7 +4559,7 @@
           ]
         },
         {
-          "label": "A new entry, or one opened to change",
+          "id": "new-or-change", "label": "A new entry, or one opened to change",
           "availability": "implemented",
           "evidence": [
             {
@@ -6389,12 +6733,14 @@
     }
   ],
   "tooling": [
+    "The Decide page's check takes an apostrophe in a choice",
     "Seven questions written as open records",
     "Tell the team when a question waits",
     "Decide from the site",
     "Read-only documentation website",
     "App page flow and delivery progress",
     "Atlas: the whole app, counted, with what happens next",
+    "Atlas: every screen shows its prototype picture",
     "Project 101 teaching path",
     "Decisions",
     "Phase 0 decisions on main",

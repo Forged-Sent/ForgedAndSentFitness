@@ -36,12 +36,13 @@ The initial view is **Page flow**. It connects the app's screens to delivery evi
 | `5` / `d` | Documentation Library | 
 | `6` | App page flow and delivery |
 | `j` / `k` | Move through filtered source files |
+| `←` / `→`, or `p` / `n` | Previous or next screen in the app page flow, in journey order |
 | `+` / `-` | Zoom architecture map |
 | `0` | Reset map zoom |
 | `Enter` / `Space` | Activate focused graph node or button |
-| `Esc` | Close detail drawer or shortcuts |
+| `Esc` | Close detail drawer, shortcuts or a picture opened larger |
 
-Keyboard shortcuts do not intercept text typed into an input or dropdown.
+Keyboard shortcuts do not intercept text typed into an input or dropdown. While a picture is open larger, only `Esc` and the picture's own buttons work.
 
 ## How the source index is built
 
@@ -84,11 +85,101 @@ The page flow is the whole app on one page: every screen from app start to the l
 | Waiting on you | One line per answer, approval, licence or phone run the maintainer owes, with what it holds up. **Copy decision brief** does the same for [P17](../../reviews/2026-11-10-prototype-to-flutter/prompts/P17-record-a-decision.md) |
 | Decided, still to apply | Decisions that are recorded while a contract, a work-board row or a task prompt still says what it said before, with those files. **Copy apply brief** puts [P18](../../reviews/2026-11-10-prototype-to-flutter/prompts/P18-apply-a-decision.md) and the decision on the clipboard for an agent. Folded and empty most of the time |
 | The journey | Screens in lanes by tab. Solid arrows work today, dashed ones are planned in a record, dotted ones no record decides. Select a screen to light up the paths in and out |
-| Selected screen | Where it stands, its next action, what is in its way, how he gets here and where it leads, every scope item, its contracts and acceptance, where it has run, and its prompts. **Engineering view** opens the files, routes, tests and records |
+| Prototype pictures | One line under the screen count: how many screens show the prototype, and each screen that does not, by name and reason |
+| Selected screen | Its **Prototype** picture beside the app's golden image, then where it stands, its next action, what is in its way, how he gets here and where it leads, every scope item, its contracts and acceptance, where it has run, and its prompts. **Previous** and **Next** step through every screen in journey order, and the address changes with the screen. **Engineering view** opens the files, routes, tests and records |
 | Release checklist | Items the app needs before the pilot build or the public release, apart from any screen. Each open item has a brief for whoever moves next: a task brief for an agent, a decision or verification brief for the maintainer |
 | Is everything here? | How much of the prototype, the parity page, the contracts, the work board and the open decision records this inventory accounts for, and what it does not |
 
 Cards do not launch the app, and no button runs an agent.
+
+### Prototype pictures
+
+Every screen's panel has a **Prototype** section under its title. It shows one of three things:
+
+- **A picture of the prototype**, labelled "Prototype v254", with a caption that gives the version, the day the picture shows and what it is a picture of. Where the screen is built and has a golden image, that is beside it, labelled "App (golden image)". Select either to see both larger; where there are light pictures, the larger view switches between dark and light. Other views and states of the same screen are smaller pictures underneath, and a state in "What he moves through on this screen" shows its own picture where it has one. On the docs site, each of them also has an **Open in prototype** button: see [Open in prototype](#open-in-prototype).
+- **A reason**, where the prototype has no such screen: it is new in the Flutter app, it comes from a contract, or a recipe cannot reach it.
+- **"No prototype picture is recorded for this screen yet"**, where nobody has written either. That is reported in the coverage line and fails nothing.
+
+The pictures are of `versions/app-v254.html`, the layout and navigation baseline of decision Q1. That file lives on branch `app/v241-bold`, not on `main`. It is **pinned by full commit** in one place, the `source` of [prototype-recipes.json](prototype-recipes.json), and everything reads it from there with `git show`. Nothing reads the branch name.
+
+#### Recipes
+
+A **recipe** says how to reach one screen, or one state or view of it, in the prototype: the tab, then what to press and type, then where to scroll. Recipes are data, all in `prototype-recipes.json`, and one list serves three readers, so a picture and a link cannot show different things:
+
+| Reader | What it does with a recipe |
+|---|---|
+| `dev/capture_prototype_reference.py` | Takes the picture |
+| `tooling/architecture/page_flow.py` | Shows the picture on its screen in the Atlas |
+| `tooling/prototype/preview.py` and `tooling/prototype/driver.js` | Run the steps in a live copy of the prototype |
+
+| Field | Meaning |
+|---|---|
+| `id` | The recipe's own name |
+| `screen` | The Atlas screen id. A screen's first recipe in the list is the screen as it opens |
+| `state` or `view` | A state id of that screen in `page-flow.json`, or a name for another view of it. Not both |
+| `label` | What the picture shows, in a few words |
+| `firstRun` | `skip` (the default) agrees to the terms and skips setup; `agree` stops at the setup wizard; `none` leaves the agreement showing |
+| `date` | A day to show, where the screen needs one. It uses the prototype's own test date, so the prototype shows its orange "Test mode" strip |
+| `tab` | The tab to press first |
+| `steps` | In order: `click` a CSS selector, `type` a `value` into one, `scroll`, or `wait`. `text` picks the match that says it, and is a JavaScript regular expression with case ignored; `nth` picks by position |
+| `scroll` | Where to end: `top`, `end`, or a CSS selector to bring to the top |
+| `expect` | What must be showing when the recipe is done: the `page`, or something to `see`. A capture that does not get there keeps no picture |
+| `pictures` | The picture files, `dark` and where the folder has them `light`, under `docs/design/reference/<area>/` |
+| `golden` | The app's golden image of the same thing, under `mobile/test/.../goldens/` |
+| `shown` | The day the picture shows |
+| `differs` | Where the picture and the live prototype differ, and why |
+
+The `without` list gives each screen that has no recipe its reason. **A recipe only presses, types and scrolls.** It never calls a function of the prototype and never changes what the prototype does. A screen that cannot be reached that way gets a reason, not a picture.
+
+#### Adding a picture
+
+1. Find the screen's id in `page-flow.json`. For a state, give the state an `id` there.
+2. Add a recipe to `prototype-recipes.json`. Name its picture file under `docs/design/reference/<area>/`: the step's own folder where there is one, otherwise `atlas-screens/`. Dark only, unless the folder already has light pictures.
+3. `python3 dev/capture_prototype_reference.py --recipes <id>`. It needs Chrome or Edge and a network connection for the prototype's web fonts. Look at the picture.
+4. Add the file to the table in that folder's `README.md`.
+5. `python3 -m unittest discover -s tooling/prototype -p "test_*.py"` and `python3 tooling/architecture/build_explorer.py --check --strict`.
+
+`python3 dev/capture_prototype_reference.py --recipes all --out build/prototype-check` takes every picture again into another folder. Use it to check that every recipe still lands, without changing a picture in the repository. `--out` is for a scratch folder: the capture stops before it starts the browser when `--out` would put a picture over a recipe's own file, as `--out docs/design/reference` would. It also stops when a recipe is named twice, or when two pictures of one run would be written to the same file.
+
+Taking a picture again in place is safe to stop or to fail. A recipe's pictures are taken into a scratch folder and put in place together, only when every one landed, so a miss leaves the old pictures as they were. While they are put in place, the picture that was there waits beside it as `<name>.old`; if it cannot be put back, it is left under that name and the next capture of that picture stops and names it. The recipe file is written beside itself and moved into place, so a failed write leaves the file that was there. The day a recipe's pictures show is saved to the recipe file while the old pictures still wait beside the new ones: if that save fails, the old pictures are put back and the run stops, so the pictures and their `shown` never disagree. A recipe with no `date` shows the day it is captured, so its dark and light pictures are always taken together, also when you ask for one theme, and its `shown` is set to that day. `--list` also names any picture under `docs/design/reference/` that no recipe names.
+
+#### Where the pictures are, and what each copy of the Atlas shows
+
+The pictures stay where they are in the repository. The Atlas build copies the ones the page flow names, and nothing else, to `assets/` beside the page: tracked PNG files under `docs/design/reference/` and in golden-image folders under `mobile/test/`.
+
+| Copy of the Atlas | What a reader sees | Open in prototype |
+|---|---|---|
+| The docs site, `/ForgedAndSentFitness/atlas/` | The pictures | Yes, where the site build published the preview |
+| `build/architecture-explorer/index.html` or `Architecture-Atlas.html`, opened from that folder | The pictures | No. One sentence says the live prototype is not beside this copy |
+| The `forged-sent-architecture-atlas` artifact from CI, unpacked | The pictures | No, the same sentence |
+| `Architecture-Atlas.html` moved or sent on its own | In place of each picture: "This picture is not in this copy of the Atlas", with a link to the file on GitHub | No, the same sentence |
+| The loopback preview server (`tooling/preview/serve_project.py`) | The same note. Its allowlist serves the Atlas page and not the pictures | No, the same sentence |
+
+#### Open in prototype
+
+On the docs site, every screen, state and view that has a recipe has an **Open in prototype** button. It opens a new tab on the live prototype, at that screen, by running the same recipe that took the picture, in the theme of the picture it sits under. (Left to itself the prototype follows the reader's own system theme, and two reviewers would see two things from one link.) The docs site build makes that page from the pinned prototype file and publishes it under `/prototype/`; [the site guide](../../development/DOCS-SITE.md#the-prototype-preview) says what is in it, where it comes from and how to turn it off.
+
+| Address | Opens |
+|---|---|
+| `/prototype/#screen=<atlas id>` | The screen as it opens: the screen's first recipe |
+| `/prototype/#screen=<atlas id>&state=<state id>` | That state of the screen |
+| `/prototype/#screen=<atlas id>&view=<view name>` | That other view of the screen |
+| `/prototype/#recipe=<recipe id>` | One recipe by its own name |
+| any of these, then `&theme=light` or `&theme=dark` | The same, in that theme |
+| `/prototype/`, `#today`, `#fuel`, `#train`, `#board`, `#checkin` | The prototype's own addresses, as the prototype handles them. No recipe runs |
+| an address that names no screen, state, view or recipe | Today, and the strip says "No screen is called ..." |
+
+A strip stays at the top of the page. It says this is the prototype, with made-up data, and that it is not the app. It then says where the link opened ("Opened at: Meal ideas."), the day shown where the recipe sets one, or, where a recipe did not get there, what it was for and where it stopped. Its last sentence, "Nothing typed here is saved or sent.", is written only after the prototype's page has reported that it holds its storage in memory. In a browser where that cannot be done, the prototype is not started: its page stops before any other script runs, the frame is taken away, and the page says "The prototype is not shown in this browser." in its place.
+
+Changing the address in the open tab starts the prototype again at the new address. The buttons go stale in the same way the pictures do: a recipe renamed or removed in `prototype-recipes.json` takes its button with it, and the build faults on a recipe that names a screen or state that does not exist.
+
+To check every button after a change to a recipe, the driver or the preview, build and serve the site as [the site guide](../../development/DOCS-SITE.md#workstation-build) says, then:
+
+```sh
+node tooling/prototype/check_preview.mjs --site http://127.0.0.1:43118/ForgedAndSentFitness/ --out build/prototype-links
+```
+
+It opens every screen's panel in the built Atlas, takes every button as the page wrote it, opens each in headless Chrome and takes a picture of where it lands, named `<recipe id>-<theme>.png`. It writes `report.md`: the table of landings, every network request the prototype's pages made, what the browser's own storage held in each tab before it was closed, the cookies the browser holds for the site (asked of the browser, so a cookie for one page's path or one no script can read is counted), and whether any text a recipe typed was in a request. It also opens one link in a browser made to refuse to have its storage replaced, and checks that the prototype did not start. It exits 1 on a link that did not land or opened in the wrong theme, a request to anywhere but the site and Google Fonts, a request that sends anything, anything left in storage or in a cookie, anything the content policy stopped, or a prototype that started without its storage in memory. Before it judges storage it writes a key of its own and reads it back, so a check that cannot see a write stops instead of passing. It needs Node 22 and Chrome or Edge. It is not run in CI; how it judges what it saw is tested in `dev/test_prototype_preview_check.cjs`.
 
 ### Open questions and the Decide page
 
@@ -157,12 +248,18 @@ The inventory quotes lines from the router, the contracts and the work board, an
 - it is listed in the **Needs attention** panel at the top of the page flow, with every place it shows;
 - `build_explorer.py` prints each one, and in GitHub Actions raises it as a warning on `page-flow.json`.
 
+A prototype picture or a golden image that was renamed or deleted is drift too. The picture is left out, the screen is marked, and the missing file is listed under **Needs attention**. A screen with no picture left stops counting in the coverage line. What fails the build, in both modes, is a mistake in the recipe file itself: a recipe that names a screen or a state the inventory does not have, a picture path outside the two picture folders, or a prototype that is not pinned by a full commit.
+
 Drift can only lower a number, never raise one. To clear an item, update the quote, anchor, path or title in `page-flow.json` in a pull request, after checking the claim is still true. `--strict` fails on any drift, so a new entry cannot go in already stale.
 
 ### Limits
 
 - The paths are curated and checked against quoted lines. Nothing parses Dart or proves a route works.
 - Prototype coverage is matched by function name from `index.html` on this branch. It is not a trace of behavior, and it does not see v254, which lives on another branch.
+- The prototype pictures are of v254 at one pinned commit, with the made-up data of `dev/mock-claude.js`. They show layout, type and color. They are not evidence of data access, sharing, identity or saving, and a picture paired with a golden image has not been compared with it line by line.
+- Nothing takes the pictures again in CI. A recipe is known to land on the day its picture was taken; whether it still lands is found by running the capture.
+- Nothing follows the **Open in prototype** buttons in CI either. The unit tests check the addresses, the driver and the published page's parts; whether every button lands is found by running `tooling/prototype/check_preview.mjs` against a built site. It has been run in headless Chrome only.
+- The live prototype is the same file with the same made-up data. Opening it at a screen is not evidence of data access, sharing, identity or saving. It remembers nothing between visits, so a theme, a folded section or a test date chosen there is gone when the page is loaded again.
 - Scope items for screens that are not built come from the parity page and the 2026-11-10 review. They are what the prototype does, not an approved requirement: each such screen is blocked on a contract.
 - Release items marked **Proposed** were suggested by a review and are not a recorded requirement until the maintainer confirms them.
 - **Tested** says a named test exists in a contract's record. The pairing of a test with an item is curated: it is checked for the file and the quoted name, not for what the test asserts.
