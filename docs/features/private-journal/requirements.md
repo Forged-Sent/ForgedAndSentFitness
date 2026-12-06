@@ -84,3 +84,37 @@ The decision it rests on is the maintainer's Q8 answer on the [Decisions](../../
 
 - [design.md](design.md)
 - [tasks.md](tasks.md)
+
+## Proposed addition, written after the approval: the rest of the journal
+
+**This section is not part of what the maintainer approved on 2026-11-19, and nothing in it is built.** It was drafted by Claude in the overnight run of 2026-12-06 with prompt P08's method, as his decision D4 of 2026-12-05 asks for the areas of the app that had no contract: a proposal whose open questions are decision records. It covers the Atlas item `c-journal`, the parts of the prototype's journal that S2 left out (prompt P06 put tags, prayer tabs, search, export, sync and sharing out of scope). It is **proposed** until he approves it, and each open question is decided only by its record. It changes nothing approved above; the [design](design.md) and [tasks](tasks.md) pages carry its proposed parts too.
+
+**Already decided, or proposed elsewhere, and not asked again here**
+
+- **Q8:** on the phone for the pilot, with a manual export, designed so that sync and encryption can come later. **Phone backups** stay on (answered 2026-11-17, item 1 above). **Sign-out** keeps his file and erasing is a separate action (record `2026-11-19-s4a-sign-out-keeps-file-and-separate-erase`, for the proposed S4a contract FNS-005).
+- **Private and never scored:** the journal, its tags and its prayers never appear in a group read, a score, a log line or an analytics event (`AGENTS.md`, above).
+- **Archived, and in no proposal here** (D3a of 2026-11-30): sharing an entry with a Paul, and the legacy log.
+- **The pen on the placeholder tabs and on Walk** is the help contract FNS-010 (proposed).
+- **Asking his brothers to pray** for something is Rally's and S4b's, not the journal's: a prayer in his journal is never sent anywhere.
+
+**What he sees, as proposed.** Each item is either proposed here, or waits on the open record named beside it.
+
+1. **Tags, and the prayer lists.** Tags on an entry, and "Praying for" and "Answered" views of the entries tagged as prayers, with "Mark answered" and "Undo": **BLOCKED** on record `2026-12-06-journal-tags-and-prayers`. Proposed whatever it decides: a tag and an answered date are as private as the words, and go through the same text codec as the body, so that encryption (Q8) covers them too.
+2. **Search.** Proposed: a search box on the Journal page that finds his entries by their words, their question and their tags, newest first; it reads the entries the page already holds, on the phone, and keeps no index of words in the file, so a later encryption leaves nothing readable behind. With nothing found it says so.
+3. **"On this day."** Proposed: when he wrote an entry one year or one month ago today, the Journal page shows the start of it above the list, with the date; a tap opens it. On the Journal page only: never on Today, in a notification or anywhere else. A deleted entry is never shown.
+4. **The saved card and its shortcuts.** Proposed: after a save from the pen or the Journal page (not from under the reading, which keeps its own approved line), the entry page shows "Saved to your journal. Only you can read it." with the start of what he wrote, and "Write another", "My journal" and "Done"; with a prayer tag, if record `2026-12-06-journal-tags-and-prayers` keeps one, a line that it waits under Praying for. This replaces the approved step that lands him on the Journal page after a save from the pen, so it is a change to the approved page for the maintainer to approve with this section.
+5. **Export.** Q8's manual export: **BLOCKED** on record `2026-12-06-journal-export` for where it is, what it holds and its form. Proposed whatever it decides: the app never sends an export itself, never makes one without his tap, and never includes a deleted entry.
+6. **Deleted words on disk.** Item 3 of the open list above, now a record: **BLOCKED** on record `2026-12-06-journal-deleted-words`.
+7. **The Sabbath self-check, "Be watchful".** **BLOCKED** on record `2026-12-06-journal-sabbath-self-check`.
+8. **"Write about this workout."** Proposed: the finished workout's summary (FNS-004) has "Write about this workout", which opens a new entry whose question line is the workout's date and title. The entry is an ordinary private entry; nothing of it goes back to the workout. It adds a button to FNS-004's approved summary, so it is listed here for the maintainer to approve with this section.
+
+**Authorization, privacy and data**
+
+- **Owner and place:** as above. Everything here is his, on his phone, in his own database file.
+- **What is new in the store**, each only if its item is built: tags and an answered date on an entry (through the codec, as item 1 says); nothing for search or "On this day", which read what is there. A schema change, with a migration tested from every earlier version, as S2's was.
+- **Nothing leaves the phone** except an export he makes and sends himself (record `2026-12-06-journal-export`), or, under choice B of the self-check record, his answers sent through the phone's share sheet.
+- **Negative tests, proposed:** no tag, prayer, answered date or search term reaches a log line, a platform message other than the keyboard's, or anything outside the journal's tables (the S2 privacy test extended); a deleted entry is in no export, no search result and no "On this day"; the store refuses tags or an answered date for another owner's entry.
+
+**Failure and offline.** All local, as above. A tag or "Mark answered" that cannot be stored says "That did not save. Try again." and keeps the entry as it was; an export that cannot be written says so and leaves nothing half written behind.
+
+**Not verified:** nothing in this section is built or run.

@@ -74,3 +74,13 @@ The shared box is `FsTextArea` in the design system. Its length limit and the sa
 | The saved message has no check mark glyph | Adaptation: a screen reader would read the glyph |
 | Empty-state text names "New entry" and today's reading, not "the pen at the top of any page" | The pen works only on Today so far |
 | Tags, prayer tabs, search, "On this day", sharing | Out of scope in P06 |
+
+## Proposed addition, written after the approval: the rest of the journal
+
+**Not part of what the maintainer approved on 2026-11-19, and not built.** The design side of the proposed section in [requirements.md](requirements.md); each open question is decided only by its record.
+
+- **Tags and the answered date** (record `2026-12-06-journal-tags-and-prayers`): kept on the entry row and written through `JournalBodyCodec` with the body, so that the encrypting codec Q8 plans covers them; the change list still holds no text, and a tag change is a save like any other, with its own change id. An answered date is set and cleared by a save, so "Undo" is a save too.
+- **Search and "On this day"** read the entries the Journal page already streams from the store and keep nothing: no full-text index, which would be a readable copy of his words beside an encrypted body.
+- **Export** (record `2026-12-06-journal-export`): written from the store by the repository, entries that are not deleted only, through the codec, into a file the phone's share sheet takes; nothing is logged while it is written.
+- **Deleted words** (record `2026-12-06-journal-deleted-words`): if A, `PRAGMA secure_delete` is set where the database is opened (`mobile/lib/src/storage/native_storage.dart`), with a test on a real file that a deleted entry's words are not in the file's bytes after the delete, the write-ahead file included.
+- **The self-check** (record `2026-12-06-journal-sabbath-self-check`): one ordinary entry, source `watch`, question "Sabbath self-check"; no table of its own.
