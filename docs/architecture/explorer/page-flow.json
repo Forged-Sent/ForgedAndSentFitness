@@ -826,15 +826,72 @@
     },
     {
       "id": "c-settings",
-      "type": "decision",
-      "label": "The rest of Settings",
-      "waitingOn": "maintainer-decision",
-      "detail": "Appearance, profile, logging, service record, goal, food mode, targets, reminders, health, privacy, export and legal. Reminders and health are stubs in the prototype.",
+      "type": "contract",
+      "label": "Settings (FNS-015) is proposed, not approved",
+      "waitingOn": "maintainer-approval",
+      "detail": "Proposed contract for the sections of Settings that are not built: each section belongs to one contract and is drawn only when its feature is built. Three questions in it are open records: appearance, daily reminders, and where he downloads his data.",
       "prompts": [
         "p17",
         "p15"
       ],
-      "family": "No approved contract yet"
+      "contract": "FNS-015",
+      "work": "Settings: proposed contract",
+      "evidence": [
+        {
+          "path": "docs/features/settings/requirements.md"
+        }
+      ]
+    },
+    {
+      "id": "c-settings-appearance",
+      "type": "decision",
+      "label": "Whether he chooses light or dark himself, and where the choice is kept",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: follow the phone, as today; a choice kept on this phone (Claude's pick); a choice kept with his account.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-06-settings-appearance.md",
+      "family": "Settings (FNS-015): questions open in the contract",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-06-settings-appearance.md"
+        }
+      ]
+    },
+    {
+      "id": "c-settings-reminders",
+      "type": "decision",
+      "label": "Whether the first release sends daily reminders, and which",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: none; a morning devotional reminder he turns on (Claude's pick); both of the prototype, morning and evening.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-06-settings-reminders.md",
+      "family": "Settings (FNS-015): questions open in the contract",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-06-settings-reminders.md"
+        }
+      ]
+    },
+    {
+      "id": "c-settings-export",
+      "type": "decision",
+      "label": "Where he downloads his data, and what it gathers",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: one download in Settings gathering every built area (Claude's pick); each area exports from its own page; only the journal and body data, as Q8 asks.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-06-settings-download-my-data.md",
+      "family": "Settings (FNS-015): questions open in the contract",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-06-settings-download-my-data.md"
+        }
+      ]
     },
     {
       "id": "c-help",
@@ -1954,7 +2011,7 @@
       "availability": "implemented",
       "outcome": "Change how the app behaves for him, and reach his journal, the credits and Build status.",
       "gap": "One switch exists. The prototype's sixteen sections are not built; reminders and health are stubs there and delete is incomplete (U8).",
-      "nextAction": "Agree which settings the pilot needs. Sign-in and security belongs to S4a.",
+      "nextAction": "Answer FNS-015's three open records, then approve or change it; each other section comes with its own contract. Sign-in and security belongs to S4a.",
       "waitingOn": "maintainer-decision",
       "items": [
         {
@@ -2018,7 +2075,8 @@
           "label": "Appearance",
           "state": "remaining",
           "blockedBy": [
-            "c-settings"
+            "c-settings",
+            "c-settings-appearance"
           ]
         },
         {
@@ -2063,7 +2121,8 @@
           "label": "Reminders",
           "state": "remaining",
           "blockedBy": [
-            "c-settings"
+            "c-settings",
+            "c-settings-reminders"
           ]
         },
         {
@@ -2086,7 +2145,8 @@
           "state": "remaining",
           "blockedBy": [
             "c-settings",
-            "c-journal"
+            "c-journal",
+            "c-settings-export"
           ]
         },
         {
@@ -2103,7 +2163,8 @@
         "localstore"
       ],
       "requirements": [
-        "FNS-002"
+        "FNS-002",
+        "FNS-015"
       ],
       "parity": [
         "Settings"
@@ -2161,6 +2222,9 @@
         },
         {
           "path": "docs/features/today-devotional/feature.md"
+        },
+        {
+          "path": "docs/features/settings/requirements.md"
         }
       ],
       "work": [

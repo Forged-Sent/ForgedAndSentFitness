@@ -27,7 +27,7 @@ Detail for every row, with actions, data and acceptance criteria: [screens and U
 | Campaign and team | Not started | Later, not yet scheduled | Tab placement differs between forks |
 | Rally | Not started | Later, not yet scheduled | Report and block are unreachable in the prototype (U7). Proposed contract FNS-012 has six open records. |
 | Profile | Not started | Later, not yet scheduled | Two unrelated PR systems |
-| Settings | In progress | S1 for one switch; the rest later, not yet scheduled | Only the preview points switch (decision Q5), a way into the journal (S2), the scripture credits and the way to the build status page exist. Reminders and health are stubs in the prototype; delete is incomplete (U8) |
+| Settings | In progress | S1 for one switch; the rest later, not yet scheduled | Only the preview points switch (decision Q5), a way into the journal (S2), the scripture credits and the way to the build status page exist. Reminders and health are stubs in the prototype; delete is incomplete (U8). Proposed contract FNS-015 has three open records. |
 | Owner tools | Not started | Later, not yet scheduled | Owner gating is hidden-flag only |
 | Paul & Timothy | Not started | Later, not yet scheduled | The forks disagree; `main` deferred it for privacy |
 | Legacy log, family report, junior challenge | Not started | Later, not yet scheduled | Family report sends personal text to a model without saying so |
