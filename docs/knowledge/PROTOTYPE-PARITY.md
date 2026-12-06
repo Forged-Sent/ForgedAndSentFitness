@@ -31,7 +31,7 @@ Detail for every row, with actions, data and acceptance criteria: [screens and U
 | Owner tools | Not started | Later, not yet scheduled | Owner gating is hidden-flag only |
 | Paul & Timothy | Not started | Later, not yet scheduled | The forks disagree; `main` deferred it for privacy |
 | Legacy log, family report, junior challenge | Not started | Later, not yet scheduled | Family report sends personal text to a model without saying so |
-| Help and Ask | Not started | Later, not yet scheduled |  |
+| Help and Ask | Not started | Later, not yet scheduled | Proposed contract FNS-010, with two open records (search, tour) |
 | Sign-in | Not started | S4 | No implementation plan |
 
 ### The reading shows v254's words (step S1b)

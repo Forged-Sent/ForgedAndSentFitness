@@ -19,6 +19,11 @@ update-by: edit WORK.md then run tooling/knowledge/work_board.py --write
 
 ## Waiting
 
+- [ ] **Help, Ask and the header buttons: proposed contract**
+	**Waiting on:** Maintainer: answer the two open records, then approve FNS-010 or change it. It is proposed and nothing is built
+	**Branch or PR:** branch `claude/contract-help`
+	**State in WORK:** Decision needed
+	[Edit this row in WORK](WORK.md)
 - [ ] **Seven questions written as open records**
 	**Waiting on:** Maintainer: answer each on the Decide page or in conversation. Nothing is decided by these records; the files each answer changes are brought into line afterwards with prompt P18
 	**Branch or PR:** branch `claude/open-questions-seven`
