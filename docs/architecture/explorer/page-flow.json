@@ -802,15 +802,22 @@
     },
     {
       "id": "c-team",
-      "type": "decision",
-      "label": "Campaign and team",
-      "waitingOn": "maintainer-decision",
-      "detail": "Tab placement differs between the prototype's forks. Rosters and averages are server data and wait on S4b.",
+      "type": "contract",
+      "label": "Campaign and team: a proposed section of FNS-006, not approved",
+      "waitingOn": "maintainer-approval",
+      "detail": "A section proposed on 2026-12-06 in the S4b stub: the page sits under the Board (Q1); rosters and totals are server data; each man's total, never a breakdown (Q2); no points shown (Q5). One question in it is an open record: how a team gets its name and banner. What a team is, its total, joining, and the board period stay parked in S4b.",
       "prompts": [
         "p17",
         "p15"
       ],
-      "family": "No approved contract yet"
+      "contract": "FNS-006",
+      "work": "Campaign, team and owner tools: proposed sections of FNS-006",
+      "evidence": [
+        {
+          "path": "docs/features/groups-teams-board/requirements.md",
+          "contains": "## Proposed addition, 2026-12-06: the campaign and team page"
+        }
+      ]
     },
     {
       "id": "c-profile",
@@ -890,15 +897,56 @@
     },
     {
       "id": "c-owner",
-      "type": "decision",
-      "label": "Owner tools",
-      "waitingOn": "maintainer-decision",
-      "detail": "The prototype hides them behind a flag. The role must be enforced by server rules, which waits on S4b.",
+      "type": "contract",
+      "label": "Owner tools: a proposed section of FNS-006, not approved",
+      "waitingOn": "maintainer-approval",
+      "detail": "A section proposed on 2026-12-06 in the S4b stub: the owner role is granted and checked on the server, reports follow Rally's moderation record, campaign settings wait on S4b, and no test date ships. One question in it is an open record: where owner work is done. What an owner may do and see (B5) stays parked in S4b.",
       "prompts": [
         "p17",
         "p15"
       ],
-      "family": "No approved contract yet"
+      "contract": "FNS-006",
+      "work": "Campaign, team and owner tools: proposed sections of FNS-006",
+      "evidence": [
+        {
+          "path": "docs/features/groups-teams-board/requirements.md",
+          "contains": "## Proposed addition, 2026-12-06: owner tools"
+        }
+      ]
+    },
+    {
+      "id": "c-team-names",
+      "type": "decision",
+      "label": "How a team gets its name and banner",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: typed or picked, renamed by an owner (the prototype); picked from fixed lists only (Claude's pick); typed and approved by an owner first.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-06-team-names.md",
+      "family": "FNS-006: questions open in its proposed sections",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-06-team-names.md"
+        }
+      ]
+    },
+    {
+      "id": "c-owner-place",
+      "type": "decision",
+      "label": "Where the people who run Forged & Sent do their owner work",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: a page in the app for an account the server marks as owner (Claude's pick); outside the app, in the console or scripts; a separate owner page on the web.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-06-owner-tools-in-the-app.md",
+      "family": "FNS-006: questions open in its proposed sections",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-06-owner-tools-in-the-app.md"
+        }
+      ]
     },
     {
       "id": "c-legal",
@@ -4329,8 +4377,8 @@
       "group": "board",
       "availability": "planned",
       "outcome": "See his team and the campaign it is in.",
-      "gap": "Not started. The prototype's forks put it on different tabs.",
-      "nextAction": "Decide placement and scope with the S4b contract.",
+      "gap": "Not started. Proposed as a section of FNS-006 on 2026-12-06, not approved; under the Board, as v254 places it (Q1). What a team is, its total and joining stay parked in S4b.",
+      "nextAction": "Answer the open record on team names, then approve or change the proposed section with the S4b contract.",
       "waitingOn": "maintainer-decision",
       "items": [
         {
@@ -4339,7 +4387,10 @@
         },
         {
           "label": "Raise a team",
-          "state": "remaining"
+          "state": "remaining",
+          "blockedBy": [
+            "c-team-names"
+          ]
         },
         {
           "label": "Invite brothers to a team",
@@ -5113,8 +5164,8 @@
       "group": "other",
       "availability": "planned",
       "outcome": "Let the group's owner handle reports and campaign settings.",
-      "gap": "Not started. The prototype only hides them behind a flag.",
-      "nextAction": "Write the role and its rules with S4b.",
+      "gap": "Not started. The prototype only hides them behind a flag. Proposed as a section of FNS-006 on 2026-12-06, not approved: the role is checked on the server.",
+      "nextAction": "Answer the open record on where owner work is done; what an owner may do waits on S4b (B5).",
       "waitingOn": "maintainer-decision",
       "items": [
         {
@@ -5136,6 +5187,7 @@
       ],
       "blockedBy": [
         "c-owner",
+        "c-owner-place",
         "s4b"
       ],
       "dependsOn": [
@@ -5180,12 +5232,19 @@
           "path": "docs/knowledge/PROTOTYPE-PARITY.md",
           "contains": "| Owner tools |",
           "label": "Parity row"
+        },
+        {
+          "path": "docs/features/groups-teams-board/requirements.md",
+          "contains": "## Proposed addition, 2026-12-06: owner tools"
         }
       ],
       "prompts": [
         "p17",
         "p15",
         "p10"
+      ],
+      "requirements": [
+        "FNS-006"
       ]
     }
   ],

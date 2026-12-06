@@ -71,10 +71,54 @@ These come from the reviews of the earlier single draft and of the Phase 0 recor
 6. **Scoring runs rule R2's check itself** before it gives credit. S4a's server stores chain lengths without checking them.
 7. **Faith points cannot be worked out by a peer** (B12), with tests for a team where one man earned them, for two totals taken at different times, and for a total combined with visible individual scores.
 
+## Proposed addition, 2026-12-06: the campaign and team page
+
+**This section is proposed, not approved, and nothing in it is built.** FNS-006 stays a stub, and the parked questions above stay parked: none of them is asked here. The section was added by the overnight run of 2026-12-06 for the Atlas item `c-team`, at the maintainer's direction that the team and owner areas belong with FNS-006. It says what the first S4b contract would carry for the page, and which questions it leaves to the parked list. The S4b contract, written after S4a is merged, replaces it or takes it in.
+
+**Where the page sits.** Under the Board tab, as v254 places it (a Campaign view beside the individual ranking). That follows decision Q1 (v254 for layout and navigation), not the prototype's rules.
+
+**What the prototype does** (v254; described, not decided): a campaign of six weeks that teams sign up for; a team of six to eight men, raised by a captain who invites brothers who are not on a team yet; the roster locked once the campaign starts; a weekly double of points set by the owner; a bonus of 25 points for a week in which every man on a team checks all his boxes every day; a team chat; and a "Next campaign" card on Today.
+
+**Proposed acceptance**, each subject to the parked questions it names:
+
+1. **Rosters and totals are server data.** A team, its roster and every total on the page are written only by the server; the phone shows what the server computed (ADR-0006, ADR-0007, `AGENTS.md`). What a team is and who may join one wait on B3 and B6.
+2. **Each man's total, never a breakdown,** and never faith points per man, as Q2 says for an expanded team. How a team's total is computed waits on B4; whether faith points can be worked out waits on B12.
+3. **The roster is the one the totals were computed from** (constraint 2 above). Whether a roster locks at a campaign's start, and whether a man may change team, wait on B3.
+4. **No points on screen** until server scoring exists (Q5). The weekly double, the 25-point bonus and any campaign points are part of the official rule set (B2) and are not proposed here.
+5. **A team's name and banner** follow record `2026-12-06-team-names`.
+6. **Team chat** belongs to Rally's first release (record `2026-12-05-rally-first-release`); this page draws none of its own.
+7. **Out of scope:** Paul and Timothy (archived, D3a of 2026-11-30); points for recruiting.
+
+**Parked in S4b, not asked here:** B2 (the rule set, the weekly double, the bonus), B3 (what a team is, its size, the captain, a locked roster), B4 (a team's total), B6 (joining a team), B11 and B12 (hiding a total, faith points worked out), B17 (what members see of each other), B18 (what period the board covers, and so whether there are campaigns of fixed weeks).
+
+## Proposed addition, 2026-12-06: owner tools
+
+**This section is proposed, not approved, and nothing in it is built.** Added with the section above, for the Atlas item `c-owner`.
+
+**What the prototype does** (v254; described, not decided): a Settings row "Owner tools", shown only when a flag on the phone says he is the owner, opens the Paul and Timothy pairs, the reports of Rally posts (keep or remove the post), the campaign settings (sign-up and start dates, the weekly double, team names) and a test date.
+
+**Proposed acceptance:**
+
+1. **The owner role is granted and checked on the server.** No owner action is allowed because a phone says so; a man who is not an owner is refused by the server rules, not only shown nothing (the Atlas item "A non-owner is refused by server rules, not only hidden"). What an owner may do and see, and any other role, wait on B5.
+2. **Where owner work is done** follows record `2026-12-06-owner-tools-in-the-app`.
+3. **Reports** are reviewed as record `2026-12-05-rally-moderation` decides.
+4. **Campaign settings** wait on B2, B3 and B18; the page proposes none of its own.
+5. **No test date in a release.** The prototype's test date is a development aid; as proposed, no build a man installs carries it.
+6. **Out of scope:** the Paul and Timothy pairs (archived, D3a of 2026-11-30).
+
+**Parked in S4b, not asked here:** B5 (roles: what an owner may do or see, and any other role), B2, B3 and B18 (what campaign settings would set).
+
+**Open questions in these two sections:**
+
+| Question | Record | What waits on it |
+|---|---|---|
+| How does a team get its name and banner? | `2026-12-06-team-names` | Raise a team |
+| Where do the people who run Forged & Sent do their owner work? | `2026-12-06-owner-tools-in-the-app` | The Owner tools page |
+
 ## Evidence and traceability
 
 - **Baseline:** `main` at `1c1339b25dad47a5760ea7b7eb4ab12fb260c4c4`.
 - **Decisions:** [Decisions page](../../reviews/2026-11-10-prototype-to-flutter/01-DECISIONS.md), rows Q2, Q3, Q4, Q5. The split into S4a and S4b was decided in conversation on 2026-11-19 and is not on that page yet.
 - **Prompts:** [P08](../../reviews/2026-11-10-prototype-to-flutter/prompts/P08-S4-contract-identity-groups-board.md) and [P09](../../reviews/2026-11-10-prototype-to-flutter/prompts/P09-S4-implement-identity-groups-board.md) were written for one S4 and have not been rewritten for the split.
-- **Prototype:** not used as a source of rules.
+- **Prototype:** not used as a source of rules. The two proposed sections describe v254 (`openRaiseTeam`, `drawCampPage`, `drawTeamPage`, `drawOwner`, the Owner tools page in `versions/app-v254.html` on branch `app/v241-bold`) and take nothing from it as decided.
 - **Checks actually run:** `python3 tooling/knowledge/check.py` only.
