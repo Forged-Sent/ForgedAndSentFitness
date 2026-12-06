@@ -83,6 +83,43 @@ def fixed_questions():
     return patch.object(decide.question_source, "load", side_effect=lambda root: copy.deepcopy(QUESTIONS))
 
 
+class AskedTests(unittest.TestCase):
+    """Who is asked, on each card and under Needs your attention."""
+
+    def setUp(self):
+        self.enterContext(fixed_questions())
+
+    def test_a_card_says_who_is_asked_and_when_the_question_was_opened(self):
+        questions = copy.deepcopy(QUESTIONS)
+        questions["questions"][0].update(opened="2026-12-01", ask=["anders", "Other-Org/team"])
+        with patch.object(decide.question_source, "load", return_value=questions):
+            view = decide.view(ROOT, {"answers": [], "people": {"states": {"anders": "ok", "Chadillac12": "ok",
+                                                                            "gone-away": "not a collaborator on this repository"}}})
+        page = decide.page(view)
+        self.assertIn(f'<p id="asked-{W1}"><strong>Asked:</strong> anders, Other-Org&#47;{JOINER}team, Chadillac12. '
+                      "Opened 2026-12-01.</p>", card(page, W1))
+        self.assertIn(f"Forged-Sent&#47;{JOINER}app-reviewers, Chadillac12. Opened before it had a decision record",
+                      card(page, FUEL))
+        lines = "\n".join(content.decide_attention(view, "../"))
+        self.assertIn("## Names that are not mentioned · 2", lines)
+        self.assertIn(f"Other-Org&#47;{JOINER}team: a team of another organisation", lines)
+        self.assertIn("gone-away: not a collaborator on this repository", lines)
+
+    def test_names_that_could_not_be_checked_are_said_to_be_so(self):
+        view = decide.view(ROOT, {"answers": [], "people": {"error": True}})
+        self.assertIn("GitHub could not be asked", "\n".join(content.decide_attention(view, "")))
+        view = decide.view(ROOT, {"answers": [], "people": {"states": {"Chadillac12": "ok"}}})
+        self.assertNotIn("not mentioned", "\n".join(content.decide_attention(view, "")))
+
+    def test_a_pull_request_that_writes_a_question_without_a_record_is_listed(self):
+        pr = {"number": 321, "documents": {"docs/features/fuel/requirements.md": "# Fuel\n\nWater. **BLOCKED** on Chad.\n"}}
+        view = decide.view(ROOT, {"answers": [], "pull_requests": [pr], "people": {"states": {}}})
+        lines = "\n".join(content.decide_attention(view, ""))
+        self.assertIn("## Questions written without a record · 1", lines)
+        self.assertIn("[PR #321](https://github.com/Forged-Sent/ForgedAndSentFitness/pull/321)", lines)
+        self.assertIn("line 3", lines)
+
+
 class ViewTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
