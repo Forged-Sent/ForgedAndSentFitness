@@ -657,16 +657,142 @@
       ]
     },
     {
+      "id": "c-journal-tags",
+      "type": "decision",
+      "label": "Whether he can tag entries and keep a list of his prayers",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: eight tags he picks and the prayer lists; the same with a prayer tag offered from his words; or one prayer switch and no tags. All private, on the phone.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-06-journal-tags-and-prayers.md",
+      "family": "Journal (FNS-003 section): questions open in the proposal",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-06-journal-tags-and-prayers.md"
+        }
+      ]
+    },
+    {
+      "id": "c-journal-export",
+      "type": "decision",
+      "label": "How he exports his journal, and what the file holds",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: a readable journal file from the Journal page, removed when the share sheet closes or at the next start; one file of a closed list of his data from Settings; or both. Nothing about his body or health, and no nutrition, in any choice; the app never sends it itself.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-06-journal-export.md",
+      "family": "Journal (FNS-003 section): questions open in the proposal",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-06-journal-export.md"
+        }
+      ]
+    },
+    {
+      "id": "c-journal-deleted",
+      "type": "decision",
+      "label": "Whether a deleted entry's words leave the app's files at once",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: overwrite freed space and empty the write-ahead file after a delete, finished at the next start if held up; leave it and say so; or encrypt the journal now and rewrite the file. Flash storage below the files is beyond any choice.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-06-journal-deleted-words.md",
+      "family": "Journal (FNS-003 section): questions open in the proposal",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-06-journal-deleted-words.md"
+        }
+      ]
+    },
+    {
+      "id": "c-journal-watch",
+      "type": "decision",
+      "label": "Whether the journal offers the Sabbath self-check, and can he share it",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: three questions on the weekly rest day of his stored plan, saved privately; the same with a share of the saved text he sees first; or not yet. Nothing about his body is counted in any choice.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-06-journal-sabbath-self-check.md",
+      "family": "Journal (FNS-003 section): questions open in the proposal",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-06-journal-sabbath-self-check.md"
+        }
+      ]
+    },
+    {
+      "id": "c-journal-otd",
+      "type": "decision",
+      "label": "Whether the journal brings back an entry from a year or a month ago",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: a line with the date and Read it, no words shown; the date and the start of the entry, as the prototype; or nothing.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-06-journal-on-this-day.md",
+      "family": "Journal (FNS-003 section): questions open in the proposal",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-06-journal-on-this-day.md"
+        }
+      ]
+    },
+    {
+      "id": "c-journal-saved",
+      "type": "decision",
+      "label": "What he sees after he saves a new entry from the pen",
+      "waitingOn": "maintainer-decision",
+      "detail": "Two choices: a saved card with Write another, My journal and Done; or the Journal page, as approved.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-06-journal-after-a-save.md",
+      "family": "Journal (FNS-003 section): questions open in the proposal",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-06-journal-after-a-save.md"
+        }
+      ]
+    },
+    {
+      "id": "c-journal-workout",
+      "type": "decision",
+      "label": "Whether a finished workout offers a way to write about it",
+      "waitingOn": "maintainer-decision",
+      "detail": "Two choices: a button on the summary that opens a new private entry; or none.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-06-journal-write-about-a-workout.md",
+      "family": "Journal (FNS-003 section): questions open in the proposal",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-06-journal-write-about-a-workout.md"
+        }
+      ]
+    },
+    {
       "id": "c-journal",
       "type": "decision",
-      "label": "The rest of the journal",
-      "waitingOn": "maintainer-decision",
-      "detail": "Tags, search, 'On this day', the saved card with its shortcuts, and export. Manual export for the pilot is decided (Q8); how it works is not written.",
+      "label": "The rest of the journal: a proposed section of FNS-003, not approved",
+      "waitingOn": "maintainer-approval",
+      "detail": "Proposed section of FNS-003 for what S2 left out. Seven questions in it are open records: tags and the prayer lists, how he exports his journal (Q8 decides that there is a manual export, not how), whether deleted words leave the app's files at once, the Sabbath self-check, 'On this day', the landing after a save from the pen, and 'Write about this workout'. Proposed without a question: search with no stored index of words. Sharing with a Paul is archived. Approve the section or change it once they are answered.",
       "prompts": [
         "p17",
         "p15"
       ],
-      "family": "No approved contract yet"
+      "family": "Journal: proposed in FNS-003",
+      "work": "The rest of the journal: proposed section of FNS-003",
+      "evidence": [
+        {
+          "path": "docs/features/private-journal/requirements.md",
+          "contains": "## Proposed addition, written after the approval: the rest of the journal"
+        }
+      ]
     },
     {
       "id": "c-brothers",
@@ -3619,8 +3745,8 @@
       "group": "walk",
       "availability": "implemented",
       "outcome": "Read his private journal entries and open or start one.",
-      "gap": "The Walk tab opens on the journal. Tags, the prayer tabs, search and export are not built, and the journal stays on the phone, unencrypted (Q8).",
-      "nextAction": "Agree the next journal slice. Export for the pilot is decided (Q8) and not written.",
+      "gap": "The Walk tab opens on the journal. Tags, the prayer tabs, search, 'On this day', the saved card and export are not built, and the journal stays on the phone, unencrypted (Q8). They are a proposed section of FNS-003 with seven open records.",
+      "nextAction": "Answer the seven open records of the proposed journal section (tags and prayers, export, deleted words, the Sabbath self-check, 'On this day', the landing after a save, 'Write about this workout'), then approve the section or change it.",
       "waitingOn": "maintainer-decision",
       "items": [
         {
@@ -3679,21 +3805,24 @@
           "label": "Tags",
           "state": "remaining",
           "blockedBy": [
-            "c-journal"
+            "c-journal",
+            "c-journal-tags"
           ]
         },
         {
           "label": "'Praying for' tab",
           "state": "remaining",
           "blockedBy": [
-            "c-journal"
+            "c-journal",
+            "c-journal-tags"
           ]
         },
         {
           "label": "'Answered' tab",
           "state": "remaining",
           "blockedBy": [
-            "c-journal"
+            "c-journal",
+            "c-journal-tags"
           ]
         },
         {
@@ -3707,21 +3836,32 @@
           "label": "'On this day'",
           "state": "remaining",
           "blockedBy": [
-            "c-journal"
+            "c-journal",
+            "c-journal-otd"
           ]
         },
         {
           "label": "Saved card with its shortcuts",
           "state": "remaining",
           "blockedBy": [
-            "c-journal"
+            "c-journal",
+            "c-journal-saved"
           ]
         },
         {
           "label": "Export",
           "state": "remaining",
           "blockedBy": [
-            "c-journal"
+            "c-journal",
+            "c-journal-export"
+          ]
+        },
+        {
+          "label": "Sabbath self-check, 'Be watchful'",
+          "state": "remaining",
+          "blockedBy": [
+            "c-journal",
+            "c-journal-watch"
           ]
         },
         {
@@ -3930,7 +4070,24 @@
           "label": "Tags on an entry",
           "state": "remaining",
           "blockedBy": [
-            "c-journal"
+            "c-journal",
+            "c-journal-tags"
+          ]
+        },
+        {
+          "label": "What stays on disk after a delete",
+          "state": "remaining",
+          "blockedBy": [
+            "c-journal",
+            "c-journal-deleted"
+          ]
+        },
+        {
+          "label": "'Write about this workout' from a finished workout",
+          "state": "remaining",
+          "blockedBy": [
+            "c-journal",
+            "c-journal-workout"
           ]
         }
       ],
