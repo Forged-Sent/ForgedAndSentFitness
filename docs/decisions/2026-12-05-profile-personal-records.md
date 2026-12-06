@@ -13,7 +13,7 @@ atlas_item: c-profile-prs
 
 ## Question
 
-The prototype has two unrelated things called a PR: lifts a man types in for the core lifts, shared with his group and shown on the Board's lift boards; and records worked out when a workout is finished (a heavier weight or more volume than before), worth points and written into a document the group reads. Whether PRs earn points is S4b's (B2). Which PRs does the app keep, and who sees them?
+The prototype has two unrelated things called a PR: lifts a man types in for the core lifts, shared with his group and shown on the Board's lift boards; and records worked out when a workout is finished (a heavier weight or more volume than before), worth points and written into a document the group reads. Whether PRs earn points is S4b's (B2). Which PRs does the app keep, and who sees them? What a finished workout marks as a personal record is asked in record `2026-12-06-workout-personal-records` (pull request #132); the two are best answered together.
 
 - **A.** Only PRs worked out from the sets he logged, shown to him on his profile; sharing one with his group is a separate act he chooses. Claude's pick.
 - **B.** Only lifts he types in for the core lifts, shared with his group for the lift boards.

@@ -13,7 +13,7 @@ atlas_item: c-profile-photos
 
 ## Question
 
-The prototype has private progress photos and weigh-ins, compared by date. They are body data: never in a group query (`AGENTS.md`). Q8 keeps journal and body data on the phone for the pilot, with a manual export, and designed so that sync and encryption can come later. The Atlas records the maintainer's answer of 2026-11-30 that the pilot is the full release app as far as functionality. Where are progress photos and weigh-ins kept?
+The prototype has private progress photos and weigh-ins, compared by date. They are body data: never in a group query (`AGENTS.md`). Q8 keeps journal and body data on the phone for the pilot, with a manual export, and designed so that sync and encryption can come later. The Atlas records the maintainer's answer of 2026-11-30 that the pilot is the full release app as far as functionality. Where are progress photos and weigh-ins kept? Whether Today has a weekly weigh-in, and where his weight is kept, is asked in record `2026-12-06-today-weigh-in`, and a Today box for photos in `2026-12-06-today-progress-photos` (both in pull request #136); the three are best answered together.
 
 - **A.** On the phone only, with the manual export, as Q8 says for body data. Claude's pick.
 - **B.** On his account, in storage only he can read, so a new phone has them; this needs Q8 changed for body data.
