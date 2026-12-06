@@ -903,14 +903,24 @@
     {
       "id": "c-legal",
       "type": "decision",
-      "label": "The terms gate outside sign-in",
+      "label": "Whether a man who uses the app without signing in agrees to the terms first",
       "waitingOn": "maintainer-decision",
-      "detail": "S4a builds the 18+ box on the sign-in screen with placeholder text (O5). Whether a man using the app signed out must agree first is not written.",
+      "detail": "S4a builds the 18+ box on the sign-in screen with placeholder text (O5). An open record asks whether a man using the app signed out agrees first. A: yes, at first launch, kept on the phone, with an account still agreeing at its own sign-in (Claude's pick). B: only at sign-in. C: a short notice at first launch, nothing recorded. The terms text itself stays parked in S4b (B16).",
       "prompts": [
         "p17",
         "p15"
       ],
-      "family": "No approved contract yet"
+      "record": "docs/decisions/2026-12-06-terms-before-sign-in.md",
+      "work": "Terms outside sign-in: a proposed section of FNS-005",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-06-terms-before-sign-in.md"
+        },
+        {
+          "path": "docs/features/sign-in-own-data-sync/requirements.md",
+          "contains": "## Proposed addition, 2026-12-06: the terms outside sign-in"
+        }
+      ]
     }
   ],
   "prompts": [
@@ -4556,7 +4566,7 @@
       "availability": "planned",
       "outcome": "Agree to the terms once, and again when they change.",
       "gap": "Not started. The prototype stores the agreement in private settings and does not enforce it on writes. S4a builds the 18+ box on the sign-in screen with placeholder text.",
-      "nextAction": "Approve S4a; decide whether a man using the app signed out must agree first.",
+      "nextAction": "Approve S4a; answer the open record on whether a man using the app signed out agrees first. The terms text waits on S4b (B16).",
       "waitingOn": "maintainer-approval",
       "items": [
         {
@@ -4573,6 +4583,13 @@
         },
         {
           "label": "The final terms text",
+          "state": "remaining",
+          "blockedBy": [
+            "s4b"
+          ]
+        },
+        {
+          "label": "Whether a man using the app signed out agrees first",
           "state": "remaining",
           "blockedBy": [
             "c-legal"
