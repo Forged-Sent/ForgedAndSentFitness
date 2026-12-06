@@ -1,0 +1,97 @@
+---
+kind: feature-spec
+feature_id: FNS-015
+status: proposed
+risk: high
+owner: maintainer
+source_ref: claude/contract-settings
+source_sha: c41f76bf58667cdd192d6ed76d9919624f31e3a6
+approved_by: none
+test_plan: a Settings section is drawn only when the feature it serves is built, so no row does nothing, checked on every section; each section opens the page or setting its own contract describes; appearance kept across close and reopen if its record chooses it; a reminder scheduled, moved and cancelled with a controlled clock and a change of time zone, if its record chooses one; the export holds each built area's part and nothing of another man, if its record chooses it; the Crossway notice and the preview points switch unchanged; screen reader labels and text scale 1.3 on every section
+verified_tests: none
+implementation_paths: none
+verification: none
+---
+
+# Settings: the rest of the page
+
+**Proposed, not approved, and not built.** Drafted by Claude in the overnight run of 2026-12-06 with prompt P08's method, as the maintainer's decision D4 of 2026-12-05 asks: a proposal whose open questions are decision records. Companion pages: [design](design.md) and [tasks](tasks.md). Nothing here is decided until the maintainer approves this contract; each open question is decided only by its record.
+
+This contract covers the Atlas item `c-settings`: the sections of Settings that are not built. Settings today is built under FNS-002 (Today and the devotional) and holds the preview points switch (Q5), the way into the journal (FNS-003), the scripture credits and the way to Build status. Those stay as FNS-002 and FNS-003 describe them; this contract does not change them.
+
+**Why a contract of its own.** Most of the prototype's sections serve features that have, or will have, contracts of their own: sign-in and deleting an account (FNS-005), the profile (FNS-014, proposed), Fuel (FNS-011), the weekly challenges (FNS-013), Rally (FNS-012), plan setup (FNS-007, proposed), the workout (FNS-004). This contract says which section belongs to which, proposes how the page grows as they are built, and asks the three questions that belong to Settings itself. FNS-002 is not the place: it is about Today and the reading.
+
+## What is already decided
+
+- **Q1** ([Decisions page](../../reviews/2026-11-10-prototype-to-flutter/01-DECISIONS.md)): v254 for layout and navigation. Settings is opened from the profile button in Today's header, as built (FNS-002).
+- **Q5**: point values are hidden until server scoring exists; the preview switch is built (FNS-002).
+- **Q8**: journal and body data stay on the phone for the pilot, with a manual export, designed so that sync and encryption can come later.
+- **Q10**: a man may use the app before he signs in.
+- **The maintainer's decision of 2026-11-17** (FNS-003): the phone's own backups stay on, and the journal is reached from Settings, among other ways.
+- **D3a of 2026-11-30:** the legacy log is archived, so its Settings section is out.
+- **`AGENTS.md`**: private prayers, reflections, nutrition, injuries and body measurements never appear in group queries; what the app sends a man (communications) is the maintainer's to decide.
+
+## Approved user outcome and scope
+
+None yet. Proposed: Settings shows a man what he can set today, and grows one section at a time as each feature is built, never with a row that does nothing.
+
+Proposed acceptance:
+
+1. **A section is drawn only when its feature is built.** A section whose feature is not built is not on the page; no row says "coming soon" or does nothing. A test checks every section.
+2. **Each section belongs to one contract**, and does what that contract says:
+
+| Section in v254 | Belongs to | As proposed here |
+|---|---|---|
+| Setup guide | FNS-007 (plan setup, proposed) and the tour record `2026-12-05-help-tour` | Drawn once setup is built |
+| Appearance | This contract | **BLOCKED** on record `2026-12-06-settings-appearance` |
+| Your profile | FNS-014 (proposed) | Drawn once the profile is built |
+| Workout logging (auto-fill, timer sound, injuries) | FNS-004 and FNS-007 | Not asked here; each setting comes with the contract that builds it |
+| Service record (birthday, weight, height, activity) | FNS-011 and FNS-013, whose open records ask what uses them | Body data: on the phone only (Q8), never in a group read |
+| Goal and calorie plan, how I track food, targets | FNS-011 (records `2026-12-05-fuel-calorie-targets`, `2026-12-05-fuel-food-mode`) | Drawn only if those records keep them |
+| Daily reminders | This contract | **BLOCKED** on record `2026-12-06-settings-reminders` |
+| Health data | The steps area, which has no contract on `main` yet | Not asked here |
+| Privacy and safety | FNS-012 (record `2026-12-05-rally-block`) and FNS-014 | Drawn once Rally or another man's profile is built |
+| Legacy log | Archived (D3a) | Out |
+| Scripture | FNS-002 | Built; unchanged |
+| Download my data | This contract, with each area's part | **BLOCKED** on record `2026-12-06-settings-download-my-data` |
+| Legal | The terms: S4a's placeholder text (FNS-005, record `2026-11-28-s4a-o5-terms-placeholder`) and the Atlas item `c-legal` | Not asked here |
+| Delete your data | FNS-005 (sign out and erase, delete the account) | As FNS-005 says, which replaces the prototype's incomplete delete (U8) |
+| Owner tools, test date | FNS-006, proposed section of 2026-12-06 | Never shown to a man who is not an owner; no test date in a release |
+
+3. **Settings works offline** for what is on the phone; a section that needs the network says so when it cannot load.
+4. **Out of scope:** the legacy log and Paul and Timothy (D3a); anything the table gives to another contract.
+
+## Authorization, privacy and data ownership
+
+| Actor | Resource | Read | Write |
+|---|---|---|---|
+| The man | His settings on this phone | Yes | Yes |
+| The man | What his settings send with his account | As FNS-005 lists | As FNS-005 lists |
+| Anyone else | His settings | **No** | **No** |
+
+- No setting is read by another member, a leader or a server, except what FNS-005 lists as sent with his account.
+- An export, if its record chooses one, is made on the phone and goes only where he saves or shares it.
+- A reminder, if its record chooses one, is scheduled on the phone, says nothing private on a locked screen, and quotes no scripture.
+
+## Failure, offline and migration behavior
+
+- A setting that cannot be saved says so, and the control stays where the store has it, as the preview switch does (FNS-002).
+- A reminder whose permission he refuses is off, and the section says why, once.
+- An export that fails says so and leaves nothing half-written where he chose to save it.
+- New settings kept on the phone are added with a migration tested on a real file, as earlier schema changes were.
+- Undecided items are named above, each with its open record.
+
+## Evidence and traceability
+
+- The Atlas: screen `settings` and its items Appearance, Profile, Logging, Service record, Goal and targets, Food mode, Reminders, Health, Privacy, Export and Legal; the parity row "Settings" (reminders and health are stubs in the prototype; delete is incomplete, U8).
+- The prototype v254 (`versions/app-v254.html` on branch `app/v241-bold`, the commit the Atlas pins): the Settings page, sections `h-s-guide` to `h-s-acct`. Described, not decided; see the design page.
+- Built today: `mobile/lib/src/features/settings/`, under FNS-002.
+- NOT VERIFIED: nothing here is built or run.
+
+## Open questions
+
+| Question | Record | What waits on it |
+|---|---|---|
+| Does he choose light or dark himself, and where is the choice kept? | `2026-12-06-settings-appearance` | Appearance |
+| Does the first release send daily reminders, and which? | `2026-12-06-settings-reminders` | Reminders |
+| Where does he download his data, and what does it gather? | `2026-12-06-settings-download-my-data` | Export |
