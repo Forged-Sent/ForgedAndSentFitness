@@ -92,6 +92,10 @@ update-by: edit WORK.md then run tooling/knowledge/work_board.py --write
 ## Done
 
 **Complete**
+- [x] **The Decide page's check takes an apostrophe in a choice**
+	**Note:** None for the maintainer beyond his review. Records written while this was open avoided apostrophes in their choices; they need no change. Not checked on GitHub itself: no answer form was opened there
+	**Branch or PR:** branch `claude/decide-apostrophe`
+	[Edit this row in WORK](WORK.md)
 - [x] **App page flow and delivery progress**
 	**Note:** Use P15 for one bounded next task and P16 for release evidence. Keep remaining scope, quoted route evidence, verified-test records and this board aligned in each feature PR; a checklist percentage never grants release approval
 	**Branch or PR:** [#110](https://github.com/Forged-Sent/ForgedAndSentFitness/pull/110)
