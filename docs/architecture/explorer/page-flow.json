@@ -678,7 +678,7 @@
       "type": "decision",
       "label": "How he exports his journal, and what the file holds",
       "waitingOn": "maintainer-decision",
-      "detail": "Three choices: a readable journal file from the Journal page, deleted when the share sheet closes; one file of a named list of his data from Settings; or both. Screening, check-in and pain answers are in no choice; the app never sends it itself.",
+      "detail": "Three choices: a readable journal file from the Journal page, removed when the share sheet closes or at the next start; one file of a closed list of his data from Settings; or both. Nothing about his body or health, and no nutrition, in any choice; the app never sends it itself.",
       "prompts": [
         "p17"
       ],
@@ -695,7 +695,7 @@
       "type": "decision",
       "label": "Whether a deleted entry's words leave the app's files at once",
       "waitingOn": "maintainer-decision",
-      "detail": "Three choices: overwrite freed space and empty the write-ahead file after a delete; leave it and say so; or encrypt the journal now, with the overwrite. Flash storage below the files is beyond any choice.",
+      "detail": "Three choices: overwrite freed space and empty the write-ahead file after a delete, finished at the next start if held up; leave it and say so; or encrypt the journal now and rewrite the file. Flash storage below the files is beyond any choice.",
       "prompts": [
         "p17"
       ],
@@ -712,7 +712,7 @@
       "type": "decision",
       "label": "Whether the journal offers the Sabbath self-check, and can he share it",
       "waitingOn": "maintainer-decision",
-      "detail": "Three choices: three questions on his Sabbath, saved privately; the same with a share button; or not yet. Nothing about his body is counted in any choice.",
+      "detail": "Three choices: three questions on the weekly rest day of his stored plan, saved privately; the same with a share of the saved text he sees first; or not yet. Nothing about his body is counted in any choice.",
       "prompts": [
         "p17"
       ],
@@ -4075,7 +4075,7 @@
           ]
         },
         {
-          "label": "Deleted words do not stay in the file",
+          "label": "What stays on disk after a delete",
           "state": "remaining",
           "blockedBy": [
             "c-journal",
