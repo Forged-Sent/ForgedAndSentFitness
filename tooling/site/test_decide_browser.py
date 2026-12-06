@@ -302,9 +302,16 @@ class CheckTests(unittest.TestCase):
                         written.replace("github.com/", "github.com.example.invalid/"),
                         written + "#top", written + "&labels=decision-accepted", written + "&",
                         written.split("?", 1)[0] + "?" + "&".join(query[1:] + query[:1]),   # the same fields, reordered
-                        written.replace("&note=", "&note")):
+                        written.replace("&note=", "&note"),
+                        # A browser drops a raw tab or line break, so these never say what %09 or %0A say.
+                        written.replace("%20a%2Fb", "%09a%2Fb"), written.replace("%20a%2Fb", "%0Aa%2Fb")):
             self.assertFalse(decide_browser.same_address(changed, written), changed)
             self.assertFalse(decide_browser.same_address(written, changed), changed)
+        for encoded, raw in (("%09", "\t"), ("%0A", "\n"), ("%0D", "\r"), ("%20", " "), ("%00", "\x00")):
+            coded = written.replace("%20a%2Fb", encoded + "a%2Fb")
+            self.assertFalse(decide_browser.same_address(coded.replace(encoded, raw), coded), repr(raw))
+            self.assertFalse(decide_browser.same_address(coded, coded.replace(encoded, raw)), repr(raw))
+        self.assertTrue(decide_browser.same_address(written, written))
 
     def test_post_may_write_its_address_differently_but_must_open_the_same_one(self):
         card = self.card(W1)
@@ -312,6 +319,10 @@ class CheckTests(unittest.TestCase):
         card["pressed"]["href"] = card["noted"].replace("%20", "+")
         self.assertEqual(decide_browser.problems(self.result, self.questions), [])
         card["pressed"]["href"] = card["noted"].replace("workout", "work%20out")
+        self.assertNotEqual(decide_browser.problems(self.result, self.questions), [])
+        # The note's line break, raw in the address Post opens: a browser would drop it.
+        self.assertIn("%0A", card["noted"])
+        card["pressed"]["href"] = card["noted"].replace("%0A", "\n")
         self.assertNotEqual(decide_browser.problems(self.result, self.questions), [])
 
     def test_an_address_is_the_form_and_nothing_else(self):

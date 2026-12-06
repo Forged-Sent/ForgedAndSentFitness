@@ -179,6 +179,9 @@ def read_address(url: str) -> dict:
     return fields
 
 
+_RAW = re.compile(r"[\x00-\x20\x7f]")
+
+
 def _as_said(url: str) -> tuple:
     """An address as what it says: each part percent-decoded on its own, after it is split off.
 
@@ -201,8 +204,14 @@ def same_address(first: str, second: str) -> bool:
 
     A link's href attribute keeps the address as the page typed it; the href property is the
     browser's own writing of it, and Chrome writes an apostrophe in the query as %27. Both are
-    compared as said, so that difference passes and any other one fails.
+    compared as said, so that difference passes and any other one fails. A raw space or control
+    character is never written two ways: a browser drops a tab or a line break, and trims the
+    ends, so two addresses that differ and hold one are not the same.
     """
+    if first == second:
+        return True
+    if _RAW.search(first) or _RAW.search(second):
+        return False
     return _as_said(first) == _as_said(second)
 
 
