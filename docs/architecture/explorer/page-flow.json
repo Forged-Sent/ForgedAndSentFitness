@@ -5033,10 +5033,10 @@
           ]
         },
         {
-          "label": "Points breakdown",
+          "label": "His own points breakdown, never shown to another man (Q2), with points hidden until server scoring (Q5)",
           "state": "remaining",
           "blockedBy": [
-            "c-profile-visibility"
+            "s4b"
           ]
         },
         {
