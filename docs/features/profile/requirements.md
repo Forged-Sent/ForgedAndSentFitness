@@ -7,7 +7,7 @@ owner: maintainer
 source_ref: claude/contract-profile
 source_sha: 4f26f6e301be26dc37a7162fbe8d34181a47e719
 approved_by: none
-test_plan: rules tests in the emulator that another member reads only the fields the visibility record allows and never a private field; a man of another group and a signed-out client read nothing; PRs as the PR record decides (worked out from stored sets with close and reopen on a real SQLite file, or typed lifts with entry tests and the sharing it chooses); unsharing a field and leaving the group remove what others read, in rules tests; progress photos and weigh-ins kept as their record says and removed with his data; the mission line shown to others only as its record says; widget tests for his own profile and another man's; text scale 1.3 and 390 by 844 golden images in dark and light
+test_plan: rules tests in the emulator that another member reads only the fields the visibility record allows and never a private field; a man of another group and a signed-out client read nothing; PRs as the PR record decides (worked out from stored sets with close and reopen on a real SQLite file, or typed lifts with entry tests and the sharing it chooses); unsharing a field and leaving the group remove what others read, in rules tests; a rules test that the man cannot write his shared projection himself; a rules test that two men who share a second group, after one leaves the first, cannot read each other through the first group's path; progress photos and weigh-ins kept as their record says and removed with his data; the mission line shown to others only as its record says; widget tests for his own profile and another man's; text scale 1.3 and 390 by 844 golden images in dark and light
 verified_tests: none
 implementation_paths: none
 verification: none
@@ -47,15 +47,16 @@ Proposed acceptance:
 
 | Actor | Resource | Read | Write |
 |---|---|---|---|
-| The man | His profile, all of it | Yes | His own fields |
-| A member of his group | His shared profile | Only the fields the visibility record allows (**BLOCKED** on record `2026-12-05-profile-what-others-see`) | No |
+| The man | His own profile fields, on the phone and on his account, and what he chooses to share | Yes | His own fields and his sharing choices |
+| The man | His shared profile (the server's projection that others read) | Yes | **No**: only the server writes it |
+| A member of his group | His shared profile in that group | Only the fields the visibility record allows (**BLOCKED** on record `2026-12-05-profile-what-others-see`), and only while both are members of the group named in the document's path | No |
 | A man of another group, or a signed-out client | Any profile | **No** | No |
-| The server | Totals and streaks others see | Yes | Only the server |
+| The server | The shared projection, with the totals and streaks others see | Yes | Only the server |
 
 - Anything another man sees is a server projection of what may be shared, never his private records read from the phone of another man.
 - Progress photos and weigh-ins are body data: never in a group read, a log, a report or a notification.
 - Deleting his data removes his photos, weigh-ins and shared profile.
-- **Proposed: sharing can be taken back.** When he stops sharing a field, the server removes it from what others read, and the next read of his profile no longer has it. A man who leaves the group, or is removed from it, can no longer read its members' profiles, and his own leaves theirs. Every read of another man's profile checks, on the server, that both are in the group at that moment.
+- **Proposed: sharing can be taken back.** When he stops sharing a field, the server removes it from what others read, and the next read of his profile no longer has it. A man who leaves the group, or is removed from it, can no longer read its members' profiles, and his own leaves theirs. Every read of another man's profile checks, on the server, that the reader and the man are both members, at that moment, of the group named in the path of the document read; a membership they share in another group does not count. Whether a man may be in more than one group is parked in S4b (B6).
 
 ## Failure, offline and migration behavior
 
