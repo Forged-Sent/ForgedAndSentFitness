@@ -526,7 +526,7 @@
       "type": "contract",
       "label": "Exercise detail (FNS-020) is proposed, not approved",
       "waitingOn": "maintainer-approval",
-      "detail": "Proposed contract for the page that shows how to do a movement: its name for his setup, the muscles as text, the cue and how-to from seed/, all with no network. A contract of its own because it reads the library, writes nothing and is opened from several places. Three questions are open records: which instructions show when his equipment makes it another exercise, where the video comes from, and whether the guidance speaks as a named coach. The prototype's muscle figure waits until its origin is recorded. Approve it or change it once they are answered.",
+      "detail": "Proposed contract for the page that shows how to do a movement: its name for his setup, the muscles as text, the cue and how-to from seed/, all with no network. A contract of its own because it reads the library, writes nothing and is opened from several places. Four questions are open records: which instructions show when his equipment makes it another exercise, whether a drawn muscle figure is shown, where the video comes from, and whether the guidance speaks as a named coach. Approve it or change it once they are answered.",
       "prompts": [
         "p17",
         "p15"
@@ -791,6 +791,23 @@
       "evidence": [
         {
           "path": "docs/decisions/2026-12-06-exercise-instructions-for-his-setup.md"
+        }
+      ]
+    },
+    {
+      "id": "c-exercise-figure",
+      "type": "decision",
+      "label": "Whether the exercise page shows a drawn figure of the muscles",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: text only; the prototype's figure once its origin and the right to use it are recorded; or a figure drawn or licensed for the app.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-06-exercise-muscle-figure.md",
+      "family": "Workout area (FNS-004 sections, FNS-020): questions open in the proposal",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-06-exercise-muscle-figure.md"
         }
       ]
     },
@@ -3617,13 +3634,16 @@
       "group": "train",
       "availability": "planned",
       "outcome": "See how to do a movement.",
-      "gap": "Not started. A proposed contract, FNS-020, has three open questions: which instructions show when his equipment makes it another exercise, where the video comes from, and whether the guidance speaks as a named coach. Some movements' instructions disagree with themselves in seed/.",
-      "nextAction": "Answer the three open records, then approve FNS-020 or change it.",
+      "gap": "Not started. A proposed contract, FNS-020, has four open questions: which instructions show when his equipment makes it another exercise, whether a drawn muscle figure is shown, where the video comes from, and whether the guidance speaks as a named coach. Some movements' instructions disagree with themselves in seed/.",
+      "nextAction": "Answer the four open records, then approve FNS-020 or change it.",
       "waitingOn": "maintainer-decision",
       "items": [
         {
           "label": "Muscles worked",
-          "state": "remaining"
+          "state": "remaining",
+          "blockedBy": [
+            "c-exercise-figure"
+          ]
         },
         {
           "label": "Video",
