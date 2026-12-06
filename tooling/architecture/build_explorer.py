@@ -319,11 +319,38 @@ def produce_data_js(catalog: dict) -> str:
     return "/* Generated from tracked repository sources. Do not edit. */\nwindow.FS_ATLAS_DATA = " + safe + ";\n"
 
 
+ASSET = re.compile(r"(?:docs/design/reference|mobile/test)/[A-Za-z0-9._/-]+\.png\Z")
+
+
+def copy_assets(root: Path, output: Path, paths: list[str], known: set[str]) -> None:
+    """Copy the pictures the page flow names to <output>/assets/<path in the repository>.
+
+    Only tracked PNG files from the two picture folders are copied, and the
+    folder is rebuilt each time, so nothing a build no longer names stays behind.
+    """
+    target = output / "assets"
+    if target.exists():
+        shutil.rmtree(target)
+    import runpy
+    # The same rule the page flow uses to decide a picture can be shown. The
+    # page flow lists a file that fails it as drift, so this is the backstop.
+    plain_file = runpy.run_path(str(Path(__file__).with_name("page_flow.py")))["plain_file"]
+    for path in paths:
+        if not ASSET.fullmatch(path) or ".." in Path(path).parts or path not in known:
+            raise ValueError(f"Not a tracked picture the Atlas may copy: {path}")
+        # A tracked name can be a symbolic link, and copying follows links.
+        if not plain_file(root, path):
+            raise ValueError(f"Not a tracked picture the Atlas may copy: {path} (a symbolic link, or not a file in the repository)")
+        (target / path).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(root / path, target / path)
+
+
 def write(root: Path, output: Path, catalog: dict) -> None:
     output.mkdir(parents=True,exist_ok=True)
     source = root / "docs/architecture/explorer"
     for name in ("index.html","site.css","site.js","page-flow.js"):
         shutil.copyfile(source/name,output/name)
+    copy_assets(root, output, (catalog.get("pageFlow") or {}).get("assets") or [], {f["path"] for f in catalog["files"]})
     catalog_js = produce_data_js(catalog)
     (output/"data.js").write_text(catalog_js,encoding="utf-8")
     html = (source/"index.html").read_text(encoding="utf-8")

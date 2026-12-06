@@ -19,3 +19,6 @@ __pycache__/
 
 # Generated dashboard block (tooling/knowledge/live_status.py); never committed
 docs/knowledge/LIVE.md
+# Scratch output of the prototype capture and link checks (docs/architecture/explorer/README.md)
+build/prototype-check/
+build/prototype-links/

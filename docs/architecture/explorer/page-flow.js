@@ -15,6 +15,8 @@
     var edgeLabels = {implemented: 'Works today', planned: 'Planned', undecided: 'Not decided'};
     var kinds = {original: 'Original task', implement: 'Build', verify: 'Verify', decide: 'Decide', review: 'Review', blocked: 'Do not run as written'};
     var svgNS = 'http://www.w3.org/2000/svg';
+    // Journey order: the order the inventory lists the screens in, from app start to the last planned page.
+    var order = data.screens.map(function (s) { return s.id; }), proto = data.prototypeSource;
     function el(tag, cls, text) {
       var n = document.createElement(tag);
       if (cls) n.className = cls;
@@ -69,6 +71,121 @@
     }
     function showDetail() { detail.scrollIntoView({block: 'start'}); detail.querySelector('h2').focus({preventScroll: true}); }
     function open(id) { select(id); showDetail(); }
+    // Previous and Next walk every screen in journey order, whatever the filter shows.
+    function step(delta, from) {
+      var at = order.indexOf(selected) + delta;
+      if (at < 0 || at >= order.length) return;
+      select(order[at]);
+      if (detail.getBoundingClientRect().top < 0) detail.scrollIntoView({block: 'start'});
+      if (!from) return;
+      // The panel was drawn again: put the focus back on the button that was pressed.
+      var again = detail.querySelector('[data-step="' + from + '"]');
+      if (again && again.disabled) again = detail.querySelector('[data-step]:not([disabled])');
+      if (again) again.focus({preventScroll: true});
+    }
+
+    // ---- prototype pictures: what a recipe captured, beside the app's golden image ----
+    var lightbox = el('dialog', 'flow-lightbox');
+    lightbox.addEventListener('click', function (e) { if (e.target === lightbox) lightbox.close(); });
+    function named(kind) { return kind === 'golden' ? 'App (golden image)' : 'Prototype ' + proto.version; }
+    function picture(path, kind, label) {
+      var img = el('img'); img.src = 'assets/' + path; img.alt = named(kind) + ': ' + label; img.width = 390; img.height = 844; img.loading = 'lazy';
+      // The pictures are files beside the Atlas. A copy that was moved or mailed on its own does not have them.
+      img.addEventListener('error', function () {
+        var note = el('div', 'flow-shot-missing');
+        add(note, el('span', null, 'This picture is not in this copy of the Atlas. It is in the repository: '), source({path: path, line: 1}));
+        (img.closest('button') || img).replaceWith(note);
+      });
+      return img;
+    }
+    // The theme a view is shown in first: dark, or light when the dark picture is gone.
+    function face(view) { return view.pictures.dark ? 'dark' : view.pictures.light ? 'light' : ''; }
+    // The golden image shown beside it: the same theme where there is one, otherwise the one there is.
+    function besideTheme(view) { return view.golden[face(view)] ? face(view) : view.golden.dark ? 'dark' : view.golden.light ? 'light' : ''; }
+    function beside(view) { return view.golden[besideTheme(view)] || ''; }
+    function shot(s, view, kind, caption) {
+      // A picture opens larger in the theme it is shown in, so it is still there when it opens.
+      var theme = kind === 'golden' ? besideTheme(view) : face(view);
+      var fig = el('figure', 'flow-shot'), path = (kind === 'golden' ? view.golden : view.pictures)[theme];
+      var b = button('', function () { enlarge(s, view, theme); }, 'flow-shot-open');
+      b.setAttribute('aria-label', named(kind) + ': ' + view.label + '. Open larger.');
+      b.appendChild(picture(path, kind, view.label));
+      return add(fig, el('figcaption', null, caption || named(kind)), b);
+    }
+    // The live prototype, where this build of the Atlas has it beside it (the docs site).
+    // It opens in the theme of the picture it sits under. Left to itself the prototype follows
+    // the reader's own system, and two people would then see two things from one link.
+    function opens(view, text, theme) {
+      var a = el('a', 'flow-open-proto', (text || 'Open in prototype') + ' \u2197');
+      theme = theme || face(view);
+      a.href = data.prototypePreview + view.address + (theme ? '&theme=' + theme : ''); a.target = '_blank'; a.rel = 'noopener';
+      a.setAttribute('aria-label', 'Open prototype ' + proto.version + ' at: ' + view.label + ' (new tab)');
+      return a;
+    }
+    function told(view) {
+      return 'Prototype ' + proto.version + ', as it looked on ' + view.shown + '. ' + view.label + '.' + (view.differs ? ' ' + view.differs : '');
+    }
+    function enlarge(s, view, theme) {
+      clear(lightbox); lightbox.setAttribute('aria-label', s.label + ': ' + view.label);
+      var head = el('div', 'flow-lightbox-head'), pressed = null;
+      head.appendChild(el('strong', null, s.label + ' · ' + view.label));
+      var themes = ['dark', 'light'].filter(function (t) { return view.pictures[t] || view.golden[t]; });
+      if (themes.length > 1) {
+        var pick = el('div', 'segmented'); pick.setAttribute('role', 'group'); pick.setAttribute('aria-label', 'Theme');
+        themes.forEach(function (t) {
+          var b = button(t === 'dark' ? 'Dark' : 'Light', function () { enlarge(s, view, t); });
+          b.classList.toggle('active', t === theme); b.setAttribute('aria-pressed', String(t === theme));
+          if (t === theme) pressed = b;
+          pick.appendChild(b);
+        });
+        head.appendChild(pick);
+      }
+      if (data.prototypePreview) head.appendChild(opens(view, null, view.pictures[theme] ? theme : ''));
+      var close = button('Close', function () { lightbox.close(); }, 'flow-copy'); head.appendChild(close);
+      var row = el('div', 'flow-shots large');
+      // Both stay, as in the panel. One that has no picture in this theme is shown in the theme it has, and says so.
+      [['pictures', 'prototype'], ['golden', 'golden']].forEach(function (pair) {
+        var set = view[pair[0]], shownIn = set[theme] ? theme : set.dark ? 'dark' : set.light ? 'light' : '';
+        if (!shownIn) return;
+        var caption = named(pair[1]) + (shownIn === theme ? '' : ' \u00b7 ' + shownIn + ' only');
+        row.appendChild(add(el('figure', 'flow-shot'), el('figcaption', null, caption), picture(set[shownIn], pair[1], view.label)));
+      });
+      add(lightbox, head, row, el('p', 'flow-caption', told(view)));
+      if (!lightbox.open) lightbox.showModal();
+      (pressed || close).focus();
+    }
+    function prototypeSection(s) {
+      var box = el('section', 'flow-proto'); box.setAttribute('aria-label', 'Prototype');
+      box.appendChild(el('h3', null, 'Prototype'));
+      if (!proto) return add(box, el('p', 'flow-caption', 'No prototype recipes are recorded in this revision.'));
+      var views = s.prototypeViews;
+      if (!views.length) {
+        if (!s.prototypeWithout) return add(box, el('p', 'flow-caption', 'No prototype picture is recorded for this screen yet, and no reason why.'));
+        return add(box, tag(s.prototypeWithout.whyLabel, 'planned'), el('p', 'flow-caption', 'Prototype ' + proto.version + ' has no picture of this screen. ' + s.prototypeWithout.reason));
+      }
+      var first = views[0], row = el('div', 'flow-shots');
+      if (face(first)) row.appendChild(shot(s, first, 'prototype'));
+      else row.appendChild(add(el('div', 'flow-shot-missing'), el('span', null, 'The prototype picture for this screen is missing.'), stale('The picture file was renamed or deleted.')));
+      if (beside(first)) row.appendChild(shot(s, first, 'golden'));
+      add(box, row, el('p', 'flow-caption', told(first) + (beside(first) ? '' : s.availability === 'implemented' ? ' No golden image of the app is paired with this picture.' : ' The app has no golden image of this screen: it is not built.')));
+      if (data.prototypePreview) add(box, add(el('p', 'flow-open'), opens(first)));
+      else box.appendChild(el('p', 'flow-caption', 'The live prototype is not published beside this copy of the Atlas, so there is no Open in prototype button here.'));
+      var rest = views.slice(1).filter(face);
+      if (rest.length) {
+        box.appendChild(el('p', 'flow-caption', 'More of this screen in the prototype · ' + rest.length + '. Select one to see it larger' + (rest.some(beside) ? ', beside the app where there is a golden image.' : '.')));
+        var more = el('div', 'flow-shots small');
+        rest.forEach(function (v) {
+          var fig = shot(s, v, 'prototype', v.label + (beside(v) ? ' · with app' : ''));
+          if (data.prototypePreview) fig.appendChild(opens(v, 'Open'));
+          more.appendChild(fig);
+        });
+        box.appendChild(more);
+      }
+      views.filter(function (v) { return v.stale; }).forEach(function (v) { add(box, el('p', 'flow-caption', v.label + ' '), stale('A picture file this names was renamed or deleted.')); });
+      // A view whose picture is gone can still be opened.
+      if (data.prototypePreview) views.slice(1).filter(function (v) { return !face(v); }).forEach(function (v) { add(box, add(el('p', 'flow-open'), el('span', 'flow-caption', v.label + ': '), opens(v))); });
+      return box;
+    }
 
     // ---- task briefs: everything the inventory knows about one item, as text ----
     function template(promptId) {
@@ -103,6 +220,9 @@
         lines('Acceptance on record:', (s.acceptance || []).map(function (a) { return a.text; })) +
         lines('Routes:', s.routes.map(function (r) { return r.path; }).concat(s.proposedRoute ? ['proposed, not built: ' + s.proposedRoute.path] : [])) +
         lines('Files:', s.parts.map(function (p) { return p.path + ' (' + p.label + ')'; })) +
+        lines('Prototype pictures' + (proto ? ' (' + proto.version + ')' : '') + ':', s.prototypeViews.filter(face).map(function (v) {
+          return v.pictures[face(v)] + ' (' + v.label + ')' + (beside(v) ? ' beside ' + beside(v) : '');
+        }).concat(s.prototypeWithout ? ['none: ' + s.prototypeWithout.whyLabel + '. ' + s.prototypeWithout.reason] : [])) +
         lines('Tests in the contract record:', s.tests) + lines('Seen running:', seen) +
         lines('How he gets here:', incoming.map(function (e) { return byId.get(e.from).label + ': ' + e.label + ' [' + edgeLabels[e.state] + ']'; })) +
         lines('Where it leads:', outgoing.map(function (e) { return e.label + ' -> ' + byId.get(e.to).label + ' [' + edgeLabels[e.state] + ']'; })) +
@@ -255,6 +375,19 @@
     root.appendChild(el('p', 'flow-caption', data.summary.screens + ' screens: ' + data.summary.implemented + ' built, ' + data.summary.placeholder + ' placeholder, ' +
       data.summary.planned + ' planned. ' + data.summary.archived + ' archived for later and not counted. ' + data.summary.undecidedPaths + ' path' +
       (data.summary.undecidedPaths === 1 ? '' : 's') + ' no record decides.'));
+    var pictured = data.prototypeCoverage;
+    if (proto && pictured) {
+      var covered = el('p', 'flow-caption flow-pictured', 'Prototype pictures: ' + pictured.pictured + ' of ' + pictured.total + ' screens show prototype ' + proto.version + '.');
+      var none = pictured.without.concat(pictured.unexplained);
+      if (none.length) covered.appendChild(document.createTextNode(' None for: '));
+      none.forEach(function (entry, n) {
+        // The whole reason is on the screen's own panel, one press away, and in the tooltip.
+        var jump = button(entry.label, function () { open(entry.id); }, 'flow-inline'); jump.title = entry.reason || '';
+        var why = entry.whyLabel ? entry.whyLabel.charAt(0).toLowerCase() + entry.whyLabel.slice(1) : 'no reason recorded yet';
+        add(covered, jump, document.createTextNode(' (' + why + ')' + (n < none.length - 1 ? '; ' : '.')));
+      });
+      root.appendChild(covered);
+    }
     if (data.attention && data.attention.length) {
       var attention = el('details', 'flow-attention'); attention.open = true;
       attention.appendChild(el('summary', null, 'Needs attention · ' + data.attention.length + (data.attention.length === 1 ? ' record changed under the inventory' : ' records changed under the inventory')));
@@ -449,9 +582,19 @@
         var card = root.querySelector('[data-screen="' + selected + '"]');
         if (card) { card.scrollIntoView({block: 'center', inline: 'center'}); card.focus({preventScroll: true}); }
       }, 'flow-back'));
+      var at = order.indexOf(s.id), stepper = el('div', 'flow-stepper');
+      [['prev', -1, '← Previous'], ['next', 1, 'Next →']].forEach(function (way) {
+        var other = byId.get(order[at + way[1]]), b = button(way[2], function () { step(way[1], way[0]); }, 'flow-copy');
+        b.dataset.step = way[0]; b.disabled = !other;
+        b.setAttribute('aria-label', other ? (way[1] < 0 ? 'Previous screen: ' : 'Next screen: ') + other.label : way[1] < 0 ? 'No screen before this one' : 'No screen after this one');
+        if (other) b.title = other.label;
+        stepper.appendChild(b);
+      });
+      stepper.insertBefore(el('span', null, 'Screen ' + (at + 1) + ' of ' + order.length), stepper.lastChild);
+      detail.appendChild(stepper);
       add(detail, tag(labels[s.availability], s.availability), s.attention ? tag('Needs attention · evidence stale', 'stale') : null);
       var selectedTitle = el('h2', 'flow-selected-title', s.label); selectedTitle.tabIndex = -1;
-      add(detail, selectedTitle, el('p', 'flow-outcome', s.outcome));
+      add(detail, selectedTitle, el('p', 'flow-outcome', s.outcome), prototypeSection(s));
       bar(detail, s.progress.built, 'items built');
       detail.appendChild(el('p', 'flow-caption', numbers(s.progress) + '.'));
       add(detail, el('h3', null, 'Where it stands'), el('p', 'flow-caption', s.gap));
@@ -493,6 +636,14 @@
         s.states.forEach(function (st) {
           var li = el('li', null, st.label + ' '); li.appendChild(tag(st.availability === 'implemented' ? 'Built' : 'Planned', st.availability));
           if (st.stale) li.appendChild(stale('The line that showed this state has changed.'));
+          var seenAs = st.prototypeView && s.prototypeViews.find(function (v) { return v.id === st.prototypeView && face(v); });
+          if (seenAs) {
+            var peek = button('', function () { enlarge(s, seenAs, face(seenAs)); }, 'flow-state-shot');
+            peek.setAttribute('aria-label', 'Prototype ' + proto.version + ' in this state: ' + seenAs.label + '. Open larger.');
+            peek.appendChild(picture(seenAs.pictures[face(seenAs)], 'prototype', seenAs.label)); li.appendChild(peek);
+          }
+          var reached = data.prototypePreview && st.prototypeView && s.prototypeViews.find(function (v) { return v.id === st.prototypeView; });
+          if (reached) li.appendChild(opens(reached, 'Open'));
           if (mode === 'engineering') evidence(li, st.evidence);
           states.appendChild(li);
         });
@@ -619,12 +770,13 @@
     data.decisions.forEach(function (d) { var card = el('article', 'flow-gate'); add(card, tag(d.date, 'unverified'), el('p', null, d.text), el('small', 'flow-caption', d.status)); shelf.appendChild(card); });
     root.appendChild(shelf);
 
+    root.appendChild(lightbox);
     root.appendChild(el('p', 'truth-note', 'Snapshot of the repository revision shown below. Contract status, verified tests, work-board states and open decision records are read at build time; scope items, paths and runs are curated and checked against the files they cite. This view does not run the app, re-run a test or read live CI.'));
 
     if (window.ResizeObserver) new ResizeObserver(function () { requestAnimationFrame(paintEdges); }).observe(map);
     else window.addEventListener('resize', paintEdges);
     var initial = location.hash.split('/')[1]; if (byId.has(initial)) selected = initial;
     renderMap(); renderDetail();
-    return {select: function (id) { select(id); }, refresh: function () { requestAnimationFrame(paintEdges); }};
+    return {select: function (id) { select(id); }, step: function (delta) { step(delta); }, refresh: function () { requestAnimationFrame(paintEdges); }};
   }};
 })();

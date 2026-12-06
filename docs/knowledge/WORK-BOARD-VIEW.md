@@ -100,6 +100,10 @@ update-by: edit WORK.md then run tooling/knowledge/work_board.py --write
 	**Note:** Maintainer: the Atlas's **Waiting on you** list is the queue of decisions; the S4a contract's three open questions (W1, W2, W3) hold up the most. Agents: when a pull request builds or changes a screen, update its items in `docs/architecture/explorer/page-flow.json` in the same pull request, give each built item the test that shows it, and run `build_explorer.py --check --strict` when editing that file
 	**Branch or PR:** branch `claude/atlas-followup`
 	[Edit this row in WORK](WORK.md)
+- [x] **Atlas: every screen shows its prototype picture**
+	**Note:** Maintainer and colleague: use it for the design review. Maintainer: the real GitHub Pages deployment of `/prototype/` is NOT VERIFIED until the site is deployed from `main`; to stop publishing the prototype, see [the site guide](../development/DOCS-SITE.md#the-prototype-preview). Agents: when a pull request adds a screen or a state, add its recipe and picture as [the Atlas guide](../architecture/explorer/README.md#prototype-pictures) says. A full review of the branch on 2026-12-06 left findings on the work of 2026-12-02 that are not fixed (one High: the preview's frame is not sandboxed from the site, so "Nothing typed here is saved or sent" rests on the storage shim and the pinned file); they are listed in the pull request
+	**Branch or PR:** branch `claude/atlas-prototype-link`
+	[Edit this row in WORK](WORK.md)
 - [x] **Project 101 teaching path**
 	**Note:** Use the 25-minute course and manual lesson checklist. Commands are source-checked; the friend's Windows/Mac/device walkthrough and Obsidian rendering still need to be exercised
 	**Branch or PR:** [#63](https://github.com/Forged-Sent/ForgedAndSentFitness/pull/63)
