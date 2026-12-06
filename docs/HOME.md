@@ -9,7 +9,7 @@ Open this page first, in Obsidian, from the `main` checkout. Pick the one action
 >
 > Task: Agents may merge after review · Lane: Next
 
-Board now: Next 1 · In progress 0 · Waiting 8 · Done 33 · Later 29.
+Board now: Next 1 · In progress 0 · Waiting 11 · Done 33 · Later 28.
 <!-- work-focus:end -->
 
 ## Teach or learn the project
