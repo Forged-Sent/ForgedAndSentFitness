@@ -678,7 +678,7 @@
       "type": "decision",
       "label": "How he exports his journal, and what the file holds",
       "waitingOn": "maintainer-decision",
-      "detail": "Three choices: a readable journal file from the Journal page; one file of all his data from Settings; or both. The app never sends it itself.",
+      "detail": "Three choices: a readable journal file from the Journal page, deleted when the share sheet closes; one file of a named list of his data from Settings; or both. Screening, check-in and pain answers are in no choice; the app never sends it itself.",
       "prompts": [
         "p17"
       ],
@@ -693,9 +693,9 @@
     {
       "id": "c-journal-deleted",
       "type": "decision",
-      "label": "Whether a deleted entry's words leave the phone's storage at once",
+      "label": "Whether a deleted entry's words leave the app's files at once",
       "waitingOn": "maintainer-decision",
-      "detail": "Three choices: overwrite freed space at once; leave it and say so; or encrypt the journal now.",
+      "detail": "Three choices: overwrite freed space and empty the write-ahead file after a delete; leave it and say so; or encrypt the journal now, with the overwrite. Flash storage below the files is beyond any choice.",
       "prompts": [
         "p17"
       ],
@@ -725,11 +725,62 @@
       ]
     },
     {
+      "id": "c-journal-otd",
+      "type": "decision",
+      "label": "Whether the journal brings back an entry from a year or a month ago",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: a line with the date and Read it, no words shown; the date and the start of the entry, as the prototype; or nothing.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-06-journal-on-this-day.md",
+      "family": "Journal (FNS-003 section): questions open in the proposal",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-06-journal-on-this-day.md"
+        }
+      ]
+    },
+    {
+      "id": "c-journal-saved",
+      "type": "decision",
+      "label": "What he sees after he saves a new entry from the pen",
+      "waitingOn": "maintainer-decision",
+      "detail": "Two choices: a saved card with Write another, My journal and Done; or the Journal page, as approved.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-06-journal-after-a-save.md",
+      "family": "Journal (FNS-003 section): questions open in the proposal",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-06-journal-after-a-save.md"
+        }
+      ]
+    },
+    {
+      "id": "c-journal-workout",
+      "type": "decision",
+      "label": "Whether a finished workout offers a way to write about it",
+      "waitingOn": "maintainer-decision",
+      "detail": "Two choices: a button on the summary that opens a new private entry; or none.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-06-journal-write-about-a-workout.md",
+      "family": "Journal (FNS-003 section): questions open in the proposal",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-06-journal-write-about-a-workout.md"
+        }
+      ]
+    },
+    {
       "id": "c-journal",
       "type": "decision",
       "label": "The rest of the journal: a proposed section of FNS-003, not approved",
       "waitingOn": "maintainer-approval",
-      "detail": "Proposed section of FNS-003 for what S2 left out. Four questions in it are open records: tags and the prayer lists, how he exports his journal (Q8 decides that there is a manual export, not how), whether deleted words leave the phone's storage at once, and the Sabbath self-check. Proposed without a question: search with no stored index, 'On this day' on the Journal page only, the saved card and its shortcuts, and 'Write about this workout'. Sharing with a Paul is archived. Approve the section or change it once they are answered.",
+      "detail": "Proposed section of FNS-003 for what S2 left out. Seven questions in it are open records: tags and the prayer lists, how he exports his journal (Q8 decides that there is a manual export, not how), whether deleted words leave the app's files at once, the Sabbath self-check, 'On this day', the landing after a save from the pen, and 'Write about this workout'. Proposed without a question: search with no stored index of words. Sharing with a Paul is archived. Approve the section or change it once they are answered.",
       "prompts": [
         "p17",
         "p15"
@@ -3694,8 +3745,8 @@
       "group": "walk",
       "availability": "implemented",
       "outcome": "Read his private journal entries and open or start one.",
-      "gap": "The Walk tab opens on the journal. Tags, the prayer tabs, search, 'On this day', the saved card and export are not built, and the journal stays on the phone, unencrypted (Q8). They are a proposed section of FNS-003 with four open records.",
-      "nextAction": "Answer the four open records of the proposed journal section (tags and prayers, export, deleted words, the Sabbath self-check), then approve the section or change it.",
+      "gap": "The Walk tab opens on the journal. Tags, the prayer tabs, search, 'On this day', the saved card and export are not built, and the journal stays on the phone, unencrypted (Q8). They are a proposed section of FNS-003 with seven open records.",
+      "nextAction": "Answer the seven open records of the proposed journal section (tags and prayers, export, deleted words, the Sabbath self-check, 'On this day', the landing after a save, 'Write about this workout'), then approve the section or change it.",
       "waitingOn": "maintainer-decision",
       "items": [
         {
@@ -3785,14 +3836,16 @@
           "label": "'On this day'",
           "state": "remaining",
           "blockedBy": [
-            "c-journal"
+            "c-journal",
+            "c-journal-otd"
           ]
         },
         {
           "label": "Saved card with its shortcuts",
           "state": "remaining",
           "blockedBy": [
-            "c-journal"
+            "c-journal",
+            "c-journal-saved"
           ]
         },
         {
@@ -4033,7 +4086,8 @@
           "label": "'Write about this workout' from a finished workout",
           "state": "remaining",
           "blockedBy": [
-            "c-journal"
+            "c-journal",
+            "c-journal-workout"
           ]
         }
       ],

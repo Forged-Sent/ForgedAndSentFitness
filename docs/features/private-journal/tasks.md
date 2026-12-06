@@ -74,11 +74,12 @@ The step adds two tables and changes none. Removing the feature's screens leaves
 
 **Not part of what the maintainer approved on 2026-11-19, and nothing here is started.** Tasks for the proposed section in [requirements.md](requirements.md), once he approves it and answers the records it names. Each task is a pull request with its tests, its work-board row and its Atlas items.
 
-1. Search and "On this day": the Journal page reading what it holds; widget tests with deleted entries left out; screen reader and text scale 1.3.
-2. The saved card and its shortcuts after a save from the pen, replacing the approved landing on the Journal page.
+1. Search: the Journal page reading what it holds; widget tests with deleted entries left out; screen reader and text scale 1.3.
+2. "On this day", as record `2026-12-06-journal-on-this-day` says.
+2a. The landing after a save from the pen, as record `2026-12-06-journal-after-a-save` says.
 3. Tags and the prayer lists, as record `2026-12-06-journal-tags-and-prayers` says: schema change and migration from every earlier version, both stores, codec round trip, the S2 privacy test extended.
 4. Export, as record `2026-12-06-journal-export` says.
 5. Deleted words, as record `2026-12-06-journal-deleted-words` says.
 6. The Sabbath self-check, as record `2026-12-06-journal-sabbath-self-check` says.
-7. "Write about this workout" on the finished workout's summary.
+7. "Write about this workout", as record `2026-12-06-journal-write-about-a-workout` says.
 8. Each task updates the parity row, this contract's status fields and the Atlas items in the same pull request.

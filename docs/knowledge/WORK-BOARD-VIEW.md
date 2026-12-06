@@ -57,7 +57,7 @@ update-by: edit WORK.md then run tooling/knowledge/work_board.py --write
 	**Branch or PR:** branch `codex/docs-site`
 	[Edit this row in WORK](WORK.md)
 - [ ] **The rest of the journal: proposed section of FNS-003**
-	**Waiting on:** Maintainer: answer the four open records, then approve the section or change it. Nothing is built
+	**Waiting on:** Maintainer: answer the seven open records, then approve the section or change it. Nothing is built
 	**Branch or PR:** branch `claude/contract-journal`
 	**State in WORK:** Decision needed
 	[Edit this row in WORK](WORK.md)

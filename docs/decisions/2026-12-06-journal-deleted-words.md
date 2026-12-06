@@ -1,7 +1,7 @@
 ---
 kind: decision
 decision_id: 2026-12-06-journal-deleted-words
-title: When he deletes a journal entry, are its words removed from the phone's storage at once?
+title: When he deletes a journal entry, are its words removed from the app's files at once?
 status: open
 decided_on:
 decided_by: maintainer
@@ -13,19 +13,19 @@ atlas_item: c-journal-deleted
 
 ## Question
 
-Deleting an entry empties its words and its question in the database and marks the row deleted (FNS-003, approved). But SQLite does not overwrite the space it frees, so the bytes of a deleted entry may stay in his database file until that space is used again, and the delete line promises no more than the app does. FNS-003 lists this as open since 2026-11-19 (item 3, "Deleted words on disk") with no record. The journal is not encrypted yet; Q8 asks for a design that encryption can be added to later. Phone backups stay on (decided 2026-11-17), so a backup made before the delete keeps the entry either way. When he deletes a journal entry, are its words removed from the phone's storage at once?
+Deleting an entry empties its words and its question in the database and marks the row deleted (FNS-003, approved). But SQLite does not overwrite the space it frees, so the bytes of a deleted entry may stay in his database file until that space is used again, and the delete line promises no more than the app does. FNS-003 lists this as open since 2026-11-19 (item 3, "Deleted words on disk") with no record. The journal is not encrypted yet; Q8 asks for a design that encryption can be added to later. Phone backups stay on (decided 2026-11-17), so a backup made before the delete keeps the entry either way. The app's database writes recent changes to a write-ahead file first and folds them into the main file later, so an old copy of a page can also sit in that file for a while. Below the app, the phone's flash storage keeps its own old copies, which no app can reach or promise about. When he deletes a journal entry, are its words removed from the app's files at once?
 
-- **A.** Yes: the database overwrites freed space as it frees it, so the words of a deleted entry are gone from his file when the delete is saved. Claude's pick.
+- **A.** Yes, as far as the app can reach: the database overwrites the space it frees, and after a journal delete the write-ahead file is folded in and emptied, so the words are in none of the files of the app. Claude's pick.
 - **B.** No change: the words may stay in the file until the space is reused, and the delete line says so plainly.
 - **C.** Encrypt the journal now, with a key the phone keeps, so that words left in the file, deleted or not, cannot be read without it.
 
-**Why A:** a man who deletes a confession expects it gone, and SQLite can do that with one setting at a small cost.
+**Why A:** a man who deletes a confession expects it gone, and the app can make sure it is gone from its own files at a small cost, while saying plainly what lies beyond its reach.
 
-**A in full.** He sees nothing new; "Delete this entry" means what it says on his phone. It costs a small slice: SQLite's `secure_delete` turned on for his database file, a test that a deleted entry's words are not in the file's bytes after the delete, and a check of the write-ahead file, which holds recent changes until they are folded into the file. Later, every delete and change in the file writes a little more; on a phone this is small. Privacy: the words are gone from this phone; a backup made before the delete, and an export he made, still hold them, and the line says so. No safety, scoring or licence consequence.
+**A in full.** He sees nothing new; "Delete this entry" means what it says on his phone. It costs a small slice: SQLite's `secure_delete` turned on where the database is opened; after a journal delete, a checkpoint that folds the write-ahead file into the main file and cuts it to nothing, tried again when the app is next paused if another reader still holds an older view; and tests on a real file, with the write-ahead file in use and a reader holding an older view, that the words are in neither file once the checkpoint has run. Later, every delete and change in the file writes a little more; on a phone this is small. Privacy: the words are gone from the app's files; what the phone's flash storage keeps underneath is beyond any app, and a backup made before the delete and an export he made still hold them. The delete line says no more than that. No safety, scoring or licence consequence.
 
-**B in full.** He sees a delete line such as "Deleted. The words may stay in the phone's storage until it reuses the space." It costs a change of wording and a test. Later, encryption (Q8) makes the leftover bytes unreadable when it comes. Privacy: someone with his unlocked phone and forensic tools could find deleted words. No safety, scoring or licence consequence.
+**B in full.** He sees a delete line such as "Deleted. The words may stay in the phone's storage until it reuses the space." It costs a change of wording and a test. Later, encryption (Q8) does not reach words already left behind: the codec rewrites live entries on their next save, not the bytes of entries deleted before it came. Privacy: someone with his unlocked phone and forensic tools could find deleted words. No safety, scoring or licence consequence.
 
-**C in full.** He sees nothing new, unless the key is lost, when his journal cannot be read. It costs much more: a key kept in the phone's secure store (Keychain on iOS, Keystore on Android), the codec FNS-003 already has for this, what happens to the journal when a backup is restored to a new phone without the key, and tests. Later, Q8's encryption is done, and sync (FNS-005) can carry entries the server cannot read. Privacy: the strongest; a lost key means a lost journal, which the app has to say before it happens. No safety, scoring or licence consequence.
+**C in full.** He sees nothing new, unless the key is lost, when his journal cannot be read. It costs much more: a key kept in the phone's secure store (Keychain on iOS, Keystore on Android), the codec FNS-003 already has for this, rewriting every live entry encrypted at the upgrade and then A's overwrite and checkpoint so the plain copies of before are gone too, what happens to the journal when a backup is restored to a new phone without the key, and tests. A deleted entry's encrypted bytes could still be read while the key exists, so C includes A's overwrite on delete. Later, Q8's encryption is done; whether the journal ever syncs stays FNS-005's question. Privacy: the strongest at rest; a lost key means a lost journal, which the app has to say before it happens. No safety, scoring or licence consequence.
 
 ## Answer
 

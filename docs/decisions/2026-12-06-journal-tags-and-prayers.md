@@ -21,11 +21,11 @@ A journal entry holds his words, when he wrote it and the reflection question it
 
 **Why A:** it gives him the prayer list the prototype is built around and a way to find his wins and struggles, with nothing in the app reading over his shoulder.
 
-**A in full.** He sees a row of eight tags on the entry page, the tags on each entry in his journal, and two more views on the Journal page, "Praying for" and "Answered", with "Mark answered" and "Undo" on a prayer. It costs a medium slice: the tags and the answered date stored with each entry (a schema change with its migration), the two views, and tests in both stores including close and reopen. Later, the tags are as private as the words: they go through the same text codec as the body, so that when the journal is encrypted (Q8) a tag such as Struggle is encrypted with it. Privacy: on the phone only, never in a group read, a log line or a score. No safety, scoring or licence consequence.
+**A in full.** He sees a row of eight tags on the entry page, the tags on each entry in his journal, and two more views on the Journal page, "Praying for" and "Answered", with "Mark answered" and "Undo" on a prayer. It costs a medium slice: the tags and the answered date stored with each entry (a schema change with its migration), the two views, and tests in both stores including close and reopen. Later, each new tag is a change to the list and its tests, and the tags, the answered date and any prayer flag are part of the entry's content: they go through the same text codec as the body, so that encryption (Q8) covers them; a delete clears them with the words, in the same transaction; and the change list still holds none of them. Privacy: on the phone only, never in a group read, a log line or a score. No safety, scoring or licence consequence.
 
 **B in full.** He sees A, and a line under the box, "This sounds like a prayer", with one tap to tag it. It costs A and a small rule over what he types, run on the phone. Later, the rule has to be kept in step with how men write their prayers, and it misses or mislabels some. Privacy: his words are read by the app on the phone only and never leave it; some men may not want the app to read them at all. No safety, scoring or licence consequence.
 
-**C in full.** He sees one switch on an entry and the two prayer lists. It costs a small slice: one flag and the answered date per entry. Later, tags can be added. Privacy as A. No safety, scoring or licence consequence.
+**C in full.** He sees one switch on an entry and the two prayer lists. It costs a small slice: one flag and the answered date per entry, through the codec and cleared on delete, as A. Later, tags added after it need a migration that turns the flag into a Prayer tag on each entry that has it. Privacy as A. No safety, scoring or licence consequence.
 
 Sharing an entry with a mentor, as the prototype's "Share with my Paul" does, is archived (D3a of 2026-11-30) and is in no choice. Asking his brothers to pray for something is Rally's and S4b's, not the journal's.
 
@@ -37,7 +37,7 @@ Not answered yet.
 
 What waits on it: the "Tags", "Praying for tab" and "Answered tab" items of the Journal page and "Tags on an entry" on the entry page, in the proposed section "the rest of the journal" of FNS-003 (`docs/features/private-journal/requirements.md`), which marks them BLOCKED; and the Atlas item `c-journal-tags`.
 
-This record does not decide search, export or the Sabbath self-check (their own items and records), or anything shared with the group, and it does not approve the section.
+This record does not decide search (proposed in the section), export or the Sabbath self-check (their own records), or anything shared with the group, and it does not approve the section.
 
 ## Source
 
