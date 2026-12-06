@@ -19,6 +19,11 @@ update-by: edit WORK.md then run tooling/knowledge/work_board.py --write
 
 ## Waiting
 
+- [ ] **Rally: proposed contract**
+	**Waiting on:** Maintainer: answer the six open records, then approve FNS-012 or change it. Nothing is built before S4b's groups exist
+	**Branch or PR:** branch `claude/contract-rally`
+	**State in WORK:** Decision needed
+	[Edit this row in WORK](WORK.md)
 - [ ] **Fuel: proposed contract**
 	**Waiting on:** Maintainer: answer the first-release record first, then the others it leaves open, then approve FNS-011 or change it. It is proposed and nothing is built
 	**Branch or PR:** branch `claude/contract-fuel`
