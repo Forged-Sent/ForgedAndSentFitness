@@ -19,6 +19,11 @@ update-by: edit WORK.md then run tooling/knowledge/work_board.py --write
 
 ## Waiting
 
+- [ ] **Seven questions written as open records**
+	**Waiting on:** Maintainer: answer each on the Decide page or in conversation. Nothing is decided by these records; the files each answer changes are brought into line afterwards with prompt P18
+	**Branch or PR:** branch `claude/open-questions-seven`
+	**State in WORK:** Decision needed
+	[Edit this row in WORK](WORK.md)
 - [ ] **Tell the team when a question waits**
 	**Waiting on:** Maintainer: after the merge, run **Tell the team a decision waits** by hand and check who was told, then set the practice question back to open. The steps are in `docs/development/DECIDE-FROM-THE-SITE.md` under "The test after merging". Nothing has been posted yet
 	**Branch or PR:** branch `claude/decisions-rule-and-notify`
@@ -198,10 +203,10 @@ update-by: edit WORK.md then run tooling/knowledge/work_board.py --write
 ## Later
 
 - [ ] **Reorder exercises within a workout**
-	**Prompt:** No prompt yet. Asked for by the maintainer on 2026-11-21, after [#85](https://github.com/Forged-Sent/ForgedAndSentFitness/pull/85). Needs a decision: whether the new order holds for that one session only, and whether the two exercises of a superset move as one
+	**Prompt:** No prompt yet. Asked for by the maintainer on 2026-11-21, after [#85](https://github.com/Forged-Sent/ForgedAndSentFitness/pull/85). Needs a decision, now the open record `2026-12-05-reorder-exercises` with three choices
 	[Edit this row in WORK](WORK.md)
 - [ ] **An optional or extra activity on a rest day**
-	**Prompt:** No prompt yet. Asked for by the maintainer on 2026-11-21, after [#85](https://github.com/Forged-Sent/ForgedAndSentFitness/pull/85). Needs a decision: what it is (the plan's optional fourth day, or any activity he names) and whether it checks a box on Today
+	**Prompt:** No prompt yet. Asked for by the maintainer on 2026-11-21, after [#85](https://github.com/Forged-Sent/ForgedAndSentFitness/pull/85). Needs a decision, now the open record `2026-12-05-rest-day-activity` with three choices
 	[Edit this row in WORK](WORK.md)
 - [ ] **S4b Groups, teams, scoring, first board**
 	**Prompt:** Starts after S4a is merged. The [stub](../features/groups-teams-board/requirements.md) holds the parked questions and the constraints; they are not asked before then. Prompts [P08](../reviews/2026-11-10-prototype-to-flutter/prompts/P08-S4-contract-identity-groups-board.md) and [P09](../reviews/2026-11-10-prototype-to-flutter/prompts/P09-S4-implement-identity-groups-board.md) were written for one S4 and are not rewritten yet
@@ -234,13 +239,13 @@ update-by: edit WORK.md then run tooling/knowledge/work_board.py --write
 	**Prompt:** No prompt yet. Review finding (Codex, medium) on `mobile/lib/src/features/devotional/presentation/devotional_page.dart`: tie the lock to the date of the reading on screen, refuse Amen while that differs from today's date, and test it with a new day's data that arrives late. Found in S1's last review round and left unfixed at the maintainer's direction
 	[Edit this row in WORK](WORK.md)
 - [ ] **Recover from a corrupt database file**
-	**Prompt:** No prompt yet. Found in S1 while fixing the start-up check (Codex's review of #65 on GitHub). Needs a decision on what to keep and what to tell him
+	**Prompt:** No prompt yet. Found in S1 while fixing the start-up check (Codex's review of #65 on GitHub). Needs a decision on what to keep and what to tell him, now the open record `2026-12-05-corrupt-database-recovery` with four choices
 	[Edit this row in WORK](WORK.md)
 - [ ] **Movements have stable ids**
 	**Prompt:** No prompt yet. Found in S3. Do it before any movement is renamed: give each movement an id in `seed/`, store it with new sessions, and map the names already stored
 	[Edit this row in WORK](WORK.md)
 - [ ] **A workout that is never finished**
-	**Prompt:** No prompt yet. Found in S3. Needs a decision: how long a session may stay open, and what happens to it then
+	**Prompt:** No prompt yet. Found in S3. Needs a decision, now the open record `2026-12-05-workout-never-finished` with three choices
 	[Edit this row in WORK](WORK.md)
 - [ ] **The box he is typing in keeps the keyboard when "That did not save" appears**
 	**Prompt:** No prompt yet. Found in S3 while holding Finish for an unsaved set. Not blocking: give the rows of the page's list keys of their own, and test that the box keeps the keyboard
