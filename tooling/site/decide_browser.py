@@ -24,7 +24,7 @@ import sys
 import tempfile
 import threading
 from http.server import ThreadingHTTPServer
-from urllib.parse import parse_qs, unquote, urlsplit
+from urllib.parse import parse_qs, unquote, unquote_to_bytes, urlsplit
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
@@ -179,6 +179,33 @@ def read_address(url: str) -> dict:
     return fields
 
 
+def _as_said(url: str) -> tuple:
+    """An address as what it says: each part percent-decoded on its own, after it is split off.
+
+    Delimiters are found before anything is decoded, so "%26" never becomes a second field,
+    "%2F" a second step of the path or "%23" a fragment. In the query a "+" is a space, as a
+    form reads it, so "+" and "%2B" stay different.
+    """
+    def plain(text: str, plus: bool = False) -> bytes:
+        return unquote_to_bytes(text.replace("+", " ") if plus else text)
+    rest, hashed, fragment = url.partition("#")
+    rest, asked, query = rest.partition("?")
+    scheme, colon, rest = rest.partition(":")
+    fields = tuple((plain(name, True), plain(value, True) if equals else None)
+                   for name, equals, value in (pair.partition("=") for pair in query.split("&")))
+    return scheme, colon, tuple(plain(step) for step in rest.split("/")), asked, fields, hashed, plain(fragment)
+
+
+def same_address(first: str, second: str) -> bool:
+    """Whether two addresses differ only in how their characters are written.
+
+    A link's href attribute keeps the address as the page typed it; the href property is the
+    browser's own writing of it, and Chrome writes an apostrophe in the query as %27. Both are
+    compared as said, so that difference passes and any other one fails.
+    """
+    return _as_said(first) == _as_said(second)
+
+
 def problems(result: dict, questions: list[dict]) -> list[str]:
     """What is wrong with what the browser reported, for these questions. Empty when nothing is."""
     if "error" in result:
@@ -218,7 +245,9 @@ def problems(result: dict, questions: list[dict]) -> list[str]:
             found.append(f"{question['id']}: choices {keys}, expected {expected}")
         shown = card.get("noted") if question["options"] else (card["urls"][-1] if card["urls"] else None)
         pressed = card.get("pressed")
-        if not isinstance(pressed, dict) or pressed.get("cancelled") is not False or not shown or pressed.get("href") != shown:
+        # The attribute is the address as typed and "shown" the browser's writing of it: compared as said.
+        if (not isinstance(pressed, dict) or pressed.get("cancelled") is not False or not shown
+                or not isinstance(pressed.get("href"), str) or not same_address(pressed["href"], shown)):
             found.append(f"{question['id']}: pressing Post did not go to the address the card showed")
         if question["options"]:
             # A note typed on a card with choices travels with the choice, whole.

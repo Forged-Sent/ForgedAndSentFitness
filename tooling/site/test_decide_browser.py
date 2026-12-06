@@ -71,6 +71,69 @@ class BrowserTests(unittest.TestCase):
         self.assertEqual(fields, {"question": FUEL, "option": "My answer is in my note", "note": decide_browser.NOTE})
 
 
+APOSTROPHE, OTHERS = "2026-12-06-a-choice-with-an-apostrophe", "2026-12-06-a-choice-with-other-characters"
+# A straight apostrophe is the one character encodeURIComponent leaves as typed that Chrome then writes
+# as %27 in a link's href property. The others are encoded by the page itself and checked beside it.
+WRITTEN = {APOSTROPHE: ["He doesn't keep either one.", "Both are kept."],
+           OTHERS: ["Water & salt first, then the coach’s café plan.", "Coffee, black."]}
+
+
+def with_written_choices() -> dict:
+    data = copy.deepcopy(QUESTIONS)
+    for ident, texts in WRITTEN.items():
+        data["questions"].append({
+            "id": ident, "kind": "record", "practice": False, "aliases": [], "path": f"docs/decisions/{ident}.md",
+            "title": "Which words come back?", "detail": "A choice as he wrote it.", "blockers": [], "weight": 0,
+            "options": [{"key": key, "text": text, "recommended": key == "A"} for key, text in zip("AB", texts)],
+            "holds": {"screens": [], "items": [], "release": [], "contracts": [], "rows": [], "prompts": []},
+            "affected": []})
+    return data
+
+
+class WrittenChoiceTests(unittest.TestCase):
+    """Choices holding an apostrophe, a curly quote, an ampersand and a non-ASCII letter, in a browser."""
+
+    @classmethod
+    def setUpClass(cls):
+        executable = decide_browser.browser()
+        if not executable:
+            raise unittest.SkipTest("NOT VERIFIED here: no Chrome or Edge was found to run the page's script")
+        data = with_written_choices()
+        with patch.object(decide.question_source, "load", side_effect=lambda root: copy.deepcopy(data)):
+            view = decide.view(HERE.parents[1], {"answers": []})
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
+            page = Path(folder) / "decide.html"
+            page.write_text(as_served(decide.page(view)), encoding="utf-8")
+            try:
+                cls.result = decide_browser.run(executable, page.as_uri())
+            except decide_browser.BrowserUnavailable as error:
+                raise unittest.SkipTest(f"NOT VERIFIED here: {error}")
+        cls.questions = data["questions"]
+
+    def test_the_page_passes_the_check_with_such_choices(self):
+        self.assertEqual(decide_browser.problems(self.result, self.questions), [])
+
+    def test_each_choice_fills_the_form_with_its_own_words_and_is_read_back_as_that_choice(self):
+        known = decide.question_source.by_id({"questions": self.questions})
+        for ident, texts in WRITTEN.items():
+            card = next(c for c in self.result["cards"] if c["id"] == "user-content-" + ident)
+            for key, text, url in zip("AB", texts, card["urls"]):
+                # The page wrote the address; the form's "Your answer" box gets exactly the choice as written.
+                fields = decide_browser.read_address(url)
+                self.assertEqual(fields["option"], f"{key}. {text}", url)
+                self.assertEqual(fields["question"], ident)
+                # And tooling/decide reads the answer GitHub would post as that same choice.
+                self.assertEqual(decide.answer_rules.check(fields, known, set()), ("ok", known[ident], key))
+            noted = decide_browser.read_address(card["noted"])
+            self.assertEqual((noted["option"], noted["note"]), (f"A. {texts[0]}", decide_browser.NOTE))
+            # Post opens that address: the attribute differs from the property only in how it is written.
+            self.assertTrue(decide_browser.same_address(card["pressed"]["href"], card["noted"]))
+        apostrophe = next(c for c in self.result["cards"] if c["id"] == "user-content-" + APOSTROPHE)
+        if "%27" in apostrophe["noted"]:
+            # What the two sessions of 2026-12-05 met: the browser writes the property differently.
+            self.assertNotEqual(apostrophe["pressed"]["href"], apostrophe["noted"])
+
+
 class EmptyPageTests(unittest.TestCase):
     def test_a_page_with_no_questions_is_a_page_and_not_a_fault(self):
         executable = decide_browser.browser()
@@ -218,6 +281,38 @@ class CheckTests(unittest.TestCase):
             self.setUp()
             change(self.result)
             self.assertNotEqual(decide_browser.problems(self.result, self.questions), [], change.__name__)
+
+    def test_two_addresses_are_the_same_only_when_they_differ_in_how_they_are_written(self):
+        written = decide.answer_rules.form_url(W1, "A. He doesn't keep either one.", "Café & salt? 100%+1 a/b")
+        self.assertIn("%27", written)
+        for differently in (written.replace("%27", "'"),               # as the page types it, in the attribute
+                            written.replace("%C3%A9", "%c3%a9"),       # the same bytes in lower case
+                            written.replace("%20", "+"),               # a space, either way
+                            written.replace("Answer", "%41nswer")):    # a letter written as its code
+            self.assertTrue(decide_browser.same_address(differently, written), differently)
+            self.assertTrue(decide_browser.same_address(written, differently), differently)
+        query = written.split("?", 1)[1].split("&")
+        for changed in (written.replace("doesn%27t", "doesn%E2%80%99t"),   # another character
+                        written.replace("doesn%27t", "does%20not"),        # other words
+                        written.replace("%26", "&"),                       # one field becomes two
+                        written.replace("%2B", "+"),                       # a plus becomes a space
+                        written.replace("salt%3F", "salt#"),               # the rest becomes a fragment
+                        written.replace("issues/new", "issues%2Fnew"),     # one step of the path, not two
+                        written.replace("https:", "http:"),
+                        written.replace("github.com/", "github.com.example.invalid/"),
+                        written + "#top", written + "&labels=decision-accepted", written + "&",
+                        written.split("?", 1)[0] + "?" + "&".join(query[1:] + query[:1]),   # the same fields, reordered
+                        written.replace("&note=", "&note")):
+            self.assertFalse(decide_browser.same_address(changed, written), changed)
+            self.assertFalse(decide_browser.same_address(written, changed), changed)
+
+    def test_post_may_write_its_address_differently_but_must_open_the_same_one(self):
+        card = self.card(W1)
+        self.assertIn("%20", card["noted"])
+        card["pressed"]["href"] = card["noted"].replace("%20", "+")
+        self.assertEqual(decide_browser.problems(self.result, self.questions), [])
+        card["pressed"]["href"] = card["noted"].replace("workout", "work%20out")
+        self.assertNotEqual(decide_browser.problems(self.result, self.questions), [])
 
     def test_an_address_is_the_form_and_nothing_else(self):
         good = decide.answer_rules.form_url(W1, "None of these", "A note.")
