@@ -361,7 +361,7 @@
       "type": "decision",
       "label": "Whether a new man sees a list of first steps, and what is on it",
       "waitingOn": "maintainer-decision",
-      "detail": "Three choices: the devotional and a first workout, respecting plan setup's stop; the prototype's four steps with Rally and the Sabbath weigh-in; or no list.",
+      "detail": "Three choices: the devotional and a first workout, shown only when Today would let him start one; the prototype's four steps with Rally and the Sabbath weigh-in or photos; or no list.",
       "prompts": [
         "p17"
       ],
@@ -378,7 +378,7 @@
       "type": "decision",
       "label": "Whether he can add habits of his own, and who sees them",
       "waitingOn": "maintainer-decision",
-      "detail": "Three choices: two habits on his phone only; the same, each shareable by its own tap as a separate item he can take back; or no habits yet. No points in any choice.",
+      "detail": "Three choices: two habits on his phone only; the same, with an empty Rally post he writes himself once Rally exists, nothing of a habit copied into it; or no habits yet. No points in any choice.",
       "prompts": [
         "p17"
       ],
@@ -429,7 +429,7 @@
       "type": "decision",
       "label": "Whether Today has a weekly weigh-in, and where his weight is kept",
       "waitingOn": "maintainer-decision",
-      "detail": "Three choices: a Sabbath weigh-in kept on his phone, shown on Train; no weigh-in; or the same, read from the health store if he allows.",
+      "detail": "Three choices: a Sabbath weigh-in card that never counts in the ring; the same as a box the ring counts, as the prototype; or no weigh-in. The weight never leaves the phone for any server in any choice.",
       "prompts": [
         "p17"
       ],
@@ -446,7 +446,7 @@
       "type": "decision",
       "label": "Whether Today has a weekly progress-photos box",
       "waitingOn": "maintainer-decision",
-      "detail": "Two choices: no photos box until the Profile decides about photos; or a Sabbath box, with the photos kept on the phone only (Q8).",
+      "detail": "Two choices: no photos card until the Profile decides about photos; or a Sabbath card that reads them on the phone and never counts in the ring.",
       "prompts": [
         "p17"
       ],
@@ -480,7 +480,7 @@
       "type": "decision",
       "label": "Today's remaining cards and boxes: a proposed section of FNS-002, not approved",
       "waitingOn": "maintainer-approval",
-      "detail": "Proposed section of FNS-002 for the cards and boxes S1 left out. Eight questions in it are open records: the My Creed box, first orders, habits of his own, grace after a missed day, sitting out a week, the Sabbath weigh-in, the Sabbath photos box, and what a full day does and which boxes count. Proposed without a question: the Stand Firm creed card, from bundled scripture under Q7. Nothing in it reaches a group read or a sync by default. Hydrate and Calories are FNS-011's, Rally Call FNS-012's, Steps c-steps'. Approve the section or change it once they are answered.",
+      "detail": "Proposed section of FNS-002 for the cards and boxes S1 left out. Eight questions in it are open records: the My Creed box, first orders, habits of his own, grace after a missed day, sitting out a week, the Sabbath weigh-in, the Sabbath photos box, and what a full day does and which boxes count. Proposed without a question: the Stand Firm creed card, from bundled scripture under Q7. Nothing in it reaches a group read or a sync; the phone's own backup copies it, as it copies the journal. Hydrate and Calories are FNS-011's, Rally Call FNS-012's, Steps c-steps'. Approve the section or change it once they are answered.",
       "prompts": [
         "p17",
         "p15"

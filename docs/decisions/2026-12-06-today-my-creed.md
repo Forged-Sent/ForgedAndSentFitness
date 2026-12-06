@@ -21,7 +21,7 @@ Today shows the box the app labels "My Mission" (v254's name; `seed/tasks.json` 
 
 **Why A:** a man's creed is between him and God unless he chooses to share it, and the box works before there is any profile or group.
 
-**A in full.** He sees the box open a page with his sentence, "Say it out loud. Then go live it." and "Mark complete"; the first time, a box to write it. It costs a small slice: the sentence stored on the phone like a setting, the page, the box's rules on Today and their tests and golden images. Later, if the Profile shows a motto of its own, it is written there separately and published only as the Profile contract decides; nothing passes from this box to the profile. Privacy: on the phone only, never in a group read, never sent with his days (FNS-005). Scoring: a check counts toward his ring as other boxes do, and earns nothing (Q5). No safety or licence consequence.
+**A in full.** He sees the box open a page with his sentence, "Say it out loud. Then go live it." and "Mark complete"; the first time, a box to write it. It costs a small slice: the sentence stored on the phone like a setting, the page, the box's rules on Today and their tests and golden images. Later, if the Profile shows a motto of its own, it is written there separately and published only as the Profile contract decides; nothing passes from this box to the profile. Privacy: never in a group read, never sent with his days (FNS-005). The phone's own backup copies his database file, as it copies the journal (kept on for the journal by the maintainer on 2026-11-17); whether body data should be kept out of that backup is not decided here. Scoring: a check counts toward his ring as other boxes do, and earns nothing (Q5). No safety or licence consequence.
 
 **B in full.** He sees a box he checks, with no page and no words. It costs the least: the box's rules and tests. Later, a creed of his own can be added to it. Privacy: nothing written is kept. Scoring as A. No safety or licence consequence.
 
@@ -33,7 +33,7 @@ Not answered yet.
 
 ## Consequences
 
-What waits on it: the "My Creed box" item of Today, in the proposed section "Today's remaining cards and boxes" of FNS-002 (`docs/features/today-devotional/feature.md`), which marks it BLOCKED, and the Atlas item `c-today-creed`. B also waits on the Profile contract and on S4b.
+What waits on it: the "My Creed box" item of Today, in the proposed section "Today's remaining cards and boxes" of FNS-002 (`docs/features/today-devotional/feature.md`), which marks it BLOCKED, and the Atlas item `c-today-creed`. No choice waits on the Profile or on S4b.
 
 This record does not decide the Profile, the Stand Firm creed card (proposed in the section), or points, and it does not approve the section.
 

@@ -19,7 +19,7 @@ The streak is consecutive days with the devotional done (Q6), and nothing holds 
 - **B.** Seven days at a time, at most twice in 90 days and never back to back; his streak is held, only he knows, and he can end it early. Claude's pick.
 - **C.** Seven days at a time, as often as he likes; his streak is held, only he knows, and he can end it early.
 
-**Why B:** a man who is sick or travelling should not lose months of faithfulness to a week he could not help, and a limit keeps a held streak meaning what Q6 says.
+**Why B:** a man who is sick or travelling should not lose months of faithfulness to a week he could not help, and a limit keeps the exception small; it still changes Q6's streak, which is the maintainer's to change.
 
 **A in full.** He sees what he sees today; a week away ends his streak. It costs nothing. Later, a sit-out can be added. No privacy, safety, scoring or licence consequence.
 
