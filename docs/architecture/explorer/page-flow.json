@@ -578,7 +578,7 @@
       "type": "contract",
       "label": "Steps and health data (FNS-021) is proposed, not approved",
       "waitingOn": "maintainer-approval",
-      "detail": "Proposed contract for Today's Steps box, Train's steps chart and any reading from the phone's health store. As proposed, nothing from it reaches his group, the project's servers or a sync, and under the maintainer's decision of 2026-10-27 nothing private is a scoring input by default. Six questions in it are open records: what is read, what is kept and where, who can see it, whether any of it may count toward a score, the step goal, and which count stands when he typed one. Approve it or change it once they are answered.",
+      "detail": "Proposed contract for Today's Steps box, Train's steps chart and any reading from the phone's health store. As proposed nothing leaves the phone; some open choices would send the check or the count to his group, a score or his account, each only when every record it touches allows it. Under the maintainer's decision of 2026-10-27 nothing private is a scoring input by default. Six questions in it are open records: what is read, what is kept and where, who can see it, whether any of it may count toward a score, the step goal, and which count stands when he typed one. Approve it or change it once they are answered.",
       "prompts": [
         "p17",
         "p15"

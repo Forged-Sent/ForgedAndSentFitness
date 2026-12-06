@@ -33,7 +33,7 @@ Not answered yet.
 
 ## Consequences
 
-What waits on it: the Steps box and Settings' health switches in the proposed contract FNS-021 (`docs/features/steps-health/requirements.md`), which marks this BLOCKED; the Atlas item `c-steps-read`; and choice C of the weigh-in record. A new dependency is the maintainer's decision, made with the pull request that adds it.
+What waits on it: the Steps box and Settings' health switches in the proposed contract FNS-021 (`docs/features/steps-health/requirements.md`), which marks this BLOCKED; the Atlas item `c-steps-read`; and a weight read from the health store under the weigh-in record (`2026-12-06-today-weigh-in`, in pull request #136), which leaves it to this question under its choices A and B. A new dependency is the maintainer's decision, made with the pull request that adds it.
 
 This record does not decide what is kept (`2026-12-06-health-what-is-kept`), who sees it (`2026-12-06-health-who-sees`), whether any of it scores (`2026-12-06-health-scoring`), or the step goal (`2026-12-06-steps-goal`), and it does not approve FNS-021.
 
