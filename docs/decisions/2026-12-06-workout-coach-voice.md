@@ -1,0 +1,42 @@
+---
+kind: decision
+decision_id: 2026-12-06-workout-coach-voice
+title: Does the program's guidance speak as a named coach?
+status: open
+decided_on:
+decided_by: maintainer
+recorded_from: the overnight run of 2026-12-06, drafting the rest of the workout area as proposed sections of FNS-004 and the proposed contract FNS-020
+affects: FNS-004, FNS-020
+supersedes: none
+atlas_item: c-workout-coach
+---
+
+## Question
+
+The program carries written guidance in `seed/`: for each day's theme a brief, a purpose, notes (among them "New to the gym? Start here"), a warm-up text and a cool-down text; for each movement a cue and a how-to. The app shows the prescriptions and none of this yet. In the prototype all of it speaks as "Coach Gideon", a named coach with a badge and a verse under it (Judges 6:12, in the prototype's own wording), who also gives weight advice (the open record `2026-12-06-workout-weight-advice`). FNS-007 (proposed in pull request #109) is written on the rule that there is no coach or clinician inside the app. Does the program's guidance speak as a named coach?
+
+- **A.** The guidance is shown as the program text, under plain headings such as "Today" and "How to do it", with no named coach. Claude's pick.
+- **B.** As the prototype: Coach Gideon, with his badge and his verse, on the workout page, the exercise page and "New to the gym".
+- **C.** No guidance in the first release: the workout page shows the exercises and prescriptions only.
+
+**Why A:** the guidance is worth showing, and showing it as the program's own words promises no person watching his training when there is none.
+
+**A in full.** He sees the day's guidance above the exercises, the warm-up and cool-down, "New to the gym" on Train and the cue and how-to on each exercise page, as text under plain headings. It costs a small slice per page: the cues, the how-tos and each day's warm-up list are already in the app's bundled copies of `seed/`, and the themes' text would be copied in the same way (L11). Later, a coach persona can still be added over the same text. Safety: no voice suggests supervision. No privacy, scoring or licence consequence.
+
+**B in full.** He sees the same text spoken by Coach Gideon, with a badge and Judges 6:12. It costs A, the badge as an image (its origin and licence recorded first, as for the hero photograph), and the verse counted under Q7: shown from the bundled BSB text, or as ESV inside the 499-verse limit with its notice. Later, every new piece of guidance has to be written in his voice. Safety: a named coach reads as someone who knows him; the app has none (FNS-007). No privacy or scoring consequence.
+
+**C in full.** He sees what he sees today. It costs nothing. Later, the warm-up and the how-to, which the program wrote to keep him safe, are not on the page where he trains. No privacy, scoring or licence consequence.
+
+## Answer
+
+Not answered yet.
+
+## Consequences
+
+What waits on it: the "Coach's guidance" and "Warm-up and cool-down" items of the workout page and "New to the gym" on Train, in the proposed sections of FNS-004 (`docs/features/workout-logging/feature.md`), and the coach tab of the exercise page in the proposed contract FNS-020 (`docs/features/exercise-detail/feature.md`), which mark them BLOCKED; and the Atlas item `c-workout-coach`.
+
+This record does not decide weight advice (record `2026-12-06-workout-weight-advice`), scripture licensing (Q7), or which guidance text the program has (the seed), and it does not approve the sections or FNS-020.
+
+## Source
+
+`seed/workout-themes.json` (`brief`, `purpose`, `notes`, `warmup`, `finisher`) and `seed/movements.json` (`cue`, `howTo`); Q7 on the Decisions page; FNS-007 in pull request #109; the work-board row "Hero photograph's origin and licence"; the prototype v254 (`COACH_LABEL`, `coachBrief`, `coachSection`, `openGymBasics`, `drawVideoPage` in `versions/app-v254.html` on branch `app/v241-bold`), described here and not decided. Written as an open record by the overnight run of 2026-12-06 (decisions D1 and D4 of 2026-12-05), branch `claude/contract-workout-area`.

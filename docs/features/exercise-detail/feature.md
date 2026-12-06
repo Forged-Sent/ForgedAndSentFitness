@@ -1,0 +1,73 @@
+---
+kind: feature-spec
+feature_id: FNS-020
+status: proposed
+risk: medium
+owner: maintainer
+source_ref: claude/contract-workout-area
+source_sha: c41f76bf58667cdd192d6ed76d9919624f31e3a6
+approved_by: none
+test_plan: the page for every movement in the bundled library with no network, the name for each equipment setup and the line that says which movement the content shows, a movement that is not in the library, the cue and how-to split into their parts, the video as its record says, ways in from the workout page and the warm-up list, a screen reader and text scale 1.3, golden images at 390x844 in dark and light, a test that the page writes nothing and sends nothing
+verified_tests: none
+implementation_paths: none
+verification: none
+---
+
+# Exercise detail: how to do a movement
+
+**Proposed, not approved, and not built.** Drafted by Claude in the overnight run of 2026-12-06 with prompt P08's method, as the maintainer's decision D4 of 2026-12-05 asks for the areas of the app that had no contract: a proposal whose open questions are decision records. Nothing here is decided until the maintainer approves this contract; each open question is decided only by its record.
+
+This contract covers the Atlas item `c-exercise` and the planned screen `exercise`: the page a man opens to see how to do a movement. It was written with the rest of the workout page and the rest of Train, which are proposed sections of [FNS-004](../workout-logging/feature.md), in the same pull request.
+
+## Why a contract of its own, and not a section of FNS-004
+
+- **It reads the movement library and writes nothing.** None of FNS-004's rules on sessions, sets, finishing and storage apply to it.
+- **It is opened from more than one place:** a lift on the workout page, the day's warm-up list, and, if their records choose them, the swap list and the add-exercise list. It is the library's page, not the workout's.
+- **Its open questions are about content and its licence** (videos made by others, a drawn figure, a verse), which is a different review from logging sets.
+- **It has a route of its own,** proposed in the 2026-11-10 review as `/train/exercise/:id`.
+
+## User outcome
+
+A man who does not know a movement, or wants to check his form, opens it and sees what it works, a cue, the steps to do it and a demonstration. All of it but the video is there in a gym with no signal.
+
+## What is already decided
+
+- **L11** ([Decisions page](../../reviews/2026-11-10-prototype-to-flutter/01-DECISIONS.md)): `seed/` is the one source of the program's content. The app's `mobile/assets/content/movements.json` is a byte-for-byte copy of `seed/movements.json`, which holds for each of the 218 movements its pattern, the muscles it works, a cue, a how-to, its name for each equipment setup and, for 217 of them, a YouTube address and its channel.
+- **FNS-004** (approved): a movement is shown by its name for his equipment setup.
+- **Q7**: any verse shown is BSB, or ESV inside the 499-verse limit with Crossway's notice.
+- **The maintainer's decision of 2026-11-30 (D3):** the prototype shows what the finished app contains; how it behaves is decided only by a record or an approved contract.
+
+## Acceptance and failure cases (proposed)
+
+1. **Ways in.** A lift's name, or its small picture, on the workout page, before the start, while he logs and in the summary; each movement of the day's warm-up list (proposed in FNS-004's section "the rest of the workout page"); the swap list and the add-exercise list if records `2026-12-06-workout-swaps` and `2026-12-06-workout-add-exercise-and-own-workouts` choose them. Back returns him where he was, and nothing he typed on the workout page is lost: the page saves as he types (FNS-004).
+2. **The head of the page.** The movement's name for his equipment setup; under it its pattern and the muscles it works, as text from the seed. Where his setup gives it another name than the library's movement, one line says which movement the guidance and the video show.
+3. **Muscles.** As text, always. A front-and-back figure with the worked muscles filled in, as the prototype draws one, is left for later: the prototype draws its outlines in its own code, and where they came from is not recorded. It is added once its origin is written down, as the work board asks for the hero photograph.
+4. **Video.** Where it comes from and whether it plays in the app: **BLOCKED** on record `2026-12-06-exercise-video`.
+5. **How to do it.** The cue and the how-to from the seed, the how-to split into its own labelled parts ("Setup", "Move", "Watch for", "Tip" and the others it uses). Whether this text speaks as a named coach, with a badge and a verse, or as the program's own words: **BLOCKED** on record `2026-12-06-workout-coach-voice`. Five movements' instructions disagree with themselves in the seed; they are rows on the work board and are shown as the seed has them until those rows are done.
+6. **No network.** Everything but the video shows with no network, as the 2026-11-10 review's acceptance asks ("Muscle map and cues render offline", for the cues; the figure as item 3 says).
+7. **A movement that is not in the library** (an old link, or a movement removed from the seed): "This movement is not in the library." and Back.
+8. **Accessibility.** Each part has a heading a screen reader announces; the video, if any, is a button with a name that says where it goes; nothing overflows at text scale 1.3 on a 320 by 568 screen.
+
+**Out of scope:** browsing or searching the library on its own; a man's own notes or history for the movement, which are the workout page's (FNS-004's proposed section and record `2026-12-06-workout-lift-notes`).
+
+## Privacy and data
+
+The page reads bundled content and nothing of his. It stores nothing and sends nothing; under record `2026-12-06-exercise-video` a tap on a video may open YouTube, as that record says. No body data, no score.
+
+## Boundaries and evidence
+
+- **Prototype:** `drawVideoPage`, `openVideo`, `MUSCLE_MAP` and `howToParts` in `versions/app-v254.html` on branch `app/v241-bold` (decision Q1), described here and not decided.
+- **Content:** `seed/movements.json`; its copy `mobile/assets/content/movements.json`.
+- **Review:** `docs/reviews/2026-11-10-prototype-to-flutter/06-SCREENS-AND-UI.md`, Exercise detail: the proposed route `/train/exercise/:id`, the gap "Video is an outbound link", and the acceptance "Muscle map and cues render offline".
+- **The Atlas:** the screen `exercise` and the blocker `c-exercise` in `docs/architecture/explorer/page-flow.json`; the parity row "Exercise detail" in `docs/knowledge/PROTOTYPE-PARITY.md`.
+- **Open questions:** records `2026-12-06-exercise-video` and `2026-12-06-workout-coach-voice`.
+- **Related rows on the work board:** "Movements have stable ids" (a movement's id is still its name in the seed, so a link to the page is a name) and the five rows on movements whose instructions disagree.
+- **NOT VERIFIED:** nothing here is built or run.
+
+## Tasks
+
+1. Maintainer: answer the two records, then approve this contract or change it.
+2. The page and its route, reading the bundled library: widget tests with no network, with a screen reader and at text scale 1.3; golden images in dark and light; a test that it writes nothing and sends nothing.
+3. The video, as record `2026-12-06-exercise-video` says.
+4. The ways in from the workout page and the warm-up list; from the swap and add-exercise lists if their records choose them.
+5. Each step updates the parity row, this contract's status fields and the Atlas items in the same pull request.
