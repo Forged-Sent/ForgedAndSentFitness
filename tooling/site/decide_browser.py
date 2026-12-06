@@ -183,20 +183,19 @@ _RAW = re.compile(r"[\x00-\x20\x7f]")
 
 
 def _as_said(url: str) -> tuple:
-    """An address as what it says: each part percent-decoded on its own, after it is split off.
+    """An address as what it says. Only the form's fields are decoded, each on its own.
 
-    Delimiters are found before anything is decoded, so "%26" never becomes a second field,
-    "%2F" a second step of the path or "%23" a fragment. In the query a "+" is a space, as a
-    form reads it, so "+" and "%2B" stay different.
+    The scheme, host, path and fragment are kept as written: a server may route "%6Eew" apart
+    from "new". The query is split at "&" and "=" before anything is decoded, so "%26" never
+    becomes a second field; a "+" is a space, as a form reads it, so "+" and "%2B" stay different.
     """
-    def plain(text: str, plus: bool = False) -> bytes:
-        return unquote_to_bytes(text.replace("+", " ") if plus else text)
+    def plain(text: str) -> bytes:
+        return unquote_to_bytes(text.replace("+", " "))
     rest, hashed, fragment = url.partition("#")
-    rest, asked, query = rest.partition("?")
-    scheme, colon, rest = rest.partition(":")
-    fields = tuple((plain(name, True), plain(value, True) if equals else None)
+    where, asked, query = rest.partition("?")
+    fields = tuple((plain(name), plain(value) if equals else None)
                    for name, equals, value in (pair.partition("=") for pair in query.split("&")))
-    return scheme, colon, tuple(plain(step) for step in rest.split("/")), asked, fields, hashed, plain(fragment)
+    return where, asked, fields, hashed, fragment
 
 
 def same_address(first: str, second: str) -> bool:

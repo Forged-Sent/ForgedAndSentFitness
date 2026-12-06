@@ -298,6 +298,8 @@ class CheckTests(unittest.TestCase):
                         written.replace("%2B", "+"),                       # a plus becomes a space
                         written.replace("salt%3F", "salt#"),               # the rest becomes a fragment
                         written.replace("issues/new", "issues%2Fnew"),     # one step of the path, not two
+                        written.replace("issues/new", "issues/%6Eew"),     # the path is compared as written
+                        written.replace("github.com", "GitHub.com"),       # and so is the host
                         written.replace("https:", "http:"),
                         written.replace("github.com/", "github.com.example.invalid/"),
                         written + "#top", written + "&labels=decision-accepted", written + "&",
