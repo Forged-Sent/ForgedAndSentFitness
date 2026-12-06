@@ -7,7 +7,7 @@ owner: maintainer
 source_ref: claude/contract-profile
 source_sha: 4f26f6e301be26dc37a7162fbe8d34181a47e719
 approved_by: none
-test_plan: rules tests in the emulator that another member reads only the fields the visibility record allows and never a private field; a man of another group and a signed-out client read nothing; PRs worked out from stored sets as the PR record says, with close and reopen on a real SQLite file; progress photos and weigh-ins kept as their record says and removed with his data; the mission line shown to others only as its record says; widget tests for his own profile and another man's; text scale 1.3 and 390 by 844 golden images in dark and light
+test_plan: rules tests in the emulator that another member reads only the fields the visibility record allows and never a private field; a man of another group and a signed-out client read nothing; PRs as the PR record decides (worked out from stored sets with close and reopen on a real SQLite file, or typed lifts with entry tests and the sharing it chooses); unsharing a field and leaving the group remove what others read, in rules tests; progress photos and weigh-ins kept as their record says and removed with his data; the mission line shown to others only as its record says; widget tests for his own profile and another man's; text scale 1.3 and 390 by 844 golden images in dark and light
 verified_tests: none
 implementation_paths: none
 verification: none
@@ -48,19 +48,20 @@ Proposed acceptance:
 | Actor | Resource | Read | Write |
 |---|---|---|---|
 | The man | His profile, all of it | Yes | His own fields |
-| A member of his group | His shared profile | Only the fields the visibility record allows (**BLOCKED**) | No |
+| A member of his group | His shared profile | Only the fields the visibility record allows (**BLOCKED** on record `2026-12-05-profile-what-others-see`) | No |
 | A man of another group, or a signed-out client | Any profile | **No** | No |
 | The server | Totals and streaks others see | Yes | Only the server |
 
 - Anything another man sees is a server projection of what may be shared, never his private records read from the phone of another man.
 - Progress photos and weigh-ins are body data: never in a group read, a log, a report or a notification.
 - Deleting his data removes his photos, weigh-ins and shared profile.
+- **Proposed: sharing can be taken back.** When he stops sharing a field, the server removes it from what others read, and the next read of his profile no longer has it. A man who leaves the group, or is removed from it, can no longer read its members' profiles, and his own leaves theirs. Every read of another man's profile checks, on the server, that both are in the group at that moment.
 
 ## Failure, offline and migration behavior
 
-- His own profile works offline from what is on the phone; another man's needs the network and says so when it cannot load.
+- His own profile works offline from what is on the phone. Another man's needs the network and says so when it cannot load; as proposed, it is not kept on the phone for reading offline, so a field he stops sharing, or a man who leaves, is not shown from an old copy.
 - A photo or weigh-in, if kept, is saved before it is shown as saved; a failed save says so.
-- Undecided items are BLOCKED above, each with its record.
+- Undecided items are named above, each with its open record.
 
 ## Evidence and traceability
 

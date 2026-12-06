@@ -15,13 +15,13 @@ atlas_item: c-profile-mission
 
 In the prototype a man writes a short mission line ("My Mission"), shown on Today, in a morning dialog and on his profile, which every member can read. A man may write something private in it, a prayer or a struggle, which `AGENTS.md` keeps out of group queries. Who sees the mission line?
 
-- **A.** His group, as the prototype does.
+- **A.** His group always, as in the prototype, and the box where he writes it says so before he writes.
 - **B.** Only he, unless he turns on "Show on my profile". Claude's pick.
 - **C.** Only he, always.
 
 **Why B:** what he writes for himself stays his until he chooses to share it, as ADR-0009 makes sharing an explicit act.
 
-**A in full.** His brothers see his line on his profile. It costs a field in his shared profile. Later, a line written as a prayer is already shared. Privacy: shared by default. No safety, scoring or licence consequence.
+**A in full.** His brothers see his line on his profile, and the box where he writes it tells him so first, so the line is a shared field and not a private one. It costs a field in his shared profile and that sentence. Later, a man who writes a prayer or a struggle there anyway has shared it, and making the line private afterwards changes what every man has already shown. Privacy: shared always, with warning; the prototype shares it with no warning. No safety, scoring or licence consequence.
 
 **B in full.** He sees his line on Today; his brothers see it only if he turns sharing on. It costs the field, one switch and its rules. Later, nothing to undo. Privacy: private until he chooses. No safety, scoring or licence consequence.
 

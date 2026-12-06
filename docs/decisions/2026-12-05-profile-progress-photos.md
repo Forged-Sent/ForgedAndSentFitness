@@ -16,14 +16,14 @@ atlas_item: c-profile-photos
 The prototype has private progress photos and weigh-ins, compared by date. They are body data: never in a group query (`AGENTS.md`). Q8 keeps journal and body data on the phone for the pilot, with a manual export, and designed so that sync and encryption can come later. The Atlas records the maintainer's answer of 2026-11-30 that the pilot is the full release app as far as functionality. Where are progress photos and weigh-ins kept?
 
 - **A.** On the phone only, with the manual export, as Q8 says for body data. Claude's pick.
-- **B.** On his account, in storage only he can read, so a new phone has them.
+- **B.** On his account, in storage only he can read, so a new phone has them; this needs Q8 changed for body data.
 - **C.** Weigh-ins on the phone, and no photos in the pilot.
 
 **Why A:** it is what Q8 already says for body data, and nothing of his body leaves the phone.
 
 **A in full.** He takes or picks a photo and enters a weight; he compares by date. It costs camera and gallery access, files in the app's own storage, the export and erase, and tests. Later, a lost phone loses them unless exported; sync comes with its own decision and encryption (Q8). Privacy: the strongest; a stolen, unlocked phone is the risk. No scoring or licence consequence. Safety: a weight trend can matter to a man for whom weighing has been unhealthy; the page should not push.
 
-**B in full.** He sees them on any phone he signs in on. It costs A, storage rules only he passes, removal with his account (S4a), and the encryption Q8 asks to be ready for. Later, the app holds the most sensitive data it has on a server. Privacy: highest risk if a rule fails. No scoring or licence consequence. Safety as A.
+**B in full.** He sees them on any phone he signs in on. Q8 keeps body data on the phone for the pilot, so choosing B changes Q8: a record that supersedes it is written first. It costs A, storage rules only he passes, removal with his account (S4a), and the encryption Q8 asks to be ready for. Later, the app holds the most sensitive data it has on a server. Privacy: highest risk if a rule fails. No scoring or licence consequence. Safety as A.
 
 **C in full.** He enters weights only. It costs a small table and its tests. Later, photos are a step of their own. Privacy as A. No scoring or licence consequence. Safety as A.
 

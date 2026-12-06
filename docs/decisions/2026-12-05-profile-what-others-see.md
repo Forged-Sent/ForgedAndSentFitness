@@ -17,7 +17,7 @@ In the prototype a man's profile shows any member his banner, mission, streak, w
 
 - **A.** His name, his picture if B17 allows, and his mission line if he shares it. Claude's pick.
 - **B.** A, with his total for this week and the PRs he chose to share, never broken down.
-- **C.** B, with his streak.
+- **C.** B, with his streak, which needs Q2 and ADR-0009 changed first.
 
 **Why A:** a brother knows who he is without the profile becoming a scoreboard or a record of his devotions.
 
@@ -25,7 +25,7 @@ In the prototype a man's profile shows any member his banner, mission, streak, w
 
 **B in full.** He also sees a brother's week total and shared PRs. It costs a server projection of the total and the shared PRs, and B11 (hiding his total) applies. Later, a total includes faith points, and in a small group a total can let others work them out (B12). Privacy: more shared, with no breakdown. Scoring: server totals only. No safety or licence consequence.
 
-**C in full.** He also sees a brother's streak. It costs B and the streak in the projection. Later, a streak shows on which days a man did his devotional, which Q2 and ADR-0009 keep from being shown per man; choosing C would need that read narrowly for profiles. Privacy: faith participation shown per man. No safety or licence consequence.
+**C in full.** He also sees a brother's streak. It costs B and the streak in the projection. Later, a streak shows on which days a man did his devotional, which Q2 and ADR-0009 keep from being shown per man, so choosing C changes those two decisions: a record that supersedes them is written first, and the contract names it before anything is built. Privacy: faith participation shown per man. No safety or licence consequence.
 
 ## Answer
 

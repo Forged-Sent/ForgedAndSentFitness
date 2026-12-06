@@ -15,7 +15,7 @@ Observations of v254, not decided behavior. Some are choices in the open records
 - **Two unrelated systems called "PR"**: lifts a man types in, shared with the group and shown on the Board's lift boards; and records worked out when a workout is finished, worth 25 points each, written into a document the group reads (finding U4), and easy to game by volume (finding R5).
 - **Another man's points broken down by category** (`drawProfilePoints`), against Q2.
 - **A streak, week points and totals for other men worked out on the phone** (R1, U13), and a streak that counts every box, not the devotional (Q6).
-- **The mission line and photos shared with the group by default**, with no moderation (U7).
+- **The mission line, and his profile photo and banner, shown to every member by default**, with no moderation (U7). Progress photos are marked "Private to you."
 - **Points for naming who invited him**, which anyone can claim.
 
 ## Options
