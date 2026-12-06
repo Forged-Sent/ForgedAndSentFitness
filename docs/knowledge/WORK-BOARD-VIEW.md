@@ -62,7 +62,7 @@ update-by: edit WORK.md then run tooling/knowledge/work_board.py --write
 	**State in WORK:** Decision needed
 	[Edit this row in WORK](WORK.md)
 - [ ] **Today's remaining cards and boxes: proposed section of FNS-002**
-	**Waiting on:** Maintainer: answer the seven open records, then approve the section or change it. Nothing is built; Hydrate and Calories stay with FNS-011, Rally Call with FNS-012 and Steps with the steps and health data contract
+	**Waiting on:** Maintainer: answer the eight open records, then approve the section or change it. Nothing is built; Hydrate and Calories stay with FNS-011, Rally Call with FNS-012 and Steps with the steps and health data contract
 	**Branch or PR:** branch `claude/contract-today`
 	**State in WORK:** Decision needed
 	[Edit this row in WORK](WORK.md)

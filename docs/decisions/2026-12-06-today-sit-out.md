@@ -13,19 +13,19 @@ atlas_item: c-today-sitout
 
 ## Question
 
-The streak is consecutive days with the devotional done (Q6), and nothing holds it (FNS-002, approved). In the prototype, under Today's boxes, "On vacation or sick? Sit out a week" holds his streak for seven days from today: missed days do not break it, he earns no points for boxes he skips, he can still check any box, "I'm back" ends it early, and his brothers see a "Sitting out" tag by his name, not the reason. Groups and anything his brothers see wait on S4b. Can he sit out a week without losing his streak?
+The streak is consecutive days with the devotional done (Q6), and nothing holds it (FNS-002, approved). In the prototype, under Today's boxes, "On vacation or sick? Sit out a week" holds his streak for seven days from today: missed days do not break it, he earns no points for boxes he skips, he can still check any box, "I'm back" ends it early, a verse is shown, and his brothers see a "Sitting out" tag by his name, not the reason. FNS-008 (proposed in pull request #109) keeps a rest day taken for pain looking, to anyone else, like any other day. Can he sit out a week without losing his streak, and how often?
 
 - **A.** No sitting out in the first release: the streak counts as Q6 decides.
-- **B.** He can sit out seven days at a time; his streak is held, only he knows, and a tap to say he is back ends it early. Claude's pick.
-- **C.** As the prototype: B, and his group sees "Sitting out" by his name, not the reason.
+- **B.** Seven days at a time, at most twice in 90 days and never back to back; his streak is held, only he knows, and he can end it early. Claude's pick.
+- **C.** Seven days at a time, as often as he likes; his streak is held, only he knows, and he can end it early.
 
-**Why B:** a man who is sick or travelling should not lose months of faithfulness to a week he could not help, and nobody else needs to know.
+**Why B:** a man who is sick or travelling should not lose months of faithfulness to a week he could not help, and a limit keeps a held streak meaning what Q6 says.
 
 **A in full.** He sees what he sees today; a week away ends his streak. It costs nothing. Later, a sit-out can be added. No privacy, safety, scoring or licence consequence.
 
-**B in full.** He sees "Sit out a week" under Today's boxes, a page with the dates it covers, and while it runs a card "Sitting out through Dec 13" with "I'm back". It costs a small slice: the span stored on the phone, the streak rule changed to step over it, the card, and tests at the week's ends and with "I'm back". It changes Q6's streak, which is the maintainer's to change, after the answer with prompt P18. Later, any shared streak (S4b) has to say how a sit-out counts. How often he may sit out is a number for the build, proposed as no limit. Privacy: on the phone only; if S4a sends his days (FNS-005), the span is left out unless a later record says otherwise. Scoring: none now. No safety or licence consequence.
+**B in full.** He sees "Sit out a week" under Today's boxes, a page with the dates it covers, and while it runs a card "Sitting out through Dec 13" with a way to say he is back. It costs a small slice: the spans stored on the phone, the limit, the streak rule changed to step over a span, the card, and tests at the week's ends, at the limit and with an early end, including close and reopen. It changes Q6's streak, which is the maintainer's to change, after the answer with prompt P18. A sit-out and a grace reset day (record `2026-12-06-today-grace-reset`) never cover the same day. Later, any shared streak (S4b) has to say how a sit-out counts. Privacy: the spans stay on the phone: never in a group read, on a profile or in what S4a sends (FNS-005), and nobody sees that he is away. Scoring: none. Licence: the verse the prototype shows, if kept, follows Q7 as a whole.
 
-**C in full.** He sees B, and his group sees the tag. It costs B, plus groups and server rules (S4b). Later, the tag is group data with its own rules. Privacy: his brothers learn he is away or sick, not why; some men would rather they did not. Scoring: a held streak on a shared board is S4b's question. No safety or licence consequence.
+**C in full.** He sees B with no limit. It costs B, less the limit. Later, back-to-back weeks can hold a streak with no devotional at all, so the streak no longer means what Q6 says. Privacy as B. Scoring: none. Licence as B.
 
 ## Answer
 

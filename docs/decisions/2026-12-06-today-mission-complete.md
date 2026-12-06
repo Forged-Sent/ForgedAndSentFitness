@@ -13,21 +13,22 @@ atlas_item: c-today-complete
 
 ## Question
 
-Today's ring counts the boxes that are active that day: a box drawn as "Not active yet" is not one, and the Workout box on a rest day is left out (FNS-002 and FNS-004, approved). Nothing marks a day where every box is checked. In the prototype a banner says "Every box checked. Mission accomplished." and, once a day, a dialog shows one of five lines with a verse ("Every box checked. You showed up for God, your family and your brothers today. That is what a man does."). The prototype counts every box, his own habits included, for this. The streak counts devotional days (Q6), and review finding R4 found three meanings of a full day in the prototype. When every box is checked, what does Today do, and which boxes count?
+Today's ring counts the boxes that are active that day: a box drawn as "Not active yet" is not one, and the Workout box on a rest day is left out (FNS-002 and FNS-004, approved). Nothing marks a day where every box is checked. In the prototype a banner says "Every box checked. Mission accomplished." and, once a day, a dialog shows one of eight lines, each with a verse ("Every box checked. You showed up for God, your family and your brothers today. That is what a man does."); the prototype counts every box, his own habits included. The streak counts devotional days (Q6), and review finding R4 found three meanings of a full day in the prototype. When every box is checked, what does Today do, and which boxes count?
 
-- **A.** A quiet line on Today, "Every box checked today.", when every box active that day is checked; no dialog.
-- **B.** The same line, and once a day a short dialog with one of the lines and its verse, as the prototype. Claude's pick.
-- **C.** Nothing marks it.
+- **A.** When every program box active that day is checked, a line on Today and, once that day, a short dialog with a line and a verse; his own habits and the Sabbath weigh-in and photos boxes do not count. Claude's pick.
+- **B.** As A, with his own habits counted too, as the prototype counts them.
+- **C.** Only the quiet line on Today, with the boxes of A; no dialog.
+- **D.** Nothing marks a full day.
 
-In A and B, the boxes that count are the ones the ring counts, and his own habits if he has any (record `2026-12-06-today-your-two-habits`); a full day changes no streak and earns nothing.
+**Why A:** a full day is worth marking once, with scripture, and counting only the program's boxes keeps a man's private habits and his body out of what makes a day complete.
 
-**Why B:** a full day is worth marking the way the reading is, with scripture, once, and the rule for which boxes count stays the ring's own.
+**A in full.** He sees "Every box checked today." under his boxes and, the first time each day the last box is checked, a dialog with a line and its verse and a button to close it. It costs a small slice: the rule (the program's boxes the ring counts, without habits or Sabbath body boxes), the line, the dialog, a mark on the phone that it was shown that day so a restart does not show it again, and tests on a rest day, a day with boxes not yet active, and after a restart; the verses from bundled scripture under Q7 as a whole (BSB by default, the ESV tab within Q7's limits and with its notice), never typed. Later, as boxes become active, a full day asks more of him. Privacy: none; nothing is sent. Scoring: a full day changes no streak and earns nothing. Licence: as Q7.
 
-**A in full.** He sees the line under his boxes on a full day. It costs a small slice: the rule (every box the ring counts), the line, and tests on a rest day, a day with boxes not yet active, and with habits. Later, as boxes become active, a full day asks more of him. No privacy, safety, scoring or licence consequence.
+**B in full.** He sees A, and an unchecked habit keeps the day from being full. It costs A. Later, a habit he named privately decides whether Today celebrates. Privacy: none beyond the habits record. Scoring and licence as A.
 
-**B in full.** He sees A, and the first time each day that the last box is checked, a dialog with a line and its verse, and a button to close it. It costs A, the dialog, its once-a-day mark, and the verses from the bundled text under Q7 as a whole (BSB by default, ESV only within Q7's limits and conditions), never typed. Later, the lines and verses are content to keep. No privacy, safety, scoring or licence consequence beyond Q7's rules.
+**C in full.** He sees the line only. It costs less than A: no dialog, no verses, no daily mark. Later, a dialog can be added. No privacy, safety, scoring or licence consequence.
 
-**C in full.** He sees nothing new. It costs nothing. Later, it can be added. No privacy, safety, scoring or licence consequence.
+**D in full.** He sees nothing new. It costs nothing. Later, it can be added. No privacy, safety, scoring or licence consequence.
 
 ## Answer
 

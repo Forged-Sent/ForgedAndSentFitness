@@ -13,19 +13,19 @@ atlas_item: c-today-creed
 
 ## Question
 
-Today shows a My Creed box, drawn faded with "Not active yet" (FNS-002, approved). In the prototype the box opens "My Mission": the one sentence he wrote as his motto in his profile, with "Say it out loud. Then go live it." and "Mark complete", which checks the box; with no motto yet it sends him to his profile to write one. The motto in the prototype is part of his profile, which other members can open; the Profile is a contract of its own, written separately. A checked box counts toward Today's ring under Spirit, and point values stay hidden (Q5). What is the My Creed box, and where is his creed kept?
+Today shows the box the app labels "My Mission" (v254's name; `seed/tasks.json` calls it "My Creed"), drawn faded with "Not active yet" and left out of the ring (FNS-002, approved). In the prototype the box opens "My Mission": the one sentence he wrote as his motto in his profile, with "Say it out loud. Then go live it." and "Mark complete", which checks the box; with no motto yet it sends him to his profile to write one. In the prototype the motto belongs to his profile, which other members can open; the Profile is a contract of its own, written separately. A checked box counts toward Today's ring under Spirit, and point values stay hidden (Q5). What is this box, and where is his creed kept?
 
 - **A.** The box opens his creed, one sentence he writes on the box itself, kept on his phone and private; he reads it and taps to check the box. Claude's pick.
-- **B.** As the prototype: the box shows the motto from his profile, which his group can see, and he taps to check it.
-- **C.** No My Creed box: Today keeps the boxes it has.
+- **B.** The box is a plain check, "I said my creed today", and keeps no words at all.
+- **C.** The box stays as it is, faded and "Not active yet", for the first release.
 
 **Why A:** a man's creed is between him and God unless he chooses to share it, and the box works before there is any profile or group.
 
-**A in full.** He sees the box open a page with his sentence, "Say it out loud. Then go live it." and "Mark complete"; the first time, a box to write it. It costs a small slice: the sentence stored on the phone like a setting, the page, the box's rules on Today and their tests and golden images. Later, if the Profile shows a motto, he can copy his creed there himself; the two are kept apart unless a later record joins them. Privacy: on the phone only, never in a group read. Scoring: a check counts toward Today's ring as other boxes do, and earns nothing (Q5). No safety or licence consequence.
+**A in full.** He sees the box open a page with his sentence, "Say it out loud. Then go live it." and "Mark complete"; the first time, a box to write it. It costs a small slice: the sentence stored on the phone like a setting, the page, the box's rules on Today and their tests and golden images. Later, if the Profile shows a motto of its own, it is written there separately and published only as the Profile contract decides; nothing passes from this box to the profile. Privacy: on the phone only, never in a group read, never sent with his days (FNS-005). Scoring: a check counts toward his ring as other boxes do, and earns nothing (Q5). No safety or licence consequence.
 
-**B in full.** He sees the same box with his profile's motto. It costs A's box, and it waits for the Profile and for groups (S4b), since a profile others can open needs them. Later, a change of motto changes what his group sees. Privacy: his creed is seen by his group, as his profile is. Scoring as A. No safety or licence consequence.
+**B in full.** He sees a box he checks, with no page and no words. It costs the least: the box's rules and tests. Later, a creed of his own can be added to it. Privacy: nothing written is kept. Scoring as A. No safety or licence consequence.
 
-**C in full.** He sees no My Creed box; the ring counts one box fewer. It costs a change to Today's box list and its golden images. Later, the box can come back with the Profile. No privacy, safety, scoring or licence consequence.
+**C in full.** He sees what he sees today; the faded box is already left out of the ring. It costs nothing. Later, the box is answered with the Profile. No privacy, safety, scoring or licence consequence.
 
 ## Answer
 
