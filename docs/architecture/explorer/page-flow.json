@@ -905,7 +905,7 @@
       "type": "decision",
       "label": "Whether a man who uses the app without signing in agrees to the terms first",
       "waitingOn": "maintainer-decision",
-      "detail": "S4a builds the 18+ box on the sign-in screen with placeholder text (O5). An open record asks whether a man using the app signed out agrees first. A: yes, at first launch, recorded on the server when he signs in (Claude's pick). B: only at sign-in. C: a short notice at first launch, nothing recorded. The terms text itself stays parked in S4b (B16).",
+      "detail": "S4a builds the 18+ box on the sign-in screen with placeholder text (O5). An open record asks whether a man using the app signed out agrees first. A: yes, at first launch, kept on the phone, with an account still agreeing at its own sign-in (Claude's pick). B: only at sign-in. C: a short notice at first launch, nothing recorded. The terms text itself stays parked in S4b (B16).",
       "prompts": [
         "p17",
         "p15"

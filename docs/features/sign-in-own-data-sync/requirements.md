@@ -273,7 +273,8 @@ Record `2026-11-30-s4a-w3-workout-plan-sync`, open. The plan row (the program, t
 1. **Whether a man using the app signed out agrees first** follows record `2026-12-06-terms-before-sign-in`.
 2. **Settings shows what he agreed to:** the Legal section lists the documents of the version he agreed to and the day, once the text exists; until then the marked placeholder of O5, in the emulator only.
 3. **A new version asks again.** When the version changes, a man who has agreed is asked again before he goes on, and the server records each version he agrees to, as it records the first. Whether that reaches a man using the app signed out follows record `2026-12-06-terms-before-sign-in`.
-4. **Nothing about the agreement is in a group read**; it is his, on his own path (the table above).
+4. **An account's agreement is made at its own sign-in.** Whatever the record decides about signed-out use, the server records for an account only the 18+ box ticked at that account's sign-in, as S4a decides; an agreement made on the phone while signed out is never sent, so on a phone two men share, one man's agreement is never recorded against the other's account. A test signs in a second man after the first agreed signed out.
+5. **Nothing about the agreement is in a group read**; it is his, on his own path (the table above).
 
 **Parked in S4b, not asked here:** B16 (which terms text and version the app shows, and whether an email address must be verified before he joins a group).
 
