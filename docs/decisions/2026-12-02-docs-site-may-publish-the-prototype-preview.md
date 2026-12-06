@@ -8,6 +8,7 @@ decided_by: maintainer
 recorded_from: conversation of 2026-12-02
 affects: documentation site, Architecture Atlas, ADR-0012
 supersedes: none
+updated: ADR-0012, docs/development/DOCS-SITE.md, docs/architecture/SYSTEM.md
 ---
 
 ## Question
