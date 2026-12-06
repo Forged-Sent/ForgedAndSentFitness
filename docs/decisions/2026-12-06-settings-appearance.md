@@ -6,7 +6,7 @@ status: open
 decided_on:
 decided_by: maintainer
 recorded_from: the overnight run of 2026-12-06, writing the proposed contract FNS-015 (Settings)
-affects: FNS-015
+affects: FNS-015, FNS-005
 supersedes: none
 atlas_item: c-settings-appearance
 ---
@@ -35,7 +35,7 @@ Not answered yet.
 
 What waits on it: the Appearance item of Settings in the Atlas and the appearance section of the proposed contract FNS-015 (`docs/features/settings/requirements.md`).
 
-This record does not approve FNS-015 or change FNS-005.
+This record does not approve FNS-015. If it chooses C, FNS-005 is amended to send the choice with his account, in the pull request that builds it.
 
 ## Source
 

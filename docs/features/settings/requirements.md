@@ -7,7 +7,7 @@ owner: maintainer
 source_ref: claude/contract-settings
 source_sha: c41f76bf58667cdd192d6ed76d9919624f31e3a6
 approved_by: none
-test_plan: a Settings section is drawn only when the feature it serves is built, so no row does nothing, checked on every section; each section opens the page or setting its own contract describes; appearance kept across close and reopen if its record chooses it; a reminder scheduled, moved and cancelled with a controlled clock and a change of time zone, if its record chooses one; the export holds each built area's part and nothing of another man, if its record chooses it; the Crossway notice and the preview points switch unchanged; screen reader labels and text scale 1.3 on every section
+test_plan: a Settings section is drawn only when the feature it serves is built, so no row does nothing, checked on every section; each section opens the page or setting its own contract describes; appearance kept across close and reopen if its record chooses it; a reminder scheduled, moved and cancelled with a controlled clock and a change of time zone, if its record chooses one; the download in Settings holds each built area's part and nothing of another man, if its record chooses one download there; the Crossway notice and the preview points switch unchanged; screen reader labels and text scale 1.3 on every section
 verified_tests: none
 implementation_paths: none
 verification: none
@@ -42,18 +42,18 @@ Proposed acceptance:
 
 | Section in v254 | Belongs to | As proposed here |
 |---|---|---|
-| Setup guide | FNS-007 (plan setup, proposed) and the tour record `2026-12-05-help-tour` | Drawn once setup is built |
+| Setup guide | FNS-007 (plan setup, proposed) and the tour record `2026-12-05-help-tour` | Drawn once plan setup is built, and opens setup again with his answers filled in; it offers the tour only if the tour record keeps one and the tour is built |
 | Appearance | This contract | **BLOCKED** on record `2026-12-06-settings-appearance` |
 | Your profile | FNS-014 (proposed) | Drawn once the profile is built |
 | Workout logging (auto-fill, timer sound, injuries) | FNS-004 and FNS-007 | Not asked here; each setting comes with the contract that builds it |
 | Service record (birthday, weight, height, activity) | FNS-011 and FNS-013, whose open records ask what uses them | Body data: on the phone only (Q8), never in a group read |
 | Goal and calorie plan, how I track food, targets | FNS-011 (records `2026-12-05-fuel-calorie-targets`, `2026-12-05-fuel-food-mode`) | Drawn only if those records keep them |
 | Daily reminders | This contract | **BLOCKED** on record `2026-12-06-settings-reminders` |
-| Health data | The steps area, which has no contract on `main` yet | Not asked here |
-| Privacy and safety | FNS-012 (record `2026-12-05-rally-block`) and FNS-014 | Drawn once Rally or another man's profile is built |
+| Health data | The steps area, which has no contract on `main` yet (FNS-021 is proposed in pull request #139) | Not asked here |
+| Privacy and safety | FNS-012 (record `2026-12-05-rally-block`), FNS-014, and FNS-006 for the switch that hides him from the individual ranking (Q2, decided) | Each part drawn once its feature is built; the ranking switch with the Board. What it hides beyond the ranking is parked in S4b (B11) |
 | Legacy log | Archived (D3a) | Out |
 | Scripture | FNS-002 | Built; unchanged |
-| Download my data | This contract, with each area's part | **BLOCKED** on record `2026-12-06-settings-download-my-data` |
+| Download my data | This contract, with each area's part; the journal's own export is record `2026-12-06-journal-export` (pull request #134) | **BLOCKED** on record `2026-12-06-settings-download-my-data` |
 | Legal | The terms: S4a's placeholder text (FNS-005, record `2026-11-28-s4a-o5-terms-placeholder`) and the Atlas item `c-legal` | Not asked here |
 | Delete your data | FNS-005 (sign out and erase, delete the account) | As FNS-005 says, which replaces the prototype's incomplete delete (U8) |
 | Owner tools, test date | FNS-006, proposed section of 2026-12-06 | Never shown to a man who is not an owner; no test date in a release |

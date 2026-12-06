@@ -13,7 +13,7 @@ atlas_item: c-settings-export
 
 ## Question
 
-Q8 keeps journal and body data on the phone for the pilot, "with manual export". No export is built or scheduled (FNS-003); what the screening answers of plan setup do in an export is open (record `2026-11-24-fns-007-item-12-backups-sign-out-export`, in pull request #109). Prototype v254's Settings has "Download my data: Save a copy of everything you've logged", once a day. What each area puts in an export is that area's contract to say; this asks where he downloads his data and what that one place gathers.
+Q8 keeps journal and body data on the phone for the pilot, "with manual export". No export is built or scheduled (FNS-003); what the screening answers of plan setup do in an export is open (record `2026-11-24-fns-007-item-12-backups-sign-out-export`, in pull request #109). Prototype v254's Settings has "Download my data: Save a copy of everything you've logged", once a day. How the journal's own export works is asked in record `2026-12-06-journal-export` (pull request #134), whose choices B and C also put a file in Settings; the two records are best answered together. What each area puts in an export is that area's contract to say; this asks whether Settings has one download for every area, and what it gathers.
 
 - **A.** One "Download my data" in Settings that saves one file holding what every built area keeps on this phone, each part as its own contract says. Claude's pick.
 - **B.** No row in Settings: each area exports from its own page, the journal from the journal.
