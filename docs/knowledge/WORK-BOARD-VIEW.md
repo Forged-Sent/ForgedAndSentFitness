@@ -11,6 +11,10 @@ update-by: edit WORK.md then run tooling/knowledge/work_board.py --write
 - [ ] **Agents may merge after review**
 	**Next:** Run prompt [P13](../reviews/2026-11-10-prototype-to-flutter/prompts/P13-let-agents-merge-after-review.md)
 	[Edit this row in WORK](WORK.md)
+- [ ] **Prototype preview: the frame and the other review findings**
+	**Next:** Fix the High first, then the eight Medium and two Low, on this branch, each with a test that fails before its fix
+	**Branch or PR:** branch `claude/prototype-frame-follow-up`
+	[Edit this row in WORK](WORK.md)
 
 
 ## In progress
