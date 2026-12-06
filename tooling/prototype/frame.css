@@ -1,0 +1,32 @@
+/* The page around the published prototype preview: a strip, and the
+   prototype in a phone-wide frame under it. The colors are the docs site's
+   dark theme (tooling/site/quartz.config.ts). */
+html, body { height: 100%; margin: 0; }
+body {
+  display: flex; flex-direction: column;
+  background: #151719; color: #f2f0eb;
+  font: 14px/1.45 "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+.strip {
+  flex: none;
+  padding: 8px 14px;
+  background: #303337; border-bottom: 2px solid #f17b32;
+}
+.strip strong { color: #ff9a55; }
+.strip a { color: #ff9a55; }
+#strip-where { display: block; margin-top: 2px; color: #b6b3ae; }
+#strip-where:empty { display: none; }
+#strip-where.warn { color: #f2f0eb; font-weight: 600; }
+#prototype {
+  flex: 1 1 auto; min-height: 0;
+  display: flex; justify-content: center;
+}
+#prototype iframe {
+  flex: 0 1 430px; width: 100%; max-width: 430px; height: 100%;
+  border: 0; border-left: 1px solid #414448; border-right: 1px solid #414448;
+  background: #000;
+}
+#prototype .refused { align-self: flex-start; max-width: 430px; margin: 24px 14px; font-size: 15px; }
+@media (max-width: 430px) {
+  #prototype iframe { border: 0; }
+}

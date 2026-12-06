@@ -214,8 +214,8 @@ def prepare(root: Path, destination: Path, snapshot: dict) -> dict:
     for file in sorted(docs.rglob("*")):
         path = file.relative_to(docs).as_posix()
         folded = path.casefold()
-        if folded.split("/", 1)[0] in {"proposed", "atlas", "decide"} or folded in {
-                "proposed.md", "atlas.md", "decide.md", "index.md", "decisions/index.md"}:
+        if folded.split("/", 1)[0] in {"proposed", "atlas", "prototype", "decide"} or folded in {
+                "proposed.md", "atlas.md", "prototype.md", "decide.md", "index.md", "decisions/index.md"}:
             raise ValueError(f"docs/{path}: path: reserved for generated site content")
         if file.is_symlink() or not allowed(path) or not file.is_file():
             continue

@@ -1,5 +1,6 @@
 {
   "schema": 2,
+  "prototypeRecipes": "docs/architecture/explorer/prototype-recipes.json",
   "methodology": "Built = scope items that exist in the Flutter app, out of every item listed. Tested = built items that name a test of their own: a test file in a linked contract's verified_tests record, and a line of it quoted here. A screen having tests earns its items nothing, and no test is re-run by this page. Verified = tested items on a screen with a recorded passing run on a real Android phone and a real iPhone. Release = release checklist items closed. Every item counts the same; nothing is weighted by effort or time. Unbuilt work stays in the count, and an item leaves it only by a recorded decision (see Archived). These are counts of recorded facts at this revision. They are not an estimate and not permission to release.",
   "groups": [
     {
@@ -1593,7 +1594,7 @@
           ]
         },
         {
-          "label": "The day: the ring and the boxes",
+          "id": "the-day", "label": "The day: the ring and the boxes",
           "availability": "implemented",
           "evidence": [
             {
@@ -1896,7 +1897,7 @@
           ]
         },
         {
-          "label": "Reading, Amen locked: 'Scroll to the bottom to say Amen'",
+          "id": "amen-locked", "label": "Reading, Amen locked: 'Scroll to the bottom to say Amen'",
           "availability": "implemented",
           "evidence": [
             {
@@ -1906,7 +1907,7 @@
           ]
         },
         {
-          "label": "At the end, Amen unlocked",
+          "id": "amen-unlocked", "label": "At the end, Amen unlocked",
           "availability": "implemented",
           "evidence": [
             {
@@ -1916,7 +1917,7 @@
           ]
         },
         {
-          "label": "Done: 'Your Daily Devotional box is checked.'",
+          "id": "done", "label": "Done: 'Your Daily Devotional box is checked.'",
           "availability": "implemented",
           "evidence": [
             {
@@ -3067,7 +3068,7 @@
           ]
         },
         {
-          "label": "Before it is started: the plan and 'Pray, then train'",
+          "id": "before", "label": "Before it is started: the plan and 'Pray, then train'",
           "availability": "implemented",
           "evidence": [
             {
@@ -3077,7 +3078,7 @@
           ]
         },
         {
-          "label": "The workout prayer",
+          "id": "prayer", "label": "The workout prayer",
           "availability": "implemented",
           "evidence": [
             {
@@ -3087,7 +3088,7 @@
           ]
         },
         {
-          "label": "Logging sets, with rest",
+          "id": "logging", "label": "Logging sets, with rest",
           "availability": "implemented",
           "evidence": [
             {
@@ -3097,7 +3098,7 @@
           ]
         },
         {
-          "label": "Finish check",
+          "id": "finish-check", "label": "Finish check",
           "availability": "implemented",
           "evidence": [
             {
@@ -3107,7 +3108,7 @@
           ]
         },
         {
-          "label": "Locked summary",
+          "id": "locked", "label": "Locked summary",
           "availability": "implemented",
           "evidence": [
             {
@@ -3833,7 +3834,7 @@
           ]
         },
         {
-          "label": "Nothing written yet",
+          "id": "nothing-written", "label": "Nothing written yet",
           "availability": "implemented",
           "evidence": [
             {
@@ -3843,7 +3844,7 @@
           ]
         },
         {
-          "label": "His entries, newest first",
+          "id": "entries", "label": "His entries, newest first",
           "availability": "implemented",
           "evidence": [
             {
@@ -4058,7 +4059,7 @@
           ]
         },
         {
-          "label": "A new entry, or one opened to change",
+          "id": "new-or-change", "label": "A new entry, or one opened to change",
           "availability": "implemented",
           "evidence": [
             {
@@ -6239,6 +6240,7 @@
     "Read-only documentation website",
     "App page flow and delivery progress",
     "Atlas: the whole app, counted, with what happens next",
+    "Atlas: every screen shows its prototype picture",
     "Project 101 teaching path",
     "Decisions",
     "Phase 0 decisions on main",
