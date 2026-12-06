@@ -71,6 +71,11 @@ update-by: edit WORK.md then run tooling/knowledge/work_board.py --write
 	**Branch or PR:** branch `claude/seed-weight-field`
 	**State in WORK:** Decision needed
 	[Edit this row in WORK](WORK.md)
+- [ ] **Workout area: proposed sections and FNS-020**
+	**Waiting on:** Maintainer: answer the sixteen open records, then approve the two sections and FNS-020 or change them. Nothing is built; the check-in, Stop · Pain, the set timer and plan setup stay with FNS-007 to FNS-009 in pull request #109
+	**Branch or PR:** branch `claude/contract-workout-area`
+	**State in WORK:** Decision needed
+	[Edit this row in WORK](WORK.md)
 - [ ] **Hosted AI review gate (PR #48, [handoff](handoffs/flutter-ai-review-gate.md))**
 	**Waiting on:** It guards an app with almost no code yet. `ci-gate` stays required
 	**Unblocks when:** S4 adds sign-in, rules or scoring

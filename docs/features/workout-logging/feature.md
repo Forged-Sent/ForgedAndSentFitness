@@ -337,6 +337,81 @@ Android gave each inexact alarm a window of three quarters of the time that was 
 
 **Not verified:** a phone (a simulator is not one); Android; the added-set pair and the superset test on the simulator, which `docs/development/RUN-COMMANDS.md` gives no Mac way to run; the golden images, which are compared on Windows only (no image file changed); the other three programs, which are not bundled.
 
+## Proposed addition, written after the approval: the rest of the workout page
+
+**This section is not part of what the maintainer approved on 2026-11-22, and nothing in it is built.** It was drafted by Claude in the overnight run of 2026-12-06 with prompt P08's method, as his decision D4 of 2026-12-05 asks for the areas of the app that had no contract: a proposal whose open questions are decision records. It covers the Atlas item `c-workout`, the parts of the prototype's workout page that S3 left out. It is **proposed** until he approves it, and each open question is decided only by its record. It changes no rule above; where a choice in a record would change one, the record says so, and the change is made after his answer with prompt P18.
+
+**Already decided, or proposed elsewhere, and not asked again here**
+
+- **Nothing about his body** (above, approved): the prototype's "After your workout" questions (energy, pain and where, form and on which lift) stay out in every proposal below. Changing that rule is the maintainer's, with the open record `2026-11-24-fns-008-item-10-fns-004-and-body-data` (proposed in pull request #109).
+- **The check before a workout and Stop · Pain on every lift** are FNS-008, proposed in pull request #109. The prototype's "Before you lift" card (sleep and stress) is not proposed apart from it.
+- **A timer on each timed set, timed rounds and the in-app keypad** are FNS-009, proposed in pull request #109.
+- **Plan setup, equipment, the other programs, swaps for a body area and Foundation** are FNS-007, proposed in pull request #109.
+- **A workout never finished**, **reordering exercises**, **the two additions above** and **the rest alert** are the open records `2026-12-05-workout-never-finished`, `2026-12-05-reorder-exercises`, `2026-12-05-fns-004-add-a-set-and-supersets` and `2026-12-05-adr-0011-and-the-rest-alert-addition`. What the optional fourth day offers on this page is the open record `2026-12-05-rest-day-activity`.
+- **Points.** Point values stay hidden until server scoring exists (Q5), apart from the preview switch Q5 allows, off by default and labelled "Points: preview, not official", which FNS-002 already has and nothing below extends; points for a PR are part of S4b's rule set (FNS-006); the Instagram share stays out until scoring is decided (Q1). Nothing below awards a point.
+- **The exercise page** that a lift's name opens is its own proposed contract, [FNS-020](../exercise-detail/feature.md), added with this section.
+
+**What he sees, as proposed.** Each item is either proposed here, or waits on the open record named beside it.
+
+1. **Swaps.** "Alt" on a lift that has alternates in `seed/alternates.json`, with the seed's own line that the swaps are general guidance and not medical advice. Which reasons he may pick from (equipment and low impact only, or the body areas too): **BLOCKED** on record `2026-12-06-workout-swaps`. Proposed whatever it decides: a swap holds for that session only, and a lasting swap is plan setup's (FNS-007); on a lift where he tapped Stop · Pain (FNS-008, if built) no Alt is offered, so its two outcomes stand; the session stores the movement he did, with the planned one beside it, so "last time" follows the lift he actually did (U3); the reason he picked by is never stored; the planned movement and the fact of a swap stay on the phone, and a workout that is sent or shared carries only the movement he did.
+2. **Add an exercise.** Whether he can add one, and whether he can log a workout of his own beside his plan: **BLOCKED** on record `2026-12-06-workout-add-exercise-and-own-workouts`.
+3. **Warm-up and cool-down.** Proposed: the day's warm-up movements (the `warmup` list of each day in `seed/workouts.json`, already in the app's bundled copy) above the first exercise, and the theme's warm-up and cool-down text (`warmup` and `finisher` in `seed/workout-themes.json`, copied into the app the same way, L11) above and below the exercises, as an overview to read: nothing to tick, nothing stored. Each warm-up movement's name opens its exercise page. A timer for a warm-up hold is FNS-009's open item and is not proposed here. FNS-007 leaves applying his restrictions to warm-ups to a feature of its own, with no contract, so the list is shown as the program wrote it and claims nothing about his restrictions. Whose voice the text speaks in: **BLOCKED** on record `2026-12-06-workout-coach-voice`.
+4. **Warm-up sets.** Whether he can log warm-up sets, and whether they count: **BLOCKED** on record `2026-12-06-workout-warm-up-sets`. Under its pick, rows marked "W1", "W2" above the working sets never count toward pounds moved, sets logged, a PR or "last time".
+5. **Personal records.** Whether the summary marks a PR, and what counts as one: **BLOCKED** on record `2026-12-06-workout-personal-records`. Proposed whatever it decides: worked out on his phone from his own finished workouts, by movement, from working sets with reps, never warm-ups; no points.
+6. **Weight advice.** Whether the page suggests a weight for today: **BLOCKED** on record `2026-12-06-workout-weight-advice`. In no choice does advice use anything about his body.
+7. **Lift notes and history.** A note per lift for next time: **BLOCKED** on record `2026-12-06-workout-lift-notes`. Proposed and not waiting on it: "History" under a lift's "last time" opens every earlier day he logged that movement, newest first, with each working set as logged and warm-up rows marked; read from his own store, nothing to change.
+8. **Auto-fill.** Whether the empty sets after one he typed in are filled for him: **BLOCKED** on record `2026-12-06-workout-auto-fill`. Its pick leaves it to FNS-009's keypad (proposed in pull request #109), which carries the weight to the next set when he taps "Log set".
+9. **Pause.** Whether the workout clock pauses, and what a pause stops: **BLOCKED** on record `2026-12-06-workout-pause`.
+10. **Unlock to edit.** Whether he can change a finished workout: **BLOCKED** on record `2026-12-06-workout-change-a-finished-workout`. Until it is answered, a finished workout stays locked, as approved above.
+11. **Share to Rally and the workout image.** Whether he can share a finished workout, and where: **BLOCKED** on record `2026-12-06-workout-share`. Whatever it decides, an image or a card holds only the fields that record lists (the plan's title for the day or "My own workout", the date, the time it took, pounds moved, the library name of each movement he did with its sets, "Another exercise" for one he typed by name, a PR mark if chosen) and never a note, a name he typed, a planned movement or anything about his body. The Instagram share stays out (Q1).
+12. **The coach's guidance.** The day's brief, purpose and notes (`brief`, `purpose` and `notes` in `seed/workout-themes.json`) above the exercises before the start and while he logs. Whether they are shown, and in whose voice: **BLOCKED** on record `2026-12-06-workout-coach-voice`.
+13. **Readiness and after-workout ratings.** Readiness is FNS-008's check, proposed in pull request #109. The after-workout ratings stay out, as approved above.
+
+**Authorization, privacy and data**
+
+- **Owner and place:** as above. Everything here is his, on his phone, in his own database file. Nothing in this section sends anything; under record `2026-12-06-workout-share` a post to Rally would follow FNS-012's rules (proposed).
+- **What is new in the store**, each only if its item is built: the movement he swapped to, beside the planned one, which stays on the phone; an exercise he added, with its movement id and the prescription he set; the kind of a set row, if record `2026-12-06-workout-warm-up-sets` chooses warm-up rows; a lift note, kept apart from the workout tables if record `2026-12-06-workout-lift-notes` chooses A; the pause instants if record `2026-12-06-workout-pause` chooses one. Each is a schema change with a migration tested from every earlier version, as before.
+- **Nothing about his body:** no swap reason, no rating, no pain, no body weight.
+- **Sync:** what the proposed S4a contract (FNS-005) sends of a finished workout is FNS-005's, with its open record `2026-11-30-s4a-w1-two-phones-change-one-workout` on when. Nothing proposed here adds to it: no lift note in any choice of record `2026-12-06-workout-lift-notes`, no planned movement or swap, and no warm-up kind or effort answer until FNS-005 says so.
+- **Scoring:** none. A PR, if shown, is his own information on his phone.
+- **Negative tests, proposed:** a swap reason is never written to the store; a workout that is sent or shared carries no planned movement and no "Swapped from"; a shared image or card holds only the fields record `2026-12-06-workout-share` lists, tested with a sensitive name typed for a workout of his own and for an exercise; nothing from this section reaches a log line, a crash report or a notification; a finished workout cannot be changed unless record `2026-12-06-workout-change-a-finished-workout` says so; a warm-up row never changes "last time" or a PR, and under the warm-up record's pick never changes pounds moved or sets logged either; no lift note reaches a workout row or an export if the notes record chooses A.
+
+**Failure and offline.** Everything here is local, so it works the same with no network, except opening a video (FNS-020) or a post to Rally. Every new change takes its turn in the session's write queue, as a set does; a change that cannot be stored says "That did not save. Try again." as before. Finish waits for the changes still being written, and, as approved above for a set, nothing is finished while a change he made is not stored: a swap, an added exercise or a warm-up row that failed holds Finish up until it is stored or he leaves the page, with a planned test that forces the failure, taps Finish, and finishes after a retry that works. A rest timer that did not save still does not hold Finish up.
+
+**Planned tests**, for whatever the records choose: both stores for each new row and its rules, with close and reopen on a real SQLite file; widget tests of each new control with a screen reader and at text scale 1.3; the migration from every earlier version; golden images in dark and light for each changed page.
+
+**Not verified:** nothing in this section is built or run.
+
+## Proposed addition, written after the approval: the rest of Train
+
+**This section is not part of what the maintainer approved on 2026-11-22, and nothing in it is built.** Drafted with the section above, in the same way and under the same rules. It covers the Atlas item `c-train`. It is **proposed** until he approves it, and each open question is decided only by its record.
+
+**Already decided, or proposed elsewhere, and not asked again here**
+
+- **Plan setup and the other three programs** are FNS-007, proposed in pull request #109.
+- **The optional fourth day's choice** (do the workout, his own recovery, or full rest) and anything on a rest day are the open record `2026-12-05-rest-day-activity`.
+- **The weekly challenge buttons** are FNS-013 (proposed) and its first-release record.
+- **The steps chart** waits on steps and health data, the Atlas item `c-steps`.
+- **The weight chart.** In the prototype it draws his body weight from a Sabbath weigh-in box on Today. Whether the app records body weight at all is not decided: FNS-004 as approved stores nothing about his body, body weight is a body measurement and private by `AGENTS.md`, and the weigh-in is among Today's remaining boxes (the Atlas item `c-today`), which are asked separately. The chart waits on that, and nothing here proposes a weigh-in.
+
+**What he sees, as proposed.**
+
+1. **Calendar strip and other weeks.** Proposed: a strip of weeks, Monday to Sunday, that he swipes back to earlier weeks and forward to later ones, from the plan's first week to its last. A tap on a day shows that day as "Your week" does today: its session, "Rest day", "Sabbath", or a check if finished. An earlier day opens what is stored for it: its finished summary, or a workout begun that day and not finished, which he can go back into as the card on Train already allows; "No workout logged" only for a day with no stored session. A later day opens its plan, read-only. Only today's session can be started, as approved above, and the card for an unfinished workout stays as it is.
+2. **Move day and reset week.** Whether he can trade a day's session with another day: **BLOCKED** on record `2026-12-06-train-move-day`.
+3. **Own workouts.** **BLOCKED** on record `2026-12-06-workout-add-exercise-and-own-workouts`.
+4. **Volume chart.** Proposed: pounds moved on each day of the week shown, and the week's total beside the week before, worked out on his phone from his own finished workouts by the same rule as the summary's pounds moved (so warm-up rows count only if record `2026-12-06-workout-warm-up-sets` says they do); sets not counted are left out, and no body weight is added (approved above). Nothing is scored.
+5. **"New to the gym."** Proposed: the program's own beginner's guide (the part of the `notes` in `seed/workout-themes.json` that opens "New to the gym? Here is how to read your workout."; the prototype's label for it is "New to the gym? Start here"), on a sheet from Train, read-only. Whose voice it speaks in: **BLOCKED** on record `2026-12-06-workout-coach-voice`.
+6. **"Ready to protect."** **BLOCKED** on record `2026-12-06-train-ready-to-protect`.
+7. **Weight chart** and **steps chart:** wait on the items named above.
+
+**Authorization, privacy and data.** Train reads only his own store and sends nothing. A trade of days, if built, is plan data, which follows the S4a open record `2026-11-30-s4a-w3-workout-plan-sync`. "Ready to protect", if built, is his alone, on his phone, never in a group read, a profile or a board. Nothing here is scored.
+
+**Failure and offline.** All local. A week whose workouts cannot be read says so and offers "Try again", as Train does today. A trade that cannot be stored changes nothing and says so.
+
+**Planned tests:** the strip over the plan's start, its end and the turn of a year; the volume total against a hand count, warm-ups left out; each record's choice once answered, in both stores where it stores anything; widget tests with a screen reader and at text scale 1.3; golden images in dark and light.
+
+**Not verified:** nothing in this section is built or run.
+
 ## Boundaries and evidence
 
 - **Source:** `mobile/lib/src/features/workout/` (domain, data, presentation); `mobile/lib/src/storage/` (tables, migration steps); `mobile/drift_schemas/` (the frozen schema of each version); five shared widgets and text roles under `mobile/lib/src/design/`; `mobile/assets/content/` (the program, the movement names, the prayer).
