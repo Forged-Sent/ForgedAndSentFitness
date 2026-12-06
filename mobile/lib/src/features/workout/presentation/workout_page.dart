@@ -457,16 +457,27 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
               FsSpacing.page,
               FsSpacing.pageBottom,
             ),
+            // Every row of this list has a key of its own. A line that comes
+            // or goes above the set rows ("That did not save", "It is a new
+            // day") then moves the rows under it, and they keep their
+            // boxes: the box he is typing in keeps the keyboard and what he
+            // typed. Without keys the list matches rows by place, and each
+            // row under the line would be built again from what is stored.
             children: <Widget>[
               if (meta != null) ...<Widget>[
                 FsLabelCaps(
                   meta,
+                  key: const ValueKey<String>('fs-workout-row-meta'),
                   style: FsWorkoutText.meta,
                   color: colors.textMuted,
                 ),
-                const SizedBox(height: 2),
+                const SizedBox(
+                  key: ValueKey<String>('fs-workout-row-meta-gap'),
+                  height: 2,
+                ),
               ],
               Semantics(
+                key: const ValueKey<String>('fs-workout-row-title'),
                 header: true,
                 child: Text(
                   meta == null ? title : title.toUpperCase(),
@@ -476,7 +487,12 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
                       : FsWorkoutText.pageTitle.copyWith(color: colors.text),
                 ),
               ),
-              if (!view.durable) _Notice(notSavedNotice, color: colors.danger),
+              if (!view.durable)
+                _Notice(
+                  notSavedNotice,
+                  key: const ValueKey<String>('fs-workout-row-not-durable'),
+                  color: colors.danger,
+                ),
               if (_newDay)
                 _Notice(
                   workoutNewDayNotice,
@@ -492,8 +508,12 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
                   live: true,
                 ),
               if (view.canStart) ...<Widget>[
-                const SizedBox(height: 14),
+                const SizedBox(
+                  key: ValueKey<String>('fs-workout-row-start-gap'),
+                  height: 14,
+                ),
                 ConstrainedBox(
+                  key: const ValueKey<String>('fs-workout-row-start'),
                   constraints: const BoxConstraints(minHeight: 60),
                   child: FsButton(
                     key: const ValueKey<String>('fs-start-workout'),
@@ -508,12 +528,14 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
                   view.day.compareTo(view.today) < 0
                       ? 'No workout was logged on this day.'
                       : 'You can start this workout on its day.',
+                  key: const ValueKey<String>('fs-workout-row-not-started'),
                   color: colors.textMuted,
                 ),
               if (view.live)
                 _Notice(
                   'Started ${clockTime(session!.startedAtWallClock)}. '
                   'Log each set, then rest.',
+                  key: const ValueKey<String>('fs-workout-row-started'),
                   color: colors.textMuted,
                 ),
               if (view.live && alertsOff)
@@ -528,8 +550,12 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
                   key: const ValueKey<String>('fs-rest-alerts-late'),
                   color: colors.textMuted,
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(
+                  key: ValueKey<String>('fs-workout-row-on-time-gap'),
+                  height: 8,
+                ),
                 Align(
+                  key: const ValueKey<String>('fs-workout-row-on-time'),
                   alignment: AlignmentDirectional.centerStart,
                   child: FsButton.mini(
                     key: const ValueKey<String>('fs-rest-alerts-on-time'),
@@ -542,15 +568,19 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
                   ),
                 ),
               ],
-              const SizedBox(height: 12),
+              const SizedBox(
+                key: ValueKey<String>('fs-workout-row-exercises-gap'),
+                height: 12,
+              ),
               if (session == null)
                 ..._withSupersets(
                   <Widget>[
-                    for (final line in view.planned)
+                    for (var i = 0; i < view.planned.length; i++)
                       _ExerciseFrame(
-                        name: line.name,
-                        prescription: line.prescription,
-                        supersetLabel: line.supersetLabel,
+                        key: ValueKey<String>('fs-workout-row-planned-$i'),
+                        name: view.planned[i].name,
+                        prescription: view.planned[i].prescription,
+                        supersetLabel: view.planned[i].supersetLabel,
                       ),
                   ],
                   <String?>[
@@ -558,11 +588,17 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
                   ],
                 )
               else if (session.finished)
-                _LockedSummary(session: session)
+                _LockedSummary(
+                  key: const ValueKey<String>('fs-workout-row-summary'),
+                  session: session,
+                )
               else ...<Widget>[
                 ..._withSupersets(<Widget>[
                   for (var i = 0; i < session.exercises.length; i++)
                     _LiveExercise(
+                      key: ValueKey<String>(
+                        'fs-workout-row-exercise-${session.exercises[i].id}',
+                      ),
                       index: i,
                       exercise: session.exercises[i],
                       supersetLabel: i < view.supersetLabels.length
@@ -578,8 +614,12 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
                       track: _track,
                     ),
                 ], view.supersetLabels),
-                const SizedBox(height: 18),
+                const SizedBox(
+                  key: ValueKey<String>('fs-workout-row-finish-gap'),
+                  height: 18,
+                ),
                 ConstrainedBox(
+                  key: const ValueKey<String>('fs-workout-row-finish'),
                   constraints: const BoxConstraints(minHeight: 56),
                   child: FsButton(
                     key: const ValueKey<String>('fs-finish-workout'),
@@ -743,7 +783,16 @@ List<Widget> _withSupersets(List<Widget> frames, List<String?> labels) {
     while (i < frames.length && marked(i)) {
       i++;
     }
-    out.add(_SupersetGroup(children: frames.sublist(start, i)));
+    // The group's key in the page's list comes from its first exercise's.
+    final first = frames[start].key;
+    out.add(
+      _SupersetGroup(
+        key: first is ValueKey<String>
+            ? ValueKey<String>('${first.value}-superset')
+            : null,
+        children: frames.sublist(start, i),
+      ),
+    );
   }
   return out;
 }
@@ -753,7 +802,7 @@ List<Widget> _withSupersets(List<Widget> frames, List<String?> labels) {
 /// from the program's own mark for the day, not from the prescription's
 /// words.
 class _SupersetGroup extends StatelessWidget {
-  const _SupersetGroup({required this.children});
+  const _SupersetGroup({super.key, required this.children});
 
   final List<Widget> children;
 
@@ -802,6 +851,7 @@ class _SupersetGroup extends StatelessWidget {
 /// with a hairline above. The prototype's `.wx`.
 class _ExerciseFrame extends StatelessWidget {
   const _ExerciseFrame({
+    super.key,
     required this.name,
     required this.prescription,
     this.supersetLabel,
@@ -912,6 +962,7 @@ String _setText(int reps, double? weightLb, {required bool loaded}) {
 /// beside them, and its rest timer.
 class _LiveExercise extends StatelessWidget {
   const _LiveExercise({
+    super.key,
     required this.index,
     required this.exercise,
     required this.lastTime,
@@ -1553,7 +1604,7 @@ class _RestBar extends StatelessWidget {
 /// `drawLockedSummary`, without its PR count and share button, which are
 /// later build steps, and without warm-up sets, which are not logged.
 class _LockedSummary extends StatelessWidget {
-  const _LockedSummary({required this.session});
+  const _LockedSummary({super.key, required this.session});
 
   final WorkoutSession session;
 

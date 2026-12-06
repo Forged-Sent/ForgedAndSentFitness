@@ -14,7 +14,8 @@ import '../domain/workout_plan.dart';
 /// - `workouts_forged.json`: the Forged program's 365 plan days, a copy of
 ///   the `Forged` list in the repository's `seed/workouts.json`;
 /// - `movements.json`: a copy of `seed/movements.json`, read here only for
-///   each movement's name per equipment setup;
+///   each movement's name per equipment setup and whether a set of it
+///   needs a weight there (`weightByEquipment`);
 /// - `workout_prayer.json`: the lines of `WORKOUT_PRAYER` inside
 ///   `index.html`, which exist nowhere else.
 ///
@@ -23,8 +24,10 @@ class WorkoutLibrary {
   WorkoutLibrary._({
     required this.days,
     required Map<String, Map<String, String>> names,
+    required Map<String, Map<String, WeightMode>> weights,
     required this.prayerLines,
-  }) : _names = names;
+  }) : _names = names,
+       _weights = weights;
 
   static const String workoutsAsset = 'assets/content/workouts_forged.json';
   static const String movementsAsset = 'assets/content/movements.json';
@@ -32,10 +35,6 @@ class WorkoutLibrary {
 
   /// The only program in the bundle.
   static const String program = WorkoutPlan.defaultProgram;
-
-  /// The equipment setup whose name tells a bodyweight move from a loaded
-  /// one.
-  static const String bodyweightOnly = 'Bodyweight Only';
 
   factory WorkoutLibrary.fromJson({
     required String workouts,
@@ -76,10 +75,23 @@ class WorkoutLibrary {
                     const <String, dynamic>{})
                 .cast<String, String>(),
     };
+    final weights = <String, Map<String, WeightMode>>{
+      for (final entry
+          in (json.decode(movements) as Map<String, dynamic>).entries)
+        entry.key: <String, WeightMode>{
+          for (final setup
+              in ((entry.value as Map<String, dynamic>)['weightByEquipment']
+                          as Map<String, dynamic>? ??
+                      const <String, dynamic>{})
+                  .entries)
+            setup.key: _weightMode(entry.key, setup.key, setup.value),
+        },
+    };
     final lines = (json.decode(prayer) as Map<String, dynamic>)['lines'];
     return WorkoutLibrary._(
       days: List<PlannedWorkout>.unmodifiable(days),
       names: names,
+      weights: weights,
       prayerLines: List<String>.unmodifiable(
         (lines as List<dynamic>).cast<String>(),
       ),
@@ -99,6 +111,8 @@ class WorkoutLibrary {
 
   final Map<String, Map<String, String>> _names;
 
+  final Map<String, Map<String, WeightMode>> _weights;
+
   /// The workout prayer, one paragraph per entry. The last is "Amen."
   final List<String> prayerLines;
 
@@ -107,15 +121,32 @@ class WorkoutLibrary {
   String nameFor(String movementId, String equipment) =>
       _names[movementId]?[equipment] ?? movementId;
 
-  /// Whether a set of [movementId] needs a weight for [equipment].
-  WeightMode weightModeOf(String movementId, String equipment) => weightModeFor(
-    shownName: nameFor(movementId, equipment),
-    bodyweightName: nameFor(movementId, bodyweightOnly),
-  );
+  /// Whether a set of [movementId] needs a weight for [equipment], as
+  /// `seed/movements.json` says in the movement's `weightByEquipment`.
+  ///
+  /// A movement or setup the file says nothing for may take a weight and
+  /// never needs one: the box is there, and reps alone log the set. The
+  /// bundled file has a value for every movement and setup, which a test
+  /// holds it to, so this is only for content that is missing.
+  WeightMode weightModeOf(String movementId, String equipment) =>
+      _weights[movementId]?[equipment] ?? WeightMode.optional;
 
   /// What [plan] holds for [date].
   PlanDay dayFor(WorkoutPlan plan, LocalDate date) =>
       planDayFor(plan, days, date);
+}
+
+/// One value of `weightByEquipment`: `required`, `optional` or `none`, the
+/// names of [WeightMode]. Any other value is a mistake in the file, and is
+/// said by movement and setup.
+WeightMode _weightMode(String movementId, String setup, Object? value) {
+  for (final mode in WeightMode.values) {
+    if (mode.name == value) return mode;
+  }
+  throw FormatException(
+    'movements.json: "$movementId" has weightByEquipment "$setup": '
+    '"$value"; use one of ${WeightMode.values.map((m) => m.name).join(', ')}',
+  );
 }
 
 final workoutLibraryProvider = FutureProvider<WorkoutLibrary>(

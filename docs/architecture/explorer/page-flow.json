@@ -207,11 +207,17 @@
       "type": "decision",
       "label": "The exact words of the one emergency line on the Stop screen",
       "waitingOn": "maintainer-approval",
-      "detail": "The draft sentence was given on 2026-11-28 and is not approved. The line is blocked until its words are.",
+      "detail": "The draft of 2026-11-28 and two shorter lines, in an open record. A: the draft, naming three signs (Claude's pick). B: no sign named. C: 'call 911'. The line is BLOCKED in FNS-008 until its words are approved.",
       "prompts": [
         "p17"
       ],
-      "pr": 109
+      "record": "docs/decisions/2026-12-05-emergency-line-words.md",
+      "pr": 109,
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-05-emergency-line-words.md"
+        }
+      ]
     },
     {
       "id": "fns-009",
@@ -230,14 +236,18 @@
       "type": "decision",
       "label": "ADR-0011 (rest alert notifications) and its contract addition are proposed",
       "waitingOn": "maintainer-approval",
-      "detail": "Built. Accept or change the ADR and the addition to FNS-004. The alert has never been seen on iOS.",
+      "detail": "Implemented on Android and measured on one Android 16 emulator; never run on iOS. In an open record: A: approve as written. B: approve for Android now with named changes (the setting's way on the 'alerts are off' line, a receiver for the setting, the third review's High fixed first), and iOS after a run on an iPhone (Claude's pick). C: not for the pilot, which needs the rule that the alert is required before any pilot to change. Approving the record does not approve the ADR or the contract by itself.",
       "prompts": [
         "p17"
       ],
+      "record": "docs/decisions/2026-12-05-adr-0011-and-the-rest-alert-addition.md",
       "work": "The rest timer alerts at zero, also when the phone is locked",
       "evidence": [
         {
           "path": "docs/architecture/ADR-0011-rest-alert-notifications.md"
+        },
+        {
+          "path": "docs/decisions/2026-12-05-adr-0011-and-the-rest-alert-addition.md"
         }
       ]
     },
@@ -246,14 +256,18 @@
       "type": "decision",
       "label": "Two additions to FNS-004 await approval: add or remove a set, and supersets drawn as one group",
       "waitingOn": "maintainer-approval",
-      "detail": "Both are built and marked proposed in the contract. Their golden images are drawn and not approved.",
+      "detail": "Both built and marked proposed in the contract. In an open record: A: approve both as written (Claude's pick). B: approve with named changes to the prescription line and added rows. C: not for the pilot. Approving the record does not approve FNS-004 by itself, and the eight golden images still wait for his separate approval.",
       "prompts": [
         "p17"
       ],
+      "record": "docs/decisions/2026-12-05-fns-004-add-a-set-and-supersets.md",
       "evidence": [
         {
           "path": "docs/features/workout-logging/feature.md",
           "contains": "## Proposed addition, written after the approval: add or remove a set"
+        },
+        {
+          "path": "docs/decisions/2026-12-05-fns-004-add-a-set-and-supersets.md"
         }
       ]
     },
@@ -262,44 +276,68 @@
       "type": "decision",
       "label": "What to keep, and what to tell him, when the database file is corrupt",
       "waitingOn": "maintainer-decision",
-      "detail": "Today the app opens on Build status at every start until its data is cleared.",
+      "detail": "Today the app opens on Build status at every start until its data is cleared. In an open record: A: ask him, then set the damaged file aside until he deletes it. B: ask him, then delete it (Claude's pick). C: start over by itself. D: save what can be read.",
       "prompts": [
         "p17"
       ],
-      "work": "Recover from a corrupt database file"
+      "record": "docs/decisions/2026-12-05-corrupt-database-recovery.md",
+      "work": "Recover from a corrupt database file",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-05-corrupt-database-recovery.md"
+        }
+      ]
     },
     {
       "id": "never-finished",
       "type": "decision",
       "label": "How long a started workout may stay open, and what happens to it then",
       "waitingOn": "maintainer-decision",
-      "detail": "A started session stays open with no limit; the only way to clear it is to finish it.",
+      "detail": "A started session stays open with no limit; the only way to clear it is to finish it. In an open record: A: he ends it himself, Finish now or Discard (Claude's pick). B: it closes by itself the next day, kept as not finished. C: no limit.",
       "prompts": [
         "p17"
       ],
-      "work": "A workout that is never finished"
+      "record": "docs/decisions/2026-12-05-workout-never-finished.md",
+      "work": "A workout that is never finished",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-05-workout-never-finished.md"
+        }
+      ]
     },
     {
       "id": "reorder",
       "type": "decision",
       "label": "Reordering exercises: for that session only, and do the two lifts of a superset move as one?",
       "waitingOn": "maintainer-decision",
-      "detail": "Asked for on 2026-11-21.",
+      "detail": "Asked for on 2026-11-21. In an open record: A: that session only, a superset moves as one (Claude's pick). B: that session only, each lift alone. C: kept in the plan for later weeks.",
       "prompts": [
         "p17"
       ],
-      "work": "Reorder exercises within a workout"
+      "record": "docs/decisions/2026-12-05-reorder-exercises.md",
+      "work": "Reorder exercises within a workout",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-05-reorder-exercises.md"
+        }
+      ]
     },
     {
       "id": "rest-day-activity",
       "type": "decision",
       "label": "What a rest-day activity is, and whether it checks a box on Today",
       "waitingOn": "maintainer-decision",
-      "detail": "Asked for on 2026-11-21.",
+      "detail": "Asked for on 2026-11-21. In an open record: A: the fourth day's workout or his own activity, and neither checks the box (Claude's pick). B: the same, and either checks the box. C: only the plan's optional fourth day.",
       "prompts": [
         "p17"
       ],
-      "work": "An optional or extra activity on a rest day"
+      "record": "docs/decisions/2026-12-05-rest-day-activity.md",
+      "work": "An optional or extra activity on a rest day",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-05-rest-day-activity.md"
+        }
+      ]
     },
     {
       "id": "c-today",
@@ -315,15 +353,123 @@
     },
     {
       "id": "c-fuel",
-      "type": "decision",
-      "label": "Fuel: nutrition, water and fasting",
-      "waitingOn": "maintainer-decision",
-      "detail": "The fasting rule (R3) is decided as private and unscored (Q3). Nothing else about Fuel, the Hydrate box or the Calories box is specified.",
+      "type": "contract",
+      "label": "Fuel: water, fasting and food (FNS-011) is proposed, not approved",
+      "waitingOn": "maintainer-approval",
+      "detail": "Proposed contract for the Fuel tab: nutrition never in a group read, and as proposed kept on the phone. Six questions in it are open records: what the first release holds, Today's Hydrate and Calories boxes, the water goal, and, only if there is a food log, where a food's numbers come from (two choices send searches out), calorie targets and food modes. Fasting is decided private and unscored (Q3). Approve it or change it once they are answered.",
       "prompts": [
         "p17",
         "p15"
       ],
-      "family": "No approved contract yet"
+      "contract": "FNS-011",
+      "work": "Fuel: proposed contract",
+      "evidence": [
+        {
+          "path": "docs/features/fuel/requirements.md"
+        }
+      ]
+    },
+    {
+      "id": "c-fuel-scope",
+      "type": "decision",
+      "label": "What the Fuel tab holds in the first release",
+      "waitingOn": "maintainer-decision",
+      "detail": "Four choices, from water only to the whole Fuel of the prototype. Decides the size of the first slice.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-05-fuel-first-release.md",
+      "family": "Fuel (FNS-011): questions open in the contract",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-05-fuel-first-release.md"
+        }
+      ]
+    },
+    {
+      "id": "c-fuel-boxes",
+      "type": "decision",
+      "label": "Whether Today's Hydrate and Calories boxes check, and how",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: checked from his water, by his own tap, or as the prototype does from a calorie window. Decides Today's two boxes and whether a fast touches one.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-05-fuel-today-boxes.md",
+      "family": "Fuel (FNS-011): questions open in the contract",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-05-fuel-today-boxes.md"
+        }
+      ]
+    },
+    {
+      "id": "c-fuel-food",
+      "type": "decision",
+      "label": "If Fuel has a food log, where a food's numbers come from",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: only what he types, a licensed food database, or an outside AI estimate. Matters only if the first release has a food log.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-05-fuel-food-source.md",
+      "family": "Fuel (FNS-011): questions open in the contract",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-05-fuel-food-source.md"
+        }
+      ]
+    },
+    {
+      "id": "c-fuel-targets",
+      "type": "decision",
+      "label": "Whether the app suggests a daily calorie target",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: no suggested target, a calculator as the prototype has, or a calculator a clinician approves first. Matters only if there is a food log.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-05-fuel-calorie-targets.md",
+      "family": "Fuel (FNS-011): questions open in the contract",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-05-fuel-calorie-targets.md"
+        }
+      ]
+    },
+    {
+      "id": "c-fuel-water",
+      "type": "decision",
+      "label": "Whether the app gives a water goal, or he sets his own",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: he sets his own, 3 L for everyone as the prototype, or no goal. Decides the water bar and when Hydrate can check.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-05-fuel-water-goal.md",
+      "family": "Fuel (FNS-011): questions open in the contract",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-05-fuel-water-goal.md"
+        }
+      ]
+    },
+    {
+      "id": "c-fuel-mode",
+      "type": "decision",
+      "label": "If there is a food log, whether he may choose not to count calories",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: no modes, the three modes of the prototype, or count or not. Matters only if there is a food log.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-05-fuel-food-mode.md",
+      "family": "Fuel (FNS-011): questions open in the contract",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-05-fuel-food-mode.md"
+        }
+      ]
     },
     {
       "id": "c-steps",
@@ -375,15 +521,140 @@
     },
     {
       "id": "c-challenges",
-      "type": "decision",
-      "label": "Weekly challenges",
-      "waitingOn": "maintainer-decision",
-      "detail": "The approved direction needs video proof in the first challenge release, and a deadline the server enforces. Scoring waits on S4b.",
+      "type": "contract",
+      "label": "Weekly challenges (FNS-013) is proposed, not approved",
+      "waitingOn": "maintainer-approval",
+      "detail": "Proposed contract: content from seed/ (L11), attempts under the group path, a deadline the server keeps, scores only from the server. Seven questions in it are open records: which challenges the first release has, whether video proof is required, who may watch it, how long it is kept, when the week closes, how men are grouped for ranking, and whether an attempt can be taken back. Scoring waits on S4b.",
       "prompts": [
         "p17",
         "p15"
       ],
-      "family": "No approved contract yet"
+      "contract": "FNS-013",
+      "work": "Weekly challenges: proposed contract",
+      "evidence": [
+        {
+          "path": "docs/features/weekly-challenges/requirements.md"
+        }
+      ]
+    },
+    {
+      "id": "c-challenges-scope",
+      "type": "decision",
+      "label": "Which weekly challenges the first challenge release has",
+      "waitingOn": "maintainer-decision",
+      "detail": "Four choices: all three, standings once S4b scores; Family first; all three listed and not ranked; or Family first with Protector added.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-05-challenges-first-release.md",
+      "family": "Weekly challenges (FNS-013): questions open in the contract",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-05-challenges-first-release.md"
+        }
+      ]
+    },
+    {
+      "id": "c-challenges-proof",
+      "type": "decision",
+      "label": "Whether video proof is required for a ranked challenge attempt",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: required to send; required to be ranked; or optional as the prototype. The review's 'approved direction' is not a record.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-05-challenges-proof.md",
+      "family": "Weekly challenges (FNS-013): questions open in the contract",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-05-challenges-proof.md"
+        }
+      ]
+    },
+    {
+      "id": "c-challenges-viewers",
+      "type": "decision",
+      "label": "Who may watch a man's challenge proof",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: the man and the owner; every member of his group; or one member picked as checker.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-05-challenges-proof-viewers.md",
+      "family": "Weekly challenges (FNS-013): questions open in the contract",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-05-challenges-proof-viewers.md"
+        }
+      ]
+    },
+    {
+      "id": "c-challenges-deadline",
+      "type": "decision",
+      "label": "When a weekly challenge closes, and for whom",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: one server time, Sunday 8 AM Arizona; a time each owner sets; or A with an hour of grace by the server clock.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-05-challenges-deadline.md",
+      "family": "Weekly challenges (FNS-013): questions open in the contract",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-05-challenges-deadline.md"
+        }
+      ]
+    },
+    {
+      "id": "c-challenges-brackets",
+      "type": "decision",
+      "label": "Whether ranked challenge results are grouped by age",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: five brackets from a private birthday; one ranking; or brackets that merge when small.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-05-challenges-age-brackets.md",
+      "family": "Weekly challenges (FNS-013): questions open in the contract",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-05-challenges-age-brackets.md"
+        }
+      ]
+    },
+    {
+      "id": "c-challenges-withdraw",
+      "type": "decision",
+      "label": "Whether a man may take back a challenge attempt he has sent",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: no, a better attempt replaces it; yes, while the week is open; or only his last, within ten minutes.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-05-challenges-withdraw.md",
+      "family": "Weekly challenges (FNS-013): questions open in the contract",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-05-challenges-withdraw.md"
+        }
+      ]
+    },
+    {
+      "id": "c-challenges-keeping",
+      "type": "decision",
+      "label": "How long a challenge proof video is kept",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: 30 days after the week closes; until the season ends; until he deletes it.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-05-challenges-proof-keeping.md",
+      "family": "Weekly challenges (FNS-013): questions open in the contract",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-05-challenges-proof-keeping.md"
+        }
+      ]
     },
     {
       "id": "c-journal",
@@ -411,15 +682,123 @@
     },
     {
       "id": "c-rally",
-      "type": "decision",
-      "label": "Rally: posts, media, moderation",
-      "waitingOn": "maintainer-decision",
-      "detail": "Report and block are unreachable in the prototype (U7). Posting, moderation and privacy rules need a contract, and the group itself waits on S4b.",
+      "type": "contract",
+      "label": "Rally: posts, media, moderation (FNS-012) is proposed, not approved",
+      "waitingOn": "maintainer-approval",
+      "detail": "Proposed contract FNS-012 for the group's room. It proposes posts and replies whose feed only the group sees (a reviewer exception for a reported item is an open question), report and block from the first release, and rules on the server. Six questions in it are open records: what the first release holds, what a post may contain, who reviews a report, what Block does, how long posts are kept, and the Rally Call box. It waits on S4b for groups.",
       "prompts": [
         "p17",
         "p15"
       ],
-      "family": "No approved contract yet"
+      "contract": "FNS-012",
+      "work": "Rally: proposed contract",
+      "evidence": [
+        {
+          "path": "docs/features/rally/requirements.md"
+        }
+      ]
+    },
+    {
+      "id": "c-rally-scope",
+      "type": "decision",
+      "label": "What the first release of Rally holds besides posts, replies, report and block",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: nothing else, reactions and mentions too, or the prototype as it is.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-05-rally-first-release.md",
+      "family": "Rally (FNS-012): questions open in the contract",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-05-rally-first-release.md"
+        }
+      ]
+    },
+    {
+      "id": "c-rally-contents",
+      "type": "decision",
+      "label": "What a Rally post may contain in the first release",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: text only, text and photos, or text, photos and videos as the prototype.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-05-rally-post-contents.md",
+      "family": "Rally (FNS-012): questions open in the contract",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-05-rally-post-contents.md"
+        }
+      ]
+    },
+    {
+      "id": "c-rally-moderation",
+      "type": "decision",
+      "label": "Who reviews a reported Rally post, and what happens to it",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: the owner; the owner and the maintainer when the owner is reported or does not act; or hidden after a set number of reports.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-05-rally-moderation.md",
+      "family": "Rally (FNS-012): questions open in the contract",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-05-rally-moderation.md"
+        }
+      ]
+    },
+    {
+      "id": "c-rally-block",
+      "type": "decision",
+      "label": "What Block does in Rally",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: he stops seeing the other; neither sees the other, kept by the server; or that, and the owner is told.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-05-rally-block.md",
+      "family": "Rally (FNS-012): questions open in the contract",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-05-rally-block.md"
+        }
+      ]
+    },
+    {
+      "id": "c-rally-keeping",
+      "type": "decision",
+      "label": "How long Rally posts and their pictures are kept",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: posts until deleted and pictures 30 days; everything 30 days; everything until deleted.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-05-rally-keeping.md",
+      "family": "Rally (FNS-012): questions open in the contract",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-05-rally-keeping.md"
+        }
+      ]
+    },
+    {
+      "id": "c-rally-box",
+      "type": "decision",
+      "label": "Whether posting checks Today's Rally Call box, and which posts count",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: any post or reply, confirmed by the server; a box he checks himself; only posts of his own words.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-05-rally-call-box.md",
+      "family": "Rally (FNS-012): questions open in the contract",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-05-rally-call-box.md"
+        }
+      ]
     },
     {
       "id": "c-team",
@@ -533,15 +912,55 @@
     },
     {
       "id": "c-help",
-      "type": "decision",
-      "label": "Help, Ask and the header buttons",
-      "waitingOn": "maintainer-decision",
-      "detail": "Per-page help, the keyword search with 'take me there', the round search and help buttons in every page header, and the tour offered at the end of setup.",
+      "type": "contract",
+      "label": "Help, Ask and the header buttons (FNS-010) is proposed, not approved",
+      "waitingOn": "maintainer-approval",
+      "detail": "Help on each page, the search button, the tour, and the pen on other pages (proposed). Proposed contract with two open questions, each an open record: what the search button does, and whether there is a tour. Approve it or change it once they are answered.",
       "prompts": [
         "p17",
         "p15"
       ],
-      "family": "No approved contract yet"
+      "contract": "FNS-010",
+      "work": "Help, Ask and the header buttons: proposed contract",
+      "evidence": [
+        {
+          "path": "docs/features/help-and-ask/feature.md"
+        }
+      ]
+    },
+    {
+      "id": "c-help-search",
+      "type": "decision",
+      "label": "What the search button in every header does in the first release",
+      "waitingOn": "maintainer-decision",
+      "detail": "A: a search over built help on the phone, with take me there (Claude's pick). B: no search yet, button not drawn. C: A now, and later an answer from an outside AI service, decided on its own.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-05-help-search-button.md",
+      "family": "Help and Ask (FNS-010): questions open in the contract",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-05-help-search-button.md"
+        }
+      ]
+    },
+    {
+      "id": "c-help-tour",
+      "type": "decision",
+      "label": "Whether there is a 'Show me around' tour, and what it shows",
+      "waitingOn": "maintainer-decision",
+      "detail": "A: no tour. B: a short tour of built tabs, written fresh, once and again from Settings (Claude's pick). C: the prototype's eight cards.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-05-help-tour.md",
+      "family": "Help and Ask (FNS-010): questions open in the contract",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-05-help-tour.md"
+        }
+      ]
     },
     {
       "id": "c-owner",
@@ -813,7 +1232,8 @@
           "label": "Header buttons on the other pages: search, help, new journal entry, tags, profile",
           "state": "remaining",
           "blockedBy": [
-            "c-help"
+            "c-help",
+            "c-help-search"
           ]
         },
         {
@@ -1023,21 +1443,26 @@
           "state": "remaining",
           "blockedBy": [
             "c-rally",
-            "s4b"
+            "s4b",
+            "c-rally-box"
           ]
         },
         {
           "label": "Hydrate box",
           "state": "remaining",
           "blockedBy": [
-            "c-fuel"
+            "c-fuel",
+            "c-fuel-boxes",
+            "c-fuel-water"
           ]
         },
         {
           "label": "Calories box",
           "state": "remaining",
           "blockedBy": [
-            "c-fuel"
+            "c-fuel",
+            "c-fuel-boxes",
+            "c-fuel-mode"
           ]
         },
         {
@@ -1279,9 +1704,9 @@
       "group": "today",
       "availability": "implemented",
       "outcome": "Read the day's devotional, say Amen, and write a private reflection.",
-      "gap": "For a moment after the day changes, yesterday's reading can unlock Amen for today. The search and help buttons in the page's bar are not built.",
-      "nextAction": "Tie Amen's lock to the date of the reading on screen, with a test where the new day's data arrives late.",
-      "waitingOn": "agent-build",
+      "gap": "The search and help buttons in the page's bar are not built.",
+      "nextAction": "Agree what the search and help buttons in the page's bar open; they are part of Help.",
+      "waitingOn": "maintainer-decision",
       "items": [
         {
           "label": "Amen unlocks at the end of the scroll and is reachable by a screen reader",
@@ -1394,7 +1819,21 @@
         },
         {
           "label": "Amen's lock follows the reading on screen",
-          "state": "remaining",
+          "state": "built",
+          "tests": [
+            {
+              "path": "mobile/test/features/devotional/devotional_page_test.dart",
+              "contains": "while it loads, the end of the old reading does not unlock "
+            },
+            {
+              "path": "mobile/test/features/devotional/devotional_page_test.dart",
+              "contains": "when it arrives it is shown from the top, locked until he "
+            },
+            {
+              "path": "mobile/test/features/devotional/devotional_page_test.dart",
+              "contains": "a day read to its end and returned to after the clock moved "
+            }
+          ],
           "work": [
             "Amen's lock follows the reading on screen"
           ]
@@ -1403,7 +1842,8 @@
           "label": "Search button in the page's bar",
           "state": "remaining",
           "blockedBy": [
-            "c-help"
+            "c-help",
+            "c-help-search"
           ]
         },
         {
@@ -1689,7 +2129,8 @@
           "state": "remaining",
           "blockedBy": [
             "c-settings",
-            "c-fuel"
+            "c-fuel",
+            "c-fuel-mode"
           ]
         },
         {
@@ -2039,7 +2480,8 @@
           "label": "Weekly challenge buttons",
           "state": "remaining",
           "blockedBy": [
-            "c-challenges"
+            "c-challenges",
+            "c-challenges-scope"
           ]
         },
         {
@@ -2247,9 +2689,9 @@
       "group": "train",
       "availability": "implemented",
       "outcome": "Log sets, rest, and finish into a summary that stays.",
-      "gap": "Three fixes are ready to build. The rest alert and two additions await approval, and it has never run on a phone. Swaps, warm-ups, coaching and history are not built.",
-      "nextAction": "Add the 'needs a weight' field to seed/ for all 218 movements; it is required before any pilot.",
-      "waitingOn": "agent-build",
+      "gap": "Fixes named under its remaining items are ready to build. The rest alert and three additions to the contract await approval, 28 names' weight settings await a decision, and it has never run on a phone. Swaps, warm-ups, coaching and history are not built.",
+      "nextAction": "Answer the open record 'Which doubtful names change their weight setting?' (2026-12-05): Band Pull-Apart is the one a pilot man meets, from plan day 57.",
+      "waitingOn": "maintainer-decision",
       "items": [
         {
           "label": "Prayer gate with Amen and 'Not now' (Q11)",
@@ -2448,9 +2890,20 @@
         },
         {
           "label": "Whether a lift needs a weight comes from seed/, not from the movement's name",
-          "state": "remaining",
+          "state": "built",
           "work": [
             "Whether a lift needs a weight comes from seed/"
+          ],
+          "note": "Built with every value the name rule gave; the contract addition awaits approval, and which doubtful names change is the open record 2026-12-05-which-doubtful-names-change-their-weight-setting.",
+          "tests": [
+            {
+              "path": "mobile/test/features/workout/weight_by_equipment_test.dart",
+              "contains": "every value is the one the name rule gave when the field was "
+            },
+            {
+              "path": "mobile/test/features/workout/weight_by_equipment_test.dart",
+              "contains": "the app reads the value, not the name"
+            }
           ]
         },
         {
@@ -2462,9 +2915,19 @@
         },
         {
           "label": "The box he is typing in keeps the keyboard when 'That did not save' appears",
-          "state": "remaining",
+          "state": "built",
           "work": [
             "The box he is typing in keeps the keyboard when \"That did not save\" appears"
+          ],
+          "tests": [
+            {
+              "path": "mobile/test/features/workout/workout_page_test.dart",
+              "contains": "typed when \"That did not save\" appears"
+            },
+            {
+              "path": "mobile/test/features/workout/workout_page_test.dart",
+              "contains": "typed when \"That did not save\" goes away"
+            }
           ]
         },
         {
@@ -2738,6 +3201,7 @@
         "mobile/test/features/workout/workout_golden_test.dart",
         "mobile/test/features/workout/drift_workout_repository_test.dart",
         "mobile/test/features/workout/prescription_test.dart",
+        "mobile/test/features/workout/weight_by_equipment_test.dart",
         "mobile/test/features/workout/rest_alert_test.dart",
         "mobile/test/features/workout/rest_alert_keeper_test.dart",
         "mobile/integration_test/workout_restart_1_start_test.dart",
@@ -2828,6 +3292,10 @@
         },
         {
           "path": "docs/features/workout-logging/feature.md"
+        },
+        {
+          "path": "docs/features/workout-logging/doubtful-weight-names.md",
+          "label": "Doubtful weight names"
         }
       ],
       "work": [
@@ -2981,25 +3449,39 @@
       "group": "train",
       "availability": "planned",
       "outcome": "Take part in a challenge whose results can be trusted.",
-      "gap": "Not started. The prototype enforces the deadline on the phone's clock; the approved direction needs video proof in the first challenge release.",
-      "nextAction": "Write the challenge contract after S4b; scoring is server data.",
+      "gap": "Not started. The prototype checks the deadline against the phone's clock. Whether video proof is required is an open record of the proposed contract FNS-013.",
+      "nextAction": "Answer the seven open questions in FNS-013, then approve or change the contract; scoring waits on S4b.",
       "waitingOn": "maintainer-decision",
       "items": [
         {
           "label": "Challenge versions and standards",
-          "state": "remaining"
+          "state": "remaining",
+          "blockedBy": [
+            "c-challenges-scope"
+          ]
         },
         {
-          "label": "Standings by age bracket",
-          "state": "remaining"
+          "label": "Challenge standings",
+          "state": "remaining",
+          "blockedBy": [
+            "c-challenges-brackets"
+          ]
         },
         {
           "label": "Attempts",
-          "state": "remaining"
+          "state": "remaining",
+          "blockedBy": [
+            "c-challenges-withdraw"
+          ]
         },
         {
           "label": "Video proof",
-          "state": "remaining"
+          "state": "remaining",
+          "blockedBy": [
+            "c-challenges-proof",
+            "c-challenges-viewers",
+            "c-challenges-keeping"
+          ]
         },
         {
           "label": "Stopwatch",
@@ -3007,7 +3489,10 @@
         },
         {
           "label": "The server rejects a submission after the deadline",
-          "state": "remaining"
+          "state": "remaining",
+          "blockedBy": [
+            "c-challenges-deadline"
+          ]
         }
       ],
       "blockedBy": [
@@ -3064,6 +3549,9 @@
         "p17",
         "p15",
         "p10"
+      ],
+      "requirements": [
+        "FNS-013"
       ]
     },
     {
@@ -3073,16 +3561,23 @@
       "availability": "placeholder",
       "outcome": "Nutrition, water and fasting, kept private.",
       "gap": "The tab is a titled placeholder. Fasting is decided as private and unscored (Q3); nothing else is specified.",
-      "nextAction": "Agree the Fuel scope and its sensitive-data rules before any code.",
+      "nextAction": "Answer the first-release record of FNS-011, then the others it leaves open, then approve or change the contract.",
       "waitingOn": "maintainer-decision",
       "items": [
         {
           "label": "Macro bars",
-          "state": "remaining"
+          "state": "remaining",
+          "blockedBy": [
+            "c-fuel-food",
+            "c-fuel-targets"
+          ]
         },
         {
           "label": "Water",
-          "state": "remaining"
+          "state": "remaining",
+          "blockedBy": [
+            "c-fuel-water"
+          ]
         },
         {
           "label": "Fasting, private and unscored (Q3)",
@@ -3090,15 +3585,24 @@
         },
         {
           "label": "Food log",
-          "state": "remaining"
+          "state": "remaining",
+          "blockedBy": [
+            "c-fuel-food"
+          ]
         },
         {
           "label": "Copy day",
-          "state": "remaining"
+          "state": "remaining",
+          "blockedBy": [
+            "c-fuel-food"
+          ]
         },
         {
           "label": "7-day chart",
-          "state": "remaining"
+          "state": "remaining",
+          "blockedBy": [
+            "c-fuel-food"
+          ]
         },
         {
           "label": "Meal ideas",
@@ -3106,7 +3610,8 @@
         }
       ],
       "blockedBy": [
-        "c-fuel"
+        "c-fuel",
+        "c-fuel-scope"
       ],
       "parity": [
         "Fuel"
@@ -3177,6 +3682,9 @@
         "p17",
         "p15",
         "p10"
+      ],
+      "requirements": [
+        "FNS-011"
       ]
     },
     {
@@ -3990,7 +4498,7 @@
       "availability": "placeholder",
       "outcome": "Post to his group and encourage his brothers.",
       "gap": "A titled placeholder. Report and block are unreachable in the prototype (U7).",
-      "nextAction": "Agree the Rally and moderation contract; the group itself waits on S4b.",
+      "nextAction": "Answer the six open questions in FNS-012, then approve or change the contract; the group itself waits on S4b.",
       "waitingOn": "maintainer-decision",
       "items": [
         {
@@ -3998,8 +4506,12 @@
           "state": "remaining"
         },
         {
-          "label": "Attach up to four pictures or videos",
-          "state": "remaining"
+          "label": "Pictures or videos in a post (an open question)",
+          "state": "remaining",
+          "blockedBy": [
+            "c-rally-contents",
+            "c-rally-keeping"
+          ]
         },
         {
           "label": "Replies",
@@ -4007,23 +4519,39 @@
         },
         {
           "label": "Mentions",
-          "state": "remaining"
+          "state": "remaining",
+          "blockedBy": [
+            "c-rally-scope"
+          ]
         },
         {
           "label": "Reactions",
-          "state": "remaining"
+          "state": "remaining",
+          "blockedBy": [
+            "c-rally-scope"
+          ]
         },
         {
           "label": "Tag bell",
-          "state": "remaining"
+          "state": "remaining",
+          "blockedBy": [
+            "c-rally-scope"
+          ]
         },
         {
           "label": "Report and block that work",
-          "state": "remaining"
+          "state": "remaining",
+          "blockedBy": [
+            "c-rally-moderation",
+            "c-rally-block"
+          ]
         },
         {
-          "label": "Posting checks the day's Rally Call box once",
-          "state": "remaining"
+          "label": "Whether posting checks the Rally Call box (an open question)",
+          "state": "remaining",
+          "blockedBy": [
+            "c-rally-box"
+          ]
         }
       ],
       "blockedBy": [
@@ -4090,6 +4618,9 @@
         "p17",
         "p15",
         "p10"
+      ],
+      "requirements": [
+        "FNS-012"
       ]
     },
     {
@@ -4596,7 +5127,7 @@
       "availability": "planned",
       "outcome": "Find out how a page works from the page itself.",
       "gap": "Not started. Every page header already draws a search button and a help button that do nothing.",
-      "nextAction": "Agree the help content and whether Ask uses any outside service.",
+      "nextAction": "Answer the two open questions in FNS-010 (the search button, the tour), then approve or change the contract.",
       "waitingOn": "maintainer-decision",
       "items": [
         {
@@ -4604,13 +5135,19 @@
           "state": "remaining"
         },
         {
-          "label": "Ask: keyword search with 'take me there'",
-          "state": "remaining"
+          "label": "The search button: what it does is an open question (a search with 'take me there' is one choice)",
+          "state": "remaining",
+          "blockedBy": [
+            "c-help-search"
+          ]
         },
         {
           "label": "'Show me around': the tour of the tabs offered at the end of setup",
           "state": "remaining",
-          "note": "In the prototype only. No contract says whether the app keeps it."
+          "note": "In the prototype only. No contract says whether the app keeps it.",
+          "blockedBy": [
+            "c-help-tour"
+          ]
         }
       ],
       "blockedBy": [
@@ -4660,6 +5197,9 @@
         "p17",
         "p15",
         "p10"
+      ],
+      "requirements": [
+        "FNS-010"
       ]
     },
     {
@@ -5787,6 +6327,8 @@
     }
   ],
   "tooling": [
+    "Seven questions written as open records",
+    "Tell the team when a question waits",
     "Decide from the site",
     "Read-only documentation website",
     "App page flow and delivery progress",
