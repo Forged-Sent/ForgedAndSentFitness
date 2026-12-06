@@ -70,9 +70,11 @@ class DevotionalPage extends ConsumerStatefulWidget {
 class _DevotionalPageState extends ConsumerState<DevotionalPage> {
   final ScrollController _scroll = ScrollController();
 
-  /// True once the member has reached the end of this reading. It stays
-  /// true if he scrolls back up, as in the prototype.
-  bool _reachedEnd = false;
+  /// The date of the reading he has scrolled to its end, or null. Amen is
+  /// unlocked only while the reading on screen is of that date and that date
+  /// is today. It stays unlocked if he scrolls back up, as in the prototype,
+  /// and is cleared whenever the day or the reading on screen changes.
+  LocalDate? _endReachedOn;
 
   /// Decision Q7: the verse opens in the BSB every time.
   Translation _translation = Translation.bsb;
@@ -84,29 +86,25 @@ class _DevotionalPageState extends ConsumerState<DevotionalPage> {
   /// page can say why it is back at the top with Amen locked.
   bool _newDay = false;
 
-  /// Which reading this page is showing, counted from the one it opened
-  /// with. Reaching the end of one reading must never unlock the next.
-  int _reading = 0;
-
   @override
   void dispose() {
     _scroll.dispose();
     super.dispose();
   }
 
-  void _onMetrics(ScrollMetrics metrics) {
-    if (_reachedEnd) return;
+  /// [shown] is the date of the reading on screen when he scrolled.
+  void _onMetrics(ScrollMetrics metrics, LocalDate shown) {
+    if (_endReachedOn == shown) return;
     if (metrics.maxScrollExtent <= 0 ||
         metrics.pixels >= metrics.maxScrollExtent - _endMargin) {
       // Scroll notifications arrive during layout; change state after it.
-      // By then the day may have changed and the page may be showing
-      // another reading, so the unlock applies only to the reading that
-      // was scrolled.
-      final scrolled = _reading;
+      // By then the page may be showing another reading: the end counts
+      // only if the reading he scrolled is still the one on screen. It is
+      // kept with that reading's date, so it never unlocks another one.
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && !_reachedEnd && scrolled == _reading) {
-          setState(() => _reachedEnd = true);
-        }
+        if (!mounted || _endReachedOn == shown) return;
+        if (ref.read(todayViewModelProvider).value?.date != shown) return;
+        setState(() => _endReachedOn = shown);
       });
     }
   }
@@ -116,11 +114,22 @@ class _DevotionalPageState extends ConsumerState<DevotionalPage> {
   void _onNewDay(LocalDate? previous, LocalDate next) {
     if (previous == next) return;
     setState(() {
-      _reading++;
-      _reachedEnd = false;
+      _endReachedOn = null;
       _translation = Translation.bsb;
       _saveFailed = false;
       _newDay = true;
+    });
+    if (_scroll.hasClients) _scroll.jumpTo(0);
+  }
+
+  /// The new day's reading can be shown a moment after the day changed,
+  /// once its data has loaded. If he scrolled the old reading in that
+  /// moment, the new one still opens at the top, in the BSB.
+  void _onShownDay(LocalDate? previous, LocalDate? next) {
+    if (previous == null || next == null || previous == next) return;
+    setState(() {
+      _endReachedOn = null;
+      _translation = Translation.bsb;
     });
     if (_scroll.hasClients) _scroll.jumpTo(0);
   }
@@ -157,6 +166,11 @@ class _DevotionalPageState extends ConsumerState<DevotionalPage> {
   @override
   Widget build(BuildContext context) {
     ref.listen<LocalDate>(todayDateProvider, _onNewDay);
+    ref.listen<LocalDate?>(
+      todayViewModelProvider.select((state) => state.value?.date),
+      _onShownDay,
+    );
+    final today = ref.watch(todayDateProvider);
     final state = ref.watch(todayViewModelProvider);
     final view = state.value;
     final colors = FsColors.of(context);
@@ -178,6 +192,11 @@ class _DevotionalPageState extends ConsumerState<DevotionalPage> {
     }
 
     final done = view.devotionalDone;
+    // Amen is tied to the date of the reading on screen: he has scrolled
+    // that reading to its end, and it is today's. Just after midnight the
+    // page can still show yesterday's reading while today's loads; its end
+    // unlocks nothing.
+    final reachedEnd = _endReachedOn == view.date && view.date == today;
     final verse = reading.textIn(_translation);
 
     return LayoutBuilder(
@@ -186,12 +205,16 @@ class _DevotionalPageState extends ConsumerState<DevotionalPage> {
           onNotification: (ScrollMetricsNotification notification) {
             // Depth 0 is the reading itself. The journal box under it
             // scrolls too, and its end is not the reading's.
-            if (notification.depth == 0) _onMetrics(notification.metrics);
+            if (notification.depth == 0) {
+              _onMetrics(notification.metrics, view.date);
+            }
             return false;
           },
           child: NotificationListener<ScrollNotification>(
             onNotification: (ScrollNotification notification) {
-              if (notification.depth == 0) _onMetrics(notification.metrics);
+              if (notification.depth == 0) {
+                _onMetrics(notification.metrics, view.date);
+              }
               return false;
             },
             child: SingleChildScrollView(
@@ -373,7 +396,7 @@ class _DevotionalPageState extends ConsumerState<DevotionalPage> {
                         ),
                         child: _End(
                           done: done,
-                          reachedEnd: _reachedEnd,
+                          reachedEnd: reachedEnd,
                           saveFailed: _saveFailed,
                           durable: view.durable,
                           onAmen: () => _amen(view.date),

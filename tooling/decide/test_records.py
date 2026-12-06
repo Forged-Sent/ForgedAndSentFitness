@@ -69,6 +69,11 @@ class RecordTests(unittest.TestCase):
         self.assertTrue(record["practice"])
         self.assertEqual(record["atlasItem"], "c-fuel")
 
+    def test_ask_is_read_as_a_list_of_names(self):
+        text = RECORD.replace("supersedes: none", "supersedes: none\nask: anders, Forged-Sent/app-reviewers")
+        self.assertEqual(records.read(text, "x.md")["ask"], ["anders", "Forged-Sent/app-reviewers"])
+        self.assertEqual(records.read(RECORD, "x.md")["ask"], [])
+
     def test_never_raises_on_what_is_not_a_record(self):
         for text in ("", "# A page", "---\nkind: note\n---\n", "---\nkind: decision\n", "---\nkind: decision\nstatus: open\n---\n"):
             with self.subTest(text=text):

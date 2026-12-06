@@ -8,6 +8,12 @@
    "Dumbbells Only": "Dumbbell Goblet Squat",
    "Bodyweight Only": "Tempo Bodyweight Squat (3 sec down)"
   },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
+  },
   "cue": "Brace, sit between the hips, drive the floor away.",
   "video": {
    "url": "https://www.youtube.com/watch?v=irA7MTz96ho",
@@ -24,6 +30,12 @@
    "Home Gym (Barbell + Dumbbells)": "Barbell Front Squat",
    "Dumbbells Only": "Dumbbell Front-Rack Squat",
    "Bodyweight Only": "Pause Bodyweight Squat (2 sec at bottom)"
+  },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
   },
   "cue": "Elbows high and torso upright.",
   "video": {
@@ -42,6 +54,12 @@
    "Dumbbells Only": "Dumbbell Goblet Pause Squat",
    "Bodyweight Only": "Bodyweight Pause Squat (3 sec at bottom)"
   },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
+  },
   "cue": "Hold the bottom for 2 seconds, stay tight, then stand.",
   "video": {
    "url": "https://www.youtube.com/watch?v=JkwJ3LlFE7M",
@@ -58,6 +76,12 @@
    "Home Gym (Barbell + Dumbbells)": "Barbell Box Squat",
    "Dumbbells Only": "Dumbbell Box Squat",
    "Bodyweight Only": "Bodyweight Box Squat"
+  },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
   },
   "cue": "Sit back to the box, stay tight, stand without rocking.",
   "video": {
@@ -76,6 +100,12 @@
    "Dumbbells Only": "Dumbbell Goblet Tempo Squat (3 sec down)",
    "Bodyweight Only": "Bodyweight Tempo Squat (4 sec down)"
   },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
+  },
   "cue": "Lower slowly, drive up at normal speed.",
   "video": {
    "url": "https://www.youtube.com/watch?v=dC3G_CFrPVg",
@@ -92,6 +122,12 @@
    "Home Gym (Barbell + Dumbbells)": "Dumbbell Goblet Squat",
    "Dumbbells Only": "Dumbbell Goblet Squat",
    "Bodyweight Only": "Bodyweight Squat"
+  },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
   },
   "cue": "Hold the weight at the chest with elbows inside the knees.",
   "video": {
@@ -110,6 +146,12 @@
    "Dumbbells Only": "Dumbbell Heel-Elevated Goblet Squat",
    "Bodyweight Only": "Wall Sit"
   },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
+  },
   "cue": "Use full range and keep the hips down.",
   "video": {
    "url": "https://www.youtube.com/watch?v=cDGOn-yfKJA",
@@ -126,6 +168,12 @@
    "Home Gym (Barbell + Dumbbells)": "Barbell Heel-Elevated Squat",
    "Dumbbells Only": "Dumbbell Heel-Elevated Goblet Squat",
    "Bodyweight Only": "Heels-Elevated Bodyweight Squat"
+  },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
   },
   "cue": "Control the lowering and keep the front foot flat.",
   "video": {
@@ -144,6 +192,12 @@
    "Dumbbells Only": "Dumbbell Split Squat",
    "Bodyweight Only": "Bodyweight Split Squat"
   },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
+  },
   "cue": "Stay tall and drop the back knee straight down.",
   "video": {
    "url": "https://www.youtube.com/watch?v=4aqrcebiFZo",
@@ -160,6 +214,12 @@
    "Home Gym (Barbell + Dumbbells)": "Dumbbell Bulgarian Split Squat",
    "Dumbbells Only": "Dumbbell Bulgarian Split Squat",
    "Bodyweight Only": "Bodyweight Bulgarian Split Squat"
+  },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
   },
   "cue": "Rear foot on a bench, lean slightly forward, drive through the front heel.",
   "video": {
@@ -178,6 +238,12 @@
    "Dumbbells Only": "Dumbbell Walking Lunge",
    "Bodyweight Only": "Bodyweight Walking Lunge"
   },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
+  },
   "cue": "Long steps, torso upright, no bouncing off the knee.",
   "video": {
    "url": "https://www.youtube.com/watch?v=qLyj6xo3j5c",
@@ -194,6 +260,12 @@
    "Home Gym (Barbell + Dumbbells)": "Barbell Reverse Lunge",
    "Dumbbells Only": "Dumbbell Reverse Lunge",
    "Bodyweight Only": "Bodyweight Reverse Lunge"
+  },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
   },
   "cue": "Step back softly and push through the front foot.",
   "video": {
@@ -212,6 +284,12 @@
    "Dumbbells Only": "Dumbbell Step-Up",
    "Bodyweight Only": "Bodyweight Step-Up (high box)"
   },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
+  },
   "cue": "Use a box that puts the knee near hip height and avoid pushing off the back foot.",
   "video": {
    "url": "https://www.youtube.com/watch?v=vs87hPGdnCc",
@@ -228,6 +306,12 @@
    "Home Gym (Barbell + Dumbbells)": "Dumbbell Lateral Lunge",
    "Dumbbells Only": "Dumbbell Lateral Lunge",
    "Bodyweight Only": "Bodyweight Lateral Lunge"
+  },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
   },
   "cue": "Sit back into one hip and keep the other leg straight.",
   "video": {
@@ -246,6 +330,12 @@
    "Dumbbells Only": "Dumbbell Deadlift",
    "Bodyweight Only": "Single-Leg Hip Hinge (bodyweight)"
   },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
+  },
   "cue": "Bar over mid-foot, flat back, push the floor away.",
   "video": {
    "url": "https://www.youtube.com/watch?v=VL5Ab0T07e4",
@@ -262,6 +352,12 @@
    "Home Gym (Barbell + Dumbbells)": "Barbell Deadlift",
    "Dumbbells Only": "Dumbbell Deadlift",
    "Bodyweight Only": "Tempo Bodyweight Hip Hinge (3 sec down)"
+  },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
   },
   "cue": "Stand tall at the top and keep the weight close.",
   "video": {
@@ -280,6 +376,12 @@
    "Dumbbells Only": "Dumbbell Deficit Deadlift",
    "Bodyweight Only": "Single-Leg Hip Hinge (bodyweight)"
   },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
+  },
   "cue": "Stand on a 1 to 2 inch plate and keep the back flat at the start.",
   "video": {
    "url": "https://www.youtube.com/watch?v=hnuPZZfeRzs",
@@ -296,6 +398,12 @@
    "Home Gym (Barbell + Dumbbells)": "Barbell Pause Deadlift",
    "Dumbbells Only": "Dumbbell Pause Deadlift",
    "Bodyweight Only": "Bodyweight Good Morning (3 sec pause)"
+  },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
   },
   "cue": "Pause for 2 seconds just below the knee, then finish the pull.",
   "video": {
@@ -314,6 +422,12 @@
    "Dumbbells Only": "Dumbbell Sumo Deadlift",
    "Bodyweight Only": "Bodyweight Sumo Squat Pulse"
   },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
+  },
   "cue": "Wide stance, knees out, chest tall.",
   "video": {
    "url": "https://www.youtube.com/watch?v=JbY72Him34Q",
@@ -330,6 +444,12 @@
    "Home Gym (Barbell + Dumbbells)": "Barbell Romanian Deadlift",
    "Dumbbells Only": "Dumbbell Romanian Deadlift",
    "Bodyweight Only": "Single-Leg Romanian Deadlift (bodyweight)"
+  },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
   },
   "cue": "Push the hips back, soft knees, feel the hamstrings stretch.",
   "video": {
@@ -348,6 +468,12 @@
    "Dumbbells Only": "Dumbbell Good Morning",
    "Bodyweight Only": "Bodyweight Good Morning"
   },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
+  },
   "cue": "Hands on the shoulders or behind the head, hinge with a flat back.",
   "video": {
    "url": "https://www.youtube.com/watch?v=VkNcc0BQrpA",
@@ -364,6 +490,12 @@
    "Home Gym (Barbell + Dumbbells)": "Barbell Hip Thrust",
    "Dumbbells Only": "Dumbbell Hip Thrust",
    "Bodyweight Only": "Single-Leg Glute Bridge"
+  },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
   },
   "cue": "Chin tucked, ribs down, squeeze the glutes at the top.",
   "video": {
@@ -382,6 +514,12 @@
    "Dumbbells Only": "Prone Back Extension with Dumbbell",
    "Bodyweight Only": "Prone Superman Hold"
   },
+  "weightByEquipment": {
+   "Full Gym": "optional",
+   "Home Gym (Barbell + Dumbbells)": "none",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
+  },
   "cue": "Lift to a straight line and avoid over-arching.",
   "video": {
    "url": "https://www.youtube.com/watch?v=gLT-WLH84B4",
@@ -398,6 +536,12 @@
    "Home Gym (Barbell + Dumbbells)": "Dumbbell Single-Leg Romanian Deadlift",
    "Dumbbells Only": "Dumbbell Single-Leg Romanian Deadlift",
    "Bodyweight Only": "Single-Leg Romanian Deadlift (bodyweight)"
+  },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
   },
   "cue": "Hips square, reach long, slight bend in the standing knee.",
   "video": {
@@ -416,6 +560,12 @@
    "Dumbbells Only": "Dumbbell Swing",
    "Bodyweight Only": "Hip Hinge Snap (bodyweight)"
   },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
+  },
   "cue": "Snap the hips and let the arms float.",
   "video": {
    "url": "https://www.youtube.com/watch?v=bDCeXbMJVNs",
@@ -432,6 +582,12 @@
    "Home Gym (Barbell + Dumbbells)": "Slow Dumbbell Romanian Deadlift (3 sec down)",
    "Dumbbells Only": "Slow Dumbbell Romanian Deadlift (3 sec down)",
    "Bodyweight Only": "Nordic Hamstring Curl (assisted)"
+  },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
   },
   "cue": "Control the lowering phase.",
   "video": {
@@ -450,6 +606,12 @@
    "Dumbbells Only": "Dumbbell Single-Leg Calf Raise",
    "Bodyweight Only": "Bodyweight Single-Leg Calf Raise"
   },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
+  },
   "cue": "Pause at the top and stretch at the bottom.",
   "video": {
    "url": "https://www.youtube.com/watch?v=KRJIKsY02nE",
@@ -466,6 +628,12 @@
    "Home Gym (Barbell + Dumbbells)": "Barbell Bench Press",
    "Dumbbells Only": "Dumbbell Bench Press (neutral grip)",
    "Bodyweight Only": "Push-Up (feet elevated)"
+  },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
   },
   "cue": "Shoulder blades pinched, feet planted, bar to the lower chest.",
   "video": {
@@ -484,6 +652,12 @@
    "Dumbbells Only": "Dumbbell Pause Bench Press",
    "Bodyweight Only": "Pause Push-Up (2 sec at bottom)"
   },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
+  },
   "cue": "Pause on the chest for 1 to 2 seconds, then press.",
   "video": {
    "url": "https://www.youtube.com/watch?v=RZRZNsZPpHw",
@@ -500,6 +674,12 @@
    "Home Gym (Barbell + Dumbbells)": "Incline Barbell Bench Press (adjustable bench)",
    "Dumbbells Only": "Incline Dumbbell Press (neutral grip)",
    "Bodyweight Only": "Feet-Elevated Push-Up"
+  },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
   },
   "cue": "Bench angle around 30 degrees.",
   "video": {
@@ -518,6 +698,12 @@
    "Dumbbells Only": "Dumbbell Close-Grip Press (palms facing)",
    "Bodyweight Only": "Close-Grip Push-Up"
   },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
+  },
   "cue": "Hands just inside shoulder width, elbows tucked.",
   "video": {
    "url": "https://www.youtube.com/watch?v=UYJsFzqdgK4",
@@ -534,6 +720,12 @@
    "Home Gym (Barbell + Dumbbells)": "Barbell Floor Press",
    "Dumbbells Only": "Dumbbell Floor Press",
    "Bodyweight Only": "Push-Up"
+  },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
   },
   "cue": "Pause the triceps on the floor, then press.",
   "video": {
@@ -552,6 +744,12 @@
    "Dumbbells Only": "Dumbbell Bench Press",
    "Bodyweight Only": "Tempo Push-Up (3 sec down)"
   },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
+  },
   "cue": "Lower until the elbows are slightly below the bench.",
   "video": {
    "url": "https://www.youtube.com/watch?v=5Y3VZsLb1Ys",
@@ -568,6 +766,12 @@
    "Home Gym (Barbell + Dumbbells)": "Incline Dumbbell Press",
    "Dumbbells Only": "Incline Dumbbell Press",
    "Bodyweight Only": "Archer Push-Up"
+  },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
   },
   "cue": "Press up and slightly together.",
   "video": {
@@ -586,6 +790,12 @@
    "Dumbbells Only": "Push-Up",
    "Bodyweight Only": "Push-Up"
   },
+  "weightByEquipment": {
+   "Full Gym": "none",
+   "Home Gym (Barbell + Dumbbells)": "none",
+   "Dumbbells Only": "none",
+   "Bodyweight Only": "none"
+  },
   "cue": "Body in one line, chest to the floor.",
   "video": {
    "url": "https://www.youtube.com/watch?v=WDIpL0pjun0",
@@ -602,6 +812,12 @@
    "Home Gym (Barbell + Dumbbells)": "Weighted Bench Dip (dumbbell on lap)",
    "Dumbbells Only": "Bench Dip",
    "Bodyweight Only": "Bench Dip"
+  },
+  "weightByEquipment": {
+   "Full Gym": "optional",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "optional",
+   "Bodyweight Only": "optional"
   },
   "cue": "Shoulders down, lean slightly forward for chest.",
   "video": {
@@ -620,6 +836,12 @@
    "Dumbbells Only": "Dumbbell Chest Fly",
    "Bodyweight Only": "Wide Push-Up"
   },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
+  },
   "cue": "Soft elbows, stretch wide, hug the weight in.",
   "video": {
    "url": "https://www.youtube.com/watch?v=LofDAe2Dr30",
@@ -636,6 +858,12 @@
    "Home Gym (Barbell + Dumbbells)": "Barbell Overhead Press",
    "Dumbbells Only": "Dumbbell Overhead Press",
    "Bodyweight Only": "Pike Push-Up"
+  },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
   },
   "cue": "Squeeze the glutes and press the bar in a straight line.",
   "video": {
@@ -654,6 +882,12 @@
    "Dumbbells Only": "Dumbbell Push Press",
    "Bodyweight Only": "Pike Push-Up (explosive)"
   },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
+  },
   "cue": "Dip and drive with the legs, then finish with the arms.",
   "video": {
    "url": "https://www.youtube.com/watch?v=a8HQo8z20Uo",
@@ -670,6 +904,12 @@
    "Home Gym (Barbell + Dumbbells)": "Seated Dumbbell Shoulder Press",
    "Dumbbells Only": "Seated Dumbbell Shoulder Press",
    "Bodyweight Only": "Pike Push-Up"
+  },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
   },
   "cue": "Keep the ribs down and press slightly in.",
   "video": {
@@ -688,6 +928,12 @@
    "Dumbbells Only": "Single-Arm Dumbbell Press",
    "Bodyweight Only": "Pike Push-Up"
   },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
+  },
   "cue": "Press up and forward and keep the ribs down.",
   "video": {
    "url": "https://www.youtube.com/watch?v=PY9HorHANhc",
@@ -704,6 +950,12 @@
    "Home Gym (Barbell + Dumbbells)": "Dumbbell Arnold Press",
    "Dumbbells Only": "Dumbbell Arnold Press",
    "Bodyweight Only": "Pike Push-Up"
+  },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
   },
   "cue": "Rotate smoothly and avoid shrugging.",
   "video": {
@@ -722,6 +974,12 @@
    "Dumbbells Only": "Dumbbell Lateral Raise",
    "Bodyweight Only": "Wall Isometric Lateral Raise"
   },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
+  },
   "cue": "Lead with the elbows to shoulder height.",
   "video": {
    "url": "https://www.youtube.com/watch?v=Y29xKcze8Ik",
@@ -738,6 +996,12 @@
    "Home Gym (Barbell + Dumbbells)": "Barbell Bent-Over Row",
    "Dumbbells Only": "Two-Arm Dumbbell Bent-Over Row",
    "Bodyweight Only": "Inverted Row (table or bar)"
+  },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
   },
   "cue": "Hinge to about 45 degrees and pull to the lower ribs.",
   "video": {
@@ -756,6 +1020,12 @@
    "Dumbbells Only": "Dumbbell Row (from floor)",
    "Bodyweight Only": "Pause Inverted Row (table or bar)"
   },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
+  },
   "cue": "Reset on the floor each rep and keep the back flat.",
   "video": {
    "url": "https://www.youtube.com/watch?v=axoeDmW0oAY",
@@ -772,6 +1042,12 @@
    "Home Gym (Barbell + Dumbbells)": "Single-Arm Dumbbell Row",
    "Dumbbells Only": "Single-Arm Dumbbell Row",
    "Bodyweight Only": "One-Arm Biased Inverted Row (table or bar)"
+  },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
   },
   "cue": "Pull the elbow to the hip without twisting.",
   "video": {
@@ -790,6 +1066,12 @@
    "Dumbbells Only": "Chest-Supported Dumbbell Row (incline bench)",
    "Bodyweight Only": "Wide-Grip Inverted Row (table or bar)"
   },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
+  },
   "cue": "Squeeze the shoulder blades together at the top.",
   "video": {
    "url": "https://www.youtube.com/watch?v=ro2vfHfD0DQ",
@@ -806,6 +1088,12 @@
    "Home Gym (Barbell + Dumbbells)": "Dumbbell Gorilla Row",
    "Dumbbells Only": "Dumbbell Gorilla Row",
    "Bodyweight Only": "Feet-Elevated Inverted Row (table or bar)"
+  },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
   },
   "cue": "Chest tall and pull to the belly button.",
   "video": {
@@ -824,6 +1112,12 @@
    "Dumbbells Only": "Dumbbell High Pull (elbows flared)",
    "Bodyweight Only": "Prone W Raise"
   },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
+  },
   "cue": "Pull to the face with elbows high and thumbs back.",
   "video": {
    "url": "https://www.youtube.com/watch?v=ljgqer1ZpXg",
@@ -840,6 +1134,12 @@
    "Home Gym (Barbell + Dumbbells)": "Dumbbell Rear-Delt Fly",
    "Dumbbells Only": "Dumbbell Rear-Delt Fly",
    "Bodyweight Only": "Prone Y-T Raise"
+  },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
   },
   "cue": "Small arc, lead with the elbows.",
   "video": {
@@ -858,6 +1158,12 @@
    "Dumbbells Only": "Dumbbell Pullover",
    "Bodyweight Only": "Underhand Inverted Row (table or bar)"
   },
+  "weightByEquipment": {
+   "Full Gym": "optional",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
+  },
   "cue": "Start from a dead hang and pull the chest to the bar. Use a pull-up bar when one is available.",
   "video": {
    "url": "https://www.youtube.com/watch?v=sIvJTfGxdFo",
@@ -874,6 +1180,12 @@
    "Home Gym (Barbell + Dumbbells)": "Barbell Underhand Bent-Over Row",
    "Dumbbells Only": "Dumbbell Underhand Row",
    "Bodyweight Only": "Underhand Inverted Row (table or bar)"
+  },
+  "weightByEquipment": {
+   "Full Gym": "optional",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
   },
   "cue": "Palms facing you, chin over the bar. Use a pull-up bar when one is available.",
   "video": {
@@ -892,6 +1204,12 @@
    "Dumbbells Only": "Dumbbell Pullover",
    "Bodyweight Only": "Underhand Inverted Row"
   },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
+  },
   "cue": "Pull the elbows to the ribs.",
   "video": {
    "url": "https://www.youtube.com/watch?v=AOpi-p0cJkc",
@@ -908,6 +1226,12 @@
    "Home Gym (Barbell + Dumbbells)": "Hinged Dumbbell Straight-Arm Pulldown",
    "Dumbbells Only": "Hinged Dumbbell Straight-Arm Pulldown",
    "Bodyweight Only": "Prone Snow Angel"
+  },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
   },
   "cue": "Keep the arms long and sweep down.",
   "video": {
@@ -926,6 +1250,12 @@
    "Dumbbells Only": "Dumbbell Curl",
    "Bodyweight Only": "Underhand Inverted Row (biceps focus)"
   },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
+  },
   "cue": "Elbows at the sides and no swinging.",
   "video": {
    "url": "https://www.youtube.com/watch?v=bV54Vl--I50",
@@ -942,6 +1272,12 @@
    "Home Gym (Barbell + Dumbbells)": "Dumbbell Hammer Curl",
    "Dumbbells Only": "Dumbbell Hammer Curl",
    "Bodyweight Only": "Neutral-Grip Inverted Row"
+  },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
   },
   "cue": "Thumbs up and control the lowering.",
   "video": {
@@ -960,6 +1296,12 @@
    "Dumbbells Only": "Incline Dumbbell Curl",
    "Bodyweight Only": "Underhand Inverted Row (biceps focus)"
   },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
+  },
   "cue": "Arms hang straight down and stretch the biceps.",
   "video": {
    "url": "https://www.youtube.com/watch?v=DCe8f6vMe9A",
@@ -976,6 +1318,12 @@
    "Home Gym (Barbell + Dumbbells)": "Dumbbell Curl",
    "Dumbbells Only": "Dumbbell Curl",
    "Bodyweight Only": "Underhand Inverted Row (biceps focus)"
+  },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
   },
   "cue": "Constant tension and a slow lowering phase.",
   "video": {
@@ -994,6 +1342,12 @@
    "Dumbbells Only": "Dumbbell Overhead Triceps Extension",
    "Bodyweight Only": "Bench Dip"
   },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "optional"
+  },
   "cue": "Elbows pinned and full lockout.",
   "video": {
    "url": "https://www.youtube.com/watch?v=w_viR9hVi4A",
@@ -1010,6 +1364,12 @@
    "Home Gym (Barbell + Dumbbells)": "Barbell Skull Crusher",
    "Dumbbells Only": "Dumbbell Skull Crusher",
    "Bodyweight Only": "Diamond Push-Up"
+  },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
   },
   "cue": "Lower to the forehead and keep the elbows still.",
   "video": {
@@ -1028,6 +1388,12 @@
    "Dumbbells Only": "Dumbbell Overhead Triceps Extension",
    "Bodyweight Only": "Bodyweight Triceps Extension (bar or table)"
   },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
+  },
   "cue": "Elbows close to the ears and a deep stretch.",
   "video": {
    "url": "https://www.youtube.com/watch?v=fYqswDVbJDg",
@@ -1044,6 +1410,12 @@
    "Home Gym (Barbell + Dumbbells)": "Plank",
    "Dumbbells Only": "Plank",
    "Bodyweight Only": "Plank"
+  },
+  "weightByEquipment": {
+   "Full Gym": "none",
+   "Home Gym (Barbell + Dumbbells)": "none",
+   "Dumbbells Only": "none",
+   "Bodyweight Only": "none"
   },
   "cue": "Ribs down and squeeze the glutes.",
   "video": {
@@ -1062,6 +1434,12 @@
    "Dumbbells Only": "Dumbbell Plank Pull-Through",
    "Bodyweight Only": "Body Saw Plank"
   },
+  "weightByEquipment": {
+   "Full Gym": "none",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
+  },
   "cue": "Roll out only as far as you can keep the lower back flat.",
   "video": {
    "url": "https://www.youtube.com/watch?v=qeqofno2lSM",
@@ -1078,6 +1456,12 @@
    "Home Gym (Barbell + Dumbbells)": "Side Plank",
    "Dumbbells Only": "Side Plank",
    "Bodyweight Only": "Side Plank"
+  },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "none",
+   "Dumbbells Only": "none",
+   "Bodyweight Only": "none"
   },
   "cue": "Resist rotation and keep the hips square.",
   "video": {
@@ -1096,6 +1480,12 @@
    "Dumbbells Only": "Lying Leg Raise",
    "Bodyweight Only": "Lying Leg Raise"
   },
+  "weightByEquipment": {
+   "Full Gym": "none",
+   "Home Gym (Barbell + Dumbbells)": "none",
+   "Dumbbells Only": "none",
+   "Bodyweight Only": "none"
+  },
   "cue": "Curl the pelvis up and avoid swinging.",
   "video": {
    "url": "https://www.youtube.com/watch?v=G6a5267YpHM",
@@ -1112,6 +1502,12 @@
    "Home Gym (Barbell + Dumbbells)": "Dead Bug",
    "Dumbbells Only": "Dead Bug",
    "Bodyweight Only": "Dead Bug"
+  },
+  "weightByEquipment": {
+   "Full Gym": "none",
+   "Home Gym (Barbell + Dumbbells)": "none",
+   "Dumbbells Only": "none",
+   "Bodyweight Only": "none"
   },
   "cue": "Press the lower back into the floor.",
   "video": {
@@ -1130,6 +1526,12 @@
    "Dumbbells Only": "Bird Dog",
    "Bodyweight Only": "Bird Dog"
   },
+  "weightByEquipment": {
+   "Full Gym": "none",
+   "Home Gym (Barbell + Dumbbells)": "none",
+   "Dumbbells Only": "none",
+   "Bodyweight Only": "none"
+  },
   "cue": "Reach long and keep the hips level.",
   "video": {
    "url": "https://www.youtube.com/watch?v=k2azbhhuKuM",
@@ -1146,6 +1548,12 @@
    "Home Gym (Barbell + Dumbbells)": "Hollow Hold",
    "Dumbbells Only": "Hollow Hold",
    "Bodyweight Only": "Hollow Hold"
+  },
+  "weightByEquipment": {
+   "Full Gym": "none",
+   "Home Gym (Barbell + Dumbbells)": "none",
+   "Dumbbells Only": "none",
+   "Bodyweight Only": "none"
   },
   "cue": "Lower back stays on the floor.",
   "video": {
@@ -1164,6 +1572,12 @@
    "Dumbbells Only": "Dumbbell Russian Twist",
    "Bodyweight Only": "Bodyweight Russian Twist"
   },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
+  },
   "cue": "Rotate through the ribs, not just the arms.",
   "video": {
    "url": "https://www.youtube.com/watch?v=wkD8rjkodUI",
@@ -1180,6 +1594,12 @@
    "Home Gym (Barbell + Dumbbells)": "Dumbbell Weighted Crunch",
    "Dumbbells Only": "Dumbbell Weighted Crunch",
    "Bodyweight Only": "Bicycle Crunch"
+  },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
   },
   "cue": "Curl the ribs to the hips.",
   "video": {
@@ -1198,6 +1618,12 @@
    "Dumbbells Only": "Side Plank",
    "Bodyweight Only": "Side Plank"
   },
+  "weightByEquipment": {
+   "Full Gym": "none",
+   "Home Gym (Barbell + Dumbbells)": "none",
+   "Dumbbells Only": "none",
+   "Bodyweight Only": "none"
+  },
   "cue": "Stack the feet and lift the hips.",
   "video": {
    "url": "https://www.youtube.com/watch?v=0M-erHBl48U",
@@ -1214,6 +1640,12 @@
    "Home Gym (Barbell + Dumbbells)": "Dumbbell Farmer Carry",
    "Dumbbells Only": "Dumbbell Farmer Carry",
    "Bodyweight Only": "Loaded Backpack Carry"
+  },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "required"
   },
   "cue": "Walk tall with short quick steps.",
   "video": {
@@ -1232,6 +1664,12 @@
    "Dumbbells Only": "Dumbbell Suitcase Carry",
    "Bodyweight Only": "Single-Arm Loaded Backpack Carry"
   },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "required"
+  },
   "cue": "Stay upright and do not lean into the weight.",
   "video": {
    "url": "https://www.youtube.com/watch?v=y-hn_Ha1-RE",
@@ -1248,6 +1686,12 @@
    "Home Gym (Barbell + Dumbbells)": "Dumbbell Overhead Carry (single arm)",
    "Dumbbells Only": "Dumbbell Overhead Carry (single arm)",
    "Bodyweight Only": "Plank Shoulder Taps"
+  },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
   },
   "cue": "Biceps by the ear and ribs down.",
   "video": {
@@ -1266,6 +1710,12 @@
    "Dumbbells Only": "Dumbbell Front-Rack Carry",
    "Bodyweight Only": "Bear Crawl"
   },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
+  },
   "cue": "Low hips, drive with long steps.",
   "video": {
    "url": "https://www.youtube.com/watch?v=9XRRXaUpnLk",
@@ -1282,6 +1732,12 @@
    "Home Gym (Barbell + Dumbbells)": "Bear Crawl",
    "Dumbbells Only": "Bear Crawl",
    "Bodyweight Only": "Bear Crawl"
+  },
+  "weightByEquipment": {
+   "Full Gym": "none",
+   "Home Gym (Barbell + Dumbbells)": "none",
+   "Dumbbells Only": "none",
+   "Bodyweight Only": "none"
   },
   "cue": "Knees hover one inch off the floor.",
   "video": {
@@ -1300,6 +1756,12 @@
    "Dumbbells Only": "Shuttle Run (20 m)",
    "Bodyweight Only": "Shuttle Run (20 m)"
   },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "none",
+   "Dumbbells Only": "none",
+   "Bodyweight Only": "none"
+  },
   "cue": "Drive with legs and arms together.",
   "video": {
    "url": "https://www.youtube.com/watch?v=PHReR7tC_tw",
@@ -1316,6 +1778,12 @@
    "Home Gym (Barbell + Dumbbells)": "Dumbbell Squat to Row",
    "Dumbbells Only": "Dumbbell Squat to Row",
    "Bodyweight Only": "Jump Rope (or High Knees)"
+  },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
   },
   "cue": "Legs, then back, then arms.",
   "video": {
@@ -1334,6 +1802,12 @@
    "Dumbbells Only": "Dumbbell Thruster",
    "Bodyweight Only": "Squat Jump"
   },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
+  },
   "cue": "Hinge and pull the handles down with the lats.",
   "video": {
    "url": "https://www.youtube.com/watch?v=_hnYHWaw2B4",
@@ -1350,6 +1824,12 @@
    "Home Gym (Barbell + Dumbbells)": "Outdoor Run",
    "Dumbbells Only": "Outdoor Run",
    "Bodyweight Only": "Outdoor Run"
+  },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "none",
+   "Dumbbells Only": "none",
+   "Bodyweight Only": "none"
   },
   "cue": "Stay relaxed and breathe in rhythm.",
   "video": {
@@ -1368,6 +1848,12 @@
    "Dumbbells Only": "Jump Rope",
    "Bodyweight Only": "Jump Rope"
   },
+  "weightByEquipment": {
+   "Full Gym": "none",
+   "Home Gym (Barbell + Dumbbells)": "none",
+   "Dumbbells Only": "none",
+   "Bodyweight Only": "none"
+  },
   "cue": "Small hops and quiet landings.",
   "video": {
    "url": "https://www.youtube.com/watch?v=aFoektJK9dU",
@@ -1384,6 +1870,12 @@
    "Home Gym (Barbell + Dumbbells)": "Burpee",
    "Dumbbells Only": "Burpee",
    "Bodyweight Only": "Burpee"
+  },
+  "weightByEquipment": {
+   "Full Gym": "none",
+   "Home Gym (Barbell + Dumbbells)": "none",
+   "Dumbbells Only": "none",
+   "Bodyweight Only": "none"
   },
   "cue": "Chest to the floor, jump, repeat.",
   "video": {
@@ -1402,6 +1894,12 @@
    "Dumbbells Only": "Mountain Climber",
    "Bodyweight Only": "Mountain Climber"
   },
+  "weightByEquipment": {
+   "Full Gym": "none",
+   "Home Gym (Barbell + Dumbbells)": "none",
+   "Dumbbells Only": "none",
+   "Bodyweight Only": "none"
+  },
   "cue": "Hips low and fast knees.",
   "video": {
    "url": "https://www.youtube.com/watch?v=OR1eel_5oAY",
@@ -1418,6 +1916,12 @@
    "Home Gym (Barbell + Dumbbells)": "Barbell Thruster",
    "Dumbbells Only": "Dumbbell Thruster",
    "Bodyweight Only": "Squat Jump"
+  },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
   },
   "cue": "Squat to a press in one motion.",
   "video": {
@@ -1436,6 +1940,12 @@
    "Dumbbells Only": "Dumbbell Complex (row, clean, press)",
    "Bodyweight Only": "Burpee to Tuck Jump"
   },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
+  },
   "cue": "Move from one lift to the next without setting the weight down.",
   "video": {
    "url": "https://www.youtube.com/watch?v=l5EhQoHLpPI",
@@ -1452,6 +1962,12 @@
    "Home Gym (Barbell + Dumbbells)": "Dumbbell Clean and Press",
    "Dumbbells Only": "Dumbbell Clean and Press",
    "Bodyweight Only": "Squat Thrust with Jump"
+  },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
   },
   "cue": "Pull the weight to the shoulders and press overhead.",
   "video": {
@@ -1470,6 +1986,12 @@
    "Dumbbells Only": "Shuttle Run (20 m)",
    "Bodyweight Only": "Shuttle Run (20 m)"
   },
+  "weightByEquipment": {
+   "Full Gym": "none",
+   "Home Gym (Barbell + Dumbbells)": "none",
+   "Dumbbells Only": "none",
+   "Bodyweight Only": "none"
+  },
   "cue": "Touch the line each time and stay low on the turn.",
   "video": {
    "url": "https://www.youtube.com/watch?v=3-iZMS6twcE",
@@ -1486,6 +2008,12 @@
    "Home Gym (Barbell + Dumbbells)": "Brisk Walk or Easy Jog",
    "Dumbbells Only": "Brisk Walk or Easy Jog",
    "Bodyweight Only": "Brisk Walk or Easy Jog"
+  },
+  "weightByEquipment": {
+   "Full Gym": "none",
+   "Home Gym (Barbell + Dumbbells)": "none",
+   "Dumbbells Only": "none",
+   "Bodyweight Only": "none"
   },
   "cue": "Breathe through the nose and keep it conversational.",
   "video": {
@@ -1504,6 +2032,12 @@
    "Dumbbells Only": "Full Rest",
    "Bodyweight Only": "Full Rest"
   },
+  "weightByEquipment": {
+   "Full Gym": "none",
+   "Home Gym (Barbell + Dumbbells)": "none",
+   "Dumbbells Only": "none",
+   "Bodyweight Only": "none"
+  },
   "cue": "Sleep well, hydrate and eat enough protein. An easy walk is optional.",
   "howTo": "Rest is when your body actually gets stronger. Aim for 7 to 9 hours of sleep, eat enough protein (a palm-sized portion at each meal), drink water, and take an easy walk if you feel like it. Skipping a hard session today protects tomorrow's."
  },
@@ -1515,6 +2049,12 @@
    "Home Gym (Barbell + Dumbbells)": "Sprawl",
    "Dumbbells Only": "Sprawl",
    "Bodyweight Only": "Sprawl"
+  },
+  "weightByEquipment": {
+   "Full Gym": "none",
+   "Home Gym (Barbell + Dumbbells)": "none",
+   "Dumbbells Only": "none",
+   "Bodyweight Only": "none"
   },
   "cue": "Hips down fast and pop back up.",
   "video": {
@@ -1533,6 +2073,12 @@
    "Dumbbells Only": "Shadow Boxing Rounds",
    "Bodyweight Only": "Shadow Boxing Rounds"
   },
+  "weightByEquipment": {
+   "Full Gym": "none",
+   "Home Gym (Barbell + Dumbbells)": "none",
+   "Dumbbells Only": "none",
+   "Bodyweight Only": "none"
+  },
   "cue": "Stay light on the feet and keep the hands up.",
   "video": {
    "url": "https://www.youtube.com/watch?v=ou8SvZnk1Uo",
@@ -1549,6 +2095,12 @@
    "Home Gym (Barbell + Dumbbells)": "Burpee Broad Jump",
    "Dumbbells Only": "Burpee Broad Jump",
    "Bodyweight Only": "Burpee Broad Jump"
+  },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "none",
+   "Dumbbells Only": "none",
+   "Bodyweight Only": "none"
   },
   "cue": "Slam through the whole body.",
   "video": {
@@ -1567,6 +2119,12 @@
    "Dumbbells Only": "Dumbbell Woodchop",
    "Bodyweight Only": "Bodyweight Woodchop"
   },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
+  },
   "cue": "Rotate from the hips.",
   "video": {
    "url": "https://www.youtube.com/watch?v=tH8ZeVgupYY",
@@ -1583,6 +2141,12 @@
    "Home Gym (Barbell + Dumbbells)": "Dumbbell Turkish Get-Up",
    "Dumbbells Only": "Dumbbell Turkish Get-Up",
    "Bodyweight Only": "Bodyweight Get-Up"
+  },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
   },
   "cue": "Eyes on the weight and move one step at a time.",
   "video": {
@@ -1601,6 +2165,12 @@
    "Dumbbells Only": "Dumbbell Snatch",
    "Bodyweight Only": "Broad Jump"
   },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
+  },
   "cue": "Pull high and punch through at the top.",
   "video": {
    "url": "https://www.youtube.com/watch?v=zYAcRcT5hRg",
@@ -1617,6 +2187,12 @@
    "Home Gym (Barbell + Dumbbells)": "Barbell Power Clean",
    "Dumbbells Only": "Dumbbell Hang Power Clean",
    "Bodyweight Only": "Broad Jump"
+  },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
   },
   "cue": "Jump, shrug, and catch with elbows fast.",
   "video": {
@@ -1635,6 +2211,12 @@
    "Dumbbells Only": "Dumbbell Jump Squat (light)",
    "Bodyweight Only": "Jump Squat"
   },
+  "weightByEquipment": {
+   "Full Gym": "none",
+   "Home Gym (Barbell + Dumbbells)": "none",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
+  },
   "cue": "Land softly and reset.",
   "video": {
    "url": "https://www.youtube.com/watch?v=tZSYZdtbONc",
@@ -1651,6 +2233,12 @@
    "Home Gym (Barbell + Dumbbells)": "Box Jump (sturdy box)",
    "Dumbbells Only": "Box Jump",
    "Bodyweight Only": "Tuck Jump"
+  },
+  "weightByEquipment": {
+   "Full Gym": "none",
+   "Home Gym (Barbell + Dumbbells)": "none",
+   "Dumbbells Only": "none",
+   "Bodyweight Only": "none"
   },
   "cue": "Step down after each rep.",
   "video": {
@@ -1669,6 +2257,12 @@
    "Dumbbells Only": "Broad Jump",
    "Bodyweight Only": "Broad Jump"
   },
+  "weightByEquipment": {
+   "Full Gym": "none",
+   "Home Gym (Barbell + Dumbbells)": "none",
+   "Dumbbells Only": "none",
+   "Bodyweight Only": "none"
+  },
   "cue": "Swing the arms and stick the landing.",
   "video": {
    "url": "https://www.youtube.com/watch?v=z1IDJMMg024",
@@ -1685,6 +2279,12 @@
    "Home Gym (Barbell + Dumbbells)": "Plyometric Push-Up",
    "Dumbbells Only": "Plyometric Push-Up",
    "Bodyweight Only": "Plyometric Push-Up"
+  },
+  "weightByEquipment": {
+   "Full Gym": "none",
+   "Home Gym (Barbell + Dumbbells)": "none",
+   "Dumbbells Only": "none",
+   "Bodyweight Only": "none"
   },
   "cue": "Push the floor away hard and land softly.",
   "video": {
@@ -1703,6 +2303,12 @@
    "Dumbbells Only": "Lateral Bound",
    "Bodyweight Only": "Lateral Bound"
   },
+  "weightByEquipment": {
+   "Full Gym": "none",
+   "Home Gym (Barbell + Dumbbells)": "none",
+   "Dumbbells Only": "none",
+   "Bodyweight Only": "none"
+  },
   "cue": "Push off one foot and stick the landing.",
   "video": {
    "url": "https://www.youtube.com/watch?v=soqQy4dzEts",
@@ -1719,6 +2325,12 @@
    "Home Gym (Barbell + Dumbbells)": "Skater Jump",
    "Dumbbells Only": "Skater Jump",
    "Bodyweight Only": "Skater Jump"
+  },
+  "weightByEquipment": {
+   "Full Gym": "none",
+   "Home Gym (Barbell + Dumbbells)": "none",
+   "Dumbbells Only": "none",
+   "Bodyweight Only": "none"
   },
   "cue": "Jump sideways and land on one foot.",
   "video": {
@@ -1737,6 +2349,12 @@
    "Dumbbells Only": "Glute Bridge",
    "Bodyweight Only": "Glute Bridge"
   },
+  "weightByEquipment": {
+   "Full Gym": "none",
+   "Home Gym (Barbell + Dumbbells)": "none",
+   "Dumbbells Only": "none",
+   "Bodyweight Only": "none"
+  },
   "cue": "Drive through the heels and squeeze at the top.",
   "video": {
    "url": "https://www.youtube.com/watch?v=EEtd0uY-bMw",
@@ -1753,6 +2371,12 @@
    "Home Gym (Barbell + Dumbbells)": "90/90 Hip Switch",
    "Dumbbells Only": "90/90 Hip Switch",
    "Bodyweight Only": "90/90 Hip Switch"
+  },
+  "weightByEquipment": {
+   "Full Gym": "none",
+   "Home Gym (Barbell + Dumbbells)": "none",
+   "Dumbbells Only": "none",
+   "Bodyweight Only": "none"
   },
   "cue": "Sit tall and move slowly.",
   "video": {
@@ -1771,6 +2395,12 @@
    "Dumbbells Only": "Half-Kneeling Hip Flexor Stretch",
    "Bodyweight Only": "Half-Kneeling Hip Flexor Stretch"
   },
+  "weightByEquipment": {
+   "Full Gym": "none",
+   "Home Gym (Barbell + Dumbbells)": "none",
+   "Dumbbells Only": "none",
+   "Bodyweight Only": "none"
+  },
   "cue": "Tuck the pelvis and squeeze the rear glute.",
   "video": {
    "url": "https://www.youtube.com/watch?v=iZ1eZBY4fwM",
@@ -1787,6 +2417,12 @@
    "Home Gym (Barbell + Dumbbells)": "Cat-Cow",
    "Dumbbells Only": "Cat-Cow",
    "Bodyweight Only": "Cat-Cow"
+  },
+  "weightByEquipment": {
+   "Full Gym": "none",
+   "Home Gym (Barbell + Dumbbells)": "none",
+   "Dumbbells Only": "none",
+   "Bodyweight Only": "none"
   },
   "cue": "Move the whole spine with each breath.",
   "video": {
@@ -1805,6 +2441,12 @@
    "Dumbbells Only": "Open Book Thoracic Rotation",
    "Bodyweight Only": "Open Book Thoracic Rotation"
   },
+  "weightByEquipment": {
+   "Full Gym": "none",
+   "Home Gym (Barbell + Dumbbells)": "none",
+   "Dumbbells Only": "none",
+   "Bodyweight Only": "none"
+  },
   "cue": "Follow the hand with the eyes.",
   "video": {
    "url": "https://www.youtube.com/watch?v=rDviWORCWEw",
@@ -1821,6 +2463,12 @@
    "Home Gym (Barbell + Dumbbells)": "Child's Pose",
    "Dumbbells Only": "Child's Pose",
    "Bodyweight Only": "Child's Pose"
+  },
+  "weightByEquipment": {
+   "Full Gym": "none",
+   "Home Gym (Barbell + Dumbbells)": "none",
+   "Dumbbells Only": "none",
+   "Bodyweight Only": "none"
   },
   "cue": "Breathe into the lower ribs.",
   "video": {
@@ -1839,6 +2487,12 @@
    "Dumbbells Only": "Deep Squat Hold",
    "Bodyweight Only": "Deep Squat Hold"
   },
+  "weightByEquipment": {
+   "Full Gym": "none",
+   "Home Gym (Barbell + Dumbbells)": "none",
+   "Dumbbells Only": "none",
+   "Bodyweight Only": "none"
+  },
   "cue": "Heels down and chest tall.",
   "video": {
    "url": "https://www.youtube.com/watch?v=0wzrgyAurT8",
@@ -1855,6 +2509,12 @@
    "Home Gym (Barbell + Dumbbells)": "Wall Slide",
    "Dumbbells Only": "Wall Slide",
    "Bodyweight Only": "Wall Slide"
+  },
+  "weightByEquipment": {
+   "Full Gym": "none",
+   "Home Gym (Barbell + Dumbbells)": "none",
+   "Dumbbells Only": "none",
+   "Bodyweight Only": "none"
   },
   "cue": "Keep the ribs down and forearms on the wall.",
   "video": {
@@ -1873,6 +2533,12 @@
    "Dumbbells Only": "Thread the Needle",
    "Bodyweight Only": "Thread the Needle"
   },
+  "weightByEquipment": {
+   "Full Gym": "none",
+   "Home Gym (Barbell + Dumbbells)": "none",
+   "Dumbbells Only": "none",
+   "Bodyweight Only": "none"
+  },
   "cue": "Reach under and rotate slowly.",
   "video": {
    "url": "https://www.youtube.com/watch?v=oAQ_qycUj5o",
@@ -1889,6 +2555,12 @@
    "Home Gym (Barbell + Dumbbells)": "Prone Y Raise Hold",
    "Dumbbells Only": "Prone Y Raise Hold",
    "Bodyweight Only": "Prone Y Raise Hold"
+  },
+  "weightByEquipment": {
+   "Full Gym": "none",
+   "Home Gym (Barbell + Dumbbells)": "none",
+   "Dumbbells Only": "none",
+   "Bodyweight Only": "none"
   },
   "cue": "Relax the shoulders and hang long.",
   "video": {
@@ -1907,6 +2579,12 @@
    "Dumbbells Only": "Doorway Pec Stretch",
    "Bodyweight Only": "Doorway Pec Stretch"
   },
+  "weightByEquipment": {
+   "Full Gym": "none",
+   "Home Gym (Barbell + Dumbbells)": "none",
+   "Dumbbells Only": "none",
+   "Bodyweight Only": "none"
+  },
   "cue": "Elbow at shoulder height and lean through.",
   "video": {
    "url": "https://www.youtube.com/watch?v=B9uY01NoqBg",
@@ -1923,6 +2601,12 @@
    "Home Gym (Barbell + Dumbbells)": "World's Greatest Stretch",
    "Dumbbells Only": "World's Greatest Stretch",
    "Bodyweight Only": "World's Greatest Stretch"
+  },
+  "weightByEquipment": {
+   "Full Gym": "none",
+   "Home Gym (Barbell + Dumbbells)": "none",
+   "Dumbbells Only": "none",
+   "Bodyweight Only": "none"
   },
   "cue": "Lunge, rotate, then reach.",
   "video": {
@@ -1941,6 +2625,12 @@
    "Dumbbells Only": "Cossack Squat",
    "Bodyweight Only": "Cossack Squat"
   },
+  "weightByEquipment": {
+   "Full Gym": "none",
+   "Home Gym (Barbell + Dumbbells)": "none",
+   "Dumbbells Only": "none",
+   "Bodyweight Only": "none"
+  },
   "cue": "Sit into one hip and keep the other leg long.",
   "video": {
    "url": "https://www.youtube.com/watch?v=tpczTeSkHz0",
@@ -1957,6 +2647,12 @@
    "Home Gym (Barbell + Dumbbells)": "Supine Hamstring Stretch",
    "Dumbbells Only": "Supine Hamstring Stretch",
    "Bodyweight Only": "Supine Hamstring Stretch"
+  },
+  "weightByEquipment": {
+   "Full Gym": "none",
+   "Home Gym (Barbell + Dumbbells)": "none",
+   "Dumbbells Only": "none",
+   "Bodyweight Only": "none"
   },
   "cue": "Keep the leg straight and relax the neck.",
   "video": {
@@ -1975,6 +2671,12 @@
    "Dumbbells Only": "Couch Stretch",
    "Bodyweight Only": "Couch Stretch"
   },
+  "weightByEquipment": {
+   "Full Gym": "none",
+   "Home Gym (Barbell + Dumbbells)": "none",
+   "Dumbbells Only": "none",
+   "Bodyweight Only": "none"
+  },
   "cue": "Back knee near the wall and ribs down.",
   "video": {
    "url": "https://www.youtube.com/watch?v=agbOuqQ7G_k",
@@ -1991,6 +2693,12 @@
    "Home Gym (Barbell + Dumbbells)": "Pigeon Stretch",
    "Dumbbells Only": "Pigeon Stretch",
    "Bodyweight Only": "Pigeon Stretch"
+  },
+  "weightByEquipment": {
+   "Full Gym": "none",
+   "Home Gym (Barbell + Dumbbells)": "none",
+   "Dumbbells Only": "none",
+   "Bodyweight Only": "none"
   },
   "cue": "Fold forward slowly.",
   "video": {
@@ -2009,6 +2717,12 @@
    "Dumbbells Only": "Ankle Rock",
    "Bodyweight Only": "Ankle Rock"
   },
+  "weightByEquipment": {
+   "Full Gym": "none",
+   "Home Gym (Barbell + Dumbbells)": "none",
+   "Dumbbells Only": "none",
+   "Bodyweight Only": "none"
+  },
   "cue": "Drive the knee over the toes with the heel down.",
   "video": {
    "url": "https://www.youtube.com/watch?v=Gs4AyvJpG1M",
@@ -2025,6 +2739,12 @@
    "Home Gym (Barbell + Dumbbells)": "Barbell Zercher Squat (rack)",
    "Dumbbells Only": "Dumbbell Goblet Squat (pause at bottom)",
    "Bodyweight Only": "Bodyweight Squat (arms crossed, 3 sec down)"
+  },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
   },
   "cue": "Bar in the elbow crease, chest tall, sit between the hips.",
   "video": {
@@ -2043,6 +2763,12 @@
    "Dumbbells Only": "Dumbbell Heel-Elevated Goblet Squat",
    "Bodyweight Only": "Sissy Squat (hold a post)"
   },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
+  },
   "cue": "Pause at the top and lower under control.",
   "video": {
    "url": "https://www.youtube.com/watch?v=3zWKiW9BBpo",
@@ -2059,6 +2785,12 @@
    "Home Gym (Barbell + Dumbbells)": "Barbell Curtsy Lunge",
    "Dumbbells Only": "Dumbbell Curtsy Lunge",
    "Bodyweight Only": "Bodyweight Curtsy Lunge"
+  },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
   },
   "cue": "Step back and across, keep the front knee over the foot.",
   "video": {
@@ -2077,6 +2809,12 @@
    "Dumbbells Only": "Box Pistol Squat (assisted)",
    "Bodyweight Only": "Box Pistol Squat (assisted)"
   },
+  "weightByEquipment": {
+   "Full Gym": "none",
+   "Home Gym (Barbell + Dumbbells)": "none",
+   "Dumbbells Only": "none",
+   "Bodyweight Only": "none"
+  },
   "cue": "Sit to a box on one leg and keep the heel down.",
   "video": {
    "url": "https://www.youtube.com/watch?v=vq5-vdgJc0I",
@@ -2093,6 +2831,12 @@
    "Home Gym (Barbell + Dumbbells)": "Sissy Squat (hold a post)",
    "Dumbbells Only": "Sissy Squat (hold a post)",
    "Bodyweight Only": "Sissy Squat (hold a post)"
+  },
+  "weightByEquipment": {
+   "Full Gym": "none",
+   "Home Gym (Barbell + Dumbbells)": "none",
+   "Dumbbells Only": "none",
+   "Bodyweight Only": "none"
   },
   "cue": "Lean back, knees forward, hips locked in line.",
   "video": {
@@ -2111,6 +2855,12 @@
    "Dumbbells Only": "Dumbbell Forward Lunge",
    "Bodyweight Only": "Bodyweight Forward Lunge"
   },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
+  },
   "cue": "Step long, drop the back knee, push back to standing.",
   "video": {
    "url": "https://www.youtube.com/watch?v=B7VQJiVv3xw",
@@ -2127,6 +2877,12 @@
    "Home Gym (Barbell + Dumbbells)": "Barbell Heel-Elevated Front Squat",
    "Dumbbells Only": "Dumbbell Heel-Elevated Goblet Squat",
    "Bodyweight Only": "Heel-Elevated Bodyweight Squat"
+  },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
   },
   "cue": "Heels on a plate, knees travel forward, torso upright.",
   "video": {
@@ -2145,6 +2901,12 @@
    "Dumbbells Only": "Dumbbell Lateral Step-Up",
    "Bodyweight Only": "Bodyweight Lateral Step-Up"
   },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
+  },
   "cue": "Stand beside the box, step up with the near leg and lower slowly.",
   "video": {
    "url": "https://www.youtube.com/watch?v=z6WChpJB08Q",
@@ -2161,6 +2923,12 @@
    "Home Gym (Barbell + Dumbbells)": "Weighted Wall Sit (plate on lap)",
    "Dumbbells Only": "Dumbbell Wall Sit (dumbbell on lap)",
    "Bodyweight Only": "Bodyweight Wall Sit"
+  },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
   },
   "cue": "Thighs parallel, back flat on the wall.",
   "video": {
@@ -2179,6 +2947,12 @@
    "Dumbbells Only": "Dumbbell Sumo Squat",
    "Bodyweight Only": "Bodyweight Sumo Squat"
   },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
+  },
   "cue": "Wide stance, toes out, knees track over the toes.",
   "video": {
    "url": "https://www.youtube.com/watch?v=Sq88Uw0roVU",
@@ -2195,6 +2969,12 @@
    "Home Gym (Barbell + Dumbbells)": "Barbell Stiff-Leg Deadlift",
    "Dumbbells Only": "Dumbbell Stiff-Leg Deadlift",
    "Bodyweight Only": "Bodyweight Stiff-Leg Good Morning"
+  },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
   },
   "cue": "Knees nearly straight, hinge until the hamstrings stretch.",
   "video": {
@@ -2213,6 +2993,12 @@
    "Dumbbells Only": "Dumbbell Deadlift from Blocks",
    "Bodyweight Only": "Single-Leg Hip Hinge (bodyweight)"
   },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
+  },
   "cue": "Bar starts at the knee, lock out with the glutes.",
   "video": {
    "url": "https://www.youtube.com/watch?v=e11lVmLsvFU",
@@ -2229,6 +3015,12 @@
    "Home Gym (Barbell + Dumbbells)": "Single-Leg Barbell Hip Thrust",
    "Dumbbells Only": "Single-Leg Dumbbell Hip Thrust",
    "Bodyweight Only": "Single-Leg Hip Thrust (bodyweight)"
+  },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
   },
   "cue": "Ribs down, drive through the heel, squeeze at the top.",
   "video": {
@@ -2247,6 +3039,12 @@
    "Dumbbells Only": "Dumbbell Romanian Deadlift",
    "Bodyweight Only": "Bodyweight Hip Hinge (hands behind head)"
   },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
+  },
   "cue": "Hinge back, then snap the hips forward.",
   "video": {
    "url": "https://www.youtube.com/watch?v=OkcryKUZTZs",
@@ -2263,6 +3061,12 @@
    "Home Gym (Barbell + Dumbbells)": "Nordic Hamstring Curl (anchored)",
    "Dumbbells Only": "Nordic Hamstring Curl (anchored)",
    "Bodyweight Only": "Nordic Hamstring Curl (anchored)"
+  },
+  "weightByEquipment": {
+   "Full Gym": "none",
+   "Home Gym (Barbell + Dumbbells)": "none",
+   "Dumbbells Only": "none",
+   "Bodyweight Only": "none"
   },
   "cue": "Lower slowly with a straight hip line and catch yourself at the floor.",
   "video": {
@@ -2281,6 +3085,12 @@
    "Dumbbells Only": "Slider Hamstring Curl",
    "Bodyweight Only": "Slider Hamstring Curl (towel on a smooth floor)"
   },
+  "weightByEquipment": {
+   "Full Gym": "none",
+   "Home Gym (Barbell + Dumbbells)": "none",
+   "Dumbbells Only": "none",
+   "Bodyweight Only": "none"
+  },
   "cue": "Bridge up, slide out slowly, curl back.",
   "video": {
    "url": "https://www.youtube.com/watch?v=HAQpsaX3s2o",
@@ -2297,6 +3107,12 @@
    "Home Gym (Barbell + Dumbbells)": "Barbell Seated Calf Raise",
    "Dumbbells Only": "Dumbbell Seated Calf Raise",
    "Bodyweight Only": "Bodyweight Seated Calf Raise (pulses)"
+  },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
   },
   "cue": "Bent knees target the soleus. Pause at the top.",
   "video": {
@@ -2315,6 +3131,12 @@
    "Dumbbells Only": "Banded Lateral Walk",
    "Bodyweight Only": "Side-Lying Leg Raise (bodyweight)"
   },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
+  },
   "cue": "Stay in a quarter squat and keep tension on the band.",
   "video": {
    "url": "https://www.youtube.com/watch?v=rPTkrAJ6Fh4",
@@ -2331,6 +3153,12 @@
    "Home Gym (Barbell + Dumbbells)": "Bench Reverse Hyperextension",
    "Dumbbells Only": "Bench Reverse Hyperextension (dumbbell between feet)",
    "Bodyweight Only": "Prone Reverse Hyperextension (bench or floor)"
+  },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "none",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
   },
   "cue": "Swing the legs up with control and avoid over-arching.",
   "video": {
@@ -2349,6 +3177,12 @@
    "Dumbbells Only": "Dumbbell Bench Press (hips lifted)",
    "Bodyweight Only": "Decline Push-Up (feet elevated)"
   },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
+  },
   "cue": "Slight decline, bar to the lower chest.",
   "video": {
    "url": "https://www.youtube.com/watch?v=16yItsCGnsw",
@@ -2365,6 +3199,12 @@
    "Home Gym (Barbell + Dumbbells)": "Barbell Bench Press",
    "Dumbbells Only": "Dumbbell Bench Press",
    "Bodyweight Only": "Push-Up"
+  },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
   },
   "cue": "Set the handles at mid-chest and press without shrugging.",
   "video": {
@@ -2383,6 +3223,12 @@
    "Dumbbells Only": "Pike Push-Up",
    "Bodyweight Only": "Pike Push-Up"
   },
+  "weightByEquipment": {
+   "Full Gym": "none",
+   "Home Gym (Barbell + Dumbbells)": "none",
+   "Dumbbells Only": "none",
+   "Bodyweight Only": "none"
+  },
   "cue": "Hips high, head between the arms, press the crown forward.",
   "video": {
    "url": "https://www.youtube.com/watch?v=shEnAXgc9y4",
@@ -2399,6 +3245,12 @@
    "Home Gym (Barbell + Dumbbells)": "Diamond Push-Up",
    "Dumbbells Only": "Diamond Push-Up",
    "Bodyweight Only": "Diamond Push-Up"
+  },
+  "weightByEquipment": {
+   "Full Gym": "none",
+   "Home Gym (Barbell + Dumbbells)": "none",
+   "Dumbbells Only": "none",
+   "Bodyweight Only": "none"
   },
   "cue": "Hands form a diamond under the chest, elbows close.",
   "video": {
@@ -2417,6 +3269,12 @@
    "Dumbbells Only": "Dumbbell Chest Fly",
    "Bodyweight Only": "Wide Push-Up"
   },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
+  },
   "cue": "Soft elbows, bring the hands together in an arc.",
   "video": {
    "url": "https://www.youtube.com/watch?v=taI4XduLpTk",
@@ -2433,6 +3291,12 @@
    "Home Gym (Barbell + Dumbbells)": "Dumbbell Chest Fly",
    "Dumbbells Only": "Dumbbell Chest Fly",
    "Bodyweight Only": "Wide Push-Up"
+  },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
   },
   "cue": "Squeeze the chest and keep the shoulders back.",
   "video": {
@@ -2451,6 +3315,12 @@
    "Dumbbells Only": "Dumbbell Z Press",
    "Bodyweight Only": "Pike Push-Up"
   },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
+  },
   "cue": "Sit on the floor with legs straight and do not lean back.",
   "video": {
    "url": "https://www.youtube.com/watch?v=DkI_hV92ZKg",
@@ -2467,6 +3337,12 @@
    "Home Gym (Barbell + Dumbbells)": "Dumbbell Front Raise",
    "Dumbbells Only": "Dumbbell Front Raise",
    "Bodyweight Only": "Backpack Front Raise"
+  },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "required"
   },
   "cue": "Raise to eye level with no swing.",
   "video": {
@@ -2485,6 +3361,12 @@
    "Dumbbells Only": "Standing Dumbbell Press",
    "Bodyweight Only": "Pike Push-Up"
   },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
+  },
   "cue": "Squeeze the glutes and press straight overhead without leaning.",
   "video": {
    "url": "https://www.youtube.com/watch?v=guW_ENwLOMI",
@@ -2501,6 +3383,12 @@
    "Home Gym (Barbell + Dumbbells)": "Dumbbell Lateral Raise",
    "Dumbbells Only": "Dumbbell Lateral Raise",
    "Bodyweight Only": "Backpack Lateral Raise"
+  },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "required"
   },
   "cue": "Lead with the elbow and stop at shoulder height.",
   "video": {
@@ -2519,6 +3407,12 @@
    "Dumbbells Only": "Dumbbell Triceps Kickback",
    "Bodyweight Only": "Bench Dip"
   },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "optional"
+  },
   "cue": "Upper arm pinned to the torso, extend fully.",
   "video": {
    "url": "https://www.youtube.com/watch?v=EnTHDwZQ2dY",
@@ -2535,6 +3429,12 @@
    "Home Gym (Barbell + Dumbbells)": "Barbell JM Press",
    "Dumbbells Only": "Dumbbell JM Press",
    "Bodyweight Only": "Close-Grip Push-Up"
+  },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
   },
   "cue": "Elbows in, lower to the upper chest and press back.",
   "video": {
@@ -2553,6 +3453,12 @@
    "Dumbbells Only": "Dumbbell Row",
    "Bodyweight Only": "Inverted Row (sturdy table or rail)"
   },
+  "weightByEquipment": {
+   "Full Gym": "none",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
+  },
   "cue": "Body in a straight line, pull the chest to the bar.",
   "video": {
    "url": "https://www.youtube.com/watch?v=GdyhjXlxE-U",
@@ -2569,6 +3475,12 @@
    "Home Gym (Barbell + Dumbbells)": "Landmine Meadows Row (barbell in a corner)",
    "Dumbbells Only": "Dumbbell Row (staggered stance)",
    "Bodyweight Only": "Backpack Row (staggered stance)"
+  },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "required"
   },
   "cue": "Stagger the stance, row to the hip and squeeze the lat.",
   "video": {
@@ -2587,6 +3499,12 @@
    "Dumbbells Only": "Dumbbell Chest-Supported Row",
    "Bodyweight Only": "Inverted Row (sturdy table or rail)"
   },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
+  },
   "cue": "Chest up, pull to the lower ribs.",
   "video": {
    "url": "https://www.youtube.com/watch?v=oa-WYYfTYcM",
@@ -2603,6 +3521,12 @@
    "Home Gym (Barbell + Dumbbells)": "Dumbbell Row",
    "Dumbbells Only": "Dumbbell Row",
    "Bodyweight Only": "Inverted Row (sturdy table or rail)"
+  },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
   },
   "cue": "Row to the hip and let the shoulder blade glide.",
   "video": {
@@ -2621,6 +3545,12 @@
    "Dumbbells Only": "Neutral-Grip Pull-Up",
    "Bodyweight Only": "Neutral-Grip Pull-Up (parallel bars or rings)"
   },
+  "weightByEquipment": {
+   "Full Gym": "optional",
+   "Home Gym (Barbell + Dumbbells)": "optional",
+   "Dumbbells Only": "optional",
+   "Bodyweight Only": "optional"
+  },
   "cue": "Palms facing, chest to the bar.",
   "video": {
    "url": "https://www.youtube.com/watch?v=fGv2Sxw9SDQ",
@@ -2637,6 +3567,12 @@
    "Home Gym (Barbell + Dumbbells)": "Wide-Grip Pull-Up",
    "Dumbbells Only": "Wide-Grip Pull-Up",
    "Bodyweight Only": "Wide-Grip Pull-Up"
+  },
+  "weightByEquipment": {
+   "Full Gym": "optional",
+   "Home Gym (Barbell + Dumbbells)": "optional",
+   "Dumbbells Only": "optional",
+   "Bodyweight Only": "optional"
   },
   "cue": "Hands wider than the shoulders, drive the elbows to the ribs.",
   "video": {
@@ -2655,6 +3591,12 @@
    "Dumbbells Only": "Scapular Pull-Up",
    "Bodyweight Only": "Scapular Pull-Up"
   },
+  "weightByEquipment": {
+   "Full Gym": "none",
+   "Home Gym (Barbell + Dumbbells)": "none",
+   "Dumbbells Only": "none",
+   "Bodyweight Only": "none"
+  },
   "cue": "Hang with straight arms and pull the shoulder blades down.",
   "video": {
    "url": "https://www.youtube.com/watch?v=-ZIpSoTRsuE",
@@ -2671,6 +3613,12 @@
    "Home Gym (Barbell + Dumbbells)": "Dumbbell Pullover",
    "Dumbbells Only": "Dumbbell Pullover",
    "Bodyweight Only": "Backpack Pullover (lying)"
+  },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "required"
   },
   "cue": "Reach back with the ribs down and pull with the lats.",
   "video": {
@@ -2689,6 +3637,12 @@
    "Dumbbells Only": "Band Pull-Apart",
    "Bodyweight Only": "Towel Pull-Apart (isometric)"
   },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
+  },
   "cue": "Arms straight, pull the band apart at chest level and squeeze.",
   "video": {
    "url": "https://www.youtube.com/watch?v=smSSXITNpCI",
@@ -2705,6 +3659,12 @@
    "Home Gym (Barbell + Dumbbells)": "Barbell Shrug",
    "Dumbbells Only": "Dumbbell Shrug",
    "Bodyweight Only": "Backpack Shrug"
+  },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "required"
   },
   "cue": "Lift straight up, hold, lower slowly.",
   "video": {
@@ -2723,6 +3683,12 @@
    "Dumbbells Only": "Dumbbell Preacher Curl (incline bench)",
    "Bodyweight Only": "Towel Curl (isometric)"
   },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
+  },
   "cue": "Full range, stretch at the bottom without bouncing.",
   "video": {
    "url": "https://www.youtube.com/watch?v=BPmUhDtdQfw",
@@ -2739,6 +3705,12 @@
    "Home Gym (Barbell + Dumbbells)": "Dumbbell Concentration Curl",
    "Dumbbells Only": "Dumbbell Concentration Curl",
    "Bodyweight Only": "Backpack Concentration Curl"
+  },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "required"
   },
   "cue": "Elbow on the inner thigh and curl without swinging.",
   "video": {
@@ -2757,6 +3729,12 @@
    "Dumbbells Only": "Dumbbell Zottman Curl",
    "Bodyweight Only": "Backpack Zottman Curl"
   },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "required"
+  },
   "cue": "Curl palms up, rotate at the top, lower palms down.",
   "video": {
    "url": "https://www.youtube.com/watch?v=RiwNqRqNzb8",
@@ -2773,6 +3751,12 @@
    "Home Gym (Barbell + Dumbbells)": "Barbell Reverse Curl",
    "Dumbbells Only": "Dumbbell Reverse Curl",
    "Bodyweight Only": "Backpack Reverse Curl"
+  },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "required"
   },
   "cue": "Overhand grip, elbows pinned, wrists straight.",
   "video": {
@@ -2791,6 +3775,12 @@
    "Dumbbells Only": "Dumbbell Wrist Curl",
    "Bodyweight Only": "Towel Wring"
   },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
+  },
   "cue": "Forearms on the thighs, roll the weight to the fingertips and curl up.",
   "video": {
    "url": "https://www.youtube.com/watch?v=NoO4ol8Zw2I",
@@ -2807,6 +3797,12 @@
    "Home Gym (Barbell + Dumbbells)": "Hanging Leg Raise",
    "Dumbbells Only": "Hanging Leg Raise",
    "Bodyweight Only": "Hanging Leg Raise"
+  },
+  "weightByEquipment": {
+   "Full Gym": "none",
+   "Home Gym (Barbell + Dumbbells)": "none",
+   "Dumbbells Only": "none",
+   "Bodyweight Only": "none"
   },
   "cue": "No swing, lift the legs to hip height or higher.",
   "video": {
@@ -2825,6 +3821,12 @@
    "Dumbbells Only": "Toes-to-Bar",
    "Bodyweight Only": "Toes-to-Bar"
   },
+  "weightByEquipment": {
+   "Full Gym": "none",
+   "Home Gym (Barbell + Dumbbells)": "none",
+   "Dumbbells Only": "none",
+   "Bodyweight Only": "none"
+  },
   "cue": "Pull the bar down with the lats and bring the toes to it.",
   "video": {
    "url": "https://www.youtube.com/watch?v=rYXXj2AMQ5c",
@@ -2841,6 +3843,12 @@
    "Home Gym (Barbell + Dumbbells)": "V-Up",
    "Dumbbells Only": "V-Up",
    "Bodyweight Only": "V-Up"
+  },
+  "weightByEquipment": {
+   "Full Gym": "none",
+   "Home Gym (Barbell + Dumbbells)": "none",
+   "Dumbbells Only": "none",
+   "Bodyweight Only": "none"
   },
   "cue": "Reach the hands to the toes while lifting the legs.",
   "video": {
@@ -2859,6 +3867,12 @@
    "Dumbbells Only": "Bicycle Crunch",
    "Bodyweight Only": "Bicycle Crunch"
   },
+  "weightByEquipment": {
+   "Full Gym": "none",
+   "Home Gym (Barbell + Dumbbells)": "none",
+   "Dumbbells Only": "none",
+   "Bodyweight Only": "none"
+  },
   "cue": "Slow rotation, elbow to the opposite knee.",
   "video": {
    "url": "https://www.youtube.com/watch?v=VaL7XWK3MVE",
@@ -2875,6 +3889,12 @@
    "Home Gym (Barbell + Dumbbells)": "Weighted Sit-Up (dumbbell)",
    "Dumbbells Only": "Weighted Sit-Up (dumbbell)",
    "Bodyweight Only": "Sit-Up"
+  },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
   },
   "cue": "Feet anchored, curl up with control.",
   "video": {
@@ -2893,6 +3913,12 @@
    "Dumbbells Only": "Parallel Bar L-Sit",
    "Bodyweight Only": "L-Sit (floor or chairs)"
   },
+  "weightByEquipment": {
+   "Full Gym": "none",
+   "Home Gym (Barbell + Dumbbells)": "none",
+   "Dumbbells Only": "none",
+   "Bodyweight Only": "none"
+  },
   "cue": "Press down with straight legs parallel to the floor.",
   "video": {
    "url": "https://www.youtube.com/watch?v=vKbcOYQQNrQ",
@@ -2909,6 +3935,12 @@
    "Home Gym (Barbell + Dumbbells)": "Copenhagen Plank",
    "Dumbbells Only": "Copenhagen Plank",
    "Bodyweight Only": "Copenhagen Plank"
+  },
+  "weightByEquipment": {
+   "Full Gym": "none",
+   "Home Gym (Barbell + Dumbbells)": "none",
+   "Dumbbells Only": "none",
+   "Bodyweight Only": "none"
   },
   "cue": "Top leg on a bench, hips stacked, lift the bottom leg.",
   "video": {
@@ -2927,6 +3959,12 @@
    "Dumbbells Only": "Dumbbell Standing Rotation",
    "Bodyweight Only": "Standing Torso Rotation (bodyweight)"
   },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
+  },
   "cue": "Turn through the hips and keep the arms long.",
   "video": {
    "url": "https://www.youtube.com/watch?v=WnbP_2bWdKE",
@@ -2943,6 +3981,12 @@
    "Home Gym (Barbell + Dumbbells)": "Reverse Crunch",
    "Dumbbells Only": "Reverse Crunch",
    "Bodyweight Only": "Reverse Crunch"
+  },
+  "weightByEquipment": {
+   "Full Gym": "none",
+   "Home Gym (Barbell + Dumbbells)": "none",
+   "Dumbbells Only": "none",
+   "Bodyweight Only": "none"
   },
   "cue": "Curl the hips off the floor and do not swing.",
   "video": {
@@ -2961,6 +4005,12 @@
    "Dumbbells Only": "Flutter Kick",
    "Bodyweight Only": "Flutter Kick"
   },
+  "weightByEquipment": {
+   "Full Gym": "none",
+   "Home Gym (Barbell + Dumbbells)": "none",
+   "Dumbbells Only": "none",
+   "Bodyweight Only": "none"
+  },
   "cue": "Low back flat, small fast kicks.",
   "video": {
    "url": "https://www.youtube.com/watch?v=6D23AyECRGQ",
@@ -2977,6 +4027,12 @@
    "Home Gym (Barbell + Dumbbells)": "Plank Shoulder Tap",
    "Dumbbells Only": "Plank Shoulder Tap",
    "Bodyweight Only": "Plank Shoulder Tap"
+  },
+  "weightByEquipment": {
+   "Full Gym": "none",
+   "Home Gym (Barbell + Dumbbells)": "none",
+   "Dumbbells Only": "none",
+   "Bodyweight Only": "none"
   },
   "cue": "Feet wide, hips still, tap alternating shoulders.",
   "video": {
@@ -2995,6 +4051,12 @@
    "Dumbbells Only": "Lying Leg Raise",
    "Bodyweight Only": "Lying Leg Raise"
   },
+  "weightByEquipment": {
+   "Full Gym": "none",
+   "Home Gym (Barbell + Dumbbells)": "none",
+   "Dumbbells Only": "none",
+   "Bodyweight Only": "none"
+  },
   "cue": "Press the low back down and lower the legs slowly.",
   "video": {
    "url": "https://www.youtube.com/watch?v=sY2ZgV2Sj_s",
@@ -3011,6 +4073,12 @@
    "Home Gym (Barbell + Dumbbells)": "Backward Sled Drag (or banded walk)",
    "Dumbbells Only": "Backward Walk (dumbbells at sides)",
    "Bodyweight Only": "Backward Walk (bodyweight)"
+  },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
   },
   "cue": "Lean back, take small steps, drive through the quads.",
   "video": {
@@ -3029,6 +4097,12 @@
    "Dumbbells Only": "Dumbbell Clean",
    "Bodyweight Only": "Hip Snap Jump (bodyweight)"
   },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
+  },
   "cue": "Keep it close, drive the hips, catch softly.",
   "video": {
    "url": "https://www.youtube.com/watch?v=ZJuFcYWgHdQ",
@@ -3045,6 +4119,12 @@
    "Home Gym (Barbell + Dumbbells)": "Dumbbell Snatch",
    "Dumbbells Only": "Dumbbell Snatch",
    "Bodyweight Only": "Hip Snap Jump (bodyweight)"
+  },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
   },
   "cue": "Hips drive it overhead and punch through at the top.",
   "video": {
@@ -3063,6 +4143,12 @@
    "Dumbbells Only": "Dumbbell Hang Clean",
    "Bodyweight Only": "Jump Shrug (bodyweight)"
   },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
+  },
   "cue": "Slide the bar to the knee, jump, shrug, catch with the elbows up.",
   "video": {
    "url": "https://www.youtube.com/watch?v=G4uPAxxJOAs",
@@ -3079,6 +4165,12 @@
    "Home Gym (Barbell + Dumbbells)": "Medicine Ball Chest Pass (wall)",
    "Dumbbells Only": "Medicine Ball Chest Pass (wall)",
    "Bodyweight Only": "Explosive Push-Up"
+  },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
   },
   "cue": "Drive from the chest, catch and reset.",
   "video": {
@@ -3097,6 +4189,12 @@
    "Dumbbells Only": "Medicine Ball Rotational Throw (wall)",
    "Bodyweight Only": "Explosive Standing Torso Rotation (bodyweight)"
   },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
+  },
   "cue": "Load the back hip, rotate and release.",
   "video": {
    "url": "https://www.youtube.com/watch?v=o9BC7lgN1bo",
@@ -3113,6 +4211,12 @@
    "Home Gym (Barbell + Dumbbells)": "Overhead Medicine Ball Throw",
    "Dumbbells Only": "Overhead Medicine Ball Throw",
    "Bodyweight Only": "Jump Reach (bodyweight)"
+  },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
   },
   "cue": "Load slightly, extend the hips and throw.",
   "video": {
@@ -3131,6 +4235,12 @@
    "Dumbbells Only": "Tuck Jump",
    "Bodyweight Only": "Tuck Jump"
   },
+  "weightByEquipment": {
+   "Full Gym": "none",
+   "Home Gym (Barbell + Dumbbells)": "none",
+   "Dumbbells Only": "none",
+   "Bodyweight Only": "none"
+  },
   "cue": "Jump tall, pull the knees up and land softly.",
   "video": {
    "url": "https://www.youtube.com/watch?v=-bnJGikRGsM",
@@ -3147,6 +4257,12 @@
    "Home Gym (Barbell + Dumbbells)": "Split Jump",
    "Dumbbells Only": "Split Jump",
    "Bodyweight Only": "Split Jump"
+  },
+  "weightByEquipment": {
+   "Full Gym": "none",
+   "Home Gym (Barbell + Dumbbells)": "none",
+   "Dumbbells Only": "none",
+   "Bodyweight Only": "none"
   },
   "cue": "Land soft in a lunge and switch legs in the air.",
   "video": {
@@ -3165,6 +4281,12 @@
    "Dumbbells Only": "Single-Leg Hop",
    "Bodyweight Only": "Single-Leg Hop"
   },
+  "weightByEquipment": {
+   "Full Gym": "none",
+   "Home Gym (Barbell + Dumbbells)": "none",
+   "Dumbbells Only": "none",
+   "Bodyweight Only": "none"
+  },
   "cue": "Hop in place or forward and stick the landing.",
   "video": {
    "url": "https://www.youtube.com/watch?v=7WgzHOQGgYw",
@@ -3181,6 +4303,12 @@
    "Home Gym (Barbell + Dumbbells)": "Bounding (outdoor or track)",
    "Dumbbells Only": "Bounding (outdoor or track)",
    "Bodyweight Only": "Bounding"
+  },
+  "weightByEquipment": {
+   "Full Gym": "none",
+   "Home Gym (Barbell + Dumbbells)": "none",
+   "Dumbbells Only": "none",
+   "Bodyweight Only": "none"
   },
   "cue": "Exaggerated running strides, drive the knee up and push off hard.",
   "video": {
@@ -3199,6 +4327,12 @@
    "Dumbbells Only": "High Knees",
    "Bodyweight Only": "High Knees"
   },
+  "weightByEquipment": {
+   "Full Gym": "none",
+   "Home Gym (Barbell + Dumbbells)": "none",
+   "Dumbbells Only": "none",
+   "Bodyweight Only": "none"
+  },
   "cue": "Drive the knees to hip height and stay on the balls of the feet.",
   "video": {
    "url": "https://www.youtube.com/watch?v=WofWmk-4qU4",
@@ -3215,6 +4349,12 @@
    "Home Gym (Barbell + Dumbbells)": "Jumping Jack",
    "Dumbbells Only": "Jumping Jack",
    "Bodyweight Only": "Jumping Jack"
+  },
+  "weightByEquipment": {
+   "Full Gym": "none",
+   "Home Gym (Barbell + Dumbbells)": "none",
+   "Dumbbells Only": "none",
+   "Bodyweight Only": "none"
   },
   "cue": "Soft knees, arms overhead, land quietly.",
   "video": {
@@ -3233,6 +4373,12 @@
    "Dumbbells Only": "Dumbbell Alternating Arm Swing (light)",
    "Bodyweight Only": "Shadow Arm Waves (bodyweight)"
   },
+  "weightByEquipment": {
+   "Full Gym": "none",
+   "Home Gym (Barbell + Dumbbells)": "none",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
+  },
   "cue": "Athletic stance, whip the ropes from the shoulders.",
   "video": {
    "url": "https://www.youtube.com/watch?v=WwojJ5IQVxU",
@@ -3249,6 +4395,12 @@
    "Home Gym (Barbell + Dumbbells)": "Battle Rope Power Slam",
    "Dumbbells Only": "Dumbbell Thruster",
    "Bodyweight Only": "Squat to Overhead Reach (bodyweight)"
+  },
+  "weightByEquipment": {
+   "Full Gym": "none",
+   "Home Gym (Barbell + Dumbbells)": "none",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
   },
   "cue": "Raise overhead and slam down using the hips.",
   "video": {
@@ -3267,6 +4419,12 @@
    "Dumbbells Only": "Brisk Hill or Stair Walk",
    "Bodyweight Only": "Brisk Hill or Stair Walk"
   },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "none",
+   "Dumbbells Only": "none",
+   "Bodyweight Only": "none"
+  },
   "cue": "Keep the shoulders relaxed and do not hold the handrails.",
   "video": {
    "url": "https://www.youtube.com/watch?v=dXYQDCyqDqI",
@@ -3283,6 +4441,12 @@
    "Home Gym (Barbell + Dumbbells)": "Stationary Bike or Road Ride",
    "Dumbbells Only": "Easy Road Ride or Brisk Walk",
    "Bodyweight Only": "Brisk Walk"
+  },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "none",
+   "Bodyweight Only": "none"
   },
   "cue": "Smooth cadence. Keep easy rides conversational.",
   "video": {
@@ -3301,6 +4465,12 @@
    "Dumbbells Only": "Hill Sprint (outdoor)",
    "Bodyweight Only": "Hill Sprint (outdoor)"
   },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "none",
+   "Dumbbells Only": "none",
+   "Bodyweight Only": "none"
+  },
   "cue": "Drive the knees, lean in, walk down for full recovery.",
   "video": {
    "url": "https://www.youtube.com/watch?v=VzHQUh5jzsI",
@@ -3317,6 +4487,12 @@
    "Home Gym (Barbell + Dumbbells)": "Weighted Ruck March (backpack)",
    "Dumbbells Only": "Weighted Ruck March (backpack)",
    "Bodyweight Only": "Weighted Ruck March (backpack)"
+  },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "required"
   },
   "cue": "Pack high and snug, walk tall at a steady pace.",
   "video": {
@@ -3335,6 +4511,12 @@
    "Dumbbells Only": "Inchworm",
    "Bodyweight Only": "Inchworm"
   },
+  "weightByEquipment": {
+   "Full Gym": "none",
+   "Home Gym (Barbell + Dumbbells)": "none",
+   "Dumbbells Only": "none",
+   "Bodyweight Only": "none"
+  },
   "cue": "Walk the hands out to a plank and back with the legs straight.",
   "video": {
    "url": "https://www.youtube.com/watch?v=ml3MdmCkwbQ",
@@ -3351,6 +4533,12 @@
    "Home Gym (Barbell + Dumbbells)": "Crab Walk",
    "Dumbbells Only": "Crab Walk",
    "Bodyweight Only": "Crab Walk"
+  },
+  "weightByEquipment": {
+   "Full Gym": "none",
+   "Home Gym (Barbell + Dumbbells)": "none",
+   "Dumbbells Only": "none",
+   "Bodyweight Only": "none"
   },
   "cue": "Hips high, walk forward and back.",
   "video": {
@@ -3369,6 +4557,12 @@
    "Dumbbells Only": "Flat Sprint (track or field)",
    "Bodyweight Only": "Flat Sprint (track or field)"
   },
+  "weightByEquipment": {
+   "Full Gym": "none",
+   "Home Gym (Barbell + Dumbbells)": "none",
+   "Dumbbells Only": "none",
+   "Bodyweight Only": "none"
+  },
   "cue": "Tall posture, drive the arms, relax the face.",
   "video": {
    "url": "https://www.youtube.com/watch?v=bc4-3dCPwqI",
@@ -3385,6 +4579,12 @@
    "Home Gym (Barbell + Dumbbells)": "Stair Climb (outdoor stairs)",
    "Dumbbells Only": "Stair Climb (outdoor stairs)",
    "Bodyweight Only": "Stair Climb (outdoor stairs)"
+  },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "none",
+   "Dumbbells Only": "none",
+   "Bodyweight Only": "none"
   },
   "cue": "Drive through the whole foot and stand tall.",
   "video": {
@@ -3403,6 +4603,12 @@
    "Dumbbells Only": "Band or Towel Shoulder Pass-Through",
    "Bodyweight Only": "Towel Shoulder Pass-Through"
   },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
+  },
   "cue": "Wide grip, arms straight, go only as far as you can without pain.",
   "video": {
    "url": "https://www.youtube.com/watch?v=riVxa9By-pM",
@@ -3419,6 +4625,12 @@
    "Home Gym (Barbell + Dumbbells)": "Standing Hip CARs",
    "Dumbbells Only": "Standing Hip CARs",
    "Bodyweight Only": "Standing Hip CARs"
+  },
+  "weightByEquipment": {
+   "Full Gym": "none",
+   "Home Gym (Barbell + Dumbbells)": "none",
+   "Dumbbells Only": "none",
+   "Bodyweight Only": "none"
   },
   "cue": "Draw the biggest slow circle with the knee while the torso stays still.",
   "video": {
@@ -3437,6 +4649,12 @@
    "Dumbbells Only": "Lizard Pose",
    "Bodyweight Only": "Lizard Pose"
   },
+  "weightByEquipment": {
+   "Full Gym": "none",
+   "Home Gym (Barbell + Dumbbells)": "none",
+   "Dumbbells Only": "none",
+   "Bodyweight Only": "none"
+  },
   "cue": "Both hands inside the front foot and sink the hips.",
   "video": {
    "url": "https://www.youtube.com/watch?v=qu5BcFn3ubM",
@@ -3453,6 +4671,12 @@
    "Home Gym (Barbell + Dumbbells)": "Frog Stretch",
    "Dumbbells Only": "Frog Stretch",
    "Bodyweight Only": "Frog Stretch"
+  },
+  "weightByEquipment": {
+   "Full Gym": "none",
+   "Home Gym (Barbell + Dumbbells)": "none",
+   "Dumbbells Only": "none",
+   "Bodyweight Only": "none"
   },
   "cue": "Knees wide, rock the hips back with a neutral spine.",
   "video": {
@@ -3471,6 +4695,12 @@
    "Dumbbells Only": "Quadruped Rock-Back",
    "Bodyweight Only": "Quadruped Rock-Back"
   },
+  "weightByEquipment": {
+   "Full Gym": "none",
+   "Home Gym (Barbell + Dumbbells)": "none",
+   "Dumbbells Only": "none",
+   "Bodyweight Only": "none"
+  },
   "cue": "Keep the spine neutral and rock the hips toward the heels.",
   "video": {
    "url": "https://www.youtube.com/watch?v=ub7AzL_5IKo",
@@ -3487,6 +4717,12 @@
    "Home Gym (Barbell + Dumbbells)": "Cobra Stretch",
    "Dumbbells Only": "Cobra Stretch",
    "Bodyweight Only": "Cobra Stretch"
+  },
+  "weightByEquipment": {
+   "Full Gym": "none",
+   "Home Gym (Barbell + Dumbbells)": "none",
+   "Dumbbells Only": "none",
+   "Bodyweight Only": "none"
   },
   "cue": "Hips on the floor, press up gently through the chest.",
   "video": {
@@ -3505,6 +4741,12 @@
    "Dumbbells Only": "Overhead Lat Stretch (doorframe)",
    "Bodyweight Only": "Overhead Lat Stretch (doorframe)"
   },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "none",
+   "Dumbbells Only": "none",
+   "Bodyweight Only": "none"
+  },
   "cue": "Reach long, ribs down, sit the hips back.",
   "video": {
    "url": "https://www.youtube.com/watch?v=WzT33HO52O4",
@@ -3521,6 +4763,12 @@
    "Home Gym (Barbell + Dumbbells)": "Wall Calf Stretch",
    "Dumbbells Only": "Wall Calf Stretch",
    "Bodyweight Only": "Wall Calf Stretch"
+  },
+  "weightByEquipment": {
+   "Full Gym": "none",
+   "Home Gym (Barbell + Dumbbells)": "none",
+   "Dumbbells Only": "none",
+   "Bodyweight Only": "none"
   },
   "cue": "Heel down with a straight knee, then bend the knee for the soleus.",
   "video": {
@@ -3539,6 +4787,12 @@
    "Dumbbells Only": "Figure-Four Stretch",
    "Bodyweight Only": "Figure-Four Stretch"
   },
+  "weightByEquipment": {
+   "Full Gym": "none",
+   "Home Gym (Barbell + Dumbbells)": "none",
+   "Dumbbells Only": "none",
+   "Bodyweight Only": "none"
+  },
   "cue": "Ankle across the knee and pull the thigh toward the chest.",
   "video": {
    "url": "https://www.youtube.com/watch?v=VgjgTGnBkx0",
@@ -3555,6 +4809,12 @@
    "Home Gym (Barbell + Dumbbells)": "Standing Quad Stretch",
    "Dumbbells Only": "Standing Quad Stretch",
    "Bodyweight Only": "Standing Quad Stretch"
+  },
+  "weightByEquipment": {
+   "Full Gym": "none",
+   "Home Gym (Barbell + Dumbbells)": "none",
+   "Dumbbells Only": "none",
+   "Bodyweight Only": "none"
   },
   "cue": "Knees together, tuck the pelvis and pull the heel to the glute.",
   "video": {
@@ -3573,6 +4833,12 @@
    "Dumbbells Only": "Thoracic Extension on Foam Roller",
    "Bodyweight Only": "Thoracic Extension over a Rolled Towel"
   },
+  "weightByEquipment": {
+   "Full Gym": "none",
+   "Home Gym (Barbell + Dumbbells)": "none",
+   "Dumbbells Only": "none",
+   "Bodyweight Only": "none"
+  },
   "cue": "Roller across the mid-back, hands behind the head, extend gently.",
   "video": {
    "url": "https://www.youtube.com/watch?v=J1-aNR1yby0",
@@ -3589,6 +4855,12 @@
    "Home Gym (Barbell + Dumbbells)": "Jefferson Curl (light barbell)",
    "Dumbbells Only": "Jefferson Curl (light dumbbell)",
    "Bodyweight Only": "Bodyweight Jefferson Curl"
+  },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
   },
   "cue": "Light load, curl the spine down one segment at a time.",
   "video": {
@@ -3607,6 +4879,12 @@
    "Dumbbells Only": "Spiderman Stretch with Rotation",
    "Bodyweight Only": "Spiderman Stretch with Rotation"
   },
+  "weightByEquipment": {
+   "Full Gym": "none",
+   "Home Gym (Barbell + Dumbbells)": "none",
+   "Dumbbells Only": "none",
+   "Bodyweight Only": "none"
+  },
   "cue": "Step into a deep lunge, hand inside, rotate and reach up.",
   "video": {
    "url": "https://www.youtube.com/watch?v=1g7as3OKN7I",
@@ -3623,6 +4901,12 @@
    "Home Gym (Barbell + Dumbbells)": "Band Terminal Knee Extension",
    "Dumbbells Only": "Band Terminal Knee Extension",
    "Bodyweight Only": "Quad Set (towel under the knee)"
+  },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
   },
   "cue": "Soft knee, straighten fully against the resistance and squeeze the quad.",
   "video": {
@@ -3641,6 +4925,12 @@
    "Dumbbells Only": "Banded Clamshell",
    "Bodyweight Only": "Clamshell (bodyweight)"
   },
+  "weightByEquipment": {
+   "Full Gym": "required",
+   "Home Gym (Barbell + Dumbbells)": "required",
+   "Dumbbells Only": "required",
+   "Bodyweight Only": "none"
+  },
   "cue": "Hips stacked, feet together, lift the top knee without rolling back.",
   "video": {
    "url": "https://www.youtube.com/watch?v=aQVApsdOLSI",
@@ -3657,6 +4947,12 @@
    "Home Gym (Barbell + Dumbbells)": "Curl-Up (hands under the low back)",
    "Dumbbells Only": "Curl-Up (hands under the low back)",
    "Bodyweight Only": "Curl-Up (hands under the low back)"
+  },
+  "weightByEquipment": {
+   "Full Gym": "none",
+   "Home Gym (Barbell + Dumbbells)": "none",
+   "Dumbbells Only": "none",
+   "Bodyweight Only": "none"
   },
   "cue": "Lift only the head and shoulders, hold briefly, and keep the low back still.",
   "video": {
@@ -3675,6 +4971,12 @@
    "Dumbbells Only": "Push-Up on Handles",
    "Bodyweight Only": "Fist Push-Up"
   },
+  "weightByEquipment": {
+   "Full Gym": "none",
+   "Home Gym (Barbell + Dumbbells)": "none",
+   "Dumbbells Only": "none",
+   "Bodyweight Only": "none"
+  },
   "cue": "Keep the wrists straight and lower the chest between the hands.",
   "video": {
    "url": "https://www.youtube.com/watch?v=WH3I9ct5p5g",
@@ -3691,6 +4993,12 @@
    "Home Gym (Barbell + Dumbbells)": "Brisk Walk",
    "Dumbbells Only": "Brisk Walk",
    "Bodyweight Only": "Brisk Walk"
+  },
+  "weightByEquipment": {
+   "Full Gym": "none",
+   "Home Gym (Barbell + Dumbbells)": "none",
+   "Dumbbells Only": "none",
+   "Bodyweight Only": "none"
   },
   "cue": "Stand tall and keep smooth, even strides.",
   "video": {

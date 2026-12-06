@@ -8,7 +8,7 @@ Use for a delegated development task or a request to start/resume a task from th
 
 ## Start and route
 
-1. Verify worktree, base/head SHA, dirty files, live task dependencies and relevant checks. Reuse one handoff per task; keep unrelated work intact. Identify acceptance conditions and decisions that block dependent work.
+1. Verify worktree, base/head SHA, dirty files, live task dependencies and relevant checks. Reuse one handoff per task; keep unrelated work intact. Identify acceptance conditions and decisions that block dependent work; each such decision that has no record is written as an open record with its choices in the pull request that finds it (`AGENTS.md`, decision D1 of 2026-12-05).
 2. Classify the task using the routing table. Discover actual models/tools in the current host or provider; distinguish listed model, authenticated account and successful invocation. Select within available authorized options. Log profile, actual coordinator/model/provider, selection reason, workers and review plan before dispatch. Family labels are not executable model IDs.
 3. Honor a specifically requested model; if unavailable, report that and ask only about the blocked substitution. For automatic routing use an available candidate without repeated permission questions. Do not change subscriptions, authenticate accounts or enable paid API routes merely to satisfy routing. "Open" stays ineligible until its exact model/provider is supplied and verified.
 4. One active lead owns this task. Multiple leads may handle independent tasks with separate worktrees and explicit file/interface boundaries. A lead change requires a handoff and retirement of the prior lead's task ownership; no competing instructions to the same writer.
