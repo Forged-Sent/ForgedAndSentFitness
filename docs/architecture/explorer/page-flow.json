@@ -488,7 +488,7 @@
       "type": "decision",
       "label": "The rest of Train: a proposed section of FNS-004, not approved",
       "waitingOn": "maintainer-approval",
-      "detail": "Proposed section of FNS-004 for what S3 left out of Train. Two questions of its own are open records: moving a day, and 'Ready to protect'; own workouts and 'New to the gym' share records with the workout page. Proposed without a question: the calendar strip and other weeks, read-only away from today, and a volume chart from his own workouts. Plan setup is FNS-007 in #109, the alternate-day choice the open record on rest-day activity; the steps chart waits on c-steps and the weight chart on Today's weigh-in (c-today). Approve the section or change it once they are answered.",
+      "detail": "Proposed section of FNS-004 for what S3 left out of Train. Two questions of its own are open records: moving a day, and 'Ready to protect'; own workouts and 'New to the gym' share records with the workout page. Proposed without a question: the calendar strip and other weeks, read-only away from today, and a volume chart from his own workouts. Plan setup is FNS-007 in #109, the alternate-day choice the open record on rest-day activity; the steps chart waits on c-steps, and the weight chart on whether the app records body weight at all (c-today). Approve the section or change it once they are answered.",
       "prompts": [
         "p17",
         "p15"
@@ -507,7 +507,7 @@
       "type": "decision",
       "label": "The rest of the workout page: a proposed section of FNS-004, not approved",
       "waitingOn": "maintainer-approval",
-      "detail": "Proposed section of FNS-004 for what S3 left out of the workout page. Nine questions in it are open records: swaps, adding an exercise, personal records, sharing a finished workout, weight advice, lift notes, pausing the clock, changing a finished workout, and whether the guidance speaks as a named coach. Proposed without a question: warm-up and cool-down text, warm-up sets kept apart from working sets, a lift's history, and auto-fill left to FNS-009's keypad. Readiness and Stop · Pain are FNS-008 and the set timer FNS-009, proposed in #109; the after-workout ratings stay out, as FNS-004 was approved. Approve the section or change it once they are answered.",
+      "detail": "Proposed section of FNS-004 for what S3 left out of the workout page. Eleven questions in it are open records: swaps, adding an exercise, warm-up sets, auto-fill, personal records, sharing a finished workout, weight advice, lift notes, pausing the clock, changing a finished workout, and whether the guidance speaks as a named coach. Proposed without a question: the warm-up and cool-down overview and a lift's history. Readiness and Stop · Pain are FNS-008 and the set timer FNS-009, proposed in #109; the after-workout ratings stay out, as FNS-004 was approved. Approve the section or change it once they are answered.",
       "prompts": [
         "p17",
         "p15"
@@ -526,7 +526,7 @@
       "type": "contract",
       "label": "Exercise detail (FNS-020) is proposed, not approved",
       "waitingOn": "maintainer-approval",
-      "detail": "Proposed contract for the page that shows how to do a movement: its name for his setup, the muscles as text, the cue and how-to from seed/, all with no network. A contract of its own because it reads the library, writes nothing and is opened from several places. Two questions are open records: where the video comes from, and whether the guidance speaks as a named coach. The prototype's muscle figure waits until its origin is recorded. Approve it or change it once they are answered.",
+      "detail": "Proposed contract for the page that shows how to do a movement: its name for his setup, the muscles as text, the cue and how-to from seed/, all with no network. A contract of its own because it reads the library, writes nothing and is opened from several places. Three questions are open records: which instructions show when his equipment makes it another exercise, where the video comes from, and whether the guidance speaks as a named coach. The prototype's muscle figure waits until its origin is recorded. Approve it or change it once they are answered.",
       "prompts": [
         "p17",
         "p15"
@@ -542,9 +542,9 @@
     {
       "id": "c-workout-swaps",
       "type": "decision",
-      "label": "When he swaps a lift, what he can pick from, and for how long",
+      "label": "When he swaps a lift, which reasons he may pick from",
       "waitingOn": "maintainer-decision",
-      "detail": "Three choices: the lift's alternates for this session only, the same with a lasting swap kept in his settings, or no swap on the page. The reason he picked by is not stored in A.",
+      "detail": "Three choices: alternates for equipment and low impact, with body areas left to plan setup; every reason the seed lists, body areas included, as the prototype; or no swap on the page. Session only in every choice; Stop · Pain's two outcomes stand.",
       "prompts": [
         "p17"
       ],
@@ -629,7 +629,7 @@
       "type": "decision",
       "label": "Whether he keeps a note on a lift, and where",
       "waitingOn": "maintainer-decision",
-      "detail": "Three choices: a note kept on the phone only; the same, sent with his workouts if S4a sends them; or no notes.",
+      "detail": "Three choices: a note kept on the phone only, apart from anything sent; a note written into his private journal; or no notes.",
       "prompts": [
         "p17"
       ],
@@ -714,7 +714,7 @@
       "type": "decision",
       "label": "Whether Train has the five 'Ready to protect' standards",
       "waitingOn": "maintainer-decision",
-      "detail": "Three choices: a private list with its two ranks, hidden while a red flag has stopped his plan; the list without ranks; or not yet. No points in any choice.",
+      "detail": "Three choices: a private list with its two ranks, shown only once plan setup's health check exists and has not stopped his plan; the list without ranks; or not yet. No points; the marks never leave the phone.",
       "prompts": [
         "p17"
       ],
@@ -740,6 +740,57 @@
       "evidence": [
         {
           "path": "docs/decisions/2026-12-06-exercise-video.md"
+        }
+      ]
+    },
+    {
+      "id": "c-workout-warmup-sets",
+      "type": "decision",
+      "label": "Whether he can log warm-up sets, and whether they count",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: warm-up rows kept apart and never counted; no warm-up rows; or warm-up rows counted like other sets.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-06-workout-warm-up-sets.md",
+      "family": "Workout area (FNS-004 sections, FNS-020): questions open in the proposal",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-06-workout-warm-up-sets.md"
+        }
+      ]
+    },
+    {
+      "id": "c-workout-autofill",
+      "type": "decision",
+      "label": "Whether empty sets are filled in for him",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: no setting, FNS-009's keypad carries the weight to the next set; two switches in Settings, off at first, as the prototype; or the same switches on at first.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-06-workout-auto-fill.md",
+      "family": "Workout area (FNS-004 sections, FNS-020): questions open in the proposal",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-06-workout-auto-fill.md"
+        }
+      ]
+    },
+    {
+      "id": "c-exercise-setup",
+      "type": "decision",
+      "label": "Which instructions the exercise page shows when his equipment changes the exercise",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: steps only where the seed marks his version as the same exercise; the library's steps for every version with a line saying so; or steps written for every version first.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-06-exercise-instructions-for-his-setup.md",
+      "family": "Workout area (FNS-004 sections, FNS-020): questions open in the proposal",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-06-exercise-instructions-for-his-setup.md"
         }
       ]
     },
@@ -3221,7 +3272,7 @@
           ]
         },
         {
-          "label": "Lift notes and history",
+          "label": "Lift notes",
           "state": "remaining",
           "blockedBy": [
             "c-workout",
@@ -3229,10 +3280,18 @@
           ]
         },
         {
-          "label": "Warm-up sets",
+          "label": "Lift history",
           "state": "remaining",
           "blockedBy": [
             "c-workout"
+          ]
+        },
+        {
+          "label": "Warm-up sets",
+          "state": "remaining",
+          "blockedBy": [
+            "c-workout",
+            "c-workout-warmup-sets"
           ]
         },
         {
@@ -3240,6 +3299,7 @@
           "state": "remaining",
           "blockedBy": [
             "c-workout",
+            "c-workout-autofill",
             "fns-009"
           ]
         },
@@ -3547,8 +3607,8 @@
       "group": "train",
       "availability": "planned",
       "outcome": "See how to do a movement.",
-      "gap": "Not started. A proposed contract, FNS-020, has two open questions: where the video comes from and whether the guidance speaks as a named coach. Five movements' instructions disagree with themselves in seed/.",
-      "nextAction": "Answer the two open records, then approve FNS-020 or change it.",
+      "gap": "Not started. A proposed contract, FNS-020, has three open questions: which instructions show when his equipment makes it another exercise, where the video comes from, and whether the guidance speaks as a named coach. Some movements' instructions disagree with themselves in seed/.",
+      "nextAction": "Answer the three open records, then approve FNS-020 or change it.",
       "waitingOn": "maintainer-decision",
       "items": [
         {
@@ -3566,7 +3626,8 @@
           "label": "Coach tabs: cues and how-to",
           "state": "remaining",
           "blockedBy": [
-            "c-workout-coach"
+            "c-workout-coach",
+            "c-exercise-setup"
           ]
         }
       ],

@@ -72,7 +72,7 @@ update-by: edit WORK.md then run tooling/knowledge/work_board.py --write
 	**State in WORK:** Decision needed
 	[Edit this row in WORK](WORK.md)
 - [ ] **Workout area: proposed sections and FNS-020**
-	**Waiting on:** Maintainer: answer the twelve open records, then approve the two sections and FNS-020 or change them. Nothing is built; the check-in, Stop · Pain, the set timer and plan setup stay with FNS-007 to FNS-009 in pull request #109
+	**Waiting on:** Maintainer: answer the fifteen open records, then approve the two sections and FNS-020 or change them. Nothing is built; the check-in, Stop · Pain, the set timer and plan setup stay with FNS-007 to FNS-009 in pull request #109
 	**Branch or PR:** branch `claude/contract-workout-area`
 	**State in WORK:** Decision needed
 	[Edit this row in WORK](WORK.md)

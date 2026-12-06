@@ -21,6 +21,8 @@ Beside each set the workout page shows what he lifted the last time, found by th
 
 **Why A:** advice on load with no coach to watch is the part most likely to hurt a man, and the maintainer's response to the fitness review of 2026-11-24 already names progression as a feature of its own (feature 5, as FNS-007 and FNS-008 cite it).
 
+B and C are built only with that progression feature's own contract, and if FNS-008's lighter session (proposed) is approved, it always wins over a suggestion to add weight.
+
 **A in full.** He sees last time beside each set and decides the weight himself. It costs nothing. Later, progression is designed once, with the check-in of FNS-008, not twice. No privacy, safety, scoring or licence consequence.
 
 **B in full.** He sees one line under last time with a weight to try. It costs a small slice: a rule by movement over his own finished workouts, which lifts are lower-body (a field the seed does not have yet), the line and tests. Later, FNS-008's lighter session (proposed) has to agree with it, and a missed set has to be told apart from a set he left empty. Safety: the app tells a man to add weight with nobody watching his form; a jump of 10 lb is large on a light lift. Privacy: it reads his own workouts only. No scoring or licence consequence.

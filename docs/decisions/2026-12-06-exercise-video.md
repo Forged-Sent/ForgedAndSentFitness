@@ -28,7 +28,7 @@ atlas_item: c-exercise-video
 
 **C in full.** He sees the text only. It costs nothing more than the page. Later, a video can be added by A, B or D. No privacy, safety, scoring or licence consequence.
 
-**D in full.** He sees a video made for the app, also with no network if it is kept with the app. It costs much more: filming or licensing 218 movements, storage, and a large app or a server. Later, the project owns its content. Privacy: none if kept with the app. Licence: settled by whoever makes or licenses the videos. No scoring consequence.
+**D in full.** He sees a video made for the app, also with no network if it is kept with the app. It costs much more: filming or licensing 218 movements, storage, and a large app or a server. Later, the videos the project films are its own, and licensed ones are used on the licence's terms, which can end; bundled videos make the app larger with every movement, and served ones need a server and its upkeep. Privacy: none if kept with the app; served from the project, the phone asks the project's server for each video, which then sees his phone's address and what he watched, and the privacy page says so. Licence: as filmed or as licensed. No scoring consequence.
 
 ## Answer
 

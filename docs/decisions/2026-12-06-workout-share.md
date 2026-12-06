@@ -21,11 +21,13 @@ A finished workout locks into a summary on his phone, and nothing leaves the pho
 
 **Why B:** the brothers seeing the work is what Rally is for, and nothing leaves the phone until he looks at it and taps.
 
-**A in full.** He sees "Share" on the summary, an image of it, and the phone's own share sheet. It costs a small slice: drawing the image from the summary, the share sheet and tests. Later, Rally can take the same image. Privacy: the image holds the workout title, time, pounds and lifts, nothing about his body and no note; once he sends it outside the app the app has no hold on it. No scoring or licence consequence; the Instagram share and its points stay out (Q1).
+**A in full.** He sees "Share" on the summary, an image of it, and the phone's own share sheet. It costs a small slice: drawing the image from the summary, the share sheet and tests. Later, Rally can take the same image. Privacy: the image holds only the list above; once he sends it outside the app the app has no hold on it. No scoring or licence consequence; the Instagram share and its points stay out (Q1).
 
-**B in full.** He sees A, and "Post to Rally" with a preview of the card and a message box he can change. It costs A and the post, which waits for Rally itself (FNS-012) and follows its rules on who sees a post, report and block. Later, what a workout card may hold is part of Rally's own record on what a post may contain (`2026-12-05-rally-post-contents`). Privacy: the card goes to his group only, as Rally decides; a photo or video he adds follows Rally's rules. Scoring: none; a post that checks a box is Rally's question (`2026-12-05-rally-call-box`). No licence consequence.
+**B in full.** He sees A, and "Post to Rally" with a preview of the card and a message box he can change. It costs A and the post, which waits for Rally itself (FNS-012) and follows its rules on who sees a post, report and block. Later, Rally's record on what a post may contain (`2026-12-05-rally-post-contents`) decides the photo or video he may add; the card itself holds only the list above, which this contract owns. Privacy: the card goes to his group only, as Rally decides; the message is his own words. Scoring: none; a post that checks a box is Rally's question (`2026-12-05-rally-call-box`). No licence consequence.
 
 **C in full.** He sees the summary only. It costs nothing. Later, sharing is added on its own. No privacy, safety, scoring or licence consequence.
+
+In every choice that shares, the image and the card hold only these: the title the plan gives the day, or "My own workout" for one of his own (never a name he typed); the date; how long it took; pounds moved; each lift as the movement he did, with its sets as logged; and a PR mark if record `2026-12-06-workout-personal-records` chooses one. Never a note, a planned movement or "Swapped from", a set not counted, or anything about his body. The image and a Rally card are each tested against that list.
 
 ## Answer
 
