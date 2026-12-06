@@ -1,0 +1,33 @@
+name: Answer to a decision
+# A colleague posted an answer from the Decide page. This says one thing on it and makes
+# sure the maintainer is assigned. It may write to issues and to nothing else: it cannot
+# change a file, a branch, a pull request, a label's definition, a setting or the site.
+# No AI model runs here. See docs/development/DECIDE-FROM-THE-SITE.md.
+on:
+  issues:
+    types: [opened, edited, reopened]
+
+permissions: {}
+concurrency:
+  group: decision-answer-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  reply:
+    # Any other issue starts no runner. The script still asks GitHub for the label and the role.
+    if: ${{ contains(github.event.issue.labels.*.name, 'decision-answer') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      # main, read as anyone may read a public repository: no token, no action, nothing kept.
+      # The answer is never checked out, run or passed to a shell; reply.py reads it through the API.
+      - name: Read main without a credential
+        run: git clone --quiet --depth 1 --branch main "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" main
+      - name: Check the answer against main and reply once
+        working-directory: main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+        run: python3 tooling/decide/reply.py

@@ -1,0 +1,38 @@
+name: Answer a decision
+description: Say what you think about one open question. Start from the Decide page on the project site, which fills this in for you.
+title: "Answer: "
+labels: ["decision-answer"]
+assignees:
+  - Chadillac12
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The **Decide** page filled this in from the card you were reading: https://forged-sent.github.io/ForgedAndSentFitness/decide/
+
+        Check it, then press the green button below. Your answer is an opinion. Nothing is decided until Chad accepts an answer.
+
+        This project is public: once you post, anyone can read your answer and your note.
+
+        Please leave the first two boxes as they are. To pick something else, go back to the card and post again.
+  - type: input
+    id: question
+    attributes:
+      label: Question
+      description: Which question this answers. The page fills it in.
+    validations:
+      required: true
+  - type: textarea
+    id: option
+    attributes:
+      label: Your answer
+      description: The choice you picked, in the words the page showed. The page fills it in.
+    validations:
+      required: true
+  - type: textarea
+    id: note
+    attributes:
+      label: Your note
+      description: Anything you want to add. Where a question has no written choices yet, this is your answer.
+    validations:
+      required: false

@@ -245,6 +245,8 @@ def build_page_flow(root: Path, known: set[str], model: dict, raw: dict, strict:
     data["contracts"] = contracts
 
     # Decision records: one question each; "open" until the maintainer's answer is merged.
+    # A quoted value is unquoted as the shared record reader does, so both agree on a name.
+    unquote = runpy.run_path(str(Path(__file__).parents[1] / "decide/records.py"))["unquote"]
     records = {}
     for path in sorted(p for p in known if DECISION_PATH.fullmatch(p)):
         target = root / path
@@ -254,8 +256,25 @@ def build_page_flow(root: Path, known: set[str], model: dict, raw: dict, strict:
         if fields.get("kind", ("", 0))[0] != "decision" or "status" not in fields:
             continue
         records[path] = {"path": path, "line": fields["status"][1], "status": fields["status"][0],
-                         "title": fields.get("title", (path, 0))[0].strip('"')}
+                         "title": fields.get("title", (path, 0))[0].strip('"'),
+                         "atlasItem": unquote(fields.get("atlas_item", ("", 0))[0]),
+                         "id": unquote(fields.get("decision_id", ("", 0))[0]),
+                         "supersedes": [name.strip() for name in unquote(fields.get("supersedes", ("", 0))[0]).split(",")
+                                        if name.strip() and name.strip() != "none"]}
     records_used: set[str] = set()
+
+    def replaces(record, other_path):
+        """Whether the record says it supersedes the other one, itself or through the records between."""
+        by_id = {found["id"]: found for found in records.values() if found["id"]}
+        target, seen, queue = records.get(other_path, {}).get("id"), set(), list(record["supersedes"])
+        while target and queue:
+            name = queue.pop()
+            if name == target:
+                return True
+            if name not in seen and name in by_id:
+                seen.add(name)
+                queue.extend(by_id[name]["supersedes"])
+        return False
 
     parse_work = runpy.run_path(str(Path(__file__).parents[1] / "knowledge/work_board.py"))["parse_work"]
     try:
@@ -319,6 +338,33 @@ def build_page_flow(root: Path, known: set[str], model: dict, raw: dict, strict:
         return ids
 
     blockers = indexed(data["blockers"], "blocker", allow_empty=True)
+    # A record written for a question that had none names the item in its optional atlas_item
+    # field, and that ties the two with no edit here. A name that matches nothing is ignored.
+    # One live record holds an item. A superseded record keeps its field and holds nothing, and
+    # the live one has to say it supersedes it: a record that merely names the same item is not
+    # the one that replaced it, and must not close the question with another answer.
+    claims: dict[str, list[str]] = {}
+    for path, record in records.items():
+        claimed = blockers.get(record["atlasItem"])
+        if claimed and claimed.get("type") == "decision":
+            claims.setdefault(record["atlasItem"], []).append(path)
+    for item, paths in claims.items():
+        claimed = blockers[item]
+        holder = claimed.get("record")
+        # Whether the inventory names a record or the record named the item itself.
+        everyone = ([holder] if holder else []) + [path for path in paths if path != holder]
+        live = [path for path in everyone if records.get(path, {}).get("status") != "superseded"]
+        if len(live) > 1:
+            fail(f"{live[1]}: atlas_item: {item} is already claimed by {live[0]}; "
+                 "one of the two records must name another item or supersede the other")
+        if not live:
+            continue
+        for old in everyone:
+            if old != live[0] and not replaces(records[live[0]], old):
+                fail(f"{live[0]}: atlas_item: {item} is already claimed by {old}, which is superseded; "
+                     f"{live[0]} must name it in its supersedes field, or name another item")
+        if holder != live[0]:
+            claimed["record"], claimed["recordFromItem"] = live[0], True
     for blocker in blockers.values():
         ident = blocker["id"]
         required(blocker, ident, type=str, label=str, waitingOn=str, detail=str)
@@ -844,6 +890,12 @@ def build_page_flow(root: Path, known: set[str], model: dict, raw: dict, strict:
              and i["waitingOn"].startswith("maintainer")]
     data["queue"] = {"next": next_up, "waiting": list(waiting.values()) + direct + yours, "held": held}
 
+    # ---- open questions, decided answers and the files a decision still has to reach ----
+    # Derived in tooling/decide/effects.py. A file still to update is listed and never fails,
+    # in either mode; a record that names a file or id that does not exist always fails.
+    runpy.run_path(str(Path(__file__).parents[1] / "decide/effects.py"))["decision_effects"](root, known, data, fail)
+    practice = {q["path"] for q in data["questions"] if q["practice"]}
+
     # ---- coverage: reported, never enforced ------------------------------------
     def coverage(label, names, mapped, note):
         names = list(dict.fromkeys(names))
@@ -882,7 +934,7 @@ def build_page_flow(root: Path, known: set[str], model: dict, raw: dict, strict:
             drift("Coverage: work board", f"work-board item missing: {title}", WORK)
     report.append(coverage("Work-board rows", list(cards), work_used,
                            "Every row on the board: tied to a screen, a release item or a blocker, or listed as tooling."))
-    waiting_records = [path for path, record in records.items() if record["status"] == "open"]
+    waiting_records = [path for path, record in records.items() if record["status"] == "open" and path not in practice]
     report.append(coverage("Open decision records", [PurePosixPath(p).stem for p in waiting_records],
                            {PurePosixPath(p).stem for p in records_used},
                            "Questions under docs/decisions that still read status: open. Each should hold up something here."))
@@ -902,5 +954,6 @@ def build_page_flow(root: Path, known: set[str], model: dict, raw: dict, strict:
         **{state: sum(s["availability"] == state for s in screens.values()) for state in AVAILABILITY},
         "items": len(everything), "archived": len(archived), "attention": len(attention),
         "undecidedPaths": sum(e["state"] == "undecided" for e in data["connections"]),
-        "nextUp": len(next_up), "waiting": len(data["queue"]["waiting"])}
+        "nextUp": len(next_up), "waiting": len(data["queue"]["waiting"]),
+        "questions": sum(not q["practice"] for q in data["questions"]), "needsUpdate": len(data["needsUpdate"])}
     return data

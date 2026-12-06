@@ -680,5 +680,159 @@ class PrototypeTests(Fixture):
         self.assertEqual([entry["id"] for entry in result["prototypeCoverage"]["unexplained"]], ["launch", "today"])
 
 
+FULL_RECORD = ("---\nkind: decision\ndecision_id: 2026-12-01-what-recovery-keeps\ntitle: What does recovery keep?\n"
+               "status: {status}\ndecided_on:{decided}\n{extra}---\n## Question\n\n- **A.** Everything. Claude's pick.\n"
+               "- **B.** Nothing.\n\n## Answer\n\n{answer}\n")
+
+
+class DecideTests(Fixture):
+    """Open questions, decided answers and the files a decision still has to reach."""
+
+    def record(self, status="open", decided="", extra="", answer="Not answered yet."):
+        self.write(RECORD_PATH, FULL_RECORD.format(status=status, decided=decided, extra=extra, answer=answer))
+
+    def question(self, result, ident):
+        return next(q for q in result["questions"] if q["id"] == ident)
+
+    def test_a_decision_item_without_a_record_is_a_question_in_the_atlas_wording(self):
+        result = self.build()
+        question = self.question(result, "atlas-recovery")
+        self.assertEqual((question["title"], question["detail"], question["options"]), ("What recovery keeps", "Decide.", []))
+        self.assertEqual([i["label"] for i in question["holds"]["items"]], ["Recover"])
+        self.assertEqual(result["summary"]["questions"], 1)
+        # A contract waiting for approval is not a question for the team.
+        self.assertEqual([q["id"] for q in result["questions"]], ["atlas-recovery"])
+
+    def test_an_open_record_is_a_question_with_its_options(self):
+        self.raw["blockers"][1]["record"] = RECORD_PATH
+        self.record()
+        question = self.question(self.build(), "2026-12-01-what-recovery-keeps")
+        self.assertEqual([(o["key"], o["recommended"]) for o in question["options"]], [("A", True), ("B", False)])
+        self.assertEqual(question["blockers"], ["recovery"])
+
+    def test_a_record_written_for_an_item_ties_itself_to_it(self):
+        self.record(extra="atlas_item: recovery\n")
+        result = self.build()
+        self.assertEqual([q["id"] for q in result["questions"]], ["2026-12-01-what-recovery-keeps"])
+        self.assertEqual(result["questions"][0]["aliases"], ["atlas-recovery"])
+        self.assertEqual({c["label"]: c for c in result["coverage"]}["Open decision records"]["unmapped"], [])
+        self.record("decided", " 2026-12-03", "atlas_item: recovery\noption: A\n", "Everything.")
+        result = self.build()
+        blocker = next(b for b in result["blockers"] if b["id"] == "recovery")
+        self.assertFalse(blocker["open"])
+        self.assertEqual((blocker["decision"]["option"], blocker["decision"]["answer"]), ("A", "Everything."))
+        self.assertEqual(result["questions"], [])
+
+    def test_a_quoted_item_name_ties_the_record_the_same_way(self):
+        for written in ('"recovery"', "'recovery'", "  recovery  "):
+            with self.subTest(written=written):
+                self.record(extra=f"atlas_item: {written}\n")
+                result = self.build()
+                self.assertEqual([q["id"] for q in result["questions"]], ["2026-12-01-what-recovery-keeps"])
+                self.assertEqual(result["questions"][0]["aliases"], ["atlas-recovery"])
+
+    def test_two_records_may_not_claim_one_item(self):
+        self.record(extra="atlas_item: recovery\n")
+        second = RECORD_PATH.replace("what-recovery-keeps", "what-recovery-keeps-again")
+        text = (self.root / RECORD_PATH).read_text(encoding="utf-8").replace("what-recovery-keeps", "what-recovery-keeps-again")
+        (self.root / second).write_text(text, encoding="utf-8")
+        self.known.add(second)
+        for strict in (True, False):
+            with self.assertRaisesRegex(ValueError, "atlas_item: recovery is already claimed by ") as caught:
+                self.build(strict=strict)
+            # The fault names both records, so either can be corrected.
+            self.assertIn(RECORD_PATH, str(caught.exception))
+            self.assertIn(second, str(caught.exception))
+        # A superseded record keeps its field and holds nothing, once the live record says it supersedes it.
+        (self.root / second).write_text(text.replace("status: open", "status: superseded").replace("decided_on:", "decided_on: 2026-12-03"),
+                                        encoding="utf-8")
+        for strict in (True, False):
+            with self.assertRaisesRegex(ValueError, "what-recovery-keeps-again.md, which is superseded; .* must name it in its supersedes field"):
+                self.build(strict=strict)
+        self.record(extra="atlas_item: recovery\nsupersedes: 2026-12-01-what-recovery-keeps-again\n")
+        self.assertEqual([q["id"] for q in self.build()["questions"]], ["2026-12-01-what-recovery-keeps"])
+
+    def test_an_item_the_inventory_ties_to_a_record_cannot_be_claimed_by_another(self):
+        self.raw["blockers"][1]["record"] = RECORD_PATH
+        # The record the inventory names may name the item too: that is one claim, not two.
+        self.record(extra="atlas_item: recovery\n")
+        result = self.build()
+        self.assertEqual([q["id"] for q in result["questions"]], ["2026-12-01-what-recovery-keeps"])
+        self.assertEqual(result["questions"][0]["aliases"], [])
+        second = RECORD_PATH.replace("what-recovery-keeps", "what-recovery-keeps-again")
+        text = (self.root / RECORD_PATH).read_text(encoding="utf-8").replace("what-recovery-keeps", "what-recovery-keeps-again")
+        (self.root / second).write_text(text, encoding="utf-8")
+        self.known.add(second)
+        for strict in (True, False):
+            with self.assertRaisesRegex(ValueError, "what-recovery-keeps-again.md: atlas_item: recovery is already claimed by "
+                                                    + RECORD_PATH.replace(".", "[.]")):
+                self.build(strict=strict)
+
+    def test_a_record_that_replaces_the_one_the_inventory_names_takes_the_item(self):
+        self.raw["blockers"][1]["record"] = RECORD_PATH
+        self.record("superseded", " 2026-12-02", "", "Everything.")
+        second = RECORD_PATH.replace("what-recovery-keeps", "what-recovery-keeps-again")
+        text = FULL_RECORD.format(status="decided", decided=" 2026-12-03", extra="atlas_item: recovery\noption: A\n", answer="Only the last week.")
+        text = text.replace("decision_id: 2026-12-01-what-recovery-keeps", "decision_id: 2026-12-01-what-recovery-keeps-again")
+        # A record that only names the same item is not the one that replaced it: the build says so.
+        (self.root / second).write_text(text, encoding="utf-8")
+        self.known.add(second)
+        with self.assertRaisesRegex(ValueError, "atlas_item: recovery is already claimed by " + RECORD_PATH):
+            self.build()
+        # The record that says it supersedes the old one takes the item, directly or through another record.
+        between = RECORD_PATH.replace("what-recovery-keeps", "what-recovery-keeps-between")
+        for supersedes, extra_record in (("2026-12-01-what-recovery-keeps", None), ("2026-12-01-what-recovery-keeps-between", between)):
+            (self.root / second).write_text(text.replace("atlas_item: recovery\n", f"atlas_item: recovery\nsupersedes: {supersedes}\n"), encoding="utf-8")
+            if extra_record:
+                middle = FULL_RECORD.format(status="superseded", decided=" 2026-12-02", extra="supersedes: 2026-12-01-what-recovery-keeps\n", answer="Half.")
+                (self.root / extra_record).write_text(middle.replace("decision_id: 2026-12-01-what-recovery-keeps", "decision_id: 2026-12-01-what-recovery-keeps-between"), encoding="utf-8")
+                self.known.add(extra_record)
+            result = self.build()
+            blocker = next(b for b in result["blockers"] if b["id"] == "recovery")
+            self.assertEqual((blocker["record"], blocker["open"], blocker["decision"]["answer"]), (second, False, "Only the last week."))
+
+    def test_an_item_name_that_matches_nothing_is_ignored(self):
+        self.record(extra="atlas_item: no-such-item\n")
+        result = self.build()
+        self.assertEqual(sorted(q["id"] for q in result["questions"]), ["2026-12-01-what-recovery-keeps", "atlas-recovery"])
+
+    def test_a_decided_record_that_names_no_file_is_listed_and_never_fails(self):
+        self.raw["blockers"][1]["record"] = RECORD_PATH
+        self.record("decided", " 2026-12-03", "", "Everything.")
+        for strict in (True, False):
+            result = self.build(strict=strict)
+            self.assertEqual(list(result["needsUpdate"]), [WORK])
+            self.assertEqual(result["needsUpdate"][WORK][0]["id"], "2026-12-01-what-recovery-keeps")
+            self.assertEqual(result["summary"]["needsUpdate"], 1)
+            self.assertEqual([e["label"] for e in result["decided"][0]["needsUpdate"]], ["Work board: Recovery"])
+        self.record("decided", " 2026-12-03", f"updated: {WORK}\n", "Everything.")
+        result = self.build()
+        self.assertEqual((result["needsUpdate"], result["decided"][0]["needsUpdate"]), ({}, []))
+
+    def test_a_record_that_names_a_file_or_id_that_is_not_there_fails_in_both_modes(self):
+        self.raw["blockers"][1]["record"] = RECORD_PATH
+        for name in ("docs/features/gone/requirements.md", "FNS-999", "P99", "../outside.md"):
+            self.record("decided", " 2026-12-03", f"updated: {name}\n", "Everything.")
+            for strict in (True, False):
+                with self.subTest(name=name, strict=strict):
+                    with self.assertRaisesRegex(ValueError, "updated"):
+                        self.build(strict=strict)
+
+    def test_each_kind_of_reference_is_accepted(self):
+        self.raw["blockers"][1]["record"] = RECORD_PATH
+        for name in ("FNS-001", "FNS-002", "p1", "P1", WORK, "docs/features/today/feature.md"):
+            with self.subTest(name=name):
+                self.record("decided", " 2026-12-03", f"updated: {name}\n", "Everything.")
+                self.build()
+
+    def test_a_practice_record_is_never_counted(self):
+        self.record(extra="practice: yes\n")
+        result = self.build()
+        self.assertEqual(result["summary"]["questions"], 1)
+        self.assertTrue(result["questions"][-1]["practice"])
+        report = {c["label"]: c for c in result["coverage"]}["Open decision records"]
+        self.assertEqual((report["total"], report["unmapped"]), (0, []))
+
+
 if __name__ == "__main__":
     unittest.main()

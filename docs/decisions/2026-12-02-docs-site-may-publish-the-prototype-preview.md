@@ -16,7 +16,7 @@ The docs site carried `docs/` and the Architecture Atlas only ([ADR-0012](../arc
 
 ## Answer
 
-Yes. The docs site may publish the prototype preview, with made-up data, under `/prototype/`. This changes the rule that the site carries `docs/` and the Atlas only.
+> The docs site may publish the prototype preview, with made-up data, under /prototype/. This changes the rule that the site carries docs/ and the Atlas only.
 
 ## Consequences
 
@@ -27,4 +27,4 @@ Yes. The docs site may publish the prototype preview, with made-up data, under `
 
 ## Source
 
-The maintainer's instructions of 2026-12-02 for the branch `claude/atlas-prototype-link`, under "My decisions of 2026-12-02", as D2. The same instructions say that anything not in that list is not decided.
+The maintainer's instructions of 2026-12-02 for the branch `claude/atlas-prototype-link`, under "My decisions of 2026-12-02", as D2. The same instructions say that anything not in that list is not decided. His instructions of 2026-12-06 for this pull request repeat the decision word for word, as quoted above, and ask that it be recorded exactly.

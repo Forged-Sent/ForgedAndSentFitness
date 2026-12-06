@@ -80,9 +80,64 @@ def live_page(snapshot: dict, prefix: str = "../") -> str:
             number = int(pr["number"])
             lines.append(f"- [PR #{number}]({REPO_URL}/pull/{number}): **Preview unavailable.** "
                          f"{cell(pr['proposal_error'])}. Its pages are omitted; main and other valid proposals still publish.")
-    lines += ["", f"[Decision register]({prefix}decisions/index.md) · "
+    lines += decide_attention(snapshot.get("decide"), prefix)
+    lines += ["", f"[Decisions we need to make]({prefix}decide/index.md) · "
+              f"[Decision register]({prefix}decisions/index.md) · "
               f"[Earlier product decisions]({prefix}reviews/2026-11-10-prototype-to-flutter/01-DECISIONS.md)", ""]
     return "\n".join(lines)
+
+
+def decide_attention(decide: dict | None, prefix: str) -> list[str]:
+    """Answers the team has posted, and decided records whose files still say the old thing."""
+    if not decide:
+        return []
+    page = f"{prefix}decide/index.md"
+    waiting, needs = decide["waiting"], decide["needs"]
+    count = sum(len(entry["answers"]) for entry in waiting)
+    lines = ["", f"## Answers waiting for you · {count}", ""]
+    if decide.get("unread"):
+        lines.append("The answers could not be read when this page was built. None are shown.")
+    elif not waiting:
+        lines.append(f"No answer is waiting. [{decide['open']} questions are open]({page}).")
+    for entry in waiting:
+        people = ", ".join(f"[{cell(a['author'])}]({REPO_URL}/issues/{int(a['number'])})" for a in entry["answers"])
+        lines.append(f"- [{cell(entry['title'])}]({page}#user-content-{quote(entry['id'], safe='-')}): "
+                     f"{len(entry['answers'])} from {people}")
+    people = decide.get("unmentioned") or {}
+    drift = people.get("drift") or []
+    if people.get("error") or drift:
+        lines += ["", f"## Names that are not mentioned · {len(drift)}", "",
+                  "Who is asked about a question comes from `.github/decision-people.yml` and a record's `ask` field. "
+                  "A name below is never mentioned when a question opens: change it in a pull request."]
+        if people.get("error"):
+            lines.append(f"- The people file could not be read, so nobody is asked: {cell(people['error'])}")
+        for entry in drift:
+            lines.append(f"- {cell(entry['name'])}: {cell(entry['why'])} ({cell(entry['where'])})")
+    if people.get("unchecked") or people.get("uncheckedNames"):
+        lines += ["", "## Names GitHub could not be asked about", ""]
+        if people.get("unchecked"):
+            lines.append("GitHub could not be asked which names are collaborators when this page was built. "
+                         "A name it cannot be asked about is not mentioned; this usually passes by the next build.")
+        if people.get("uncheckedNames"):
+            lines.append("These names could not be checked when this page was built, so they would not be mentioned now: "
+                         + ", ".join(cell(name) for name in people["uncheckedNames"]))
+    unrecorded = decide.get("unrecorded") or []
+    if unrecorded:
+        lines += ["", f"## Questions written without a record · {len(unrecorded)}", "",
+                  "A pull request adds BLOCKED or Your call to a contract or a prompt with no open decision record "
+                  "beside it. Each question only Chad can answer is an open record, in the same pull request. "
+                  "This is a report: it fails nothing."]
+        for entry in unrecorded:
+            number = int(entry["number"])
+            lines.append(f"- [PR #{number}]({REPO_URL}/pull/{number}): {cell(entry['path'])}, line {int(entry['line'])}: "
+                         f"{cell(entry['text'])}")
+    if needs:
+        lines += ["", f"## Decided, still to apply · {len(needs)}", ""]
+        for record in needs:
+            files = "; ".join(cell(e["label"]) for e in record["needsUpdate"])
+            lines.append(f"- [{cell(record['title'])}]({page}#user-content-apply-{quote(record['id'], safe='-')}): "
+                         f"Needs update: {files}")
+    return lines
 
 
 def plugin_views(text: str, path: str, pages: dict[str, str], kanban: bool = False) -> str:
@@ -159,8 +214,8 @@ def prepare(root: Path, destination: Path, snapshot: dict) -> dict:
     for file in sorted(docs.rglob("*")):
         path = file.relative_to(docs).as_posix()
         folded = path.casefold()
-        if folded.split("/", 1)[0] in {"proposed", "atlas", "prototype"} or folded in {
-                "proposed.md", "atlas.md", "prototype.md", "index.md", "decisions/index.md"}:
+        if folded.split("/", 1)[0] in {"proposed", "atlas", "prototype", "decide"} or folded in {
+                "proposed.md", "atlas.md", "prototype.md", "decide.md", "index.md", "decisions/index.md"}:
             raise ValueError(f"docs/{path}: path: reserved for generated site content")
         if file.is_symlink() or not allowed(path) or not file.is_file():
             continue
@@ -173,7 +228,13 @@ def prepare(root: Path, destination: Path, snapshot: dict) -> dict:
     # Quartz full-page transclusion inserts its own H1 in addition to LIVE's H1.
     # Inline this generated view under HOME's existing heading in the staged copy.
     pages["index.md"] = pages["index.md"].replace("![[LIVE]]", live_page(snapshot, "").split("\n", 1)[1].lstrip())
-    included = set(pages) | {name for name, _ in assets} | {"decisions/index.md"}
+    decide = snapshot.get("decide")
+    if decide:
+        # One click from the home page. Only the site has this page, so only the staged copy links it.
+        title, newline, rest = pages["index.md"].partition("\n")
+        pages["index.md"] = (f"{title}{newline}\n> **[Decisions we need to make](decide/index.md)** · "
+                             f"{decide['open']} open · post what you think, Chad decides.\n{rest}")
+    included = set(pages) | {name for name, _ in assets} | {"decisions/index.md", "decide/index.md"}
     for name, body in pages.items():
         output = destination / name
         output.parent.mkdir(parents=True, exist_ok=True)

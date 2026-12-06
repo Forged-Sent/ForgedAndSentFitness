@@ -16,7 +16,7 @@ The maintainer and a colleague want to do a design review in the Architecture At
 
 ## Answer
 
-Yes. The Atlas links each screen to the prototype: a picture of it, and a way to open the live prototype at that screen.
+> The Atlas links each screen to the prototype: a picture of it, and a way to open the live prototype at that screen.
 
 ## Consequences
 
@@ -28,4 +28,4 @@ Yes. The Atlas links each screen to the prototype: a picture of it, and a way to
 
 ## Source
 
-The maintainer's instructions of 2026-12-02 for the branch `claude/atlas-prototype-link`, under "My decisions of 2026-12-02", as D1. The same instructions say that anything not in that list is not decided.
+The maintainer's instructions of 2026-12-02 for the branch `claude/atlas-prototype-link`, under "My decisions of 2026-12-02", as D1. The same instructions say that anything not in that list is not decided. His instructions of 2026-12-06 for this pull request repeat the decision word for word, as quoted above, and ask that it be recorded exactly.

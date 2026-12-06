@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:forged_and_sent/src/core/clock.dart';
 import 'package:forged_and_sent/src/core/local_date.dart';
 import 'package:forged_and_sent/src/design/fs_button.dart';
 import 'package:forged_and_sent/src/design/fs_colors.dart';
@@ -428,6 +430,108 @@ void main() {
       expect((await app.savedDay(tester, _nov10)).items, isEmpty);
     },
   );
+
+  group('the new day\'s reading arrives late (Amen\'s lock follows the '
+      'reading on screen)', () {
+    // Past midnight the page knows it is the 11th, but the 11th's data is
+    // slow to load, so the 10th's reading is still on screen for a moment.
+
+    testWidgets('while it loads, the end of the old reading does not unlock '
+        'Amen', (tester) async {
+      final days = _LateDayRepository(_nov11);
+      final app = await pumpApp(tester, store: testStore(days: days));
+      await openDevotional(tester);
+
+      app.clock.time = DateTime(2026, 11, 11, 0, 0, 5);
+      await tester.pump(const Duration(minutes: 1));
+      await tester.pumpAndSettle();
+      // The 10th's reading is still on screen.
+      expect(find.text('November 10'), findsOneWidget);
+      expect(_verse(tester), reading.bsbText);
+
+      // He reads it to its end. It is not today's reading: Amen stays
+      // locked, and a tap on it saves nothing.
+      await scrollReaderToEnd(tester);
+      expect(_amen(tester).onPressed, isNull);
+      expect(_amen(tester).label, 'Scroll to the bottom to say Amen');
+      await tester.tap(amenButton, warnIfMissed: false);
+      await tester.pumpAndSettle();
+      expect(days.saveAttempts, 0);
+      expect(find.byType(DevotionalPage), findsOneWidget);
+
+      days.release();
+      await tester.pumpAndSettle();
+      expect(find.text('November 11'), findsOneWidget);
+    });
+
+    testWidgets('when it arrives it is shown from the top, locked until he '
+        'reads it to its end', (tester) async {
+      final days = _LateDayRepository(_nov11);
+      final app = await pumpApp(tester, store: testStore(days: days));
+      await openDevotional(tester);
+
+      app.clock.time = DateTime(2026, 11, 11, 0, 0, 5);
+      await tester.pump(const Duration(minutes: 1));
+      await tester.pumpAndSettle();
+      expect(find.text('November 10'), findsOneWidget);
+      // He scrolls the 10th's reading to its end while the 11th's loads.
+      await scrollReaderToEnd(tester);
+
+      // The 11th's data arrives.
+      days.release();
+      await tester.pumpAndSettle();
+      expect(find.text('November 11'), findsOneWidget);
+      expect(find.text('November 10'), findsNothing);
+      expect(_verse(tester), nextReading.bsbText);
+
+      // He has not read this one: Amen waits for its end.
+      expect(_amen(tester).onPressed, isNull);
+      expect(_amen(tester).label, 'Scroll to the bottom to say Amen');
+      expect(find.text('Read it all the way through.'), findsOneWidget);
+      expect(readerPosition(tester).pixels, 0);
+      expect(find.text(newDayNotice), findsOneWidget);
+
+      // Reading the 11th to its end unlocks it, and Amen saves the 11th.
+      await scrollReaderToEnd(tester);
+      expect(_amen(tester).onPressed, isNotNull);
+      await tester.tap(amenButton);
+      await tester.pumpAndSettle();
+      expect((await app.savedDay(tester, _nov11)).isDone(_devotional), isTrue);
+      expect((await app.savedDay(tester, _nov10)).items, isEmpty);
+    });
+
+    testWidgets('a day read to its end and returned to after the clock moved '
+        'back is locked again', (tester) async {
+      final app = await pumpApp(tester);
+      await openDevotional(tester);
+      // He reads the 10th to its end and does not say Amen.
+      await scrollReaderToEnd(tester);
+      expect(_amen(tester).onPressed, isNotNull);
+
+      // The clock moves to the 11th, then back to the 10th, as after a
+      // change of time zone. No midnight timer fires on the way back: the
+      // app's own clock check, every [clockCheckInterval], re-reads it.
+      app.clock.time = DateTime(2026, 11, 11, 0, 0, 5);
+      await tester.pump(clockCheckInterval);
+      await tester.pumpAndSettle();
+      expect(find.text('November 11'), findsOneWidget);
+      app.clock.time = DateTime(2026, 11, 10, 23, 30);
+      await tester.pump(clockCheckInterval);
+      await tester.pumpAndSettle();
+      // The app has seen the clock go back before anything else is checked.
+      expect(find.text('November 11'), findsNothing);
+      expect(find.text('November 10'), findsOneWidget);
+
+      // The 10th's reading is back, from the top, and locked until it is
+      // read to its end again.
+      expect(_verse(tester), reading.bsbText);
+      expect(readerPosition(tester).pixels, 0);
+      expect(_amen(tester).onPressed, isNull);
+      expect(_amen(tester).label, 'Scroll to the bottom to say Amen');
+      await scrollReaderToEnd(tester);
+      expect(_amen(tester).onPressed, isNotNull);
+    });
+  });
 
   group('Amen tapped just after midnight, before the page has changed', () {
     // Decided by the maintainer on 2026-11-12: the tap is refused, nothing
@@ -1017,4 +1121,25 @@ void main() {
       }
     }
   });
+}
+
+/// A day store that is slow to read one day: the boxes of [late] arrive
+/// only once [release] is called, as on a phone whose database answers
+/// late just after midnight.
+class _LateDayRepository extends TestDayRepository {
+  _LateDayRepository(this.late);
+
+  final LocalDate late;
+  final Completer<void> _gate = Completer<void>();
+
+  /// Lets the late day's boxes through.
+  void release() => _gate.complete();
+
+  @override
+  Stream<DayRecord> watchDay(String ownerId, LocalDate day) {
+    if (day != late || _gate.isCompleted) return super.watchDay(ownerId, day);
+    return Stream<void>.fromFuture(
+      _gate.future,
+    ).asyncExpand((_) => super.watchDay(ownerId, day));
+  }
 }
