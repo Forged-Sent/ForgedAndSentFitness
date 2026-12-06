@@ -5,7 +5,7 @@ Tasks for [FNS-015](requirements.md), to be carried out once the maintainer appr
 1. **Sections that come and go with their features**: the registration of a section by its feature, and a test that no section is drawn for a feature that is not built.
 2. **Appearance**, as record `2026-12-06-settings-appearance` says.
 3. **Reminders**, as record `2026-12-06-settings-reminders` says, with tests on a controlled clock for a change of time zone, a change of clock time, a refused permission, turning it off, and an upgrade to a build without the section.
-4. **Download my data**, as record `2026-12-06-settings-download-my-data` says: if it chooses one download in Settings, a test for each built area's part and that nothing of another man is in it; if not, the export task of each area's own contract.
+4. **Download my data**, as record `2026-12-06-settings-download-my-data` says: if it chooses one download in Settings, a test for each built area's part and that nothing of another man is in it; if it chooses only the journal and body data, a test that the Settings download holds both and nothing else; if it chooses an export per area, the export task of each area's own contract.
 5. Each other section arrives with the contract named for it on the requirements page, in that contract's pull request.
 6. Each step updates the parity row, this contract's status fields and the Atlas items in the same pull request.
 

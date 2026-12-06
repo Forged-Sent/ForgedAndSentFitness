@@ -38,7 +38,7 @@ None yet. Proposed: Settings shows a man what he can set today, and grows one se
 Proposed acceptance:
 
 1. **A section is drawn only when its feature is built.** A section whose feature is not built is not on the page; no row says "coming soon" or does nothing. A test checks every section.
-2. **Each section belongs to one contract**, and does what that contract says:
+2. **Each control belongs to one contract**, and does what that contract says. A section shared by several contracts is drawn when at least one of its controls is built, and each control in it is tested by the contract that owns it:
 
 | Section in v254 | Belongs to | As proposed here |
 |---|---|---|
@@ -65,11 +65,11 @@ Proposed acceptance:
 
 | Actor | Resource | Read | Write |
 |---|---|---|---|
-| The man | His settings on this phone | Yes | Yes |
-| The man | What his settings send with his account | As FNS-005 lists | As FNS-005 lists |
-| Anyone else | His settings | **No** | **No** |
+| The man | The settings this contract owns (appearance, reminders, the download), on this phone | Yes | Yes |
+| The man | What those settings send with his account | As FNS-005 lists | As FNS-005 lists |
+| Anyone else | The settings this contract owns | **No** | **No** |
 
-- No setting is read by another member, a leader or a server, except what FNS-005 lists as sent with his account.
+- The settings this contract owns are never read by another member, a leader or a server, except what FNS-005 lists as sent with his account. Every other control in Settings follows the data access of the contract that owns it: the switch that hides him from the individual ranking, for one, is honoured on the server under FNS-006 (Q2).
 - An export, if its record chooses one, is made on the phone and goes only where he saves or shares it.
 - A reminder, if its record chooses one, is scheduled on the phone, says nothing private on a locked screen, and quotes no scripture.
 
