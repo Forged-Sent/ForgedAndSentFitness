@@ -35,7 +35,7 @@ Not answered yet.
 
 What waits on it: the emergency line on the Stop screen of FNS-008 (check-in and pain, proposed in pull request #109), which is BLOCKED there until its words are approved, and so the Stop screen's build. Answering this approves only the words of the line. It does not approve FNS-008, change that there is one line, or add a symptom list, a question or advice: those were cut on purpose (record `2026-11-28-fns-008-item-7-one-emergency-line`).
 
-Pull request #109 carries an earlier open record for the same words, `2026-11-28-fns-008-emergency-line-words`, written before records had choices and not on `main`. The two ask the same thing. Whether that one is dropped from #109, or this one is later marked as superseding it, is to be settled when #109 is next brought up to date; until then they are two open records for one question, and only this one is on the Decide page.
+Pull request #109 carried an earlier open record for the same words, `2026-11-28-fns-008-emergency-line-words`, written before records had choices and never on `main`. Its one draft sentence is choice A here. It was dropped from #109 when #109 was brought up to date on 2026-12-06, and FNS-008 names this record instead.
 
 ## Source
 

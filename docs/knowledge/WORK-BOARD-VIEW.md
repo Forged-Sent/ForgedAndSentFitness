@@ -71,6 +71,16 @@ update-by: edit WORK.md then run tooling/knowledge/work_board.py --write
 	**Branch or PR:** branch `claude/seed-weight-field`
 	**State in WORK:** Decision needed
 	[Edit this row in WORK](WORK.md)
+- [ ] **Review response 1: plan setup and health screening (contract)**
+	**Waiting on:** Waits on the maintainer: approve or change [FNS-007](../features/plan-setup-and-screening/requirements.md) and answer its eight BLOCKED items (items 6, 7, 8, 9 and 12, and three in its failure section, and the 30-minute choice found on 2026-12-06), each an open decision record with choices. Your answers of 2026-11-28 are in it: items 1 to 5 as you answered them for the prototype (the four health questions, no time limit on recent surgery, Foundation as level modifiers for four weeks, mandatory for a beginner, heavy singles blocked for beginners only), and Flutter as the pilot app. The prototype's v256 build is a reference. Nothing is built in Flutter. First drafted in [#100](https://github.com/Forged-Sent/ForgedAndSentFitness/pull/100), which this replaces
+	**Branch or PR:** branch `claude/health-contracts-flutter`
+	**State in WORK:** Decision needed
+	[Edit this row in WORK](WORK.md)
+- [ ] **Review response 2: check-in and pain flow (contract)**
+	**Waiting on:** Waits on the maintainer: approve or change [FNS-008](../features/session-check-in-and-pain/requirements.md), answer the open record for the words of the emergency line (`2026-12-05-emergency-line-words`), and answer its other BLOCKED items (items 5, 6 and 10, scoring, a plain Back, and three found on 2026-12-06: a lighter session outside the table, the sets of a ramp it keeps, and phone backups), each an open decision record with choices. Your answers of 2026-11-28 are in it: the prototype's numbers as pilot defaults, one fixed emergency line, you ask the men yourself, Flutter. Built after FNS-007. Nothing is built in Flutter. First drafted in [#100](https://github.com/Forged-Sent/ForgedAndSentFitness/pull/100), which this replaces
+	**Branch or PR:** branch `claude/health-contracts-flutter`
+	**State in WORK:** Decision needed
+	[Edit this row in WORK](WORK.md)
 - [ ] **Hosted AI review gate (PR #48, [handoff](handoffs/flutter-ai-review-gate.md))**
 	**Waiting on:** It guards an app with almost no code yet. `ci-gate` stays required
 	**Unblocks when:** S4 adds sign-in, rules or scoring
@@ -310,6 +320,9 @@ update-by: edit WORK.md then run tooling/knowledge/work_board.py --write
 	[Edit this row in WORK](WORK.md)
 - [ ] **`flutter-ai-review` on unlabeled tooling pull requests**
 	**Prompt:** No prompt yet. Not blocking: only `ci-gate` is required
+	[Edit this row in WORK](WORK.md)
+- [ ] **Set timer, timed rounds and in-app keypad**
+	**Prompt:** No prompt yet. Approved by the maintainer as mockups on 2026-11-24 and built in the HTML prototype (v257). Proposed for Flutter in [FNS-009](../features/set-timer-and-keypad/feature.md); amends FNS-004 when built. Four questions in it are open records: warm-up holds (`2026-12-06-set-timer-warm-up-holds`), interval circuits (`2026-12-06-set-timer-interval-circuits`), a 2.5 lb step (`2026-12-06-keypad-weight-steps`) and the keypad on other number boxes (`2026-12-06-keypad-other-boxes`)
 	[Edit this row in WORK](WORK.md)
 
 

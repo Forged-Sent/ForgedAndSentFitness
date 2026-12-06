@@ -77,18 +77,7 @@
       "status": "Asked for in conversation after #111 merged. Recorded by the pull request that added it; the maintainer's merge is the approval."
     }
   ],
-  "proposals": [
-    {
-      "id": "pr-109",
-      "label": "Health contracts for the Flutter pilot (plan setup and screening, check-in and pain, set timer)",
-      "pr": 109,
-      "contracts": [
-        "FNS-007",
-        "FNS-008",
-        "FNS-009"
-      ]
-    }
-  ],
+  "proposals": [],
   "blockers": [
     {
       "id": "s4a",
@@ -181,26 +170,36 @@
     {
       "id": "fns-007",
       "type": "contract",
-      "label": "Plan setup and health screening (FNS-007) is proposed in PR #109",
+      "label": "Plan setup and health screening (FNS-007) is proposed, not approved",
       "waitingOn": "maintainer-approval",
-      "detail": "Still open in that contract: the three easier movements, the 45-minute promise, coming back after a red flag, 'clinician' or 'doctor', backups and export for these answers, and three failure cases.",
+      "detail": "Still open in that contract: the three easier movements, the 45-minute promise, coming back after a red flag, 'clinician' or 'doctor', backups and export for these answers, and three failure cases, and what choosing 30 minutes commits the app to. Each is an open record with choices.",
       "prompts": [
         "p17"
       ],
       "contract": "FNS-007",
-      "pr": 109
+      "work": "Review response 1: plan setup and health screening (contract)",
+      "evidence": [
+        {
+          "path": "docs/features/plan-setup-and-screening/requirements.md"
+        }
+      ]
     },
     {
       "id": "fns-008",
       "type": "contract",
-      "label": "Pre-session check-in and pain flow (FNS-008) is proposed in PR #109",
+      "label": "Pre-session check-in and pain flow (FNS-008) is proposed, not approved",
       "waitingOn": "maintainer-approval",
-      "detail": "Still open: what makes two sessions comparable, whether the session continues as written after Stop · Pain, how a pain rest day is scored, and a plain Back that records nothing.",
+      "detail": "Still open, each an open record: what makes two sessions comparable, whether the session continues as written after Stop · Pain, how a pain rest day is scored, and a plain Back that records nothing. The words of the emergency line are an open record of their own. Three more found on 2026-12-06 are open records too: a lighter session for two sets or none, which sets of a ramp it keeps, and phone backups of these answers.",
       "prompts": [
         "p17"
       ],
       "contract": "FNS-008",
-      "pr": 109
+      "work": "Review response 2: check-in and pain flow (contract)",
+      "evidence": [
+        {
+          "path": "docs/features/session-check-in-and-pain/requirements.md"
+        }
+      ]
     },
     {
       "id": "emergency-words",
@@ -212,7 +211,6 @@
         "p17"
       ],
       "record": "docs/decisions/2026-12-05-emergency-line-words.md",
-      "pr": 109,
       "evidence": [
         {
           "path": "docs/decisions/2026-12-05-emergency-line-words.md"
@@ -222,14 +220,19 @@
     {
       "id": "fns-009",
       "type": "contract",
-      "label": "Set timer, timed rounds and keypad (FNS-009) is proposed in PR #109",
+      "label": "Set timer, timed rounds and keypad (FNS-009) is proposed, not approved",
       "waitingOn": "maintainer-approval",
-      "detail": "Low risk and not discussed yet.",
+      "detail": "Low risk. Four questions in it are open records: whether warm-up holds get the timer, whether interval circuits get one, a 2.5 lb step on the keypad, and the keypad on other number boxes.",
       "prompts": [
         "p17"
       ],
       "contract": "FNS-009",
-      "pr": 109
+      "work": "Set timer, timed rounds and in-app keypad",
+      "evidence": [
+        {
+          "path": "docs/features/set-timer-and-keypad/feature.md"
+        }
+      ]
     },
     {
       "id": "adr-0011",
@@ -2320,7 +2323,7 @@
       "availability": "implemented",
       "outcome": "See this week of his program and get back into an unfinished workout.",
       "gap": "Every member gets the Forged program, a full gym, rest on Sunday and lifting on Monday, Wednesday and Friday. There is no plan setup, no other week and no chart.",
-      "nextAction": "Approve the plan-setup contract in PR #109; the rest of Train needs its scope agreed.",
+      "nextAction": "Approve or change the plan-setup contract, FNS-007, once its open records are answered; the rest of Train needs its scope agreed.",
       "waitingOn": "maintainer-approval",
       "items": [
         {
@@ -3243,8 +3246,8 @@
       "group": "train",
       "availability": "planned",
       "outcome": "A thirty-second check before a workout, and a way to stop a lift for pain.",
-      "gap": "Proposed in PR #109 as FNS-008 and not on this branch. Nothing is built.",
-      "nextAction": "Approve or change FNS-008 in PR #109, and approve the emergency line's words.",
+      "gap": "Proposed as FNS-008, not approved. Nothing is built.",
+      "nextAction": "Answer FNS-008's open records, the emergency line's words among them, then approve or change FNS-008.",
       "waitingOn": "maintainer-approval",
       "items": [
         {
@@ -4847,8 +4850,8 @@
       "group": "account",
       "availability": "planned",
       "outcome": "Put him on a plan he can do safely, with what he has.",
-      "gap": "Proposed in PR #109 as FNS-007 and not on this branch. Today the app assigns one default plan. Whether setup runs at first launch is not on record.",
-      "nextAction": "Approve or change FNS-007 in PR #109.",
+      "gap": "Proposed as FNS-007, not approved. Today the app assigns one default plan. Whether setup runs at first launch is not on record.",
+      "nextAction": "Answer FNS-007's open records, then approve or change FNS-007.",
       "waitingOn": "maintainer-approval",
       "items": [
         {
@@ -5588,14 +5591,22 @@
       "to": "check-in",
       "label": "A thirty-second check before a workout",
       "state": "planned",
-      "proposal": "pr-109"
+      "evidence": [
+        {
+          "path": "docs/features/session-check-in-and-pain/requirements.md"
+        }
+      ]
     },
     {
       "from": "check-in",
       "to": "workout",
       "label": "Train as written, train lighter, or rest",
       "state": "planned",
-      "proposal": "pr-109"
+      "evidence": [
+        {
+          "path": "docs/features/session-check-in-and-pain/requirements.md"
+        }
+      ]
     },
     {
       "from": "train",
