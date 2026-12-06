@@ -4597,7 +4597,6 @@
         }
       ],
       "blockedBy": [
-        "c-legal",
         "s4a"
       ],
       "then": "Ask for the S4a build prompt that replaces P09, then build from the approved contract.",
