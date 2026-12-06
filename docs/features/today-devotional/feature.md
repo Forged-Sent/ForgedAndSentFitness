@@ -115,6 +115,42 @@ These two rules are the prototype's, read from `index.html` (identical on `main`
 
 One deliberate difference: the prototype works out the day of the year from elapsed milliseconds. During daylight-saving time that is an hour short, so for the first hour after midnight it shows the previous day's line. The app uses the calendar.
 
+## Proposed addition, written after the approval: Today's remaining cards and boxes
+
+**This section is not part of what the maintainer approved on 2026-11-19, and nothing in it is built.** It was drafted by Claude in the overnight run of 2026-12-06 with prompt P08's method, as his decision D4 of 2026-12-05 asks for the areas of the app that had no contract: a proposal whose open questions are decision records. It covers the Atlas item `c-today`, the cards and boxes on Today that S1 left out. It is **proposed** until he approves it, and each open question is decided only by its record. It changes nothing approved above; where a choice in a record would change an approved rule (the streak of Q6, or FNS-004's rule that the app stores nothing about his body), the record says so, and the change is made after his answer with prompt P18.
+
+**Already decided, or proposed elsewhere, and not asked again here**
+
+- **Q5** (point values hidden until server scoring, with the preview switch), **Q6** (the streak counts devotional days), **Q7** (BSB by default, ESV within its limits and with its notice), **Q8** (journal and body data on the phone for the pilot, with a manual export) and **Q9** (the day boundary).
+- **The Hydrate and Calories boxes** are the proposed Fuel contract FNS-011 and its records; **the Rally Call box** is the proposed Rally contract FNS-012 and its record `2026-12-05-rally-call-box`; **the Steps box** waits on steps and health data, the Atlas item `c-steps`; **the campaign card** waits on teams and S4b (`c-team`). The Workout box is FNS-004's, and what a rest day may hold is the open record `2026-12-05-rest-day-activity`.
+- **Out of every proposal here:** Bold Step (left out until scoring is decided, Q1), and the legacy log, the family report and the junior challenge (archived, D3a of 2026-11-30).
+
+**What he sees, as proposed.** Each item is either proposed here, or waits on the open record named beside it.
+
+1. **The My Creed box.** What it holds and where his creed is kept: **BLOCKED** on record `2026-12-06-today-my-creed`.
+2. **First orders.** Proposed: from his first day, a short list above Today's boxes of first steps that exist in the build, today "Read today's devotional" and "Log your first workout", each checking itself when he does it and opening the place to do it. The list goes when every step on it is done, or when he closes it; a step for Rally, steps or a weigh-in joins it only once that part exists and its records are answered. Only the fact that the list is done or closed is stored, on the phone.
+3. **"Your two" habits.** **BLOCKED** on record `2026-12-06-today-your-two-habits`.
+4. **The Stand Firm creed card.** Proposed: a card above Today's boxes, "The Stand Firm creed", with 1 Corinthians 16:13–14, read-only, counting nothing. The verse comes from the bundled text under Q7 as a whole: the BSB by default, with the ESV only within Q7's limits and with Crossway's notice; any part of it not yet bundled is added by the content process (L11), never typed. The workout prayer echoes the same verses (FNS-004), which is noted beside it for the scripture licence row on the work board.
+5. **The grace card.** **BLOCKED** on record `2026-12-06-today-grace-reset`.
+6. **Sitting out a week.** **BLOCKED** on record `2026-12-06-today-sit-out`.
+7. **The Sabbath weigh-in.** **BLOCKED** on record `2026-12-06-today-weigh-in`.
+8. **The Sabbath photos box.** **BLOCKED** on record `2026-12-06-today-progress-photos`.
+9. **A full day.** What Today does when every box is checked, and which boxes count: **BLOCKED** on record `2026-12-06-today-mission-complete`.
+
+Where a box or card above appears "on his Sabbath", that is the weekly rest day of his stored plan (FNS-004); a man with no stored plan yet sees no Sabbath-only box.
+
+**Authorization, privacy and data**
+
+- **Owner and place:** as above. Everything here is his, on his phone, in his own database file.
+- **What is new in the store**, each only if its item is built: that first orders are done or closed; his creed sentence (if the creed record chooses A); his habit names and their daily checks; a sit-out span; his weight per date. Each is a schema change with a migration tested from every earlier version, as before.
+- **Nothing here is in a group read, a score or a log line.** His creed (under A), habits, sit-out, weight and photos are his alone. If the proposed S4a contract (FNS-005) sends his days to his account, a day carries at most which boxes were checked; habit names and checks, a sit-out span, a weight and anything about his body are left out unless a later record says otherwise.
+- **Scoring:** none. A checked box counts toward his ring, as today; points stay hidden (Q5).
+- **Negative tests, proposed:** no habit name, creed, weight or sit-out reaches a log line, a platform message, or anything a group could read; a full day changes no streak and no count beyond the ring; a Sabbath-only box never shows on another day or to a man with no stored plan.
+
+**Failure and offline.** All local, as above. A box or a value that cannot be stored says "That did not save. Try again." and shows what is stored, as Today's boxes already do.
+
+**Not verified:** nothing in this section is built or run.
+
 ## Boundaries and evidence
 
 - **Source:** `mobile/lib/src/features/today/`, `devotional/` and `settings/`; `mobile/lib/src/core/` (local date, clock, event ids); `mobile/lib/src/storage/` (Drift tables, the local profile, the database file); `mobile/assets/content/` (bundled readings, ESV text, boxes, mission lines).
