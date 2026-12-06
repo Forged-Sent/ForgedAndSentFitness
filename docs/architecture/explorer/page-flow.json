@@ -673,7 +673,7 @@
       "type": "decision",
       "label": "Whether Brothers is archived with the mentoring or is a feature of its own",
       "waitingOn": "maintainer-decision",
-      "detail": "In v254 the Walk tab's Brothers button opens only the Paul and Timothy page, which is archived. An open record asks whether Brothers goes with it. A: archived with the mentoring, so the Walk tab shows the journal and later Prayers (Claude's pick). B: a page of its own listing the men of his group, after S4b. C: asked again with S4b.",
+      "detail": "In v254 the Walk tab's Brothers button opens only the Paul and Timothy page, which is archived. An open record asks whether Brothers goes with it. A: archived with the mentoring, so the Walk tab shows the journal, and Prayers only if Prayers is approved and built (Claude's pick). B: a page of its own listing the men of his group, after S4b. C: asked again with S4b.",
       "prompts": [
         "p17",
         "p15"
