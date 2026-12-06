@@ -24,6 +24,10 @@ update-by: edit WORK.md then run tooling/knowledge/work_board.py --write
 	**Branch or PR:** branch `claude/open-questions-seven`
 	**State in WORK:** Decision needed
 	[Edit this row in WORK](WORK.md)
+- [ ] **Tell the team when a question waits**
+	**Waiting on:** Maintainer: after the merge, run **Tell the team a decision waits** by hand and check who was told, then set the practice question back to open. The steps are in `docs/development/DECIDE-FROM-THE-SITE.md` under "The test after merging". Nothing has been posted yet
+	**Branch or PR:** branch `claude/decisions-rule-and-notify`
+	[Edit this row in WORK](WORK.md)
 - [ ] **Decide from the site**
 	**Waiting on:** Maintainer: tick the Actions setting that lets a workflow open pull requests, give colleagues the Triage role, then run the practice question. The steps are in `docs/development/DECIDE-FROM-THE-SITE.md`
 	**Branch or PR:** branch `claude/decide-from-the-site`
@@ -40,6 +44,11 @@ update-by: edit WORK.md then run tooling/knowledge/work_board.py --write
 - [ ] **The rest timer alerts at zero, also when the phone is locked**
 	**Waiting on:** Built. The maintainer: accept or change [ADR-0011](../architecture/ADR-0011-rest-alert-notifications.md) (notifications behind a capability, the two permissions, `SCHEDULE_EXACT_ALARM` and not `USE_EXACT_ALARM`), which is proposed; approve the addition to the [contract](../features/workout-logging/feature.md), marked there as proposed; run it on a phone. Your decisions of 2026-11-29 are built: `SCHEDULE_EXACT_ALARM` with the way to the setting, nothing changed without the grant, and what starts and ends a rest left as it was. Measured on the emulator (Android 16, 2026-11-29), phone locked, rest of three minutes: **1.0 second after zero with the setting on; 2 minutes 13 seconds late with it off**, which is how every new install starts. Earlier runs with it off: 41 seconds to 2 minutes 14 seconds late. **Never seen on iOS:** not the alert, not the prompt; and iOS cannot keep the app and the phone from both sounding the same alert the way Android does. **Required before any pilot** (the maintainer, 2026-11-22). Package: `flutter_local_notifications` 22.3.3, behind the `RestAlerts` capability; see `docs/knowledge/FLUTTER-PLATFORMS.md`
 	**Branch or PR:** branch `claude/rest-timer-alert`
+	**State in WORK:** Decision needed
+	[Edit this row in WORK](WORK.md)
+- [ ] **Whether a lift needs a weight comes from `seed/`**
+	**Waiting on:** Built. The maintainer: answer the open record [Which doubtful names change their weight setting?](../decisions/2026-12-05-which-doubtful-names-change-their-weight-setting.md). It covers 28 names where the rule's answer is doubtful, listed on [the doubtful names page](../features/workout-logging/doubtful-weight-names.md); only Band Pull-Apart reaches a pilot man, from plan day 57. Also open: [whether the prototype reads the field too](../decisions/2026-12-05-prototype-reads-the-weight-field.md); its code is unchanged and still decides from the name. Approve the addition to the [contract](../features/workout-logging/feature.md), marked there as proposed. **Required before any pilot** (the maintainer, 2026-11-22). The workout restart pair passed on one iPhone 17 simulator (iOS 27.2) on 2026-12-05; not run on a phone
+	**Branch or PR:** branch `claude/seed-weight-field`
 	**State in WORK:** Decision needed
 	[Edit this row in WORK](WORK.md)
 - [ ] **Hosted AI review gate (PR #48, [handoff](handoffs/flutter-ai-review-gate.md))**
@@ -198,9 +207,6 @@ update-by: edit WORK.md then run tooling/knowledge/work_board.py --write
 	[Edit this row in WORK](WORK.md)
 - [ ] **An optional or extra activity on a rest day**
 	**Prompt:** No prompt yet. Asked for by the maintainer on 2026-11-21, after [#85](https://github.com/Forged-Sent/ForgedAndSentFitness/pull/85). Needs a decision, now the open record `2026-12-05-rest-day-activity` with three choices
-	[Edit this row in WORK](WORK.md)
-- [ ] **Whether a lift needs a weight comes from `seed/`**
-	**Prompt:** No prompt yet. **Required before any pilot** (the maintainer, 2026-11-22). `seed/` is the one source (decision L11): the field is added there, and the bundled copy and the copy inside `index.html` follow by their scripts. A list of the movements where the name gives a doubtful answer was written up for him on 2026-11-22
 	[Edit this row in WORK](WORK.md)
 - [ ] **S4b Groups, teams, scoring, first board**
 	**Prompt:** Starts after S4a is merged. The [stub](../features/groups-teams-board/requirements.md) holds the parked questions and the constraints; they are not asked before then. Prompts [P08](../reviews/2026-11-10-prototype-to-flutter/prompts/P08-S4-contract-identity-groups-board.md) and [P09](../reviews/2026-11-10-prototype-to-flutter/prompts/P09-S4-implement-identity-groups-board.md) were written for one S4 and are not rewritten yet

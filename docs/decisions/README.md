@@ -12,10 +12,25 @@ The maintainer's decision of 2026-11-28 (record `2026-11-28-decision-capture-by-
 - **His merge is the approval.** A record means what it says only once the pull request that adds or changes it is merged into `main`. A record in an open pull request is a draft, whatever its `status` says.
 - **An agent never marks anything decided outside a pull request the maintainer merged.** Not in a contract, a board row, an ADR or a description. A contract may cite a record that is on `main`, or name one by its id while the pull request that adds it is still open; until then the answer is not decided.
 - **An agent never improves an answer.** It quotes it. Where an answer leaves something open, the record says so, and the open part is a record of its own with `status: open`.
-- **An open question an agent finds** while drafting a contract may be added as a record with `status: open`, so it is listed under **Needs your answer**. Only the maintainer answers it.
+- **A question only the maintainer can answer is an open record, in the pull request that finds it.** The maintainer's decision D1 of 2026-12-05 (record `2026-12-05-d1-every-question-is-an-open-record`). Whoever finds it, while drafting a contract, building a slice, reviewing or verifying, adds a record with `status: open` and its choices, as [Writing an open question](#writing-an-open-question) says. The pull request description links the record instead of asking in prose, and a contract or prompt that says BLOCKED or "Your call" names the record's id beside it. The question is then on the Decide page and the team is told it waits. Only the maintainer answers it.
 - **A changed answer supersedes, it does not edit.** A new record names the old one in `supersedes`, and the old one's `status` becomes `superseded`, in the same pull request.
 
 This replaces the earlier rule that only the maintainer edits the Decisions page.
+
+## Writing an open question
+
+An open record asks one question, in the maintainer's terms: what a man would see or what would be stored, not how it is built. Its Question section has, in this order:
+
+1. The question in one or two sentences, what is already decided around it (with the record for each), and where it came from.
+2. Two to four lettered choices, one line each: `- **A.** what a man sees.` Exactly one ends with `Claude's pick.`, which marks it as recommended and decides nothing. A choice that is only what the HTML prototype does says so.
+3. One line, `**Why A:** ...`, with the reason for the pick in one sentence.
+4. One paragraph per choice, `**A in full.** ...`, that says what a man sees, what it costs to build, what it makes harder later, and any privacy, safety, scoring or licence consequence.
+
+`affects` names the contracts the answer changes. Consequences names what waits on it: the screens, tasks or board rows, and what the record does not decide. Source says which pull request, contract or review found it. When the question was written for an item in the Atlas, `atlas_item` names that item, so the card and the Atlas agree.
+
+Leave wording and colour to the build. Ask what changes what gets built.
+
+**Who is asked.** The workflow that tells the team a question waits mentions the people in `.github/decision-people.yml`, which only the maintainer changes. A record may name its own people in the optional `ask` field; the file's `always` names are asked as well. Agents never add a name to either, and never mention anyone themselves. How the notice works is in [Decide from the site](../development/DECIDE-FROM-THE-SITE.md#who-is-told-that-a-question-waits).
 
 ## The format
 
@@ -35,7 +50,7 @@ The front matter has these nine required fields, each a one-line scalar:
 | `affects` | A comma-separated list of feature ids (`FNS-005`), ADR numbers (`ADR-0011`) or `process` |
 | `supersedes` | The `decision_id` this record replaces, or `none` |
 
-A record may also carry any of these six optional fields. A record without them is valid, and so is every record written before they existed:
+A record may also carry any of these seven optional fields. A record without them is valid, and so is every record written before they existed:
 
 | Field | What it holds |
 |---|---|
@@ -45,6 +60,7 @@ A record may also carry any of these six optional fields. A record without them 
 | `updated` | A comma-separated list of what has been brought into line with this decision: feature ids (`FNS-005`), ADR numbers (`ADR-0011`), prompt ids (`P08`) or paths in this repository (`docs/knowledge/WORK.md`). A name that does not exist fails the build |
 | `practice` | `yes` on the practice question, which is counted nowhere. No other record carries it |
 | `atlas_item` | The id of the decision item in the Atlas inventory that this record was written for |
+| `ask` | GitHub names, separated by commas, of the people asked about this question, in place of the routing in `.github/decision-people.yml`; a team is written `Forged-Sent/<team>`, and no name has an `@`. The file's `always` names are asked as well. Every name is mentioned in public, so only the maintainer adds one |
 
 Quote a value that holds YAML punctuation, such as a colon followed by a space or a ` #`: `title: "Use X: the plan"`. The site's generator refuses a record that breaks these rules, and names the file and the field.
 

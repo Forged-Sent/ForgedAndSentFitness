@@ -19,7 +19,9 @@ from content import REPO_URL, cell
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "decide"))
 import answers as answer_rules  # noqa: E402
 import effects as decision_effects  # noqa: E402
+import people as people_rules  # noqa: E402
 import questions as question_source  # noqa: E402
+import unrecorded  # noqa: E402
 
 TITLE = "Decisions we need to make"
 HOW = "You post what you think, Chad is told, and he decides."
@@ -48,6 +50,11 @@ def view(root: Path, snapshot: dict) -> dict:
                       "question": question["id"], "key": key, "label": answer_rules.SPECIAL.get(key, key),
                       "note": answer_rules.clean_note(str(answer.get("note", "")))})
     current = answer_rules.newest_per_person(valid)
+    try:
+        config, people_error = people_rules.load(root), ""
+    except (ValueError, OSError) as error:
+        # A people file that cannot be read asks nobody, and says why under Needs your attention.
+        config, people_error = people_rules.parse("default: []\nalways: []\n"), str(error)
     # When GitHub could not be asked, nothing is known about who answered: no card may say "nobody".
     # The same when the snapshot was made without asking at all: no "answers" in it is not an empty list.
     unread = bool(snapshot.get("answers_error")) or "answers" not in snapshot
@@ -57,12 +64,59 @@ def view(root: Path, snapshot: dict) -> dict:
         tally: dict[str, int] = {}
         for answer in mine:
             tally[answer["key"]] = tally.get(answer["key"], 0) + 1
-        cards.append({**question, "answers": mine, "tally": tally, "unread": unread})
+        cards.append({**question, "answers": mine, "tally": tally, "unread": unread,
+                      # A people file that cannot be read asks nobody, as the notice does.
+                      "asked": [] if people_error else people_rules.asked(config, question),
+                      "peopleError": bool(people_error)})
     real = [card for card in cards if not card["practice"]]
     return {"cards": cards, "decided": data["decided"], "unread": unread,
             "open": len(real), "answered": sum(bool(c["answers"]) for c in real),
             "waiting": [{"id": c["id"], "title": c["title"], "answers": c["answers"]} for c in real if c["answers"]],
-            "needs": [d for d in data["decided"] if d["needsUpdate"]]}
+            "needs": [d for d in data["decided"] if d["needsUpdate"]],
+            "unmentioned": unmentioned(config, people_error, cards, snapshot.get("people")),
+            "unrecorded": unrecorded_in_pulls(root, snapshot)}
+
+
+def unmentioned(config: dict, error: str, cards: list[dict], checked: dict | None) -> dict:
+    """Names that are asked and can never be mentioned: drift, listed under Needs your attention.
+
+    What can be told without GitHub is told here; whether a person is a collaborator is what
+    the snapshot read from GitHub at build time. When it could not be read, that is said.
+    """
+    organisation = answer_rules.REPOSITORY.split("/")[0]
+    drift = {(p["name"], p["why"]): p for p in people_rules.problems(config, organisation)}
+    for card in cards:
+        for name in card.get("asked", []):
+            why = people_rules.offline(name, organisation) or (
+                people_rules.UNLISTED_TEAM if people_rules.is_team(name)
+                and name.casefold() not in people_rules.teams_named(config) else "")
+            if why:
+                drift.setdefault((name, why), {"name": name, "where": card.get("path") or card["id"], "why": why})
+    states = (checked or {}).get("states") or {}
+    unchecked = []
+    for name, state in states.items():
+        if state == people_rules.UNCHECKED:
+            # GitHub could not be asked about this one name this time: said apart, not called drift.
+            unchecked.append(name)
+        elif state != people_rules.OK and not people_rules.offline(name, organisation):
+            drift.setdefault((name, state), {"name": name, "where": people_rules.PEOPLE + " or a record's ask field",
+                                             "why": state})
+    return {"error": error, "unchecked": checked is None or bool((checked or {}).get("error")),
+            "uncheckedNames": sorted(unchecked, key=str.casefold),
+            "drift": sorted(drift.values(), key=lambda p: (p["name"].casefold(), p["why"]))}
+
+
+def unrecorded_in_pulls(root: Path, snapshot: dict) -> list[dict]:
+    """For each open pull request: BLOCKED or Your call added to a contract or a prompt with no open record beside it."""
+    found = []
+    for pr in snapshot.get("pull_requests") or []:
+        documents = pr.get("documents") or {}
+        if not documents or pr.get("proposal_error"):
+            continue
+        removed = [change["path"] for change in pr.get("changed_docs") or [] if change.get("status") == "removed"]
+        for entry in unrecorded.for_pull_request(root, documents, removed):
+            found.append({"number": int(pr["number"]), **entry})
+    return found
 
 
 def expand_fixtures(answers: list[dict], root: Path) -> list[dict]:
@@ -129,6 +183,11 @@ def card_html(card: dict) -> str:
     elif paragraphs:
         out.append(paragraphs)
     out.append(f'<p id="waits-{ident}"><strong>What waits on it.</strong> {cell(holds_text(card["holds"]))}</p>')
+    asked = (", ".join(cell(name) for name in card.get("asked", [])) or "nobody is named for it") if not card.get(
+        "peopleError") else "not known: the list of who is asked could not be read when this page was built"
+    opened = (f"Opened {cell(card['opened'])}." if card.get("opened")
+              else "Opened before it had a decision record, so no date is recorded.")
+    out.append(f'<p id="asked-{ident}"><strong>Asked:</strong> {asked}. {opened}</p>')
     if card["options"]:
         out.append("<p><strong>The choices</strong></p>")
         out.append(f'<ul id="options-{ident}">')

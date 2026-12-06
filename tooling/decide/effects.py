@@ -212,7 +212,11 @@ def decision_effects(root: Path, known: set[str], data: dict, fail) -> None:
         not_here = [name for name in record["affects"] if name != "process" and name not in contracts and name not in adrs]
         summary = {"id": record["id"], "title": record["title"], "path": path, "practice": record["practice"],
                    "aliases": aliases, "blockers": sorted(ids), "holds": holds, "affected": files,
-                   "notHere": not_here, "weight": weight(holds)}
+                   "notHere": not_here, "weight": weight(holds),
+                   # Who is asked (tooling/decide/people.py) and since when: the record's own date.
+                   "ask": record["ask"], "affects": record["affects"],
+                   "areas": sorted(ids | ({record["atlasItem"]} if record["atlasItem"] else set())),
+                   "opened": record["id"][:10] if re.fullmatch(r"\d{4}-\d{2}-\d{2}-.+", record["id"]) else ""}
         if record["status"] == "open":
             # What the record says besides its lettered lines: the scenario and the terms a
             # colleague needs to choose. One paragraph per line.
@@ -256,6 +260,8 @@ def decision_effects(root: Path, known: set[str], data: dict, fail) -> None:
                           "title": blocker["label"], "detail": blocker["detail"], "path": None,
                           "blockers": [blocker["id"]], "options": [], "holds": holds,
                           "affected": affected(holds, []), "notHere": [], "weight": weight(holds),
+                          # An item with no record has no date of its own, and nobody named for it.
+                          "ask": [], "affects": [], "areas": [blocker["id"]], "opened": "",
                           "wording": wording(blocker["label"], blocker["detail"], [])})
 
     # What holds up the most comes first; the practice question is always last.
