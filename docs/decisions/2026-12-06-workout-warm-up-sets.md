@@ -17,15 +17,15 @@ An exercise's rows are the plan's sets and any he added, up to twelve, and every
 
 - **A.** Yes, as rows marked W1, W2 above the working sets, at most four, kept apart: they never count toward pounds moved, sets logged, a PR or last time. Claude's pick.
 - **B.** No warm-up rows: the warm-up stays text to read, and a ramp-up set he wants to log is an added set like any other.
-- **C.** Yes, as rows above the working sets, counted like any other set toward pounds moved and sets logged, and left out of last time only.
+- **C.** Yes, as rows above the working sets, counted like any other set toward pounds moved and sets logged, and never toward a PR or last time.
 
 **Why A:** he can log what the program tells him to do without his light sets swelling his totals or pushing his working sets out of line for next time.
 
-**A in full.** He sees "Add warm-up set" on a lift, rows W1 to W4 above Set 1, and a summary that lists them apart. It costs a medium slice: a kind for each set row (a schema change with its migration), the rules that keep warm-ups out of every total and of last time, the summary, and tests in both stores including close and reopen. Later, every feature that reads sets has to know the kind, and S4a sends it with the workout if workouts are sent (FNS-005). The limit of four is a proposal, not the prototype's. A warm-up row is removed while it is empty, like a row he added; one entered halfway is listed as not counted, by decision 6. No privacy, safety, scoring or licence consequence.
+**A in full.** He sees "Add warm-up set" on a lift, rows W1 to W4 above Set 1, and a summary that lists them apart. It costs a medium slice: a kind for each set row (a schema change with its migration), the rules that keep warm-ups out of every total and of last time, the summary, and tests in both stores including close and reopen. Later, every feature that reads sets has to know the kind. Whether the kind travels with a workout that is sent is FNS-005's payload, which does not have it; until FNS-005 says so it stays on the phone, and a warm-up row is not sent. The limit of four is a proposal, not the prototype's. A warm-up row is removed while it is empty, like a row he added; one entered halfway is listed as not counted, by decision 6. No privacy, safety, scoring or licence consequence.
 
 **B in full.** He sees what he sees today. It costs nothing. Later, a ramp-up set logged as an added set counts toward pounds moved and sits in last time's line, so the next workout shows his light set as a working set. No privacy, safety, scoring or licence consequence.
 
-**C in full.** He sees warm-up rows, and totals that include them. It costs A, less the rules for totals. Later, pounds moved rise with every warm-up, and a volume PR (if record `2026-12-06-workout-personal-records` chooses one) can be made with warm-ups. Scoring: none now. No privacy, safety or licence consequence.
+**C in full.** He sees warm-up rows, and totals that include them, on the summary and on Train's volume chart alike. It costs A, less the rules for totals. Later, pounds moved rise with every warm-up; a PR, of weight or of volume, never counts a warm-up row. Scoring: none now. No privacy, safety or licence consequence.
 
 ## Answer
 

@@ -27,7 +27,7 @@ A finished workout locks into a summary on his phone, and nothing leaves the pho
 
 **C in full.** He sees the summary only. It costs nothing. Later, sharing is added on its own. No privacy, safety, scoring or licence consequence.
 
-In every choice that shares, the image and the card hold only these: the title the plan gives the day, or "My own workout" for one of his own (never a name he typed); the date; how long it took; pounds moved; each lift as the movement he did, with its sets as logged; and a PR mark if record `2026-12-06-workout-personal-records` chooses one. Never a note, a planned movement or "Swapped from", a set not counted, or anything about his body. The image and a Rally card are each tested against that list.
+In every choice that shares, the image and the card hold only these: the title the plan gives the day, or "My own workout" for one of his own (never a name he typed); the date; how long it took; pounds moved; each lift as the library name of the movement he did, with its sets as logged, and an exercise he typed by name (if record `2026-12-06-workout-add-exercise-and-own-workouts` allows one) as "Another exercise"; and a PR mark if record `2026-12-06-workout-personal-records` chooses one. Never a note, a planned movement or "Swapped from", a set not counted, or anything about his body. The image and a Rally card are each tested against that list, with a sensitive name typed both for a workout of his own and for an exercise.
 
 ## Answer
 

@@ -488,7 +488,7 @@
       "type": "decision",
       "label": "The rest of Train: a proposed section of FNS-004, not approved",
       "waitingOn": "maintainer-approval",
-      "detail": "Proposed section of FNS-004 for what S3 left out of Train. Two questions of its own are open records: moving a day, and 'Ready to protect'; own workouts and 'New to the gym' share records with the workout page. Proposed without a question: the calendar strip and other weeks, read-only away from today, and a volume chart from his own workouts. Plan setup is FNS-007 in #109, the alternate-day choice the open record on rest-day activity; the steps chart waits on c-steps, and the weight chart on whether the app records body weight at all (c-today). Approve the section or change it once they are answered.",
+      "detail": "Proposed section of FNS-004 for what S3 left out of Train. Two questions of its own are open records: moving a day, and 'Ready to protect'; own workouts and 'New to the gym' share records with the workout page. Proposed without a question: the calendar strip and other weeks, where later days are read-only, an unfinished earlier workout can still be opened and only today's session can be started, and a volume chart from his own workouts. Plan setup is FNS-007 in #109, the alternate-day choice the open record on rest-day activity; the steps chart waits on c-steps, and the weight chart on whether the app records body weight at all (c-today). Approve the section or change it once they are answered.",
       "prompts": [
         "p17",
         "p15"
@@ -3256,12 +3256,22 @@
           ]
         },
         {
-          "label": "Readiness and after-workout ratings",
+          "label": "Readiness check before a workout",
           "state": "remaining",
+          "requirements": [
+            "FNS-008"
+          ],
           "blockedBy": [
-            "c-workout",
             "fns-008"
           ]
+        },
+        {
+          "label": "After-workout ratings",
+          "state": "remaining",
+          "blockedBy": [
+            "c-workout"
+          ],
+          "note": "Left out of every proposal, as FNS-004 was approved: the app stores nothing about his body."
         },
         {
           "label": "Weight advice",
