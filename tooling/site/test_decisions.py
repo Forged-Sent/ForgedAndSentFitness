@@ -70,6 +70,20 @@ class DecisionTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "bad.md: " + field):
                     parse_record(self.text.replace(before, after), "bad.md")
 
+    def test_a_heading_inside_a_fenced_example_is_not_a_section(self):
+        self.assertEqual(self.text.count("\n## Answer\n"), 1)
+        for fence in ("```", "~~~", "````"):
+            hidden = self.text.replace("\n## Answer\n", f"\n{fence}\n## Answer\n{fence}\n")
+            with self.subTest(fence=fence), self.assertRaisesRegex(ValueError, "bad.md: Answer"):
+                parse_record(hidden, "bad.md")
+        # A fenced example beside the real heading changes nothing, and neither does a fence left open below it.
+        parse_record(self.text.replace("\n## Answer\n", "\n```\n## Answer\n```\n\n## Answer\n"), "good.md")
+        parse_record(self.text + "\n```\n## Not a section\n", "good.md")
+        # A line that only looks like the start of a fence hides nothing below it.
+        parse_record(self.text.replace("\n## Answer\n", "\n```not`a fence\n\n## Answer\n"), "good.md")
+        with self.assertRaisesRegex(ValueError, "bad.md: Answer"):
+            parse_record(self.text.replace("\n## Answer\n", "\n```text\n## Answer\n``` not the end\n"), "bad.md")
+
     def test_open_empty_date_and_quoted_scalars(self):
         text = self.text.replace("status: decided", "status: open").replace("decided_on: 2026-11-28", 'decided_on: ""')
         self.assertEqual(parse_record(text, "open.md").values["decided_on"], "")
@@ -120,6 +134,22 @@ class DecisionTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "two.md: decision_id: duplicate"):
                 load_records(root, [])
 
+    def test_readme_and_template_at_the_top_are_not_records(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "decisions/nested").mkdir(parents=True)
+            (root / "decisions/README.md").write_text("# Decision records\n", encoding="utf-8")
+            (root / "decisions/TEMPLATE.md").write_text(self.text.replace("status: decided", "status: open"), encoding="utf-8")
+            (root / "decisions/one.md").write_text(self.text, encoding="utf-8")
+            proposals = [{"path": f"docs/decisions/{name}", "slug": f"proposed/pr-1/decisions/{name}",
+                          "number": 1, "text": "# Not a record\n"} for name in ("README.md", "TEMPLATE.md")]
+            records = load_records(root, proposals)
+            self.assertEqual([r.path for r in records], ["decisions/one.md"])
+            # Only those two names, and only at the top of the folder.
+            (root / "decisions/nested/README.md").write_text("# Not a record\n", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "nested/README.md: kind"):
+                load_records(root, [])
+
     def test_malformed_proposal_fails(self):
         with tempfile.TemporaryDirectory() as folder:
             proposal = {"path": "docs/decisions/bad.md", "slug": "proposed/pr-1/decisions/bad.md", "number": 1, "text": "not a record"}
@@ -143,6 +173,44 @@ class DecisionTests(unittest.TestCase):
         separators = lambda text: len(re.findall(r"(?<!\\)\|", text))
         self.assertEqual(separators(row), separators(plain_row))
         self.assertEqual(separators(row), 6)
+
+    def test_optional_fields_are_optional_and_checked_when_present(self):
+        extra = ("option: A\nproposed_by: some-one\nanswer_number: 142\nupdated: FNS-005, docs/knowledge/WORK.md, P08\n"
+                 "practice: no\natlas_item: c-fuel\n")
+        record = parse_record(self.text.replace("supersedes:", extra + "supersedes:"), "full.md")
+        self.assertEqual((record.values["option"], record.values["answer_number"]), ("A", "142"))
+        self.assertEqual(parse_record(self.text.replace("supersedes:", "option: note\nsupersedes:"), "note.md").values["option"], "note")
+        for line, field in [("option: AB", "option"), ("option: a", "option"), ("option:", "option"),
+                            ("proposed_by: not a name", "proposed_by"), ("proposed_by: ../x", "proposed_by"),
+                            ("answer_number: 0", "answer_number"), ("answer_number: 1e3", "answer_number"),
+                            ("updated:", "updated"), ("updated: FNS-005,, P08", "updated"),
+                            ("practice: maybe", "practice"), ("atlas_item: C Fuel", "atlas_item")]:
+            with self.subTest(line=line):
+                with self.assertRaisesRegex(ValueError, "bad.md: " + field):
+                    parse_record(self.text.replace("supersedes:", line + "\nsupersedes:"), "bad.md")
+
+    def test_ask_names_people_and_teams_and_nothing_else(self):
+        for value in ("Chadillac12", "Forged-Sent/app-reviewers, anders", "a,b"):
+            with self.subTest(value=value):
+                record = parse_record(self.text.replace("supersedes:", f"ask: {value}\nsupersedes:"), "ask.md")
+                self.assertEqual(record.values["ask"], value)
+        for value in ("", "@anders", "anders,", "anders, , bjorn", "-anders", "anders-", "a--b x", "org/team/extra",
+                      "anders; bjorn", "https://example.invalid", "a" * 40):
+            with self.subTest(value=value), self.assertRaisesRegex(ValueError, "bad.md: ask"):
+                parse_record(self.text.replace("supersedes:", f"ask: {value}\nsupersedes:"), "bad.md")
+
+    def test_every_record_in_this_repository_is_valid(self):
+        docs = Path(__file__).resolve().parents[2] / "docs"
+        records = load_records(docs, [])
+        self.assertGreaterEqual(len(records), 3)
+        self.assertTrue(all(r.values["decided_by"] == "maintainer" for r in records))
+
+    def test_practice_record_is_valid_and_listed_nowhere(self):
+        practice = parse_record(self.text.replace("supersedes:", "practice: yes\nsupersedes:")
+                                .replace("title: Workout logs", "title: Practice lunch"), "decisions/practice.md")
+        page = render([practice, parse_record(self.text, "decisions/real.md")])
+        self.assertNotIn("Practice lunch", page)
+        self.assertIn("](../decisions/real.md)", page)
 
 
 if __name__ == "__main__":

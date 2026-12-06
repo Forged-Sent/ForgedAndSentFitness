@@ -93,6 +93,7 @@ jobs:
           python3 -m unittest discover -s tooling/architecture -p 'test_*.py' -v
           python3 tooling/architecture/generate.py --check
           python3 tooling/architecture/build_explorer.py --check
+          python3 -m unittest discover -s tooling/decide -p 'test_*.py' -v
           python3 -m unittest discover -s tooling/review -p 'test_*.py' -v
           python3 tooling/review/review.py --help
       - name: Validate exact PR diff is reviewable in bounded slices (no AI calls)
@@ -445,6 +446,7 @@ jobs:
         run: |
           set -euo pipefail
           node --check docs/architecture/explorer/site.js
+          node --check docs/architecture/explorer/page-flow.js
           python3 -m unittest discover -s tooling/architecture -p 'test_*.py' -v
           python3 tooling/architecture/build_explorer.py --write
           test -s build/architecture-explorer/data.js
@@ -454,12 +456,13 @@ jobs:
           from pathlib import Path
           from html.parser import HTMLParser
           out=Path('build/architecture-explorer')
-          for p in ('index.html','site.css','site.js','data.js','Architecture-Atlas.html'):
+          for p in ('index.html','site.css','site.js','page-flow.js','data.js','Architecture-Atlas.html'):
               assert (out/p).is_file() and (out/p).stat().st_size > 50, p
           single=(out/'Architecture-Atlas.html').read_text()
           assert 'window.FS_ATLAS_DATA' in single
           assert '<link rel="stylesheet" href="site.css">' not in single
           assert '<script src="data.js"></script>' not in single
+          assert '<script src="page-flow.js"></script>' not in single
           class IDs(HTMLParser):
               def __init__(self):
                   super().__init__();self.ids=set()
@@ -467,7 +470,7 @@ jobs:
                   for k,v in attrs:
                       if k=='id':self.ids.add(v)
           x=IDs();x.feed((out/'index.html').read_text())
-          for required in ('architecture-svg','file-results','file-detail','agent-cards','help-modal'):
+          for required in ('view-flow','architecture-svg','file-results','file-detail','agent-cards','help-modal'):
               assert required in x.ids, required
           print('Offline architecture explorer assets and navigation targets passed')
           PY

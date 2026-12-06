@@ -1,11 +1,11 @@
 # Pre-session check-in and pain flow: tasks (proposed)
 
-Canonical metadata: [requirements](requirements.md) (FNS-008). Nothing is started. No task begins until the maintainer approves the contract and answers the BLOCKED items it depends on. Feature 1 ([FNS-007](../plan-setup-and-screening/requirements.md)) is built first: one feature at a time.
+Canonical metadata: [requirements](requirements.md) (FNS-008). Nothing is started. No task begins until the maintainer approves the contract and answers the open records it depends on, listed in task 1. Feature 1 ([FNS-007](../plan-setup-and-screening/requirements.md)) is built first: one feature at a time.
 
 ## Before any build
 
-1. Maintainer answers the BLOCKED items in the requirements: items 5 and 6, the words of the emergency line, item 10 (amending FNS-004), scoring, and a plain Back on Stop · Pain. Each has an open decision record. Items 1 to 4, 7 (that the line exists), 8 and 9 are settled (2026-11-28).
-2. For Flutter: amend FNS-004 in the same pull request (item 10), as the maintainer decides it.
+1. Maintainer answers the BLOCKED items in the requirements: items 5 and 6, the words of the emergency line, item 10 (amending FNS-004), scoring, and a plain Back on Stop · Pain. Each is an open decision record: `2026-11-24-fns-008-item-5-comparable-sessions`, `2026-11-24-fns-008-item-6-after-stop-pain`, `2026-12-05-emergency-line-words`, `2026-11-24-fns-008-item-10-fns-004-and-body-data`, `2026-11-24-fns-008-scoring-rest-for-pain` and `2026-11-24-fns-008-plain-back-on-stop-pain`, and the three found on 2026-12-06: `2026-12-06-fns-008-lighter-outside-table`, `2026-12-06-fns-008-lighter-ramps` and `2026-12-06-fns-008-phone-backups`. Items 1 to 4, 7 (that the line exists), 8 and 9 are settled (2026-11-28).
+2. For Flutter: amend FNS-004 as record `2026-11-24-fns-008-item-10-fns-004-and-body-data` decides, in the pull request that builds FNS-008 or in one of its own before it, whichever the record chooses.
 
 ## Build, in order (Flutter)
 

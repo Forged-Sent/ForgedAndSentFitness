@@ -1,5 +1,6 @@
 {
   "title": "Forged & Sent · Architecture Atlas",
+  "pageFlowSource": "docs/architecture/explorer/page-flow.json",
   "product": "Faith-centered workouts, discipleship and group accountability",
   "status": "foundation",
   "overview": "The Flutter client has its shell, Today, the day's devotional reading, a private journal, and Train with workout logging for the bundled Forged program. A completed devotional, his journal entries and every change to a workout in progress are saved in the member's own SQLite file on the phone and nothing is sent anywhere. Firebase is connected only to local demo emulators. Sync, group roles, private reflections and production scoring are planned, not implemented.",
@@ -550,6 +551,10 @@
       [
         "4",
         "Getting started"
+      ],
+      [
+        "6",
+        "App page flow and delivery"
       ],
       [
         "g",

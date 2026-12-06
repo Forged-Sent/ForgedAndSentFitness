@@ -18,7 +18,8 @@
       </div>
       <div class="side-kicker">WORKSPACE</div>
       <nav class="side-nav" aria-label="Explorer views">
-        <button type="button" class="side-link active" data-view="map"><span class="nav-icon">◈</span> System map <kbd>1</kbd></button>
+        <button type="button" class="side-link active" data-view="flow"><span class="nav-icon">⇢</span> Page flow <kbd>6</kbd></button>
+        <button type="button" class="side-link" data-view="map"><span class="nav-icon">◈</span> System map <kbd>1</kbd></button>
         <button type="button" class="side-link" data-view="files"><span class="nav-icon">⌘</span> Source explorer <kbd>2</kbd></button>
         <button type="button" class="side-link" data-view="agents"><span class="nav-icon">✳</span> Agent playbook <kbd>3</kbd></button>
         <button type="button" class="side-link" data-view="guide"><span class="nav-icon">▤</span> Getting started <kbd>4</kbd></button>
@@ -51,9 +52,9 @@
           <div class="hero-copy">
             <div class="eyebrow"><span class="eyebrow-line"></span> ARCHITECTURE &amp; SOURCE INTELLIGENCE <span class="hero-edition">/ 01</span></div>
             <h1>Understand the system.<br><em>Trace the code.</em></h1>
-            <p>A navigable map of what exists, what is planned, and how every tracked file fits together. Select a component to follow its functions and dependencies.</p>
+            <p>Connect the app's screens to working behavior, the next delivery task, and the code behind it. Keep the finished product in view.</p>
             <div class="hero-actions">
-              <button type="button" class="primary-btn" data-go="map">Explore the system <span>↗</span></button>
+              <button type="button" class="primary-btn" data-go="flow">Explore the app <span>↗</span></button>
               <button type="button" class="quiet-btn" data-go="guide">Start here <span>→</span></button>
             </div>
           </div>
@@ -75,7 +76,9 @@
           <div class="stat"><strong id="stat-archive">—</strong><span>ARCHIVED SNAPSHOTS</span></div>
         </div>
 
-        <section class="workspace" id="view-map" data-panel="map" aria-labelledby="map-title">
+        <section class="workspace" id="view-flow" data-panel="flow" aria-label="App page flow and delivery"><span id="flow" aria-hidden="true"></span></section>
+
+        <section class="workspace hidden" id="view-map" data-panel="map" aria-labelledby="map-title">
           <div class="section-heading">
             <div><div class="eyebrow alt">01 / SYSTEM MODEL</div><h2 id="map-title">The architecture, explained</h2><p>Choose a layer, then select any node for ownership, responsibilities and source links.</p></div>
             <div class="segmented" role="group" aria-label="Architecture layer">
@@ -175,6 +178,7 @@
 
   <noscript><div class="noscript">This interactive atlas needs JavaScript. The original architecture is available in docs/architecture/SYSTEM.md.</div></noscript>
   <script src="data.js"></script>
+  <script src="page-flow.js"></script>
   <script src="site.js"></script>
 </body>
 </html>

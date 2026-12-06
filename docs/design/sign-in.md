@@ -1,6 +1,10 @@
-# Sign-in design (approved 2026-11-01)
+# Sign-in design (approved by the maintainer 2026-11-28)
 
-Approved by Curtis for the Firebase version of the app. The current claude.ai prototype gets identity from claude.ai, so none of this is live yet. Mockup: `sign-in-mockup.png` (source `sign-in-mockup.html`).
+**Approved by the maintainer as written on 2026-11-28** (decision record `2026-11-28-sign-in-design-approved`): "I approve it as written. Apple, Google, or email and password, behind the 18+ terms checkbox. No Face ID or app lock. The security baseline on that page." One part waits: per-device sign-out, under Screens below.
+
+History: approved by Curtis for the Firebase version of the app on 2026-11-01. The maintainer later said to treat that as not his approval; his own approval is the one above.
+
+The current claude.ai prototype gets identity from claude.ai, so none of this is live yet. Nothing on this page is built in the Flutter app; the [S4a contract](../features/sign-in-own-data-sync/requirements.md) (proposed) builds it. Mockup: `sign-in-mockup.png` (source `sign-in-mockup.html`).
 
 ## Decisions
 
@@ -24,3 +28,5 @@ Approved by Curtis for the Firebase version of the app. The current claude.ai pr
 2. Create account: name, email (user ID), password with rules, confirmation email.
 3. Email sign-in: email, password, Forgot password, throttle note.
 4. Settings › Sign-in & security: sign-in method, Change password (email only), devices with per-device sign-out, agreement accepted, Sign out of this phone, Sign out everywhere.
+
+**Per-device sign-out is decided later.** The maintainer's decision of 2026-11-19 stands (decision record `2026-11-19-s4a-per-device-sign-out-later`): build "Sign out of this phone" and "Sign out everywhere", and decide per-device sign-out later. So the first build of screen 4 has no list of devices. His approval of this page on 2026-11-28 does not change that.

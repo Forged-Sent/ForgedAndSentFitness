@@ -1,10 +1,10 @@
 # Plan setup and health screening: tasks (proposed)
 
-Canonical metadata: [requirements](requirements.md) (FNS-007). Nothing is started. No task begins until the maintainer approves the contract and answers the BLOCKED items it depends on.
+Canonical metadata: [requirements](requirements.md) (FNS-007). Nothing is started. No task begins until the maintainer approves the contract and answers the open records it depends on, listed in task 1.
 
 ## Before any build
 
-1. Maintainer answers the BLOCKED items in the requirements: items 6, 7, 8, 9 and 12, and the three under failure behavior (partial answers, a change of program and the day count, a man who already has a plan). Each has an open decision record. Items 1 to 5, 10 and 11 are settled (2026-11-28).
+1. Maintainer answers the BLOCKED items in the requirements: items 6, 7, 8, 9 and 12, and the three under failure behavior (partial answers, a change of program and the day count, a man who already has a plan). Each is an open decision record: `2026-11-24-fns-007-item-6-foundation-easier-movements`, `2026-11-24-fns-007-item-7-the-45-minute-promise`, `2026-11-24-fns-007-item-8-back-after-a-red-flag`, `2026-11-24-fns-007-item-9-clinician-or-doctor`, `2026-11-24-fns-007-item-12-backups-sign-out-export`, `2026-11-24-fns-007-partial-answers`, `2026-11-24-fns-007-program-change-and-day-count` and `2026-11-24-fns-007-existing-plan-and-health-check`, and the one found on 2026-12-06, `2026-12-06-fns-007-the-30-minute-choice`. Items 1 to 5, 10 and 11 are settled (2026-11-28).
 2. Library branch lands, or the library thread confirms field names for equipment, body areas, level and the Foundation prescriptions.
 
 ## Build, in order (Flutter)

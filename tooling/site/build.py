@@ -21,6 +21,7 @@ from urllib.parse import unquote, urljoin, urlsplit
 from content import allowed, prepare
 from proposals import prepare_proposals
 from decisions import write_register
+import decide
 from security import check_canaries, check_output, write_canaries
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -99,14 +100,24 @@ def reset_generated(folder: Path, work: Path) -> None:
     folder.mkdir(parents=True)
 
 
-def stage_content(root: Path, content: Path, data: dict, fixtures: Path | None = None) -> dict:
+def answers_shown(view: dict) -> int:
+    """Answers to real questions. The practice question is left out of every count, this one too."""
+    return sum(len(card["answers"]) for card in view["cards"] if not card["practice"])
+
+
+def stage_content(root: Path, content: Path, data: dict, fixtures: Path | None = None,
+                  answer_fixtures: bool = False) -> dict:
+    # Worked out first: the home page and Needs your attention both show its counts.
+    data["decide"] = decide.view(root, data)
     summary = prepare(root, content, data)
     proposals = prepare_proposals(content, data, root / "docs")
     # Per-PR validation may have discovered errors. Refresh both LIVE and the
     # dashboard from that result, without touching source files.
     prepare(root, content, data)
     write_register(root / "docs", content, proposals, fixtures)
-    summary.update(proposed_pages=len(proposals),
+    decide.write(content, data["decide"], root, answer_fixtures)
+    summary.update(proposed_pages=len(proposals), open_questions=data["decide"]["open"],
+                   answers_shown=answers_shown(data["decide"]),
                    proposal_errors={str(pr["number"]): pr["proposal_error"] for pr in data["pull_requests"]
                                     if pr.get("proposal_error")})
     return summary
@@ -139,7 +150,8 @@ def configure_quartz(quartz: Path) -> None:
     for name in ("quartz.config.ts", "quartz.layout.ts"):
         shutil.copyfile(config / name, quartz / name)
     (quartz / "site").mkdir(exist_ok=True)
-    for name in ("Navigation.tsx", "Proposed.tsx", "Titles.ts", "proposed.test.mjs", "package.json", "package-lock.json"):
+    for name in ("Navigation.tsx", "Proposed.tsx", "Titles.ts", "Decide.tsx", "decide.inline.js",
+                 "proposed.test.mjs", "package.json", "package-lock.json"):
         shutil.copyfile(config / name, quartz / "site" / name)
     npm = shutil.which("npm.cmd" if sys.platform == "win32" else "npm")
     if not npm:
@@ -199,7 +211,15 @@ def build_atlas(work: Path) -> None:
     atlas_tools["write"](ROOT, work / "atlas", catalog)
 
 
-def build(quartz: Path, snapshot: Path, decision_fixtures: Path | None = None) -> dict:
+def use_answer_fixtures(data: dict, fixtures: Path) -> None:
+    """Made-up answers for a local look at the page. They replace whatever the snapshot read,
+    and with it the mark that says the real answers could not be read."""
+    data["answers"] = decide.expand_fixtures(json.loads(fixtures.read_text(encoding="utf-8")), ROOT)
+    data.pop("answers_error", None)
+
+
+def build(quartz: Path, snapshot: Path, decision_fixtures: Path | None = None,
+          answer_fixtures: Path | None = None) -> dict:
     start = time.monotonic()
     actual = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=quartz, text=True).strip()
     if actual != QUARTZ_SHA:
@@ -209,9 +229,11 @@ def build(quartz: Path, snapshot: Path, decision_fixtures: Path | None = None) -
     for folder in (content, output):
         reset_generated(folder, work)
     data = json.loads(snapshot.read_text(encoding="utf-8"))
-    if decision_fixtures and os.environ.get("GITHUB_ACTIONS"):
+    if (decision_fixtures or answer_fixtures) and os.environ.get("GITHUB_ACTIONS"):
         raise ValueError("Decision fixtures are local verification only; forbidden in Actions")
-    summary = stage_content(ROOT, content, data, decision_fixtures)
+    if answer_fixtures:
+        use_answer_fixtures(data, answer_fixtures)
+    summary = stage_content(ROOT, content, data, decision_fixtures, bool(answer_fixtures))
     configure_quartz(quartz)
     verify_quartz(quartz, work)
     build_atlas(work)
@@ -234,7 +256,7 @@ def build(quartz: Path, snapshot: Path, decision_fixtures: Path | None = None) -
             # Each retry excludes at least one new PR: at most N + 1 renders.
             for folder in (content, output):
                 reset_generated(folder, work)
-            summary = stage_content(ROOT, content, data, decision_fixtures)
+            summary = stage_content(ROOT, content, data, decision_fixtures, bool(answer_fixtures))
             continue
         summary.update(result)
         break
@@ -251,8 +273,9 @@ def main() -> int:
     parser.add_argument("--quartz", type=Path, required=True)
     parser.add_argument("--snapshot", type=Path, required=True)
     parser.add_argument("--decision-fixtures", type=Path, help="local screenshot fixtures; never used by CI")
+    parser.add_argument("--answer-fixtures", type=Path, help="made-up answers for a local look at the Decide page; never used by CI")
     args = parser.parse_args()
-    build(args.quartz.resolve(), args.snapshot.resolve(), args.decision_fixtures)
+    build(args.quartz.resolve(), args.snapshot.resolve(), args.decision_fixtures, args.answer_fixtures)
     return 0
 
 

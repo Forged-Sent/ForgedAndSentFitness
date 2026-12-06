@@ -21,7 +21,7 @@ In the Flutter app the plan settings extend the plan row that S3 stores today (p
 - **Red flag.** Any yes to one of the four questions stops the build. There is no weighting and no partial plan. "Recent surgery" has no time limit (decided 2026-11-28).
 - **Matching.** A movement is offered only when every item it needs is ticked and no selected body area excludes it. When no movement fits a pattern, the pattern is reported as missing; the app does not substitute a different pattern silently.
 - **Beginner.** No prescription with a single above RPE 7 reaches a beginner, whatever the program. Heavy singles are blocked for beginners only (decided 2026-11-28).
-- **Foundation.** Level modifiers on the chosen program for four weeks, mandatory for a beginner and a choice for others (decided 2026-11-28). The modifiers his answers of 2026-11-24 named for the prototype: one fewer set, effort 5 to 7, low impact. The easier movements it swaps in are BLOCKED (item 6).
+- **Foundation.** Level modifiers on the chosen program for four weeks, mandatory for a beginner and a choice for others (decided 2026-11-28). The modifiers his answers of 2026-11-24 named for the prototype: one fewer set, effort 5 to 7, low impact. The easier movements it swaps in are BLOCKED (item 6, record `2026-11-24-fns-007-item-6-foundation-easier-movements`).
 
 All five are pure functions of the answers and the seed, so they can be tested without a screen.
 
@@ -31,7 +31,7 @@ Everything is on the device. Nothing here is read by another member, a leader or
 
 ## Options still open
 
-The three that the first draft listed here are decided (2026-11-28): Foundation as level modifiers, the four health questions, heavy singles blocked for beginners only. What is still open is in the requirements: items 6, 7, 8, 9 and 12, and three questions under failure behavior. The data shape above does not depend on any of them.
+The three that the first draft listed here are decided (2026-11-28): Foundation as level modifiers, the four health questions, heavy singles blocked for beginners only. What is still open is in the requirements: items 6, 7, 8, 9 and 12, and three questions under failure behavior. The data shape above is the draft's and can change with two of them: item 8 (record `2026-11-24-fns-007-item-8-back-after-a-red-flag`) may add a cleared mark and its date, and item 12 (record `2026-11-24-fns-007-item-12-backups-sign-out-export`) may move the answers into a file of their own. The schema and its migration follow those answers.
 
 ## Targets
 

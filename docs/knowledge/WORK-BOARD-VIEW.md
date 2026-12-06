@@ -19,13 +19,46 @@ update-by: edit WORK.md then run tooling/knowledge/work_board.py --write
 
 ## Waiting
 
+- [ ] **Weekly challenges: proposed contract**
+	**Waiting on:** Maintainer: answer the seven open records, then approve FNS-013 or change it. Scoring waits on S4b
+	**Branch or PR:** branch `claude/contract-challenges`
+	**State in WORK:** Decision needed
+	[Edit this row in WORK](WORK.md)
+- [ ] **Rally: proposed contract**
+	**Waiting on:** Maintainer: answer the six open records, then approve FNS-012 or change it. Nothing is built before S4b's groups exist
+	**Branch or PR:** branch `claude/contract-rally`
+	**State in WORK:** Decision needed
+	[Edit this row in WORK](WORK.md)
+- [ ] **Fuel: proposed contract**
+	**Waiting on:** Maintainer: answer the first-release record first, then the others it leaves open, then approve FNS-011 or change it. It is proposed and nothing is built
+	**Branch or PR:** branch `claude/contract-fuel`
+	**State in WORK:** Decision needed
+	[Edit this row in WORK](WORK.md)
+- [ ] **Help, Ask and the header buttons: proposed contract**
+	**Waiting on:** Maintainer: answer the two open records, then approve FNS-010 or change it. It is proposed and nothing is built
+	**Branch or PR:** branch `claude/contract-help`
+	**State in WORK:** Decision needed
+	[Edit this row in WORK](WORK.md)
+- [ ] **Seven questions written as open records**
+	**Waiting on:** Maintainer: answer each on the Decide page or in conversation. Nothing is decided by these records; the files each answer changes are brought into line afterwards with prompt P18
+	**Branch or PR:** branch `claude/open-questions-seven`
+	**State in WORK:** Decision needed
+	[Edit this row in WORK](WORK.md)
+- [ ] **Tell the team when a question waits**
+	**Waiting on:** Maintainer: after the merge, run **Tell the team a decision waits** by hand and check who was told, then set the practice question back to open. The steps are in `docs/development/DECIDE-FROM-THE-SITE.md` under "The test after merging". Nothing has been posted yet
+	**Branch or PR:** branch `claude/decisions-rule-and-notify`
+	[Edit this row in WORK](WORK.md)
+- [ ] **Decide from the site**
+	**Waiting on:** Maintainer: tick the Actions setting that lets a workflow open pull requests, give colleagues the Triage role, then run the practice question. The steps are in `docs/development/DECIDE-FROM-THE-SITE.md`
+	**Branch or PR:** branch `claude/decide-from-the-site`
+	[Edit this row in WORK](WORK.md)
 - [ ] **Read-only documentation website**
 	**Waiting on:** Maintainer: turn on Pages in the repository settings, then verify the first deployment
 	**Branch or PR:** branch `codex/docs-site`
 	[Edit this row in WORK](WORK.md)
 - [ ] **S4a Sign-in and his own data on his account**
-	**Waiting on:** Maintainer: read the [S4a contract](../features/sign-in-own-data-sync/requirements.md) and approve it or change it. It is proposed and nothing is built. Its sign-in parts stay proposed until you say the [sign-in design](../design/sign-in.md) is approved by you. It takes five defaults, O1 to O5. Your answers of 2026-11-19 and 2026-11-20 are in it: the question "Are these yours?" at sign-in, and the erase on the phone when he deletes his account. Its fourth review still asks for changes: three High findings and one Medium are listed on the requirements page as H1 to H4, each with a proposed fix, and are not fixed. H1 (keep a deletion receipt on the server, or accept a rare case where his file is left on the phone) and H3 (your rule that a declined signed-out profile is never offered again) are yours to decide. The pull request stays a draft until S4a starts. Then record on the Decisions page the answers you gave on 2026-11-19, and ask for a build prompt: P09 was written for the whole of S4
-	**Branch or PR:** branch `claude/s4a-contract`
+	**Waiting on:** Maintainer: answer the three BLOCKED questions on the [S4a contract](../features/sign-in-own-data-sync/requirements.md), each an open decision record with Claude's pick: W1, two phones change one workout (pick: a workout travels once, when it is finished); W2, rest-timer state (pick: it never leaves the phone); W3, his workout plan (pick: not in S4a). Then approve the contract or change it. It is proposed and nothing is built. Your answers of 2026-11-28 are in it: H1 is an accepted limit, H2 and H4 are fixed in the text, "No" takes a second tap, O1 and O3 to O5 as defaulted, workout logs sync, and the [sign-in design](../design/sign-in.md) is approved by you, with per-device sign-out still for later. Its fifth review's seven findings were addressed once; the fresh sixth review still asks for changes, three High and three Medium, listed on the requirements page as K1 to K6, each with a proposed fix, and not fixed. Then ask for a build prompt: P09 was written for the whole of S4
+	**Branch or PR:** branch `claude/s4a-contract-revision`
 	**State in WORK:** Decision needed
 	[Edit this row in WORK](WORK.md)
 - [ ] **The rest timer alerts at zero, also when the phone is locked**
@@ -33,13 +66,18 @@ update-by: edit WORK.md then run tooling/knowledge/work_board.py --write
 	**Branch or PR:** branch `claude/rest-timer-alert`
 	**State in WORK:** Decision needed
 	[Edit this row in WORK](WORK.md)
+- [ ] **Whether a lift needs a weight comes from `seed/`**
+	**Waiting on:** Built. The maintainer: answer the open record [Which doubtful names change their weight setting?](../decisions/2026-12-05-which-doubtful-names-change-their-weight-setting.md). It covers 28 names where the rule's answer is doubtful, listed on [the doubtful names page](../features/workout-logging/doubtful-weight-names.md); only Band Pull-Apart reaches a pilot man, from plan day 57. Also open: [whether the prototype reads the field too](../decisions/2026-12-05-prototype-reads-the-weight-field.md); its code is unchanged and still decides from the name. Approve the addition to the [contract](../features/workout-logging/feature.md), marked there as proposed. **Required before any pilot** (the maintainer, 2026-11-22). The workout restart pair passed on one iPhone 17 simulator (iOS 27.2) on 2026-12-05; not run on a phone
+	**Branch or PR:** branch `claude/seed-weight-field`
+	**State in WORK:** Decision needed
+	[Edit this row in WORK](WORK.md)
 - [ ] **Review response 1: plan setup and health screening (contract)**
-	**Waiting on:** Waits on the maintainer: approve or change [FNS-007](../features/plan-setup-and-screening/requirements.md) and answer its eight BLOCKED items (items 6, 7, 8, 9 and 12, and three in its failure section), each an open decision record. Your answers of 2026-11-28 are in it: items 1 to 5 as you answered them for the prototype (the four health questions, no time limit on recent surgery, Foundation as level modifiers for four weeks, mandatory for a beginner, heavy singles blocked for beginners only), and Flutter as the pilot app. The prototype's v256 build is a reference. Nothing is built in Flutter. First drafted in [#100](https://github.com/Forged-Sent/ForgedAndSentFitness/pull/100), which this replaces
+	**Waiting on:** Waits on the maintainer: approve or change [FNS-007](../features/plan-setup-and-screening/requirements.md) and answer its eight BLOCKED items (items 6, 7, 8, 9 and 12, and three in its failure section, and the 30-minute choice found on 2026-12-06), each an open decision record with choices. Your answers of 2026-11-28 are in it: items 1 to 5 as you answered them for the prototype (the four health questions, no time limit on recent surgery, Foundation as level modifiers for four weeks, mandatory for a beginner, heavy singles blocked for beginners only), and Flutter as the pilot app. The prototype's v256 build is a reference. Nothing is built in Flutter. First drafted in [#100](https://github.com/Forged-Sent/ForgedAndSentFitness/pull/100), which this replaces
 	**Branch or PR:** branch `claude/health-contracts-flutter`
 	**State in WORK:** Decision needed
 	[Edit this row in WORK](WORK.md)
 - [ ] **Review response 2: check-in and pain flow (contract)**
-	**Waiting on:** Waits on the maintainer: approve or change [FNS-008](../features/session-check-in-and-pain/requirements.md), approve the exact words of the emergency line, and answer its other BLOCKED items (items 5, 6 and 10, scoring, a plain Back), each an open decision record. Your answers of 2026-11-28 are in it: the prototype's numbers as pilot defaults, one fixed emergency line, you ask the men yourself, Flutter. Built after FNS-007. Nothing is built in Flutter. First drafted in [#100](https://github.com/Forged-Sent/ForgedAndSentFitness/pull/100), which this replaces
+	**Waiting on:** Waits on the maintainer: approve or change [FNS-008](../features/session-check-in-and-pain/requirements.md), answer the open record for the words of the emergency line (`2026-12-05-emergency-line-words`), and answer its other BLOCKED items (items 5, 6 and 10, scoring, a plain Back, and three found on 2026-12-06: a lighter session outside the table, the sets of a ramp it keeps, and phone backups), each an open decision record with choices. Your answers of 2026-11-28 are in it: the prototype's numbers as pilot defaults, one fixed emergency line, you ask the men yourself, Flutter. Built after FNS-007. Nothing is built in Flutter. First drafted in [#100](https://github.com/Forged-Sent/ForgedAndSentFitness/pull/100), which this replaces
 	**Branch or PR:** branch `claude/health-contracts-flutter`
 	**State in WORK:** Decision needed
 	[Edit this row in WORK](WORK.md)
@@ -64,6 +102,14 @@ update-by: edit WORK.md then run tooling/knowledge/work_board.py --write
 ## Done
 
 **Complete**
+- [x] **App page flow and delivery progress**
+	**Note:** Use P15 for one bounded next task and P16 for release evidence. Keep remaining scope, quoted route evidence, verified-test records and this board aligned in each feature PR; a checklist percentage never grants release approval
+	**Branch or PR:** [#110](https://github.com/Forged-Sent/ForgedAndSentFitness/pull/110)
+	[Edit this row in WORK](WORK.md)
+- [x] **Atlas: the whole app, counted, with what happens next**
+	**Note:** Maintainer: the Atlas's **Waiting on you** list is the queue of decisions; the S4a contract's three open questions (W1, W2, W3) hold up the most. Agents: when a pull request builds or changes a screen, update its items in `docs/architecture/explorer/page-flow.json` in the same pull request, give each built item the test that shows it, and run `build_explorer.py --check --strict` when editing that file
+	**Branch or PR:** branch `claude/atlas-followup`
+	[Edit this row in WORK](WORK.md)
 - [x] **Project 101 teaching path**
 	**Note:** Use the 25-minute course and manual lesson checklist. Commands are source-checked; the friend's Windows/Mac/device walkthrough and Obsidian rendering still need to be exercised
 	**Branch or PR:** [#63](https://github.com/Forged-Sent/ForgedAndSentFitness/pull/63)
@@ -73,7 +119,7 @@ update-by: edit WORK.md then run tooling/knowledge/work_board.py --write
 	**Branch or PR:** branch `chore/review-rules-and-dashboard`
 	[Edit this row in WORK](WORK.md)
 - [x] **Phase 0 decisions on `main`**
-	**Note:** ADR-0008 (membership documents) stays Proposed until S4b starts, as the maintainer decided on 2026-11-19. Maintainer: the Decisions page still says `main` has ADR-0001 to ADR-0005; only the maintainer edits that page. Prompt P13 now names ADR-0010 for its record
+	**Note:** ADR-0008 (membership documents) stays Proposed until S4b starts, as the maintainer decided on 2026-11-19. The Decisions page still says `main` has ADR-0001 to ADR-0005; that page now keeps Q1 to A3 only and is not edited again ([decision records](../decisions/README.md)), so [SYSTEM](../architecture/SYSTEM.md) has the current list of ADRs. Prompt P13 now names ADR-0010 for its record
 	**Branch or PR:** branch `claude/adr-phase0-carry-forward`
 	[Edit this row in WORK](WORK.md)
 - [x] **CI accepts images and fonts**
@@ -99,7 +145,7 @@ update-by: edit WORK.md then run tooling/knowledge/work_board.py --write
 	**Branch or PR:** branch `claude/journal-never-loses-typing`
 	[Edit this row in WORK](WORK.md)
 - [x] **Say which unreplaced completion event wins**
-	**Note:** Maintainer: you chose R2 on 2026-11-19; write it on the Decisions page, which only you edit
+	**Note:** None. The maintainer's choice of R2 on 2026-11-19 is the decision record `2026-11-19-r2-which-unreplaced-completion-event-wins`
 	**Branch or PR:** branch `claude/s4a-contract`
 	[Edit this row in WORK](WORK.md)
 - [x] **Lockfile-only pull requests pass the review check**
@@ -130,6 +176,10 @@ update-by: edit WORK.md then run tooling/knowledge/work_board.py --write
 	**Note:** None. All 366 dates; the verse references and all scripture text are unchanged; the Sent and Spirit-led tags are shown as words only. Body text and scripture lost a stray letter spacing, so body text breaks where the prototype's does, on every screen; Today's mission line is balanced as the prototype's is; all 14 golden images were redrawn. Not run on a phone or an emulator: nothing that is saved changed
 	**Branch or PR:** branch `claude/s1b-v254-readings`
 	[Edit this row in WORK](WORK.md)
+- [x] **Amen's lock follows the reading on screen**
+	**Note:** None for the maintainer beyond his review. The review finding (Codex, medium) on `mobile/lib/src/features/devotional/presentation/devotional_page.dart` from S1's last review round, left unfixed then at his direction: Amen's lock now holds the date of the reading he scrolled, and Amen is refused while that differs from the reading on screen or from today's date. Two widget tests in which the new day's data arrives late failed on `main` and pass after the fix; a third keeps a day he returns to after the clock moved back locked until he reads it again. No wording, schema or golden image changed. Not run on a phone
+	**Branch or PR:** branch `claude/amen-lock-follows-reading`
+	[Edit this row in WORK](WORK.md)
 - [x] **S3 Workout logging**
 	**Note:** The maintainer approved the [contract](../features/workout-logging/feature.md), FNS-004, on 2026-11-22, confirmed the rules taken from the prototype as built and approved the golden images. Two things he wants before any pilot are rows under Later: an alert when the rest timer reaches zero, and a field in `seed/` for whether a lift needs a weight. His six decisions of 2026-11-13 are recorded in the contract and built. The database is at schema version 3, after the journal's version 2, with tested migrations from versions 1 and 2; the contract is FNS-004. Start, two sets, kill, relaunch, finish passed on 2026-11-13 on one Android emulator on the maintainer's workstation, made from the Android 36 system image (Android 16). On 2026-11-20, on that emulator, this build was installed over a build of `main` that held two journal entries and a completed day: the file went from version 2 to version 3 with all of it intact, a workout was started, and everything was still there after a kill and relaunch (the upgrade test under `mobile/integration_test/`). Not on a phone, and not in CI. iOS is built only by CI. No plan setup or editor: every member gets the Forged program, a full gym, rest on Sunday and lifting on Monday, Wednesday and Friday
 	**Branch or PR:** branch `claude/s3-workout-logging`
@@ -137,6 +187,10 @@ update-by: edit WORK.md then run tooling/knowledge/work_board.py --write
 - [x] **Finish closes the set boxes**
 	**Note:** None for the maintainer beyond his review. The finding of the hosted review of [#85](https://github.com/Forged-Sent/ForgedAndSentFitness/pull/85) that was open when #85 merged; fixed at his direction of 2026-11-23, with tests that failed first. No change to what is stored
 	**Branch or PR:** branch `claude/finish-closes-set-boxes`
+	[Edit this row in WORK](WORK.md)
+- [x] **The box he is typing in keeps the keyboard when "That did not save" appears**
+	**Note:** None for the maintainer beyond his review. Found in S3 while holding Finish for an unsaved set. Each row of the workout page's list has a key of its own, so a line that comes or goes above the set rows moves them instead of building them again from what is stored; two widget tests, one for the line coming and one for it going, failed first. No change to the wording, to what is stored or when, or to the database. Not run on a phone
+	**Branch or PR:** branch `claude/set-box-keeps-keyboard`
 	[Edit this row in WORK](WORK.md)
 - [x] **Add or remove a set during a workout**
 	**Note:** The maintainer: approve the addition to the [contract](../features/workout-logging/feature.md), which is marked there as proposed and added after his approval of FNS-004, and look at the two redrawn golden images (logging sets, dark and light), which are **not approved**. Built to his rules of 2026-11-22. While a workout is being finished, "Add set" and "Remove" take nothing, as the set boxes do. No change to the database: an added set is a row in the session's existing set table. Not on a phone
@@ -187,13 +241,10 @@ update-by: edit WORK.md then run tooling/knowledge/work_board.py --write
 ## Later
 
 - [ ] **Reorder exercises within a workout**
-	**Prompt:** No prompt yet. Asked for by the maintainer on 2026-11-21, after [#85](https://github.com/Forged-Sent/ForgedAndSentFitness/pull/85). Needs a decision: whether the new order holds for that one session only, and whether the two exercises of a superset move as one
+	**Prompt:** No prompt yet. Asked for by the maintainer on 2026-11-21, after [#85](https://github.com/Forged-Sent/ForgedAndSentFitness/pull/85). Needs a decision, now the open record `2026-12-05-reorder-exercises` with three choices
 	[Edit this row in WORK](WORK.md)
 - [ ] **An optional or extra activity on a rest day**
-	**Prompt:** No prompt yet. Asked for by the maintainer on 2026-11-21, after [#85](https://github.com/Forged-Sent/ForgedAndSentFitness/pull/85). Needs a decision: what it is (the plan's optional fourth day, or any activity he names) and whether it checks a box on Today
-	[Edit this row in WORK](WORK.md)
-- [ ] **Whether a lift needs a weight comes from `seed/`**
-	**Prompt:** No prompt yet. **Required before any pilot** (the maintainer, 2026-11-22). `seed/` is the one source (decision L11): the field is added there, and the bundled copy and the copy inside `index.html` follow by their scripts. A list of the movements where the name gives a doubtful answer was written up for him on 2026-11-22
+	**Prompt:** No prompt yet. Asked for by the maintainer on 2026-11-21, after [#85](https://github.com/Forged-Sent/ForgedAndSentFitness/pull/85). Needs a decision, now the open record `2026-12-05-rest-day-activity` with three choices
 	[Edit this row in WORK](WORK.md)
 - [ ] **S4b Groups, teams, scoring, first board**
 	**Prompt:** Starts after S4a is merged. The [stub](../features/groups-teams-board/requirements.md) holds the parked questions and the constraints; they are not asked before then. Prompts [P08](../reviews/2026-11-10-prototype-to-flutter/prompts/P08-S4-contract-identity-groups-board.md) and [P09](../reviews/2026-11-10-prototype-to-flutter/prompts/P09-S4-implement-identity-groups-board.md) were written for one S4 and are not rewritten yet
@@ -222,20 +273,14 @@ update-by: edit WORK.md then run tooling/knowledge/work_board.py --write
 - [ ] **The restart test runs in CI**
 	**Prompt:** No prompt yet. Found in S1. Not blocking
 	[Edit this row in WORK](WORK.md)
-- [ ] **Amen's lock follows the reading on screen**
-	**Prompt:** No prompt yet. Review finding (Codex, medium) on `mobile/lib/src/features/devotional/presentation/devotional_page.dart`: tie the lock to the date of the reading on screen, refuse Amen while that differs from today's date, and test it with a new day's data that arrives late. Found in S1's last review round and left unfixed at the maintainer's direction
-	[Edit this row in WORK](WORK.md)
 - [ ] **Recover from a corrupt database file**
-	**Prompt:** No prompt yet. Found in S1 while fixing the start-up check (Codex's review of #65 on GitHub). Needs a decision on what to keep and what to tell him
+	**Prompt:** No prompt yet. Found in S1 while fixing the start-up check (Codex's review of #65 on GitHub). Needs a decision on what to keep and what to tell him, now the open record `2026-12-05-corrupt-database-recovery` with four choices
 	[Edit this row in WORK](WORK.md)
 - [ ] **Movements have stable ids**
 	**Prompt:** No prompt yet. Found in S3. Do it before any movement is renamed: give each movement an id in `seed/`, store it with new sessions, and map the names already stored
 	[Edit this row in WORK](WORK.md)
 - [ ] **A workout that is never finished**
-	**Prompt:** No prompt yet. Found in S3. Needs a decision: how long a session may stay open, and what happens to it then
-	[Edit this row in WORK](WORK.md)
-- [ ] **The box he is typing in keeps the keyboard when "That did not save" appears**
-	**Prompt:** No prompt yet. Found in S3 while holding Finish for an unsaved set. Not blocking: give the rows of the page's list keys of their own, and test that the box keeps the keyboard
+	**Prompt:** No prompt yet. Found in S3. Needs a decision, now the open record `2026-12-05-workout-never-finished` with three choices
 	[Edit this row in WORK](WORK.md)
 - [ ] **Plan setup and editor**
 	**Prompt:** No prompt yet. Out of scope for S3 (prompt P07)
@@ -277,7 +322,7 @@ update-by: edit WORK.md then run tooling/knowledge/work_board.py --write
 	**Prompt:** No prompt yet. Not blocking: only `ci-gate` is required
 	[Edit this row in WORK](WORK.md)
 - [ ] **Set timer, timed rounds and in-app keypad**
-	**Prompt:** No prompt yet. Approved by the maintainer as mockups on 2026-11-24 and built in the HTML prototype (v257). Proposed for Flutter in [FNS-009](../features/set-timer-and-keypad/feature.md); amends FNS-004 when built
+	**Prompt:** No prompt yet. Approved by the maintainer as mockups on 2026-11-24 and built in the HTML prototype (v257). Proposed for Flutter in [FNS-009](../features/set-timer-and-keypad/feature.md); amends FNS-004 when built. Four questions in it are open records: warm-up holds (`2026-12-06-set-timer-warm-up-holds`), interval circuits (`2026-12-06-set-timer-interval-circuits`), a 2.5 lb step (`2026-12-06-keypad-weight-steps`) and the keypad on other number boxes (`2026-12-06-keypad-other-boxes`)
 	[Edit this row in WORK](WORK.md)
 
 

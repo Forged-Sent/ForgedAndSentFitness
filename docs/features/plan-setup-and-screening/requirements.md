@@ -58,10 +58,11 @@ First drafted in pull request #100 (branch `claude/review-contracts-setup-and-ch
 - **Item 10** (record `2026-11-28-fns-007-item-10-flutter-is-the-pilot-app`): "Item 10: Flutter is the pilot app." With it, "The men's first pilot runs on the Flutter app, not the HTML prototype." (record `2026-11-28-pilot-runs-on-flutter`).
 - **Item 11** no longer blocks anything: the prototype is a reference, so where it keeps these answers does not decide how Flutter keeps them.
 
-**Unknown, so not approved. BLOCKED on the maintainer.** Each has an open decision record. Numbers are kept from the first draft.
+**Unknown, so not approved.** Each waits on the maintainer as an open decision record, named beside it below. Numbers are kept from the first draft.
 
 - **Item 6. The three easier movements for Foundation** (hands-elevated push-up, band-assisted pull-up, knee plank are named as candidates). Record `2026-11-24-fns-007-item-6-foundation-easier-movements`.
 - **Item 7. The 45-minute promise** (a ceiling with an elective arm finisher is the maintainer's lean, not a decision). It sets what "45 minutes" in step 2 commits the app to. Record `2026-11-24-fns-007-item-7-the-45-minute-promise`.
+- **The 30-minute choice in step 2.** What choosing 30 minutes commits the app to. Record `2026-12-06-fns-007-the-30-minute-choice`.
 - **Item 8. Coming back after a red flag.** The mockup has "I have talked with my clinician", which asks the questions again. Whether his say-so is enough is not decided. Record `2026-11-24-fns-007-item-8-back-after-a-red-flag`.
 - **Item 9. Wording.** This flow says "clinician"; the pain screens in FNS-008 say "doctor", as the maintainer put it on 2026-11-24. One word or both. Record `2026-11-24-fns-007-item-9-clinician-or-doctor`.
 - **Item 12. Phone backups, sign-out and export** for these answers: the journal's answers ([FNS-003](../private-journal/requirements.md)) are not assumed to carry over. Record `2026-11-24-fns-007-item-12-backups-sign-out-export`.
@@ -74,7 +75,7 @@ At the maintainer's direction the HTML prototype carries this feature as v256, b
 
 - **Everything is local**, so it works the same with no network.
 - **He leaves partway.** Nothing is a plan until step 5 is confirmed. BLOCKED: whether partial answers are kept. Record `2026-11-24-fns-007-partial-answers`.
-- **A save fails:** the screen says so, his answers stay on screen, and no plan is started.
+- **A save fails:** the screen says so, his answers stay on screen, and no plan is started. A new red flag that cannot be saved still stops training: while it is not stored, Start is not offered on his existing plan, and the screen offers to save it again. If the app is closed before it is stored, the answer was never kept, so the next health check starts from his stored answers; nothing claims more than that. Tested with an existing plan, a save that fails, and a reopen of the page.
 - **He changes an answer later** (a new restriction, new equipment, a new red flag): the plan is rebuilt from the answers; a new red flag stops training until he has cleared it. BLOCKED: whether changing the program restarts the plan's day count. Record `2026-11-24-fns-007-program-change-and-day-count`.
 - **A man who already has a plan** (today every member in Flutter gets Forged, a full gym, rest on Sunday): BLOCKED, whether he is asked the health check before his next workout. Record `2026-11-24-fns-007-existing-plan-and-health-check`.
 - **The library is not there yet.** The women's seed folder, the six coaching files and the program fixes land on another branch. Field names are not assumed; ask before using one.
@@ -85,7 +86,7 @@ At the maintainer's direction the HTML prototype carries this feature as v256, b
 ## Evidence and traceability
 
 - Maintainer's prompt and session of 2026-11-24; the mockup "Feature 1 · Onboarding and plan setup" (six screens) was shown in that session and is not in the repository.
-- Decisions Q8 and Q10 on the [Decisions](../../reviews/2026-11-10-prototype-to-flutter/01-DECISIONS.md) page. The maintainer's answers of 2026-11-28 are decision records under `docs/decisions/`, named by id above; they are added by the decision-records pull request (branch `claude/decision-records`). The open records for the BLOCKED items are added by this pull request.
+- Decisions Q8 and Q10 on the [Decisions](../../reviews/2026-11-10-prototype-to-flutter/01-DECISIONS.md) page. The maintainer's answers of 2026-11-28 are decision records under `docs/decisions/`, named by id above; they are on `main`, from the decision-records pull request (branch `claude/decision-records`). The open records for the items still undecided are added by this pull request, each named beside its item above.
 - The Flutter app's plan today: [FNS-004](../workout-logging/feature.md) and the plan row in `mobile/lib/src/storage/app_database.dart` (program, equipment, rest day, lifting days, the fourth day, the start day).
 - Baseline: `main` at d99a473. The first draft's baseline was 49104c9. The work board's Later row "Plan setup and editor" is the Flutter gap this fills.
 - Checks run: `python3 tooling/knowledge/check.py`. NOT VERIFIED: everything in this file is intent.

@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import ast
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -243,7 +244,7 @@ def dependencies(path: str, lines: list[str], known: set[str], modules: dict) ->
     return sorted(found.values(), key=lambda e:(e["target"],e["kind"])), sorted(external)
 
 
-def build_catalog(root: Path, paths: list[str], model: dict, ref: str) -> dict:
+def build_catalog(root: Path, paths: list[str], model: dict, ref: str, strict: bool = False) -> dict:
     paths = sorted(dict.fromkeys(paths))
     known = set(paths)
     modules = {PurePosixPath(p).stem:p for p in paths if p.endswith(".py")}
@@ -289,9 +290,17 @@ def build_catalog(root: Path, paths: list[str], model: dict, ref: str) -> dict:
                     documents.append({"path":p,"title":title,"markdown":body})
             except (OSError, UnicodeError):
                 continue
+    page_flow = None
+    if model.get("pageFlowSource"):
+        import runpy
+        path = model["pageFlowSource"]
+        if path not in known:
+            raise ValueError(f"Page flow source is not tracked: {path}")
+        builder = runpy.run_path(str(Path(__file__).with_name("page_flow.py")))["build_page_flow"]
+        page_flow = builder(root, known, model, json.loads((root / path).read_text(encoding="utf-8")), strict=strict)
     return {
         "schema":1, "repository":REPO_URL,"ref":ref,
-        "model":model, "documents":documents,
+        "model":model, "documents":documents, "pageFlow":page_flow,
         "stats":{
             "files":len(catalog),
             "documents":len(documents),
@@ -313,19 +322,21 @@ def produce_data_js(catalog: dict) -> str:
 def write(root: Path, output: Path, catalog: dict) -> None:
     output.mkdir(parents=True,exist_ok=True)
     source = root / "docs/architecture/explorer"
-    for name in ("index.html","site.css","site.js"):
+    for name in ("index.html","site.css","site.js","page-flow.js"):
         shutil.copyfile(source/name,output/name)
     catalog_js = produce_data_js(catalog)
     (output/"data.js").write_text(catalog_js,encoding="utf-8")
     html = (source/"index.html").read_text(encoding="utf-8")
     css = (source/"site.css").read_text(encoding="utf-8")
     site_js = (source/"site.js").read_text(encoding="utf-8")
-    if "</script" in site_js.lower() or "</style" in css.lower():
+    flow_js = (source/"page-flow.js").read_text(encoding="utf-8")
+    if any("</script" in js.lower() for js in (site_js, flow_js)) or "</style" in css.lower():
         raise ValueError("Unsafe inline asset terminator; cannot build single-file HTML")
     newline = chr(10)
     inline = (
         ('<link rel="stylesheet" href="site.css">', '<style>' + newline + css + newline + '</style>'),
         ('<script src="data.js"></script>', '<script>' + newline + catalog_js + newline + '</script>'),
+        ('<script src="page-flow.js"></script>', '<script>' + newline + flow_js + newline + '</script>'),
         ('<script src="site.js"></script>', '<script>' + newline + site_js + newline + '</script>'),
     )
     for old, new in inline:
@@ -335,17 +346,36 @@ def write(root: Path, output: Path, catalog: dict) -> None:
     (output/"Architecture-Atlas.html").write_text(html,encoding="utf-8")
 
 
+def report_attention(page_flow: dict | None, source: str | None) -> None:
+    """Say which page-flow evidence went stale. This never changes the exit code."""
+    items = (page_flow or {}).get("attention") or []
+    if not items:
+        return
+    print(f"Page flow: {len(items)} item(s) need attention. The build passes; each one earns no credit "
+          f"until {source} is updated (see 'When evidence goes stale' in docs/architecture/explorer/README.md).")
+    for item in items:
+        line = f"{item['message']} [{'; '.join(item['where'])}]"
+        print("  - " + line)
+        if os.environ.get("GITHUB_ACTIONS") == "true":
+            # Workflow commands end at a newline; escape so a quote cannot start another one.
+            text = line.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+            print(f"::warning file={source},title=Atlas page-flow evidence is stale::{text}")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--write", action="store_true", help="Generate an offline browser-ready site (default)")
     parser.add_argument("--check", action="store_true", help="Validate model references and source index without writing")
+    parser.add_argument("--strict", action="store_true",
+                        help="Fail when page-flow evidence has gone stale. Without it, stale evidence loses "
+                             "its credit, is listed under Needs attention, and the build passes")
     parser.add_argument("--output", type=Path, default=OUTPUT)
     args=parser.parse_args()
     try:
         model=json.loads((ROOT/MODEL).read_text(encoding="utf-8"))
         paths=tracked(ROOT)
         head=subprocess.run(["git","rev-parse","HEAD"],cwd=ROOT,check=True,capture_output=True,text=True).stdout.strip()
-        catalog=build_catalog(ROOT,paths,model,head)
+        catalog=build_catalog(ROOT,paths,model,head,strict=args.strict)
         if not args.check:
             write(ROOT,args.output,catalog)
     except (OSError,ValueError,subprocess.CalledProcessError) as exc:
@@ -353,6 +383,7 @@ def main() -> int:
         return 1
     stats=catalog["stats"]
     print(f"Architecture index: {stats['files']} files, {stats['symbols']} symbols, {stats['links']} traceable links; {stats['archived']} archived snapshots.")
+    report_attention(catalog.get("pageFlow"), model.get("pageFlowSource"))
     if not args.check:
         print(f"Open: {(args.output/'index.html').resolve()}")
     return 0

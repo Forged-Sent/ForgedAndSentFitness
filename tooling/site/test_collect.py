@@ -23,6 +23,15 @@ def response(blobs):
 
 
 class CollectionTests(unittest.TestCase):
+    def setUp(self):
+        # Answers are read through their own client; these tests are about pull requests.
+        answers = patch.object(collect, "collect_answers", return_value=[])
+        answers.start()
+        self.addCleanup(answers.stop)
+        people = patch.object(collect, "collect_people", return_value={"states": {}})
+        people.start()
+        self.addCleanup(people.stop)
+
     def test_renames_out_of_published_docs_become_removals_without_blob_fetches(self):
         for target in ("docs/knowledge/archive/moved.md", "outside/moved.md", "docs/.hidden/moved.md",
                        "docs/knowledge/handoffs/TEMPLATE.md"):

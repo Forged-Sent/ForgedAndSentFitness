@@ -28,13 +28,20 @@ A man logging a workout does not watch a clock or fight the phone keyboard.
 ## Acceptance and failure cases
 
 - **Stop early** during a hold logs the seconds he held. **Cancel** during the first count logs nothing.
+- **Proposed: a hold survives the app being put away.** Its end time is kept with the workout, so a hold that ends while the phone is locked or the app is closed is logged when he comes back, with the seconds counted to zero.
+- **Proposed: nothing shows as done before it is stored.** A set is ticked, and the rest timer started, only once the seconds are saved; a save that fails says so, and the set stays as it was, with the seconds still shown for him to save again.
 - **Sound.** The chime may not play when the phone is silenced; the screen shows the change as well, so sound is never the only signal.
 - **Screen.** The screen is asked to stay awake while a timer runs; a refusal changes nothing else.
 - **Keyboards and screen readers.** The boxes stay real fields: a hardware keyboard types into them, and every keypad key is a labeled button.
 - **Bodyweight lifts** show reps only, with the optional added weight. **Timed sets** can still be typed by hand.
 - **Must not change:** what a set stores, PR and volume rules, and the rest timer's own buttons.
 
-**Open, not decided:** whether warm-up holds get the same count and chime; whether interval circuits ("30 sec on / 30 sec off") get a timer; smaller weight jumps (2.5 lb); the keypad on other number boxes (weigh-in, steps, water).
+**Open, not decided.** Each is an open decision record with choices:
+
+- Whether warm-up holds get the same count and chime. Record `2026-12-06-set-timer-warm-up-holds`.
+- Whether interval circuits ("30 sec on / 30 sec off") get a timer. Record `2026-12-06-set-timer-interval-circuits`.
+- Smaller weight jumps (2.5 lb). Record `2026-12-06-keypad-weight-steps`.
+- The keypad on other number boxes (weigh-in, steps, water). Record `2026-12-06-keypad-other-boxes`.
 
 ## Boundaries and evidence
 
@@ -44,7 +51,7 @@ A man logging a workout does not watch a clock or fight the phone keyboard.
 
 ## Tasks
 
-1. Maintainer: approve or change this page for the Flutter build, and answer the open items.
+1. Maintainer: approve or change this page for the Flutter build, and answer the four open records above.
 2. Timer state machine with tests on a controlled clock.
 3. Timed-set and timed-round rows.
 4. Keypad, with a hardware-keyboard test.

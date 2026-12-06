@@ -10,7 +10,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 PUBLISH_PERMISSIONS = {
-    "collect": {"contents": "read", "pull-requests": "read", "checks": "read", "statuses": "read"},
+    "collect": {"contents": "read", "pull-requests": "read", "checks": "read", "statuses": "read", "issues": "read"},
     "tests": {"contents": "read"}, "build": {"contents": "read"},
     "deploy": {"pages": "write", "id-token": "write"},
 }
@@ -20,6 +20,15 @@ COLLECT_IF = ("github.ref == 'refs/heads/main' && "
               "(github.event_name != 'pull_request_target' || github.event.pull_request.head.repo.full_name == github.repository)")
 UPLOAD_IF = "github.event_name != 'pull_request_target'"
 QUARTZ_SHA = "4923affa7722dfc751f1074348e6dad214fe0c08"
+# Every trigger, exactly. An answer from the Decide page never starts this workflow itself:
+# decision-site.yml starts it by hand, on main, for an answer from the team.
+TRIGGERS = ("  push:\n    branches: [main]\n"
+            "  pull_request_target:\n    branches: [main]\n    types: [opened, synchronize, reopened, closed]\n"
+            "  schedule:\n    - cron: '11,26,41,56 * * * *'\n"
+            "  workflow_dispatch:\n    inputs:\n      quick:\n"
+            "        description: Test on Linux only, as a scheduled run does. "
+            "Set by the workflow that rebuilds the site for a team answer.\n"
+            "        type: boolean\n        default: false\n\n")
 
 
 def normalize(value):
@@ -115,7 +124,7 @@ class WorkflowTests(unittest.TestCase):
             "steps.source.outputs.sha": 1, "github.token": 1,
             "needs.collect.outputs.source_sha": 2, "matrix.os": 1,
             "steps.deployment.outputs.page_url": 1,
-            "fromJSON(github.event_name == 'schedule' && '[\"ubuntu-latest\"]' || '[\"ubuntu-latest\", \"macos-26\", \"windows-latest\"]')": 1,
+            "fromJSON((github.event_name == 'schedule' || inputs.quick) && '[\"ubuntu-latest\"]' || '[\"ubuntu-latest\", \"macos-26\", \"windows-latest\"]')": 1,
         }
         self.assertEqual(Counter(map(normalize, expressions)), Counter(expected))
         remainder = re.sub(r"\$\{\{.*?\}\}", "", workflow, flags=re.S)
@@ -128,6 +137,7 @@ class WorkflowTests(unittest.TestCase):
         for forbidden in ("secrets.", "refs/pull/", "GITHUB_HEAD_REF", "GITHUB_EVENT_PATH", "continue-on-error", "always()", "!cancelled()"):
             self.assertNotIn(forbidden, workflow)
         self.assertIn("ref: main", jobs["collect"])
+        self.assertEqual(re.findall(r"(?ms)^on:\n(.*?)(?=^\S|\Z)", workflow), [TRIGGERS])
         for job in ("tests", "build"):
             self.assertIn("ref: ${{ needs.collect.outputs.source_sha }}", jobs[job])
 
@@ -234,8 +244,34 @@ class WorkflowTests(unittest.TestCase):
         self.assert_pr_trigger(workflow)
         self.assertIn("npm ci --no-audit --no-fund", workflow)
         self.assertIn("python3 tooling/site/build.py --quartz build/site-quartz --snapshot tooling/site/offline-snapshot.json", workflow)
+        # After the build, the page Quartz emitted is driven in the runner's own browser; a missing browser fails.
+        self.assertTrue(workflow.endswith("        run: python3 tooling/site/decide_browser.py --require-browser\n"))
+        self.assertEqual(re.findall(r"(?m)^\s+(?:- )?run: (.+)$", workflow),
+                         ["python3 -m unittest discover -s tooling/site -p 'test_*.py' -v", "npm ci --no-audit --no-fund",
+                          "python3 tooling/site/build.py --quartz build/site-quartz --snapshot tooling/site/offline-snapshot.json",
+                          "python3 tooling/site/decide_browser.py --require-browser"])
         for forbidden in ("pull_request_target", "secrets.", "upload-artifact", "deploy-pages", "actions/cache", "continue-on-error"):
             self.assertNotIn(forbidden, workflow)
+
+    def test_no_issue_starts_this_workflow_and_the_one_input_only_picks_the_test_machines(self):
+        self.assert_publisher_inputs(self.workflow)
+        quick = "(github.event_name == 'schedule' || inputs.quick)"
+        self.assertEqual(self.workflow.count(quick), 1)
+        self.assertEqual(self.workflow.count("inputs."), 1)
+        mutations = (
+            self.workflow.replace("  workflow_dispatch:\n", "  issues:\n    types: [opened]\n  workflow_dispatch:\n"),
+            self.workflow.replace("  workflow_dispatch:\n", "  issue_comment:\n  workflow_dispatch:\n"),
+            self.workflow.replace("  workflow_dispatch:\n", "  repository_dispatch:\n  workflow_dispatch:\n"),
+            self.workflow.replace("        type: boolean\n", "        type: string\n"),
+            self.workflow.replace("        default: false\n", "        default: false\n      ref:\n        type: string\n"),
+            self.workflow.replace("ref: main", "ref: ${{ inputs.quick }}", 1),
+            self.workflow.replace(quick, "(github.event_name == 'schedule' || inputs.quick || github.event_name == 'push')"),
+            self.workflow.replace("github.event_name == 'workflow_dispatch')", "github.event_name == 'workflow_dispatch' || inputs.quick)"),
+        )
+        for number, mutation in enumerate(mutations):
+            self.assertNotEqual(mutation, self.workflow, number)
+            with self.subTest(mutation=number), self.assertRaises(AssertionError):
+                self.assert_publisher_inputs(mutation)
 
     def test_metadata_events_wait_for_the_scheduled_refresh(self):
         self.assertIn("types: [opened, synchronize, reopened, closed]", self.workflow)

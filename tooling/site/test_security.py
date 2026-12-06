@@ -63,6 +63,19 @@ class SecurityTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Quartz security canary failed"):
                 check_canaries(output)
 
+    def test_the_decide_page_is_held_to_the_same_rule_as_a_proposed_page(self):
+        with tempfile.TemporaryDirectory() as folder:
+            output = Path(folder)
+            (output / "decide").mkdir()
+            (output / "static").mkdir()
+            (output / "static/contentIndex.json").write_text("{}", encoding="utf-8")
+            page = output / "decide/index.html"
+            page.write_text('<article><section id="user-content-q"><p>Safe</p><a href="https://github.com/x/y/issues/1">Chad</a></section></article>', encoding="utf-8")
+            self.assertEqual(check_output(output), [])
+            for bad in ('<img src="x" onerror="x">', '<script>x</script>', '<a href="javascript:x">x</a>', '<form></form>', '<p style="x">x</p>'):
+                page.write_text("<article>" + bad + "</article>", encoding="utf-8")
+                self.assertEqual([e["page"] for e in check_output(output)], ["decide/index.html"], bad)
+
     def test_complete_safe_canary_output_is_accepted(self):
         with tempfile.TemporaryDirectory() as folder:
             output = Path(folder)
@@ -77,6 +90,8 @@ class SecurityTests(unittest.TestCase):
 <a href="https://example.invalid/allowed" title="Allowed title">Allowed link</a></article>''',
                 "proposed/pr-900001/Release v1.2 notes.html": '<h2 id="user-content-Some Heading">Heading</h2>',
                 "index.html": '<a href="https://github.com/Forged-Sent/ForgedAndSentFitness/blob/main/README.md">Root</a>' * 3,
+                "decide/index.html": '<article><section id="user-content-canary-card"><p>DECIDE CANARY TEXT</p>'
+                                     '<details id="user-content-canary-changes"><summary>Kept</summary></details></section></article>',
                 "static/contentIndex.json": json.dumps({"proposed/pr-900001/attack": {
                     "title": "Proposed PR #900001: Canary", "content": "Safe", "tags": []}}),
             }

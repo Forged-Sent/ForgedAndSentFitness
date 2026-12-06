@@ -2,10 +2,11 @@ import { PageLayout, SharedLayout } from "./quartz/cfg"
 import * as Component from "./quartz/components"
 import Navigation from "./site/Navigation"
 import ProposedBanner from "./site/Proposed"
+import Decide from "./site/Decide"
 import { Root } from "hast"
 
 export const sharedPageComponents: SharedLayout = {
-  head: Component.Head(), header: [], afterBody: [],
+  head: Component.Head(), header: [], afterBody: [Decide()],
   footer: Component.Footer({ links: { "Source on GitHub": "https://github.com/Forged-Sent/ForgedAndSentFitness" } }),
 }
 const left = [Component.PageTitle(), Component.Search(), Component.Darkmode(), Navigation()]

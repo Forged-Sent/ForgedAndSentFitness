@@ -37,11 +37,11 @@ First drafted in pull request #100 (branch `claude/review-contracts-setup-and-ch
    | 5 | 3 |
    | 6 | 4 |
 
-   It shows what changes on each lift. He can train the lighter session, train it as written, or take a rest day. It is a suggestion and never a lock. These numbers are **pilot defaults** (decided), labelled as such. What makes two sessions comparable is not decided (item 5).
+   It shows what changes on each lift. He can train the lighter session, train it as written, or take a rest day. It is a suggestion and never a lock. These numbers are **pilot defaults** (decided), labelled as such. What makes two sessions comparable is not decided (item 5). What the lighter session does with two sets, or with no set count, is not decided either (record `2026-12-06-fns-008-lighter-outside-table`), nor which two sets of a three-set ramp it keeps (record `2026-12-06-fns-008-lighter-ramps`).
 3. **Pain before the workout overrides every other signal.** "A little" pain is treated as pain (decided, item 4). One screen: "Rest today. You said you have pain right now. Do not train on it. If it does not ease, or it worries you, talk with your doctor." One action: mark today as rest. He can change his answer.
 4. **A Stop · Pain button on every lift** in a workout.
 5. **Stop · Pain:** "Stop this lift. Put the weight down and rest. Do not push through pain. If it does not ease, or it worries you, talk with your doctor." Two choices: skip this lift and carry on, or end the workout here. **No other lift is offered in its place.**
-6. **One fixed emergency line on the Stop screen** (decided, item 7): one line of text that never changes, with no symptom list, no question, and nothing stored. **Its words are proposed, not approved, and BLOCKED on the maintainer's approval of the exact words** (record `2026-11-28-fns-008-emergency-line-words`). The draft, which the maintainer gave and has NOT approved:
+6. **One fixed emergency line on the Stop screen** (decided, item 7): one line of text that never changes, with no symptom list, no question, and nothing stored. **Its words are proposed, not approved, and BLOCKED on the maintainer's approval of the exact words** (record `2026-12-05-emergency-line-words`). The draft, which the maintainer gave and has NOT approved:
 
    > For chest pain, fainting or trouble breathing, call emergency services.
 
@@ -67,13 +67,15 @@ First drafted in pull request #100 (branch `claude/review-contracts-setup-and-ch
 - **Item 8** (record `2026-11-28-fns-008-item-8-he-asks-the-men`): "Item 8: I will ask the men directly. Nothing is built and nothing leaves the phone."
 - **Item 9** (record `2026-11-28-fns-008-item-9-flutter`): "Item 9: Flutter." With it, "The men's first pilot runs on the Flutter app, not the HTML prototype." (record `2026-11-28-pilot-runs-on-flutter`).
 
-**Unknown, so not approved. BLOCKED on the maintainer.** Each has an open decision record. Numbers are kept from the first draft.
+**Unknown, so not approved.** Each waits on the maintainer as an open decision record, named beside it below. Numbers are kept from the first draft.
 
 - **Item 5. "Comparable sessions."** What makes two sessions comparable for the drop in reps. Record `2026-11-24-fns-008-item-5-comparable-sessions`.
 - **Item 6. After Stop · Pain.** The first mockup dropped later lifts that load the same area and asked about it at the next check-in. With no location stored, neither is possible. Confirm that the rest of the session simply continues as written when he chooses to carry on. Record `2026-11-24-fns-008-item-6-after-stop-pain`.
-- **Item 7, its words.** The emergency line exists (decided); its exact words are not approved. Record `2026-11-28-fns-008-emergency-line-words`.
+- **Item 7, its words.** The emergency line exists (decided); its exact words are not approved. Record `2026-12-05-emergency-line-words`.
 - **Item 10. The Flutter workout contract.** [FNS-004](../workout-logging/feature.md), approved, says "The app stores and asks for nothing about his body". This feature stores check-in answers and Stop · Pain taps in the same app. It needs FNS-004 amended, in the pull request that builds it, and that amendment is the maintainer's to approve. Record `2026-11-24-fns-008-item-10-fns-004-and-body-data`.
-- **Scoring** (above) and **a plain Back on Stop · Pain** (below) are BLOCKED too.
+- **Scoring** (above) and **a plain Back on Stop · Pain** (below) are BLOCKED too: records `2026-11-24-fns-008-scoring-rest-for-pain` and `2026-11-24-fns-008-plain-back-on-stop-pain`.
+- **A lighter session outside the table** (two sets, or no set count): record `2026-12-06-fns-008-lighter-outside-table`; and which two sets of a three-set ramp it keeps: record `2026-12-06-fns-008-lighter-ramps`.
+- **Phone backups** of check-in answers and Stop · Pain taps: record `2026-12-06-fns-008-phone-backups`.
 
 ## The prototype's build of 2026-11-24 (v256): a reference
 
@@ -81,10 +83,10 @@ At the maintainer's direction the HTML prototype carries this feature as v256, b
 
 ## Failure, offline and migration behavior
 
-- **Everything is local**, so it works the same with no network.
+- **Everything is local**, so it works the same with no network. Whether these answers go into the phone's own backup is open: record `2026-12-06-fns-008-phone-backups`.
 - **He skips the check:** the workout is as written. Skipping is not a poor signal.
 - **No log yet** (a new man): the performance line is left out; the other four answers still work.
-- **A save fails:** the workout still opens as written, and the screen says the check was not saved. A failed save never hides the pain screen.
+- **A save fails:** the screen says the check was not saved. If he answered pain or a little pain, the pain screen still shows and its one action, rest today, still holds: a failed save never opens the workout past a pain answer (rule 3). With no pain answer, the workout opens as written. Tested with a save that fails, for each of the three pain answers.
 - **He taps Stop · Pain by mistake:** "Skip this lift and carry on" is not the only way back. BLOCKED: whether there is a plain Back that records nothing. Record `2026-11-24-fns-008-plain-back-on-stop-pain`.
 - **Accessibility:** Stop · Pain is reachable with one tap and by a screen reader on every lift; its colour is not its only signal. The emergency line is read by a screen reader as part of the Stop screen.
 - **Migration (Flutter):** the check-in and stop records are new tables in his database file. The migration is tested on a real file against the frozen schema of each earlier version, as the workout's was.
@@ -93,6 +95,6 @@ At the maintainer's direction the HTML prototype carries this feature as v256, b
 ## Evidence and traceability
 
 - Maintainer's prompt and session of 2026-11-24; the mockup "Feature 2 · Pre-session check-in and pain flow", version 2 (five screens), was shown in that session and is not in the repository.
-- Decision Q8 on the [Decisions](../../reviews/2026-11-10-prototype-to-flutter/01-DECISIONS.md) page. The maintainer's answers of 2026-11-28 are decision records under `docs/decisions/`, named by id above; they are added by the decision-records pull request (branch `claude/decision-records`). The open records for the BLOCKED items are added by this pull request.
+- Decision Q8 on the [Decisions](../../reviews/2026-11-10-prototype-to-flutter/01-DECISIONS.md) page. The maintainer's answers of 2026-11-28 are decision records under `docs/decisions/`, named by id above; they are on `main`, from the decision-records pull request (branch `claude/decision-records`). The open records for the items still undecided are added by this pull request, each named beside its item above, except the record for the words of the emergency line, `2026-12-05-emergency-line-words`, which is on `main`.
 - Baseline: `main` at d99a473. The first draft's baseline was 49104c9.
 - Checks run: `python3 tooling/knowledge/check.py`. NOT VERIFIED: everything in this file is intent.
