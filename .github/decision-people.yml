@@ -1,0 +1,43 @@
+# Who is asked when a decision question opens.
+#
+# The workflow "Tell the team a decision waits" (.github/workflows/decision-notify.yml)
+# reads this file. When a question becomes open on main it mentions these people in a
+# comment on the issue "Decisions waiting for the team", with a link to the question's
+# card on the Decide page, and once a week it lists every open question with its people.
+# Each card on the Decide page shows "Asked:" with the same names.
+#
+# EVERY NAME IN THIS FILE IS MENTIONED IN PUBLIC. This repository is public: anyone can
+# read the comments that mention these names. Put a name here only for someone who has
+# agreed to be asked.
+#
+# Only the maintainer changes this file, in a pull request. Agents never add a name.
+# Names are GitHub names, written without @. A name with a slash is a team of this
+# organisation (Forged-Sent/<team>). A name that is not a collaborator on this
+# repository, or a team of another organisation, is never mentioned: the site lists it
+# under "Needs your attention" instead. How it works and how to turn it off:
+# docs/development/DECIDE-FROM-THE-SITE.md
+#
+# default:             asked about every question. A record that names its own people
+#                      in its optional `ask` field is asked of those people instead.
+# always:              also asked about every question, whatever the record says.
+# by_contract_or_area: also asked about a question whose record names the key in
+#                      `affects` (a contract id such as FNS-005) or in `atlas_item`
+#                      (an area such as c-fuel). None yet. Example:
+#                        by_contract_or_area:
+#                          FNS-005:
+#                            - a-github-name
+# team_members:        the members of a team, to mention them by name instead of the
+#                      team. GitHub documents that a team mention notifies its members
+#                      when an organisation member writes it; it does not say that a
+#                      workflow's comment does. While a team has no members listed here,
+#                      the team itself is mentioned. Example:
+#                        team_members:
+#                          Forged-Sent/app-reviewers:
+#                            - a-github-name
+
+default:
+  - Forged-Sent/app-reviewers
+always:
+  - Chadillac12
+by_contract_or_area: {}
+team_members: {}
