@@ -493,7 +493,7 @@
       "type": "decision",
       "label": "What the app keeps of his steps, and where",
       "waitingOn": "maintainer-decision",
-      "detail": "Three choices: only the box's check; a count per day on his phone, for the chart; or that count also sent to his account with his days.",
+      "detail": "Three choices: only the box's check, on the phone outside its backup; a count per day there too, for the chart; or the counts also on his account, which needs its own change to FNS-005.",
       "prompts": [
         "p17"
       ],
@@ -527,7 +527,7 @@
       "type": "decision",
       "label": "Whether anything from his health data may count toward a score",
       "waitingOn": "maintainer-decision",
-      "detail": "Three choices: never, the box counts in his own ring only; the box counts like any box once S4b scores; or the box and a step bonus from the count, as the prototype.",
+      "detail": "Three choices: never, the box counts in his own ring only; the box counts like any box once S4b scores; or the box and a capped step bonus from the count, worked out on the server.",
       "prompts": [
         "p17"
       ],
@@ -557,11 +557,28 @@
       ]
     },
     {
+      "id": "c-steps-which",
+      "type": "decision",
+      "label": "Which count stands when he typed one and the phone has one too",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: the phone count, with typing only when it has none; the higher of the two, as the prototype; or his typed count until he clears it.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-06-steps-typed-and-read.md",
+      "family": "Steps and health data (FNS-021): questions open in the contract",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-06-steps-typed-and-read.md"
+        }
+      ]
+    },
+    {
       "id": "c-steps",
       "type": "contract",
       "label": "Steps and health data (FNS-021) is proposed, not approved",
       "waitingOn": "maintainer-approval",
-      "detail": "Proposed contract for Today's Steps box, Train's steps chart and any reading from the phone's health store. Nothing from it reaches his group, a sync or a score by default (the maintainer's decision of 2026-10-27). Five questions in it are open records: what is read, what is kept and where, who can see it, whether any of it may count toward a score, and the step goal. Approve it or change it once they are answered.",
+      "detail": "Proposed contract for Today's Steps box, Train's steps chart and any reading from the phone's health store. As proposed, nothing from it reaches his group, the project's servers or a sync, and under the maintainer's decision of 2026-10-27 nothing private is a scoring input by default. Six questions in it are open records: what is read, what is kept and where, who can see it, whether any of it may count toward a score, the step goal, and which count stands when he typed one. Approve it or change it once they are answered.",
       "prompts": [
         "p17",
         "p15"
@@ -1488,7 +1505,8 @@
           "blockedBy": [
             "c-steps",
             "c-steps-read",
-            "c-steps-goal"
+            "c-steps-goal",
+            "c-steps-which"
           ]
         },
         {

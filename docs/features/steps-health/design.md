@@ -5,7 +5,8 @@ Design page for [FNS-021](requirements.md). **Proposed, not approved, and not bu
 ## Shape
 
 - A feature folder `mobile/lib/src/features/steps/` with a view, a Riverpod view model and a repository (ADR-0005), as the other features.
-- Local data in Drift, in the app's one database file, as record `2026-12-06-health-what-is-kept` decides: at most a count per date with its source (typed or read) and the goal as a setting.
+- Local data as record `2026-12-06-health-what-is-kept` decides, in a small store of its own apart from the main database file: at most a count per date with its source (typed or read) and the Steps box's check, marked so the phone does not back it up (on iOS a flag on the file; on Android the app's backup and data-transfer rules), and the goal as a setting. The main file's backup stays as approved for the journal.
+- The Steps box's check is not one of Today's completion events: Today reads it from this store, and nothing from it enters S4a's outbox (FNS-005 has to list the Steps box as kept on the phone first).
 - **One port for the health store**, an interface the feature owns, with a fake for tests and one adapter per platform behind it. Only the adapter imports the health package, and only the file that picks it on a phone imports the adapter, as the rest alert's adapter is kept (`rest_alerts_import_test.dart`); a test holds that boundary.
 - The port has one method that reads today's steps and one that asks for permission; nothing that writes, and no type but steps unless a record adds one.
 - Today reads the Steps box's state through the repository, never through a shared document.
@@ -17,6 +18,7 @@ From the documentation of the CARP `health` Flutter package, read through Contex
 - **iOS (HealthKit):** HealthKit does not tell an app whether read access was granted; a read the user refused returns no samples. So the app cannot say "you refused"; it can say "no steps were found" and where to look.
 - **Android (Health Connect):** the app can tell whether a permission was granted. Health Connect's permission screen links to the app's privacy policy through an entry in the app's manifest, and Google's review of an app with sensitive health permissions may need it.
 - Both platforms need text in the app's own files that says why it reads steps; the store reviews read it.
+- The Codex review of this pull request cited Apple's App Review Guidelines (5.1.3) on keeping personal health information out of iCloud, and Google Play's policy on sharing Health Connect data with others; neither was read here. The pull request that builds reading reads the rules current then.
 
 ## Trust boundaries
 
