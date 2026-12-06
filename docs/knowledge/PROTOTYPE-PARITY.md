@@ -24,11 +24,11 @@ Detail for every row, with actions, data and acceptance criteria: [screens and U
 | Weekly challenges | Not started | Later, not yet scheduled | The prototype checks the deadline against the phone's clock. Proposed contract FNS-013 has seven open records, whether video proof is required among them. |
 | Fuel | Not started | Later, not yet scheduled | Fasting rule (R3). Proposed contract FNS-011 has six open records. |
 | Board | Not started | S4 | R1, R2; client-computed totals |
-| Campaign and team | Not started | Later, not yet scheduled | Tab placement differs between forks |
+| Campaign and team | Not started | Later, not yet scheduled | Tab placement differs between forks; v254 puts it under the Board (Q1). Proposed as a section of FNS-006 with one open record, team names. |
 | Rally | Not started | Later, not yet scheduled | Report and block are unreachable in the prototype (U7). Proposed contract FNS-012 has six open records. |
 | Profile | Not started | Later, not yet scheduled | Two unrelated PR systems |
 | Settings | In progress | S1 for one switch; the rest later, not yet scheduled | Only the preview points switch (decision Q5), a way into the journal (S2), the scripture credits and the way to the build status page exist. Reminders and health are stubs in the prototype; delete is incomplete (U8) |
-| Owner tools | Not started | Later, not yet scheduled | Owner gating is hidden-flag only |
+| Owner tools | Not started | Later, not yet scheduled | Owner gating is hidden-flag only in the prototype. Proposed as a section of FNS-006 with one open record, where owner work is done. |
 | Paul & Timothy | Not started | Later, not yet scheduled | The forks disagree; `main` deferred it for privacy |
 | Legacy log, family report, junior challenge | Not started | Later, not yet scheduled | Family report sends personal text to a model without saying so |
 | Help and Ask | Not started | Later, not yet scheduled | Proposed contract FNS-010, with two open records (search, tour) |
