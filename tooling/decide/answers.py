@@ -237,6 +237,34 @@ class GitHub:
                 return None
             raise
 
+    def is_collaborator(self, login: str) -> bool:
+        """Whether GitHub lists the person as a collaborator on this repository (an answer of 204).
+
+        Not the permission endpoint: on a public repository that answers "read" for anyone.
+        GitHub answers 404 for someone who is not a collaborator. Any other failure is raised,
+        and the caller then mentions nobody it could not check.
+        """
+        if not LOGIN.fullmatch(login or ""):
+            return False
+        try:
+            self._run(["api", f"repos/{self.repository}/collaborators/{login}", "--silent"])
+        except subprocess.CalledProcessError as error:
+            if "HTTP 404" in (error.stderr or ""):
+                return False
+            raise
+        return True
+
+    def bot_issues(self) -> list[dict]:
+        """Open issues that a workflow of this repository opened. Pull requests are left out."""
+        issues = self._get(f"repos/{self.repository}/issues?state=open&creator={quote(BOT, safe='')}&per_page=100",
+                           paginate=True)
+        return [issue for issue in issues if "pull_request" not in issue]
+
+    def create_issue(self, title: str, body: str) -> dict:
+        """Open an issue. Title and body are this code's own words."""
+        return json.loads(self._run(["api", f"repos/{self.repository}/issues", "--method", "POST", "--input", "-"],
+                                    {"title": title, "body": body}))
+
     def answers(self) -> list[dict]:
         """Every open issue that carries the answer label. Pull requests are left out."""
         issues = self._get(f"repos/{self.repository}/issues?state=open&labels={LABEL_ANSWER}&per_page=100", paginate=True)

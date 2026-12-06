@@ -1,9 +1,10 @@
 /// How the app reads a prescription such as `3 x 5 (RPE 7, rest 2 min)`.
 ///
-/// Every rule here is the prototype's (`index.html`: `parseSets`, `restOf`,
-/// `needsWeight`, `canAddWeight` and the rest bar's base), carried over as
-/// it stands and listed in the feature contract for the maintainer to
-/// confirm.
+/// Every rule here is the prototype's (`index.html`: `parseSets`, `restOf`
+/// and the rest bar's base), carried over as it stands and listed in the
+/// feature contract for the maintainer to confirm. Whether a set needs a
+/// weight is not a rule here: `seed/movements.json` says it for each
+/// movement and equipment setup (`weightByEquipment`).
 library;
 
 /// What one set of an exercise records.
@@ -18,7 +19,8 @@ enum SetMeasure {
   tick,
 }
 
-/// Whether a set needs a weight.
+/// Whether a set needs a weight. `seed/movements.json` gives one of these
+/// by name for each movement and equipment setup, in `weightByEquipment`.
 enum WeightMode {
   /// A loaded lift: a set is not logged without its weight.
   required,
@@ -160,61 +162,4 @@ int restBaseFor(String prescription) {
   final written = restSecondsIn(prescription);
   if (written > 0) return written;
   return _supersetLater.hasMatch(prescription) ? 60 : defaultRestSeconds;
-}
-
-final RegExp _loaded = RegExp(
-  r'barbell|dumbbell|kettlebell|cable|machine|weighted|loaded|plate|sled|'
-  r'landmine|\bez\b|trap bar|medicine ball|backpack|band|pulldown|'
-  r'press(?!-)|smith|hack|sandbag|bike|rower|rowing|ski|treadmill',
-  caseSensitive: false,
-);
-final RegExp _bodyweight = RegExp(
-  r'pull-up|chin-up|push-up|\bdip|plank|burpee|inverted row|hanging|'
-  r'bodyweight|air squat|crawl|climber|hold|bridge|crunch|sit-up|jumping|'
-  r'jack|high knees|shadow|sprawl|hollow|bird dog|dead bug|superman|'
-  r'wall sit|pistol|nordic|leg raise|knee raise|skater|broad jump|box jump|'
-  r'jump squat|tuck jump|bear|inchworm|stretch|rotation',
-  caseSensitive: false,
-);
-final RegExp _bodyweightMore = RegExp(
-  r'bounding|road ride|brisk walk|l-sit|slider hamstring|thoracic extension|'
-  r'ab wheel|battle rope|dead hang|elliptical|reverse hyperextension|'
-  r'prone back extension|back extension \(45',
-  caseSensitive: false,
-);
-final RegExp _canAddWeight = RegExp(
-  r'pull-up|chin-up|\bdips?\b|back extension \(45',
-  caseSensitive: false,
-);
-final RegExp _neverAddWeight = RegExp(
-  r'scapular|assisted|band',
-  caseSensitive: false,
-);
-
-/// Whether a set of the movement shown as [shownName] needs a weight.
-/// [bodyweightName] is the same movement's name in the "Bodyweight Only"
-/// equipment setup.
-///
-/// The prototype decides this from the words in the name: a name that
-/// mentions a loaded implement needs a weight; one that names a known
-/// bodyweight move does not; anything else needs a weight unless it is
-/// the same move a man with no equipment would do.
-WeightMode weightModeFor({
-  required String shownName,
-  required String bodyweightName,
-}) {
-  final bool needsWeight;
-  if (_loaded.hasMatch(shownName)) {
-    needsWeight = true;
-  } else if (_bodyweight.hasMatch(shownName) ||
-      _bodyweightMore.hasMatch(shownName)) {
-    needsWeight = false;
-  } else {
-    needsWeight = shownName != bodyweightName;
-  }
-  if (needsWeight) return WeightMode.required;
-  return _canAddWeight.hasMatch(shownName) &&
-          !_neverAddWeight.hasMatch(shownName)
-      ? WeightMode.optional
-      : WeightMode.none;
 }

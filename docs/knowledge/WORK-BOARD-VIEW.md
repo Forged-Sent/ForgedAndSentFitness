@@ -24,6 +24,20 @@ update-by: edit WORK.md then run tooling/knowledge/work_board.py --write
 	**Branch or PR:** branch `claude/contract-fuel`
 	**State in WORK:** Decision needed
 	[Edit this row in WORK](WORK.md)
+- [ ] **Help, Ask and the header buttons: proposed contract**
+	**Waiting on:** Maintainer: answer the two open records, then approve FNS-010 or change it. It is proposed and nothing is built
+	**Branch or PR:** branch `claude/contract-help`
+	**State in WORK:** Decision needed
+	[Edit this row in WORK](WORK.md)
+- [ ] **Seven questions written as open records**
+	**Waiting on:** Maintainer: answer each on the Decide page or in conversation. Nothing is decided by these records; the files each answer changes are brought into line afterwards with prompt P18
+	**Branch or PR:** branch `claude/open-questions-seven`
+	**State in WORK:** Decision needed
+	[Edit this row in WORK](WORK.md)
+- [ ] **Tell the team when a question waits**
+	**Waiting on:** Maintainer: after the merge, run **Tell the team a decision waits** by hand and check who was told, then set the practice question back to open. The steps are in `docs/development/DECIDE-FROM-THE-SITE.md` under "The test after merging". Nothing has been posted yet
+	**Branch or PR:** branch `claude/decisions-rule-and-notify`
+	[Edit this row in WORK](WORK.md)
 - [ ] **Decide from the site**
 	**Waiting on:** Maintainer: tick the Actions setting that lets a workflow open pull requests, give colleagues the Triage role, then run the practice question. The steps are in `docs/development/DECIDE-FROM-THE-SITE.md`
 	**Branch or PR:** branch `claude/decide-from-the-site`
@@ -40,6 +54,11 @@ update-by: edit WORK.md then run tooling/knowledge/work_board.py --write
 - [ ] **The rest timer alerts at zero, also when the phone is locked**
 	**Waiting on:** Built. The maintainer: accept or change [ADR-0011](../architecture/ADR-0011-rest-alert-notifications.md) (notifications behind a capability, the two permissions, `SCHEDULE_EXACT_ALARM` and not `USE_EXACT_ALARM`), which is proposed; approve the addition to the [contract](../features/workout-logging/feature.md), marked there as proposed; run it on a phone. Your decisions of 2026-11-29 are built: `SCHEDULE_EXACT_ALARM` with the way to the setting, nothing changed without the grant, and what starts and ends a rest left as it was. Measured on the emulator (Android 16, 2026-11-29), phone locked, rest of three minutes: **1.0 second after zero with the setting on; 2 minutes 13 seconds late with it off**, which is how every new install starts. Earlier runs with it off: 41 seconds to 2 minutes 14 seconds late. **Never seen on iOS:** not the alert, not the prompt; and iOS cannot keep the app and the phone from both sounding the same alert the way Android does. **Required before any pilot** (the maintainer, 2026-11-22). Package: `flutter_local_notifications` 22.3.3, behind the `RestAlerts` capability; see `docs/knowledge/FLUTTER-PLATFORMS.md`
 	**Branch or PR:** branch `claude/rest-timer-alert`
+	**State in WORK:** Decision needed
+	[Edit this row in WORK](WORK.md)
+- [ ] **Whether a lift needs a weight comes from `seed/`**
+	**Waiting on:** Built. The maintainer: answer the open record [Which doubtful names change their weight setting?](../decisions/2026-12-05-which-doubtful-names-change-their-weight-setting.md). It covers 28 names where the rule's answer is doubtful, listed on [the doubtful names page](../features/workout-logging/doubtful-weight-names.md); only Band Pull-Apart reaches a pilot man, from plan day 57. Also open: [whether the prototype reads the field too](../decisions/2026-12-05-prototype-reads-the-weight-field.md); its code is unchanged and still decides from the name. Approve the addition to the [contract](../features/workout-logging/feature.md), marked there as proposed. **Required before any pilot** (the maintainer, 2026-11-22). The workout restart pair passed on one iPhone 17 simulator (iOS 27.2) on 2026-12-05; not run on a phone
+	**Branch or PR:** branch `claude/seed-weight-field`
 	**State in WORK:** Decision needed
 	[Edit this row in WORK](WORK.md)
 - [ ] **Hosted AI review gate (PR #48, [handoff](handoffs/flutter-ai-review-gate.md))**
@@ -137,6 +156,10 @@ update-by: edit WORK.md then run tooling/knowledge/work_board.py --write
 	**Note:** None. All 366 dates; the verse references and all scripture text are unchanged; the Sent and Spirit-led tags are shown as words only. Body text and scripture lost a stray letter spacing, so body text breaks where the prototype's does, on every screen; Today's mission line is balanced as the prototype's is; all 14 golden images were redrawn. Not run on a phone or an emulator: nothing that is saved changed
 	**Branch or PR:** branch `claude/s1b-v254-readings`
 	[Edit this row in WORK](WORK.md)
+- [x] **Amen's lock follows the reading on screen**
+	**Note:** None for the maintainer beyond his review. The review finding (Codex, medium) on `mobile/lib/src/features/devotional/presentation/devotional_page.dart` from S1's last review round, left unfixed then at his direction: Amen's lock now holds the date of the reading he scrolled, and Amen is refused while that differs from the reading on screen or from today's date. Two widget tests in which the new day's data arrives late failed on `main` and pass after the fix; a third keeps a day he returns to after the clock moved back locked until he reads it again. No wording, schema or golden image changed. Not run on a phone
+	**Branch or PR:** branch `claude/amen-lock-follows-reading`
+	[Edit this row in WORK](WORK.md)
 - [x] **S3 Workout logging**
 	**Note:** The maintainer approved the [contract](../features/workout-logging/feature.md), FNS-004, on 2026-11-22, confirmed the rules taken from the prototype as built and approved the golden images. Two things he wants before any pilot are rows under Later: an alert when the rest timer reaches zero, and a field in `seed/` for whether a lift needs a weight. His six decisions of 2026-11-13 are recorded in the contract and built. The database is at schema version 3, after the journal's version 2, with tested migrations from versions 1 and 2; the contract is FNS-004. Start, two sets, kill, relaunch, finish passed on 2026-11-13 on one Android emulator on the maintainer's workstation, made from the Android 36 system image (Android 16). On 2026-11-20, on that emulator, this build was installed over a build of `main` that held two journal entries and a completed day: the file went from version 2 to version 3 with all of it intact, a workout was started, and everything was still there after a kill and relaunch (the upgrade test under `mobile/integration_test/`). Not on a phone, and not in CI. iOS is built only by CI. No plan setup or editor: every member gets the Forged program, a full gym, rest on Sunday and lifting on Monday, Wednesday and Friday
 	**Branch or PR:** branch `claude/s3-workout-logging`
@@ -144,6 +167,10 @@ update-by: edit WORK.md then run tooling/knowledge/work_board.py --write
 - [x] **Finish closes the set boxes**
 	**Note:** None for the maintainer beyond his review. The finding of the hosted review of [#85](https://github.com/Forged-Sent/ForgedAndSentFitness/pull/85) that was open when #85 merged; fixed at his direction of 2026-11-23, with tests that failed first. No change to what is stored
 	**Branch or PR:** branch `claude/finish-closes-set-boxes`
+	[Edit this row in WORK](WORK.md)
+- [x] **The box he is typing in keeps the keyboard when "That did not save" appears**
+	**Note:** None for the maintainer beyond his review. Found in S3 while holding Finish for an unsaved set. Each row of the workout page's list has a key of its own, so a line that comes or goes above the set rows moves them instead of building them again from what is stored; two widget tests, one for the line coming and one for it going, failed first. No change to the wording, to what is stored or when, or to the database. Not run on a phone
+	**Branch or PR:** branch `claude/set-box-keeps-keyboard`
 	[Edit this row in WORK](WORK.md)
 - [x] **Add or remove a set during a workout**
 	**Note:** The maintainer: approve the addition to the [contract](../features/workout-logging/feature.md), which is marked there as proposed and added after his approval of FNS-004, and look at the two redrawn golden images (logging sets, dark and light), which are **not approved**. Built to his rules of 2026-11-22. While a workout is being finished, "Add set" and "Remove" take nothing, as the set boxes do. No change to the database: an added set is a row in the session's existing set table. Not on a phone
@@ -194,13 +221,10 @@ update-by: edit WORK.md then run tooling/knowledge/work_board.py --write
 ## Later
 
 - [ ] **Reorder exercises within a workout**
-	**Prompt:** No prompt yet. Asked for by the maintainer on 2026-11-21, after [#85](https://github.com/Forged-Sent/ForgedAndSentFitness/pull/85). Needs a decision: whether the new order holds for that one session only, and whether the two exercises of a superset move as one
+	**Prompt:** No prompt yet. Asked for by the maintainer on 2026-11-21, after [#85](https://github.com/Forged-Sent/ForgedAndSentFitness/pull/85). Needs a decision, now the open record `2026-12-05-reorder-exercises` with three choices
 	[Edit this row in WORK](WORK.md)
 - [ ] **An optional or extra activity on a rest day**
-	**Prompt:** No prompt yet. Asked for by the maintainer on 2026-11-21, after [#85](https://github.com/Forged-Sent/ForgedAndSentFitness/pull/85). Needs a decision: what it is (the plan's optional fourth day, or any activity he names) and whether it checks a box on Today
-	[Edit this row in WORK](WORK.md)
-- [ ] **Whether a lift needs a weight comes from `seed/`**
-	**Prompt:** No prompt yet. **Required before any pilot** (the maintainer, 2026-11-22). `seed/` is the one source (decision L11): the field is added there, and the bundled copy and the copy inside `index.html` follow by their scripts. A list of the movements where the name gives a doubtful answer was written up for him on 2026-11-22
+	**Prompt:** No prompt yet. Asked for by the maintainer on 2026-11-21, after [#85](https://github.com/Forged-Sent/ForgedAndSentFitness/pull/85). Needs a decision, now the open record `2026-12-05-rest-day-activity` with three choices
 	[Edit this row in WORK](WORK.md)
 - [ ] **S4b Groups, teams, scoring, first board**
 	**Prompt:** Starts after S4a is merged. The [stub](../features/groups-teams-board/requirements.md) holds the parked questions and the constraints; they are not asked before then. Prompts [P08](../reviews/2026-11-10-prototype-to-flutter/prompts/P08-S4-contract-identity-groups-board.md) and [P09](../reviews/2026-11-10-prototype-to-flutter/prompts/P09-S4-implement-identity-groups-board.md) were written for one S4 and are not rewritten yet
@@ -229,20 +253,14 @@ update-by: edit WORK.md then run tooling/knowledge/work_board.py --write
 - [ ] **The restart test runs in CI**
 	**Prompt:** No prompt yet. Found in S1. Not blocking
 	[Edit this row in WORK](WORK.md)
-- [ ] **Amen's lock follows the reading on screen**
-	**Prompt:** No prompt yet. Review finding (Codex, medium) on `mobile/lib/src/features/devotional/presentation/devotional_page.dart`: tie the lock to the date of the reading on screen, refuse Amen while that differs from today's date, and test it with a new day's data that arrives late. Found in S1's last review round and left unfixed at the maintainer's direction
-	[Edit this row in WORK](WORK.md)
 - [ ] **Recover from a corrupt database file**
-	**Prompt:** No prompt yet. Found in S1 while fixing the start-up check (Codex's review of #65 on GitHub). Needs a decision on what to keep and what to tell him
+	**Prompt:** No prompt yet. Found in S1 while fixing the start-up check (Codex's review of #65 on GitHub). Needs a decision on what to keep and what to tell him, now the open record `2026-12-05-corrupt-database-recovery` with four choices
 	[Edit this row in WORK](WORK.md)
 - [ ] **Movements have stable ids**
 	**Prompt:** No prompt yet. Found in S3. Do it before any movement is renamed: give each movement an id in `seed/`, store it with new sessions, and map the names already stored
 	[Edit this row in WORK](WORK.md)
 - [ ] **A workout that is never finished**
-	**Prompt:** No prompt yet. Found in S3. Needs a decision: how long a session may stay open, and what happens to it then
-	[Edit this row in WORK](WORK.md)
-- [ ] **The box he is typing in keeps the keyboard when "That did not save" appears**
-	**Prompt:** No prompt yet. Found in S3 while holding Finish for an unsaved set. Not blocking: give the rows of the page's list keys of their own, and test that the box keeps the keyboard
+	**Prompt:** No prompt yet. Found in S3. Needs a decision, now the open record `2026-12-05-workout-never-finished` with three choices
 	[Edit this row in WORK](WORK.md)
 - [ ] **Plan setup and editor**
 	**Prompt:** No prompt yet. Out of scope for S3 (prompt P07)
