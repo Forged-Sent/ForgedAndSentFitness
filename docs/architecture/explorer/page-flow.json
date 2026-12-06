@@ -472,16 +472,124 @@
       ]
     },
     {
-      "id": "c-steps",
+      "id": "c-steps-read",
       "type": "decision",
-      "label": "Steps and health data",
+      "label": "What the app reads from the phone's health store",
       "waitingOn": "maintainer-decision",
-      "detail": "The Steps box, the steps chart and any health connection. The prototype's health settings are stubs.",
+      "detail": "Three choices: nothing, steps typed by hand; the day's step count only, after he allows it; or steps, weight and recorded workouts, as the prototype lists them.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-06-health-what-is-read.md",
+      "family": "Steps and health data (FNS-021): questions open in the contract",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-06-health-what-is-read.md"
+        }
+      ]
+    },
+    {
+      "id": "c-steps-kept",
+      "type": "decision",
+      "label": "What the app keeps of his steps, and where",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: only the box's check, on the phone outside its backup; a count per day there too, for the chart; or the counts also on his account, which needs its own change to FNS-005.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-06-health-what-is-kept.md",
+      "family": "Steps and health data (FNS-021): questions open in the contract",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-06-health-what-is-kept.md"
+        }
+      ]
+    },
+    {
+      "id": "c-steps-seen",
+      "type": "decision",
+      "label": "Whether anyone else can see his steps or his Steps box",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: no one until a record after S4b; his group sees the box checked, never the count; or his group sees the count.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-06-health-who-sees.md",
+      "family": "Steps and health data (FNS-021): questions open in the contract",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-06-health-who-sees.md"
+        }
+      ]
+    },
+    {
+      "id": "c-steps-score",
+      "type": "decision",
+      "label": "Whether anything from his health data may count toward a score",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: never, the box counts in his own ring only; the box counts like any box once S4b scores; or the box and a capped step bonus from the count, worked out on the server.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-06-health-scoring.md",
+      "family": "Steps and health data (FNS-021): questions open in the contract",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-06-health-scoring.md"
+        }
+      ]
+    },
+    {
+      "id": "c-steps-goal",
+      "type": "decision",
+      "label": "What step goal checks his Steps box",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: he sets his own; 10,000, or 7,000 on his Sabbath, for every man; or no goal, he checks it himself.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-06-steps-goal.md",
+      "family": "Steps and health data (FNS-021): questions open in the contract",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-06-steps-goal.md"
+        }
+      ]
+    },
+    {
+      "id": "c-steps-which",
+      "type": "decision",
+      "label": "Which count stands when he typed one and the phone has one too",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: the phone count, with typing only when it has none; the higher of the two, as the prototype; or his typed count until he clears it.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-06-steps-typed-and-read.md",
+      "family": "Steps and health data (FNS-021): questions open in the contract",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-06-steps-typed-and-read.md"
+        }
+      ]
+    },
+    {
+      "id": "c-steps",
+      "type": "contract",
+      "label": "Steps and health data (FNS-021) is proposed, not approved",
+      "waitingOn": "maintainer-approval",
+      "detail": "Proposed contract for Today's Steps box, Train's steps chart and any reading from the phone's health store. As proposed nothing leaves the phone; some open choices would send the check or the count to his group, a score or his account, each only when every record it touches allows it. Under the maintainer's decision of 2026-10-27 nothing private is a scoring input by default. Six questions in it are open records: what is read, what is kept and where, who can see it, whether any of it may count toward a score, the step goal, and which count stands when he typed one. Approve it or change it once they are answered.",
       "prompts": [
         "p17",
         "p15"
       ],
-      "family": "No approved contract yet"
+      "contract": "FNS-021",
+      "work": "Steps and health data: proposed contract",
+      "evidence": [
+        {
+          "path": "docs/features/steps-health/requirements.md"
+        }
+      ]
     },
     {
       "id": "c-train",
@@ -1395,7 +1503,10 @@
           "label": "Steps box",
           "state": "remaining",
           "blockedBy": [
-            "c-steps"
+            "c-steps",
+            "c-steps-read",
+            "c-steps-goal",
+            "c-steps-which"
           ]
         },
         {
@@ -2463,7 +2574,8 @@
           "label": "Steps chart",
           "state": "remaining",
           "blockedBy": [
-            "c-steps"
+            "c-steps",
+            "c-steps-kept"
           ]
         },
         {
