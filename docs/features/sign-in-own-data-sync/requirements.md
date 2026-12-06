@@ -260,6 +260,23 @@ Record `2026-11-30-s4a-w3-workout-plan-sync`, open. The plan row (the program, t
 
 **BLOCKED** on the maintainer. Pick: **A**, because the answer of 2026-11-28 names logs, and a plan that syncs needs the first update rule in S4a.
 
+## Proposed addition, 2026-12-06: the terms outside sign-in
+
+**This section is proposed, not approved, and nothing in it is built.** It was added by the overnight run of 2026-12-06 for the Atlas item `c-legal`, after the reviews listed below and apart from them; FNS-005 as a whole is still proposed. It says what S4a's terms box leaves open about the terms, and asks the one question that belongs to it.
+
+**Already decided around it:** sign-in is behind the 18+ terms checkbox (the sign-in design, 2026-11-28); S4a shows marked placeholder text and runs in the emulator only until the text exists (record `2026-11-28-s4a-o5-terms-placeholder`); a man may use the app before he signs in (Q10).
+
+**What the prototype does** (v254; described, not decided): a "Before you begin" page before anything else, listing what he agrees to ("Not medical advice. Check with your doctor before you start." among them), an 18+ box and "I agree"; the version and time kept in his private settings on that device and not checked on any write; "We updated our terms" when the version changes; and a Legal section in Settings with the documents and the day he agreed.
+
+**Proposed acceptance:**
+
+1. **Whether a man using the app signed out agrees first** follows record `2026-12-06-terms-before-sign-in`.
+2. **Settings shows what he agreed to:** the Legal section lists the documents of the version he agreed to and the day, once the text exists; until then the marked placeholder of O5, in the emulator only.
+3. **A new version asks again.** When the version changes he is asked again before he goes on, signed in or not, and the server records each version he agrees to, as it records the first.
+4. **Nothing about the agreement is in a group read**; it is his, on his own path (the table above).
+
+**Parked in S4b, not asked here:** B16 (which terms text and version the app shows, and whether an email address must be verified before he joins a group).
+
 ## Review history
 
 Advisory reviews by Codex. None is an approval.
