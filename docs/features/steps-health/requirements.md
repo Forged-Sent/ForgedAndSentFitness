@@ -1,0 +1,92 @@
+---
+kind: feature-spec
+feature_id: FNS-021
+status: proposed
+risk: high
+owner: maintainer
+source_ref: claude/contract-steps
+source_sha: c41f76bf58667cdd192d6ed76d9919624f31e3a6
+approved_by: none
+test_plan: the Steps box with a typed count and with a count read from a fake health store, a refusal on iOS that looks like no steps and on Android that is reported, close and reopen on a real SQLite file, the step goal as its record says, nothing from this contract in a group read, a sync request, a log line, a crash report, the scoring ledger or any server function, an export only as its record says, a second profile on the same phone sees nothing of the first, text scale 1.3 and 390 by 844 golden images in dark and light
+verified_tests: none
+implementation_paths: none
+verification: none
+---
+
+# Steps and health data
+
+**Proposed, not approved, and not built.** Drafted by Claude in the overnight run of 2026-12-06 with prompt P08's method, as the maintainer's decision D4 of 2026-12-05 asks for the areas of the app that had no contract: a proposal whose open questions are decision records. Companion pages: [design](design.md) and [tasks](tasks.md). Nothing here is decided until the maintainer approves this contract; each open question is decided only by its record.
+
+This contract covers the Atlas item `c-steps`: Today's Steps box, which reads "Not active yet"; the steps chart on Train; and any connection to the phone's health store (Apple Health on iOS, Health Connect on Android), which in the prototype is a set of switches in Settings with nothing behind them. Health data is sensitive. What is read, what is kept, who can see it and whether it can count toward a score are each an open record below, with its privacy consequence stated.
+
+## What is already decided
+
+- **The maintainer's decision of 2026-10-27, as his instructions for this run restate it:** private data never becomes a scoring input by default. It is not yet a record of its own on `main`.
+- **Q8** ([Decisions page](../../reviews/2026-11-10-prototype-to-flutter/01-DECISIONS.md)): journal and body data are kept on the phone for the pilot, with a manual export, designed so that sync and encryption can come later.
+- **Q5**: point values are hidden until server scoring exists. **Q6**: the streak counts days with the devotional done. **Q9**: the day boundary is the phone's local date.
+- **ADR-0007**: scores come only from the server's ledger; a phone never writes a score.
+- **`AGENTS.md`**: injuries and body measurements never appear in group queries; no points for eating less; group and role authorization on the server.
+- **FNS-004** (approved): the Workout box is checked by finishing a workout in the app and by nothing else, and the app stores nothing about his body.
+- **The maintainer's rule on body data**, as FNS-007 and FNS-008 quote it (proposed in pull request #109): "Injuries, symptoms, pain reports, body measurements and screening answers are private. They stay on the device unless I decide otherwise, and must never appear in group queries or scoreboards."
+- **The maintainer's decision of 2026-11-30 (D3):** the prototype shows what the finished app contains; how it behaves is decided only by a record or an approved contract.
+
+Proposed elsewhere and not decided: the S4a contract (FNS-005) sends his days to his own account; what a day carries is its question. Whether there is a weigh-in is the open record `2026-12-06-today-weigh-in` (pull request #136).
+
+## Approved user outcome and scope
+
+None yet. Proposed: a man sees his steps for the day in the Steps box, typed or read from his phone as he chooses, against a goal, and a chart of his week on Train, with none of it seen by anyone else or scored.
+
+Proposed acceptance, for whatever the records choose:
+
+1. **The Steps box.** On Today, the Steps box opens a page with today's steps and his goal. It checks when his steps reach the goal, as record `2026-12-06-steps-goal` decides (**BLOCKED**). He can always type a number; whether the phone's count is read is **BLOCKED** on record `2026-12-06-health-what-is-read`. A typed number replaces a read one for that day, and the page says which it shows.
+2. **Reading from the health store.** Only after he allows it, by the phone's own permission screen, asked when he first turns it on and never at launch; only the types the record allows; read on the phone; never written back. On iOS the phone does not tell an app whether he refused, so a refusal looks like a day with no steps, and the page says where to change it. On Android, Health Connect says, and the page shows the box to type.
+3. **What is kept:** **BLOCKED** on record `2026-12-06-health-what-is-kept`.
+4. **The steps chart** on Train: each day of the week against his goal, and the week against the week before, from what is kept. It exists only if the kept record keeps a count per day.
+5. **Who sees it:** **BLOCKED** on record `2026-12-06-health-who-sees`. Until it is answered, and in its pick, nobody but he.
+6. **Scoring:** **BLOCKED** on record `2026-12-06-health-scoring`. Until it is answered, and in its pick, nothing from this contract counts toward any score; the Steps box counts toward his own ring only, as Today's boxes do.
+7. **Turning it off.** A switch in Settings stops all reading at once; the app keeps what it kept until he erases his data. Settings is a contract of its own, written separately; this contract needs one switch in it.
+8. **Out of scope:** weight, workouts, heart rate, sleep and every other type, each a record of its own before it is read (choice C of the read record names weight and workouts); a route or a place from any workout; anything written to the health store; anything across groups.
+
+## Authorization, privacy and data ownership
+
+| Actor | Resource | Read | Write | Delete |
+|---|---|---|---|---|
+| The man, on his phone | His step counts, goal and box | Yes | Yes, by typing or by the health store if he allows it | With his data, when he erases it |
+| The phone's health store | His steps | The app reads only the types he allowed, only on his phone | Never written by this app | Not by this app |
+| A member of his group | Anything from this contract | **No**, unless record `2026-12-06-health-who-sees` chooses B or C after S4b | No | No |
+| The project's server | Anything from this contract | **No**, unless record `2026-12-06-health-what-is-kept` chooses C | No | No |
+| The scoring ledger | Anything from this contract | **No**, unless record `2026-12-06-health-scoring` chooses B or C | No | No |
+
+- **Private fields:** the step count, its source (typed or read), the goal, the box's check for steps, and whether he turned reading on. None of them is in a group document, a group query, a log line, a crash report, an analytics event or a notification, and none is sent with his days (FNS-005), unless a record above says otherwise for that one field.
+- **Owner:** before sign-in, the local profile (Q10). A second profile on the same phone sees nothing of the first.
+- **Export and erase:** in an export only as an export record decides (the journal's export, record `2026-12-06-journal-export` in pull request #134, does not include steps in its pick); erased with his data.
+- **Negative tests:** nothing from this contract in any group read, sync request, log line, crash report, scoring ledger write or server function; nothing read from the health store beyond the types allowed; nothing written to the health store.
+
+## Failure, offline and migration behavior
+
+- Everything here works with no network: the health store is on the phone.
+- The health store is not there (an old Android phone without Health Connect, an iPad, the web preview): the page offers the box to type and says nothing about health.
+- He takes the permission back in the phone's settings: the app reads nothing more, keeps what it kept, and the page shows the box to type.
+- A count that cannot be stored says "That did not save. Try again." and the box shows what is stored.
+- The day boundary is the phone's local date (Q9): a count read after midnight belongs to the new day.
+- New data in his database file is a schema change, with a migration tested from every earlier version, as S2 and S3 did.
+- Accessibility: the box, the page and the chart have labels a screen reader reads, numbers read as numbers, and nothing overflows at text scale 1.3.
+
+## Evidence and traceability
+
+- The Atlas: the blocker `c-steps`, Today's "Steps box" and Train's "Steps chart" in `docs/architecture/explorer/page-flow.json`.
+- The prototype v254 (`versions/app-v254.html` on branch `app/v241-bold`): `openSteps`, `drawStepsChart`, `STEPS_GOAL`, `stepBonus`, `HEALTH_TYPES`, `toggleHealth`, `refreshHealth` and its health bridge note. Described, not decided; see the design page for what not to copy.
+- Review finding R6 (`docs/reviews/2026-11-10-prototype-to-flutter/01-DECISIONS.md`): the step bonus has no ceiling and steps can be typed.
+- NOT VERIFIED: nothing here is built or run. The platform facts on the design page were read from a package's documentation on 2026-12-06, not tried on a phone.
+
+## Open questions
+
+| Question | Record | What waits on it |
+|---|---|---|
+| What does the app read from the phone's health store? | `2026-12-06-health-what-is-read` | The permission, the reading, Settings' switch, a new dependency |
+| What does the app keep of his steps, and where? | `2026-12-06-health-what-is-kept` | The store, the steps chart, what S4a may send |
+| Can anyone else see his steps or his Steps box? | `2026-12-06-health-who-sees` | The visibility rules; anything shared after S4b |
+| May anything from his health data count toward a score? | `2026-12-06-health-scoring` | S4b's rule set for steps |
+| What step goal checks his Steps box? | `2026-12-06-steps-goal` | The Steps box |
+
+Order: the read record first; the others hold whatever it chooses.
