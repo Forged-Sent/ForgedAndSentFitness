@@ -6,7 +6,7 @@ Fasting stays private and unscored, with an explicit request for prayer. Eating 
 
 With optional health export, confirmed nutrients and water enter the phone’s health store. The man’s platform settings can then sync or back them up off-device. Samsung documents food flowing out of its tracker. How a Fuel meal appears in the reverse direction on a Samsung phone is NOT VERIFIED. [S105] [S106] [S126] [S127]
 
-**Monthly cost so far.** At six text actions a day, the proposed [text scenarios](trade-studies/T4-usage.csv) cost $0 for local inference or $0.38–$1.46 for hosted inference at 15 men, and $3.78–$14.58 hosted at 150. At the proposed photo workload a Gemini image call for each photographed meal adds about $0.31 at 15 men or $3.07 at 150 before subtracting displaced text calls. Speech, food licensing and backend operations can add cost. [S071] Whole-release totals are pending. [S061] [S068] [S071] [S074] [S075] [S077] [S084]
+**Monthly cost for food and the guide together.** At 15 / 150 active men, a local option that defers automatic photos has $0 / $0 in modeled service charges. Local dictation with hosted text and photo interpretation comes to $1.58 / $15.83. Buying specialist recognition for both typed and photographed meals gives $599.91–669.91 / $938.06–1,748.06, including the rest of the guide. These are known charges at a proposed workload. Staffing, backend operations and unquoted rights leave the all-in cost unknown. [Monthly model and assumptions](cost-model.md) · [Calculation rows](cost-model.csv). [S005] [S019] [S041] [S068] [S071] [S077]
 
 **Three risks identified so far.** A catalogue can permit search yet restrict saving nutrient history. A phone can support the app yet lack the speech or generation capability the man needs. A well-formed proposal can still pick the wrong food, serving, movement or load. The trade studies distinguish legal terms, runtime checks and user corrections. [S012] [S034] [S036] [S062] [S066] [S087] [S095] [S096]
 
@@ -36,7 +36,7 @@ A devotional guide could offer reviewed readings by topic without sending a conc
 | [Guide D · choosing a devotional](ai-guide.md#d-choosing-a-devotional) | done |
 | [Guide E · store rules, legal scope, safety, operating controls and Atlas placement](ai-guide.md#e-rules-safety-and-operating-cost) | done (combined costs tracked separately below) |
 | Guide · whole shapes and implications for records | not started |
-| Monthly cost model and CSV | not started |
+| [Monthly cost model](cost-model.md) and [inputs and outputs](cost-model.csv) | done |
 | Existing records — first release, food source, food mode, targets, water goal, Today boxes | not started |
 | New records — health sync, photo, barcode, saved meals, speech, shortcuts, AI hosting and access, confirmation, guide scope, devotional selection and placement, tagging, reflection access, spending controls | not started |
 | Contract, Atlas, board and proposed ADRs | not started |
