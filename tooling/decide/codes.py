@@ -45,6 +45,8 @@ FIELD = "code"
 CODE = re.compile(r"[A-Z][A-Za-z0-9]*(?:-[A-Za-z0-9]+)*-[A-Z][0-9]{1,4}\Z")
 LETTERED = re.compile(r"\d{4}-\d{2}-\d{2}-(s\d+[a-z]?)-([a-z])(\d{1,3})-")
 NUMBERED = re.compile(r"(?P<prefix>.+)-Q(?P<n>[0-9]{1,4})\Z")
+# Codes were first shown on this day. A record closed before it never showed one, so it keeps no place.
+CODES_FROM = "2026-12-07"
 # The name a code gives each contract: one word a man would say for that part of the app.
 # A contract not listed here is named by the first word of its folder.
 SHORT_NAMES = {
@@ -119,6 +121,8 @@ def assign(records: list[dict], contracts: dict[str, str]) -> dict[str, dict]:
     for record in sorted(records, key=lambda r: r["id"]):
         # The practice question is counted nowhere and spends no number.
         if record.get("practice") or result.get(record["id"], {}).get("code") or taken.get(record.get("code")) == record["id"]:
+            continue
+        if record["status"] != "open" and record.get("decidedOn", "") < CODES_FROM:
             continue
         code = ""
         lettered = LETTERED.match(record["id"])

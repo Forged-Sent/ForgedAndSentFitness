@@ -55,7 +55,7 @@ class AssignTest(unittest.TestCase):
     def test_closing_an_earlier_record_before_its_code_is_stored_moves_no_other_code(self):
         first, second = record("2026-12-05-profile-first"), record("2026-12-06-profile-second")
         self.assertEqual(codes_of([first, second]), {first["id"]: "Profile-Q1", second["id"]: "Profile-Q2"})
-        closed = dict(first, status="decided")
+        closed = dict(first, status="decided", decidedOn="2026-12-08")
         self.assertEqual(codes_of([closed, second]), {second["id"]: "Profile-Q2"})
 
     def test_only_a_stored_code_is_fixed_a_provisional_one_can_move(self):
@@ -71,6 +71,11 @@ class AssignTest(unittest.TestCase):
         stored = dict(later, code="Profile-Q1")
         kept = codes.assign([earlier, stored], CONTRACTS)
         self.assertEqual((kept[stored["id"]]["code"], kept[earlier["id"]]["code"]), ("Profile-Q1", "Profile-Q2"))
+
+    def test_a_record_closed_before_codes_existed_keeps_no_place(self):
+        old = record("2026-11-19-s4a-are-these-yours", ["FNS-005"], status="decided")
+        old["decidedOn"] = "2026-11-28"
+        self.assertEqual(codes_of([old, record("2026-12-06-terms", ["FNS-005"])]), {"2026-12-06-terms": "S4a-Q1"})
 
     def test_two_records_never_share_a_code(self):
         rng = random.Random(6)
