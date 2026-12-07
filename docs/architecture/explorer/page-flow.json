@@ -6591,6 +6591,7 @@
     "Publish review and rules cleanup",
     "Obsidian focus workspace",
     "Lockfile-only pull requests pass the review check",
+    "Document-only pull requests skip the platform builds",
     "Push from a worktree runs the local checks",
     "Agents may merge after review",
     "Preview script runs on a Windows workstation",

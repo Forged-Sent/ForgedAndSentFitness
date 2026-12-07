@@ -18,6 +18,14 @@ from review_scope import is_lightweight_path
 # job remains mandatory while platform builds are unnecessary. Review is advisory.
 DOC_ASSET_SUFFIXES = (".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp")
 
+# The Architecture Atlas's sources: page-flow.json, model.json, the recipes,
+# and its page, script and style. No platform build reads them. The
+# architecture-atlas job of ci-gate.yml has no `if:` and so runs on every pull
+# request: it checks the scripts with `node --check`, runs the
+# tooling/architecture tests and builds the Atlas from these files; the policy
+# job runs build_explorer.py --check on them too.
+ATLAS_SOURCE_PREFIX = "docs/architecture/explorer/"
+
 
 def classify(paths: list[str]) -> dict[str, bool]:
     result = {"windows": False, "mobile": False, "mac": False, "prototype": False}
@@ -75,7 +83,8 @@ def classify(paths: list[str]) -> dict[str, bool]:
               or path.startswith((".github/", ".claude/", ".agents/"))
               or (path.startswith(("docs/", "planning/")) and path.endswith(".md"))
               or (path.startswith("docs/") and path.lower().endswith(DOC_ASSET_SUFFIXES))
-              or (path.startswith("docs/design/") and path.lower().endswith(".html"))):
+              or (path.startswith("docs/design/") and path.lower().endswith(".html"))
+              or path.startswith(ATLAS_SOURCE_PREFIX)):
             # Changes to known instructions and documentation get the always-on
             # policy job and human review, not expensive Flutter compilation.
             pass

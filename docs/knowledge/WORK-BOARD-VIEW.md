@@ -155,6 +155,10 @@ update-by: edit WORK.md then run tooling/knowledge/work_board.py --write
 	**Note:** None. Unblocks Dependabot [#66](https://github.com/Forged-Sent/ForgedAndSentFitness/pull/66). Without `--dry-run` such a change still gets no PASS and no review record, and `--verify` still fails
 	**Branch or PR:** branch `claude/review-lockfile-dry-run`
 	[Edit this row in WORK](WORK.md)
+- [x] **Document-only pull requests skip the platform builds**
+	**Note:** None for the maintainer beyond his review. Which jobs are required, and their permissions, are unchanged
+	**Branch or PR:** branch `claude/ci-docs-scope`
+	[Edit this row in WORK](WORK.md)
 - [x] **Push from a worktree runs the local checks**
 	**Note:** None. A branch cut before this merges keeps the older hook until it merges `main`. Not run on Windows
 	**Branch or PR:** branch `claude/pre-push-hook-worktrees`
