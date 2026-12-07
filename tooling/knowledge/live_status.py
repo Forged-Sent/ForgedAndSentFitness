@@ -349,15 +349,30 @@ def only_generated_change(vault: Path, path: str) -> bool:
         except work_board.WorkBoardError:
             continue
         if path == work_board.BOARD.as_posix():
-            wanted = work_board.legacy_board(cards)
-        else:
-            if not work_board.LEGACY_FOCUS.search(committed):
-                return False
-            block = work_board.legacy_focus_block(cards)
-            wanted = work_board.LEGACY_FOCUS.sub(lambda _: block, committed, count=1)
-        if current == wanted:
+            # The old generator's board, or this one's: a copy of this script run from a newer
+            # worktree, before this checkout had the decision, wrote the second.
+            if current in (work_board.legacy_board(cards), work_board.render_board(cards)):
+                return True
+            continue
+        if not work_board.LEGACY_FOCUS.search(committed):
+            return False
+        block = work_board.legacy_focus_block(cards)
+        if current == work_board.LEGACY_FOCUS.sub(lambda _: block, committed, count=1):
             return True
     return False
+
+
+def has_decision(vault: Path) -> bool:
+    """Whether this checkout's HOME shows the work focus, as decision D1 of 2026-12-06 made it.
+
+    Before that, the board view was committed there and HOME held its own block: making
+    the views would change a committed file and stop the next pull, so they are not made.
+    """
+    home = vault / work_board.HOME
+    try:
+        return home.is_file() and work_board.home_embeds_focus(home.read_bytes().decode("utf-8"))
+    except UnicodeDecodeError:
+        return False
 
 
 def restore_landed_edits(vault: Path) -> dict[str, bytes]:
@@ -412,6 +427,10 @@ def main() -> int:
     target = vault / "docs" / "knowledge" / "LIVE.md"
     target.write_text(page, encoding="utf-8", newline="\n")
     print(f"Wrote {target}")
+    if not has_decision(vault):
+        print(f"Did not make the work views: {vault}'s HOME does not embed them yet, because decision D1 of "
+              "2026-12-06 is not on its main. Its committed board view is left as it is.")
+        return 0
     written, unreadable = work_board.refresh(vault)
     for path in written:
         print(f"Wrote {vault / path}")
