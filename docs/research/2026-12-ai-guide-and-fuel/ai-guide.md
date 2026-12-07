@@ -238,7 +238,7 @@ A man can put a private concern into an ordinary text field regardless of its la
 
 | Record or proposed question | What depends on the answer |
 |---|---|
-| Dictation | Choose local-only, local with a separately permitted speech service, or another supported input policy. Specify the experience on a phone lacking the local recognizer and whether a noisy recording is ever uploaded. [T3](trade-studies/T3-dictation.md). [S034] [S037] [S041] |
+| [Dictation](../../decisions/2026-12-07-guide-dictation.md) | Choose local-only, local with a separately permitted speech service, or another supported input policy. Specify the experience on a phone lacking the local recognizer and whether a noisy recording is ever uploaded. [T3](trade-studies/T3-dictation.md). [S034] [S037] [S041] |
 | System shortcuts | Decide whether invoking the phone's assistant may open a draft or also carry spoken fields, and which platform paths are worth verifying. Permission granted inside the app cannot control what an external assistant has already heard. [S050] [S051] [S052] |
 | Where an AI call runs | A local model, Firebase AI Logic and a backend gateway have different supported models, availability and controls. Choose a route per permitted task and define the fallback on unsupported phones. [T4](trade-studies/T4-model-location.md). [S061] [S065] [S068] [S069] |
 | What the guide may see | Decide the smallest context for each task, the processors permitted to receive it, and whether users can inspect it. Keep owner and group authorization outside the model. Health, journal or group permissions grant no blanket permission to put those records in a prompt. [S067] [S103] [S116] [S148] [S210] |
