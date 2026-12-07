@@ -39,7 +39,7 @@ A devotional guide could offer reviewed readings by topic without sending a conc
 | [Monthly cost model](cost-model.md) and [inputs and outputs](cost-model.csv) | done |
 | [Existing Fuel record · first release](../../decisions/2026-12-05-fuel-first-release.md) | done |
 | [Existing Fuel record · food source](../../decisions/2026-12-05-fuel-food-source.md) | done |
-| Existing Fuel record · food mode | not started |
+| [Existing Fuel record · food mode](../../decisions/2026-12-05-fuel-food-mode.md) | done |
 | Existing Fuel record · calorie targets | not started |
 | Existing Fuel record · water goal | not started |
 | Existing Fuel record · Today boxes | not started |
