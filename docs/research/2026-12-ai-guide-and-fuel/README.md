@@ -35,11 +35,35 @@ A devotional guide could offer reviewed readings by topic without sending a conc
 | [Guide C · navigating the app](ai-guide.md#c-finding-his-way-through-the-app) | done |
 | [Guide D · choosing a devotional](ai-guide.md#d-choosing-a-devotional) | done |
 | [Guide E · store rules, legal scope, safety, operating controls and Atlas placement](ai-guide.md#e-rules-safety-and-operating-cost) | done (combined costs tracked separately below) |
-| Guide · whole shapes and implications for records | not started |
+| [Guide · first-release options and implications for records](ai-guide.md#first-release-options) | done |
 | [Monthly cost model](cost-model.md) and [inputs and outputs](cost-model.csv) | done |
-| Existing records — first release, food source, food mode, targets, water goal, Today boxes | not started |
-| New records — health sync, photo, barcode, saved meals, speech, shortcuts, AI hosting and access, confirmation, guide scope, devotional selection and placement, tagging, reflection access, spending controls | not started |
-| Contract, Atlas, board and proposed ADRs | not started |
+| Existing Fuel record · first release | not started |
+| Existing Fuel record · food source | not started |
+| Existing Fuel record · food mode | not started |
+| Existing Fuel record · calorie targets | not started |
+| Existing Fuel record · water goal | not started |
+| Existing Fuel record · Today boxes | not started |
+| New record · health sync | not started |
+| New record · photo entry | not started |
+| New record · barcode | not started |
+| New record · saved meals and recipes | not started |
+| New record · dictation | not started |
+| New record · system shortcuts | not started |
+| New record · AI hosting | not started |
+| New record · AI access to task context | not started |
+| New record · confirming an entry | not started |
+| New record · first-release guide scope | not started |
+| New record · devotional selection | not started |
+| New record · devotional placement | not started |
+| New record · devotional tagging | not started |
+| New record · reflections and prayers | not started |
+| New record · guide response to distress | not started |
+| New record · off switch and spending limits | not started |
+| Fuel contract blockers | not started |
+| Fuel Atlas evidence | not started |
+| Work-board row (ownership check) | not started |
+| Proposed ADR · outside services | not started |
+| Proposed ADR · shared AI layer | not started |
 
 ## Verification
 
