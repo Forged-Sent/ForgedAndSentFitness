@@ -35,7 +35,7 @@ Not answered yet.
 
 ## Consequences
 
-The first-release health feature waits on this answer. Manual food and water entry can be designed separately. Record the chosen directions in FNS-011 and distinguish platform copies from account sync and phone erasure in FNS-005. No choice sends nutrition to a group, rewards eating less, or authorizes access to workouts, weight or prayer. [S001] [S003] [S198]
+The first-release health feature waits on this answer. The Android host currently supports API 24. The released CARP plugin requires API 26 and the provider requires API 28. Before including an adapter, verify whether older phones can still install the app and use manual entry. If the integration raises the installation floor, the release scope must name the devices it loses. [S118] [S125] [S227] Manual food and water entry can be designed separately. Record the chosen directions in FNS-011 and distinguish platform copies from account sync and phone erasure in FNS-005. No choice sends nutrition to a group, rewards eating less, or authorizes access to workouts, weight or prayer. [S001] [S003] [S198]
 
 ## Source
 

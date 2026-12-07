@@ -19,11 +19,11 @@ Would scanning a package make his first-release diary easier, and what should ha
 - **C.** On a local miss, offer to send the code to an online food catalogue.
 - **D.** Let him make a private label library from packages he actually uses.
 
-**Why B:** A local match can save typing at the table without sending a product code out, and a miss still leaves him a usable form.
+**Why B:** If the [food-source record](2026-12-05-fuel-food-source.md) permits a bundled catalogue, a local match can save typing without disclosing the code.
 
 **A in full.** He types the food or takes the numbers from the package. This avoids the camera integration and its permission prompt. Packaged foods may take longer to enter. Adding a scanner later would require a product identifier and a serving editor in the catalogue. [S006] [S023] [S024]
 
-**B in full.** He sees the matching brand and serving or an explicit miss. Build a local index, keep leading zeros and test focus and camera permission. Choosing a bundled decoder on Android avoids a first-use download. His product lookup stays local, although ML Kit documents usage metrics. USDA permits a local subset. Coverage in his pantry is NOT VERIFIED. [S005] [S006] [S007] [S023] [S024] [S026]
+**B in full.** He sees the matching brand and serving or an explicit miss. Build a local index, keep leading zeros and test focus and camera permission. Choosing a bundled decoder on Android avoids a first-use download. With manual labels only, D would reuse his own labels instead. His product lookup stays local, although ML Kit documents usage metrics. USDA permits a local subset. Coverage in his pantry is NOT VERIFIED. [S005] [S006] [S007] [S023] [S024] [S026]
 
 **C in full.** He sees the destination and can decline or try manual entry. Build both paths, handle timeouts, and retain only data the licence allows. A remote lookup discloses the product searched. Open Food Facts has attribution and share-alike conditions. Commercial barcode and durable storage rights depend on plan and agreement. Later, a provider change may strand saved matches. [S008] [S009] [S011] [S012]
 

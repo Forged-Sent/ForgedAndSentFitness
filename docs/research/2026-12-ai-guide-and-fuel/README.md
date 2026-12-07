@@ -2,7 +2,7 @@
 
 The maintainer answered “None of these” to the first-release choices. He wants D (a private food log, macro bars, copy day and a seven-day chart), saved meals and recipes, correctable photo estimates, typed or dictated entry, and Apple Health and Health Connect sync. A barcode scanner depends on the research. His answer also asked for water and the private fast switch as an interim slice. PR #155 merged that note from answer #154. The first-release record remains open, its Answer is unanswered and FNS-011 is proposed. [S001] [S002] [S003]
 
-Fasting stays private and unscored, with an explicit request for prayer. Eating less earns no points and nutrition stays out of group queries. A pilot option would let him dictate or type, see the foods or sets the app understood, correct one field and tap Save. A bundled catalogue and local parser keep entry text on his phone. Native models add flexible wording on eligible phones. A hosted parser receives the transcript even when dictation happened locally. [S001] [S003] [S004] [S005] [S058] [S061] [S065] [S086] [S094]
+Fasting stays private and unscored, with an explicit request for prayer. Eating less earns no points and nutrition stays out of group queries. A pilot option would let him dictate or type, see the foods or sets the app understood, correct one field and tap Save. A bundled catalogue and local parser can keep entry text on his phone. The diary recovery choice determines whether stored history could travel in a phone backup. [S103] [S227] [S228] [S229] Native models add flexible wording on eligible phones. A hosted parser receives the transcript even when dictation happened locally. [S001] [S003] [S004] [S005] [S058] [S061] [S065] [S086] [S094]
 
 With optional health export, confirmed nutrients and water enter the phone’s health store. The man’s platform settings can then sync or back them up off-device. Samsung documents food flowing out of its tracker. How a Fuel meal appears in the reverse direction on a Samsung phone is NOT VERIFIED. [S105] [S106] [S126] [S127]
 
@@ -62,7 +62,7 @@ A devotional guide could offer reviewed readings by topic without sending a conc
 | [New record · off switch and spending limits](../../decisions/2026-12-07-guide-usage-limits.md) | done |
 | [Fuel contract blockers](../../features/fuel/requirements.md#what-each-requested-addition-waits-on) | done |
 | [Fuel Atlas evidence](../../architecture/explorer/page-flow.json) | done |
-| Work-board row | NOT DONE · Adding the Next card requires regenerating the separately owned board view. The proposed row is in the handoff. |
+| Work-board row | NOT DONE · The maintainer reserved both generated views for other sessions and explicitly directed this branch to omit the row if either view would change. Adding the Next card changes both. The exact row is in the private handoff. |
 | [Proposed ADR · outside services](../../architecture/ADR-0013-outside-services-for-food-entry-and-the-ai-guide.md) | done (proposal) |
 | [Proposed ADR · shared AI layer](../../architecture/ADR-0014-the-ai-layer.md) | done (proposal) |
 | Public source URL check | done (access exceptions below) |

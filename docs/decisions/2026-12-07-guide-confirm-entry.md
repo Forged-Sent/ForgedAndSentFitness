@@ -35,7 +35,7 @@ Not answered yet.
 
 ## Consequences
 
-Assisted entries for the requested first release wait on this answer. In each option, verify owner, unit, editable target and draft revision at Save. A repeated tap or network retry must not duplicate an entry. A finish request would open the ordinary Finish flow. Sharing would need a released sharing action and its own confirmation. Saving a meal grants no permission to disclose it, changes no scoring rule and supplies no authority to retain vendor data beyond its terms. The manual entry screen stays available. [S003] [S012] [S083] [S086] [S103]
+Assisted entries for the requested first release wait on this answer. In each option, verify owner, unit, editable target and draft revision at Save. The comparison assumes an unconfirmed card can survive a pause but is lost if the process dies. Tell him what to repeat when he returns. Already confirmed rows remain durable. A repeated tap or network retry must not duplicate an entry. A finish request would open the ordinary Finish flow. Sharing would need a released sharing action and its own confirmation. Saving a meal grants no permission to disclose it, changes no scoring rule and supplies no authority to retain vendor data beyond its terms. The manual entry screen stays available. [S003] [S012] [S083] [S086] [S103]
 
 ## Source
 

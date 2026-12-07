@@ -21,7 +21,7 @@ If a man types or has already dictated a request, can the guide send his words t
 
 **Why A:** It gives every pilot phone a common private starting point and lets the ministry measure which ordinary phrases actually need a more capable interpreter.
 
-**A in full.** He sees a draft for familiar expressions and a choice or empty field when the meaning is unclear. Build a small grammar, movement aliases and food matching. Natural corrections need deliberate design and testing. The words stay on the phone, with no hosted inference fee. Catalogue licence limits still apply to saved nutrients. [S005] [S012] [S086] [S087]
+**A in full.** He sees a draft for familiar expressions and a choice or empty field when the meaning is unclear. Build a small grammar, movement aliases and food matching. With [manual-only food values](2026-12-05-fuel-food-source.md), rules can fill names and portions while he supplies the nutrients. Catalogue matches depend on permission to use a catalogue. Natural corrections need deliberate design and testing. The words stay on the phone, with no hosted inference fee. Catalogue licence limits still apply to saved nutrients. [S005] [S012] [S086] [S087]
 
 **B in full.** On a compatible phone he can try a wider range of wording without sending his question. Build and test the two native model paths, check device, language and asset availability at runtime, and fall back to A. He may get a different experience after switching phones. The native model terms matter even when there is no hosted call. Recognition of actual pilot phrases is NOT VERIFIED. [S058] [S059] [S061] [S062] [S064] [S085]
 

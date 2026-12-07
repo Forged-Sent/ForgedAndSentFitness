@@ -19,11 +19,11 @@ If he wants to log lunch by photo, what may leave his phone, and what should he 
 - **C.** Let him send a photo to a specialist food service for an editable estimate.
 - **D.** Offer a guided depth scan on supported phones, with manual entry elsewhere.
 
-**Why B:** He can correct the food and serving separately, and the confirmed nutrients can come from the same catalogue he uses for manual entry.
+**Why B:** If the [food-source record](2026-12-05-fuel-food-source.md) permits a catalogue, he can correct the matched food and serving separately.
 
 **A in full.** He logs lunch without taking or uploading a picture. This avoids a camera and processor integration but leaves the requested photo estimate for later. Search and reusable meals would still need a catalogue with appropriate storage rights. [S001] [S005] [S012]
 
-**B in full.** Show the recipient before sending. Crop and re-encode the photo, strip location metadata and offer a preview. He adds missing ingredients, checks amounts and confirms a catalogue match before saving. Build image handling, matching and abstention tests. The pictured surroundings can disclose information even after metadata removal. Provider retention depends on the selected service. No image or estimate enters group scoring. [S005] [S116] [S133] [S142] [S144]
+**B in full.** Show the recipient before sending. Crop and re-encode the photo, strip location metadata and offer a preview. He adds missing ingredients, checks amounts and confirms a catalogue match before saving. With manual values only, the photo would suggest names and he would supply the nutrients himself. Build image handling, matching and abstention tests. The pictured surroundings can disclose information even after metadata removal. Provider retention depends on the selected service. No image or estimate enters group scoring. [S005] [S116] [S133] [S142] [S144]
 
 **C in full.** He checks the returned dish, portion and nutrients on one card. Build a replacement path for unknown foods and show where the values came from. The subscription and any rights to keep or export historical values affect future switching costs. Passio’s SDK FAQ and platform trust page cover different retention settings. Confirm the actual route, retention and terms before offering it. [S019] [S021] [S135] [S136]
 
