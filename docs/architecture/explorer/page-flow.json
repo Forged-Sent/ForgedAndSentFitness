@@ -96,7 +96,7 @@
       "type": "contract",
       "label": "S4a contract (FNS-005) is proposed, not approved",
       "waitingOn": "maintainer-approval",
-      "detail": "Sign-in, his days, his finished workouts and his plan on his account, sync, sign-out and account deletion. Revised with the answers of 2026-11-28 (PR #108) and brought into line on 2026-12-07 with the answers to W1, W2 and W3 (A, A and B; the proposal now includes his plan). It still reads proposed, and the sixth review's K1 to K6 are listed in it, not fixed. Approve it or change it. A build prompt replaces P09 only after approval.",
+      "detail": "Sign-in, his days, his finished workouts and his plan on his account, sync, sign-out and account deletion. Revised with the answers of 2026-11-28 (PR #108) and brought into line on 2026-12-07 with the answers to W1, W2 and W3 (A, A and B; the proposal now includes his plan). It still reads proposed, and its known problems K1 to K7 are listed in it, not fixed. Approve it or change it. A build prompt replaces P09 only after approval.",
       "prompts": [
         "p17",
         "p08",
