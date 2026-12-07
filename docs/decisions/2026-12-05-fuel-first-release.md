@@ -32,6 +32,40 @@ The Fuel tab is a titled placeholder. The prototype's Fuel has water, a fasting 
 
 In every choice, meal ideas shared with the group, photos of meals, voice entry and planned fast days are left for later, each with its own record before it is built.
 
+Open note, 2026-12-07: the maintainer answered "None of these" in [answer 154](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/154). Nothing is decided. The choices above need another look.
+
+What the maintainer wrote, as typed:
+
+```
+> None of these. Food tracking is a core part of the
+> app, and the pilot is meant to be the full app. Fuel
+> in the first release should have everything in D,
+> plus:
+> - saved meals and recipes
+> - photo entry that gives a decent estimate he can
+>   correct
+> - dictated or typed entry ("two eggs and toast")
+>   through the app's AI guide, the same way he'll
+>   log workouts
+> - barcode scan, if the research shows it's worth it
+> - sync with Apple Health and Android Health Connect
+>   (Samsung Health through it)
+>
+> Fasting stays as decided: private, unscored, with
+> the pray action. Eating less never earns points, and
+> nutrition never shows to the group.
+>
+> This needs research first: food databases, AI photo
+> and voice entry, the health platforms, cost
+> (including nonprofit pricing), licences, and what
+> leaves the phone. A research run is starting tonight
+> and will open its own questions. Until it's back,
+> build B now as the first slice; nothing in the
+> research changes water or the fast switch. The food
+> source, targets and food mode questions stay open
+> until the research is done.
+```
+
 ## Answer
 
 Not answered yet.
