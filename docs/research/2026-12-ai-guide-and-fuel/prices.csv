@@ -19,3 +19,6 @@ Passio,Nutrition AI,Pro,month,2999,Demo excluded,not found,100M tokens.,2026-12-
 Passio,Nutrition AI,Pro refill,1M tokens,2.50,None,not found,Additional to monthly plan.,2026-12-07,S019
 Google,ML Kit barcode scanning,On-device SDK,decode,0,Free on-device processing,not found,Data lookup separate; usage metrics documented in S026.,2026-12-07,S025
 Public Health England,CoFID,OGL v3.0,licensed reuse,0,Published material in scope of OGL,not found,Acknowledge source; excludes logos and identified third-party material. UK composition data.,2026-12-07,S030
+OpenAI,GPT-Transcribe,Standard file transcription,minute of audio,0.0045,None assumed,not found,Bounded file via transcription endpoint. No discount modeled.,2026-12-07,S041
+Google Cloud,Speech-to-Text,V1 Standard without data logging,minute per month after allowance,0.024,First 60 minutes per month per account,not found,Default USD rate. Per request rounded up to second and billed per channel.,2026-12-07,S043
+Google Cloud,Speech-to-Text,V2 Standard recognition,minute per month first volume band,0.016,No minutes deducted in first band,not found,"Default USD rate through 500000 minutes. Excludes logged and deferred batch rates, commitments and trials.",2026-12-07,S043

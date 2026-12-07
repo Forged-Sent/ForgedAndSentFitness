@@ -11,7 +11,7 @@ Fasting stays private and unscored, with an explicit request for prayer. Eating 
 | [Method](method.md), [source register](sources.csv), [price register](prices.csv) | done (registers opened) |
 | First-release request and contract baseline | done |
 | [T1 food data](trade-studies/T1-food-data.md) and [ratings](trade-studies/T1-scores.csv) | done |
-| T3 dictation | not started |
+| [T3 dictation](trade-studies/T3-dictation.md), [ratings](trade-studies/T3-scores.csv) and [speech costs](trade-studies/T3-usage.csv) | done |
 | T4 model location | not started |
 | T5 health sync | not started |
 | T2 photo | not started |
