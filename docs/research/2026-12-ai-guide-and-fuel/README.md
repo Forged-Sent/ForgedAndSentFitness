@@ -64,7 +64,16 @@ A devotional guide could offer reviewed readings by topic without sending a conc
 | Work-board row | NOT DONE · Adding the Next card requires regenerating the separately owned board view. The proposed row is in the handoff. |
 | [Proposed ADR · outside services](../../architecture/ADR-0013-outside-services-for-food-entry-and-the-ai-guide.md) | done (proposal) |
 | [Proposed ADR · shared AI layer](../../architecture/ADR-0014-the-ai-layer.md) | done (proposal) |
+| Public source URL check | done (access exceptions below) |
+| Source ID reconciliation | in progress |
+| Independent patch review and source audit | not started |
 
 ## Verification
 
-Link check, final citation check and independent review are pending. Device behavior is NOT VERIFIED, including iOS meal retry after interruption, partial nutrient grants, Samsung nutrition import and Samsung hydration in either direction. [S101] [S102] [S105] [S123] [S125]
+Anonymous HTTPS GETs on 2026-12-07 at 09:29–09:30 UTC checked all 226 source URLs. Final responses were 213 HTTP 200, two HTTP 202 and eleven HTTP 403. The price register uses the same source IDs. The [source register](sources.csv) gives the final status for each request and the destination of each redirect.
+
+- Three HTTP 200 responses ended at a different page. Nutritionix redirected to its homepage, Apple to human verification, and the paper PDF to an HTML download screen. The Apple forum reply was readable separately in the public web index. [S018] [S033] [S133]
+- Both HTTP 202 responses returned limited HTML. Separate indexed reads displayed the two journal articles. [S096] [S145]
+- Eleven publishers’ URLs denied the direct read. The affected references concern speech in noise, product features and tracker support. [S057] [S128] [S158] [S169] [S177] [S178] [S185] [S186] [S187] [S188] [S196]
+
+Device behavior is NOT VERIFIED, including iOS meal retry after interruption, partial nutrient grants, Samsung nutrition import and Samsung hydration in either direction. [S101] [S102] [S105] [S123] [S125]
