@@ -14,6 +14,7 @@ Open this page first, in Obsidian, from the `main` checkout. Pick the one action
 - **Next** · Prototype preview: the frame and the other review findings (Branch or PR: branch `claude/prototype-frame-follow-up`): Fix the High first, then the eight Medium and two Low, on this branch, each with a test that fails before its fix
 
 Board now: Next 2 · In progress 0 · Waiting 15 · Done 36 · Later 27.
+Board now: Next 1 · In progress 0 · Waiting 16 · Done 36 · Later 27.
 <!-- work-focus:end -->
 
 ## Teach or learn the project
