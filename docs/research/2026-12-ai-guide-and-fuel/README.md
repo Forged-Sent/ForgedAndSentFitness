@@ -67,7 +67,8 @@ A devotional guide could offer reviewed readings by topic without sending a conc
 | [Proposed ADR · shared AI layer](../../architecture/ADR-0014-the-ai-layer.md) | done (proposal) |
 | Public source URL check | done (access exceptions below) |
 | Source ID reconciliation | done (all source, price and scenario references reconciled) |
-| Independent patch review and source audit | in progress (first review completed and evidence corrections recorded; fresh review pending) |
+| First independent patch review and source audit | done · Findings addressed through `ceaae5d`. |
+| Fresh independent patch review and source audit | NOT DONE · The reviewer was unavailable under the run’s subscription-only billing condition. The corrected research remains independently unverified. |
 
 ## Verification
 
@@ -82,3 +83,7 @@ The ID check scanned all 50 changed files outside the source register. All 230 r
 Device behavior is NOT VERIFIED, including iOS meal retry after interruption, partial nutrient grants, Samsung nutrition import and Samsung hydration in either direction. [S101] [S102] [S105] [S123] [S125]
 
 The first independent review of `807d8b1` opened all 15 sampled sources and returned a disposition for every price row. One price source returned an unreadable PDF to the reviewer. The author separately rendered the CoFID guide and inspected the licence panel on page 37. The reviewer supplied 113 arithmetic expressions, including every T1 and T4 option and the 15-person cost totals. All 113 matched in the local decimal checker. The first patch review returned findings. [S029] [S030]
+
+Across the first review and its pricing follow-ups, the reviewer opened 41 distinct source IDs. The Starter comparison was added after that review. Its arithmetic, the revised price qualifications and the diary-recovery record still need independent review.
+
+On the corrected research at `ceaae5d`, 586 repository tests passed. The pinned site build produced 627 HTML pages and found zero broken internal links. Using the same offline snapshot, Decide showed 57 open questions before the research and 73 afterward. The branch added 17 questions and incorporated an upstream change that settled one. The browser check passed both direct navigation and navigation from Home.
