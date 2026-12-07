@@ -6,7 +6,7 @@ Fasting stays private and unscored, with an explicit request for prayer. Eating 
 
 With optional health export, confirmed nutrients and water enter the phone’s health store. The man’s platform settings can then sync or back them up off-device. Samsung documents food flowing out of its tracker. How a Fuel meal appears in the reverse direction on a Samsung phone is NOT VERIFIED. [S105] [S106] [S126] [S127]
 
-**Monthly cost so far.** At six text actions a day, the proposed [text scenarios](trade-studies/T4-usage.csv) cost $0 for local inference or $0.38–$1.46 for hosted inference at 15 men, and $3.78–$14.58 hosted at 150. Speech, food licensing, images and backend operations can add cost. Whole-release totals are pending. [S061] [S068] [S071] [S074] [S075] [S077] [S084]
+**Monthly cost so far.** At six text actions a day, the proposed [text scenarios](trade-studies/T4-usage.csv) cost $0 for local inference or $0.38–$1.46 for hosted inference at 15 men, and $3.78–$14.58 hosted at 150. At the proposed photo workload a Gemini image call for each photographed meal adds about $0.31 at 15 men or $3.07 at 150 before subtracting displaced text calls. Speech, food licensing and backend operations can add cost. [S071] Whole-release totals are pending. [S061] [S068] [S071] [S074] [S075] [S077] [S084]
 
 **Three risks identified so far.** A catalogue can permit search yet restrict saving nutrient history. A phone can support the app yet lack the speech or generation capability the man needs. A well-formed proposal can still pick the wrong food, serving, movement or load. The trade studies distinguish legal terms, runtime checks and user corrections. [S012] [S034] [S036] [S062] [S066] [S087] [S095] [S096]
 
@@ -24,7 +24,7 @@ With optional health export, confirmed nutrients and water enter the phone’s h
 | T6 devotional selection | not started |
 | [Fuel 1 · health platforms](fuel.md#1-health-platforms) | done |
 | [Fuel 2 · food data and barcode capture](fuel.md) | done |
-| Fuel 3 · photo entry | not started |
+| [Fuel 3 · photo entry](fuel.md#3-photo-entry) | done |
 | Fuel 4 · comparison of other trackers | not started |
 | Fuel 5 · stored entries | not started |
 | Fuel · whole shapes and implications for records | not started |
