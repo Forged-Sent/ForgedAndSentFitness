@@ -32,7 +32,7 @@ A devotional guide could offer reviewed readings by topic without sending a conc
 | Fuel · whole shapes and implications for records | not started |
 | [Guide A · dictation and shortcuts](ai-guide.md) | done |
 | [Guide B · turning words into actions](ai-guide.md#b-turning-words-into-an-entry-he-can-check) | done |
-| Guide C · navigating the app | not started |
+| [Guide C · navigating the app](ai-guide.md#c-finding-his-way-through-the-app) | done |
 | [Guide D · choosing a devotional](ai-guide.md#d-choosing-a-devotional) | done |
 | Guide E · rules, safety and cost | not started |
 | Guide · whole shapes and implications for records | not started |
