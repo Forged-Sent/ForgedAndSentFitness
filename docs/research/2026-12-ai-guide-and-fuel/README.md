@@ -17,7 +17,7 @@ Fasting stays private and unscored, with an explicit request for prayer. Eating 
 | [T1 food data](trade-studies/T1-food-data.md) and [ratings](trade-studies/T1-scores.csv) | done |
 | [T3 dictation](trade-studies/T3-dictation.md), [ratings](trade-studies/T3-scores.csv) and [speech costs](trade-studies/T3-usage.csv) | done |
 | [T4 model location](trade-studies/T4-model-location.md), [ratings](trade-studies/T4-scores.csv) and [text inference costs](trade-studies/T4-usage.csv) | done |
-| T5 health sync | not started |
+| [T5 health sync](trade-studies/T5-health-sync.md) and [ratings](trade-studies/T5-scores.csv) | done |
 | T2 photo | not started |
 | T6 devotional selection | not started |
 | Fuel 1 · health platforms | not started |

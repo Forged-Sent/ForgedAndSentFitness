@@ -32,3 +32,4 @@ OpenAI,GPT-6 Luna,Standard,1M output tokens,0.50,No recurring allowance assumed,
 Anthropic,Claude Haiku 5.5,Base,1M input tokens,0.10,No recurring allowance assumed,not found,Prompts at most 100k tokens. No cache/fellowship credit.,2026-12-07,S075
 Anthropic,Claude Haiku 5.5,Base,1M output tokens,0.50,No recurring allowance assumed,not found,For prompts at most 100k tokens. Standard synchronous requests.,2026-12-07,S075
 Firebase,Cloud Functions,Blaze,1M invocations beyond allowance,0.40,First 2M/month,not found,"Invocation meter only; compute, network, builds and storage billed separately.",2026-12-07,S077
+Copenhagen Research Platform,Flutter health,MIT,software license,0,Free license without a user or record allowance,not found,Keep the copyright and permission notices. Excludes platform membership and integration labor.,2026-12-07,S098

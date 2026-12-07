@@ -1,0 +1,28 @@
+trade,alternative,criterion,weight,score,reason,weighted_mean
+T5,Publish Fuel entries,Privacy,20,4,Shares selected Fuel nutrients with a second store,4.23
+T5,Publish Fuel entries,Accuracy,16,5,Single writer controls the Fuel ledger,4.23
+T5,Publish Fuel entries,Ease,15,3,Man must still enter food eaten elsewhere,4.23
+T5,Publish Fuel entries,Offline,12,5,Queue local writes when the store is unavailable,4.23
+T5,Publish Fuel entries,Cost,10,5,Local adapter has no per-user license fee,4.23
+T5,Publish Fuel entries,Terms,8,4,One outbound use and MIT notices,4.23
+T5,Publish Fuel entries,Store policy,7,4,Justify write permissions for selected fields,4.23
+T5,Publish Fuel entries,Maintenance,7,4,Retry and remove own records only,4.23
+T5,Publish Fuel entries,Independence,5,4,Fuel keeps its own authoritative history,4.23
+T5,Import one source,Privacy,20,4,Copies selected outside nutrition into Fuel,3.87
+T5,Import one source,Accuracy,16,3,One named source limits echoes but may overlap a manual meal,3.87
+T5,Import one source,Ease,15,4,Existing tracker users avoid retyping,3.87
+T5,Import one source,Offline,12,5,Local reads can resume when permissions permit,3.87
+T5,Import one source,Cost,10,5,Same local adapter and license,3.87
+T5,Import one source,Terms,8,4,Must explain persistent copies and deletion,3.87
+T5,Import one source,Store policy,7,3,Read access exposes other apps' data,3.87
+T5,Import one source,Maintenance,7,3,Track external edits and missing history,3.87
+T5,Import one source,Independence,5,3,Availability depends on the chosen writer,3.87
+T5,Exchange both ways,Privacy,20,2,Both readers and writers receive a copy,3.17
+T5,Exchange both ways,Accuracy,16,2,Different writers can assign different IDs to one meal,3.17
+T5,Exchange both ways,Ease,15,5,Either diary can be the starting point,3.17
+T5,Exchange both ways,Offline,12,5,Queue confirmed local operations and reconcile later,3.17
+T5,Exchange both ways,Cost,10,5,Same license at both scales,3.17
+T5,Exchange both ways,Terms,8,3,Two transfers with separate permission purposes,3.17
+T5,Exchange both ways,Store policy,7,2,Both access directions need justification,3.17
+T5,Exchange both ways,Maintenance,7,1,Origin tracking plus edits deletes retries and conflicts,3.17
+T5,Exchange both ways,Independence,5,3,Both platforms and participating apps affect results,3.17
