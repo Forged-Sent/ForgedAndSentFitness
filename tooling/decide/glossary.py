@@ -1,0 +1,79 @@
+"""Plain words: spell out each glossary term the first time a Decide card uses it.
+
+The terms are the table in docs/knowledge/GLOSSARY.md. ``expand`` turns the
+first use of each term on a card into "personal record (PR)"; ``misses`` lists
+the terms an open record's title or choices use without ever spelling them
+out, for "Needs your attention". Neither ever fails a build.
+
+Python 3.11+, stdlib only.
+"""
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+GLOSSARY = "docs/knowledge/GLOSSARY.md"
+
+
+def load(root: Path) -> list[dict]:
+    """The glossary's terms, longest first so "PRs" wins over "PR". Empty without the file."""
+    path = root / GLOSSARY
+    if not path.is_file():
+        return []
+    terms = []
+    for line in path.read_text(encoding="utf-8").replace("\r\n", "\n").split("\n"):
+        cells = [c.strip() for c in line.strip().strip("|").split("|")] if line.startswith("|") else []
+        if len(cells) < 2 or not cells[0] or cells[0] == "Term" or set(cells[0]) <= set("-: "):
+            continue
+        term, spelled = cells[0].strip("`"), cells[1]
+        identifier = re.fullmatch(r"([A-Za-z]+)(-?)(0+)", term)
+        if identifier:
+            letters, dash, zeros = identifier.groups()
+            pattern = rf"\b{re.escape(letters + dash)}\d{{{len(zeros)},}}\b"
+            terms.append({"term": term, "spelled": spelled, "pattern": re.compile(pattern), "id": True})
+        else:
+            terms.append({"term": term, "spelled": spelled,
+                          "pattern": re.compile(rf"(?<![\w-]){re.escape(term)}(?![\w-])"), "id": False})
+    return sorted(terms, key=lambda t: -len(t["term"]))
+
+
+def expand(text: str, terms: list[dict], used: set[str]) -> str:
+    """`text` with the first use of each term not yet in `used` spelled out. Adds to `used`.
+
+    A term already spelled out on the card before its first use is left alone.
+    """
+    for entry in terms:
+        key = entry["spelled"].lower()
+        if entry["term"] in used:
+            continue
+        if key in text.lower() and not entry["id"]:
+            # Spelled out already, here: nothing to add on this card.
+            match = entry["pattern"].search(text)
+            if not match or text.lower().find(key) < match.start():
+                used.add(entry["term"])
+                continue
+        match = entry["pattern"].search(text)
+        if not match:
+            continue
+        shown = (f"{entry['spelled']} {match.group(0)}" if entry["id"]
+                 else f"{entry['spelled']} ({match.group(0)})")
+        before = text[:match.start()]
+        if entry["id"] and before.lower().rstrip().endswith(key):
+            shown = match.group(0)          # "feature contract FNS-005" is already spelled out
+        text = before + shown + text[match.end():]
+        used.add(entry["term"])
+    return text
+
+
+def misses(title: str, choices: list[str], terms: list[dict]) -> list[str]:
+    """The terms a record's title or choices use without ever spelling them out there."""
+    text = "\n".join([title, *choices])
+    found = []
+    for entry in terms:
+        match = entry["pattern"].search(text)
+        if not match or entry["spelled"].lower() in text.lower():
+            continue
+        if entry["id"] and text[:match.start()].lower().rstrip().endswith(entry["spelled"].lower()):
+            continue
+        found.append(entry["term"])
+    return found

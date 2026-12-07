@@ -84,7 +84,11 @@ DRIVER = """
       card.pressed = heard;
       out.push(card);
     });
-    report({cards: out, slug: document.body.getAttribute('data-slug'), from: document.referrer});
+    // Sections with no Post button at all: an area note, which must never offer one.
+    var quiet = Array.prototype.filter.call(document.querySelectorAll('article section[id^="user-content-"]'), function (section) {
+      return !section.querySelector('a.decide-post');
+    }).map(function (section) { return section.id; });
+    report({cards: out, quiet: quiet, slug: document.body.getAttribute('data-slug'), from: document.referrer});
   }
   function wait() {
     if (ready()) return collect();
@@ -214,8 +218,11 @@ def same_address(first: str, second: str) -> bool:
     return _as_said(first) == _as_said(second)
 
 
-def problems(result: dict, questions: list[dict]) -> list[str]:
-    """What is wrong with what the browser reported, for these questions. Empty when nothing is."""
+def problems(result: dict, questions: list[dict], notes: list[str] = ()) -> list[str]:
+    """What is wrong with what the browser reported, for these questions. Empty when nothing is.
+
+    `notes` are the area notes: Atlas items with no record and no choices, shown with no Post button.
+    """
     if "error" in result:
         return [result["error"]]
     slug = result.get("slug") or ""
@@ -227,6 +234,10 @@ def problems(result: dict, questions: list[dict]) -> list[str]:
     if len(cards) != len(result["cards"]):
         names = [card["id"] for card in result["cards"]]
         found.append(f"a card is on the page more than once: {sorted({name for name in names if names.count(name) > 1})[:5]}")
+    quiet = {name.removeprefix("user-content-") for name in result.get("quiet") or []}
+    for note in notes:
+        if note not in quiet:
+            found.append(f"{note}: an area note offers a Post button")
     if set(cards) != {q["id"] for q in questions}:
         found.append(f"the cards are not the open questions: {sorted(set(cards) ^ {q['id'] for q in questions})[:5]}")
     for question in questions:
@@ -294,7 +305,9 @@ class Handler(serve.Handler):
 
 def check_built(site: Path, executable: str) -> tuple[list[str], str]:
     """Drive the built Decide page. Returns (problems, a line saying what was checked)."""
-    questions = decide.question_source.load(ROOT)["questions"]
+    loaded = decide.question_source.load(ROOT)["questions"]
+    questions = [q for q in loaded if not decide.priority.placeholder(q)]
+    notes = [q["id"] for q in loaded if decide.priority.placeholder(q)]
     Handler.scripts = {serve.PREFIX + "decide/": DRIVER, serve.PREFIX: FOLLOW}
     previous, serve.ROOT = serve.ROOT, site
     server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
@@ -304,7 +317,7 @@ def check_built(site: Path, executable: str) -> tuple[list[str], str]:
     try:
         for name, address in (("loaded directly", base + "decide/"), ("reached from the home page", base)):
             result = run(executable, address)
-            found += [f"{name}: {problem}" for problem in problems(result, questions)]
+            found += [f"{name}: {problem}" for problem in problems(result, questions, notes)]
             if name.startswith("reached") and "error" not in result and not (result.get("from") or "").startswith(base):
                 found.append(f"{name}: the page was not reached by the home page's link")
             addresses = max(addresses, sum(len(card["urls"]) for card in result.get("cards", [])))
@@ -312,7 +325,8 @@ def check_built(site: Path, executable: str) -> tuple[list[str], str]:
         server.shutdown()
         server.server_close()
         serve.ROOT = previous
-    return found, f"{len(questions)} cards, {addresses} addresses, loaded directly and reached from the home page"
+    return found, (f"{len(questions)} cards, {len(notes)} area notes with no Post button, {addresses} addresses, "
+                   "loaded directly and reached from the home page")
 
 
 def main() -> int:

@@ -22,7 +22,7 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import decide
 import decide_browser
-from test_decide import ANSWERS, FUEL, PRACTICE, QUESTIONS, W1
+from test_decide import ANSWERS, AREA, FUEL, PRACTICE, QUESTIONS, W1
 
 HERE = Path(__file__).resolve().parent
 
@@ -57,13 +57,21 @@ class BrowserTests(unittest.TestCase):
                 cls.result = decide_browser.run(executable, page.as_uri())
             except decide_browser.BrowserUnavailable as error:
                 raise unittest.SkipTest(f"NOT VERIFIED here: {error}")
-        cls.questions = QUESTIONS["questions"]
+        # An area note takes no answer: it is checked to offer no Post button instead.
+        cls.questions = [q for q in QUESTIONS["questions"] if q["id"] != AREA]
 
     def test_every_card_gets_its_controls_and_every_choice_makes_an_answer_to_that_choice(self):
-        self.assertEqual(decide_browser.problems(self.result, self.questions), [])
+        self.assertEqual(decide_browser.problems(self.result, self.questions, [AREA]), [])
         cards = {card["id"].removeprefix("user-content-"): card for card in self.result["cards"]}
         self.assertEqual(set(cards), {W1, FUEL, PRACTICE})
         self.assertEqual([len(cards[name]["urls"]) for name in (W1, FUEL, PRACTICE)], [5, 1, 4])
+
+    def test_an_area_note_offers_no_post_button(self):
+        self.assertIn("user-content-" + AREA, self.result["quiet"])
+        self.assertNotIn("user-content-" + AREA, [card["id"] for card in self.result["cards"]])
+        posting = dict(self.result, quiet=[])
+        self.assertEqual(decide_browser.problems(posting, self.questions, [AREA]),
+                         [f"{AREA}: an area note offers a Post button"])
 
     def test_a_card_without_choices_posts_the_note_as_the_answer(self):
         card = next(c for c in self.result["cards"] if c["id"] == "user-content-" + FUEL)
@@ -108,10 +116,10 @@ class WrittenChoiceTests(unittest.TestCase):
                 cls.result = decide_browser.run(executable, page.as_uri())
             except decide_browser.BrowserUnavailable as error:
                 raise unittest.SkipTest(f"NOT VERIFIED here: {error}")
-        cls.questions = data["questions"]
+        cls.questions = [q for q in data["questions"] if q["id"] != AREA]
 
     def test_the_page_passes_the_check_with_such_choices(self):
-        self.assertEqual(decide_browser.problems(self.result, self.questions), [])
+        self.assertEqual(decide_browser.problems(self.result, self.questions, [AREA]), [])
 
     def test_each_choice_fills_the_form_with_its_own_words_and_is_read_back_as_that_choice(self):
         known = decide.question_source.by_id({"questions": self.questions})
