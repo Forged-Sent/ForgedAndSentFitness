@@ -341,16 +341,159 @@
       ]
     },
     {
+      "id": "c-today-creed",
+      "type": "decision",
+      "label": "What the My Creed box is, and where his creed is kept",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: a sentence he writes on the box, kept on his phone; a plain check with no words kept; or the box stays faded for now.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-06-today-my-creed.md",
+      "family": "Today (FNS-002 section): questions open in the proposal",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-06-today-my-creed.md"
+        }
+      ]
+    },
+    {
+      "id": "c-today-orders",
+      "type": "decision",
+      "label": "Whether a new man sees a list of first steps, and what is on it",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: the devotional and a first workout, shown only when Today would let him start one; the prototype's four steps with Rally and the Sabbath weigh-in or photos; or no list.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-06-today-first-orders.md",
+      "family": "Today (FNS-002 section): questions open in the proposal",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-06-today-first-orders.md"
+        }
+      ]
+    },
+    {
+      "id": "c-today-habits",
+      "type": "decision",
+      "label": "Whether he can add habits of his own, and who sees them",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: two habits on his phone only; the same, with an empty Rally post he writes himself once Rally exists, nothing of a habit copied into it; or no habits yet. No points in any choice.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-06-today-your-two-habits.md",
+      "family": "Today (FNS-002 section): questions open in the proposal",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-06-today-your-two-habits.md"
+        }
+      ]
+    },
+    {
+      "id": "c-today-grace",
+      "type": "decision",
+      "label": "Whether Today gives grace after a missed day, and whether it keeps his streak",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: a line of grace with no change to the streak; a private reset once in 30 days; or that reset with an optional post of his own once Rally exists, never required.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-06-today-grace-reset.md",
+      "family": "Today (FNS-002 section): questions open in the proposal",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-06-today-grace-reset.md"
+        }
+      ]
+    },
+    {
+      "id": "c-today-sitout",
+      "type": "decision",
+      "label": "Whether he can sit out a week without losing his streak",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: no sitting out; seven days held at most twice in 90 days, only he knows; or seven days held as often as he likes.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-06-today-sit-out.md",
+      "family": "Today (FNS-002 section): questions open in the proposal",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-06-today-sit-out.md"
+        }
+      ]
+    },
+    {
+      "id": "c-today-weigh",
+      "type": "decision",
+      "label": "Whether Today has a weekly weigh-in, and where his weight is kept",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: a Sabbath weigh-in card that never counts in the ring; the same as a box the ring counts, as the prototype; or no weigh-in. The weight never leaves the phone for any server in any choice.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-06-today-weigh-in.md",
+      "family": "Today (FNS-002 section): questions open in the proposal",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-06-today-weigh-in.md"
+        }
+      ]
+    },
+    {
+      "id": "c-today-photos",
+      "type": "decision",
+      "label": "Whether Today has a weekly progress-photos box",
+      "waitingOn": "maintainer-decision",
+      "detail": "Two choices: no photos card until the Profile decides about photos; or a Sabbath card that reads them on the phone and never counts in the ring.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-06-today-progress-photos.md",
+      "family": "Today (FNS-002 section): questions open in the proposal",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-06-today-progress-photos.md"
+        }
+      ]
+    },
+    {
+      "id": "c-today-complete",
+      "type": "decision",
+      "label": "What Today does when every box is checked, and which boxes count",
+      "waitingOn": "maintainer-decision",
+      "detail": "Four choices: a line and a once-a-day dialog when the program's boxes are all checked; the same with his habits counted; only the line; or nothing. Sabbath body boxes never count.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-06-today-mission-complete.md",
+      "family": "Today (FNS-002 section): questions open in the proposal",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-06-today-mission-complete.md"
+        }
+      ]
+    },
+    {
       "id": "c-today",
       "type": "decision",
-      "label": "Today's remaining cards and boxes",
-      "waitingOn": "maintainer-decision",
-      "detail": "My Creed box, first orders, 'Your two' habits, the Stand Firm creed card, grace and sit-out cards, the Sabbath-only weigh-in and photos, and the mission-complete dialog. FNS-002 covers the devotional box only.",
+      "label": "Today's remaining cards and boxes: a proposed section of FNS-002, not approved",
+      "waitingOn": "maintainer-approval",
+      "detail": "Proposed section of FNS-002 for the cards and boxes S1 left out. Eight questions in it are open records: the My Creed box, first orders, habits of his own, grace after a missed day, sitting out a week, the Sabbath weigh-in, the Sabbath photos box, and what a full day does and which boxes count. Proposed without a question: the Stand Firm creed card, from bundled scripture under Q7. Nothing in it reaches a group read or a sync; the phone's own backup copies it, as it copies the journal. Hydrate and Calories are FNS-011's, Rally Call FNS-012's, Steps c-steps'. Approve the section or change it once they are answered.",
       "prompts": [
         "p17",
         "p15"
       ],
-      "family": "No approved contract yet"
+      "family": "Today: proposed in FNS-002",
+      "work": "Today's remaining cards and boxes: proposed section of FNS-002",
+      "evidence": [
+        {
+          "path": "docs/features/today-devotional/feature.md",
+          "contains": "## Proposed addition, written after the approval: Today's remaining cards and boxes"
+        }
+      ]
     },
     {
       "id": "c-fuel",
@@ -1672,7 +1815,7 @@
       "availability": "implemented",
       "outcome": "See today's mission and what he has done today.",
       "gap": "Two of the seven daily boxes work. Five are drawn faded and say 'Not active yet', and the cards around them are not built.",
-      "nextAction": "Nothing here can be built until its scope is agreed; start with which boxes and cards the pilot needs.",
+      "nextAction": "Answer the eight open records of the proposed Today section (My Creed, first orders, habits, grace, sitting out, weigh-in, photos, a full day), then approve the section or change it; the Hydrate, Calories, Rally Call and Steps boxes wait on their own contracts.",
       "waitingOn": "maintainer-decision",
       "items": [
         {
@@ -1780,7 +1923,8 @@
           "label": "My Creed box",
           "state": "remaining",
           "blockedBy": [
-            "c-today"
+            "c-today",
+            "c-today-creed"
           ]
         },
         {
@@ -1821,14 +1965,16 @@
           "label": "First orders",
           "state": "remaining",
           "blockedBy": [
-            "c-today"
+            "c-today",
+            "c-today-orders"
           ]
         },
         {
           "label": "'Your two' habits",
           "state": "remaining",
           "blockedBy": [
-            "c-today"
+            "c-today",
+            "c-today-habits"
           ]
         },
         {
@@ -1850,35 +1996,40 @@
           "label": "Grace card, and the 'Own it' reset it opens",
           "state": "remaining",
           "blockedBy": [
-            "c-today"
+            "c-today",
+            "c-today-grace"
           ]
         },
         {
           "label": "Sit-out card",
           "state": "remaining",
           "blockedBy": [
-            "c-today"
+            "c-today",
+            "c-today-sitout"
           ]
         },
         {
           "label": "Sabbath-only weigh-in box",
           "state": "remaining",
           "blockedBy": [
-            "c-today"
+            "c-today",
+            "c-today-weigh"
           ]
         },
         {
           "label": "Sabbath-only photos box",
           "state": "remaining",
           "blockedBy": [
-            "c-today"
+            "c-today",
+            "c-today-photos"
           ]
         },
         {
           "label": "Mission-complete dialog",
           "state": "remaining",
           "blockedBy": [
-            "c-today"
+            "c-today",
+            "c-today-complete"
           ]
         }
       ],

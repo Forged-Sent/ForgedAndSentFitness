@@ -66,6 +66,11 @@ update-by: edit WORK.md then run tooling/knowledge/work_board.py --write
 	**Branch or PR:** branch `claude/s4a-contract-revision`
 	**State in WORK:** Decision needed
 	[Edit this row in WORK](WORK.md)
+- [ ] **Today's remaining cards and boxes: proposed section of FNS-002**
+	**Waiting on:** Maintainer: answer the eight open records, then approve the section or change it. Nothing is built; Hydrate and Calories stay with FNS-011, Rally Call with FNS-012 and Steps with the steps and health data contract
+	**Branch or PR:** branch `claude/contract-today`
+	**State in WORK:** Decision needed
+	[Edit this row in WORK](WORK.md)
 - [ ] **The rest timer alerts at zero, also when the phone is locked**
 	**Waiting on:** Built. The maintainer: accept or change [ADR-0011](../architecture/ADR-0011-rest-alert-notifications.md) (notifications behind a capability, the two permissions, `SCHEDULE_EXACT_ALARM` and not `USE_EXACT_ALARM`), which is proposed; approve the addition to the [contract](../features/workout-logging/feature.md), marked there as proposed; run it on a phone. Your decisions of 2026-11-29 are built: `SCHEDULE_EXACT_ALARM` with the way to the setting, nothing changed without the grant, and what starts and ends a rest left as it was. Measured on the emulator (Android 16, 2026-11-29), phone locked, rest of three minutes: **1.0 second after zero with the setting on; 2 minutes 13 seconds late with it off**, which is how every new install starts. Earlier runs with it off: 41 seconds to 2 minutes 14 seconds late. **Never seen on iOS:** not the alert, not the prompt; and iOS cannot keep the app and the phone from both sounding the same alert the way Android does. **Required before any pilot** (the maintainer, 2026-11-22). Package: `flutter_local_notifications` 22.3.3, behind the `RestAlerts` capability; see `docs/knowledge/FLUTTER-PLATFORMS.md`
 	**Branch or PR:** branch `claude/rest-timer-alert`
