@@ -285,6 +285,11 @@ def build_published(root: Path, folder: Path, fetch: bool = True) -> dict:
     replaceable(folder)
     replaceable(staging)
     replaceable(aside)
+    # A run killed after setting the older preview aside, and before the new one was in its place,
+    # leaves it there whole: it is the preview until a new one replaces it, so it goes back first.
+    if not folder.exists() and aside.is_dir() and any(aside.iterdir()):
+        folder.parent.mkdir(parents=True, exist_ok=True)
+        os.replace(aside, folder)
     if not data.get("preview", {}).get("publish", False):
         remove_preview(folder)
         return {**result, "reason": f"turned off: preview.publish is not true in {recipe_file.PATH}"}

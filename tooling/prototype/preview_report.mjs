@@ -69,6 +69,44 @@ export function cookiesFor(all, hostname) {
     .map((cookie) => ({ name: cookie.name, path: cookie.path || '/', httpOnly: Boolean(cookie.httpOnly) }));
 }
 
+/* Requests, and the headers the browser reports apart from them, put together.
+
+   Chrome reports some headers in an event of their own, which may come before the
+   request's own event, and each hop of a redirect is a request with the same id.
+   So headers are given to that id's hops in the order the hops were sent, and kept
+   until their hop arrives. Headers that never meet a request are kept too, by
+   rest(), so typed text in them is still found. `key` is the session and the id. */
+export function requestLog() {
+  const records = [], waiting = new Map(), early = new Map();
+  const queue = (map, key) => { if (!map.has(key)) map.set(key, []); return map.get(key); };
+  return {
+    records,
+    sent(key, record) {
+      record.headers = record.headers || {};
+      const ahead = early.get(key);
+      if (ahead && ahead.length) Object.assign(record.headers, ahead.shift());
+      else queue(waiting, key).push(record);
+      records.push(record);
+      return record;
+    },
+    extra(key, headers) {
+      const hops = waiting.get(key);
+      if (hops && hops.length) Object.assign(hops.shift().headers, headers || {});
+      else queue(early, key).push({ ...(headers || {}) });
+    },
+    rest() {
+      return [...early.values()].flat().map((headers) => ({ page: '', url: '(headers that came with no request)', method: 'GET',
+        type: '', sent: '', hasBody: false, headers }));
+    },
+  };
+}
+
+/* New tabs or windows that a page opened, out of every target the browser reported:
+   a page with an opener. The check's own pages are opened by the check and have none. */
+export function openedTabs(targets) {
+  return targets.filter((t) => t.type === 'page' && t.openerId).map((t) => t.url || '(no address)');
+}
+
 /* The ids `--only` names that no link in the Atlas answers. "none" asks for no recipe at all. */
 export function unknownOnly(only, links) {
   return (only || []).filter((id) => id !== 'none' && !links.some((link) => link.recipe === id));

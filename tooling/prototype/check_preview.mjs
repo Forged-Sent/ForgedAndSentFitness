@@ -40,7 +40,7 @@ import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { cookiesFor, judgeRequests, leftBehind, pictureName, typedIn, unknownOnly } from './preview_report.mjs';
+import { cookiesFor, judgeRequests, leftBehind, openedTabs, pictureName, requestLog, typedIn, unknownOnly } from './preview_report.mjs';
 
 const args = Object.fromEntries(process.argv.slice(2).reduce((pairs, word, i, all) => {
   if (word.startsWith('--')) pairs.push([word.slice(2), all[i + 1] && !all[i + 1].startsWith('--') ? all[i + 1] : true]);
@@ -110,13 +110,14 @@ async function start() {
   return { chrome, close };
 }
 
-const requests = [];       // every request of every page: {page, url, method, type, sent, hasBody, headers}
-const byId = new Map();    // the same requests by the browser's id, for the headers it reports apart
+const log = requestLog(); // every request of every page, with the headers reported apart (requestLog)
+const requests = log.records;   // {page, url, method, type, sent, hasBody, headers}
+const targets = [];       // every page or frame the browser reported, to find a tab a page opened
 const stopped = [];        // what the content policy stopped, and page errors
 const own = new Set();     // pages opened at one of the prototype's own addresses: no recipe ran
 const shares = [];         // per page: may the prototype's frame open the device's share sheet
 const tabs = [];           // per preview tab, just before it is closed: what the browser's own storage holds
-let isolated = null;      // the first link's frame, read from both sides: see isolation()
+const probes = [];        // every framed page's isolation, read from both sides: see isolation()
 
 async function open(chrome, address, name, before) {
   const { targetId } = await chrome.send('Target.createTarget', { url: 'about:blank' });
@@ -130,14 +131,11 @@ async function open(chrome, address, name, before) {
     else if (message.method === 'Runtime.executionContextDestroyed') contexts.delete(p.executionContextId);
     else if (message.method === 'Runtime.executionContextsCleared') contexts.clear();
     if (message.method === 'Network.requestWillBeSent') {
-      const request = { page: name, url: p.request.url, method: p.request.method, type: p.type || '', sent: p.request.postData || '',
-        hasBody: Boolean(p.request.hasPostData), headers: { ...(p.request.headers || {}) } };
-      requests.push(request);
-      byId.set(sessionId + ' ' + p.requestId, request);
+      log.sent(sessionId + ' ' + p.requestId, { page: name, url: p.request.url, method: p.request.method, type: p.type || '',
+        sent: p.request.postData || '', hasBody: Boolean(p.request.hasPostData), headers: { ...(p.request.headers || {}) } });
     } else if (message.method === 'Network.requestWillBeSentExtraInfo') {
-      // The headers the network stack adds are reported apart: they are looked at too.
-      const request = byId.get(sessionId + ' ' + p.requestId);
-      if (request) Object.assign(request.headers, p.headers || {});
+      // The headers the network stack adds are reported apart, sometimes first: they are looked at too.
+      log.extra(sessionId + ' ' + p.requestId, p.headers);
     } else if (message.method === 'Audits.issueAdded' && p.issue.code === 'ContentSecurityPolicyIssue') {
       const d = p.issue.details.contentSecurityPolicyIssueDetails;
       stopped.push({ page: name, what: `content policy: ${d.violatedDirective} stopped ${d.blockedURL || 'something inline'}` });
@@ -239,7 +237,12 @@ async function visit(chrome, address, name, file) {
   }
   await sleep(700);
   state = await state_(page);
-  if (!raw && !isolated) isolated = await isolation(page);
+  if (!raw) {
+    // Every framed page, not only the first: each address builds its own frame.
+    let probe;
+    try { probe = await isolation(page); } catch (e) { probe = { isolated: false, error: String(e && e.message || e) }; }
+    probes.push({ page: name, ...probe });
+  }
   shares.push(state.share);
   tabs.push({ page: name, ...(await native(page)) });
   if (file) await page.picture(file);
@@ -258,6 +261,9 @@ const { chrome, close } = await start();
 const report = { site: site.href, raw, checked: new Date().toISOString(), links: [], others: [], requests: [], storage: null, typed: [], stopped: [], failures: [] };
 try {
   report.browser = (await chrome.send('Browser.getVersion')).userAgent;
+  // Every page the browser makes is reported, so a tab one of the prototype's pages opened is seen.
+  chrome.listeners.push((message) => { if (!message.sessionId && message.method === 'Target.targetCreated') targets.push(message.params.targetInfo); });
+  await chrome.send('Target.setDiscoverTargets', { discover: true });
   await canary(chrome, new URL(raw ? 'recipes.js' : 'prototype/frame.css', site).href);
   // The links are the ones the built Atlas shows: its address for the preview, and each view's address.
   let links;
@@ -333,7 +339,8 @@ try {
     if (!sent) report.failures.push('app.html opened by itself did not go to the page with the strip: ' + alone.href);
     // A browser that will not let a page replace its storage. Here that is forced: before any script
     // of the page runs, in every frame, localStorage is made a property that cannot be redefined.
-    const STUCK = `try { const real = window.localStorage; Object.defineProperty(window, 'localStorage', { configurable: false, enumerable: true, get() { return real; } }); } catch (e) {}`;
+    // In the sandboxed frame reading the real store throws, so it is fixed in place without being read first.
+    const STUCK = `try { let real; try { real = window.localStorage; } catch (e) { real = undefined; } Object.defineProperty(window, 'localStorage', { configurable: false, enumerable: true, get() { return real; } }); } catch (e) {}`;
     const refused = await open(chrome, new URL('prototype/#screen=journal&state=entries', site).href, 'storage-refused', STUCK);
     await sleep(4000);
     const shown = await refused.look(`({ frames: document.querySelectorAll('#prototype iframe').length, said: (document.querySelector('#prototype .refused') || {}).textContent || '',
@@ -358,8 +365,10 @@ try {
     const sentence = report.links.concat(report.others).map((l) => l.saved).filter((s) => s !== undefined);
     if (sentence.some((s) => s !== 'Nothing typed here is saved or sent.')) report.failures.push('the strip did not say "Nothing typed here is saved or sent." on every page');
     report.share = [...new Set(shares)];
-    report.isolation = isolated;
-    if (!raw && !(isolated && isolated.isolated)) report.failures.push('the prototype frame is not isolated from the site: ' + JSON.stringify(isolated));
+    report.isolation = probes;
+    const open = probes.filter((p) => !p.isolated);
+    if (!raw && !probes.length) report.failures.push('no framed page was probed for isolation');
+    if (open.length) report.failures.push('the prototype frame is not isolated from the site on: ' + open.map((p) => p.page + ' ' + JSON.stringify(p)).join('; '));
     if (report.share.some((s) => s !== 'false')) report.failures.push('the prototype\'s frame may open the share sheet (web-share allowed: ' + report.share.join(', ') + ')');
   }
   // The text the recipes type, read from the preview itself. This is the last page opened:
@@ -389,10 +398,14 @@ try {
   if (!raw && report.left.length) report.failures.push('left in the browser: ' + report.left.join('; '));
 
   // Every request of every page opened since the Atlas was read, judged one by one.
+  // With them, any headers the browser reported for no request it named: they are searched for typed text.
   const judged = judgeRequests(requests, ALLOWED);
   report.requests = judged.rows;
   report.failures.push(...judged.failures);
-  report.typed = typedIn(requests, values.filter((v) => v.length > 3));
+  report.typed = typedIn(requests.concat(log.rest()), values.filter((v) => v.length > 3));
+  // A tab or window a page opened would be a page this check does not watch: none may open.
+  report.opened = openedTabs(targets);
+  report.opened.forEach((url) => report.failures.push('a page opened a new tab or window: ' + url));
   report.typed.filter((t) => t.inRequests).forEach((t) => report.failures.push(`typed text was in a request: "${t.value}" in ${t.first}`));
   report.stopped = stopped.filter((s) => !['atlas', 'canary'].includes(s.page));
   report.stopped.forEach((s) => { s.own = own.has(s.page) && s.what.startsWith('page error'); });

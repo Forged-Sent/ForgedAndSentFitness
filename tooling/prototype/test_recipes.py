@@ -414,6 +414,20 @@ class PreviewTests(unittest.TestCase):
                     self.assertEqual(after, before)
                     self.assertFalse((self.folder / "out.new").exists())
 
+    def test_an_older_preview_left_aside_by_a_killed_run_is_put_back_first(self):
+        # A run killed after setting the older preview aside, before the new one was in place, leaves
+        # out.old as the only whole copy. The next run puts it back before anything else.
+        self.repository()
+        self.older_preview(self.folder / "out.old")
+        older = self.tree(self.folder / "out.old")
+        out = self.folder / "out"
+        with mock.patch.object(preview, "write_published", side_effect=OSError("no space left")), self.assertRaises(OSError):
+            preview.build_published(self.folder, out, fetch=False)
+        self.assertEqual(self.tree(out), older)
+        self.assertFalse((self.folder / "out.old").exists())
+        self.assertTrue(preview.build_published(self.folder, out, fetch=False)["published"])
+        self.assertFalse((self.folder / "out.old").exists())
+
     def test_the_older_preview_stays_when_the_final_swap_fails(self):
         self.repository()
         out = self.folder / "out"

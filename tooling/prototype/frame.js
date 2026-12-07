@@ -25,10 +25,11 @@
   function open() {
     // A new frame each time, so every address starts the prototype from the beginning.
     var next = document.createElement('iframe');
-    // Scripts, the prototype's own dialogs and downloads, and its links to other sites (a video,
-    // a recipe file), which open in a new tab outside the sandbox as before. Nothing else. Never
-    // allow-same-origin: with scripts, that would let the frame lift its own sandbox.
-    next.sandbox = 'allow-scripts allow-modals allow-downloads allow-popups allow-popups-to-escape-sandbox';
+    // Scripts, the prototype's own dialogs and its downloads. Nothing else: no new tab or window,
+    // which could open this site's own pages outside the sandbox, and never allow-same-origin,
+    // which with scripts would let the frame lift its own sandbox. So a link in the prototype that
+    // leads to another site does not open here, as Share falls back to Copy.
+    next.sandbox = 'allow-scripts allow-modals allow-downloads';
     next.title = holder.getAttribute('data-title');
     // The prototype's Share buttons hand text to the device's share sheet. Not from this
     // page: the frame may not open it, so they fall back to Copy, as in a browser without sharing.

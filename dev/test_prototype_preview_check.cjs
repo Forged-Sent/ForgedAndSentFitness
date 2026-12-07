@@ -9,7 +9,32 @@ const SITE = 'https://site.example';
 const ALLOWED = [SITE, 'https://fonts.googleapis.com', 'https://fonts.gstatic.com'];
 const get = (url, more) => ({ page: 'p', url, method: 'GET', type: 'Document', sent: '', ...more });
 
-import(pathToFileURL(path.join(__dirname, '..', 'tooling', 'prototype', 'preview_report.mjs')).href).then(({ cookiesFor, judgeRequests, leftBehind, pictureName, typedIn, unknownOnly }) => {
+import(pathToFileURL(path.join(__dirname, '..', 'tooling', 'prototype', 'preview_report.mjs')).href).then(({ cookiesFor, judgeRequests, leftBehind, openedTabs, pictureName, requestLog, typedIn, unknownOnly }) => {
+  // ---- headers reported apart from their request ---------------------------------
+  {
+    // They may come first: kept until the request arrives, then given to it.
+    const log = requestLog();
+    log.extra('s r1', { 'X-Note': 'early words' });
+    const first = log.sent('s r1', get(SITE + '/a', { headers: { Accept: '*/*' } }));
+    assert.deepStrictEqual(first.headers, { Accept: '*/*', 'X-Note': 'early words' });
+    // Two hops of one redirect share an id: each gets the headers of its own turn, in order.
+    const hop1 = log.sent('s r2', get(SITE + '/b')), hop2 = log.sent('s r2', get(SITE + '/c'));
+    log.extra('s r2', { 'X-Hop': 'one' });
+    log.extra('s r2', { 'X-Hop': 'two' });
+    assert.deepStrictEqual([hop1.headers['X-Hop'], hop2.headers['X-Hop']], ['one', 'two']);
+    // Headers that never meet a request are still looked at for typed text.
+    log.extra('s r9', { 'X-Typed': 'Water first, then salt' });
+    assert.strictEqual(log.rest().length, 1);
+    assert.strictEqual(typedIn(log.records.concat(log.rest()), ['Water first, then salt'])[0].inRequests, 1);
+    assert.strictEqual(log.records.length, 3);
+  }
+  // ---- tabs a page opened ---------------------------------------------------------
+  {
+    const seen = [{ type: 'page', url: 'about:blank' }, { type: 'iframe', url: SITE + '/prototype/app.html', openerId: 'X' },
+      { type: 'page', url: SITE + '/prototype/app.html', openerId: 'T1' }];
+    assert.deepStrictEqual(openedTabs(seen), [SITE + '/prototype/app.html']);
+    assert.deepStrictEqual(openedTabs([{ type: 'page', url: 'about:blank' }]), []);
+  }
   // ---- requests ---------------------------------------------------------------
   {
     const judged = judgeRequests([get(SITE + '/prototype/'), get(SITE + '/prototype/app.html'), get(SITE + '/prototype/'),

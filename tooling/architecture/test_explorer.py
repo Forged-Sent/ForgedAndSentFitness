@@ -5,8 +5,17 @@ from pathlib import Path
 
 from build_explorer import build_catalog, copy_assets, produce_data_js, symbols_for, dependencies
 
-# The eight bytes every PNG file starts with, then the start of its header chunk.
-PNG = b"\x89PNG\r\n\x1a\n" + b"\x00\x00\x00\rIHDR" + b"\x00" * 17
+import struct
+import zlib
+
+
+def chunk(kind: bytes, data: bytes) -> bytes:
+    return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+
+
+# A whole PNG: one red pixel. Every chunk carries its checksum; IHDR first, IEND last.
+PNG = (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 1, 1, 8, 2, 0, 0, 0))
+       + chunk(b"IDAT", zlib.compress(b"\x00\xff\x00\x00")) + chunk(b"IEND", b""))
 
 
 class ExplorerTests(unittest.TestCase):
@@ -148,8 +157,11 @@ class ExplorerTests(unittest.TestCase):
 
     def test_a_tracked_file_named_png_that_is_not_a_png_is_refused(self):
         (self.root/"docs/design/reference/a").mkdir(parents=True)
+        lookalike = PNG[:33] + b"anything at all after a real header"
+        bad_sum = PNG[:-1] + bytes([PNG[-1] ^ 1])
         for name, content in (("text.png", b"not a picture"), ("short.png", PNG[:5]),
-                              ("jpeg.png", b"\xff\xd8\xff\xe0" + b"0" * 20)):
+                              ("jpeg.png", b"\xff\xd8\xff\xe0" + b"0" * 20), ("lookalike.png", lookalike),
+                              ("cut.png", PNG[:-12]), ("checksum.png", bad_sum), ("trailing.png", PNG + b"x")):
             path = "docs/design/reference/a/" + name
             (self.root/path).write_bytes(content)
             with self.subTest(name=name), self.assertRaisesRegex(ValueError, "not a PNG"):

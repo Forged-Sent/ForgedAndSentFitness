@@ -112,9 +112,9 @@ function outerPage(hash) {
   assert.strictEqual(page.frame().title, 'Forged & Sent prototype v254');
   // The frame may not open the device's share sheet, and is told so before it loads anything.
   assert.strictEqual(page.frame().allow, "web-share 'none'");
-  // It is sandboxed, before it loads anything: it runs its scripts, dialogs, downloads and new tabs in an origin of its own,
+  // It is sandboxed, before it loads anything: it runs its scripts, dialogs and downloads in an origin of its own, and opens no tab,
   // and can reach neither this page nor the site's storage. Never allow-same-origin, which would undo that.
-  assert.strictEqual(page.frame().sandbox, 'allow-scripts allow-modals allow-downloads allow-popups allow-popups-to-escape-sandbox');
+  assert.strictEqual(page.frame().sandbox, 'allow-scripts allow-modals allow-downloads');
   assert.deepStrictEqual(Object.keys(page.frame()).filter((key) => ['sandbox', 'allow', 'src'].includes(key)), ['sandbox', 'allow', 'src']);
   assert.strictEqual(page.parts['strip-saved'].textContent, '');
   assert.strictEqual(page.parts['strip-where'].textContent, '');
@@ -163,7 +163,7 @@ function outerPage(hash) {
   assert.notStrictEqual(page.frame(), before);
   assert.strictEqual(page.frame().src, 'app.html#train');
   assert.strictEqual(page.frame().allow, "web-share 'none'");
-  assert.strictEqual(page.frame().sandbox, 'allow-scripts allow-modals allow-downloads allow-popups allow-popups-to-escape-sandbox');
+  assert.strictEqual(page.frame().sandbox, 'allow-scripts allow-modals allow-downloads');
   assert.strictEqual(page.parts.prototype.children.length, 1);
   assert.strictEqual(page.parts['strip-saved'].textContent, '');
   page.say({ fsPrototypeStorage: 'memory' }, before.contentWindow);
