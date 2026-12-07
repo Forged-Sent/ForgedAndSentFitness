@@ -149,6 +149,7 @@ One deliberate difference: the prototype works out the day of the year from elap
 **Decided 2026-12-07**, the parts of his answer that touch this page:
 
 - "Settings: one switch, "Show my lift numbers to the group," off by default."
+- What the switch is about, from the same answer: "Keep one PR system, not two. PRs come only from logged workouts, matched to the exact lift and equipment"; "If a man wants to enter his old maxes, he can save them as private starting numbers. They aren't PRs and they never score."; shared with the group is "the fact that he hit a PR (which lift and the date)"; private by default is "the PR weight and reps". The switch is about those numbers. It does not hide the fact of a PR, which the answer shares, and it does not share his private starting numbers.
 - "Private by default: the PR weight and reps, progress photos, body weight and measurements, food and fasting, journal, and faith points (we already decided those stay hidden for each man)." Faith points stay as Q5 and ADR-0009 leave them: never shown to another man, and on his own Today no point values, apart from the preview switch above, off by default.
 
 **What follows here:**
