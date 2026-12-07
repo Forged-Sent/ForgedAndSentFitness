@@ -65,7 +65,7 @@ A devotional guide could offer reviewed readings by topic without sending a conc
 | [Proposed ADR · outside services](../../architecture/ADR-0013-outside-services-for-food-entry-and-the-ai-guide.md) | done (proposal) |
 | [Proposed ADR · shared AI layer](../../architecture/ADR-0014-the-ai-layer.md) | done (proposal) |
 | Public source URL check | done (access exceptions below) |
-| Source ID reconciliation | in progress |
+| Source ID reconciliation | done |
 | Independent patch review and source audit | not started |
 
 ## Verification
@@ -74,6 +74,8 @@ Anonymous HTTPS GETs on 2026-12-07 at 09:29–09:30 UTC checked all 226 source U
 
 - Three HTTP 200 responses ended at a different page. Nutritionix redirected to its homepage, Apple to human verification, and the paper PDF to an HTML download screen. The Apple forum reply was readable separately in the public web index. [S018] [S033] [S133]
 - Both HTTP 202 responses returned limited HTML. Separate indexed reads displayed the two journal articles. [S096] [S145]
-- Eleven publishers’ URLs denied the direct read. The affected references concern speech in noise, product features and tracker support. [S057] [S128] [S158] [S169] [S177] [S178] [S185] [S186] [S187] [S188] [S196]
+- Eleven source URLs denied the direct read. The affected references concern speech in noise, product features and tracker support. [S057] [S128] [S158] [S169] [S177] [S178] [S185] [S186] [S187] [S188] [S196]
+
+The ID check scanned all 49 changed files outside the source register. All 226 registered IDs appear in bracketed citations in Markdown outside this README. There were zero unknown IDs, zero duplicate source IDs and zero unused sources. Every one of the 37 price rows cites a registered source. All eight monthly scenarios reference existing price rows and cite their sources. Whether each source supports the wording of each claim is a separate question for the independent review.
 
 Device behavior is NOT VERIFIED, including iOS meal retry after interruption, partial nutrient grants, Samsung nutrition import and Samsung hydration in either direction. [S101] [S102] [S105] [S123] [S125]
