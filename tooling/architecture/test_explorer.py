@@ -158,10 +158,13 @@ class ExplorerTests(unittest.TestCase):
     def test_a_tracked_file_named_png_that_is_not_a_png_is_refused(self):
         (self.root/"docs/design/reference/a").mkdir(parents=True)
         lookalike = PNG[:33] + b"anything at all after a real header"
+        no_image = PNG[:33] + chunk(b"IEND", b"")
+        long_end = PNG[:-12] + chunk(b"IEND", b"more")
         bad_sum = PNG[:-1] + bytes([PNG[-1] ^ 1])
         for name, content in (("text.png", b"not a picture"), ("short.png", PNG[:5]),
                               ("jpeg.png", b"\xff\xd8\xff\xe0" + b"0" * 20), ("lookalike.png", lookalike),
-                              ("cut.png", PNG[:-12]), ("checksum.png", bad_sum), ("trailing.png", PNG + b"x")):
+                              ("cut.png", PNG[:-12]), ("checksum.png", bad_sum), ("trailing.png", PNG + b"x"),
+                              ("no-image.png", no_image), ("long-end.png", long_end)):
             path = "docs/design/reference/a/" + name
             (self.root/path).write_bytes(content)
             with self.subTest(name=name), self.assertRaisesRegex(ValueError, "not a PNG"):

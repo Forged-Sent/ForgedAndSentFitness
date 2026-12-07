@@ -118,15 +118,31 @@ const own = new Set();     // pages opened at one of the prototype's own address
 const shares = [];         // per page: may the prototype's frame open the device's share sheet
 const tabs = [];           // per preview tab, just before it is closed: what the browser's own storage holds
 const probes = [];        // every framed page's isolation, read from both sides: see isolation()
+const unwatched = [];     // a frame or worker of a page that could not be attached and watched
 
 async function open(chrome, address, name, before) {
   const { targetId } = await chrome.send('Target.createTarget', { url: 'about:blank' });
   const { sessionId } = await chrome.send('Target.attachToTarget', { targetId, flatten: true });
   const call = (method, params) => chrome.send(method, params, sessionId);
   const contexts = new Map();   // the page's JavaScript contexts, one per frame, by id
+  // Frames or workers the browser runs as targets of their own are attached, before they run, and
+  // watched as the page is. One that cannot be watched fails the check (`unwatched`).
+  const children = new Set();
+  const mine = (id) => id === sessionId || children.has(id);
   chrome.listeners.push((message) => {
-    if (message.sessionId !== sessionId) return;
+    if (!mine(message.sessionId)) return;
     const p = message.params;
+    if (message.method === 'Target.attachedToTarget') {
+      const child = p.sessionId;
+      children.add(child);
+      (async () => {
+        for (const domain of ['Network', 'Runtime']) await chrome.send(domain + '.enable', {}, child);
+        await chrome.send('Target.setAutoAttach', { autoAttach: true, waitForDebuggerOnStart: true, flatten: true }, child);
+        await chrome.send('Runtime.runIfWaitingForDebugger', {}, child);
+      })().catch((e) => unwatched.push(`${name}: ${p.targetInfo.type} ${p.targetInfo.url || ''} could not be watched (${e.message || e})`));
+      return;
+    }
+    if (message.sessionId !== sessionId && message.method.startsWith('Runtime.executionContext')) return;
     if (message.method === 'Runtime.executionContextCreated') contexts.set(p.context.id, p.context);
     else if (message.method === 'Runtime.executionContextDestroyed') contexts.delete(p.executionContextId);
     else if (message.method === 'Runtime.executionContextsCleared') contexts.clear();
@@ -146,6 +162,7 @@ async function open(chrome, address, name, before) {
     }
   });
   for (const domain of ['Page', 'Network', 'Runtime', 'Audits', 'DOMStorage']) await call(domain + '.enable');
+  await call('Target.setAutoAttach', { autoAttach: true, waitForDebuggerOnStart: true, flatten: true });
   await call('Emulation.setDeviceMetricsOverride', { width: 390, height: 960, deviceScaleFactor: 1, mobile: false });
   if (before) await call('Page.addScriptToEvaluateOnNewDocument', { source: before });
   await call('Page.navigate', { url: address });
@@ -214,6 +231,7 @@ async function state_(page) {
 
 // Isolation, from both sides: the page around the frame cannot read into it, and the prototype cannot
 // read the page around it or the site's own storage. Nothing here depends on the prototype's file.
+const SANDBOX = 'allow-downloads allow-modals allow-scripts';
 const OUT_TO_IN = `(() => { const f = document.querySelector('#prototype iframe'); if (!f) return { frame: false };
   let reach = 'reachable'; try { void f.contentWindow.document.title; } catch (e) { reach = 'blocked'; }
   return { frame: true, sandbox: f.getAttribute('sandbox') || '', reach }; })()`;
@@ -223,8 +241,10 @@ const IN_TO_OUT = `(() => { const tried = (read) => { try { read(); return 'reac
 async function isolation(page) {
   const outside = await page.look(OUT_TO_IN);
   const inside = await page.inFrame(IN_TO_OUT);
-  return { outside, inside, isolated: outside.frame && outside.reach === 'blocked' && !/allow-same-origin/.test(outside.sandbox)
-    && /(^| )allow-scripts( |$)/.test(outside.sandbox) && inside.page === 'blocked' && inside.storage === 'blocked' && inside.origin === 'null' };
+  // The sandbox's tokens must be exactly these: no allow-same-origin, no new tab or window, nothing else.
+  const tokens = (outside.sandbox || '').split(/\s+/).filter(Boolean).sort().join(' ');
+  return { outside, inside, isolated: outside.frame && outside.reach === 'blocked' && tokens === SANDBOX
+    && inside.page === 'blocked' && inside.storage === 'blocked' && inside.origin === 'null' };
 }
 
 async function visit(chrome, address, name, file) {
@@ -404,6 +424,8 @@ try {
   report.failures.push(...judged.failures);
   report.typed = typedIn(requests.concat(log.rest()), values.filter((v) => v.length > 3));
   // A tab or window a page opened would be a page this check does not watch: none may open.
+  report.unwatched = unwatched;
+  unwatched.forEach((what) => report.failures.push(what));
   report.opened = openedTabs(targets);
   report.opened.forEach((url) => report.failures.push('a page opened a new tab or window: ' + url));
   report.typed.filter((t) => t.inRequests).forEach((t) => report.failures.push(`typed text was in a request: "${t.value}" in ${t.first}`));

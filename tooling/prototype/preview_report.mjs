@@ -31,7 +31,8 @@ export function judgeRequests(requests, allowedOrigins) {
 export function typedIn(requests, values) {
   return [...new Set(values)].map((value) => {
     const forms = [value, encodeURIComponent(value), value.replace(/ /g, '+')];
-    const headers = (r) => Object.entries(r.headers || {}).map(([name, said]) => name + ': ' + said).join('\n');
+    const headers = (r) => [r.headers || {}, ...(r.extraHeaders || [])]
+      .flatMap((set) => Object.entries(set).map(([name, said]) => name + ': ' + said)).join('\n');
     const hits = requests.filter((r) => forms.some((form) => r.url.includes(form) || (r.sent || '').includes(form) || headers(r).includes(form)));
     return { value, inRequests: hits.length, first: hits.length ? hits[0].url : '' };
   });
@@ -69,34 +70,33 @@ export function cookiesFor(all, hostname) {
     .map((cookie) => ({ name: cookie.name, path: cookie.path || '/', httpOnly: Boolean(cookie.httpOnly) }));
 }
 
-/* Requests, and the headers the browser reports apart from them, put together.
+/* Requests, and the headers the browser reports apart from them.
 
-   Chrome reports some headers in an event of their own, which may come before the
-   request's own event, and each hop of a redirect is a request with the same id.
-   So headers are given to that id's hops in the order the hops were sent, and kept
-   until their hop arrives. Headers that never meet a request are kept too, by
-   rest(), so typed text in them is still found. `key` is the session and the id. */
+   Chrome reports some headers in an event of its own, which may come before or after
+   the request's own event, and not for every hop of a redirect, whose hops share one
+   id. Nothing is merged or overwritten: every header the browser reported under a
+   request's id is kept, in `extraHeaders`, on every hop with that id, and searched
+   for typed text beside the request's own headers. Headers whose id never meets a
+   request are kept too, by rest(). `key` is the session and the id. */
 export function requestLog() {
-  const records = [], waiting = new Map(), early = new Map();
-  const queue = (map, key) => { if (!map.has(key)) map.set(key, []); return map.get(key); };
+  const records = [], extras = new Map();
   return {
     records,
     sent(key, record) {
       record.headers = record.headers || {};
-      const ahead = early.get(key);
-      if (ahead && ahead.length) Object.assign(record.headers, ahead.shift());
-      else queue(waiting, key).push(record);
+      record.extraHeaders = extras.get(key) || [];
+      extras.set(key, record.extraHeaders);
       records.push(record);
       return record;
     },
     extra(key, headers) {
-      const hops = waiting.get(key);
-      if (hops && hops.length) Object.assign(hops.shift().headers, headers || {});
-      else queue(early, key).push({ ...(headers || {}) });
+      if (!extras.has(key)) extras.set(key, []);
+      extras.get(key).push({ ...(headers || {}) });
     },
     rest() {
-      return [...early.values()].flat().map((headers) => ({ page: '', url: '(headers that came with no request)', method: 'GET',
-        type: '', sent: '', hasBody: false, headers }));
+      const sent = new Set(records.map((r) => r.extraHeaders));
+      return [...extras.values()].filter((list) => !sent.has(list) && list.length).map((list) => ({ page: '',
+        url: '(headers that came with no request)', method: 'GET', type: '', sent: '', hasBody: false, headers: {}, extraHeaders: list }));
     },
   };
 }

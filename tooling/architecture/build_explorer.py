@@ -324,12 +324,13 @@ ASSET = re.compile(r"(?:docs/design/reference|mobile/test)/[A-Za-z0-9._/-]+\.png
 
 def whole_png(data: bytes) -> bool:
     """Whether `data` is a whole PNG file: the signature, then chunks each with a correct checksum,
-    the header chunk first and the end chunk last, with nothing after it. Pixels are not decoded."""
+    the header chunk first, at least one image data chunk, and an empty end chunk last, with nothing
+    after it. Pixels are not decoded."""
     import struct
     import zlib
     if not data.startswith(b"\x89PNG\r\n\x1a\n"):
         return False
-    at, first = 8, True
+    at, first, image = 8, True, False
     while at + 12 <= len(data):
         length, kind = struct.unpack(">I4s", data[at:at + 8])
         end = at + 12 + length
@@ -341,8 +342,9 @@ def whole_png(data: bytes) -> bool:
         if first and (kind != b"IHDR" or length != 13):
             return False
         first, at = False, end
+        image = image or kind == b"IDAT"
         if kind == b"IEND":
-            return at == len(data)
+            return at == len(data) and length == 0 and image
     return False
 
 

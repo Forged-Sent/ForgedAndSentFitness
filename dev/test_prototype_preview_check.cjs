@@ -12,16 +12,19 @@ const get = (url, more) => ({ page: 'p', url, method: 'GET', type: 'Document', s
 import(pathToFileURL(path.join(__dirname, '..', 'tooling', 'prototype', 'preview_report.mjs')).href).then(({ cookiesFor, judgeRequests, leftBehind, openedTabs, pictureName, requestLog, typedIn, unknownOnly }) => {
   // ---- headers reported apart from their request ---------------------------------
   {
-    // They may come first: kept until the request arrives, then given to it.
+    // They may come first, or after: either way they are kept with the request, beside its own.
     const log = requestLog();
     log.extra('s r1', { 'X-Note': 'early words' });
-    const first = log.sent('s r1', get(SITE + '/a', { headers: { Accept: '*/*' } }));
-    assert.deepStrictEqual(first.headers, { Accept: '*/*', 'X-Note': 'early words' });
-    // Two hops of one redirect share an id: each gets the headers of its own turn, in order.
+    const first = log.sent('s r1', get(SITE + '/a', { headers: { Accept: '*/*', 'X-Same': 'own value' } }));
+    log.extra('s r1', { 'X-Same': 'reported value' });
+    assert.deepStrictEqual(first.headers, { Accept: '*/*', 'X-Same': 'own value' });       // never overwritten
+    assert.deepStrictEqual(first.extraHeaders, [{ 'X-Note': 'early words' }, { 'X-Same': 'reported value' }]);
+    assert.strictEqual(typedIn([first], ['own value'])[0].inRequests, 1);
+    assert.strictEqual(typedIn([first], ['reported value'])[0].inRequests, 1);
+    // Two hops of one redirect share an id, and a hop may have no event of its own: nothing is lost.
     const hop1 = log.sent('s r2', get(SITE + '/b')), hop2 = log.sent('s r2', get(SITE + '/c'));
-    log.extra('s r2', { 'X-Hop': 'one' });
-    log.extra('s r2', { 'X-Hop': 'two' });
-    assert.deepStrictEqual([hop1.headers['X-Hop'], hop2.headers['X-Hop']], ['one', 'two']);
+    log.extra('s r2', { 'X-Hop': 'only the second hop reported' });
+    assert.strictEqual(typedIn([hop1, hop2], ['only the second hop reported'])[0].inRequests, 2);
     // Headers that never meet a request are still looked at for typed text.
     log.extra('s r9', { 'X-Typed': 'Water first, then salt' });
     assert.strictEqual(log.rest().length, 1);
