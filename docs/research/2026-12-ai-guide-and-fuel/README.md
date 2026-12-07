@@ -34,7 +34,7 @@ A devotional guide could offer reviewed readings by topic without sending a conc
 | [Guide B · turning words into actions](ai-guide.md#b-turning-words-into-an-entry-he-can-check) | done |
 | [Guide C · navigating the app](ai-guide.md#c-finding-his-way-through-the-app) | done |
 | [Guide D · choosing a devotional](ai-guide.md#d-choosing-a-devotional) | done |
-| Guide E · rules, safety and cost | not started |
+| [Guide E · store rules, legal scope, safety, operating controls and Atlas placement](ai-guide.md#e-rules-safety-and-operating-cost) | done (combined costs tracked separately below) |
 | Guide · whole shapes and implications for records | not started |
 | Monthly cost model and CSV | not started |
 | Existing records — first release, food source, food mode, targets, water goal, Today boxes | not started |
