@@ -54,7 +54,7 @@ A devotional guide could offer reviewed readings by topic without sending a conc
 | [New record · confirming an entry](../../decisions/2026-12-07-guide-confirm-entry.md) | done |
 | [New record · first-release guide scope](../../decisions/2026-12-07-guide-first-release.md) | done |
 | [New record · devotional selection](../../decisions/2026-12-07-guide-devotional-selection.md) | done |
-| New record · devotional placement | not started |
+| [New record · devotional placement](../../decisions/2026-12-07-guide-devotional-placement.md) | done |
 | New record · devotional tagging | not started |
 | New record · reflections and prayers | not started |
 | New record · guide response to distress | not started |
