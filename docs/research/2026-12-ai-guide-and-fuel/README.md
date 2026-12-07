@@ -22,7 +22,12 @@ Fasting stays private and unscored, with an explicit request for prayer. Eating 
 | Fuel 4 · comparison of other trackers | not started |
 | Fuel 5 · stored entries | not started |
 | Fuel · whole shapes and implications for records | not started |
-| Guide A dictation, B actions, C help, D devotionals, E safety and cost, whole shapes | not started |
+| [Guide A · dictation and shortcuts](ai-guide.md) | done |
+| Guide B · turning words into actions | not started |
+| Guide C · navigating the app | not started |
+| Guide D · choosing a devotional | not started |
+| Guide E · rules, safety and cost | not started |
+| Guide · whole shapes and implications for records | not started |
 | Monthly cost model and CSV | not started |
 | Existing records — first release, food source, food mode, targets, water goal, Today boxes | not started |
 | New records — health sync, photo, barcode, saved meals, speech, shortcuts, AI hosting and access, confirmation, guide scope, devotional selection and placement, tagging, reflection access, spending controls | not started |
