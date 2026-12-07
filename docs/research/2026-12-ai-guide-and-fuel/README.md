@@ -6,7 +6,7 @@ Fasting stays private and unscored, with an explicit request for prayer. Eating 
 
 With optional health export, confirmed nutrients and water enter the phone’s health store. The man’s platform settings can then sync or back them up off-device. Samsung documents food flowing out of its tracker. How a Fuel meal appears in the reverse direction on a Samsung phone is NOT VERIFIED. [S105] [S106] [S126] [S127]
 
-**Monthly cost for food and the guide together.** At 15 / 150 active men, a local option that defers automatic photos has $0 / $0 in modeled service charges. Local dictation with hosted text and photo interpretation comes to $1.58 / $15.83. Buying specialist recognition for both typed and photographed meals gives $599.91–669.91 / $938.06–1,748.06, including the rest of the guide. These are known charges at a proposed workload. Staffing, backend operations and unquoted rights leave the all-in cost unknown. [Monthly model and assumptions](cost-model.md) · [Calculation rows](cost-model.csv). [S005] [S019] [S041] [S068] [S071] [S077]
+**Monthly cost for food and the guide together.** At 15 / 150 active men, a local option that defers automatic photos has $0 / $0 in modeled service charges. Local dictation with hosted text and photo interpretation comes to $1.58 / $15.83. Using Passio Growth for both typed and photographed meals gives $599.91–669.91 / $938.06–1,748.06, including the rest of the guide. Growth is the modeled plan because it offers opt-in retention controls on eligible routes. At the pilot workload, Starter would cost $174.91–374.91 combined if its processing terms sufficed. [S019] [S136] These are known charges at a proposed workload. Staffing, backend operations and unquoted rights leave the all-in cost unknown. [Monthly model and assumptions](cost-model.md) · [Calculation rows](cost-model.csv). [S005] [S019] [S041] [S068] [S071] [S077]
 
 **Three risks identified so far.** A catalogue can permit search yet restrict saving nutrient history. A phone can support the app yet lack the speech or generation capability the man needs. A well-formed proposal can still pick the wrong food, serving, movement or load. The trade studies distinguish legal terms, runtime checks and user corrections. [S012] [S034] [S036] [S062] [S066] [S087] [S095] [S096]
 
@@ -67,7 +67,7 @@ A devotional guide could offer reviewed readings by topic without sending a conc
 | [Proposed ADR · shared AI layer](../../architecture/ADR-0014-the-ai-layer.md) | done (proposal) |
 | Public source URL check | done (access exceptions below) |
 | Source ID reconciliation | in progress (additional backup sources) |
-| Independent patch review and source audit | in progress (first patch review returned findings) |
+| Independent patch review and source audit | in progress (first review completed, corrections under way) |
 
 ## Verification
 
@@ -82,3 +82,5 @@ Three further URLs on diary recovery each returned HTTP 200 directly. [S227] [S2
 Before the backup record was added, the ID check scanned all 49 changed files outside the source register. All 226 registered IDs appear in bracketed citations in Markdown outside this README. There were zero unknown IDs, zero duplicate source IDs and zero unused sources. Every one of the 37 price rows cites a registered source. All eight monthly scenarios reference existing price rows and cite their sources. Whether each source supports the wording of each claim is a separate question for the independent review.
 
 Device behavior is NOT VERIFIED, including iOS meal retry after interruption, partial nutrient grants, Samsung nutrition import and Samsung hydration in either direction. [S101] [S102] [S105] [S123] [S125]
+
+The first independent review of `807d8b1` opened all 15 sampled sources and returned a disposition for every price row. One price source returned an unreadable PDF to the reviewer. The author separately rendered the CoFID guide and inspected the licence panel on page 37. The reviewer supplied 113 arithmetic expressions, including every T1 and T4 option and the 15-person cost totals. All 113 matched in the local decimal checker. The first patch review returned findings. [S029] [S030]

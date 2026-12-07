@@ -35,7 +35,7 @@ Hypothetical shared workload for both reports: six submitted text actions per ma
 | Callable, Claude Haiku 5.5 | 0.000140 | 0.378 | 3.780 [S075] [S077] |
 | Callable, GPT-6 Luna | 0.000140 | 0.378 | 3.780 [S074] [S077] |
 
-The callable scenarios use 2,700 and 27,000 requests. Both fit the published two-million monthly invocation allowance if it is otherwise unused. Wall time, allocated memory/CPU, other project traffic and storage are unknown. Total hosting cost is therefore unknown. Firebase warns that connecting billing changes how the Developer API is charged and prepayment is usually required. A project-wide budget does not implement a per-man limit. [S068] [S070] [S077]
+The callable scenarios use 2,700 and 27,000 requests. Under the assumed steady daily traffic both fit the two-million monthly invocation allowance. Blaze calculates no-cost usage daily. Concentrated traffic or other project usage could incur charges. Wall time, allocated memory/CPU, other project traffic and storage are unknown. Total hosting cost is therefore unknown. Firebase warns that connecting billing changes how the Developer API is charged and prepayment is usually required. A project-wide budget does not implement a per-man limit. [S068] [S070] [S077]
 
 OpenAI's nonprofit FAQ explicitly excludes API usage from its seat discounts. Anthropic publishes nonprofit Team and Enterprise plans and a separate selected-host fellowship that can include a capped combination of licenses and API credits. Google lists Gemini features through Workspace and separate Maps credits. A recurring nonprofit inference rate for these Anthropic and Google model rows is NOT VERIFIED. [S078] [S079] [S080] [S081]
 
