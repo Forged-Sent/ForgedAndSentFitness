@@ -2,7 +2,11 @@
 
 The maintainer answered “None of these” to the first-release choices. He wants D (a private food log, macro bars, copy day and a seven-day chart), saved meals and recipes, correctable photo estimates, typed or dictated entry, and Apple Health and Health Connect sync. A barcode scanner depends on the research. His answer also asked for water and the private fast switch as an interim slice. PR #155 merged that note from answer #154. The first-release record remains open, its Answer is unanswered and FNS-011 is proposed. [S001] [S002] [S003]
 
-Fasting stays private and unscored, with an explicit request for prayer. Eating less earns no points and nutrition stays out of group queries. The current food-source choices cover manual numbers, a licensed database and an outside AI estimate. Device behavior, whole-shape costs and the final risk comparison are still under investigation. [S001] [S003] [S004]
+Fasting stays private and unscored, with an explicit request for prayer. Eating less earns no points and nutrition stays out of group queries. A pilot option would let him dictate or type, see the foods or sets the app understood, correct one field and tap Save. A bundled catalogue and local parser keep entry text on his phone. Native models add flexible wording on eligible phones. A hosted parser receives the transcript even when dictation happened locally. [S001] [S003] [S004] [S005] [S058] [S061] [S065] [S086] [S094]
+
+**Monthly cost so far.** At six text actions a day, the proposed [text scenarios](trade-studies/T4-usage.csv) cost $0 for local inference or $0.38–$1.46 for hosted inference at 15 men, and $3.78–$14.58 hosted at 150. Speech, food licensing, images and backend operations can add cost. Whole-release totals are pending. [S061] [S068] [S071] [S074] [S075] [S077] [S084]
+
+**Three risks identified so far.** A catalogue can permit search yet restrict saving nutrient history. A phone can support the app yet lack the speech or generation capability the man needs. A well-formed proposal can still pick the wrong food, serving, movement or load. The trade studies distinguish legal terms, runtime checks and user corrections. [S012] [S034] [S036] [S062] [S066] [S087] [S095] [S096]
 
 ## Status
 
@@ -23,7 +27,7 @@ Fasting stays private and unscored, with an explicit request for prayer. Eating 
 | Fuel 5 · stored entries | not started |
 | Fuel · whole shapes and implications for records | not started |
 | [Guide A · dictation and shortcuts](ai-guide.md) | done |
-| Guide B · turning words into actions | not started |
+| [Guide B · turning words into actions](ai-guide.md#b-turning-words-into-an-entry-he-can-check) | done |
 | Guide C · navigating the app | not started |
 | Guide D · choosing a devotional | not started |
 | Guide E · rules, safety and cost | not started |
