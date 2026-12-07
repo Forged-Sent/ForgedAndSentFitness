@@ -428,6 +428,21 @@ class FirstPullWithoutCommittedViewsTest(TwoClones):
         self.assertIn("> **Open the prompt**", (knowledge / "WORK-FOCUS.md").read_text(encoding="utf-8"))
         self.assertEqual(self.home.read_text(encoding="utf-8").replace("\r\n", "\n"), NEW_HOME)
 
+    def test_a_refresh_before_the_decision_is_pulled_leaves_the_committed_view_alone(self):
+        # The vault is still on the old main: its board view is committed and HOME has its own block.
+        before = self.view.read_bytes()
+        self.assertEqual(self.run_refresh(), 0)
+        self.assertEqual(self.view.read_bytes(), before)
+        self.assertFalse((self.vault / "docs" / "knowledge" / "WORK-FOCUS.md").exists())
+        self.assertEqual(local_edits(self.vault), [])
+        self.assertTrue((self.vault / "docs" / "knowledge" / "LIVE.md").is_file())
+
+    def test_a_board_this_script_wrote_before_the_decision_does_not_stop_the_pull(self):
+        # What a newer copy of this script wrote into the old main before the guard above existed.
+        self.view.write_text(work_board.render_board(work_board.parse_work(WORK_TEXT)), encoding="utf-8")
+        self.assertEqual(pull(self.vault), "")
+        self.assertFalse(self.view.exists())
+
     def test_a_refresh_of_an_unreadable_board_says_so_and_fails(self):
         self.assertEqual(pull(self.vault), "")
         self.assertEqual(self.run_refresh(), 0)
