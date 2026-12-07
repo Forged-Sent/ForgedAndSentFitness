@@ -22,3 +22,13 @@ Public Health England,CoFID,OGL v3.0,licensed reuse,0,Published material in scop
 OpenAI,GPT-Transcribe,Standard file transcription,minute of audio,0.0045,None assumed,not found,Bounded file via transcription endpoint. No discount modeled.,2026-12-07,S041
 Google Cloud,Speech-to-Text,V1 Standard without data logging,minute per month after allowance,0.024,First 60 minutes per month per account,not found,Default USD rate. Per request rounded up to second and billed per channel.,2026-12-07,S043
 Google Cloud,Speech-to-Text,V2 Standard recognition,minute per month first volume band,0.016,No minutes deducted in first band,not found,"Default USD rate through 500000 minutes. Excludes logged and deferred batch rates, commitments and trials.",2026-12-07,S043
+Apple,Foundation Models,On-device,local inference request,0,No request fees,not found,Eligible device and enabled model. Cloud inference excluded.,2026-12-07,S084
+Google,ML Kit GenAI,On-device Nano,local inference request,0,On-device subject to AICore quotas,not found,Device-specific availability. No additional server cost.,2026-12-07,S061
+Firebase,AI Logic,Proxy,proxy call excluding inference,0,SDK and proxy no extra charge,not found,"Gemini, App Check and other products may bill separately.",2026-12-07,S068
+Google,Gemini 3.5 Flash-Lite,Developer API Standard,1M input tokens,0.30,Limited unpaid tier excluded,not found,US paid tier for sensitive data. No caching or batch rate assumed.,2026-12-07,S071
+Google,Gemini 3.5 Flash-Lite,Developer API Standard,1M output tokens,2.50,Limited unpaid tier excluded,not found,Includes thinking tokens. Model only.,2026-12-07,S071
+OpenAI,GPT-6 Luna,Standard,1M input tokens,0.10,No recurring allowance assumed,no,Uncached; short context; US default processing. See S078 for nonprofit eligibility.,2026-12-07,S074
+OpenAI,GPT-6 Luna,Standard,1M output tokens,0.50,No recurring allowance assumed,no,"Short context standard rate; excludes paid tools, fast and regional processing.",2026-12-07,S074
+Anthropic,Claude Haiku 5.5,Base,1M input tokens,0.10,No recurring allowance assumed,not found,Prompts at most 100k tokens. No cache/fellowship credit.,2026-12-07,S075
+Anthropic,Claude Haiku 5.5,Base,1M output tokens,0.50,No recurring allowance assumed,not found,For prompts at most 100k tokens. Standard synchronous requests.,2026-12-07,S075
+Firebase,Cloud Functions,Blaze,1M invocations beyond allowance,0.40,First 2M/month,not found,"Invocation meter only; compute, network, builds and storage billed separately.",2026-12-07,S077
