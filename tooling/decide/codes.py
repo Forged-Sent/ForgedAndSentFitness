@@ -107,10 +107,12 @@ def assign(records: list[dict], contracts: dict[str, str]) -> dict[str, dict]:
         if record["status"] == "open":
             result[record["id"]] = {"code": "", "stored": False,
                                     "problem": f"its code {record['code']} is also {owner}'s"}
-    # Records with no usable code, oldest first, so a new record never moves an older one.
+    # Records with no usable code, oldest first, so a new record never moves an older one. A record
+    # that closed before its code was stored keeps its place in the count, so closing it moves no
+    # other question's code; only open records are given one to show.
     for record in sorted(records, key=lambda r: r["id"]):
         # The practice question is counted nowhere and spends no number.
-        if record["status"] != "open" or record.get("practice") or result.get(record["id"], {}).get("code"):
+        if record.get("practice") or result.get(record["id"], {}).get("code") or taken.get(record.get("code")) == record["id"]:
             continue
         code = ""
         lettered = LETTERED.match(record["id"])
@@ -127,6 +129,8 @@ def assign(records: list[dict], contracts: dict[str, str]) -> dict[str, dict]:
                 highest[start] += 1
                 code = f"{start}-Q{highest[start]}"
         taken[code] = record["id"]
+        if record["status"] != "open":
+            continue
         previous = result.get(record["id"], {})
         result[record["id"]] = {"code": code, "stored": False,
                                 "problem": previous.get("problem") or "it has no code yet"}

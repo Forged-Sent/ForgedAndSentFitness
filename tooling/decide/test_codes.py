@@ -52,6 +52,12 @@ class AssignTest(unittest.TestCase):
         early = codes_of(stored + [record("2026-11-01-z")])
         self.assertEqual((early["2026-12-01-a"], early["2026-12-02-b"]), ("Profile-Q1", "Profile-Q2"))
 
+    def test_closing_an_earlier_record_before_its_code_is_stored_moves_no_other_code(self):
+        first, second = record("2026-12-05-profile-first"), record("2026-12-06-profile-second")
+        self.assertEqual(codes_of([first, second]), {first["id"]: "Profile-Q1", second["id"]: "Profile-Q2"})
+        closed = dict(first, status="decided")
+        self.assertEqual(codes_of([closed, second]), {second["id"]: "Profile-Q2"})
+
     def test_two_records_never_share_a_code(self):
         rng = random.Random(6)
         for trial in range(200):

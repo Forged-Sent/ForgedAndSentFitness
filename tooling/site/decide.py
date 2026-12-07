@@ -234,11 +234,15 @@ def card_html(card: dict, terms: list[dict] | None = None) -> str:
               else "Opened before it had a decision record, so no date is recorded.")
     out.append(f'<p id="asked-{ident}"><strong>Asked:</strong> {asked}. {opened}</p>')
     if card["options"]:
+        # The choices' words are what an answer carries, compared exactly: never changed here.
+        words = glossary.unexplained([o["text"] for o in card["options"]], terms or [], used)
+        if words:
+            out.append(f'<p id="words-{ident}"><strong>Words in the choices:</strong> {cell("; ".join(words))}.</p>')
         out.append("<p><strong>The choices</strong></p>")
         out.append(f'<ul id="options-{ident}">')
         for option in card["options"]:
             mark = f' <em id="pick-{ident}--{option["key"]}">Claude&#39;s recommendation</em>' if option["recommended"] else ""
-            out.append(f'<li id="opt-{ident}--{option["key"]}"><strong>{option["key"]}.</strong> {cell(plain(option["text"]))}{mark}</li>')
+            out.append(f'<li id="opt-{ident}--{option["key"]}"><strong>{option["key"]}.</strong> {cell(option["text"])}{mark}</li>')
         out.append("</ul>")
         out.append("<p>You can also answer &quot;None of these&quot; or &quot;I need more information&quot;.</p>")
     else:
@@ -313,7 +317,11 @@ def page(data: dict, fixtures: bool = False) -> str:
         lines += ["</ol>", ""]
     for tier in priority.TIERS:
         group = [card for card in real if card.get("tier") == tier]
-        lines += [f"## {priority.LABELS[tier]} · {len(group)}", "", f"<p>{TIER_NOTES[tier]}</p>", ""]
+        notes = sum(priority.placeholder(card) for card in group)
+        also = f" Below them, {plural(notes, 'area note')}: not questions yet, and counted nowhere." if notes else ""
+        lines += [f"## {priority.LABELS[tier]} · {len(group) - notes}", "", f"<p>{TIER_NOTES[tier]}{also}</p>", ""]
+        # Area notes after the questions of the tier.
+        group.sort(key=priority.placeholder)
         for card in group:
             lines += [card_html(card, data.get("terms")), ""]
         if not group:

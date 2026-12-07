@@ -65,6 +65,26 @@ def expand(text: str, terms: list[dict], used: set[str]) -> str:
     return text
 
 
+def unexplained(texts: list[str], terms: list[dict], used: set[str]) -> list[str]:
+    """The terms these texts use that the card has not spelled out yet, as "spelled out (term)".
+
+    For a card's choices: their words are what an answer carries and are compared exactly,
+    so they are never changed. The card says what the terms mean on a line of its own.
+    Adds the terms to `used`.
+    """
+    text = "\n".join(texts)
+    found = []
+    for entry in terms:
+        if entry["term"] in used:
+            continue
+        match = entry["pattern"].search(text)
+        if not match:
+            continue
+        used.add(entry["term"])
+        found.append(f"{entry['spelled']} {match.group(0)}" if entry["id"] else f"{entry['spelled']} ({match.group(0)})")
+    return found
+
+
 def misses(title: str, choices: list[str], terms: list[dict]) -> list[str]:
     """The terms a record's title or choices use without ever spelling them out there."""
     text = "\n".join([title, *choices])

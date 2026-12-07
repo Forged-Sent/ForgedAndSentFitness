@@ -82,8 +82,11 @@ class BrowserTests(unittest.TestCase):
 APOSTROPHE, OTHERS = "2026-12-06-a-choice-with-an-apostrophe", "2026-12-06-a-choice-with-other-characters"
 # A straight apostrophe is the one character encodeURIComponent leaves as typed that Chrome then writes
 # as %27 in a link's href property. The others are encoded by the page itself and checked beside it.
+GLOSSED = "2026-12-06-a-choice-with-a-glossary-term"
+# The card spells out PR above the choices; the answer must still carry the choice's own words.
 WRITTEN = {APOSTROPHE: ["He doesn't keep either one.", "Both are kept."],
-           OTHERS: ["Water & salt first, then the coach’s café plan.", "Coffee, black."]}
+           OTHERS: ["Water & salt first, then the coach’s café plan.", "Coffee, black."],
+           GLOSSED: ["A PR counts once.", "No PR counts."]}
 
 
 def with_written_choices() -> dict:

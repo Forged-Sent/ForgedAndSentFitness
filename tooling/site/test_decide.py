@@ -355,6 +355,20 @@ class TierPageTests(unittest.TestCase):
     def test_a_glossary_term_is_spelled_out_the_first_time_a_card_uses_it(self):
         self.assertIn("Does a personal record &#40;PR&#41; count", card(self.page, W1))
 
+    def test_a_tier_counts_its_questions_and_not_its_area_notes(self):
+        self.assertIn("## Later · 0", self.page)
+        self.assertIn("Below them, 1 area note: not questions yet, and counted nowhere.", self.page)
+
+    def test_a_choice_keeps_its_words_and_the_card_says_what_its_terms_mean(self):
+        item = dict(copy.deepcopy(QUESTIONS["questions"][0]), title="Which phone wins?", tier="now", code="S4a-W1",
+                    options=[{"key": "A", "text": "A PR counts once.", "recommended": True},
+                             {"key": "B", "text": "No PR counts.", "recommended": False}],
+                    answers=[], tally={}, asked=[], unread=False)
+        text = decide.card_html(item, self.view["terms"])
+        self.assertIn("<strong>A.</strong> A PR counts once&#46;", text)        # what an answer carries, unchanged
+        self.assertIn(f'<p id="words-{W1}"><strong>Words in the choices:</strong> personal record &#40;PR&#41;.</p>', text)
+        self.assertLess(text.index(f'id="words-{W1}"'), text.index(f'id="options-{W1}"'))
+
     def test_records_without_a_stored_code_or_a_spelled_out_term_are_listed_under_needs_attention(self):
         lines = "\n".join(content.decide_attention(self.view, "")).replace(JOINER, "")
         self.assertIn("## Questions without a stored code · 1", lines)
