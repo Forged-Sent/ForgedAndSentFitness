@@ -63,7 +63,7 @@ A devotional guide could offer reviewed readings by topic without sending a conc
 | [Fuel Atlas evidence](../../architecture/explorer/page-flow.json) | done |
 | Work-board row | NOT DONE · Adding the Next card requires regenerating the separately owned board view. The proposed row is in the handoff. |
 | [Proposed ADR · outside services](../../architecture/ADR-0013-outside-services-for-food-entry-and-the-ai-guide.md) | done (proposal) |
-| Proposed ADR · shared AI layer | not started |
+| [Proposed ADR · shared AI layer](../../architecture/ADR-0014-the-ai-layer.md) | done (proposal) |
 
 ## Verification
 
