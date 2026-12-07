@@ -17,3 +17,5 @@ Passio,Nutrition AI,Growth,month,599,Demo excluded,not found,5M tokens; model sw
 Passio,Nutrition AI,Growth refill,1M tokens,10,None,not found,Additional to monthly plan.,2026-12-07,S019
 Passio,Nutrition AI,Pro,month,2999,Demo excluded,not found,100M tokens.,2026-12-07,S019
 Passio,Nutrition AI,Pro refill,1M tokens,2.50,None,not found,Additional to monthly plan.,2026-12-07,S019
+Google,ML Kit barcode scanning,On-device SDK,decode,0,Free on-device processing,not found,Data lookup separate; usage metrics documented in S026.,2026-12-07,S025
+Public Health England,CoFID,OGL v3.0,licensed reuse,0,Published material in scope of OGL,not found,Acknowledge source; excludes logos and identified third-party material. UK composition data.,2026-12-07,S030
