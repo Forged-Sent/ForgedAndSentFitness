@@ -59,7 +59,7 @@ A devotional guide could offer reviewed readings by topic without sending a conc
 | [New record · reflections and prayers](../../decisions/2026-12-07-guide-private-writing.md) | done |
 | [New record · guide response to distress](../../decisions/2026-12-07-guide-human-help.md) | done |
 | [New record · off switch and spending limits](../../decisions/2026-12-07-guide-usage-limits.md) | done |
-| Fuel contract blockers | not started |
+| [Fuel contract blockers](../../features/fuel/requirements.md#what-each-requested-addition-waits-on) | done |
 | Fuel Atlas evidence | not started |
 | Work-board row (ownership check) | not started |
 | Proposed ADR · outside services | not started |

@@ -39,15 +39,28 @@ Proposed acceptance, for whatever the first release holds:
 2. **Fasting today** (if the first release has it). One switch, "Fasting today", kept for that date. It earns nothing (Q3). Whether a fast changes any box on Today is **BLOCKED** on record `2026-12-05-fuel-today-boxes`. The "ask the brothers to pray" action waits on S4b.
 3. **Today's boxes.** Whether and how Hydrate and Calories check is open: **BLOCKED** on record `2026-12-05-fuel-today-boxes`.
 4. **Food** (if the first release has a food log). Where its numbers come from is open: **BLOCKED** on record `2026-12-05-fuel-food-source`. Whether the app suggests a calorie target is open: **BLOCKED** on record `2026-12-05-fuel-calorie-targets`.
-5. **Not in the first release, whatever is chosen:** meal ideas shared with the group, photos of meals, voice entry and planned fast days. They are in the finished app's inventory (the maintainer's decision of 2026-11-30), and each is written as an open record before it is built (sharing and moderation for meal ideas also wait on S4b and on Rally's report and block). **Never in scope:** anything that places a fast, a food total or a water total where anyone but he can see it.
+5. **Expanded food tracking.** The merged note on the first-release record asks for reusable meals and recipes, photo estimates he can correct, dictated or typed entry and health sync. Barcode entry depends on its value. The scope question is **BLOCKED** on `2026-12-05-fuel-first-release`; the specific choices are below. Meal ideas shared with the group and planned fast days remain outside this proposal. Nutrition never enters group queries. [S001] [S002] [S003]
 6. **Food modes** (whether he may choose not to count calories): **BLOCKED** on record `2026-12-05-fuel-food-mode`, which matters only if there is a food log.
+
+### What each requested addition waits on
+
+| When he wants to… | Decision before building it |
+|---|---|
+| Save a breakfast or log part of a recipe | **BLOCKED** on [`2026-12-07-fuel-saved-meals-and-recipes`](../../decisions/2026-12-07-fuel-saved-meals-and-recipes.md) for reusable portions and how edits affect past meals. |
+| Estimate a meal from a photo | **BLOCKED** on [`2026-12-07-fuel-photo-entry`](../../decisions/2026-12-07-fuel-photo-entry.md) for who interprets the photo and what he must correct. |
+| Scan a package | **BLOCKED** on [`2026-12-07-fuel-barcode`](../../decisions/2026-12-07-fuel-barcode.md) for lookup and recovery when a code has no match. |
+| Exchange meals or water with his phone’s health store | **BLOCKED** on [`2026-12-07-fuel-health-sync`](../../decisions/2026-12-07-fuel-health-sync.md) for direction, permissions and responsibility for edits and deletion. Account sync is a separate boundary. |
+| Dictate a meal | **BLOCKED** on [`2026-12-07-guide-dictation`](../../decisions/2026-12-07-guide-dictation.md) for where the recording can go. |
+| Turn typed or dictated words into a saved entry | **BLOCKED** on [`2026-12-07-guide-entry-processing`](../../decisions/2026-12-07-guide-entry-processing.md), [`2026-12-07-guide-task-context`](../../decisions/2026-12-07-guide-task-context.md) and [`2026-12-07-guide-confirm-entry`](../../decisions/2026-12-07-guide-confirm-entry.md) for interpretation, permitted fields and the gesture that saves his correction. |
+
+The [Fuel report](../../research/2026-12-ai-guide-and-fuel/fuel.md) compares costs and what leaves the phone. Its [source register](../../research/2026-12-ai-guide-and-fuel/sources.csv) identifies the scope note and contract baseline. Each addition needs an answer and an approved contract amendment before implementation. [S001] [S002] [S003]
 
 ## Authorization, privacy and data ownership
 
 - **Actor and resource:** the man, his own Fuel data on his own phone. No other actor reads or writes it.
 - **Private fields:** water totals, fasting days, food entries, targets. All are nutrition. None is ever in a group document, a group query, a log line, a crash report, an analytics event or a notification (`AGENTS.md`). The same holds for anything Today derives from them, such as a box's state or the ring's count: a change to Fuel alone changes nothing a group can read or any score.
 - **Where it is kept:** on the phone, as proposed. Whether nutrition and fasting ever sync is decided with the S4a contract's data table (FNS-005, which proposes that they do not), not here.
-- **Server:** none, as proposed. Nothing in this contract is sent anywhere, unless record `2026-12-05-fuel-food-source` chooses a food database or an outside estimate; then this section, the offline rules and the negative tests are amended for what is sent, in a change the maintainer approves, before that part is built. A later sync would be its own decision (Q8, S4a).
+- **Server:** none, as proposed. Nothing in this contract is sent anywhere, unless record `2026-12-05-fuel-food-source` chooses a food database or an outside estimate; then this section, the offline rules and the negative tests are amended for what is sent, in a change the maintainer approves, before that part is built. Photo interpretation, dictation and health-store exchange each require the separately scoped permissions above. A later account sync would be its own decision (Q8, S4a).
 - **Scoring:** none. No box from Fuel earns a point; no rule rewards eating less. A box's check counts toward Today's ring and nothing else, and only if the boxes record chooses it.
 - **Export and erase:** Fuel data is in the manual export (Q8's pattern) and is erased with his other data when he erases the phone's data (S4a's erase, proposed).
 - **Negative tests:** nothing from Fuel, or derived from it on Today, in any group document, group query or score, unconditionally; nothing from Fuel in any outgoing message unless an approved amendment names it; nothing from Fuel in the app's logs; a second profile on the same phone does not see the first one's Fuel data.
