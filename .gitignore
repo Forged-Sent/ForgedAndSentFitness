@@ -19,6 +19,9 @@ __pycache__/
 
 # Generated dashboard block (tooling/knowledge/live_status.py); never committed
 docs/knowledge/LIVE.md
+# Work views made from WORK.md where they are read (decision D1 of 2026-12-06); never committed
+docs/knowledge/WORK-BOARD-VIEW.md
+docs/knowledge/WORK-FOCUS.md
 # Scratch output of the prototype capture and link checks (docs/architecture/explorer/README.md)
 build/prototype-check/
 build/prototype-links/
