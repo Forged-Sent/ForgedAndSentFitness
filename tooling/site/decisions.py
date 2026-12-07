@@ -28,6 +28,8 @@ OPTIONAL = {
     # GitHub names, a team as organisation/team, separated by commas. Whether each one may be
     # mentioned is asked of GitHub at build time (tooling/decide/people.py), never here.
     "ask": (rf"{_NAME}(?:, ?{_NAME})*", "GitHub names separated by commas, a team as organisation/team"),
+    # The short code shown with the question; filled by tooling/decide/codes.py and never changed after.
+    "code": (r"[A-Z][A-Za-z0-9]*(?:-[A-Za-z0-9]+)*-[A-Z][0-9]{1,4}", "a short code such as S4a-W2 or Profile-Q1"),
 }
 
 

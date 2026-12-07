@@ -19,7 +19,9 @@ from content import REPO_URL, cell
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "decide"))
 import answers as answer_rules  # noqa: E402
 import effects as decision_effects  # noqa: E402
+import glossary  # noqa: E402
 import people as people_rules  # noqa: E402
+import priority  # noqa: E402
 import questions as question_source  # noqa: E402
 import unrecorded  # noqa: E402
 
@@ -28,6 +30,12 @@ HOW = "You post what you think, Chad is told, and he decides."
 SIGN_IN = ("The first time you post, you are asked to sign in to GitHub. "
            "Your GitHub name shows beside your answer on this public page.")
 P18 = "docs/reviews/2026-11-10-prototype-to-flutter/prompts/P18-apply-a-decision.md"
+AREA_NOTE = ("This is an area note, not a question yet. Don't answer here; its questions come with its contract.")
+TIER_NOTES = {
+    "now": "Their answers hold up the build that comes next.",
+    "next": "Their answers hold up the build after it, the way to the Board, or an approved contract.",
+    "later": "Nothing sooner waits on these.",
+}
 
 
 def plural(count: int, one: str, many: str | None = None) -> str:
@@ -64,14 +72,26 @@ def view(root: Path, snapshot: dict) -> dict:
         tally: dict[str, int] = {}
         for answer in mine:
             tally[answer["key"]] = tally.get(answer["key"], 0) + 1
+        # A question from an Atlas built before tiers and codes reads as Later, with no code.
+        question = {"code": "", "codeStored": False, "codeProblem": "", "unblocksAlone": 0, **question,
+                    "tier": question.get("tier") or ("" if question.get("practice") else "later")}
         cards.append({**question, "answers": mine, "tally": tally, "unread": unread,
                       # A people file that cannot be read asks nobody, as the notice does.
                       "asked": [] if people_error else people_rules.asked(config, question),
                       "peopleError": bool(people_error)})
     real = [card for card in cards if not card["practice"]]
-    return {"cards": cards, "decided": data["decided"], "unread": unread,
-            "open": len(real), "answered": sum(bool(c["answers"]) for c in real),
-            "waiting": [{"id": c["id"], "title": c["title"], "answers": c["answers"]} for c in real if c["answers"]],
+    terms = glossary.load(root)
+    return {"cards": cards, "decided": data["decided"], "unread": unread, "terms": terms,
+            "priority": data.get("priority") or {}, "start": priority.start_here(real),
+            "uncoded": [{"id": c["id"], "path": c["path"], "code": c["code"], "problem": c["codeProblem"]}
+                        for c in real if c["kind"] == "record" and (not c.get("codeStored") or c.get("codeProblem"))],
+            "unglossed": [{"id": c["id"], "path": c["path"], "terms": found} for c in real if c["kind"] == "record"
+                          for found in [glossary.misses(c["title"], [o["text"] for o in c["options"]], terms)] if found],
+            # An area note is not a question yet: it is shown, under Later, and counted nowhere.
+            "open": sum(not priority.placeholder(c) for c in real),
+            "answered": sum(bool(c["answers"]) for c in real if not priority.placeholder(c)),
+            "waiting": [{"id": c["id"], "title": c["title"], "answers": c["answers"]} for c in real
+                        if c["answers"] and not priority.placeholder(c)],
             "needs": [d for d in data["decided"] if d["needsUpdate"]],
             "unmentioned": unmentioned(config, people_error, cards, snapshot.get("people")),
             "unrecorded": unrecorded_in_pulls(root, snapshot)}
@@ -169,14 +189,47 @@ def changes(card: dict) -> list[str]:
     return lines or ["<p>Nothing else in the project is tied to this yet.</p>"]
 
 
-def card_html(card: dict) -> str:
+def shown_code(card: dict) -> str:
+    """The short code; one not stored yet is marked, because only a stored code is fixed."""
+    if not card.get("code"):
+        return ""
+    return card["code"] + ("" if card.get("codeStored") else " (provisional)")
+
+
+def badge(card: dict) -> str:
+    """The tier and the short code, as the card, Start here and the Atlas show them."""
+    parts = [f"<strong>{cell(priority.LABELS[card['tier']])}</strong>"] if card.get("tier") else []
+    if card.get("code"):
+        parts.append(cell(shown_code(card)))
+    return " · ".join(parts)
+
+
+def card_html(card: dict, terms: list[dict] | None = None) -> str:
     ident = card["id"]
+    used: set[str] = set()
+
+    def plain(text: str) -> str:
+        """Each glossary term is spelled out the first time this card uses it."""
+        return glossary.expand(text, terms or [], used)
+
     out = [f'<section id="{ident}">']
-    out.append(f"<h2>{cell(card['title'])}</h2>")
+    if badge(card):
+        out.append(f'<p id="tier-{ident}">{badge(card)}</p>')
+    out.append(f"<h3>{cell(plain(card['title']))}</h3>")
     if card["practice"]:
         out.append("<p><strong>This is a practice question.</strong> Nothing in the app depends on it and it is "
                    "left out of every count. Use it to try posting an answer.</p>")
-    paragraphs = "".join(f"<p>{cell(line)}</p>" for line in card["detail"].split("\n") if line.strip())
+    if priority.placeholder(card):
+        # Not a question yet: no choices, nothing to post. It waits for its contract's own records.
+        out.append(f'<p id="area-{ident}"><strong>{cell(AREA_NOTE)}</strong></p>')
+        paragraphs = "".join(f"<p>{cell(plain(line))}</p>" for line in card["detail"].split("\n") if line.strip())
+        out.append(paragraphs)
+        out.append(f'<p id="waits-{ident}"><strong>What waits on it.</strong> {cell(holds_text(card["holds"]))}</p>')
+        out.append(f'<details id="changes-{ident}"><summary>What it is tied to</summary>')
+        out.extend(changes(card))
+        out.append("</details></section>")
+        return "\n".join(out)
+    paragraphs = "".join(f"<p>{cell(plain(line))}</p>" for line in card["detail"].split("\n") if line.strip())
     if paragraphs and card["options"]:
         # The title is the question in one sentence. The record's own explanation stays one tap away.
         out.append(f'<details id="more-{ident}"><summary>More about this question</summary>{paragraphs}</details>')
@@ -189,6 +242,10 @@ def card_html(card: dict) -> str:
               else "Opened before it had a decision record, so no date is recorded.")
     out.append(f'<p id="asked-{ident}"><strong>Asked:</strong> {asked}. {opened}</p>')
     if card["options"]:
+        # The choices' words are what an answer carries, compared exactly: never changed here.
+        words = glossary.unexplained([o["text"] for o in card["options"]], terms or [], used)
+        if words:
+            out.append(f'<p id="words-{ident}"><strong>Words in the choices:</strong> {cell("; ".join(words))}.</p>')
         out.append("<p><strong>The choices</strong></p>")
         out.append(f'<ul id="options-{ident}">')
         for option in card["options"]:
@@ -248,14 +305,35 @@ def page(data: dict, fixtures: bool = False) -> str:
         lines += ["> **TEST FIXTURES. The answers shown below are made up for a local check. Nobody posted them.**", ""]
     if data.get("unread"):
         lines += ["> **The answers could not be read when this page was built, so none are shown. They are not lost.**", ""]
-    answered = "" if data.get("unread") else f'{plural(data["answered"], "has", "have")} an answer so far. '
-    lines += [f"<p>{HOW}</p>", f"<p>{SIGN_IN}</p>",
-              f'<p id="decide-count">{plural(data["open"], "question is", "questions are")} open. {answered}'
-              "The ones that hold up the most screens come first.</p>"]
+    answered = "" if data.get("unread") else f'{plural(data["answered"], "has", "have")} an answer so far.'
+    rule = (data.get("priority") or {}).get("rule", "")
+    lines += [f'<p id="decide-rule"><strong>Which come first.</strong> {cell(rule)}</p>' if rule else "",
+              f"<p>{HOW}</p>", f"<p>{SIGN_IN}</p>",
+              f'<p id="decide-count">{plural(data["open"], "question is", "questions are")} open. {answered}</p>']
     # "Only the questions nobody has answered" cannot be offered when that is not known.
     lines += ([] if data.get("unread") else ['<div id="decide-filter"></div>']) + [""]
-    for card in real:
-        lines += [card_html(card), ""]
+    start = data.get("start") or []
+    if start:
+        lines += ["## Start here", "",
+                  "<p>At most ten questions to answer first: Needed now, then Next, and within those the ones whose "
+                  "answer alone frees something in the Atlas.</p>", '<ol id="decide-start">']
+        for card in start:
+            alone = (f" Its answer alone frees {plural(card['unblocksAlone'], 'item')}." if card.get("unblocksAlone") else "")
+            lines.append(f'<li><a href="#{card["id"]}">{cell(shown_code(card) or card["title"])}</a> · '
+                         f'{badge({**card, "code": ""})} · {cell(card["title"].rstrip())}'
+                         f'{"" if card["title"].rstrip()[-1:] in ".?!" else "."}{cell(alone)}</li>')
+        lines += ["</ol>", ""]
+    for tier in priority.TIERS:
+        group = [card for card in real if card.get("tier") == tier]
+        notes = sum(priority.placeholder(card) for card in group)
+        also = f" Below them, {plural(notes, 'area note')}: not questions yet, and counted nowhere." if notes else ""
+        lines += [f"## {priority.LABELS[tier]} · {len(group) - notes}", "", f"<p>{TIER_NOTES[tier]}{also}</p>", ""]
+        # Area notes after the questions of the tier.
+        group.sort(key=priority.placeholder)
+        for card in group:
+            lines += [card_html(card, data.get("terms")), ""]
+        if not group:
+            lines += [f"<p>No question is {priority.LABELS[tier].lower()} right now.</p>", ""]
     if not real:
         lines += ["<p>No question is open right now.</p>", ""]
     if data["needs"]:
@@ -265,7 +343,7 @@ def page(data: dict, fixtures: bool = False) -> str:
             lines += [decided_html(record), ""]
     for card in cards:
         if card["practice"]:
-            lines += ["## Try it: a practice question", "", card_html(card), ""]
+            lines += ["## Try it: a practice question", "", card_html(card, data.get("terms")), ""]
     return "\n".join(lines)
 
 
