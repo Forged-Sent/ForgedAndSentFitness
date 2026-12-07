@@ -52,6 +52,11 @@ update-by: edit WORK.md then run tooling/knowledge/work_board.py --write
 	**Waiting on:** Maintainer: tick the Actions setting that lets a workflow open pull requests, give colleagues the Triage role, then run the practice question. The steps are in `docs/development/DECIDE-FROM-THE-SITE.md`
 	**Branch or PR:** branch `claude/decide-from-the-site`
 	[Edit this row in WORK](WORK.md)
+- [ ] **Steps and health data: proposed contract**
+	**Waiting on:** Maintainer: answer the read record first, then the others, then approve FNS-021 or change it. Nothing is built; a health package would be a new dependency, which is the maintainer's decision
+	**Branch or PR:** branch `claude/contract-steps`
+	**State in WORK:** Decision needed
+	[Edit this row in WORK](WORK.md)
 - [ ] **Read-only documentation website**
 	**Waiting on:** Maintainer: turn on Pages in the repository settings, then verify the first deployment
 	**Branch or PR:** branch `codex/docs-site`
