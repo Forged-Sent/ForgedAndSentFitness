@@ -4,6 +4,8 @@ The maintainer answered “None of these” to the first-release choices. He wan
 
 Fasting stays private and unscored, with an explicit request for prayer. Eating less earns no points and nutrition stays out of group queries. A pilot option would let him dictate or type, see the foods or sets the app understood, correct one field and tap Save. A bundled catalogue and local parser keep entry text on his phone. Native models add flexible wording on eligible phones. A hosted parser receives the transcript even when dictation happened locally. [S001] [S003] [S004] [S005] [S058] [S061] [S065] [S086] [S094]
 
+With optional health export, confirmed nutrients and water enter the phone’s health store. The man’s platform settings can then sync or back them up off-device. Samsung documents food flowing out of its tracker. How a Fuel meal appears in the reverse direction on a Samsung phone is NOT VERIFIED. [S105] [S106] [S126] [S127]
+
 **Monthly cost so far.** At six text actions a day, the proposed [text scenarios](trade-studies/T4-usage.csv) cost $0 for local inference or $0.38–$1.46 for hosted inference at 15 men, and $3.78–$14.58 hosted at 150. Speech, food licensing, images and backend operations can add cost. Whole-release totals are pending. [S061] [S068] [S071] [S074] [S075] [S077] [S084]
 
 **Three risks identified so far.** A catalogue can permit search yet restrict saving nutrient history. A phone can support the app yet lack the speech or generation capability the man needs. A well-formed proposal can still pick the wrong food, serving, movement or load. The trade studies distinguish legal terms, runtime checks and user corrections. [S012] [S034] [S036] [S062] [S066] [S087] [S095] [S096]
@@ -20,7 +22,7 @@ Fasting stays private and unscored, with an explicit request for prayer. Eating 
 | [T5 health sync](trade-studies/T5-health-sync.md) and [ratings](trade-studies/T5-scores.csv) | done |
 | T2 photo | not started |
 | T6 devotional selection | not started |
-| Fuel 1 · health platforms | not started |
+| [Fuel 1 · health platforms](fuel.md#1-health-platforms) | done |
 | [Fuel 2 · food data and barcode capture](fuel.md) | done |
 | Fuel 3 · photo entry | not started |
 | Fuel 4 · comparison of other trackers | not started |
@@ -39,4 +41,4 @@ Fasting stays private and unscored, with an explicit request for prayer. Eating 
 
 ## Verification
 
-Link check, citation check, independent review and device behavior: NOT VERIFIED.
+Link check, final citation check and independent review are pending. Device behavior is NOT VERIFIED, including iOS meal retry after interruption, partial nutrient grants, Samsung nutrition import and Samsung hydration in either direction. [S101] [S102] [S105] [S123] [S125]
