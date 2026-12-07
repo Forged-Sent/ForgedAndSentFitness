@@ -10,7 +10,7 @@ Edamam,Food Database,Enterprise Core,month,69,No trial,not found,750k calls; 100
 Edamam,Vision,Enterprise Core,image call additional,0.015,No included images listed,not found,In addition to Core monthly fee; user initiated.,2026-12-07,S013,P009
 Edamam,Food Database,Enterprise Plus,month,299,No trial,not found,5M calls incl. 10k vision; 300 nutrition/UPC per minute; limited caching and attribution.,2026-12-07,S013,P010
 Edamam,Food Database,Enterprise Unlimited,contract,contact sales,None assumed,not found,Full caching add-on; terms need confirmation. Attribution.,2026-12-07,S013,P011
-Nutritionix,API or bulk licensing,Commercial access,agreement (quote required),contact sales,No public free tier; tailored trial excluded,not found,The public pricing link redirects to the vendor homepage. Contract and historical-transaction FAQ differ on caching. Confirm the rights and price for a licensed bulk feed.,2026-12-07,S014 S015 S016 S018,P012
+Nutritionix,API or bulk licensing,Commercial access,agreement (quote required),contact sales,No public free tier; tailored trial excluded,not found,Syndigo advertises a monthly local CSV import and lists sales contact. No public rate found. Section 14 and the API FAQ differ on caching. Request bulk redistribution and diary retention rights separately.,2026-12-07,S014 S015 S016 S018 S230,P012
 Passio,Nutrition AI,Starter,month,99,Demo excluded,not found,1M tokens. Non-AI food search/barcode/details 75 tokens per call. Default models. Auto-refill on by default.,2026-12-07,S019,P013
 Passio,Nutrition AI,Starter refill,1M tokens,25,None,not found,Additional to monthly plan.,2026-12-07,S019,P014
 Passio,Nutrition AI,Growth,month,599,Demo excluded,not found,5M tokens; model switching.,2026-12-07,S019,P015

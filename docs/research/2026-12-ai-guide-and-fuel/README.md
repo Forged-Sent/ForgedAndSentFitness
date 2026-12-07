@@ -66,20 +66,18 @@ A devotional guide could offer reviewed readings by topic without sending a conc
 | [Proposed ADR · outside services](../../architecture/ADR-0013-outside-services-for-food-entry-and-the-ai-guide.md) | done (proposal) |
 | [Proposed ADR · shared AI layer](../../architecture/ADR-0014-the-ai-layer.md) | done (proposal) |
 | Public source URL check | done (access exceptions below) |
-| Source ID reconciliation | in progress (additional backup sources) |
-| Independent patch review and source audit | in progress (first review completed, corrections under way) |
+| Source ID reconciliation | done (all source, price and scenario references reconciled) |
+| Independent patch review and source audit | in progress (first review completed and evidence corrections recorded; fresh review pending) |
 
 ## Verification
 
-Anonymous HTTPS GETs on 2026-12-07 at 09:29–09:30 UTC checked the original 226 source URLs. Final responses were 213 HTTP 200, two HTTP 202 and eleven HTTP 403. The price register uses the same source IDs. The [source register](sources.csv) gives the final status for each request and the destination of each redirect.
+Anonymous HTTPS GETs on 2026-12-07 at 10:13–10:14 UTC checked all 230 registered URLs. After retrying six requests, the final statuses were 227 HTTP 200, two HTTP 202 and one HTTP 403. Four transient access denials and one DNS failure cleared on retry. The [source register](sources.csv) records the final response and any redirect or access limitation.
 
-- Three HTTP 200 responses ended at a different page. Nutritionix redirected to its homepage, Apple to human verification, and the paper PDF to an HTML download screen. The Apple forum reply was readable separately in the public web index. [S018] [S033] [S133]
-- Both HTTP 202 responses returned limited HTML. Separate indexed reads displayed the two journal articles. [S096] [S145]
-- Eleven source URLs denied the direct read. The affected references concern speech in noise, product features and tracker support. [S057] [S128] [S158] [S169] [S177] [S178] [S185] [S186] [S187] [S188] [S196]
+- Three HTTP 200 responses led to a different page. Nutritionix redirected to its homepage, Apple to human verification, and the photo-study PDF to a download preparation screen. The Apple forum answer and the study’s methods and results were readable separately through the public web index. Syndigo’s product page corroborates the monthly CSV offer. [S018] [S033] [S133] [S230]
+- Both HTTP 202 responses had limited HTML. Separate indexed reads displayed the journal articles. The speech-in-noise paper returned HTTP 403 to the workstation. Its publisher text was read through the public index. [S057] [S096] [S145]
+- The retry recovered the nutrition-plugin guide, two Cronometer pages and two Foodvisor pages. Reopening the publisher articles also confirmed what several trackers document about portion corrections and health data direction. Device behavior remains untested. [S124] [S128] [S168] [S170] [S177] [S183] [S185] [S187]
 
-Three further URLs on diary recovery each returned HTTP 200 directly. [S227] [S228] [S229]
-
-Before the backup record was added, the ID check scanned all 49 changed files outside the source register. All 226 registered IDs appear in bracketed citations in Markdown outside this README. There were zero unknown IDs, zero duplicate source IDs and zero unused sources. Every one of the 37 price rows cites a registered source. All eight monthly scenarios reference existing price rows and cite their sources. Whether each source supports the wording of each claim is a separate question for the independent review.
+The ID check scanned all 50 changed files outside the source register. All 230 registered sources have a bracketed citation in substantive Markdown outside this README. The register now indexes each citation by file and section, including source columns in the price and scenario tables. There were zero unknown IDs, duplicate source IDs or unused sources. All 37 prices and eight monthly scenarios resolve to the cited source and price rows. This check measures traceability. Direct review of the source passage is needed to establish what it supports.
 
 Device behavior is NOT VERIFIED, including iOS meal retry after interruption, partial nutrient grants, Samsung nutrition import and Samsung hydration in either direction. [S101] [S102] [S105] [S123] [S125]
 
