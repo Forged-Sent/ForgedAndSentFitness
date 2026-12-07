@@ -5113,7 +5113,7 @@
       "group": "account",
       "availability": "planned",
       "outcome": "Keep his days on his account, see them on a second phone, sign out, and delete his account.",
-      "gap": "Not started. His finished workouts sync in S4a (answer of 2026-11-28). Three questions about that are open in the contract: two phones changing one workout (W1), a running rest timer (W2) and his workout plan (W3).",
+      "gap": "Not started. His finished workouts sync in S4a (answer of 2026-11-28). The three questions about that are decided: a workout travels once, when it is finished (W1); a running rest timer never leaves the phone (W2); his plan syncs as one document he replaces, and the change the server receives last wins (W3).",
       "nextAction": "Approve the S4a contract (FNS-005) or change it; then run prompt P19, which builds it.",
       "waitingOn": "maintainer-approval",
       "items": [
@@ -5131,6 +5131,10 @@
           "blockedBy": [
             "s4a-w1"
           ]
+        },
+        {
+          "label": "His plan is kept on his account and is the same on his other phones",
+          "state": "remaining"
         },
         {
           "label": "Sign out of this phone",
