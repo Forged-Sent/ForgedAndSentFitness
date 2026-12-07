@@ -18,12 +18,15 @@ from review_scope import is_lightweight_path
 # job remains mandatory while platform builds are unnecessary. Review is advisory.
 DOC_ASSET_SUFFIXES = (".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp")
 
-# The Architecture Atlas's sources: page-flow.json, model.json, the recipes,
-# and its page, script and style. No platform build reads them. The
-# architecture-atlas job of ci-gate.yml has no `if:` and so runs on every pull
-# request: it checks the scripts with `node --check`, runs the
-# tooling/architecture tests and builds the Atlas from these files; the policy
-# job runs build_explorer.py --check on them too.
+# Every file under the Architecture Atlas's source folder is documentation,
+# a new one included: page-flow.json, model.json, the recipes, and the Atlas's
+# page, script and style. No platform build (Flutter, iOS, Mac, Windows, the
+# prototype) reads anything in this folder. The architecture-atlas job of
+# ci-gate.yml has no `if:` and so runs on every pull request: it checks the
+# scripts with `node --check`, runs the tooling/architecture tests and builds
+# the Atlas from these files; the policy job runs build_explorer.py --check on
+# them too. A file outside this folder that nothing above names still runs
+# the full matrix.
 ATLAS_SOURCE_PREFIX = "docs/architecture/explorer/"
 
 

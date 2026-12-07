@@ -72,6 +72,14 @@ class ClassificationTests(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertEqual(classify([path]), self.NO_PLATFORM_JOB)
 
+    def test_a_new_file_in_the_atlas_folder_is_documentation_too(self):
+        # Deliberate: the whole folder is the Atlas's, and the
+        # architecture-atlas job, which always runs, builds from it.
+        for path in ("docs/architecture/explorer/new-view.js",
+                     "docs/architecture/explorer/data/screens.json"):
+            with self.subTest(path=path):
+                self.assertEqual(classify([path]), self.NO_PLATFORM_JOB)
+
     def test_atlas_files_with_an_unknown_file_still_run_everything(self):
         self.assertTrue(all(classify([
             "docs/decisions/2026-12-05-brothers-and-the-archived-mentoring.md",
