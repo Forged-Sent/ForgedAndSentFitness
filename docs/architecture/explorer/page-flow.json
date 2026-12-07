@@ -1494,15 +1494,89 @@
     },
     {
       "id": "c-profile",
-      "type": "decision",
-      "label": "Profile",
-      "waitingOn": "maintainer-decision",
-      "detail": "The prototype has two unrelated PR systems. What is shared and what is private needs to be written.",
+      "type": "contract",
+      "label": "Profile (FNS-014) is proposed, not approved",
+      "waitingOn": "maintainer-approval",
+      "detail": "Proposed contract: his own profile on the phone; another man's profile a server projection of what he shares, never a private field or a per-category breakdown (Q2). Four questions in it are open records: which PRs, what another man sees, where progress photos and weigh-ins are kept, and who sees the mission line. Another man's profile waits on S4b.",
       "prompts": [
         "p17",
         "p15"
       ],
-      "family": "No approved contract yet"
+      "contract": "FNS-014",
+      "work": "Profile: proposed contract",
+      "evidence": [
+        {
+          "path": "docs/features/profile/requirements.md"
+        }
+      ]
+    },
+    {
+      "id": "c-profile-prs",
+      "type": "decision",
+      "label": "Which personal records the app keeps, and who sees them",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: worked out from his logs and his own; typed and shared; or both under two names.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-05-profile-personal-records.md",
+      "family": "Profile (FNS-014): questions open in the contract",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-05-profile-personal-records.md"
+        }
+      ]
+    },
+    {
+      "id": "c-profile-visibility",
+      "type": "decision",
+      "label": "What another man in his group sees on his profile",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: name, picture and a shared mission line; that with his week total and shared PRs; or that with his streak.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-05-profile-what-others-see.md",
+      "family": "Profile (FNS-014): questions open in the contract",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-05-profile-what-others-see.md"
+        }
+      ]
+    },
+    {
+      "id": "c-profile-photos",
+      "type": "decision",
+      "label": "Where his progress photos and weigh-ins are kept",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: on the phone with export, as Q8; on his account; or weigh-ins only on the phone.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-05-profile-progress-photos.md",
+      "family": "Profile (FNS-014): questions open in the contract",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-05-profile-progress-photos.md"
+        }
+      ]
+    },
+    {
+      "id": "c-profile-mission",
+      "type": "decision",
+      "label": "Who sees the mission line he writes",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: his group; only he unless he shares it; only he.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-05-profile-mission-line.md",
+      "family": "Profile (FNS-014): questions open in the contract",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-05-profile-mission-line.md"
+        }
+      ]
     },
     {
       "id": "c-settings",
@@ -5712,32 +5786,50 @@
       "availability": "planned",
       "outcome": "Show a brother who he is, without showing what is private.",
       "gap": "Not started. The prototype has two unrelated PR systems.",
-      "nextAction": "Agree what a profile shares; it needs sign-in and groups first.",
+      "nextAction": "Answer the four open questions in FNS-014, then approve or change the contract; another man's profile waits on S4b.",
       "waitingOn": "maintainer-decision",
       "items": [
         {
           "label": "Banner",
-          "state": "remaining"
+          "state": "remaining",
+          "blockedBy": [
+            "c-profile-visibility"
+          ]
         },
         {
           "label": "Creed",
-          "state": "remaining"
+          "state": "remaining",
+          "blockedBy": [
+            "c-profile-mission"
+          ]
         },
         {
           "label": "Stats",
-          "state": "remaining"
+          "state": "remaining",
+          "blockedBy": [
+            "c-profile-visibility"
+          ]
         },
         {
-          "label": "Points breakdown",
-          "state": "remaining"
+          "label": "His own points breakdown, never shown to another man (Q2), with points hidden until server scoring (Q5)",
+          "state": "remaining",
+          "blockedBy": [
+            "s4b"
+          ]
         },
         {
           "label": "Lift PRs",
-          "state": "remaining"
+          "state": "remaining",
+          "blockedBy": [
+            "c-profile-prs"
+          ]
         },
         {
           "label": "Progress photos, private",
-          "state": "remaining"
+          "state": "remaining",
+          "blockedBy": [
+            "c-profile-photos"
+          ]
         },
         {
           "label": "Invite",
@@ -5801,6 +5893,9 @@
         "p17",
         "p15",
         "p10"
+      ],
+      "requirements": [
+        "FNS-014"
       ]
     },
     {
