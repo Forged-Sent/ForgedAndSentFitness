@@ -2,12 +2,15 @@
 kind: decision
 decision_id: 2026-11-30-s4a-w1-two-phones-change-one-workout
 title: What happens when two of his phones change the same workout session without seeing each other?
-status: open
-decided_on:
+status: decided
+decided_on: 2026-12-06
 decided_by: maintainer
 recorded_from: S4a contract revision of 2026-11-30
 affects: FNS-005, FNS-004
 supersedes: none
+option: A
+proposed_by: Chadillac12
+answer_number: 143
 ---
 
 ## Question
@@ -22,7 +25,9 @@ The options, with what each costs, are on the [S4a requirements page](../feature
 
 ## Answer
 
-Not answered yet.
+**A.** A workout travels once, when it is finished. Nothing in progress leaves the phone, so no two phones can change one workout. Two workouts of one day, from two phones, are both kept.
+
+The maintainer's own answer, [answer 143](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/143), given on 2026-12-06.
 
 ## Consequences
 
@@ -31,3 +36,5 @@ Until it is answered, the S4a contract is written for option A and marks every p
 ## Source
 
 Raised in the revision of the S4a contract (FNS-005) on 2026-11-30, branch `claude/s4a-contract-revision`. The maintainer's instructions for that revision said this is not decided and asked for options, a pick, and an open record.
+
+Recorded on 2026-12-06 by the workflow `decision-record.yml` from [answer 143](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/143), which the maintainer posted himself. It is decided only once the pull request that carries this change is merged.
