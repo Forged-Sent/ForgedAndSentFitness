@@ -94,6 +94,16 @@ UNBLOCKS = re.compile(r"^(.*?)[.;]?\s+unblocks when:?\s+(.*)$", re.IGNORECASE)
 LINK_TARGET = re.compile(r"\]\(([^)\s]+)\)")
 INLINE_LINK = re.compile(r"\[([^\]]*)\]\([^)]*\)")
 
+BOARD_UPDATE_BY = "update-by: edit WORK.md; live_status.py remakes this file, which is never committed"
+# What this tool wrote before decision D1 of 2026-12-06, when both views were
+# committed. live_status.py uses it to tell a copy this tool regenerated in the
+# main checkout, which holds nothing that is not in WORK.md, from a hand edit.
+LEGACY_UPDATE_BY = "update-by: edit WORK.md then run tooling/knowledge/work_board.py --write"
+LEGACY_FOCUS_OPEN = ("<!-- work-focus:start (generated from knowledge/WORK.md; edit that table, "
+                     "then run: python tooling/knowledge/work_board.py --write) -->")
+LEGACY_FOCUS_END = "<!-- work-focus:end -->"
+LEGACY_FOCUS = re.compile(r"<!-- work-focus:start[\s\S]*?<!-- work-focus:end -->")
+
 FOCUS_NOTE = ("<!-- Made from WORK.md on this computer by tooling/knowledge/live_status.py or "
               "work_board.py --write. Not committed; do not edit. HOME shows it under "
               "\"Do this next\". -->")
@@ -294,9 +304,7 @@ def _card_lines(card: Card) -> list[str]:
 
 def render_board(cards: list[Card]) -> str:
     """The board exactly as obsidian-kanban 2.0.51 writes one (see OBSIDIAN-SETUP.md)."""
-    out = ["---", "", "kanban-plugin: board", "view-of: WORK.md",
-           "update-by: edit WORK.md; live_status.py remakes this file, which is never committed",
-           "", "---", ""]
+    out = ["---", "", "kanban-plugin: board", "view-of: WORK.md", BOARD_UPDATE_BY, "", "---", ""]
     for lane, lane_cards in by_lane(cards).items():
         out += [f"## {lane}", ""]
         if lane == "Done":
@@ -375,10 +383,63 @@ def render_unreadable(error: WorkBoardError) -> str:
     lines = [FOCUS_NOTE, "",
              "> [!WARNING]",
              "> **The [work board](WORK.md) cannot be read, so there is no next action to show.** "
-             "Fix the rows below, then run `" + REFRESH_COMMAND + "`. The board view was left as "
-             "it was.", ">"]
+             "Fix what is listed below, then run `" + REFRESH_COMMAND + "`. The board view says "
+             "the same until then.", ">"]
     lines += [f"> - {line}" for line in str(error).splitlines()]
     return "\n".join(lines) + "\n"
+
+
+def render_unavailable_board(error: WorkBoardError) -> str:
+    """The board view when WORK.md cannot be read: a notice, never the lanes of an older board."""
+    lines = ["# Work board view", "",
+             "<!-- Made from WORK.md on this computer by tooling/knowledge/live_status.py or "
+             "work_board.py --write. Not committed; do not edit. -->", "",
+             "> [!WARNING]",
+             "> **No lanes are shown because the [work board](WORK.md) cannot be read.** "
+             "Fix what is listed below, then run `" + REFRESH_COMMAND + "`.", ">"]
+    lines += [f"> - {line}" for line in str(error).splitlines()]
+    return "\n".join(lines) + "\n"
+
+
+def legacy_board(cards: list[Card]) -> str:
+    """The board view exactly as this tool wrote it while it was committed."""
+    return render_board(cards).replace(BOARD_UPDATE_BY, LEGACY_UPDATE_BY, 1)
+
+
+def legacy_focus_block(cards: list[Card]) -> str:
+    """HOME's generated block exactly as this tool wrote it while it was committed."""
+    body = render_focus(cards, for_home=True).rstrip("\n")
+    return f"{LEGACY_FOCUS_OPEN}\n## Do this next\n\n{body}\n{LEGACY_FOCUS_END}"
+
+
+def _without_comments_and_fences(text: str) -> list[str]:
+    text = re.sub(r"<!--[\s\S]*?-->", "", text.replace("\r\n", "\n"))
+    kept, fence = [], ""
+    for line in text.split("\n"):
+        mark = re.match(r"^ {0,3}(`{3,}|~{3,})", line)
+        if fence:
+            if mark and mark.group(1)[0] == fence[0] and len(mark.group(1)) >= len(fence):
+                fence = ""
+            continue
+        if mark:
+            fence = mark.group(1)
+            continue
+        kept.append(line)
+    return kept
+
+
+def home_embeds_focus(home: str) -> bool:
+    """Whether HOME shows the focus note: the embed once, on a line of its own, under
+    "Do this next", and not inside a comment or a code fence, where it would show nothing."""
+    found, section = 0, False
+    for line in _without_comments_and_fences(home):
+        heading = HEADING.match(line)
+        if heading:
+            section = _plain(heading.group(1)).lower() == "do this next"
+            continue
+        if line.strip() == FOCUS_EMBED:
+            found += 1 if section else 2      # an embed anywhere else is never right
+    return found == 1
 
 
 def _read(path: Path) -> str | None:
@@ -433,21 +494,25 @@ def refresh(root: Path) -> tuple[list[Path], list[str]]:
     """Make the views in the checkout `root`, as live_status.py does in the main checkout.
 
     Returns the files written and the problems found. When WORK.md cannot be
-    read, the focus note says so, so HOME never shows an old next action as if
-    it were current, and the board view is left as it was. A checkout without
-    WORK.md is left alone.
+    read, or is gone while views from an earlier refresh are still here, both
+    views say so instead, so neither HOME nor the board shows an old plan as if
+    it were current. A checkout that has neither WORK.md nor a view is left alone.
     """
     if _read(root / WORK) is None:
-        return [], []
-    try:
-        return write(root), []
-    except WorkBoardError as error:
-        note = render_unreadable(error)
-        written = []
-        if _read(root / FOCUS) != note:
-            (root / FOCUS).write_bytes(note.encode("utf-8"))
-            written.append(FOCUS)
-        return written, [_console(f"{WORK.as_posix()}: {line}") for line in str(error).splitlines()]
+        if not any((root / path).exists() for path in GENERATED):
+            return [], []
+        error = WorkBoardError(f"{WORK.as_posix()} is missing")
+    else:
+        try:
+            return write(root), []
+        except WorkBoardError as caught:
+            error = caught
+    written = []
+    for path, note in ((BOARD, render_unavailable_board(error)), (FOCUS, render_unreadable(error))):
+        if _read(root / path) != note:
+            (root / path).write_bytes(note.encode("utf-8"))
+            written.append(path)
+    return written, [_console(f"{WORK.as_posix()}: {line}") for line in str(error).splitlines()]
 
 
 def main(argv: list[str] | None = None) -> int:

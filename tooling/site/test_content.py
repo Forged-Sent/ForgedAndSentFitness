@@ -105,6 +105,21 @@ class ContentTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "docs/knowledge/WORK.md: .*Someday"):
                 prepare(root, root / "content", {"generated_at": "now", "pull_requests": []})
 
+    def test_prepare_stops_when_home_does_not_show_the_focus_or_has_no_board_to_show(self):
+        work = "| Step | State | Next action |\n|---|---|---|\n| A | **Next** | Go |\n"
+        for name, home, has_work, message in (
+                ("no embed", "# Home\n\n## Do this next\n\nNothing.\n", True, "must show"),
+                ("embed in a comment", "# Home\n\n## Do this next\n\n<!-- ![[WORK-FOCUS]] -->\n", True, "must show"),
+                ("no work board", "# Home\n\n## Do this next\n\n![[WORK-FOCUS]]\n", False, "WORK.md is missing")):
+            with self.subTest(name), tempfile.TemporaryDirectory() as folder:
+                root = Path(folder)
+                (root / "docs/knowledge").mkdir(parents=True)
+                (root / "docs/HOME.md").write_text(home, encoding="utf-8")
+                if has_work:
+                    (root / "docs/knowledge/WORK.md").write_text(work, encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, "docs/HOME.md: .*" + message):
+                    prepare(root, root / "content", {"generated_at": "now", "pull_requests": []})
+
     def test_audit_checks_subpath_files_and_anchors(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)

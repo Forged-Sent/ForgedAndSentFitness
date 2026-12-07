@@ -120,12 +120,19 @@ def generated_view_problems(root: Path) -> list[str]:
     """
     problems = []
     home = root / work_board.HOME
-    if (root / work_board.WORK).is_file() and home.is_file():
-        text = home.read_text(encoding="utf-8")
-        if work_board.FOCUS_EMBED not in text:
-            problems.append(f"{work_board.HOME.as_posix()} must show the work focus with "
-                            f"{work_board.FOCUS_EMBED} under \"Do this next\"; the note is made "
-                            f"from WORK.md and is never committed")
+    has_work = (root / work_board.WORK).is_file()
+    text = home.read_text(encoding="utf-8") if home.is_file() else None
+    if has_work and text is None:
+        problems.append(f"{work_board.HOME.as_posix()} is missing; it shows the work focus made "
+                        f"from {work_board.WORK.as_posix()}")
+    elif has_work and not work_board.home_embeds_focus(text):
+        problems.append(f"{work_board.HOME.as_posix()} must show the work focus with "
+                        f"{work_board.FOCUS_EMBED} once, on a line of its own under \"Do this "
+                        f"next\", outside any comment or code fence; the note is made from WORK.md "
+                        f"and is never committed")
+    elif not has_work and text is not None and work_board.FOCUS_EMBED in text:
+        problems.append(f"{work_board.HOME.as_posix()} shows the work focus, but "
+                        f"{work_board.WORK.as_posix()} is missing, so nothing can make it")
     try:
         tracked = _git(root, "ls-files", "--", *(p.as_posix() for p in work_board.GENERATED))
     except FileNotFoundError:

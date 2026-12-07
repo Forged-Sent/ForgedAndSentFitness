@@ -405,20 +405,73 @@ class ViewsTest(unittest.TestCase):
             write(self.root)
         self.assertFalse(any((self.root / p).exists() for p in GENERATED))
 
-    def test_refresh_says_when_the_board_cannot_be_read_and_keeps_the_old_board(self):
-        write(self.root)
-        board = (self.root / BOARD).read_bytes()
+    def assert_both_views_say_unreadable(self, reason: str) -> None:
+        focus = (self.root / FOCUS).read_text(encoding="utf-8")
+        board = (self.root / BOARD).read_text(encoding="utf-8")
+        self.assertIn("cannot be read", focus)
+        self.assertIn("No lanes are shown", board)
+        for text in (focus, board):
+            self.assertIn(reason, text)
+            self.assertNotIn("Verify the hosted route", text)   # nothing of the older plan
+        self.assertNotIn("kanban-plugin", board)
+
+    def test_refresh_replaces_both_views_when_the_board_cannot_be_read(self):
+        write(self.root)                                        # good views from an earlier refresh
         self.set_work(SAMPLE.format(state="Someday", action="Go"))
         written, unreadable = refresh(self.root)
-        self.assertEqual(written, [FOCUS])
+        self.assertEqual(set(written), {BOARD, FOCUS})
         self.assertTrue(any("Someday" in line for line in unreadable))
-        self.assertIn("cannot be read", (self.root / FOCUS).read_text(encoding="utf-8"))
-        self.assertNotIn("Verify the hosted route", (self.root / FOCUS).read_text(encoding="utf-8"))
-        self.assertEqual((self.root / BOARD).read_bytes(), board)
+        self.assert_both_views_say_unreadable("Someday")
+        self.assertEqual(refresh(self.root)[0], [])              # a second refresh writes nothing new
+
+    def test_refresh_replaces_both_views_when_work_is_gone(self):
+        write(self.root)
+        (self.root / WORK).unlink()
+        written, unreadable = refresh(self.root)
+        self.assertEqual(set(written), {BOARD, FOCUS})
+        self.assertEqual(unreadable, ["docs/knowledge/WORK.md: docs/knowledge/WORK.md is missing"])
+        self.assert_both_views_say_unreadable("WORK.md is missing")
 
     def test_refresh_writes_both_views_when_the_board_can_be_read(self):
         written, unreadable = refresh(self.root)
         self.assertEqual((set(written), unreadable), ({BOARD, FOCUS}, []))
+
+
+class HomeEmbedTest(unittest.TestCase):
+    def test_the_embed_counts_only_once_on_its_own_line_under_do_this_next(self):
+        good = "# Home\n\n## Do this next\n\n![[WORK-FOCUS]]\n\n> [!NOTE]\n> Made here.\n\n## Where to go\n"
+        self.assertTrue(work_board.home_embeds_focus(good))
+        self.assertTrue(work_board.home_embeds_focus(good.replace("\n", "\r\n")))
+        for name, home in {
+                "missing": "# Home\n\n## Do this next\n\nNothing.\n",
+                "in a comment": "# Home\n\n## Do this next\n\n<!--\n![[WORK-FOCUS]]\n-->\n",
+                "in a fence": "# Home\n\n## Do this next\n\n```text\n![[WORK-FOCUS]]\n```\n",
+                "under another heading": "# Home\n\n## Do this next\n\nx\n\n## Where to go\n\n![[WORK-FOCUS]]\n",
+                "twice": "# Home\n\n## Do this next\n\n![[WORK-FOCUS]]\n![[WORK-FOCUS]]\n",
+                "inside a sentence": "# Home\n\n## Do this next\n\nSee ![[WORK-FOCUS]] here.\n"}.items():
+            with self.subTest(name):
+                self.assertFalse(work_board.home_embeds_focus(home))
+
+    def test_the_home_page_in_this_repository_embeds_it(self):
+        home = Path(__file__).resolve().parents[2] / HOME
+        self.assertTrue(work_board.home_embeds_focus(home.read_text(encoding="utf-8")))
+
+
+class LegacyViewsTest(unittest.TestCase):
+    """The views as this tool wrote them while they were committed, for live_status.py's first pull."""
+
+    def test_legacy_board_differs_from_the_new_one_only_in_its_update_line(self):
+        cards = parse_work(work(BASE_ROWS))
+        old, new = work_board.legacy_board(cards), render_board(cards)
+        self.assertIn(work_board.LEGACY_UPDATE_BY, old)
+        self.assertEqual(old.replace(work_board.LEGACY_UPDATE_BY, work_board.BOARD_UPDATE_BY), new)
+
+    def test_legacy_focus_block_is_the_old_marked_block_with_links_from_docs(self):
+        block = work_board.legacy_focus_block(parse_work(work(BASE_ROWS)))
+        self.assertTrue(block.startswith(work_board.LEGACY_FOCUS_OPEN + "\n## Do this next\n\n> **"))
+        self.assertTrue(block.endswith("Later 1.\n" + work_board.LEGACY_FOCUS_END))
+        self.assertIn("Task: [Review gate](knowledge/PR-STATUS.md)", block)
+        self.assertEqual(work_board.LEGACY_FOCUS.search("x\n" + block + "\ny").group(0), block)
 
 
 class NotInGitTest(unittest.TestCase):

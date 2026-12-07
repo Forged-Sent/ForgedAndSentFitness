@@ -315,34 +315,49 @@ def pull(vault: Path) -> str:
     return f"Could not fast-forward {vault}:\n{message}"
 
 
-# Written by work_board.py --write before decision D1 of 2026-12-06, when the
-# board view was committed and HOME held the "Do this next" block itself.
-OLD_FOCUS = re.compile(r"<!-- work-focus:start[\s\S]*?<!-- work-focus:end -->")
-
-
 def only_generated_change(vault: Path, path: str) -> bool:
-    """Whether the uncommitted edit to `path` is only a regenerated work view.
+    """Whether the uncommitted edit to `path` is exactly what the old generator wrote.
 
     Before decision D1 of 2026-12-06 the board view was committed and HOME held
     the "Do this next" block, and `work_board.py --write` rewrote both in this
-    checkout. Such an edit holds nothing that is not in WORK.md, and the pull
-    that removes the committed copies would stop on it. The board view counts
-    whole; HOME counts only when nothing but that block differs from HEAD.
+    checkout. The pull that removes the committed copies would stop on such an
+    edit. It may be put back only when it holds nothing that is not in WORK.md:
+    the file must be, byte for byte apart from line endings, what that generator
+    makes from this checkout's WORK.md as it stands or as committed (for HOME,
+    the committed page with only its block remade). A hand edit, a dragged card
+    or a view made from some other WORK.md is never put back, and the pull
+    stops on it as before.
     """
-    if path == work_board.BOARD.as_posix():
-        return True
-    if path != work_board.HOME.as_posix():
+    if path not in (work_board.BOARD.as_posix(), work_board.HOME.as_posix()):
         return False
-    code, committed = run(["git", "show", f"HEAD:{path}"], vault)
     try:
-        current = (vault / path).read_bytes().decode("utf-8")
+        current = (vault / path).read_bytes().decode("utf-8").replace("\r\n", "\n")
     except (OSError, UnicodeDecodeError):
         return False
-
-    def outside(text: str) -> str:
-        return OLD_FOCUS.sub("", text.replace("\r\n", "\n"))
-    return (code == 0 and OLD_FOCUS.search(committed) is not None
-            and outside(committed) == outside(current))
+    sources = []
+    working = vault / work_board.WORK
+    if working.is_file():
+        sources.append(working.read_bytes().decode("utf-8", errors="replace"))
+    code, committed_work = run(["git", "show", f"HEAD:{work_board.WORK.as_posix()}"], vault)
+    if code == 0:
+        sources.append(committed_work)
+    code, committed = run(["git", "show", f"HEAD:{path}"], vault)
+    committed = committed.replace("\r\n", "\n") if code == 0 else ""
+    for source in sources:
+        try:
+            cards = work_board.parse_work(source)
+        except work_board.WorkBoardError:
+            continue
+        if path == work_board.BOARD.as_posix():
+            wanted = work_board.legacy_board(cards)
+        else:
+            if not work_board.LEGACY_FOCUS.search(committed):
+                return False
+            block = work_board.legacy_focus_block(cards)
+            wanted = work_board.LEGACY_FOCUS.sub(lambda _: block, committed, count=1)
+        if current == wanted:
+            return True
+    return False
 
 
 def restore_landed_edits(vault: Path) -> dict[str, bytes]:
@@ -402,7 +417,9 @@ def main() -> int:
         print(f"Wrote {vault / path}")
     for line in unreadable:
         print(f"ERROR: {line}")
-    return 0
+    if unreadable:
+        print("ERROR: the board view and \"Do this next\" show this notice until the work board can be read.")
+    return 1 if unreadable else 0
 
 
 if __name__ == "__main__":

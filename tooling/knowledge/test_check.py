@@ -60,8 +60,17 @@ class KnowledgeValidationTest(unittest.TestCase):
         home = self.root / "docs" / "HOME.md"
         home.write_text("# Home\n\n## Do this next\n\nNothing here.\n", encoding="utf-8")
         self.assertTrue(any("![[WORK-FOCUS]]" in error for error in validate(self.root)))
+        home.write_text("# Home\n\n## Do this next\n\n<!-- ![[WORK-FOCUS]] -->\n", encoding="utf-8")
+        self.assertTrue(any("![[WORK-FOCUS]]" in error for error in validate(self.root)))
         home.write_text("# Home\n\n## Do this next\n\n![[WORK-FOCUS]]\n", encoding="utf-8")
         self.assertEqual(validate(self.root), [])
+        home.unlink()
+        self.assertTrue(any("docs/HOME.md is missing" in error for error in validate(self.root)))
+
+    def test_home_that_shows_the_focus_needs_a_work_board(self):
+        (self.root / "docs" / "HOME.md").write_text("# Home\n\n## Do this next\n\n![[WORK-FOCUS]]\n",
+                                                    encoding="utf-8")
+        self.assertTrue(any("WORK.md is missing" in error for error in validate(self.root)))
 
     def test_a_committed_or_staged_work_view_fails(self):
         def git(*args):

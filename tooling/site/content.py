@@ -216,20 +216,28 @@ def work_views(pages: dict[str, str]) -> None:
     """Make the board view and HOME's "Do this next" from the staged WORK.md.
 
     Neither is committed, so a local copy is never published and the site
-    always shows the WORK.md it builds. A WORK.md the generator cannot read
-    stops main's build, as it fails ci-gate.
+    always shows the WORK.md it builds. A WORK.md the generator cannot read, a
+    HOME that does not show the focus where it belongs, or a HOME that shows it
+    with no WORK.md to make it from, stops main's build, as each fails ci-gate.
     """
+    embed = WORK_BOARD["FOCUS_EMBED"]
     work = pages.get("knowledge/WORK.md")
+    home = pages.get("index.md")
     if work is None:
+        if home is not None and embed in home:
+            raise ValueError(f"docs/HOME.md: shows {embed} but docs/knowledge/WORK.md is missing")
         return
     try:
         cards = WORK_BOARD["parse_work"](work)
     except ValueError as error:
         raise ValueError(f"docs/knowledge/WORK.md: {error}") from error
     pages["knowledge/WORK-BOARD-VIEW.md"] = WORK_BOARD["render_board"](cards)
-    if "index.md" in pages:
-        pages["index.md"] = pages["index.md"].replace(
-            WORK_BOARD["FOCUS_EMBED"], WORK_BOARD["render_focus"](cards, for_home=True).rstrip("\n"))
+    if home is not None:
+        if not WORK_BOARD["home_embeds_focus"](home):
+            raise ValueError(f"docs/HOME.md: must show {embed} once, on a line of its own under "
+                             f"\"Do this next\"")
+        pages["index.md"] = home.replace(
+            embed, WORK_BOARD["render_focus"](cards, for_home=True).rstrip("\n"))
 
 
 def prepare(root: Path, destination: Path, snapshot: dict) -> dict:

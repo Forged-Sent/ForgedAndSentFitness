@@ -17,7 +17,7 @@ Prefer cards? Open the [teaching board](knowledge/TEACHING-BOARD.md). It holds l
 
 ## Where to go
 
-- **Work board** → [Board view](knowledge/WORK-BOARD-VIEW.md) (Kanban lanes in Obsidian, headings elsewhere) · [Source table](knowledge/WORK.md) (change status here)
+- **Work board** → [Board view](knowledge/WORK-BOARD-VIEW.md) (Kanban lanes in Obsidian, headings on the website; made where it is read, so not on GitHub) · [Source table](knowledge/WORK.md) (change status here)
 - **Resume a task** → [Agent prompts for each step](reviews/2026-11-10-prototype-to-flutter/03-AGENT-PROMPTS.md) · [Paused task notes and open steps](knowledge/RESUME.md)
 - **Find a note** → [Decisions](reviews/2026-11-10-prototype-to-flutter/01-DECISIONS.md) · [Plan and why](reviews/2026-11-10-prototype-to-flutter/00-START-HERE.md) · [System and ADRs](architecture/SYSTEM.md) · more under **Find things** below
 - **Pull requests** → **Needs your attention**, the next section · [Live list on GitHub](https://github.com/Forged-Sent/ForgedAndSentFitness/pulls)

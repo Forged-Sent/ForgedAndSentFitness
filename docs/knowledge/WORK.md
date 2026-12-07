@@ -2,7 +2,7 @@
 
 The one board for this project. Each pull request edits its own row **in the same pull request, written as it will be true once that pull request merges**. Nothing here records CI or merge state; open the linked pull request or the [live list](https://github.com/Forged-Sent/ForgedAndSentFitness/pulls) for that.
 
-**Board view:** [five lanes, one card per row](WORK-BOARD-VIEW.md). It and "Do this next" on [HOME](../HOME.md) are made from this page where they are read, and never committed; see **How to update this page** at the bottom.
+**Board view:** [five lanes, one card per row](WORK-BOARD-VIEW.md), in Obsidian once `python tooling/knowledge/live_status.py --pull` has made it, and on the website. It is not in Git, so on GitHub that link leads nowhere. It and "Do this next" on [HOME](../HOME.md) are made from this page where they are read, and never committed; see **How to update this page** at the bottom.
 
 Plan and reasoning: [prototype-to-Flutter review](../reviews/2026-11-10-prototype-to-flutter/00-START-HERE.md). Prompts for each row: [agent prompts](../reviews/2026-11-10-prototype-to-flutter/03-AGENT-PROMPTS.md).
 
