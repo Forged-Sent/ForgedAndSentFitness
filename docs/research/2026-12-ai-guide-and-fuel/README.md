@@ -10,6 +10,8 @@ With optional health export, confirmed nutrients and water enter the phone’s h
 
 **Three risks identified so far.** A catalogue can permit search yet restrict saving nutrient history. A phone can support the app yet lack the speech or generation capability the man needs. A well-formed proposal can still pick the wrong food, serving, movement or load. The trade studies distinguish legal terms, runtime checks and user corrections. [S012] [S034] [S036] [S062] [S066] [S087] [S095] [S096]
 
+A devotional guide could offer reviewed readings by topic without sending a concern or journal entry anywhere. The pilot already has 366 dated readings. Matching a situation to one needs editorial work. Replacing the scheduled reading would require a change to FNS-002. [S146] [S147] [S148]
+
 ## Status
 
 | Piece | Status |
@@ -31,7 +33,7 @@ With optional health export, confirmed nutrients and water enter the phone’s h
 | [Guide A · dictation and shortcuts](ai-guide.md) | done |
 | [Guide B · turning words into actions](ai-guide.md#b-turning-words-into-an-entry-he-can-check) | done |
 | Guide C · navigating the app | not started |
-| Guide D · choosing a devotional | not started |
+| [Guide D · choosing a devotional](ai-guide.md#d-choosing-a-devotional) | done |
 | Guide E · rules, safety and cost | not started |
 | Guide · whole shapes and implications for records | not started |
 | Monthly cost model and CSV | not started |

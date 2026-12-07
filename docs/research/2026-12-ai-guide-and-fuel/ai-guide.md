@@ -112,3 +112,50 @@ These proposed fixtures illustrate the evaluation set. Build further cases from 
 **CI proposal.** Replay versioned synthetic responses, including refusals, invalid IDs, malformed JSON, missing units and delayed replies, in the emulator-first configuration. Assert zero writes before consent and zero forbidden actions, compare exact fields after Save, retry with the same ID, reopen the database and check the result. Separate transcript errors from interpretation errors by feeding both clean text and fixed synthetic transcription mistakes. Verify offline manual entry and cancellation on the same fixtures. Such tests verify app handling of known responses. They cannot measure a live model. [S066] [S076] [S083] [S086]
 
 **Separate release evaluation, if later authorized.** Use only synthetic public inputs on explicitly approved test devices/accounts. Freeze model, schema, prompt, library revision, locale and test set. Run the same cases across engines and supported device families. Record first-choice exact action and fields, unsafe false acceptances, missed negation, correct abstentions, edits per accepted card, and median and slow-tail time from end of speech to editable card. Count unavailable phones and timeouts in the outcome for all attempts. Score corrected cards separately. Compare against manual and local-rule baselines and the previous model. Pilot accuracy, latency and correction burden are NOT VERIFIED. Acceptance thresholds and a release decision belong to the maintainer. [S057] [S061] [S062] [S083] [S096]
+
+## D. Choosing a devotional
+
+A man could open **Find a reading**, pick a topic or describe what he wants, and see a single invitation such as “You chose grief. Open a reading selected for that topic?” The sentence would come from a reviewed template. The button would open the existing reading in its own view. The guide would return only a catalogue ID and a permitted reason, with no generated devotional, excerpt, Scripture quotation, interpretation or personal counsel. A bereaved man could also choose **Browse topics** or **Return to today** without explaining his loss. These are design options. [S146] [S147] [T6 selection and costs](trade-studies/T6-devotional-selection.md)
+
+### What the pilot library contains
+
+The maintainer confirmed the v254 readings as the pilot collection. FNS-002 assigns today's reading by local month and day, repeating annually. A local parse of the seed found **366 dated readings** including leap day. All have a headline, opening prayer, reference, reading text, “In Jesus” paragraph, reflection prompt and action. A series label occurs on 29 dates. The optional flags occur on 48 dates for Sent and 55 for Spirit-led. The contract treats both as display text. Each of the 12 month records has a name, theme and tag. The schema has no per-reading field for life situation, review of a recommendation, contraindication, or successor reading. How many readings an editor would approve for grief or new parenthood is NOT VERIFIED. [S146] [S147]
+
+| Proposed use | Minimum information | Relationship to the daily reading |
+|---|---|---|
+| A reading for what he faces | He selects a topic or supplies words for this search. Local matching can discard the request on dismissal. Hosted matching would disclose those words. | A companion card could open it without changing today's box. Allowing him to substitute it would change FNS-002's scheduled reading and would need a decision on completion and undo. [S042] [S146] [S147] |
+| A short series for a season | A chosen topic, reviewed ordered reading IDs and the next position, kept locally. No dates of a birth, death or job loss are needed. | A separate **Continue series** action could sit beside Today. A series that occupies the daily slot would need rules for starting, skipping, resuming and returning to the calendar. [S146] [S147] [S155] [S156] |
+| What to read after one he finished | The ID of the reading he just opened or completed and a reviewed next ID. A **Next in series** link needs no profile of his beliefs. | A link after the reader could be optional and unscored. Assigning tomorrow's reading from his history would alter the annual cycle. Opening a suggestion should never itself emit a completion event. [S147] [S148] [S154] |
+
+### What the editors would do
+
+One proposed pilot vocabulary covers grief, anger, reconciliation, loneliness, parenting, work or loss of work, gratitude, rest and service. The list is an editorial starting point. For each theme an editor would read the full entry, record the intended situation, unsuitable contexts, a short navigation label and any deliberate next reading. Another editor would approve or decline the association. Record the reading key and content version so an edit can retire a stale tag. A model might propose a topic from an approved local description. Approval of the actual association would still belong to a person. A cloud tagging workflow would separately need a decision about the material it may receive. [S146] [S147] [S151] [S152]
+
+A proposed publication minimum is one reviewed match for a named reading, two distinct approved matches before offering **Another reading**, and three deliberately ordered readings before advertising a three-part series. These are minimums for the promised interaction. They do not establish pastoral suitability. Leave empty themes unpublished or show a plain no-match message and offer the calendar reading. For a small collection, an editor can inspect every result for each launch theme. Test synonyms, negation, ambiguous terms and unrelated situations with synthetic scenarios. Count inappropriate matches and correct abstentions as well as accepted matches. Freeze ratings before comparing lexical and semantic retrieval. Domain-specific performance and pilot handset latency are NOT VERIFIED. [S146] [S150] [S151] [S152]
+
+### Where other apps draw the boundary
+
+| App | Documented pattern | Relevance to this choice |
+|---|---|---|
+| YouVersion | Android offers topic keywords, suggestions based on completed plans, and options to sample or save. [S154] | A reader can choose explicitly or resume from history. The page does not establish where its ranking runs. |
+| Hallow | Discover searches titles or keywords and distinguishes a single session from a collection and a category. [S155] | A man can recognize whether he is opening one reading or committing to a series. |
+| Glorify | Describes a daily devotional and separate multiday audio courses. [S156] | A scheduled devotional and an optional journey can coexist as distinct entry points. |
+| Bible Chat | Its terms describe informational and devotional use, exclude medical, psychological and pastoral counselling, and direct people in distress toward human support. [S157] | A published scope gives readers boundaries. The terms alone do not verify the app's response to a particular message. |
+| Logos | Smart Search can produce a synopsis with links to the material that informed it. [S158] | A direct link lets the man inspect the original work. In this proposal the guide would use an editorial label and a link, without generating a synopsis. |
+
+### What a private reflection could contribute
+
+| Option for the maintainer | Data read and destination | Consequence |
+|---|---|---|
+| No free text | Only the topic he taps. The selector reads neither guide prose nor journal entries. | Smallest exposure. He must recognize a topic himself. [S148] [S149] |
+| Only what he tells the guide now | The selector accepts an explicit request. Local and hosted variants have different destinations. The journal is outside the input. | Natural phrasing is possible. A cloud option would disclose a concern even if he never kept a journal. [S042] [S148] [S153] |
+| Journal-assisted, on device only | With a new permission decision, match a deliberately selected entry locally. Keep text, derived vector and result out of logs, analytics and backups outside the pilot rules. | Requires an explanation at the point of access, a delete path for any derived data and an alternative for unsupported phones. Current local storage alone grants no AI access. [S148] [S149] [S152] |
+| He chooses per entry whether to send an excerpt | Preview the selected excerpt, destination and purpose before sending. Any cloud copy would cross the existing Q8 boundary. | Would require a changed, approved journal contract, processor terms and a decision on deletion limits. A tap cannot retroactively amend Q8 or recall provider monitoring data. [S042] [S148] [S149] |
+
+In all four proposals, matching and selection would supply no points or group-visible signals. Choosing a devotional, selecting a topic or mentioning distress would never request prayer from the group. The fast-day prayer action remains a separate explicit action. [S148]
+
+### Distress and the limit of the guide
+
+The decided FNS-008 record covers **one fixed emergency line on the workout Stop screen**, with no symptom list, questions or storage. Its exact words remain an open decision. Neither record approves wording for the guide or a rule that classifies a private spiritual concern as an emergency. [S159] [S160]
+
+For the guide, one option would provide an always-available human-help link and suppress reading suggestions when a man explicitly asks for urgent help. Another would also recognize distress language locally and show separately reviewed help text. The latter adds the risks of missing a cry for help and interrupting an ordinary request about grief. Either would require a guide-specific decision on trigger, locales, wording, destination and fallback before release. There would be no diagnostic questions, therapeutic advice, pastoral interpretation, silent group notification or retained risk label. A false match should be dismissible. No distress detector or safety outcome was tested. [S148] [S149] [S157] [S159] [S160]
