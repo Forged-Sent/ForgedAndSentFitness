@@ -37,7 +37,7 @@ A devotional guide could offer reviewed readings by topic without sending a conc
 | [Guide E · store rules, legal scope, safety, operating controls and Atlas placement](ai-guide.md#e-rules-safety-and-operating-cost) | done (combined costs tracked separately below) |
 | [Guide · first-release options and implications for records](ai-guide.md#first-release-options) | done |
 | [Monthly cost model](cost-model.md) and [inputs and outputs](cost-model.csv) | done |
-| Existing Fuel record · first release | not started |
+| [Existing Fuel record · first release](../../decisions/2026-12-05-fuel-first-release.md) | done |
 | Existing Fuel record · food source | not started |
 | Existing Fuel record · food mode | not started |
 | Existing Fuel record · calorie targets | not started |
