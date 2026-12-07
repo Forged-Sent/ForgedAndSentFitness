@@ -141,3 +141,19 @@ One deliberate difference: the prototype works out the day of the year from elap
 - [x] Maintainer: confirmed the two rules taken from the prototype, on 2026-11-12.
 - [x] S1b: v254's readings in `seed/devotionals.json` and the app's copy; the headline, the tags and "In Jesus" on the reading; tests and golden images.
 - [ ] Maintainer: approve this contract, or say what to change.
+
+## Proposed addition, written after the approval: Settings after the profile decision of 2026-12-07
+
+**This section is not part of what the maintainer approved on 2026-11-19, and nothing in it is built.** It records what his decision on the profile (record [`2026-12-07-c-profile`](../../decisions/2026-12-07-c-profile.md), answer 156) changes in this contract, which covers Settings as S1 built it. It changes nothing approved above.
+
+**Decided 2026-12-07**, the parts of his answer that touch this page:
+
+- "Settings: one switch, "Show my lift numbers to the group," off by default."
+- "Private by default: the PR weight and reps, progress photos, body weight and measurements, food and fasting, journal, and faith points (we already decided those stay hidden for each man)." Faith points stay as Q5 and ADR-0009 leave them: never shown to another man, and on his own Today no point values, apart from the preview switch above, off by default.
+
+**What follows here:**
+
+- Settings gains the switch "Show my lift numbers to the group", off by default, when there is a group to show them to and a profile another man can open. Neither exists before groups (S4b, FNS-006) and the profile (the Atlas item `c-profile`), so nothing is built yet, and Settings as built is unchanged: the preview points switch, the scripture credits and the build status.
+- Where the switch is kept, and how another man's view of his profile is held to it, belong to the contract that builds the profile, with the answer's own test: "another man's profile never shows a private field". Group reads are authorized on the server (`AGENTS.md`), so a switch kept only on his phone could not hold another man's view to it.
+
+**Not verified:** nothing in this section is built or run.
