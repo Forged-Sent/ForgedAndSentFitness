@@ -49,7 +49,7 @@ A devotional guide could offer reviewed readings by topic without sending a conc
 | [New record · saved meals and recipes](../../decisions/2026-12-07-fuel-saved-meals-and-recipes.md) | done |
 | [New record · dictation](../../decisions/2026-12-07-guide-dictation.md) | done |
 | [New record · system shortcuts](../../decisions/2026-12-07-guide-system-shortcuts.md) | done |
-| New record · AI hosting | not started |
+| [New record · AI hosting](../../decisions/2026-12-07-guide-entry-processing.md) | done |
 | New record · AI access to task context | not started |
 | New record · confirming an entry | not started |
 | New record · first-release guide scope | not started |
