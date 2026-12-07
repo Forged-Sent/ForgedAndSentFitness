@@ -57,7 +57,7 @@ A devotional guide could offer reviewed readings by topic without sending a conc
 | [New record · devotional placement](../../decisions/2026-12-07-guide-devotional-placement.md) | done |
 | [New record · devotional tagging](../../decisions/2026-12-07-guide-devotional-tagging.md) | done |
 | [New record · reflections and prayers](../../decisions/2026-12-07-guide-private-writing.md) | done |
-| New record · guide response to distress | not started |
+| [New record · guide response to distress](../../decisions/2026-12-07-guide-human-help.md) | done |
 | New record · off switch and spending limits | not started |
 | Fuel contract blockers | not started |
 | Fuel Atlas evidence | not started |
