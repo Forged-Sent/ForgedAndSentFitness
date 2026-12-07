@@ -28,7 +28,7 @@ A devotional guide could offer reviewed readings by topic without sending a conc
 | [Fuel 2 · food data and barcode capture](fuel.md) | done |
 | [Fuel 3 · photo entry](fuel.md#3-photo-entry) | done |
 | [Fuel 4 · comparison of other trackers](fuel.md#4-how-other-trackers-handle-the-same-meal) | done (undocumented features marked NOT VERIFIED) |
-| Fuel 5 · stored entries | not started |
+| [Fuel 5 · stored entries, recipes, export and erase](fuel.md#5-what-survives-when-a-food-changes) | done |
 | Fuel · whole shapes and implications for records | not started |
 | [Guide A · dictation and shortcuts](ai-guide.md) | done |
 | [Guide B · turning words into actions](ai-guide.md#b-turning-words-into-an-entry-he-can-check) | done |
