@@ -4,6 +4,7 @@ from __future__ import annotations
 from pathlib import Path, PurePosixPath
 import posixpath
 import re
+import runpy
 import shutil
 from urllib.parse import quote, unquote, urlsplit
 
@@ -11,6 +12,10 @@ from collect import REPOSITORY
 from link_rewrite import repository_path, rewrite_links
 
 REPO_URL = f"https://github.com/{REPOSITORY}"
+# The work views are never committed (decision D1 of 2026-12-06); the site makes
+# them from WORK.md with the same generator the main checkout uses.
+WORK_BOARD = runpy.run_path(str(Path(__file__).resolve().parents[1] / "knowledge" / "work_board.py"))
+GENERATED_VIEWS = ("knowledge/WORK-BOARD-VIEW.md", "knowledge/WORK-FOCUS.md")
 EXCLUDED = ("knowledge/archive/", "knowledge/handoffs/TEMPLATE.md")
 ASSETS = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".pdf", ".base"}
 RESUME_QUERIES = {
@@ -207,6 +212,36 @@ def links(text: str, path: str, included: set[str]) -> str:
     return rewrite_links(text, destination, wiki)
 
 
+def work_views(pages: dict[str, str]) -> None:
+    """Make the board view and HOME's "Do this next" from the staged WORK.md.
+
+    Neither is committed, so a local copy is never published and the site
+    always shows the WORK.md it builds. A WORK.md the generator cannot read, a
+    HOME that does not show the focus where it belongs, or a HOME that shows it
+    with no WORK.md to make it from, stops main's build, as each fails ci-gate.
+    """
+    embed = WORK_BOARD["FOCUS_EMBED"]
+    work = pages.get("knowledge/WORK.md")
+    home = pages.get("index.md")
+    if work is None:
+        if home is not None and embed in home:
+            raise ValueError(f"docs/HOME.md: shows {embed} but docs/knowledge/WORK.md is missing")
+        return
+    try:
+        cards = WORK_BOARD["parse_work"](work)
+    except ValueError as error:
+        raise ValueError(f"docs/knowledge/WORK.md: {error}") from error
+    pages["knowledge/WORK-BOARD-VIEW.md"] = WORK_BOARD["render_board"](cards)
+    if home is not None:
+        span = WORK_BOARD["focus_embed_span"](home)
+        if span is None:
+            raise ValueError(f"docs/HOME.md: must show {embed} once, on a line of its own under "
+                             f"\"Do this next\"")
+        # Only the live embed: a literal copy in an example or a comment stays as written.
+        start, end = span
+        pages["index.md"] = home[:start] + WORK_BOARD["render_focus"](cards, for_home=True).rstrip("\n") + home[end:]
+
+
 def prepare(root: Path, destination: Path, snapshot: dict) -> dict:
     docs = root / "docs"
     pages: dict[str, str] = {}
@@ -219,7 +254,7 @@ def prepare(root: Path, destination: Path, snapshot: dict) -> dict:
             raise ValueError(f"docs/{path}: path: reserved for generated site content")
         if file.is_symlink() or not allowed(path) or not file.is_file():
             continue
-        if file.suffix == ".md" and path != "knowledge/LIVE.md":
+        if file.suffix == ".md" and path != "knowledge/LIVE.md" and path not in GENERATED_VIEWS:
             pages[path] = file.read_text(encoding="utf-8")
         elif file.suffix.lower() in ASSETS:
             assets.append((path, file))
@@ -228,6 +263,7 @@ def prepare(root: Path, destination: Path, snapshot: dict) -> dict:
     # Quartz full-page transclusion inserts its own H1 in addition to LIVE's H1.
     # Inline this generated view under HOME's existing heading in the staged copy.
     pages["index.md"] = pages["index.md"].replace("![[LIVE]]", live_page(snapshot, "").split("\n", 1)[1].lstrip())
+    work_views(pages)
     decide = snapshot.get("decide")
     if decide:
         # One click from the home page. Only the site has this page, so only the staged copy links it.

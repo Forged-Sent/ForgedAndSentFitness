@@ -21,7 +21,7 @@ The maintainer's vault is the repository folder of the `main` checkout, `C:\ws_c
 | View | What it actually contains | What you edit |
 |---|---|---|
 | [WORK](../knowledge/WORK.md) | The canonical project rows, branches and next actions | Your assigned row, with the task change |
-| [Generated work board](../knowledge/WORK-BOARD-VIEW.md) | One card per WORK row, in five lanes | Edit WORK, then regenerate; do not drag cards |
+| [Generated work board](../knowledge/WORK-BOARD-VIEW.md) | One card per WORK row, in five lanes, made on your computer and never committed | Edit WORK; do not drag cards |
 | [Teaching board](../knowledge/TEACHING-BOARD.md) | Navigation cards for this lesson; no live product status | Normally just follow the links |
 | [Active handoffs Base](../knowledge/ACTIVE-TASKS.base) | Notes in `knowledge/handoffs` with `status: active` | The note's properties, only when accurate |
 | [Live status](../knowledge/LIVE.md) | Generated PR/check information and local unpublished commits | Refresh it; never type status into it |
@@ -34,7 +34,7 @@ The Base's Kanban is a **different feature**: core Bases in Obsidian 1.14+. It g
 
 ## Refresh the project board
 
-The [generated work board](../knowledge/WORK-BOARD-VIEW.md), [setup guide](../knowledge/OBSIDIAN-SETUP.md), and `tooling/knowledge/work_board.py` are included with this course. WORK is the source; the board and HOME's **Do this next** block are derived views.
+The [generated work board](../knowledge/WORK-BOARD-VIEW.md), [setup guide](../knowledge/OBSIDIAN-SETUP.md), and `tooling/knowledge/work_board.py` are included with this course. WORK is the source; the board and HOME's **Do this next** are views made from it where they are read, and never committed (decision D1 of 2026-12-06).
 
 After changing your assigned row, run these from the repository root:
 
@@ -43,7 +43,7 @@ python tooling/knowledge/work_board.py --write
 python tooling/knowledge/check.py
 ```
 
-Commit WORK and both generated views with the task. **Expect:** the board's lanes and HOME match WORK, and the check passes. Dragging a generated card only edits the view; the next refresh restores it from WORK. The teaching board holds lesson links and is separate from these generated task statuses.
+Commit WORK with the task, and nothing else from this step: `--write` makes the two views in your checkout, where Git ignores them. **Expect:** the board's lanes and HOME's **Do this next** match WORK, `git status` lists no view, and the check passes. Dragging a generated card only edits the view; the next refresh restores it from WORK. The teaching board holds lesson links and is separate from these generated task statuses.
 
 If these files are absent in an older checkout, update that checkout through the project's normal branch workflow first. Follow the [setup guide](../knowledge/OBSIDIAN-SETUP.md) for plugin settings and prior UI test evidence; do not copy an old generated board into another checkout.
 
@@ -53,7 +53,7 @@ If these files are absent in an older checkout, update that checkout through the
 2. Read its **next action**, branch/PR and linked prompt. A decision answer is design intent, not proof the feature exists.
 3. Open that task's code worktree in VS Code and the agent app. Keep one writer per task.
 4. Use the [101 prompt](PROJECT-101.md#copy-a-prompt). You can also [run/check it yourself](RUN-COMMANDS.md).
-5. In the task branch, update the work row and relevant documentation, regenerate the board views, and run the check above. Inspect `git diff` before sharing.
+5. In the task branch, update the work row and relevant documentation, and run the check above. Inspect `git diff` before sharing.
 6. Use the PR for the handoff once it exists. After merge, refresh the main checkout.
 
 If you accidentally edit notes in the main vault, preserve the edit and show the maintainer `git status`. Do not reset it away or start an automatic sync to make the warning disappear.

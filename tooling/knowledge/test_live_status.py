@@ -3,6 +3,9 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import subprocess
 import unittest
+from unittest import mock
+
+import work_board
 
 from live_status import (BOARD, DECISIONS, agent_actions, attention, board_cell, checks_cell,
                          checks_summary, local_edits, open_decisions, optional_failing, pull, render,
@@ -330,6 +333,125 @@ class UnpublishedBranchesTest(TwoClones):
         found = {name: missing for name, _, _, missing in unpublished_branches(vault)}
         self.assertEqual(found, {"local-only": "the whole branch", "ahead-of-its-upstream": "1 commit",
                                  "cut-from-the-remote": "2 commits"})
+
+
+NEW_HOME = "# Home\n\n## Do this next\n\n![[WORK-FOCUS]]\n\n## Where to go\n"
+WORK_TEXT = "| Step | State | Next action |\n|---|---|---|\n| Ship it | **Next** | Open the prompt |\n"
+# The committed views were made from an older board, as two clean merges could leave them.
+STALE_WORK = "| Step | State | Next action |\n|---|---|---|\n| Ship it | **Later** | — |\n"
+
+
+def old_home(work: str) -> str:
+    """HOME as work_board.py wrote it while its block was committed."""
+    block = work_board.legacy_focus_block(work_board.parse_work(work))
+    return f"# Home\n\nOpen this page first.\n\n{block}\n\n## Where to go\n"
+
+
+class FirstPullWithoutCommittedViewsTest(TwoClones):
+    """The pull that lands decision D1 of 2026-12-06 removes the committed views.
+
+    A workstation may hold copies that `work_board.py --write` remade there,
+    which used to be the rule. A copy that is exactly what the old generator
+    makes from this checkout's WORK.md holds nothing else, so it must not stop
+    that pull. Anything else, a hand edit included, still stops it and is kept.
+    """
+
+    def setUp(self):
+        super().setUp()
+        self.git(self.vault, "pull", "-q", "--ff-only")
+        for repo in (self.author, self.vault):
+            self.git(repo, "checkout", "-q", "main")
+        docs = self.author / "docs" / "knowledge"
+        docs.mkdir(parents=True)
+        (docs / "WORK-BOARD-VIEW.md").write_text(
+            work_board.legacy_board(work_board.parse_work(STALE_WORK)), encoding="utf-8")
+        (docs / "WORK.md").write_text(WORK_TEXT, encoding="utf-8")
+        (self.author / "docs" / "HOME.md").write_text(old_home(STALE_WORK), encoding="utf-8")
+        self.git(self.author, "add", ".")
+        self.git(self.author, "commit", "-qm", "views committed")
+        self.git(self.author, "push", "-q", "origin", "HEAD")
+        self.git(self.vault, "pull", "-q", "--ff-only")
+        # main lands the decision: the view leaves Git and HOME embeds the note.
+        self.git(self.author, "rm", "-q", "docs/knowledge/WORK-BOARD-VIEW.md")
+        (self.author / "docs" / "HOME.md").write_text(NEW_HOME, encoding="utf-8")
+        self.git(self.author, "commit", "-qam", "views made where they are read")
+        self.git(self.author, "push", "-q", "origin", "HEAD")
+        self.view = self.vault / "docs" / "knowledge" / "WORK-BOARD-VIEW.md"
+        self.home = self.vault / "docs" / "HOME.md"
+        self.remade_board = work_board.legacy_board(work_board.parse_work(WORK_TEXT))
+
+    def assert_pull_stops_and_keeps(self, path: Path, mine: str) -> None:
+        path.write_text(mine, encoding="utf-8")
+        before = self.head(self.vault)
+        self.assertIn("Could not fast-forward", pull(self.vault))
+        self.assertEqual(self.head(self.vault), before)
+        self.assertEqual(path.read_text(encoding="utf-8"), mine)
+
+    def test_views_the_old_generator_remade_here_do_not_stop_the_pull(self):
+        self.view.write_text(self.remade_board, encoding="utf-8")
+        self.home.write_text(old_home(WORK_TEXT), encoding="utf-8")
+        self.assertEqual(local_edits(self.vault), ["docs/HOME.md", "docs/knowledge/WORK-BOARD-VIEW.md"])
+        self.assertEqual(pull(self.vault), "")
+        self.assertEqual(self.head(self.vault), self.head(self.author))
+        self.assertFalse(self.view.exists())
+        self.assertEqual(self.home.read_text(encoding="utf-8").replace("\r\n", "\n"), NEW_HOME)
+
+    def test_a_hand_edit_to_the_board_view_stops_the_pull_and_is_kept(self):
+        self.assert_pull_stops_and_keeps(self.view, self.remade_board.replace("Ship it", "Ship it, my note"))
+
+    def test_a_dragged_card_is_not_taken_for_a_remade_board(self):
+        dragged = self.remade_board.replace("## Next\n\n- [ ] **Ship it**", "## Next\n\n").replace(
+            "## Later\n\n", "## Later\n\n- [ ] **Ship it**")
+        self.assertNotEqual(dragged, self.remade_board)
+        self.assert_pull_stops_and_keeps(self.view, dragged)
+
+    def test_a_hand_edit_inside_homes_old_block_stops_the_pull_and_is_kept(self):
+        self.assert_pull_stops_and_keeps(self.home, old_home(WORK_TEXT).replace("Open the prompt", "My own words"))
+
+    def test_an_edit_to_home_outside_its_block_still_stops_the_pull_and_is_kept(self):
+        self.assert_pull_stops_and_keeps(self.home, old_home(WORK_TEXT).replace("## Where to go", "## My own heading"))
+
+    def run_refresh(self) -> int:
+        import live_status
+        with mock.patch.object(live_status, "main_worktree", return_value=self.vault), \
+                mock.patch.object(live_status, "gh_json", return_value=None), \
+                mock.patch("sys.argv", ["live_status.py"]), \
+                mock.patch("builtins.print"):
+            return live_status.main()
+
+    def test_a_refresh_makes_both_views_from_the_pulled_work_board(self):
+        self.assertEqual(pull(self.vault), "")
+        self.assertEqual(self.run_refresh(), 0)
+        knowledge = self.vault / "docs" / "knowledge"
+        self.assertTrue((knowledge / "LIVE.md").is_file())
+        self.assertIn("**Ship it**", (knowledge / "WORK-BOARD-VIEW.md").read_text(encoding="utf-8"))
+        self.assertIn("> **Open the prompt**", (knowledge / "WORK-FOCUS.md").read_text(encoding="utf-8"))
+        self.assertEqual(self.home.read_text(encoding="utf-8").replace("\r\n", "\n"), NEW_HOME)
+
+    def test_a_refresh_before_the_decision_is_pulled_leaves_the_committed_view_alone(self):
+        # The vault is still on the old main: its board view is committed and HOME has its own block.
+        before = self.view.read_bytes()
+        self.assertEqual(self.run_refresh(), 0)
+        self.assertEqual(self.view.read_bytes(), before)
+        self.assertFalse((self.vault / "docs" / "knowledge" / "WORK-FOCUS.md").exists())
+        self.assertEqual(local_edits(self.vault), [])
+        self.assertTrue((self.vault / "docs" / "knowledge" / "LIVE.md").is_file())
+
+    def test_a_board_this_script_wrote_before_the_decision_does_not_stop_the_pull(self):
+        # What a newer copy of this script wrote into the old main before the guard above existed.
+        self.view.write_text(work_board.render_board(work_board.parse_work(WORK_TEXT)), encoding="utf-8")
+        self.assertEqual(pull(self.vault), "")
+        self.assertFalse(self.view.exists())
+
+    def test_a_refresh_of_an_unreadable_board_says_so_and_fails(self):
+        self.assertEqual(pull(self.vault), "")
+        self.assertEqual(self.run_refresh(), 0)
+        (self.vault / "docs" / "knowledge" / "WORK.md").write_text(WORK_TEXT.replace("**Next**", "**Someday**"),
+                                                                  encoding="utf-8")
+        self.assertEqual(self.run_refresh(), 1)
+        knowledge = self.vault / "docs" / "knowledge"
+        self.assertIn("No lanes are shown", (knowledge / "WORK-BOARD-VIEW.md").read_text(encoding="utf-8"))
+        self.assertIn("cannot be read", (knowledge / "WORK-FOCUS.md").read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":
