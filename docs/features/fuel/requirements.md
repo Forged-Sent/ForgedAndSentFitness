@@ -39,13 +39,14 @@ Proposed acceptance, for whatever the first release holds:
 2. **Fasting today** (if the first release has it). One switch, "Fasting today", kept for that date. It earns nothing (Q3). Whether a fast changes any box on Today is **BLOCKED** on record `2026-12-05-fuel-today-boxes`. The "ask the brothers to pray" action waits on S4b.
 3. **Today's boxes.** Whether and how Hydrate and Calories check is open: **BLOCKED** on record `2026-12-05-fuel-today-boxes`.
 4. **Food** (if the first release has a food log). Where its numbers come from is open: **BLOCKED** on record `2026-12-05-fuel-food-source`. Whether the app suggests a calorie target is open: **BLOCKED** on record `2026-12-05-fuel-calorie-targets`.
-5. **Expanded food tracking.** The merged note on the first-release record asks for reusable meals and recipes, photo estimates he can correct, dictated or typed entry and health sync. Barcode entry depends on its value. The scope question is **BLOCKED** on `2026-12-05-fuel-first-release`; the specific choices are below. Meal ideas shared with the group and planned fast days remain outside this proposal. Nutrition never enters group queries. [S001] [S002] [S003]
+5. **Expanded food tracking.** The merged note on the first-release record asks for reusable meals and recipes, photo estimates he can correct, dictated or typed entry and health sync. Barcode entry depends on its value. The scope question is **BLOCKED** on `2026-12-05-fuel-first-release`; the specific choices are below. Shared meal ideas and planned fast days remain outside this proposal. Sharing and moderation of meal ideas would also wait on S4b and on Rally’s report and block. **Never in scope:** showing his fast, food total or water total to anyone else. Nutrition never enters group queries. Any transfer to a processor or his health store would require its own approved scope and his permission. [S001] [S002] [S003]
 6. **Food modes** (whether he may choose not to count calories): **BLOCKED** on record `2026-12-05-fuel-food-mode`, which matters only if there is a food log.
 
 ### What each requested addition waits on
 
 | When he wants to… | Decision before building it |
 |---|---|
+| Keep a diary across phone replacement | **BLOCKED** on [`2026-12-07-fuel-device-backup`](../../decisions/2026-12-07-fuel-device-backup.md) for backup, direct transfer and recovery. The existing journal backup decision is recorded separately. [S227] [S228] [S229] |
 | Save a breakfast or log part of a recipe | **BLOCKED** on [`2026-12-07-fuel-saved-meals-and-recipes`](../../decisions/2026-12-07-fuel-saved-meals-and-recipes.md) for reusable portions and how edits affect past meals. |
 | Estimate a meal from a photo | **BLOCKED** on [`2026-12-07-fuel-photo-entry`](../../decisions/2026-12-07-fuel-photo-entry.md) for who interprets the photo and what he must correct. |
 | Scan a package | **BLOCKED** on [`2026-12-07-fuel-barcode`](../../decisions/2026-12-07-fuel-barcode.md) for lookup and recovery when a code has no match. |
