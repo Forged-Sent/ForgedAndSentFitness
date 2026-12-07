@@ -412,34 +412,65 @@ def legacy_focus_block(cards: list[Card]) -> str:
     return f"{LEGACY_FOCUS_OPEN}\n## Do this next\n\n{body}\n{LEGACY_FOCUS_END}"
 
 
-def _without_comments_and_fences(text: str) -> list[str]:
-    text = re.sub(r"<!--[\s\S]*?-->", "", text.replace("\r\n", "\n"))
-    kept, fence = [], ""
-    for line in text.split("\n"):
-        mark = re.match(r"^ {0,3}(`{3,}|~{3,})", line)
+EMBED_LINE = re.compile(r" {0,3}" + re.escape(FOCUS_EMBED) + r"[ \t]*")
+
+
+def focus_embed_span(home: str) -> tuple[int, int] | None:
+    """Where HOME shows the focus note, as (start, end) of the embed in `home`, or None.
+
+    It counts only once, on a line of its own under "Do this next", indented at
+    most three spaces (four, or a tab, make a code block), and outside any HTML
+    comment or code fence, where it would show nothing. A second live embed
+    anywhere makes it None. The site replaces exactly this span, so a literal
+    copy in an example stays as it is.
+    """
+    found: list[tuple[int, int]] = []
+    others = 0
+    section, fence, comment = False, "", False
+    offset = 0
+    for raw in home.splitlines(keepends=True):
+        start, offset = offset, offset + len(raw)
+        line = raw.rstrip("\r\n")
         if fence:
+            mark = re.match(r" {0,3}(`{3,}|~{3,})", line)
             if mark and mark.group(1)[0] == fence[0] and len(mark.group(1)) >= len(fence):
                 fence = ""
             continue
-        if mark:
-            fence = mark.group(1)
-            continue
-        kept.append(line)
-    return kept
-
-
-def home_embeds_focus(home: str) -> bool:
-    """Whether HOME shows the focus note: the embed once, on a line of its own, under
-    "Do this next", and not inside a comment or a code fence, where it would show nothing."""
-    found, section = 0, False
-    for line in _without_comments_and_fences(home):
-        heading = HEADING.match(line)
+        if not comment:
+            mark = re.match(r" {0,3}(`{3,}|~{3,})", line)
+            if mark:
+                fence = mark.group(1)
+                continue
+        visible, rest = "", line
+        while rest:
+            if comment:
+                end = rest.find("-->")
+                if end < 0:
+                    rest = ""
+                    break
+                rest, comment = rest[end + 3:], False
+            else:
+                begin = rest.find("<!--")
+                if begin < 0:
+                    visible, rest = visible + rest, ""
+                else:
+                    visible, rest, comment = visible + rest[:begin], rest[begin + 4:], True
+        heading = HEADING.match(visible.strip())
         if heading:
             section = _plain(heading.group(1)).lower() == "do this next"
             continue
-        if line.strip() == FOCUS_EMBED:
-            found += 1 if section else 2      # an embed anywhere else is never right
-    return found == 1
+        if visible == line and EMBED_LINE.fullmatch(line):
+            at = start + line.index(FOCUS_EMBED)
+            if section:
+                found.append((at, at + len(FOCUS_EMBED)))
+            else:
+                others += 1                    # an embed anywhere else is never right
+    return found[0] if len(found) == 1 and not others else None
+
+
+def home_embeds_focus(home: str) -> bool:
+    """Whether HOME shows the focus note where it belongs: see focus_embed_span."""
+    return focus_embed_span(home) is not None
 
 
 def _read(path: Path) -> str | None:

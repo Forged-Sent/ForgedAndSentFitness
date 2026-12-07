@@ -448,9 +448,22 @@ class HomeEmbedTest(unittest.TestCase):
                 "in a fence": "# Home\n\n## Do this next\n\n```text\n![[WORK-FOCUS]]\n```\n",
                 "under another heading": "# Home\n\n## Do this next\n\nx\n\n## Where to go\n\n![[WORK-FOCUS]]\n",
                 "twice": "# Home\n\n## Do this next\n\n![[WORK-FOCUS]]\n![[WORK-FOCUS]]\n",
-                "inside a sentence": "# Home\n\n## Do this next\n\nSee ![[WORK-FOCUS]] here.\n"}.items():
+                "inside a sentence": "# Home\n\n## Do this next\n\nSee ![[WORK-FOCUS]] here.\n",
+                "indented four spaces": "# Home\n\n## Do this next\n\n    ![[WORK-FOCUS]]\n",
+                "indented with a tab": "# Home\n\n## Do this next\n\n\t![[WORK-FOCUS]]\n",
+                "comment over two lines": "# Home\n\n## Do this next\n\n<!-- old\n![[WORK-FOCUS]]\n-->\n"}.items():
             with self.subTest(name):
                 self.assertFalse(work_board.home_embeds_focus(home))
+
+    def test_the_span_is_the_live_embed_and_a_literal_copy_elsewhere_is_not_counted(self):
+        home = ("# Home\n\n## Do this next <!-- generated -->\n\n  ![[WORK-FOCUS]]\n\n## Where to go\n\n"
+                "```text\n![[WORK-FOCUS]]\n```\n<!-- ![[WORK-FOCUS]] -->\n")
+        start, end = work_board.focus_embed_span(home)
+        self.assertEqual(home[start:end], "![[WORK-FOCUS]]")
+        self.assertEqual(start, home.index("![[WORK-FOCUS]]"))
+        windows = home.replace("\n", "\r\n")
+        start, end = work_board.focus_embed_span(windows)
+        self.assertEqual(windows[start:end], "![[WORK-FOCUS]]")
 
     def test_the_home_page_in_this_repository_embeds_it(self):
         home = Path(__file__).resolve().parents[2] / HOME

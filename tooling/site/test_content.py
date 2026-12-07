@@ -95,6 +95,20 @@ class ContentTests(unittest.TestCase):
             self.assertNotIn("kanban:settings", board)
             self.assertFalse((root / "content/knowledge/WORK-FOCUS.md").exists())
 
+    def test_prepare_fills_only_the_live_embed(self):
+        work = "| Step | State | Next action |\n|---|---|---|\n| A | **Next** | Go now |\n"
+        home = ("# Home\n\n## Do this next\n\n![[WORK-FOCUS]]\n\n## How it works\n\n"
+                "```text\n![[WORK-FOCUS]]\n```\n")
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "docs/knowledge").mkdir(parents=True)
+            (root / "docs/HOME.md").write_text(home, encoding="utf-8")
+            (root / "docs/knowledge/WORK.md").write_text(work, encoding="utf-8")
+            prepare(root, root / "content", {"generated_at": "now", "pull_requests": []})
+            staged = (root / "content/index.md").read_text(encoding="utf-8")
+            self.assertEqual(staged.count("> **Go now**"), 1)
+            self.assertIn("```text\n![[WORK-FOCUS]]\n```", staged)
+
     def test_prepare_stops_on_a_work_board_that_cannot_be_read(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)

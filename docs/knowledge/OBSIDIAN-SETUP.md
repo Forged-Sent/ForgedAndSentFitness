@@ -1,6 +1,6 @@
 # Obsidian setup and walkthrough
 
-Obsidian is optional. Every essential link works as plain Markdown on GitHub. The plugins below add a start page, a lane view and two live lists. Settings are per vault and stay on your computer; nothing under `.obsidian/` is shared.
+Obsidian is optional. Every essential link works as plain Markdown on GitHub, except two views that are made on your computer and on the website and are not in Git: the board view and **Do this next** on HOME. On GitHub, read [WORK](WORK.md) for the rows and their next actions. The plugins below add a start page, a lane view and two live lists. Settings are per vault and stay on your computer; nothing under `.obsidian/` is shared.
 
 ## What each plugin does here
 
@@ -43,7 +43,7 @@ Pull request and CI state is not typed into these notes. It comes from the **Nee
 - **Check:** `python tooling/knowledge/check.py` (run by CI) fails when WORK cannot be read, when a view is in Git, or when HOME no longer embeds `![[WORK-FOCUS]]`.
 - **Your own edit to a row** in Obsidian needs nothing else from you. `live_status.py` lists it under **Needs your attention** and tells the agent that ran it to publish the edit: the agent copies it to a branch and opens a pull request for your merge. After the merge, `live_status.py --pull` clears the now-duplicate local edit so the `main` checkout keeps updating. The board view and **Do this next** show your edit at the next refresh, because they are made from this checkout's WORK.
 - **A forgotten row** is caught three ways: CI fails app and backend changes that leave WORK untouched, CI fails any pull request whose branch is named on the board and leaves WORK untouched, and the **Open pull requests** table on the dashboard has a **Work board** column saying whether each pull request changes it.
-- **An older branch** that edits WORK without the generator fails CI with the command to run, after merging `origin/main`. A branch cut before decision D1 of 2026-12-06 still carries the committed views: merging `origin/main` once removes them; if Git reports a conflict, delete `WORK-BOARD-VIEW.md` (`git rm`) and take `main`'s side of HOME.
+- **An older branch** that edits WORK without the generator fails CI with the command to run, after merging `origin/main`. A branch cut before decision D1 of 2026-12-06 still carries the committed views: merging `origin/main` once removes them; if Git reports a conflict, delete `WORK-BOARD-VIEW.md` (`git rm`), and in HOME resolve only the old generated block in favour of `main`'s embed, keeping the branch's other HOME edits.
 - **Dragging a card** in Obsidian edits only the view file. WORK does not change, and the next refresh puts the card back.
 
 The board file uses the exact Markdown that Kanban 2.0.51 saves: the `kanban-plugin: board` frontmatter, one `##` heading per lane, `**Complete**` under Done, one list item per card with tab-indented continuation lines, and the `%% kanban:settings` footer with no final newline. The format was read from the installed plugin's serializer and then confirmed in a disposable vault: after the plugin saved the generated board, the only lines that differed were the card that had been dragged. An empty lane keeps its heading.
@@ -92,7 +92,7 @@ These are suggestions for one person's vault, not shared settings. Setting names
 - **The board shows headings and checkboxes, not lanes.** Kanban is off, or the file was opened as Markdown. It is still readable; use **Open as kanban board** in the note's menu when the plugin is on.
 - **HOME did not open on launch.** Check the Homepage path for this vault (step 1), or use the bookmark.
 - **Formatting the source table made a large diff.** Advanced Tables pads every cell. Links, states and the generated views are unchanged; commit it or undo it, either is fine.
-- **Do this next, or the board view, is missing or old.** Run `python tooling/knowledge/live_status.py --pull` in the repository. The first time after the change of 2026-12-06, run it twice: the first run pulls the new script with the old one. `python tooling/knowledge/work_board.py --write` remakes the two views alone, without pulling.
+- **Do this next, or the board view, is missing or old.** Run `python tooling/knowledge/live_status.py --pull` in the repository. The first time after the change of 2026-12-06, run it twice: the first run pulls the new script with the old one. If that first pull stops on `WORK-BOARD-VIEW.md` or `HOME.md`, the old script cannot clear the way: run the new one from any worktree that has `main` after the change (for example an agent's worktree after `git fetch`), as `python <that worktree>/tooling/knowledge/live_status.py --pull`. It works on this checkout, puts back only a view that is exactly what the old generator made from this checkout's WORK, and keeps any other edit. `python tooling/knowledge/work_board.py --write` remakes the two views alone, without pulling.
 - **The check says a view is in Git.** It was committed by mistake: `git rm --cached` it in that branch.
 
 ## What was tested

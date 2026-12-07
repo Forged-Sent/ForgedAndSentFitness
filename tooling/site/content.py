@@ -233,11 +233,13 @@ def work_views(pages: dict[str, str]) -> None:
         raise ValueError(f"docs/knowledge/WORK.md: {error}") from error
     pages["knowledge/WORK-BOARD-VIEW.md"] = WORK_BOARD["render_board"](cards)
     if home is not None:
-        if not WORK_BOARD["home_embeds_focus"](home):
+        span = WORK_BOARD["focus_embed_span"](home)
+        if span is None:
             raise ValueError(f"docs/HOME.md: must show {embed} once, on a line of its own under "
                              f"\"Do this next\"")
-        pages["index.md"] = home.replace(
-            embed, WORK_BOARD["render_focus"](cards, for_home=True).rstrip("\n"))
+        # Only the live embed: a literal copy in an example or a comment stays as written.
+        start, end = span
+        pages["index.md"] = home[:start] + WORK_BOARD["render_focus"](cards, for_home=True).rstrip("\n") + home[end:]
 
 
 def prepare(root: Path, destination: Path, snapshot: dict) -> dict:
