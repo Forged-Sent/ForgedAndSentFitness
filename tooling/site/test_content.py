@@ -67,6 +67,73 @@ class ContentTests(unittest.TestCase):
             self.assertIn("GitHub snapshot", home)
             self.assertIn("](decisions/index.md)", home)
 
+    def test_prepare_makes_the_work_views_from_work(self):
+        # Decision D1 of 2026-12-06: the board view and HOME's "Do this next" are
+        # never committed; the site makes them from WORK.md at every build.
+        work = ("# Work\n\n| Step | State | Next action |\n|---|---|---|\n"
+                "| Ship it | **In progress** | Open [the prompt](../reviews/P1.md) |\n"
+                "| Later thing | **Later** | — |\n")
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "docs/knowledge").mkdir(parents=True)
+            (root / "docs/HOME.md").write_text("# Home\n\n## Do this next\n\n![[WORK-FOCUS]]\n\n![[LIVE]]\n",
+                                               encoding="utf-8")
+            (root / "docs/knowledge/WORK.md").write_text(work, encoding="utf-8")
+            # Copies a workstation made: never published.
+            (root / "docs/knowledge/WORK-BOARD-VIEW.md").write_text("an old board", encoding="utf-8")
+            (root / "docs/knowledge/WORK-FOCUS.md").write_text("an old plan", encoding="utf-8")
+            prepare(root, root / "content", {"generated_at": "now", "pull_requests": []})
+            home = (root / "content/index.md").read_text(encoding="utf-8")
+            self.assertNotIn("WORK-FOCUS", home)
+            self.assertNotIn("an old plan", home)
+            # Rebased from docs/knowledge to docs/; the fixture has no such page, so it leads to GitHub.
+            self.assertIn("> **Open [the prompt](https://github.com/Forged-Sent/ForgedAndSentFitness/blob/main/docs/reviews/P1.md)**", home)
+            self.assertIn("Board now: Next 0 · In progress 1 · Waiting 0 · Done 0 · Later 1.", home)
+            board = (root / "content/knowledge/WORK-BOARD-VIEW.md").read_text(encoding="utf-8")
+            self.assertIn("**Ship it**", board)
+            self.assertNotIn("an old board", board)
+            self.assertNotIn("kanban:settings", board)
+            self.assertFalse((root / "content/knowledge/WORK-FOCUS.md").exists())
+
+    def test_prepare_fills_only_the_live_embed(self):
+        work = "| Step | State | Next action |\n|---|---|---|\n| A | **Next** | Go now |\n"
+        home = ("# Home\n\n## Do this next\n\n![[WORK-FOCUS]]\n\n## How it works\n\n"
+                "```text\n![[WORK-FOCUS]]\n```\n")
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "docs/knowledge").mkdir(parents=True)
+            (root / "docs/HOME.md").write_text(home, encoding="utf-8")
+            (root / "docs/knowledge/WORK.md").write_text(work, encoding="utf-8")
+            prepare(root, root / "content", {"generated_at": "now", "pull_requests": []})
+            staged = (root / "content/index.md").read_text(encoding="utf-8")
+            self.assertEqual(staged.count("> **Go now**"), 1)
+            self.assertIn("```text\n![[WORK-FOCUS]]\n```", staged)
+
+    def test_prepare_stops_on_a_work_board_that_cannot_be_read(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "docs/knowledge").mkdir(parents=True)
+            (root / "docs/HOME.md").write_text("# Home\n![[WORK-FOCUS]]\n", encoding="utf-8")
+            (root / "docs/knowledge/WORK.md").write_text(
+                "| Step | State | Next action |\n|---|---|---|\n| A | **Someday** | Go |\n", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "docs/knowledge/WORK.md: .*Someday"):
+                prepare(root, root / "content", {"generated_at": "now", "pull_requests": []})
+
+    def test_prepare_stops_when_home_does_not_show_the_focus_or_has_no_board_to_show(self):
+        work = "| Step | State | Next action |\n|---|---|---|\n| A | **Next** | Go |\n"
+        for name, home, has_work, message in (
+                ("no embed", "# Home\n\n## Do this next\n\nNothing.\n", True, "must show"),
+                ("embed in a comment", "# Home\n\n## Do this next\n\n<!-- ![[WORK-FOCUS]] -->\n", True, "must show"),
+                ("no work board", "# Home\n\n## Do this next\n\n![[WORK-FOCUS]]\n", False, "WORK.md is missing")):
+            with self.subTest(name), tempfile.TemporaryDirectory() as folder:
+                root = Path(folder)
+                (root / "docs/knowledge").mkdir(parents=True)
+                (root / "docs/HOME.md").write_text(home, encoding="utf-8")
+                if has_work:
+                    (root / "docs/knowledge/WORK.md").write_text(work, encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, "docs/HOME.md: .*" + message):
+                    prepare(root, root / "content", {"generated_at": "now", "pull_requests": []})
+
     def test_audit_checks_subpath_files_and_anchors(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
