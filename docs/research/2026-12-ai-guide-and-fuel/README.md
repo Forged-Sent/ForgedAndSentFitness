@@ -43,7 +43,7 @@ A devotional guide could offer reviewed readings by topic without sending a conc
 | [Existing Fuel record · calorie targets](../../decisions/2026-12-05-fuel-calorie-targets.md) | done |
 | [Existing Fuel record · water goal](../../decisions/2026-12-05-fuel-water-goal.md) | done |
 | [Existing Fuel record · Today boxes](../../decisions/2026-12-05-fuel-today-boxes.md) | done |
-| New record · health sync | not started |
+| [New record · health sync](../../decisions/2026-12-07-fuel-health-sync.md) | done |
 | New record · photo entry | not started |
 | New record · barcode | not started |
 | New record · saved meals and recipes | not started |
