@@ -510,7 +510,7 @@ Mac: `flutter pub get`, `flutter analyze`, `flutter test`.
 
 **Documentation checks, from repo root:**
 
-After editing WORK, first run `python tooling/knowledge/work_board.py --write` and include the regenerated board and HOME with your change.
+After editing WORK, run `python tooling/knowledge/work_board.py --check`. Commit WORK only: the board view and HOME's **Do this next** are made where they are read and never committed.
 
 ```sh
 python -B tooling/knowledge/check.py
