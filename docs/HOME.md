@@ -2,15 +2,12 @@
 
 Open this page first, in Obsidian, from the `main` checkout. Pick the one action below, or choose where to go.
 
-<!-- work-focus:start (generated from knowledge/WORK.md; edit that table, then run: python tooling/knowledge/work_board.py --write) -->
 ## Do this next
 
-> **Run prompt [P13](reviews/2026-11-10-prototype-to-flutter/prompts/P13-let-agents-merge-after-review.md)**
->
-> Task: Agents may merge after review · Lane: Next
+![[WORK-FOCUS]]
 
-Board now: Next 1 · In progress 0 · Waiting 26 · Done 36 · Later 28.
-<!-- work-focus:end -->
+> [!NOTE]
+> Made from the [work board](knowledge/WORK.md) where you read it, and never committed: in Obsidian by `python tooling/knowledge/live_status.py --pull`, with **Needs your attention** below, and on the website by its build. Missing or old in Obsidian? Run that command in the repository.
 
 ## Teach or learn the project
 
@@ -20,7 +17,7 @@ Prefer cards? Open the [teaching board](knowledge/TEACHING-BOARD.md). It holds l
 
 ## Where to go
 
-- **Work board** → [Board view](knowledge/WORK-BOARD-VIEW.md) (Kanban lanes in Obsidian, headings elsewhere) · [Source table](knowledge/WORK.md) (change status here)
+- **Work board** → [Board view](knowledge/WORK-BOARD-VIEW.md) (Kanban lanes in Obsidian, headings on the website; made where it is read, so not on GitHub) · [Source table](knowledge/WORK.md) (change status here)
 - **Resume a task** → [Agent prompts for each step](reviews/2026-11-10-prototype-to-flutter/03-AGENT-PROMPTS.md) · [Paused task notes and open steps](knowledge/RESUME.md)
 - **Find a note** → [Decisions](reviews/2026-11-10-prototype-to-flutter/01-DECISIONS.md) · [Plan and why](reviews/2026-11-10-prototype-to-flutter/00-START-HERE.md) · [System and ADRs](architecture/SYSTEM.md) · more under **Find things** below
 - **Pull requests** → **Needs your attention**, the next section · [Live list on GitHub](https://github.com/Forged-Sent/ForgedAndSentFitness/pulls)
@@ -56,7 +53,7 @@ Prefer cards? Open the [teaching board](knowledge/TEACHING-BOARD.md). It holds l
 
 ## How these pages stay current
 
-- **The block under the title is generated** from the [work board](knowledge/WORK.md): the first In progress row, or the first Next row when nothing is in progress, then up to two more. To change it, edit the row and run `python tooling/knowledge/work_board.py --write`. CI fails when the block or the [board view](knowledge/WORK-BOARD-VIEW.md) is out of date.
+- **"Do this next" is made from** the [work board](knowledge/WORK.md): the first In progress row, or the first Next row when nothing is in progress, then up to two more. It and the [board view](knowledge/WORK-BOARD-VIEW.md) are made where they are read, on this computer by `python tooling/knowledge/live_status.py --pull` and on the website by its build, and are never committed (decision D1 of 2026-12-06). To change them, edit the row. CI fails when the work board cannot be read.
 - **Moving a card in the board view changes nothing.** The board view is a view. Edit the row on the work board.
 - **Edit a row yourself and leave it.** The dashboard lists the edit under Needs your attention, and the next agent session publishes it as a pull request for your merge.
 - **Lasting pages** (board, parity, features, design, architecture) are updated by each pull request in the same pull request as the work. `AGENTS.md` lists which page goes with which kind of change, and CI checks the ones a machine can check.
