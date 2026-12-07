@@ -1344,14 +1344,21 @@
     {
       "id": "c-brothers",
       "type": "decision",
-      "label": "The Brothers part of the Walk tab",
+      "label": "Whether Brothers is archived with the mentoring or is a feature of its own",
       "waitingOn": "maintainer-decision",
-      "detail": "It is in v254 and in no contract. What it shows and who can see it is not written.",
+      "detail": "In v254 the Walk tab's Brothers button opens only the Paul and Timothy page, which is archived. An open record asks whether Brothers goes with it. A: archived with the mentoring, so the Walk tab shows the journal, and Prayers only if Prayers is approved and built (Claude's pick). B: a page of its own listing the men of his group, after S4b. C: asked again with S4b.",
       "prompts": [
         "p17",
         "p15"
       ],
-      "family": "No approved contract yet"
+      "family": "No approved contract yet",
+      "record": "docs/decisions/2026-12-06-brothers-archived-or-own-feature.md",
+      "work": "Brothers: archived with the mentoring, or its own feature",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-06-brothers-archived-or-own-feature.md"
+        }
+      ]
     },
     {
       "id": "c-rally",
@@ -4892,8 +4899,8 @@
       "group": "walk",
       "availability": "planned",
       "outcome": "The relationships part of the Walk tab.",
-      "gap": "It is in v254 and in no contract. What it shows, and who can see it, is not written anywhere on this branch.",
-      "nextAction": "Say what Brothers is for the pilot.",
+      "gap": "In v254 the Brothers button opens only the Paul and Timothy page, which is archived (D3a of 2026-11-30), so Brothers is listed here and in the archived mentoring. Whether it is archived with the mentoring or is a feature of its own is an open record; no contract is written until it is answered.",
+      "nextAction": "Answer the open record on Brothers: archived with the mentoring, a feature of its own after S4b, or asked again with S4b.",
       "waitingOn": "maintainer-decision",
       "items": [
         {
@@ -4917,6 +4924,10 @@
           "path": "docs/knowledge/PROTOTYPE-PARITY.md",
           "contains": "| Journal editor and page |",
           "label": "Parity row"
+        },
+        {
+          "path": "docs/decisions/2026-12-06-brothers-archived-or-own-feature.md",
+          "label": "Open record"
         }
       ],
       "prompts": [
@@ -6970,7 +6981,7 @@
     {
       "id": "mentoring",
       "label": "Paul & Timothy mentoring",
-      "reason": "Archived or for later, by the maintainer's answer of 2026-11-30. The main prototype had already deferred it for privacy.",
+      "reason": "Archived or for later, by the maintainer's answer of 2026-11-30. The main prototype had already deferred it for privacy. In v254 the Walk tab's Brothers button opens this page; whether Brothers is archived with it is an open record, 2026-12-06-brothers-archived-or-own-feature.",
       "parity": [
         "Paul & Timothy"
       ],

@@ -24,6 +24,11 @@ update-by: edit WORK.md then run tooling/knowledge/work_board.py --write
 	**Branch or PR:** branch `claude/contract-challenges`
 	**State in WORK:** Decision needed
 	[Edit this row in WORK](WORK.md)
+- [ ] **Brothers: archived with the mentoring, or its own feature**
+	**Waiting on:** Maintainer: answer the open record on the Decide page or in conversation. The record decides nothing until then
+	**Branch or PR:** branch `claude/brothers-question`
+	**State in WORK:** Decision needed
+	[Edit this row in WORK](WORK.md)
 - [ ] **Rally: proposed contract**
 	**Waiting on:** Maintainer: answer the six open records, then approve FNS-012 or change it. Nothing is built before S4b's groups exist
 	**Branch or PR:** branch `claude/contract-rally`
