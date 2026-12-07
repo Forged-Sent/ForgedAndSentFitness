@@ -101,6 +101,15 @@ export function requestLog() {
   };
 }
 
+/* The prototype frame's sandbox, as frame.js sets it: scripts, its own dialogs and its
+   downloads. Never allow-same-origin, and no new tab or window. A frame whose sandbox
+   says anything more or less fails, whether or not anything used the extra permission. */
+export const SANDBOX = ['allow-downloads', 'allow-modals', 'allow-scripts'];
+export function exactSandbox(value) {
+  const tokens = String(value || '').split(/\s+/).filter(Boolean).sort();
+  return tokens.length === SANDBOX.length && tokens.every((token, i) => token === SANDBOX[i]);
+}
+
 /* New tabs or windows that a page opened, out of every target the browser reported:
    a page with an opener. The check's own pages are opened by the check and have none. */
 export function openedTabs(targets) {

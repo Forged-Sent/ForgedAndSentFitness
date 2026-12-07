@@ -2,6 +2,7 @@
 // (tooling/prototype/preview_report.mjs). The browser itself is not started here.
 // Run with: node dev/test_prototype_preview_check.cjs
 const assert = require('assert');
+const fs = require('fs');
 const path = require('path');
 const { pathToFileURL } = require('url');
 
@@ -9,7 +10,7 @@ const SITE = 'https://site.example';
 const ALLOWED = [SITE, 'https://fonts.googleapis.com', 'https://fonts.gstatic.com'];
 const get = (url, more) => ({ page: 'p', url, method: 'GET', type: 'Document', sent: '', ...more });
 
-import(pathToFileURL(path.join(__dirname, '..', 'tooling', 'prototype', 'preview_report.mjs')).href).then(({ cookiesFor, judgeRequests, leftBehind, openedTabs, pictureName, requestLog, typedIn, unknownOnly }) => {
+import(pathToFileURL(path.join(__dirname, '..', 'tooling', 'prototype', 'preview_report.mjs')).href).then(({ cookiesFor, exactSandbox, judgeRequests, leftBehind, openedTabs, pictureName, requestLog, typedIn, unknownOnly }) => {
   // ---- headers reported apart from their request ---------------------------------
   {
     // They may come first, or after: either way they are kept with the request, beside its own.
@@ -30,6 +31,23 @@ import(pathToFileURL(path.join(__dirname, '..', 'tooling', 'prototype', 'preview
     assert.strictEqual(log.rest().length, 1);
     assert.strictEqual(typedIn(log.records.concat(log.rest()), ['Water first, then salt'])[0].inRequests, 1);
     assert.strictEqual(log.records.length, 3);
+  }
+  // ---- the frame's sandbox -------------------------------------------------------
+  {
+    assert.ok(exactSandbox('allow-scripts allow-modals allow-downloads'));
+    assert.ok(exactSandbox('  allow-downloads allow-scripts\tallow-modals '));               // order and spacing do not matter
+    // A popup permission fails the frame even when nothing opens a popup.
+    assert.ok(!exactSandbox('allow-scripts allow-modals allow-downloads allow-popups'));
+    assert.ok(!exactSandbox('allow-scripts allow-modals allow-downloads allow-popups-to-escape-sandbox'));
+    assert.ok(!exactSandbox('allow-scripts allow-modals allow-downloads allow-same-origin'));
+    assert.ok(!exactSandbox('allow-scripts allow-scripts allow-modals'));
+    assert.ok(!exactSandbox('allow-scripts allow-modals'));
+    assert.ok(!exactSandbox(''));
+    assert.ok(!exactSandbox(null));
+    // The check requires the sandbox frame.js sets.
+    const frame = fs.readFileSync(path.join(__dirname, '..', 'tooling', 'prototype', 'frame.js'), 'utf8');
+    const set = /next\.sandbox = '([^']*)'/.exec(frame);
+    assert.ok(set && exactSandbox(set[1]), 'frame.js sets the sandbox the check requires');
   }
   // ---- tabs a page opened ---------------------------------------------------------
   {

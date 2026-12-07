@@ -40,7 +40,7 @@ import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { cookiesFor, judgeRequests, leftBehind, openedTabs, pictureName, requestLog, typedIn, unknownOnly } from './preview_report.mjs';
+import { cookiesFor, exactSandbox, judgeRequests, leftBehind, openedTabs, pictureName, requestLog, typedIn, unknownOnly } from './preview_report.mjs';
 
 const args = Object.fromEntries(process.argv.slice(2).reduce((pairs, word, i, all) => {
   if (word.startsWith('--')) pairs.push([word.slice(2), all[i + 1] && !all[i + 1].startsWith('--') ? all[i + 1] : true]);
@@ -231,7 +231,6 @@ async function state_(page) {
 
 // Isolation, from both sides: the page around the frame cannot read into it, and the prototype cannot
 // read the page around it or the site's own storage. Nothing here depends on the prototype's file.
-const SANDBOX = 'allow-downloads allow-modals allow-scripts';
 const OUT_TO_IN = `(() => { const f = document.querySelector('#prototype iframe'); if (!f) return { frame: false };
   let reach = 'reachable'; try { void f.contentWindow.document.title; } catch (e) { reach = 'blocked'; }
   return { frame: true, sandbox: f.getAttribute('sandbox') || '', reach }; })()`;
@@ -241,9 +240,8 @@ const IN_TO_OUT = `(() => { const tried = (read) => { try { read(); return 'reac
 async function isolation(page) {
   const outside = await page.look(OUT_TO_IN);
   const inside = await page.inFrame(IN_TO_OUT);
-  // The sandbox's tokens must be exactly these: no allow-same-origin, no new tab or window, nothing else.
-  const tokens = (outside.sandbox || '').split(/\s+/).filter(Boolean).sort().join(' ');
-  return { outside, inside, isolated: outside.frame && outside.reach === 'blocked' && tokens === SANDBOX
+  // The sandbox must be exactly frame.js's (exactSandbox): no allow-same-origin, no new tab or window, nothing else.
+  return { outside, inside, isolated: outside.frame && outside.reach === 'blocked' && exactSandbox(outside.sandbox)
     && inside.page === 'blocked' && inside.storage === 'blocked' && inside.origin === 'null' };
 }
 
