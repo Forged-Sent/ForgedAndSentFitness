@@ -21,7 +21,7 @@ With optional health export, confirmed nutrients and water enter the phone’s h
 | [T4 model location](trade-studies/T4-model-location.md), [ratings](trade-studies/T4-scores.csv) and [text inference costs](trade-studies/T4-usage.csv) | done |
 | [T5 health sync](trade-studies/T5-health-sync.md) and [ratings](trade-studies/T5-scores.csv) | done |
 | [T2 photo estimates](trade-studies/T2-photo.md), [ratings](trade-studies/T2-scores.csv) and [image costs](trade-studies/T2-usage.csv) | done |
-| T6 devotional selection | not started |
+| [T6 devotional selection](trade-studies/T6-devotional-selection.md), [ratings](trade-studies/T6-scores.csv) and [lookup costs](trade-studies/T6-usage.csv) | done |
 | [Fuel 1 · health platforms](fuel.md#1-health-platforms) | done |
 | [Fuel 2 · food data and barcode capture](fuel.md) | done |
 | [Fuel 3 · photo entry](fuel.md#3-photo-entry) | done |

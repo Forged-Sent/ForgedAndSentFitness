@@ -1,0 +1,37 @@
+trade,alternative,criterion,weight,score,reason,weighted_mean
+T6,Pick a topic,Privacy,20,5,Topic stays on phone,4.63
+T6,Pick a topic,Accuracy,16,5,Exact reviewed topic-to-reading assignment,4.63
+T6,Pick a topic,Ease,15,3,Find the topic then open a reading,4.63
+T6,Pick a topic,Offline,12,5,Bundled list always available,4.63
+T6,Pick a topic,Cost,10,5,No paid calls,4.63
+T6,Pick a topic,Terms,8,5,Own editorial metadata,4.63
+T6,Pick a topic,Store policy,7,5,No reader input goes to a service,4.63
+T6,Pick a topic,Maintenance,7,4,Each topic needs an editor,4.63
+T6,Pick a topic,Independence,5,5,Portable content table,4.63
+T6,Match words locally,Privacy,20,5,Words stay on phone,4.55
+T6,Match words locally,Accuracy,16,4,Reviewed synonyms can miss unfamiliar phrases,4.55
+T6,Match words locally,Ease,15,4,Type or dictate one request then open,4.55
+T6,Match words locally,Offline,12,5,Bundled rules can match offline,4.55
+T6,Match words locally,Cost,10,5,No paid calls,4.55
+T6,Match words locally,Terms,8,5,Own synonym and tag lists,4.55
+T6,Match words locally,Store policy,7,5,No disclosure to a model provider,4.55
+T6,Match words locally,Maintenance,7,3,Maintain synonyms and negative examples,4.55
+T6,Match words locally,Independence,5,5,Mappings transfer between clients,4.55
+T6,Match meaning locally,Privacy,20,5,Encode the request locally,4.34
+T6,Match meaning locally,Accuracy,16,3,Semantic fit for this library is unmeasured,4.34
+T6,Match meaning locally,Ease,15,5,Can use ordinary wording without browsing,4.34
+T6,Match meaning locally,Offline,12,5,Assumes compatible runtime and bundled model,4.34
+T6,Match meaning locally,Cost,10,5,No paid calls,4.34
+T6,Match meaning locally,Terms,8,4,Distribute model under its licence,4.34
+T6,Match meaning locally,Store policy,7,5,Local query and ranking,4.34
+T6,Match meaning locally,Maintenance,7,2,Test runtime plus model and index on both platforms,4.34
+T6,Match meaning locally,Independence,5,4,Rebuild vectors if the model changes,4.34
+T6,Match meaning remotely,Privacy,20,2,Processor receives a sensitive request,2.84
+T6,Match meaning remotely,Accuracy,16,3,Same lack of a devotional benchmark,2.84
+T6,Match meaning remotely,Ease,15,5,Can use ordinary wording without browsing,2.84
+T6,Match meaning remotely,Offline,12,1,New requests need network,2.84
+T6,Match meaning remotely,Cost,10,4,Low token cost plus backend,2.84
+T6,Match meaning remotely,Terms,8,3,Service terms and retention apply,2.84
+T6,Match meaning remotely,Store policy,7,2,Consent and data disclosure need review,2.84
+T6,Match meaning remotely,Maintenance,7,3,"Maintain proxy, account and versioned index",2.84
+T6,Match meaning remotely,Independence,5,2,Replacing provider requires a new index,2.84
