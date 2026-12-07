@@ -4,6 +4,7 @@ import copy
 import importlib.util
 import io
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -413,6 +414,29 @@ class PreviewTests(unittest.TestCase):
                     self.assertEqual(after, before)
                     self.assertFalse((self.folder / "out.new").exists())
 
+    def test_the_older_preview_stays_when_the_final_swap_fails(self):
+        self.repository()
+        out = self.folder / "out"
+        self.older_preview(out)
+        older = self.tree(out)
+        real = os.replace
+
+        def refused(source, target):
+            # The whole new preview is written; only moving it into place fails.
+            if Path(source).name == "out.new":
+                raise OSError("the folder is in use")
+            return real(source, target)
+
+        with mock.patch.object(preview.os, "replace", refused), self.assertRaises(OSError):
+            preview.build_published(self.folder, out, fetch=False)
+        self.assertEqual(self.tree(out), older)
+        self.assertFalse((self.folder / "out.new").exists())
+        self.assertFalse((self.folder / "out.old").exists())
+        # And the next run, with the swap working, replaces it whole.
+        self.assertTrue(preview.build_published(self.folder, out, fetch=False)["published"])
+        self.assertIn("<p>pinned</p>", (out / "app.html").read_text(encoding="utf-8"))
+        self.assertFalse((self.folder / "out.old").exists())
+
     def test_an_older_preview_is_replaced_only_by_a_whole_new_one(self):
         self.repository()
         out = self.folder / "out"
@@ -583,6 +607,50 @@ class CapturePlanTests(unittest.TestCase):
                                   lambda _: None, finished.append)
             self.assertEqual(finished, ["one"])
             self.assertEqual((one.read_bytes(), two.read_bytes()), (b"new", b"old"))
+
+    def test_a_recipe_whose_pictures_cross_midnight_keeps_none_of_them(self):
+        # An undated recipe shows the day it is taken: dark before midnight and light after would disagree.
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            dark, light = root / "area/boxes-dark.png", root / "area/boxes-light.png"
+            dark.parent.mkdir()
+            dark.write_bytes(b"old dark")
+            light.write_bytes(b"old light")
+            days = iter(["2026-12-06", "2026-12-07", "2026-12-07", "2026-12-07"])
+            finished, said = [], []
+
+            def shoot(ident, theme, shot, number):
+                shot.parent.mkdir(exist_ok=True)
+                shot.write_bytes(b"new " + theme.encode())
+
+            jobs = [("boxes", "dark", dark), ("boxes", "light", light)]
+            written, taken, missed = self.capture.take(jobs, shoot, root / "scratch", said.append,
+                                                       lambda ident, day: finished.append((ident, day)), clock=lambda: next(days))
+            self.assertEqual((written, taken, finished), ([], set(), []))
+            self.assertEqual(len(missed), 1)
+            self.assertIn("the day changed from 2026-12-06 to 2026-12-07", missed[0])
+            self.assertEqual((dark.read_bytes(), light.read_bytes()), (b"old dark", b"old light"))
+            # Taken again within one day, it is kept and recorded under that day.
+            written, taken, missed = self.capture.take(jobs, shoot, root / "scratch2", said.append,
+                                                       lambda ident, day: finished.append((ident, day)), clock=lambda: "2026-12-07")
+            self.assertEqual((taken, missed, finished), ({"boxes"}, [], [("boxes", "2026-12-07")]))
+            self.assertEqual((dark.read_bytes(), light.read_bytes()), (b"new dark", b"new light"))
+
+    def test_two_captures_in_one_checkout_never_run_at_once(self):
+        # Same recipe or different ones: a second capture waits on nothing and refuses to start.
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            with self.capture.only_capture(root):
+                for recipes in ("boxes", "fuel"):
+                    with self.subTest(recipes=recipes), self.assertRaisesRegex(SystemExit, "Another capture is running"):
+                        with self.capture.only_capture(root):
+                            self.fail("a second capture started")
+                # Another checkout is another place: it may capture at the same time.
+                with tempfile.TemporaryDirectory() as other, self.capture.only_capture(Path(other)):
+                    pass
+            # Once the first has finished, the next may start.
+            with self.capture.only_capture(root):
+                pass
 
     def test_a_recipes_pictures_are_replaced_together_or_not_at_all(self):
         with tempfile.TemporaryDirectory() as temp:

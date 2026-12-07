@@ -4,7 +4,8 @@
 
 /* Every request, once, with how often, and what is wrong with any of them.
 
-   `requests` is every request of every page, in order: {url, method, type, sent}.
+   `requests` is every request of every page, in order: {url, method, type, sent, hasBody, headers}.
+   `hasBody` is the browser's own word that a body went out, also when it did not show it inline.
    A request is judged where it was made, not where it was last seen: one
    occurrence with a body marks its row, whatever the later ones carried. */
 export function judgeRequests(requests, allowedOrigins) {
@@ -13,7 +14,7 @@ export function judgeRequests(requests, allowedOrigins) {
     if (/^(data:|blob:|about:)/.test(r.url)) continue;      // made by the page for itself; nothing leaves
     const key = r.method + ' ' + r.url, was = counted.get(key);
     counted.set(key, { method: r.method, url: r.url, type: r.type || (was ? was.type : ''),
-      times: (was ? was.times : 0) + 1, body: Boolean(was && was.body) || Boolean(r.sent) });
+      times: (was ? was.times : 0) + 1, body: Boolean(was && was.body) || Boolean(r.sent) || Boolean(r.hasBody) });
   }
   const rows = [...counted.values()].sort((a, b) => a.url.localeCompare(b.url) || a.method.localeCompare(b.method));
   const failures = [];
@@ -26,11 +27,12 @@ export function judgeRequests(requests, allowedOrigins) {
   return { rows, failures };
 }
 
-/* Was any text a recipe typed in any request: in its address or in what it sent. */
+/* Was any text a recipe typed in any request: in its address, in what it sent, or in a header. */
 export function typedIn(requests, values) {
   return [...new Set(values)].map((value) => {
     const forms = [value, encodeURIComponent(value), value.replace(/ /g, '+')];
-    const hits = requests.filter((r) => forms.some((form) => r.url.includes(form) || (r.sent || '').includes(form)));
+    const headers = (r) => Object.entries(r.headers || {}).map(([name, said]) => name + ': ' + said).join('\n');
+    const hits = requests.filter((r) => forms.some((form) => r.url.includes(form) || (r.sent || '').includes(form) || headers(r).includes(form)));
     return { value, inRequests: hits.length, first: hits.length ? hits[0].url : '' };
   });
 }
@@ -65,6 +67,11 @@ export function leftBehind(tabs, after) {
 export function cookiesFor(all, hostname) {
   return all.filter((cookie) => { const domain = String(cookie.domain || '').replace(/^\./, ''); return domain === hostname || hostname.endsWith('.' + domain); })
     .map((cookie) => ({ name: cookie.name, path: cookie.path || '/', httpOnly: Boolean(cookie.httpOnly) }));
+}
+
+/* The ids `--only` names that no link in the Atlas answers. "none" asks for no recipe at all. */
+export function unknownOnly(only, links) {
+  return (only || []).filter((id) => id !== 'none' && !links.some((link) => link.recipe === id));
 }
 
 /* The file a link's picture is saved as. A recipe linked in both themes gets two pictures. */

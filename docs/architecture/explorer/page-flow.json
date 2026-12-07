@@ -6593,6 +6593,7 @@
     "Lockfile-only pull requests pass the review check",
     "Push from a worktree runs the local checks",
     "Agents may merge after review",
+    "Prototype preview: the frame and the other review findings",
     "Preview script runs on a Windows workstation",
     "Onboarding tests pass on a Windows workstation",
     "iPhone simulator launcher works with Xcode 27",

@@ -5,6 +5,9 @@ from pathlib import Path
 
 from build_explorer import build_catalog, copy_assets, produce_data_js, symbols_for, dependencies
 
+# The eight bytes every PNG file starts with, then the start of its header chunk.
+PNG = b"\x89PNG\r\n\x1a\n" + b"\x00\x00\x00\rIHDR" + b"\x00" * 17
+
 
 class ExplorerTests(unittest.TestCase):
     def setUp(self):
@@ -97,7 +100,7 @@ class ExplorerTests(unittest.TestCase):
         picture, golden = "docs/design/reference/s1-today/v254-today-dark.png", "mobile/test/app/goldens/shell_dark.png"
         for path in (picture, golden, "docs/design/reference/s1-today/README.md"):
             (self.root/path).parent.mkdir(parents=True, exist_ok=True)
-            (self.root/path).write_bytes(b"png")
+            (self.root/path).write_bytes(PNG)
         out = self.root/"build"
         (out/"assets/left-over").mkdir(parents=True)
         copy_assets(self.root, out, [picture, golden], {picture, golden})
@@ -140,6 +143,16 @@ class ExplorerTests(unittest.TestCase):
             self.skipTest("this machine does not let the test make symbolic links")
         for path in ("docs/design/reference/a/out.png", "docs/design/reference/a/in.png", "docs/design/reference/linked/b.png"):
             with self.subTest(path=path), self.assertRaisesRegex(ValueError, "Not a tracked picture"):
+                copy_assets(self.root, self.root/"build", [path], {path})
+            self.assertFalse((self.root/"build/assets"/path).exists())
+
+    def test_a_tracked_file_named_png_that_is_not_a_png_is_refused(self):
+        (self.root/"docs/design/reference/a").mkdir(parents=True)
+        for name, content in (("text.png", b"not a picture"), ("short.png", PNG[:5]),
+                              ("jpeg.png", b"\xff\xd8\xff\xe0" + b"0" * 20)):
+            path = "docs/design/reference/a/" + name
+            (self.root/path).write_bytes(content)
+            with self.subTest(name=name), self.assertRaisesRegex(ValueError, "not a PNG"):
                 copy_assets(self.root, self.root/"build", [path], {path})
             self.assertFalse((self.root/"build/assets"/path).exists())
 

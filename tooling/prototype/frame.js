@@ -9,7 +9,12 @@
 
    The prototype's page tells this one two things, and this page only ever
    shows them as text: whether the browser's storage was kept out of reach
-   (memory-storage.js), and where a recipe ended (driver.js). */
+   (memory-storage.js), and where a recipe ended (driver.js).
+
+   The frame is sandboxed: the prototype runs in an origin of its own, so it
+   can reach neither this page nor anything the site keeps in the browser,
+   whatever its file holds. What it posts therefore comes from that opaque
+   origin, which the browser names 'null'. */
 (function () {
   'use strict';
   var holder = document.getElementById('prototype');
@@ -20,6 +25,10 @@
   function open() {
     // A new frame each time, so every address starts the prototype from the beginning.
     var next = document.createElement('iframe');
+    // Scripts, the prototype's own dialogs and downloads, and its links to other sites (a video,
+    // a recipe file), which open in a new tab outside the sandbox as before. Nothing else. Never
+    // allow-same-origin: with scripts, that would let the frame lift its own sandbox.
+    next.sandbox = 'allow-scripts allow-modals allow-downloads allow-popups allow-popups-to-escape-sandbox';
     next.title = holder.getAttribute('data-title');
     // The prototype's Share buttons hand text to the device's share sheet. Not from this
     // page: the frame may not open it, so they fall back to Copy, as in a browser without sharing.
@@ -33,9 +42,10 @@
   }
 
   window.addEventListener('message', function (event) {
-    // Only the prototype's own frame is listened to, and only from this site.
+    // Only the prototype's own frame is listened to, and only from its sandbox: an opaque
+    // origin, which the browser names 'null'. A message from anywhere else is not from it.
     if (!frame || event.source !== frame.contentWindow) return;
-    if (event.origin !== location.origin && location.protocol !== 'file:') return;
+    if (event.origin !== 'null' && location.protocol !== 'file:') return;
     var data = event.data || {};
     if (data.fsPrototypeStorage === 'memory') saved.textContent = 'Nothing typed here is saved or sent.';
     else if (data.fsPrototypeStorage) {

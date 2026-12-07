@@ -9,7 +9,7 @@ const SITE = 'https://site.example';
 const ALLOWED = [SITE, 'https://fonts.googleapis.com', 'https://fonts.gstatic.com'];
 const get = (url, more) => ({ page: 'p', url, method: 'GET', type: 'Document', sent: '', ...more });
 
-import(pathToFileURL(path.join(__dirname, '..', 'tooling', 'prototype', 'preview_report.mjs')).href).then(({ cookiesFor, judgeRequests, leftBehind, pictureName, typedIn }) => {
+import(pathToFileURL(path.join(__dirname, '..', 'tooling', 'prototype', 'preview_report.mjs')).href).then(({ cookiesFor, judgeRequests, leftBehind, pictureName, typedIn, unknownOnly }) => {
   // ---- requests ---------------------------------------------------------------
   {
     const judged = judgeRequests([get(SITE + '/prototype/'), get(SITE + '/prototype/app.html'), get(SITE + '/prototype/'),
@@ -40,7 +40,20 @@ import(pathToFileURL(path.join(__dirname, '..', 'tooling', 'prototype', 'preview
     assert.strictEqual(judgeRequests([get('not an address')], ALLOWED).failures.length, 1);
   }
 
+  // A body the browser did not show inline still sends something: CDP says so with hasBody.
+  {
+    const judged = judgeRequests([get(SITE + '/_blob/x', { hasBody: true })], ALLOWED);
+    assert.deepStrictEqual(judged.failures, ['a request that sends something: GET ' + SITE + '/_blob/x']);
+  }
   // ---- typed text -------------------------------------------------------------
+  // In a header of an allowed GET, typed text is found as it is in the address or the body.
+  {
+    const typed = 'Water first, then salt';
+    const found = typedIn([get(SITE + '/prototype/app.html', { headers: { 'X-Note': encodeURIComponent(typed), Accept: '*/*' } })], [typed]);
+    assert.deepStrictEqual([found[0].inRequests, found[0].first], [1, SITE + '/prototype/app.html']);
+    const clean = typedIn([get(SITE + '/prototype/app.html', { headers: { Accept: '*/*' } })], [typed]);
+    assert.strictEqual(clean[0].inRequests, 0);
+  }
   {
     const typed = 'My truck. I think about it more than I pray.';
     const clean = typedIn([get(SITE + '/prototype/'), get(SITE + '/prototype/app.html')], [typed, typed]);
@@ -86,6 +99,15 @@ import(pathToFileURL(path.join(__dirname, '..', 'tooling', 'prototype', 'preview
     const names = [{ recipe: 'devotional-done', theme: 'dark' }, { recipe: 'devotional-done', theme: 'light' }, { recipe: 'today', theme: '' }].map(pictureName);
     assert.deepStrictEqual(names, ['devotional-done-dark.png', 'devotional-done-light.png', 'today.png']);
     assert.strictEqual(new Set(names).size, names.length);
+  }
+  // ---- --only -----------------------------------------------------------------
+  // A requested id the Atlas links nowhere is an error, never a pass over zero links. "none" asks for none.
+  {
+    const links = [{ recipe: 'today' }, { recipe: 'train' }];
+    assert.deepStrictEqual(unknownOnly(['today', 'trian'], links), ['trian']);
+    assert.deepStrictEqual(unknownOnly(['none'], links), []);
+    assert.deepStrictEqual(unknownOnly(null, links), []);
+    assert.deepStrictEqual(unknownOnly(['today', 'train'], links), []);
   }
   console.log('prototype preview check: ok');
 }).catch((error) => { console.error(error); process.exit(1); });

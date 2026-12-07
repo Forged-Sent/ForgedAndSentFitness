@@ -163,6 +163,10 @@ update-by: edit WORK.md then run tooling/knowledge/work_board.py --write
 	**Note:** None. Checked on 2026-11-19 in a debug simulator build installed on one iPhone 17 simulator (iOS 27.2): the installed app reports the display name "Forged & Sent", and the home screen shows that name under the icon. Nothing ran on a physical iPhone. The Mac setup script's wording was fixed earlier by `claude/bootstrap-test-readiness`
 	**Branch or PR:** branch `claude/ios-restart-check`
 	[Edit this row in WORK](WORK.md)
+- [x] **Prototype preview: the frame and the other review findings**
+	**Note:** None for the maintainer beyond his review. Replaces the draft [#145](https://github.com/Forged-Sent/ForgedAndSentFitness/pull/145), which held this row; close it once this merges. Browsers other than Chrome are not checked
+	**Branch or PR:** branch `claude/prototype-frame-fixes`
+	[Edit this row in WORK](WORK.md)
 - [x] **Native hosts**
 	**Note:** None. iOS is built by CI's `ios-simulator` job. On 2026-11-19 a debug simulator build was also made on the maintainer's Mac (Xcode 27.2, Flutter 3.47.8), installed on one iPhone 17 simulator (iOS 27.2) and opened on Today. Nothing has run on a physical iPhone. Release signing is a row under Later
 	**Branch or PR:** branch `codex/native-host-acceptance`

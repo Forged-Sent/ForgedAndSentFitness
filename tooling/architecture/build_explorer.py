@@ -341,6 +341,11 @@ def copy_assets(root: Path, output: Path, paths: list[str], known: set[str]) -> 
         # A tracked name can be a symbolic link, and copying follows links.
         if not plain_file(root, path):
             raise ValueError(f"Not a tracked picture the Atlas may copy: {path} (a symbolic link, or not a file in the repository)")
+        # A .png name is not a picture: the bytes must be one, or the Atlas would publish any file.
+        with open(root / path, "rb") as picture:
+            head = picture.read(16)
+        if not (head.startswith(b"\x89PNG\r\n\x1a\n") and head[12:16] == b"IHDR"):
+            raise ValueError(f"Not a tracked picture the Atlas may copy: {path} (not a PNG: it does not start as one)")
         (target / path).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(root / path, target / path)
 

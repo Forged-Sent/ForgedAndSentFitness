@@ -268,7 +268,9 @@ def build_published(root: Path, folder: Path, fetch: bool = True) -> dict:
     is not the pinned one is a fault, and stops the build.
 
     An older preview in `folder` is replaced only when the new one is whole:
-    it is written beside it first. Where there is to be no preview, the older
+    it is written beside it first, and the older one is set aside whole
+    (`<folder>.old`) until the new one is in its place, and put back if the
+    move fails. Where there is to be no preview, the older
     one is removed, so it cannot be published in its place. Neither happens to
     a folder that holds anything else (remove_preview).
     """
@@ -276,10 +278,13 @@ def build_published(root: Path, folder: Path, fetch: bool = True) -> dict:
     recipe_file.check(data)
     source = data["source"]
     result = {"published": False, "version": source["version"], "commit": source["commit"], "path": source["path"]}
-    # Both places are looked at before either is touched.
+    # All three places are looked at before any is touched: the preview, where the new one is
+    # written, and where the older one is set aside until the new one is in its place.
     staging = folder.with_name(folder.name + ".new")
+    aside = folder.with_name(folder.name + ".old")
     replaceable(folder)
     replaceable(staging)
+    replaceable(aside)
     if not data.get("preview", {}).get("publish", False):
         remove_preview(folder)
         return {**result, "reason": f"turned off: preview.publish is not true in {recipe_file.PATH}"}
@@ -289,11 +294,20 @@ def build_published(root: Path, folder: Path, fetch: bool = True) -> dict:
         remove_preview(folder)
         return {**result, "reason": str(exc)}
     remove_preview(staging)
+    remove_preview(aside)
     try:
         files = write_published(staging, html, recipe_file.for_driver(data), root)
-        remove_preview(folder)
         folder.parent.mkdir(parents=True, exist_ok=True)
-        os.replace(staging, folder)
+        # The older preview is set aside whole, not deleted, until the new one is in its place.
+        if folder.exists():
+            os.replace(folder, aside)
+        try:
+            os.replace(staging, folder)
+        except BaseException:
+            if aside.exists() and not folder.exists():
+                os.replace(aside, folder)
+            raise
+        remove_preview(aside)
     finally:
         if staging.exists():
             remove_preview(staging)
