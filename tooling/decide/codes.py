@@ -22,6 +22,9 @@ How a code is made:
 * A code is unique. If two records come to carry the same one (two pull
   requests filling codes at the same time), the older record keeps it, the
   other is shown with a new code, and both are listed under "Needs attention".
+* Only a stored code is fixed. Until a record stores its code, the site shows
+  the code it would be given marked "(provisional)": a record that lands
+  later with an earlier date can still take that number.
 
 Python 3.11+, stdlib only.
 """
@@ -107,6 +110,9 @@ def assign(records: list[dict], contracts: dict[str, str]) -> dict[str, dict]:
         if record["status"] == "open":
             result[record["id"]] = {"code": "", "stored": False,
                                     "problem": f"its code {record['code']} is also {owner}'s"}
+        if owner in result:
+            # The older record keeps the code, and is listed too, so both files are looked at.
+            result[owner]["problem"] = f"its code {record['code']} is also stored by {record['id']}"
     # Records with no usable code, oldest first, so a new record never moves an older one. A record
     # that closed before its code was stored keeps its place in the count, so closing it moves no
     # other question's code; only open records are given one to show.

@@ -84,13 +84,14 @@ def view(root: Path, snapshot: dict) -> dict:
     return {"cards": cards, "decided": data["decided"], "unread": unread, "terms": terms,
             "priority": data.get("priority") or {}, "start": priority.start_here(real),
             "uncoded": [{"id": c["id"], "path": c["path"], "code": c["code"], "problem": c["codeProblem"]}
-                        for c in real if c["kind"] == "record" and not c.get("codeStored")],
+                        for c in real if c["kind"] == "record" and (not c.get("codeStored") or c.get("codeProblem"))],
             "unglossed": [{"id": c["id"], "path": c["path"], "terms": found} for c in real if c["kind"] == "record"
                           for found in [glossary.misses(c["title"], [o["text"] for o in c["options"]], terms)] if found],
             # An area note is not a question yet: it is shown, under Later, and counted nowhere.
             "open": sum(not priority.placeholder(c) for c in real),
             "answered": sum(bool(c["answers"]) for c in real if not priority.placeholder(c)),
-            "waiting": [{"id": c["id"], "title": c["title"], "answers": c["answers"]} for c in real if c["answers"]],
+            "waiting": [{"id": c["id"], "title": c["title"], "answers": c["answers"]} for c in real
+                        if c["answers"] and not priority.placeholder(c)],
             "needs": [d for d in data["decided"] if d["needsUpdate"]],
             "unmentioned": unmentioned(config, people_error, cards, snapshot.get("people")),
             "unrecorded": unrecorded_in_pulls(root, snapshot)}
@@ -188,11 +189,18 @@ def changes(card: dict) -> list[str]:
     return lines or ["<p>Nothing else in the project is tied to this yet.</p>"]
 
 
+def shown_code(card: dict) -> str:
+    """The short code; one not stored yet is marked, because only a stored code is fixed."""
+    if not card.get("code"):
+        return ""
+    return card["code"] + ("" if card.get("codeStored") else " (provisional)")
+
+
 def badge(card: dict) -> str:
     """The tier and the short code, as the card, Start here and the Atlas show them."""
     parts = [f"<strong>{cell(priority.LABELS[card['tier']])}</strong>"] if card.get("tier") else []
     if card.get("code"):
-        parts.append(cell(card["code"]))
+        parts.append(cell(shown_code(card)))
     return " · ".join(parts)
 
 
@@ -311,7 +319,7 @@ def page(data: dict, fixtures: bool = False) -> str:
                   "answer alone frees something in the Atlas.</p>", '<ol id="decide-start">']
         for card in start:
             alone = (f" Its answer alone frees {plural(card['unblocksAlone'], 'item')}." if card.get("unblocksAlone") else "")
-            lines.append(f'<li><a href="#{card["id"]}">{cell(card.get("code") or card["title"])}</a> · '
+            lines.append(f'<li><a href="#{card["id"]}">{cell(shown_code(card) or card["title"])}</a> · '
                          f'{badge({**card, "code": ""})} · {cell(card["title"].rstrip())}'
                          f'{"" if card["title"].rstrip()[-1:] in ".?!" else "."}{cell(alone)}</li>')
         lines += ["</ol>", ""]

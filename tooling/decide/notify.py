@@ -292,7 +292,10 @@ class Notice:
 def coded(question: dict) -> str:
     """The short code a question is known by, then a separator; empty when it has none."""
     code = question.get("code", "")
-    return f"{code} · " if re.fullmatch(r"[A-Z][A-Za-z0-9-]*-[A-Z][0-9]{1,4}", code) else ""
+    if not re.fullmatch(r"[A-Z][A-Za-z0-9-]*-[A-Z][0-9]{1,4}", code):
+        return ""
+    # Only a stored code is fixed; a comment stays as written, so an unstored one says so.
+    return f"{code}{'' if question.get('codeStored') else ' (provisional)'} · "
 
 
 def block_opened(question: dict, notice: Notice) -> str:

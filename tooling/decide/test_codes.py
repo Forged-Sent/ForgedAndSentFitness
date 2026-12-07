@@ -58,6 +58,20 @@ class AssignTest(unittest.TestCase):
         closed = dict(first, status="decided")
         self.assertEqual(codes_of([closed, second]), {second["id"]: "Profile-Q2"})
 
+    def test_only_a_stored_code_is_fixed_a_provisional_one_can_move(self):
+        # A record that lands later with an earlier date takes the first free number: the code the
+        # other record showed moves. That is why an unstored code is shown marked provisional.
+        later = record("2026-12-06-profile-later")
+        self.assertEqual(codes_of([later]), {later["id"]: "Profile-Q1"})
+        earlier = record("2026-12-01-profile-earlier")
+        moved = codes.assign([earlier, later], CONTRACTS)
+        self.assertEqual((moved[earlier["id"]]["code"], moved[later["id"]]["code"]), ("Profile-Q1", "Profile-Q2"))
+        self.assertFalse(moved[later["id"]]["stored"])
+        # Once stored, it stays whatever lands after.
+        stored = dict(later, code="Profile-Q1")
+        kept = codes.assign([earlier, stored], CONTRACTS)
+        self.assertEqual((kept[stored["id"]]["code"], kept[earlier["id"]]["code"]), ("Profile-Q1", "Profile-Q2"))
+
     def test_two_records_never_share_a_code(self):
         rng = random.Random(6)
         for trial in range(200):
@@ -77,6 +91,9 @@ class AssignTest(unittest.TestCase):
         self.assertEqual(found["2026-12-01-older"]["code"], "Profile-Q4")
         self.assertEqual(found["2026-12-02-newer"]["code"], "Profile-Q5")
         self.assertIn("also 2026-12-01-older's", found["2026-12-02-newer"]["problem"])
+        # Both are reported; the older one keeps its code and stays stored.
+        self.assertTrue(found["2026-12-01-older"]["stored"])
+        self.assertIn("also stored by 2026-12-02-newer", found["2026-12-01-older"]["problem"])
 
     def test_the_practice_question_spends_no_number(self):
         found = codes_of([record("2026-12-02-practice-question", ["process"], practice=True),

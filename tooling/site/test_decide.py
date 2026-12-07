@@ -341,7 +341,8 @@ class TierPageTests(unittest.TestCase):
 
     def test_every_card_shows_its_tier_and_code_as_a_badge(self):
         self.assertIn(f'<p id="tier-{W1}"><strong>Needed now</strong> · S4a-W1</p>', card(self.page, W1))
-        self.assertIn(f'<p id="tier-{FUEL}"><strong>Next</strong> · Fuel-Q1</p>', card(self.page, FUEL))
+        # Not stored yet, so marked: only a stored code is fixed.
+        self.assertIn(f'<p id="tier-{FUEL}"><strong>Next</strong> · Fuel-Q1 &#40;provisional&#41;</p>', card(self.page, FUEL))
         self.assertIn(f'<p id="tier-{AREA}"><strong>Later</strong></p>', card(self.page, AREA))
 
     def test_an_area_note_says_so_and_offers_no_post_button(self):
@@ -354,6 +355,13 @@ class TierPageTests(unittest.TestCase):
 
     def test_a_glossary_term_is_spelled_out_the_first_time_a_card_uses_it(self):
         self.assertIn("Does a personal record &#40;PR&#41; count", card(self.page, W1))
+
+    def test_an_old_answer_to_an_area_note_does_not_wait_for_chad(self):
+        old = [answer(9100, "fixture-anders", AREA, "My answer is in my note", "Posts first.")]
+        with patch.object(decide.question_source, "load", return_value=copy.deepcopy(QUESTIONS)):
+            view = decide.view(ROOT, {"answers": old})
+        self.assertEqual(view["waiting"], [])
+        self.assertNotIn("Answers waiting for you · 1", "\n".join(content.decide_attention(view, "")))
 
     def test_a_tier_counts_its_questions_and_not_its_area_notes(self):
         self.assertIn("## Later · 0", self.page)

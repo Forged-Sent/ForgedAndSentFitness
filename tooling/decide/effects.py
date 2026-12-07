@@ -274,7 +274,7 @@ def decision_effects(root: Path, known: set[str], data: dict, fail) -> None:
         entry = codes.get(question["id"]) if question["kind"] == "record" else None
         question["code"] = entry["code"] if entry else ""
         question["codeStored"] = bool(entry and entry["stored"])
-        question["codeProblem"] = entry["problem"] if entry and not entry["stored"] else ""
+        question["codeProblem"] = entry["problem"] if entry else ""
     decided.sort(key=lambda d: (d["decidedOn"], d["id"]), reverse=True)
     data["questions"], data["decided"], data["needsUpdate"] = questions, decided, needs
     # Needed now, Next or Later, from the Atlas's way to the Board (tooling/decide/priority.py).
