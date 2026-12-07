@@ -6,6 +6,11 @@ cannot stay current. This page is generated locally, is git-ignored and is never
 committed. It needs the GitHub CLI (gh) signed in; without it the page says so
 and still lists local branches and open decisions.
 
+Beside it, from the same checkout's WORK.md, it makes the two work views that
+are never committed either (decision D1 of 2026-12-06): the board view
+docs/knowledge/WORK-BOARD-VIEW.md and docs/knowledge/WORK-FOCUS.md, which HOME
+shows under "Do this next". See tooling/knowledge/work_board.py.
+
     python3 tooling/knowledge/live_status.py           # refresh the page in the main checkout
     python3 tooling/knowledge/live_status.py --pull    # fast-forward the main checkout first
     python3 tooling/knowledge/live_status.py --stdout  # print instead of writing
@@ -19,6 +24,8 @@ import shutil
 import subprocess
 from datetime import datetime
 from pathlib import Path
+
+import work_board
 
 ROOT = Path(__file__).resolve().parents[2]
 PR_FIELDS = ("number,title,author,isDraft,headRefName,updatedAt,reviewDecision,statusCheckRollup,"
@@ -179,9 +186,8 @@ def edit_lines(edits: list[str]) -> list[str]:
     lines = []
     if BOARD in edits:
         lines.append("- **The work board was edited in this checkout and the edit is not in a pull request.** "
-                     "An agent publishes it at the end of its next session. Until then the board view and the "
-                     "\"Do this next\" block lag behind it; `python tooling/knowledge/work_board.py --write` "
-                     "refreshes them here.")
+                     "An agent publishes it at the end of its next session. The board view and \"Do this next\" "
+                     "here already show the edit: this refresh made them from this checkout's work board.")
     others = [path for path in edits if path != BOARD]
     if others:
         shown = ", ".join(f"`{cell(path)}`" for path in others[:6]) + (" and more" if len(others) > 6 else "")
@@ -309,11 +315,42 @@ def pull(vault: Path) -> str:
     return f"Could not fast-forward {vault}:\n{message}"
 
 
+# Written by work_board.py --write before decision D1 of 2026-12-06, when the
+# board view was committed and HOME held the "Do this next" block itself.
+OLD_FOCUS = re.compile(r"<!-- work-focus:start[\s\S]*?<!-- work-focus:end -->")
+
+
+def only_generated_change(vault: Path, path: str) -> bool:
+    """Whether the uncommitted edit to `path` is only a regenerated work view.
+
+    Before decision D1 of 2026-12-06 the board view was committed and HOME held
+    the "Do this next" block, and `work_board.py --write` rewrote both in this
+    checkout. Such an edit holds nothing that is not in WORK.md, and the pull
+    that removes the committed copies would stop on it. The board view counts
+    whole; HOME counts only when nothing but that block differs from HEAD.
+    """
+    if path == work_board.BOARD.as_posix():
+        return True
+    if path != work_board.HOME.as_posix():
+        return False
+    code, committed = run(["git", "show", f"HEAD:{path}"], vault)
+    try:
+        current = (vault / path).read_bytes().decode("utf-8")
+    except (OSError, UnicodeDecodeError):
+        return False
+
+    def outside(text: str) -> str:
+        return OLD_FOCUS.sub("", text.replace("\r\n", "\n"))
+    return (code == 0 and OLD_FOCUS.search(committed) is not None
+            and outside(committed) == outside(current))
+
+
 def restore_landed_edits(vault: Path) -> dict[str, bytes]:
     """Put back uncommitted edits whose content is already on the upstream branch.
 
     Only unstaged edits to tracked files are considered, and only when the file in
-    the checkout is identical to the upstream version, so no work can be lost.
+    the checkout is identical to the upstream version, or the edit is only a
+    regenerated work view (only_generated_change), so no work can be lost.
     Returns each file restored with the bytes it held, so the caller can write
     them back if the pull it was clearing the way for does not happen.
     """
@@ -324,7 +361,7 @@ def restore_landed_edits(vault: Path) -> dict[str, bytes]:
     for path in out.splitlines() if code == 0 else []:
         staged = run(["git", "diff", "--cached", "--quiet", "--", path], vault)[0] != 0
         same_as_upstream = run(["git", "diff", "--quiet", "@{upstream}", "--", path], vault)[0] == 0
-        if staged or not same_as_upstream:
+        if staged or not (same_as_upstream or only_generated_change(vault, path)):
             continue
         try:
             content = (vault / path).read_bytes()
@@ -360,6 +397,11 @@ def main() -> int:
     target = vault / "docs" / "knowledge" / "LIVE.md"
     target.write_text(page, encoding="utf-8", newline="\n")
     print(f"Wrote {target}")
+    written, unreadable = work_board.refresh(vault)
+    for path in written:
+        print(f"Wrote {vault / path}")
+    for line in unreadable:
+        print(f"ERROR: {line}")
     return 0
 
 

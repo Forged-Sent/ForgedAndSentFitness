@@ -42,10 +42,10 @@ Forged & Sent is a faith-centered devotional workout and group accountability pl
 - New work is a row on the board and an item in the Atlas, both in the pull request that starts it (decision D1 of 2026-12-05). Place the row in `docs/architecture/explorer/page-flow.json`: on the screen, release item or blocker it advances, or in its `tooling` list. A row the Atlas cannot place is already reported: the Atlas lists it under "Work-board rows" as "Not placed yet", and the build passes.
 - Any pull request that starts, finishes or changes a board item edits that row **in the same pull request, written as it will be true once the pull request merges**. Do not open follow-up "refresh" pull requests.
 - Edit only your own row. Do not record CI or merge state in the repository; link the pull request or branch instead. GitHub is the source for that.
-- After editing a row, run `python3 tooling/knowledge/work_board.py --write` and commit the regenerated `docs/knowledge/WORK-BOARD-VIEW.md` and `docs/HOME.md` in the same pull request. Both are views generated from `WORK.md` (the Obsidian Kanban board and the "Do this next" block on the dashboard): never edit them by hand, and never move a card to change status. `python3 tooling/knowledge/check.py` fails in `ci-gate` when a view is stale.
+- After editing a row, run `python3 tooling/knowledge/work_board.py --check`. The board view (`docs/knowledge/WORK-BOARD-VIEW.md`, the Obsidian Kanban board) and "Do this next" on the dashboard (`docs/knowledge/WORK-FOCUS.md`, which `docs/HOME.md` embeds) are made from `WORK.md` where they are read and are never committed (decision D1 of 2026-12-06): in the `main` checkout by `python3 tooling/knowledge/live_status.py --pull`, and on the documentation site by its build. Never commit either view, never edit them by hand, and never move a card to change status. `python3 tooling/knowledge/check.py` fails in `ci-gate` when `WORK.md` cannot be read, when a view is in Git, or when HOME no longer embeds its focus note. To look at the board in your own worktree, `python3 tooling/knowledge/work_board.py --write` makes both views there, git-ignored.
 - CI fails a pull request that changes `mobile/lib/`, `firebase/` or `functions/` without changing `docs/knowledge/WORK.md`. It also fails any pull request whose branch is named on the board and does not change `WORK.md`, whatever files it touches.
 - The maintainer edits the board too, in Obsidian, in the `main` checkout, without committing. `live_status.py` prints an `ACTION:` line when it finds such an edit. Act on it before you finish: publish a board edit as its own pull request, following "The maintainer's own edits" in the `knowledge-steward` skill, and ask him about any other file it lists. Never commit, stash or revert in the `main` checkout yourself.
-- A branch cut before the board generator existed gets it by merging `origin/main`. Do that before you edit the board.
+- A branch cut before the board generator existed gets it by merging `origin/main`. Do that before you edit the board. A branch cut before decision D1 of 2026-12-06 still carries the committed views: merge `origin/main` once, and if Git reports a conflict, delete `docs/knowledge/WORK-BOARD-VIEW.md` (`git rm`) and take `main`'s side of `docs/HOME.md`.
 - The pull request description is the handoff. Create `docs/knowledge/handoffs/<task>.md` only for work that must pause across sessions before a pull request exists.
 - `docs/knowledge/HISTORY.md`, `docs/knowledge/archive/**` and `versions/**` are reference only. Leave them out of default searches unless the task needs a specific historical record.
 
@@ -54,7 +54,7 @@ The maintainer reads this project in Obsidian from the `main` checkout. A pull r
 
 | If your pull request changes | Update in the same pull request |
 |---|---|
-| Anything on the board | Your row in `docs/knowledge/WORK.md` (CI-checked for app and backend code), then the board view and dashboard block by running the generator (CI-checked) |
+| Anything on the board | Your row in `docs/knowledge/WORK.md` (CI-checked for app and backend code), then `python3 tooling/knowledge/work_board.py --check` (CI-checked). The board view and "Do this next" are made from it where they are read; never commit them |
 | A prototype screen's Flutter status | Its row in `docs/knowledge/PROTOTYPE-PARITY.md`: Not started, In progress or Implemented |
 | A feature's behavior | Its contract under `docs/features/<slug>/`: status, implementation paths, verified tests |
 | Colors, type, spacing or shared widgets | `docs/design/DESIGN-SYSTEM.md` (CI-checked) |
@@ -64,7 +64,7 @@ The maintainer reads this project in Obsidian from the `main` checkout. A pull r
 | A product decision | A record under `docs/decisions/`, drafted by an agent in a small pull request; the maintainer's merge approves it. Q1 to A3 stay on `docs/reviews/2026-11-10-prototype-to-flutter/01-DECISIONS.md` |
 
 - Every page separates what is planned from what is implemented. Never describe planned work as existing.
-- Do not hand-write pull request or CI state. After you open or update a pull request, and at the end of every session, run `python3 tooling/knowledge/live_status.py --pull`. It fast-forwards the `main` checkout and regenerates `docs/knowledge/LIVE.md`, the "needs your attention" section of the dashboard. That file is git-ignored; never commit it.
+- Do not hand-write pull request or CI state. After you open or update a pull request, and at the end of every session, run `python3 tooling/knowledge/live_status.py --pull`. It fast-forwards the `main` checkout and regenerates `docs/knowledge/LIVE.md`, the "needs your attention" section of the dashboard, and from that checkout's `WORK.md` the board view and "Do this next". All three are git-ignored; never commit them.
 
 ## HTML prototype workflow
 - `index.html` is the active prototype. Use a short-lived `prototype/<topic>` branch and a PR to `main`, with a screenshot or notes for visual changes.
@@ -83,7 +83,7 @@ The maintainer reads this project in Obsidian from the `main` checkout. A pull r
 - `cd mobile && flutter pub get && flutter analyze && flutter test`, using the Flutter version pinned in `.github/workflows/ci-gate.yml`.
 - `cd mobile && flutter build apk --debug` once Android platform files exist.
 - `python3 tooling/knowledge/check.py` after changing anything under `docs/knowledge/`, `docs/features/` or `docs/HOME.md`.
-- `python3 tooling/knowledge/work_board.py --write` after changing `docs/knowledge/WORK.md`; CI rejects a stale `docs/knowledge/WORK-BOARD-VIEW.md` or dashboard block.
+- `python3 tooling/knowledge/work_board.py --check` after changing `docs/knowledge/WORK.md`; CI rejects a `WORK.md` the generator cannot read. The board view and HOME's "Do this next" are never committed.
 - `python3 tooling/architecture/generate.py --write` after changing `mobile/lib/**`; CI rejects a stale `docs/architecture/CODE-MAP.md`.
 - `python3 tooling/prototype/embed_seed.py --write` after changing a program or challenge file under `seed/` (decision L11). It regenerates the copy of that content inside `index.html`; CI rejects a copy that differs. Edit `seed/`, never the copy.
 - `python3 tooling/architecture/build_explorer.py --check` after changing the router, a feature contract's frontmatter or a row on the board. It lists Atlas page-flow evidence your change made stale. Stale evidence does not fail `ci-gate`; it removes that item's credit until `docs/architecture/explorer/page-flow.json` is updated. Fix what your own change made stale in the same pull request, and leave the rest listed. Add `--strict` when you edit `page-flow.json` itself.

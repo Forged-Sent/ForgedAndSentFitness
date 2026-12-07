@@ -17,7 +17,7 @@ _HERE = str(Path(__file__).resolve().parent)
 if _HERE not in sys.path:
     sys.path.insert(0, _HERE)
 
-import work_board  # noqa: E402  sibling module: the generated work views must match WORK.md
+import work_board  # noqa: E402  sibling module: WORK.md must be readable; its views are never committed
 
 ROOT = Path(__file__).resolve().parents[2]
 LINK = re.compile(r"(?<!!)\[[^\]]+\]\(([^)]+)\)")
@@ -48,6 +48,9 @@ def validate(root: Path) -> list[str]:
     pages = set(notes.rglob("*.md")) | set((root / "docs" / "features").rglob("*.md"))
     if (root / "docs" / "HOME.md").is_file():
         pages.add(root / "docs" / "HOME.md")
+    # The work views are made where they are read and never committed, so a
+    # fresh checkout does not have them; a link to one is still a good link.
+    generated = {(root / path).resolve() for path in work_board.GENERATED}
     for file in sorted(pages):
         body = file.read_text(encoding="utf-8")
         for match in LINK.finditer(body):
@@ -58,7 +61,7 @@ def validate(root: Path) -> list[str]:
             if not path:
                 continue
             target = (file.parent / path).resolve()
-            if not target.exists():
+            if not target.exists() and target not in generated:
                 errors.append(f"{file.relative_to(root)}: broken relative link {raw}")
             if file == notes / "INDEX.md" and (notes / "archive") in target.parents:
                 errors.append("INDEX.md must not link directly to archived content")
@@ -103,7 +106,35 @@ def validate(root: Path) -> list[str]:
             errors.append("Invalid Gemini MCP settings JSON")
     validate_feature_contracts(root, errors)
     errors.extend(work_board.problems(root))
+    errors.extend(generated_view_problems(root))
     return errors
+
+
+def generated_view_problems(root: Path) -> list[str]:
+    """The work views stay out of Git, and HOME still shows "Do this next".
+
+    Decision D1 of 2026-12-06: the board view and HOME's focus note are made
+    where they are read. A committed copy would be out of date after the next
+    merge with nothing to say so, and HOME without its embed would show no next
+    action at all, so both fail here.
+    """
+    problems = []
+    home = root / work_board.HOME
+    if (root / work_board.WORK).is_file() and home.is_file():
+        text = home.read_text(encoding="utf-8")
+        if work_board.FOCUS_EMBED not in text:
+            problems.append(f"{work_board.HOME.as_posix()} must show the work focus with "
+                            f"{work_board.FOCUS_EMBED} under \"Do this next\"; the note is made "
+                            f"from WORK.md and is never committed")
+    try:
+        tracked = _git(root, "ls-files", "--", *(p.as_posix() for p in work_board.GENERATED))
+    except FileNotFoundError:
+        return problems
+    if tracked.returncode == 0:
+        for path in tracked.stdout.split():
+            problems.append(f"{path} is in Git, but it is made from WORK.md where it is read "
+                            f"(decision D1 of 2026-12-06); remove it with git rm --cached {path}")
+    return problems
 
 
 FEATURE_STATES = {"proposed", "approved", "implemented", "superseded"}

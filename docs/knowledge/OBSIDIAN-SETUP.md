@@ -18,7 +18,7 @@ Obsidian is optional. Every essential link works as plain Markdown on GitHub. Th
 
 Open the repository folder as the vault: one clean `main` checkout, for the maintainer `C:\ws_c\ForgedAndSent\ForgedAndSentFitness-main`. Obsidian keeps its settings in `.obsidian/` at the repository root (Git-ignored). Do not open `docs/` as a separate vault. Paths below are relative to the repository folder.
 
-1. **Homepage.** In Settings → Homepage, set **Homepage** to `docs/HOME`. Or open `docs/HOME.md` and run **Homepage: Set to active file** from the command palette (Ctrl/Cmd+P). The plugin's defaults already open it on startup and replace the tabs left open, so HOME is the first thing you see. Optional: in Settings → Homepage set **Homepage view** to *Reading view*; in an editing view two `work-focus` marker comments are visible around the generated block.
+1. **Homepage.** In Settings → Homepage, set **Homepage** to `docs/HOME`. Or open `docs/HOME.md` and run **Homepage: Set to active file** from the command palette (Ctrl/Cmd+P). The plugin's defaults already open it on startup and replace the tabs left open, so HOME is the first thing you see. Optional: in Settings → Homepage set **Homepage view** to *Reading view*; in an editing view **Do this next** shows the embed `![[WORK-FOCUS]]` as text.
 2. **Return home any time.** Click the house icon in the left ribbon, or run **Homepage: Open homepage** from the command palette.
 3. **Bookmark fallback.** Open HOME, right-click its tab, choose **Bookmark**. It then sits in the Bookmarks panel whether or not Homepage is enabled.
 4. **Templater.** Settings → Templater. Set **Template folder location** to `docs/templates`. Leave **Trigger Templater on new file creation** off. Add no startup templates, user scripts or system commands. The templates use only the note title and today's date.
@@ -38,13 +38,13 @@ Pull request and CI state is not typed into these notes. It comes from the **Nee
 ## How the board stays current
 
 - **Source:** the tables in [WORK](WORK.md). State, branch or pull request and next action are edited only there.
-- **Views:** [the board](WORK-BOARD-VIEW.md) and the block at the top of HOME. Both are generated and both say so.
-- **Update path:** change the row in WORK, run `python tooling/knowledge/work_board.py --write`, commit WORK, the board and HOME together.
-- **Check:** `python tooling/knowledge/check.py` (run by CI) fails when a view does not match WORK.
-- **Your own edit to a row** in Obsidian needs nothing else from you. `live_status.py` lists it under **Needs your attention** and tells the agent that ran it to publish the edit: the agent copies it to a branch, regenerates the views and opens a pull request for your merge. After the merge, `live_status.py --pull` clears the now-duplicate local edit so the `main` checkout keeps updating. To see the board move before then, run `python tooling/knowledge/work_board.py --write` in the checkout.
+- **Views:** [the board](WORK-BOARD-VIEW.md) and **Do this next** on HOME, which is the note `WORK-FOCUS.md` that HOME embeds. Both are made from WORK on this computer and never committed (decision D1 of 2026-12-06). `python tooling/knowledge/live_status.py --pull` remakes them each time it writes **Needs your attention**; the website's build makes its own from WORK on `main`.
+- **Update path:** change the row in WORK and commit WORK only. A merge never changes the views, so one pull request never makes another conflict over them.
+- **Check:** `python tooling/knowledge/check.py` (run by CI) fails when WORK cannot be read, when a view is in Git, or when HOME no longer embeds `![[WORK-FOCUS]]`.
+- **Your own edit to a row** in Obsidian needs nothing else from you. `live_status.py` lists it under **Needs your attention** and tells the agent that ran it to publish the edit: the agent copies it to a branch and opens a pull request for your merge. After the merge, `live_status.py --pull` clears the now-duplicate local edit so the `main` checkout keeps updating. The board view and **Do this next** show your edit at the next refresh, because they are made from this checkout's WORK.
 - **A forgotten row** is caught three ways: CI fails app and backend changes that leave WORK untouched, CI fails any pull request whose branch is named on the board and leaves WORK untouched, and the **Open pull requests** table on the dashboard has a **Work board** column saying whether each pull request changes it.
-- **An older branch** that edits WORK without the generator fails CI with the command to run, after merging `origin/main`.
-- **Dragging a card** in Obsidian edits only the view file. WORK does not change, the check reports the board as out of date, and the next refresh puts the card back. Undo an accidental drag with the same command.
+- **An older branch** that edits WORK without the generator fails CI with the command to run, after merging `origin/main`. A branch cut before decision D1 of 2026-12-06 still carries the committed views: merging `origin/main` once removes them; if Git reports a conflict, delete `WORK-BOARD-VIEW.md` (`git rm`) and take `main`'s side of HOME.
+- **Dragging a card** in Obsidian edits only the view file. WORK does not change, and the next refresh puts the card back.
 
 The board file uses the exact Markdown that Kanban 2.0.51 saves: the `kanban-plugin: board` frontmatter, one `##` heading per lane, `**Complete**` under Done, one list item per card with tab-indented continuation lines, and the `%% kanban:settings` footer with no final newline. The format was read from the installed plugin's serializer and then confirmed in a disposable vault: after the plugin saved the generated board, the only lines that differed were the card that had been dragged. An empty lane keeps its heading.
 
@@ -92,7 +92,8 @@ These are suggestions for one person's vault, not shared settings. Setting names
 - **The board shows headings and checkboxes, not lanes.** Kanban is off, or the file was opened as Markdown. It is still readable; use **Open as kanban board** in the note's menu when the plugin is on.
 - **HOME did not open on launch.** Check the Homepage path for this vault (step 1), or use the bookmark.
 - **Formatting the source table made a large diff.** Advanced Tables pads every cell. Links, states and the generated views are unchanged; commit it or undo it, either is fine.
-- **The check says a view is out of date.** Run `python tooling/knowledge/work_board.py --write` and commit the result.
+- **Do this next, or the board view, is missing or old.** Run `python tooling/knowledge/live_status.py --pull` in the repository. The first time after the change of 2026-12-06, run it twice: the first run pulls the new script with the old one. `python tooling/knowledge/work_board.py --write` remakes the two views alone, without pulling.
+- **The check says a view is in Git.** It was committed by mistake: `git rm --cached` it in that branch.
 
 ## What was tested
 

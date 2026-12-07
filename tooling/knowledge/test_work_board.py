@@ -1,12 +1,14 @@
-"""Tests for the WORK.md board and HOME focus generator."""
+"""Tests for the WORK.md board view and HOME focus note generator."""
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import json
+import subprocess
 import unittest
 
 import work_board
-from work_board import (BOARD, HOME, LANES, WORK, WorkBoardError, apply_focus, by_lane,
-                        parse_work, problems, render_board, render_focus, write)
+from work_board import (BOARD, FOCUS, GENERATED, HOME, LANES, WORK, WorkBoardError, by_lane,
+                        parse_work, problems, refresh, render_board, render_focus,
+                        render_unreadable, views, write)
 
 HEADER = "| State | Work | Owner | Blocker / next action |\n|---|---|---|---|\n"
 SAMPLE = "| {state} | [Sample task](handoffs/sample.md) | Tester | {action} |\n"
@@ -17,8 +19,7 @@ BASE_ROWS = (
     "Unblocks when the storage contract merges |\n"
     "| Later | Firebase DEV | Maintainer | Design deny-by-default rules |\n"
 )
-HOME_PAGE = ("# Home\n\n<!-- work-focus:start -->\nold\n<!-- work-focus:end -->\n\n"
-             "## Where to go\n")
+HOME_PAGE = "# Home\n\n## Do this next\n\n![[WORK-FOCUS]]\n\n## Where to go\n"
 
 # The layout on the unpublished dashboard refresh: sections instead of one table.
 SECTIONED = """# Work board
@@ -164,7 +165,7 @@ class ParseTest(unittest.TestCase):
                       "\t**Branch or PR:** [#54](https://example.test/54)\n", board)
 
     def test_sectioned_focus_names_the_branch_and_rebases_links(self):
-        focus = render_focus(parse_work(SECTIONED))
+        focus = render_focus(parse_work(SECTIONED), for_home=True)
         self.assertIn("> **Run prompt P04**", focus)
         self.assertIn("> Task: S0 Design · Lane: In progress", focus)
         self.assertIn("- **Next** · Native hosts (Branch or PR: no PR yet): "
@@ -187,7 +188,7 @@ class BoardFormatTest(unittest.TestCase):
     def test_empty_board_matches_the_plugin_serialisation(self):
         self.assertEqual(render_board([]), (
             "---\n\nkanban-plugin: board\nview-of: WORK.md\n"
-            "update-by: edit WORK.md then run tooling/knowledge/work_board.py --write\n"
+            "update-by: edit WORK.md; live_status.py remakes this file, which is never committed\n"
             "\n---\n\n"
             "## Next\n\n\n\n"
             "## In progress\n\n\n\n"
@@ -267,7 +268,7 @@ class FocusTest(unittest.TestCase):
     def test_recommends_first_in_progress_then_next(self):
         focus = render_focus(parse_work(work(BASE_ROWS)))
         self.assertIn("> **Verify the hosted route**", focus)
-        self.assertIn("Task: [Review gate](knowledge/PR-STATUS.md) · Owner: Maintainer · "
+        self.assertIn("Task: [Review gate](PR-STATUS.md) · Owner: Maintainer · "
                       "Lane: In progress", focus)
         self.assertIn("- **Next** · Native hosts (Owner: Flutter builder): Open the focused PR",
                       focus)
@@ -285,9 +286,25 @@ class FocusTest(unittest.TestCase):
         self.assertIn("2 more ready or active items", focus)
 
     def test_no_next_action_points_to_the_board_for_triage(self):
-        focus = render_focus(parse_work(work("| Later | Firebase DEV | Me | Design rules |\n")))
-        self.assertIn("Nothing is marked Next or In progress", focus)
-        self.assertIn("(knowledge/WORK-BOARD-VIEW.md) to triage", focus)
+        cards = parse_work(work("| Later | Firebase DEV | Me | Design rules |\n"))
+        self.assertIn("Nothing is marked Next or In progress", render_focus(cards))
+        self.assertIn("](WORK-BOARD-VIEW.md) to triage", render_focus(cards))
+        self.assertIn("](knowledge/WORK-BOARD-VIEW.md) to triage", render_focus(cards, for_home=True))
+
+    def test_the_note_keeps_links_of_its_own_folder_and_the_site_text_works_from_docs(self):
+        # Obsidian resolves an embedded note's links from the note in docs/knowledge;
+        # the site puts the same text into HOME's own page in docs/.
+        cards = parse_work(SECTIONED)
+        note, home = render_focus(cards), render_focus(cards, for_home=True)
+        self.assertIn("Run prompt [P03](../reviews/P03.md)", note)
+        self.assertIn("Run prompt [P03](reviews/P03.md)", home)
+        self.assertIn("> Task: S0 Design · Lane: In progress", home)
+
+    def test_the_note_says_it_is_generated_and_the_site_text_does_not(self):
+        cards = parse_work(work(BASE_ROWS))
+        self.assertTrue(render_focus(cards).startswith(work_board.FOCUS_NOTE))
+        self.assertNotIn("<!--", render_focus(cards, for_home=True))
+        self.assertNotIn("Do this next\n", render_focus(cards))   # HOME holds that heading itself
 
     def test_links_are_rebased_from_knowledge_to_docs(self):
         rebase = work_board._rebase
@@ -296,23 +313,20 @@ class FocusTest(unittest.TestCase):
                          "[a](knowledge/PR-STATUS.md#x) [b](architecture/SYSTEM.md) "
                          "[c](https://example.test/x) [d](#local)")
 
-    def test_apply_focus_replaces_only_the_block_and_keeps_line_endings(self):
-        focus = render_focus(parse_work(work(BASE_ROWS)))
-        updated = apply_focus(HOME_PAGE, focus)
-        self.assertTrue(updated.startswith("# Home\n\n<!-- work-focus:start"))
-        self.assertTrue(updated.endswith("<!-- work-focus:end -->\n\n## Where to go\n"))
-        self.assertNotIn("\nold\n", updated)
-        self.assertEqual(apply_focus(updated, focus), updated)
-        windows = apply_focus(HOME_PAGE.replace("\n", "\r\n"), focus)
-        self.assertEqual(windows.replace("\r\n", "\n"), updated)
-        self.assertNotIn("\n", windows.replace("\r\n", ""))
-
-    def test_missing_markers_are_reported(self):
-        with self.assertRaises(WorkBoardError):
-            apply_focus("# Home\n", "x")
+    def test_an_unreadable_board_is_shown_as_such_with_each_problem(self):
+        try:
+            parse_work(work("| Someday | A | Me | Go |\n| Ready | B | Me | |\n"))
+        except WorkBoardError as error:
+            note = render_unreadable(error)
+        self.assertIn("cannot be read", note)
+        self.assertIn("Someday", note)
+        self.assertIn("no concrete next action", note)
+        self.assertIn(work_board.REFRESH_COMMAND, note)
 
 
-class StaleCheckTest(unittest.TestCase):
+class ViewsTest(unittest.TestCase):
+    """Decision D1 of 2026-12-06: the views are made where they are read, never committed."""
+
     def setUp(self):
         self.tmp = TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
@@ -327,28 +341,52 @@ class StaleCheckTest(unittest.TestCase):
     def test_checkout_without_work_has_nothing_to_check(self):
         (self.root / WORK).unlink()
         self.assertEqual(problems(self.root), [])
+        self.assertEqual(refresh(self.root), ([], []))
+        self.assertFalse(any((self.root / p).exists() for p in GENERATED))
 
-    def test_missing_board_is_reported_then_written(self):
-        self.assertTrue(any("is missing" in p for p in problems(self.root)))
-        self.assertEqual(set(write(self.root)), {BOARD, HOME})
-        self.assertEqual(problems(self.root), [])
-
-    def test_second_refresh_changes_nothing(self):
+    def test_the_check_reads_work_only(self):
+        self.assertEqual(problems(self.root), [])                 # no view on disk: fine
         write(self.root)
-        before = {p: (self.root / p).read_bytes() for p in (BOARD, HOME)}
-        self.assertEqual(write(self.root), [])
-        self.assertEqual(before, {p: (self.root / p).read_bytes() for p in (BOARD, HOME)})
+        (self.root / BOARD).write_text("moved cards\n", encoding="utf-8")
+        (self.root / FOCUS).write_text("an old plan\n", encoding="utf-8")
+        self.assertEqual(problems(self.root), [])                 # old views on disk: not checked
 
-    def test_work_change_makes_both_views_stale_until_regenerated(self):
+    def test_invalid_work_is_reported_by_the_check(self):
+        self.set_work(SAMPLE.format(state="Someday", action="Go"))
+        self.assertTrue(any("Someday" in p for p in problems(self.root)))
+
+    def test_messages_are_ascii_for_windows_consoles(self):
+        self.set_work("| Someday | Café → launch | Me | Go |\n")
+        issues = problems(self.root)
+        self.assertTrue(issues)
+        for issue in issues:
+            issue.encode("ascii")
+        self.assertTrue(any("Caf\\xe9" in issue for issue in issues))
+
+    def test_write_makes_both_views_and_leaves_home_alone(self):
+        home = (self.root / HOME).read_bytes()
+        self.assertEqual(set(write(self.root)), {BOARD, FOCUS})
+        self.assertEqual((self.root / HOME).read_bytes(), home)
+        wanted = views((self.root / WORK).read_text(encoding="utf-8"))
+        for path in GENERATED:
+            self.assertEqual((self.root / path).read_text(encoding="utf-8"), wanted[path])
+        self.assertIn("kanban-plugin: board", (self.root / BOARD).read_text(encoding="utf-8"))
+        self.assertIn("> **Verify the hosted route**", (self.root / FOCUS).read_text(encoding="utf-8"))
+
+    def test_second_write_changes_nothing(self):
+        write(self.root)
+        before = {p: (self.root / p).read_bytes() for p in GENERATED}
+        self.assertEqual(write(self.root), [])
+        self.assertEqual(before, {p: (self.root / p).read_bytes() for p in GENERATED})
+
+    def test_a_work_change_reaches_both_views_at_the_next_write(self):
         write(self.root)
         self.set_work(BASE_ROWS + SAMPLE.format(state="Active", action="Finish the draft"))
-        stale = problems(self.root)
-        self.assertEqual(len(stale), 2)
-        self.assertTrue(all("out of date" in p for p in stale))
-        write(self.root)
-        self.assertEqual(problems(self.root), [])
+        self.assertEqual(set(write(self.root)), {BOARD, FOCUS})
+        self.assertIn("Finish the draft", (self.root / BOARD).read_text(encoding="utf-8"))
+        self.assertIn("In progress 2", (self.root / FOCUS).read_text(encoding="utf-8"))
 
-    def test_moving_a_card_in_the_view_is_caught_and_does_not_touch_work(self):
+    def test_moving_a_card_is_undone_by_the_next_write_and_work_is_untouched(self):
         write(self.root)
         source = (self.root / WORK).read_bytes()
         board = (self.root / BOARD).read_text(encoding="utf-8")
@@ -357,30 +395,85 @@ class StaleCheckTest(unittest.TestCase):
                                                        "## In progress\n\n" + card + "\n")
         self.assertNotEqual(moved, board)
         (self.root / BOARD).write_text(moved, encoding="utf-8")
-        self.assertTrue(any(BOARD.as_posix() in p for p in problems(self.root)))
         self.assertEqual(write(self.root), [BOARD])
         self.assertEqual((self.root / BOARD).read_text(encoding="utf-8"), board)
         self.assertEqual((self.root / WORK).read_bytes(), source)
 
-    def test_crlf_checkout_is_not_reported_as_stale(self):
-        write(self.root)
-        for path in (BOARD, HOME):
-            # On Windows the fixture is already written with CRLF; convert from LF either way.
-            data = (self.root / path).read_bytes().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
-            (self.root / path).write_bytes(data)
-        self.assertEqual(problems(self.root), [])
-
-    def test_invalid_work_is_reported_by_the_check(self):
+    def test_write_refuses_an_unreadable_board_and_writes_nothing(self):
         self.set_work(SAMPLE.format(state="Someday", action="Go"))
-        self.assertTrue(any("Someday" in p for p in problems(self.root)))
+        with self.assertRaises(WorkBoardError):
+            write(self.root)
+        self.assertFalse(any((self.root / p).exists() for p in GENERATED))
 
-    def test_messages_are_ascii_for_windows_consoles(self):
-        self.set_work("| Someday | Caf\u00e9 \u2192 launch | Me | Go |\n")
-        issues = problems(self.root)
-        self.assertTrue(issues)
-        for issue in issues:
-            issue.encode("ascii")
-        self.assertTrue(any("Caf\\xe9" in issue for issue in issues))
+    def test_refresh_says_when_the_board_cannot_be_read_and_keeps_the_old_board(self):
+        write(self.root)
+        board = (self.root / BOARD).read_bytes()
+        self.set_work(SAMPLE.format(state="Someday", action="Go"))
+        written, unreadable = refresh(self.root)
+        self.assertEqual(written, [FOCUS])
+        self.assertTrue(any("Someday" in line for line in unreadable))
+        self.assertIn("cannot be read", (self.root / FOCUS).read_text(encoding="utf-8"))
+        self.assertNotIn("Verify the hosted route", (self.root / FOCUS).read_text(encoding="utf-8"))
+        self.assertEqual((self.root / BOARD).read_bytes(), board)
+
+    def test_refresh_writes_both_views_when_the_board_can_be_read(self):
+        written, unreadable = refresh(self.root)
+        self.assertEqual((set(written), unreadable), ({BOARD, FOCUS}, []))
+
+
+class NotInGitTest(unittest.TestCase):
+    """With the views out of Git, two pull requests that add rows do not conflict."""
+
+    def git(self, *args: str) -> str:
+        return subprocess.run(["git", "-c", "user.name=T", "-c", "user.email=t@example.invalid", *args],
+                              cwd=self.root, check=True, capture_output=True, text=True).stdout
+
+    def setUp(self):
+        tmp = TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.git("init", "-q")
+        self.git("symbolic-ref", "HEAD", "refs/heads/main")
+        (self.root / "docs" / "knowledge").mkdir(parents=True)
+        (self.root / HOME).write_text(HOME_PAGE, encoding="utf-8")
+        (self.root / WORK).write_text(work(BASE_ROWS), encoding="utf-8")
+        ignore = Path(__file__).resolve().parents[2] / ".gitignore"
+        kept = [line for line in ignore.read_text(encoding="utf-8").splitlines()
+                if line in {p.as_posix() for p in GENERATED}]
+        self.assertEqual(sorted(kept), sorted(p.as_posix() for p in GENERATED))
+        (self.root / ".gitignore").write_text("\n".join(kept) + "\n", encoding="utf-8")
+        self.git("add", ".")
+        self.git("commit", "-qm", "main")
+
+    def branch(self, name: str, row: str, first: bool) -> None:
+        """A pull request that adds one row, at the top or the bottom of the table, and looks at the board."""
+        self.git("checkout", "-q", "-b", name, "main")
+        text = (self.root / WORK).read_text(encoding="utf-8")
+        at = text.index(HEADER) + len(HEADER) if first else text.index("\nFooter.")
+        if not first:
+            at = text.rindex("|\n", 0, at) + 2
+        (self.root / WORK).write_text(text[:at] + row + text[at:], encoding="utf-8")
+        write(self.root)                                           # an agent looks at the board...
+        self.git("add", "-A")                                      # ...and adds everything
+        self.git("commit", "-qm", name)
+
+    def test_two_new_rows_merge_cleanly_in_either_order_and_the_check_passes(self):
+        self.branch("top", "| Ready | Row at the top | Me | Start it |\n", first=True)
+        self.branch("bottom", "| Later | Row at the bottom | Me | Later |\n", first=False)
+        for order in (("top", "bottom"), ("bottom", "top")):
+            with self.subTest(order=order):
+                self.git("checkout", "-q", "-B", "trial", "main")
+                for name in order:
+                    self.git("merge", "-q", "--no-ff", "--no-edit", name)   # check=True: a conflict fails
+                text = (self.root / WORK).read_text(encoding="utf-8")
+                self.assertIn("Row at the top", text)
+                self.assertIn("Row at the bottom", text)
+                self.assertEqual(problems(self.root), [])
+                self.assertEqual(self.git("ls-files", *(p.as_posix() for p in GENERATED)), "")
+
+    def test_looking_at_the_board_leaves_nothing_to_commit(self):
+        write(self.root)
+        self.assertEqual(self.git("status", "--porcelain"), "")
 
 
 if __name__ == "__main__":

@@ -3,6 +3,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import subprocess
 import unittest
+from unittest import mock
 
 from live_status import (BOARD, DECISIONS, agent_actions, attention, board_cell, checks_cell,
                          checks_summary, local_edits, open_decisions, optional_failing, pull, render,
@@ -330,6 +331,74 @@ class UnpublishedBranchesTest(TwoClones):
         found = {name: missing for name, _, _, missing in unpublished_branches(vault)}
         self.assertEqual(found, {"local-only": "the whole branch", "ahead-of-its-upstream": "1 commit",
                                  "cut-from-the-remote": "2 commits"})
+
+
+OLD_HOME = ("# Home\n\n<!-- work-focus:start (generated) -->\n## Do this next\n\n> **{action}**\n\n"
+            "Board now: Next {count}.\n<!-- work-focus:end -->\n\n## Where to go\n")
+NEW_HOME = "# Home\n\n## Do this next\n\n![[WORK-FOCUS]]\n\n## Where to go\n"
+WORK_TEXT = "| Step | State | Next action |\n|---|---|---|\n| Ship it | **Next** | Open the prompt |\n"
+
+
+class FirstPullWithoutCommittedViewsTest(TwoClones):
+    """The pull that lands decision D1 of 2026-12-06 removes the committed views.
+
+    A workstation may hold copies that `work_board.py --write` regenerated there,
+    which used to be the rule. They hold nothing that is not in WORK.md, so they
+    must not stop that pull; any other edit still does.
+    """
+
+    def setUp(self):
+        super().setUp()
+        self.git(self.vault, "pull", "-q", "--ff-only")
+        for repo in (self.author, self.vault):
+            self.git(repo, "checkout", "-q", "main")
+        docs = self.author / "docs" / "knowledge"
+        docs.mkdir(parents=True)
+        (docs / "WORK-BOARD-VIEW.md").write_text("## Next\n\n- [ ] Ship it\n", encoding="utf-8")
+        (docs / "WORK.md").write_text(WORK_TEXT, encoding="utf-8")
+        (self.author / "docs" / "HOME.md").write_text(OLD_HOME.format(action="Open the prompt", count=1),
+                                                     encoding="utf-8")
+        self.git(self.author, "add", ".")
+        self.git(self.author, "commit", "-qm", "views committed")
+        self.git(self.author, "push", "-q", "origin", "HEAD")
+        self.git(self.vault, "pull", "-q", "--ff-only")
+        # main lands the decision: the view leaves Git and HOME embeds the note.
+        self.git(self.author, "rm", "-q", "docs/knowledge/WORK-BOARD-VIEW.md")
+        (self.author / "docs" / "HOME.md").write_text(NEW_HOME, encoding="utf-8")
+        self.git(self.author, "commit", "-qam", "views made where they are read")
+        self.git(self.author, "push", "-q", "origin", "HEAD")
+        self.view = self.vault / "docs" / "knowledge" / "WORK-BOARD-VIEW.md"
+        self.home = self.vault / "docs" / "HOME.md"
+
+    def test_regenerated_views_do_not_stop_the_pull(self):
+        self.view.write_text("## Next\n\n- [ ] Ship it, regenerated\n", encoding="utf-8")
+        self.home.write_text(OLD_HOME.format(action="Another action", count=2), encoding="utf-8")
+        self.assertEqual(pull(self.vault), "")
+        self.assertEqual(self.head(self.vault), self.head(self.author))
+        self.assertFalse(self.view.exists())
+        self.assertEqual(self.home.read_text(encoding="utf-8").replace("\r\n", "\n"), NEW_HOME)
+
+    def test_an_edit_to_home_outside_its_block_still_stops_the_pull_and_is_kept(self):
+        mine = OLD_HOME.format(action="Open the prompt", count=1).replace("## Where to go", "## My own heading")
+        self.home.write_text(mine, encoding="utf-8")
+        before = self.head(self.vault)
+        self.assertIn("Could not fast-forward", pull(self.vault))
+        self.assertEqual(self.head(self.vault), before)
+        self.assertEqual(self.home.read_text(encoding="utf-8"), mine)
+
+    def test_a_refresh_makes_both_views_from_the_pulled_work_board(self):
+        import live_status
+        self.assertEqual(pull(self.vault), "")
+        with mock.patch.object(live_status, "main_worktree", return_value=self.vault), \
+                mock.patch.object(live_status, "gh_json", return_value=None), \
+                mock.patch("sys.argv", ["live_status.py"]), \
+                mock.patch("builtins.print"):
+            self.assertEqual(live_status.main(), 0)
+        knowledge = self.vault / "docs" / "knowledge"
+        self.assertTrue((knowledge / "LIVE.md").is_file())
+        self.assertIn("**Ship it**", (knowledge / "WORK-BOARD-VIEW.md").read_text(encoding="utf-8"))
+        self.assertIn("> **Open the prompt**", (knowledge / "WORK-FOCUS.md").read_text(encoding="utf-8"))
+        self.assertEqual(self.home.read_text(encoding="utf-8").replace("\r\n", "\n"), NEW_HOME)
 
 
 if __name__ == "__main__":
