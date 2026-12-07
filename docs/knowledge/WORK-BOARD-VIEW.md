@@ -44,6 +44,11 @@ update-by: edit WORK.md then run tooling/knowledge/work_board.py --write
 	**Branch or PR:** branch `claude/contract-fuel`
 	**State in WORK:** Decision needed
 	[Edit this row in WORK](WORK.md)
+- [ ] **Campaign, team and owner tools: proposed sections of FNS-006**
+	**Waiting on:** Maintainer: answer the two open records; the sections are approved or changed with the S4b contract, after S4a is merged
+	**Branch or PR:** branch `claude/contract-team-and-owner`
+	**State in WORK:** Decision needed
+	[Edit this row in WORK](WORK.md)
 - [ ] **Help, Ask and the header buttons: proposed contract**
 	**Waiting on:** Maintainer: answer the two open records, then approve FNS-010 or change it. It is proposed and nothing is built
 	**Branch or PR:** branch `claude/contract-help`
