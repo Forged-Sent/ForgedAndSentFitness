@@ -10,7 +10,7 @@ const SITE = 'https://site.example';
 const ALLOWED = [SITE, 'https://fonts.googleapis.com', 'https://fonts.gstatic.com'];
 const get = (url, more) => ({ page: 'p', url, method: 'GET', type: 'Document', sent: '', ...more });
 
-import(pathToFileURL(path.join(__dirname, '..', 'tooling', 'prototype', 'preview_report.mjs')).href).then(({ cookiesFor, exactSandbox, judgeRequests, leftBehind, openedTabs, pictureName, requestLog, typedIn, unknownOnly }) => {
+import(pathToFileURL(path.join(__dirname, '..', 'tooling', 'prototype', 'preview_report.mjs')).href).then(({ cookiesFor, exactSandbox, frameFailures, judgeRequests, leftBehind, openedTabs, pictureName, requestLog, typedIn, unknownOnly }) => {
   // ---- headers reported apart from their request ---------------------------------
   {
     // They may come first, or after: either way they are kept with the request, beside its own.
@@ -48,6 +48,21 @@ import(pathToFileURL(path.join(__dirname, '..', 'tooling', 'prototype', 'preview
     const frame = fs.readFileSync(path.join(__dirname, '..', 'tooling', 'prototype', 'frame.js'), 'utf8');
     const set = /next\.sandbox = '([^']*)'/.exec(frame);
     assert.ok(set && exactSandbox(set[1]), 'frame.js sets the sandbox the check requires');
+  }
+  // ---- what every framed page must show, --only included ---------------------------
+  {
+    const SAID = 'Nothing typed here is saved or sent.';
+    const good = { page: 'journal-entries', isolated: true };
+    assert.deepStrictEqual(frameFailures({ raw: false, probes: [good], shares: ['false'], saved: [SAID] }), []);
+    // One page whose frame is not isolated fails the run, even when it is the only one visited.
+    const open = frameFailures({ raw: false, probes: [good, { page: 'today', isolated: false }], shares: ['false'], saved: [SAID, SAID] });
+    assert.strictEqual(open.length, 1);
+    assert.ok(open[0].startsWith('the prototype frame is not isolated from the site on: today'));
+    assert.deepStrictEqual(frameFailures({ raw: false, probes: [], shares: [], saved: [] }), ['no framed page was probed for isolation']);
+    assert.ok(frameFailures({ raw: false, probes: [good], shares: ['false', 'true'], saved: [SAID] })[0].includes('share sheet'));
+    assert.ok(frameFailures({ raw: false, probes: [good], shares: ['false'], saved: [SAID, ''] })[0].includes('Nothing typed here is saved or sent.'));
+    // The raw prototype file has no frame and no strip: none of this applies to it.
+    assert.deepStrictEqual(frameFailures({ raw: true, probes: [], shares: ['true'], saved: [''] }), []);
   }
   // ---- tabs a page opened ---------------------------------------------------------
   {

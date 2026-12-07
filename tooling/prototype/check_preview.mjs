@@ -40,7 +40,7 @@ import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { cookiesFor, exactSandbox, judgeRequests, leftBehind, openedTabs, pictureName, requestLog, typedIn, unknownOnly } from './preview_report.mjs';
+import { cookiesFor, exactSandbox, frameFailures, judgeRequests, leftBehind, openedTabs, pictureName, requestLog, typedIn, unknownOnly } from './preview_report.mjs';
 
 const args = Object.fromEntries(process.argv.slice(2).reduce((pairs, word, i, all) => {
   if (word.startsWith('--')) pairs.push([word.slice(2), all[i + 1] && !all[i + 1].startsWith('--') ? all[i + 1] : true]);
@@ -380,15 +380,12 @@ try {
       status: stopped ? shown.said : JSON.stringify({ shown, inside, held }), good: stopped });
     if (!stopped) report.failures.push('with storage that cannot be replaced, the prototype still started or the page did not say so: ' + JSON.stringify({ shown, inside, held }));
     console.log(`${stopped ? 'ok    ' : 'WRONG '}  storage that cannot be replaced: ${stopped ? 'the prototype did not start' : 'the prototype started'}`);
-    const sentence = report.links.concat(report.others).map((l) => l.saved).filter((s) => s !== undefined);
-    if (sentence.some((s) => s !== 'Nothing typed here is saved or sent.')) report.failures.push('the strip did not say "Nothing typed here is saved or sent." on every page');
-    report.share = [...new Set(shares)];
-    report.isolation = probes;
-    const exposed = probes.filter((p) => !p.isolated);
-    if (!raw && !probes.length) report.failures.push('no framed page was probed for isolation');
-    if (exposed.length) report.failures.push('the prototype frame is not isolated from the site on: ' + exposed.map((p) => p.page + ' ' + JSON.stringify(p)).join('; '));
-    if (report.share.some((s) => s !== 'false')) report.failures.push('the prototype\'s frame may open the share sheet (web-share allowed: ' + report.share.join(', ') + ')');
   }
+  // Judged on every run, `--only` without `--others` included: what each framed page visited showed.
+  report.share = [...new Set(shares)];
+  report.isolation = probes;
+  const sentences = report.links.concat(report.others).map((l) => l.saved).filter((s) => s !== undefined);
+  report.failures.push(...frameFailures({ raw, probes, shares: report.share, saved: sentences }));
   // The text the recipes type, read from the preview itself. This is the last page opened:
   // every request judged below was made before the judging starts, this page's included.
   const page = await open(chrome, new URL(raw ? 'app.html' : 'prototype/', site).href, 'typed');

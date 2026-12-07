@@ -110,6 +110,23 @@ export function exactSandbox(value) {
   return tokens.length === SANDBOX.length && tokens.every((token, i) => token === SANDBOX[i]);
 }
 
+/* What every framed page visited must show, on every run, `--only` included: its frame
+   isolated (see isolation() in check_preview.mjs), at least one frame probed, no share
+   sheet allowed, and the strip's sentence on every page. The raw prototype file has no
+   frame and no strip, so none of this applies to it.
+   `probes`: [{page, isolated, ...}]; `shares`: what web-share was found allowed, per frame;
+   `saved`: the strip's sentence on each page visited. */
+export function frameFailures({ raw, probes, shares, saved }) {
+  if (raw) return [];
+  const failures = [];
+  const exposed = probes.filter((p) => !p.isolated);
+  if (!probes.length) failures.push('no framed page was probed for isolation');
+  if (exposed.length) failures.push('the prototype frame is not isolated from the site on: ' + exposed.map((p) => p.page + ' ' + JSON.stringify(p)).join('; '));
+  if (shares.some((s) => s !== 'false')) failures.push('the prototype\'s frame may open the share sheet (web-share allowed: ' + shares.join(', ') + ')');
+  if (saved.some((s) => s !== 'Nothing typed here is saved or sent.')) failures.push('the strip did not say "Nothing typed here is saved or sent." on every page');
+  return failures;
+}
+
 /* New tabs or windows that a page opened, out of every target the browser reported:
    a page with an opener. The check's own pages are opened by the check and have none. */
 export function openedTabs(targets) {
