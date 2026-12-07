@@ -60,8 +60,8 @@ A devotional guide could offer reviewed readings by topic without sending a conc
 | [New record · guide response to distress](../../decisions/2026-12-07-guide-human-help.md) | done |
 | [New record · off switch and spending limits](../../decisions/2026-12-07-guide-usage-limits.md) | done |
 | [Fuel contract blockers](../../features/fuel/requirements.md#what-each-requested-addition-waits-on) | done |
-| Fuel Atlas evidence | not started |
-| Work-board row (ownership check) | not started |
+| [Fuel Atlas evidence](../../architecture/explorer/page-flow.json) | done |
+| Work-board row | NOT DONE · Adding the Next card requires regenerating the separately owned board view. The proposed row is in the handoff. |
 | Proposed ADR · outside services | not started |
 | Proposed ADR · shared AI layer | not started |
 
