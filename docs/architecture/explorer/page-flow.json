@@ -96,7 +96,7 @@
       "type": "contract",
       "label": "S4a contract (FNS-005) is proposed, not approved",
       "waitingOn": "maintainer-approval",
-      "detail": "Sign-in, his days, his finished workouts and his plan on his account, sync, sign-out and account deletion. Revised with the answers of 2026-11-28 (PR #108) and brought into line on 2026-12-07 with the answers to W1, W2 and W3 (A, A and B: his plan now syncs). It still reads proposed, and the sixth review's K1 to K6 are listed in it, not fixed. Approve it or change it. A build prompt replaces P09 only after approval.",
+      "detail": "Sign-in, his days, his finished workouts and his plan on his account, sync, sign-out and account deletion. Revised with the answers of 2026-11-28 (PR #108) and brought into line on 2026-12-07 with the answers to W1, W2 and W3 (A, A and B; the proposal now includes his plan). It still reads proposed, and the sixth review's K1 to K6 are listed in it, not fixed. Approve it or change it. A build prompt replaces P09 only after approval.",
       "prompts": [
         "p17",
         "p08",
@@ -120,7 +120,7 @@
         "p17"
       ],
       "record": "docs/decisions/2026-11-30-s4a-w1-two-phones-change-one-workout.md",
-      "family": "S4a: questions open in the contract",
+      "family": "S4a: questions W1 to W3 of the contract",
       "evidence": [
         {
           "path": "docs/decisions/2026-11-30-s4a-w1-two-phones-change-one-workout.md"
@@ -137,7 +137,7 @@
         "p17"
       ],
       "record": "docs/decisions/2026-11-30-s4a-w2-rest-timer-state-sync.md",
-      "family": "S4a: questions open in the contract",
+      "family": "S4a: questions W1 to W3 of the contract",
       "evidence": [
         {
           "path": "docs/decisions/2026-11-30-s4a-w2-rest-timer-state-sync.md"
@@ -154,7 +154,7 @@
         "p17"
       ],
       "record": "docs/decisions/2026-11-30-s4a-w3-workout-plan-sync.md",
-      "family": "S4a: questions open in the contract",
+      "family": "S4a: questions W1 to W3 of the contract",
       "evidence": [
         {
           "path": "docs/decisions/2026-11-30-s4a-w3-workout-plan-sync.md"
