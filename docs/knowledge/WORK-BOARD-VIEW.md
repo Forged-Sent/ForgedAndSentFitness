@@ -11,6 +11,10 @@ update-by: edit WORK.md then run tooling/knowledge/work_board.py --write
 - [ ] **Agents may merge after review**
 	**Next:** Run prompt [P13](../reviews/2026-11-10-prototype-to-flutter/prompts/P13-let-agents-merge-after-review.md)
 	[Edit this row in WORK](WORK.md)
+- [ ] **Build S4a: waits on FNS-005's approval**
+	**Next:** Run prompt [P19](../reviews/2026-11-10-prototype-to-flutter/prompts/P19-build-s4a.md) once the [S4a contract](../features/sign-in-own-data-sync/requirements.md) reads approved; until then it stops at its first step
+	**Branch or PR:** branch `claude/s4a-build-prompt`
+	[Edit this row in WORK](WORK.md)
 
 
 ## In progress

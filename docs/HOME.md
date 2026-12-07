@@ -9,7 +9,11 @@ Open this page first, in Obsidian, from the `main` checkout. Pick the one action
 >
 > Task: Agents may merge after review · Lane: Next
 
-Board now: Next 1 · In progress 0 · Waiting 16 · Done 36 · Later 27.
+## Also ready or in progress
+
+- **Next** · Build S4a: waits on FNS-005's approval (Branch or PR: branch `claude/s4a-build-prompt`): Run prompt [P19](reviews/2026-11-10-prototype-to-flutter/prompts/P19-build-s4a.md) once the [S4a contract](features/sign-in-own-data-sync/requirements.md) reads approved; until then it stops at its first step
+
+Board now: Next 2 · In progress 0 · Waiting 16 · Done 36 · Later 27.
 <!-- work-focus:end -->
 
 ## Teach or learn the project
