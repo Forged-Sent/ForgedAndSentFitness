@@ -384,9 +384,9 @@ try {
     if (sentence.some((s) => s !== 'Nothing typed here is saved or sent.')) report.failures.push('the strip did not say "Nothing typed here is saved or sent." on every page');
     report.share = [...new Set(shares)];
     report.isolation = probes;
-    const open = probes.filter((p) => !p.isolated);
+    const exposed = probes.filter((p) => !p.isolated);
     if (!raw && !probes.length) report.failures.push('no framed page was probed for isolation');
-    if (open.length) report.failures.push('the prototype frame is not isolated from the site on: ' + open.map((p) => p.page + ' ' + JSON.stringify(p)).join('; '));
+    if (exposed.length) report.failures.push('the prototype frame is not isolated from the site on: ' + exposed.map((p) => p.page + ' ' + JSON.stringify(p)).join('; '));
     if (report.share.some((s) => s !== 'false')) report.failures.push('the prototype\'s frame may open the share sheet (web-share allowed: ' + report.share.join(', ') + ')');
   }
   // The text the recipes type, read from the preview itself. This is the last page opened:
