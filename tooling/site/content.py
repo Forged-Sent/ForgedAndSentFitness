@@ -126,6 +126,25 @@ def decide_attention(decide: dict | None, prefix: str) -> list[str]:
         if people.get("uncheckedNames"):
             lines.append("These names could not be checked when this page was built, so they would not be mentioned now: "
                          + ", ".join(cell(name) for name in people["uncheckedNames"]))
+    uncoded = decide.get("uncoded") or []
+    if uncoded:
+        lines += ["", f"## Questions without a stored code · {len(uncoded)}", "",
+                  "Each open question is known by a short code that never changes once shown. These records do not "
+                  "store theirs yet, so the Decide page shows the code they would be given. "
+                  "`python tooling/decide/codes.py --write` stores them, in a small pull request. "
+                  "This is a report: it fails nothing."]
+        for entry in uncoded:
+            code = f"{cell(entry['code'])}: " if entry.get("code") else ""
+            lines.append(f"- [{code}{cell(entry['path'])}]({page}#user-content-{quote(entry['id'], safe='-')}): "
+                         f"{cell(entry['problem'] or 'it has no code yet')}")
+    unglossed = decide.get("unglossed") or []
+    if unglossed:
+        lines += ["", f"## Plain words not spelled out · {len(unglossed)}", "",
+                  "These open records use a term from the [glossary](" + prefix + "knowledge/GLOSSARY.md) in their title "
+                  "or choices without spelling it out. The Decide page spells it out on the card; the record could too. "
+                  "This is a report: it fails nothing."]
+        for entry in unglossed:
+            lines.append(f"- {cell(entry['path'])}: {cell(', '.join(entry['terms']))}")
     unrecorded = decide.get("unrecorded") or []
     if unrecorded:
         lines += ["", f"## Questions written without a record · {len(unrecorded)}", "",
