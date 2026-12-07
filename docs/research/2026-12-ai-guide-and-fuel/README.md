@@ -1,12 +1,15 @@
 # Fuel and the AI guide
 
-Research for the first release. The feature choices, monthly bill and data sent off the phone are still being investigated. Device behavior and estimates have not been tested.
+The maintainer answered “None of these” to the first-release choices. He wants D (a private food log, macro bars, copy day and a seven-day chart), saved meals and recipes, correctable photo estimates, typed or dictated entry, and Apple Health and Health Connect sync. A barcode scanner depends on the research. His answer also asked for water and the private fast switch as an interim slice. PR #155 merged that note from answer #154. The first-release record remains open, its Answer is unanswered and FNS-011 is proposed. [S001] [S002] [S003]
+
+Fasting stays private and unscored, with an explicit request for prayer. Eating less earns no points and nutrition stays out of group queries. The current food-source choices cover manual numbers, a licensed database and an outside AI estimate. Device behavior, whole-shape costs and the final risk comparison are still under investigation. [S001] [S003] [S004]
 
 ## Status
 
 | Piece | Status |
 |---|---|
 | [Method](method.md), [source register](sources.csv), [price register](prices.csv) | done (registers opened) |
+| First-release request and contract baseline | done |
 | T1 food data | not started |
 | T3 dictation | not started |
 | T4 model location | not started |
