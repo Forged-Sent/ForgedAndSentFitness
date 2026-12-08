@@ -8,6 +8,7 @@ decided_by: maintainer
 recorded_from: "the overnight run of 2026-12-06, bringing pull request #109 up to date"
 affects: FNS-009, FNS-004, FNS-005
 supersedes: none
+code: Timer-Q3
 ---
 
 ## Question

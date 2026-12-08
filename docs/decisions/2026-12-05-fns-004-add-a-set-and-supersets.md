@@ -9,6 +9,7 @@ recorded_from: the overnight run of 2026-12-05, from the Atlas item fns-004-addi
 affects: FNS-004
 supersedes: none
 atlas_item: fns-004-additions
+code: Workout-Q2
 ---
 
 ## Question

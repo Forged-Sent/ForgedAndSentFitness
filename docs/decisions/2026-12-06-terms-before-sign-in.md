@@ -9,6 +9,7 @@ recorded_from: the overnight run of 2026-12-06, writing the proposed terms secti
 affects: FNS-005
 supersedes: none
 atlas_item: c-legal
+code: S4a-Q1
 ---
 
 ## Question

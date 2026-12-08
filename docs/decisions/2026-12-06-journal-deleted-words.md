@@ -9,6 +9,7 @@ recorded_from: the overnight run of 2026-12-06, drafting the rest of the journal
 affects: FNS-003
 supersedes: none
 atlas_item: c-journal-deleted
+code: Journal-Q3
 ---
 
 ## Question

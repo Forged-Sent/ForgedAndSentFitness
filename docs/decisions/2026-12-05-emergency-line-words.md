@@ -9,6 +9,7 @@ recorded_from: the overnight run of 2026-12-05, from the record of 2026-11-28 on
 affects: FNS-008
 supersedes: none
 atlas_item: emergency-words
+code: Check-in-Q6
 ---
 
 ## Question

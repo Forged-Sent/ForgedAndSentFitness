@@ -9,6 +9,7 @@ recorded_from: the overnight run of 2026-12-05, from the Atlas item reorder
 affects: FNS-004, FNS-007, FNS-005
 supersedes: none
 atlas_item: reorder
+code: Workout-Q4
 ---
 
 ## Question

@@ -9,6 +9,7 @@ recorded_from: the overnight run of 2026-12-05, from the Atlas item adr-0011
 affects: ADR-0011, FNS-004
 supersedes: none
 atlas_item: adr-0011
+code: Workout-Q1
 ---
 
 ## Question

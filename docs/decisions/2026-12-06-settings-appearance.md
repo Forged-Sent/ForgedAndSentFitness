@@ -9,6 +9,7 @@ recorded_from: the overnight run of 2026-12-06, writing the proposed contract FN
 affects: FNS-015, FNS-005
 supersedes: none
 atlas_item: c-settings-appearance
+code: Settings-Q1
 ---
 
 ## Question

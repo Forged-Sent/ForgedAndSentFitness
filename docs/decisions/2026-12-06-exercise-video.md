@@ -9,6 +9,7 @@ recorded_from: the overnight run of 2026-12-06, drafting the proposed contract F
 affects: FNS-020
 supersedes: none
 atlas_item: c-exercise-video
+code: Exercise-Q3
 ---
 
 ## Question

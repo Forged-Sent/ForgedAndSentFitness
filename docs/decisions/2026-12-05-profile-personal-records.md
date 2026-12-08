@@ -9,6 +9,7 @@ recorded_from: the overnight run of 2026-12-05, drafting the proposed contract F
 affects: FNS-014, FNS-004, FNS-006
 supersedes: none
 atlas_item: c-profile-prs
+code: Profile-Q2
 ---
 
 ## Question

@@ -9,6 +9,7 @@ recorded_from: the overnight run of 2026-12-06, drafting the proposed contract F
 affects: FNS-021, FNS-005
 supersedes: none
 atlas_item: c-steps-kept
+code: Steps-Q2
 ---
 
 ## Question

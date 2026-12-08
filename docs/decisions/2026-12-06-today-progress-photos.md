@@ -9,6 +9,7 @@ recorded_from: the overnight run of 2026-12-06, drafting Today's remaining cards
 affects: FNS-002, FNS-004, FNS-005
 supersedes: none
 atlas_item: c-today-photos
+code: Today-Q6
 ---
 
 ## Question

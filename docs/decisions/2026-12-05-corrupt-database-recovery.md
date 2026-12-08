@@ -9,6 +9,7 @@ recorded_from: the overnight run of 2026-12-05, from the Atlas item corrupt-data
 affects: FNS-002, FNS-005
 supersedes: none
 atlas_item: corrupt-database
+code: Today-Q1
 ---
 
 ## Question

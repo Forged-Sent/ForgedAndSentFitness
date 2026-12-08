@@ -9,6 +9,7 @@ recorded_from: the overnight run of 2026-12-05, drafting the proposed contract F
 affects: FNS-011
 supersedes: none
 atlas_item: c-fuel-targets
+code: Fuel-Q1
 ---
 
 ## Question
