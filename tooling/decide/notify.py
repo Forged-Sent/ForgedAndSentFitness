@@ -289,8 +289,17 @@ class Notice:
         return [f"{name}: {why}" for name, why in self.states.items() if why != people_rules.OK]
 
 
+def coded(question: dict) -> str:
+    """The short code a question is known by, then a separator; empty when it has none."""
+    code = question.get("code", "")
+    if not re.fullmatch(r"[A-Z][A-Za-z0-9-]*-[A-Z][0-9]{1,4}", code):
+        return ""
+    # Only a stored code is fixed; a comment stays as written, so an unstored one says so.
+    return f"{code}{'' if question.get('codeStored') else ' (provisional)'} · "
+
+
 def block_opened(question: dict, notice: Notice) -> str:
-    lines = [f"### {safe(question['title'])}"]
+    lines = [f"### {coded(question)}{safe(question['title'])}"]
     if question.get("practice"):
         lines.append("_Practice question: nothing in the app depends on it, and it is counted nowhere._")
     lines.append(f"Card: {answers.card_url(question_id(question))}")
@@ -304,7 +313,7 @@ def block_listed(question: dict, notice: Notice, today: date) -> str:
     since = (f"open {days} day{'s' if days != 1 else ''}, since {question['opened']}" if days is not None
              else "opened on a date no record gives")
     # The title is the words of a link, so it may hold no link of its own.
-    return (f"- [{safe(question['title'], 300, links=False)}]({answers.card_url(question_id(question))}): {since}. "
+    return (f"- [{coded(question)}{safe(question['title'], 300, links=False)}]({answers.card_url(question_id(question))}): {since}. "
             f"{notice.names_line(question)}")
 
 

@@ -15,6 +15,7 @@ supersedes: none
 # updated: FNS-000, P00, docs/knowledge/WORK.md
 # atlas_item: the-atlas-item-id
 # ask: a-github-name, Forged-Sent/a-team
+# code: Profile-Q1
 ---
 
 Copy this file to `docs/decisions/<decision_id>.md` and replace every value above. While the record is open, the Answer stays "Not answered yet."; the maintainer's answer replaces it, quoted as he gave it. The rules are in the [README](README.md). This file is not a record.

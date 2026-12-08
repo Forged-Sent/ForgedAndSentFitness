@@ -350,8 +350,12 @@
       heading(parent, 'Questions that hold this up · ' + list.length);
       parent.appendChild(el('p', 'flow-caption', 'Each opens its card on the Decide page, where the team posts what it thinks and you accept an answer.'));
       var links = el('div', 'flow-evidence-links');
+      var tiers = {now: 'Needed now', next: 'Next', later: 'Later'};
       list.forEach(function (q) {
-        var a = el('a', 'flow-evidence', q.title + ' ↗');
+        // The short code and the tier, as the Decide page's card shows them.
+        var code = q.code ? q.code + (q.codeStored ? '' : ' (provisional)') : '';
+        var tag = [code, tiers[q.tier]].filter(Boolean).join(' · ');
+        var a = el('a', 'flow-evidence', (tag ? tag + ' · ' : '') + q.title + ' ↗');
         a.href = decidePage() + '#user-content-' + encodeURIComponent(q.id); a.target = '_blank'; a.rel = 'noopener noreferrer';
         links.appendChild(a);
       });

@@ -10,7 +10,7 @@ Tasks for [FNS-005](requirements.md), to be carried out once the maintainer appr
 - [x] The maintainer answered W1 on 2026-12-06 (A: a workout travels once, when it is finished), and W2 (A: rest-timer state never leaves the phone) and W3 (B: his plan syncs as one document he replaces; the change the server receives last wins) on 2026-12-07, in the records `2026-11-30-s4a-w1-two-phones-change-one-workout`, `2026-11-30-s4a-w2-rest-timer-state-sync` and `2026-11-30-s4a-w3-workout-plan-sync`. The design had been written for A on all three. W3's answer added his plan to tasks 1, 4, 6 and 7 and to the tests below.
 - [ ] The known problems K1 to K7 on the [requirements page](requirements.md#known-problems-in-this-draft) (K1 to K6 from the sixth review, K7 from the review of 2026-12-07) are fixed or set aside by the maintainer, and the contract is reviewed again.
 - [ ] The maintainer approves this contract. `status` and `approved_by` on the requirements page are changed by him or on his recorded decision, not by an agent.
-- [ ] A prompt for building S4a exists. [P09](../../reviews/2026-11-10-prototype-to-flutter/prompts/P09-S4-implement-identity-groups-board.md) was written for the whole of S4 and must not be run as written.
+- [x] A prompt for building S4a exists: [P19](../../reviews/2026-11-10-prototype-to-flutter/prompts/P19-build-s4a.md), Build S4a. It stops at its first step until this contract reads approved. [P09](../../reviews/2026-11-10-prototype-to-flutter/prompts/P09-S4-implement-identity-groups-board.md) was written for the whole of S4 and must not be run as written.
 - [ ] `firebase-security-review` is run on the rules table and the two Functions' checks before they are implemented, and again on the implementation.
 
 ## Order of work
