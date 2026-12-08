@@ -46,6 +46,7 @@ Each step is its own small pull request, with its tests. Rules and Functions run
 - Two devices change the plan offline: after both reach the server, and each has synced again, both show the change the server received last.
 - A new device signs in to an account that holds a plan: the default Train made there is never sent, and the device shows the account's plan. A device signs in to an account with no plan: its default creates the plan on the server, once.
 - A plan change whose acknowledgement is lost: the read-back from the server finds the record of its change id, and the phone marks it uploaded.
+- A plan change whose write reaches the server while the app is killed before it records the answer: after a restart its retry is denied, the read-back from the server finds the record of its change id, and the phone marks it uploaded, not refused; a later sync that reads another phone's change then takes it. The same holds when a first read-back finds no record and the first write lands before the retry. This is tested with the emulator, by stopping the phone between the server's commit and the local confirmation.
 - Phone A's plan change reaches the server and its acknowledgement is lost; phone B's change then reaches the server; A tries again: A finds the record of its change, does not send it again, and both phones end with B's plan. A change that never reached the server is sent when A is back online, and then is the plan on both.
 - A plan change made while the event outbox is empty is sent at once, without waiting for an event.
 - An event downloaded before the one it replaces is provisional and does not change the box; when the missing event arrives, the box follows.
@@ -129,11 +130,11 @@ Rules, in the emulator. Each must be refused.
 - A workout's documents are never sent before its finish event is uploaded, and its session document never before every one of its sets and exercises is confirmed.
 - A workout in progress is never sent (W1). A rest timer's running end or paused seconds is in no request (W2). The plan is in no request but its own document's, and with only its allowed fields (W3).
 - A plan the app made is never sent while the server holds a plan, so a new phone's default never replaces his plan.
-- A plan change whose read-back gets no answer from the server stays pending; a read-back answered from a cache is not accepted.
+- A plan change whose read-back, after no answer or after a denial, gets no answer from the server stays pending; a read-back answered from a cache is not accepted.
 - A downloaded plan never replaces a change of his that is not sent yet, nor one that was refused: a refused change and its warning survive a sync that reads a different plan from the server, and a restart.
 - He sets a second plan while the first is on its way, and again while a default's create is on its way: the newer change stays pending and is sent, and no result of the older send marks it uploaded.
 - The pieces of a workout in progress are never sent. The rules cannot refuse an exercise or set document of an unfinished workout, so this is a test of the sync worker; a downloading phone stores no piece without its finished session document.
-- A refused plan change: the plan on the phone stays as he set it, it is not sent again unchanged, and Settings and the erase warning name it.
+- A refused plan change (denied, and the server answers that its record is not there): the plan on the phone stays as he set it, it is not sent again unchanged, and Settings and the erase warning name it.
 - A refused piece of a workout: the workout is marked refused, its session document is never sent, and Settings and the erase warning name it.
 - A workout whose finish event is refused, and one whose finish event is blocked behind a refused event: each workout is marked blocked, nothing of it is sent, and Settings and the erase warning name it.
 
