@@ -413,6 +413,22 @@ class ListedTests(unittest.TestCase):
         self.assertGreater(len(marks), 1)
         self.assertEqual(len(marks), len(set(marks)))
 
+    def test_area_notes_are_neither_listed_nor_counted(self):
+        # An Atlas item with no record and no choices has no Post button: nobody can answer it,
+        # so the weekly list neither asks for it nor counts it.
+        api = FakeGitHub()
+        note = {**question("atlas-c-fuel", title="Fuel, the area", opened="", path=None), "kind": "atlas", "options": []}
+        data = {"questions": self.data()["questions"] + [note]}
+        notify.listed(api, Path("."), self.TODAY, scheduled=True, load=lambda: data, config=CONFIG)
+        text = "\n".join(body for _, body in api.posted)
+        self.assertNotIn("Fuel, the area", text)
+        self.assertIn("**3 questions are open on the Decide page**", text)
+        only_notes = {"questions": [note, question("2026-12-02-practice-question", practice=True)]}
+        quiet = FakeGitHub()
+        self.assertIn("no question is open", notify.listed(quiet, Path("."), self.TODAY, scheduled=True,
+                                                           load=lambda: only_notes, config=CONFIG))
+        self.assertEqual(quiet.posted, [])
+
     def test_nothing_is_posted_when_nothing_is_open(self):
         api = FakeGitHub()
         only_practice = {"questions": [question("2026-12-02-practice-question", practice=True)]}
