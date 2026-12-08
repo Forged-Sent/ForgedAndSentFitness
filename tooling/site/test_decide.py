@@ -19,7 +19,9 @@ import decide
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-W1, FUEL, PRACTICE = "2026-12-01-which-phone-wins", "atlas-c-fuel", "2026-12-01-practice-question"
+W1, FUEL, PRACTICE = "2026-12-01-which-phone-wins", "2026-12-01-what-fuel-logs", "2026-12-01-practice-question"
+# An Atlas item with no record and no choices: an area note, not a question yet.
+AREA = "atlas-c-rally"
 JOINER = chr(0x2060)
 # Words a colleague who has never used git should not have to read.
 GIT_WORDS = re.compile(r"(?i)\b(issues?|pull requests?|merged?|merging|branch(es)?|labels?|commits?|repositor(y|ies))\b")
@@ -40,11 +42,17 @@ QUESTIONS = {
          "affected": [{"kind": "contract", "id": "FNS-005", "path": "docs/features/sync/requirements.md", "label": "FNS-005 Sync"},
                       {"kind": "board", "id": "WORK", "path": "docs/knowledge/WORK.md", "label": "Work board: S4a sync"},
                       {"kind": "prompt", "id": "p08", "path": "docs/prompts/P08-sync.md", "label": "P08 Sync"}]},
-        {"id": FUEL, "kind": "atlas", "practice": False, "aliases": [], "path": None, "title": "What does Fuel log?",
+        # A record whose choices are not written yet: answered in a note.
+        {"id": FUEL, "kind": "record", "practice": False, "aliases": [], "path": f"docs/decisions/{FUEL}.md",
+         "title": "What does Fuel log?",
          "detail": "Water or food.", "blockers": ["c-fuel"], "weight": 1, "options": [],
          "holds": {"screens": [], "items": [{"screen": "fuel", "screenLabel": "Fuel", "label": "Water"}],
                    "release": [], "contracts": [], "rows": [], "prompts": []},
          "affected": []},
+        {"id": AREA, "kind": "atlas", "practice": False, "aliases": [], "path": None, "title": "The rest of Rally",
+         "detail": "Posts, replies and who sees them.", "blockers": ["c-rally"], "weight": 100, "options": [],
+         "holds": {"screens": [{"id": "rally", "label": "Rally"}], "items": [], "release": [], "contracts": [],
+                   "rows": [], "prompts": []}, "affected": []},
         {"id": PRACTICE, "kind": "record", "practice": True, "aliases": [], "path": f"docs/decisions/{PRACTICE}.md",
          "title": "Practice: which lunch on Friday?", "detail": "Nothing depends on this.", "blockers": [], "weight": 0,
          "options": [{"key": "A", "text": "Sandwiches.", "recommended": True}, {"key": "B", "text": "Tacos.", "recommended": False}],
@@ -130,12 +138,12 @@ class ViewTests(unittest.TestCase):
 
     def test_one_card_per_open_question_with_its_own_address(self):
         self.assertEqual(self.view["open"], 2)
-        for ident in (W1, FUEL, PRACTICE):
+        for ident in (W1, FUEL, AREA, PRACTICE):
             self.assertEqual(self.page.count(f'<section id="{ident}">'), 1, ident)
-        self.assertEqual(self.page.count("<section id="), 3)
+        self.assertEqual(self.page.count("<section id="), 4)
 
     def test_what_holds_up_the_most_comes_first_and_practice_is_last(self):
-        self.assertEqual([c["id"] for c in self.view["cards"]], [W1, FUEL, PRACTICE])
+        self.assertEqual([c["id"] for c in self.view["cards"]], [W1, FUEL, AREA, PRACTICE])
         self.assertLess(self.page.index(f'<section id="{W1}">'), self.page.index(f'<section id="{FUEL}">'))
         self.assertLess(self.page.index(f'<section id="{FUEL}">'), self.page.index("## Try it: a practice question"))
         self.assertLess(self.page.index("## Try it: a practice question"), self.page.index(f'<section id="{PRACTICE}">'))
@@ -207,7 +215,7 @@ class ViewTests(unittest.TestCase):
         self.assertEqual([a["number"] for a in practice["answers"]], [9006])
         self.assertNotIn(PRACTICE, [w["id"] for w in self.view["waiting"]])
         self.assertEqual(self.view["answered"], 2)
-        self.assertIn("<h2>Practice&#58;", card(self.page, PRACTICE))
+        self.assertIn("<h3>Practice&#58;", card(self.page, PRACTICE))
         self.assertIn("This is a practice question.", card(self.page, PRACTICE))
         self.assertIn("2 questions are open.", self.page)
 
@@ -291,6 +299,90 @@ class ViewTests(unittest.TestCase):
         expanded = decide.expand_fixtures(made_up, ROOT)
         self.assertEqual([a["option"] for a in expanded], [OPTION_B, "Z", "A", "A", "None of these"])
         self.assertEqual(made_up[0]["option"], "B")
+
+
+class TierPageTests(unittest.TestCase):
+    """Needed now, Next and Later; Start here; codes on every card; area notes; plain words."""
+
+    @classmethod
+    def setUpClass(cls):
+        questions = copy.deepcopy(QUESTIONS)
+        tiers = {W1: ("now", "S4a-W1", True, 2), FUEL: ("next", "Fuel-Q1", False, 0), AREA: ("later", "", False, 0)}
+        for question in questions["questions"]:
+            if question["id"] in tiers:
+                tier, code, stored, alone = tiers[question["id"]]
+                question.update(tier=tier, code=code, codeStored=stored, unblocksAlone=alone,
+                                codeProblem="" if stored else "it has no code yet")
+        questions["questions"][0]["title"] = "Does a PR count when two phones change one workout?"
+        questions["priority"] = {"rule": "A question is Needed now when its answer holds up the next build (now S4a, FNS-005)."}
+        cls.enterClassContext(patch.object(decide.question_source, "load", return_value=questions))
+        cls.view = decide.view(ROOT, {"answers": []})
+        cls.page = decide.page(cls.view)
+
+    def test_the_rule_is_one_sentence_at_the_top(self):
+        self.assertLess(self.page.index('<p id="decide-rule">'), self.page.index("## Start here"))
+        self.assertIn("holds up the next build &#40;now S4a, FNS-005&#41;", self.page.replace(JOINER, ""))
+
+    def test_start_here_lists_needed_now_then_next_with_code_and_tier(self):
+        start = self.page[self.page.index("## Start here"):self.page.index("## Needed now")]
+        self.assertLess(start.index(f'href="#{W1}"'), start.index(f'href="#{FUEL}"'))
+        self.assertIn("S4a-W1</a> · <strong>Needed now</strong> · Does a PR count when two phones change one workout? Its",
+                      start.replace(JOINER, ""))
+        self.assertIn("Its answer alone frees 2 items", start.replace(JOINER, "").replace("&#46;", "."))
+        self.assertNotIn(AREA, start)
+
+    def test_each_tier_is_a_heading_in_order_with_its_cards(self):
+        now, nxt, later = (self.page.index(f"## {name} · ") for name in ("Needed now", "Next", "Later"))
+        self.assertLess(now, self.page.index(f'<section id="{W1}">'))
+        self.assertLess(self.page.index(f'<section id="{W1}">'), nxt)
+        self.assertLess(nxt, self.page.index(f'<section id="{FUEL}">'))
+        self.assertLess(later, self.page.index(f'<section id="{AREA}">'))
+        self.assertIn("## Needed now · 1", self.page)
+
+    def test_every_card_shows_its_tier_and_code_as_a_badge(self):
+        self.assertIn(f'<p id="tier-{W1}"><strong>Needed now</strong> · S4a-W1</p>', card(self.page, W1))
+        # Not stored yet, so marked: only a stored code is fixed.
+        self.assertIn(f'<p id="tier-{FUEL}"><strong>Next</strong> · Fuel-Q1 &#40;provisional&#41;</p>', card(self.page, FUEL))
+        self.assertIn(f'<p id="tier-{AREA}"><strong>Later</strong></p>', card(self.page, AREA))
+
+    def test_an_area_note_says_so_and_offers_no_post_button(self):
+        text = card(self.page, AREA)
+        self.assertIn("This is an area note, not a question yet&#46;" + JOINER + " Don&#39;t answer here; "
+                      "its questions come with its contract&#46;", text)
+        self.assertNotIn(f'id="post-{AREA}"', text)
+        self.assertNotIn("Asked:", text)
+        self.assertEqual(self.view["open"], 2)
+
+    def test_a_glossary_term_is_spelled_out_the_first_time_a_card_uses_it(self):
+        self.assertIn("Does a personal record &#40;PR&#41; count", card(self.page, W1))
+
+    def test_an_old_answer_to_an_area_note_does_not_wait_for_chad(self):
+        old = [answer(9100, "fixture-anders", AREA, "My answer is in my note", "Posts first.")]
+        with patch.object(decide.question_source, "load", return_value=copy.deepcopy(QUESTIONS)):
+            view = decide.view(ROOT, {"answers": old})
+        self.assertEqual(view["waiting"], [])
+        self.assertNotIn("Answers waiting for you · 1", "\n".join(content.decide_attention(view, "")))
+
+    def test_a_tier_counts_its_questions_and_not_its_area_notes(self):
+        self.assertIn("## Later · 0", self.page)
+        self.assertIn("Below them, 1 area note: not questions yet, and counted nowhere.", self.page)
+
+    def test_a_choice_keeps_its_words_and_the_card_says_what_its_terms_mean(self):
+        item = dict(copy.deepcopy(QUESTIONS["questions"][0]), title="Which phone wins?", tier="now", code="S4a-W1",
+                    options=[{"key": "A", "text": "A PR counts once.", "recommended": True},
+                             {"key": "B", "text": "No PR counts.", "recommended": False}],
+                    answers=[], tally={}, asked=[], unread=False)
+        text = decide.card_html(item, self.view["terms"])
+        self.assertIn("<strong>A.</strong> A PR counts once&#46;", text)        # what an answer carries, unchanged
+        self.assertIn(f'<p id="words-{W1}"><strong>Words in the choices:</strong> personal record &#40;PR&#41;.</p>', text)
+        self.assertLess(text.index(f'id="words-{W1}"'), text.index(f'id="options-{W1}"'))
+
+    def test_records_without_a_stored_code_or_a_spelled_out_term_are_listed_under_needs_attention(self):
+        lines = "\n".join(content.decide_attention(self.view, "")).replace(JOINER, "")
+        self.assertIn("## Questions without a stored code · 1", lines)
+        self.assertIn("Fuel-Q1: docs&#47;decisions&#47;2026-12-01-what-fuel-logs&#46;md", lines)
+        self.assertIn("## Plain words not spelled out · 1", lines)
+        self.assertIn(f"docs&#47;decisions&#47;{W1}&#46;md: PR", lines)
 
 
 class DecidedTests(unittest.TestCase):
@@ -412,7 +504,9 @@ class CollectTests(unittest.TestCase):
         self.assertIn("could not be read", " ".join(content.decide_attention(view, "")))
         # Not knowing is not the same as nobody: no card says so, nothing is counted, and the filter is not offered.
         self.assertNotIn("Nobody has answered yet", page)
-        self.assertEqual(page.count("it is not known whether anyone has answered"), len(view["cards"]))
+        # An area note takes no answer, so it says nothing about answers.
+        self.assertEqual(page.count("it is not known whether anyone has answered"),
+                         sum(c["kind"] != "atlas" for c in view["cards"]))
         self.assertNotIn("an answer so far", page)
         self.assertNotIn('id="decide-filter"', page)
         # Read properly, the same page counts, offers the filter and says "nobody" where that is true.
@@ -455,8 +549,13 @@ class RepositoryTests(unittest.TestCase):
         self.assertEqual(len(view["cards"]), len({c["id"] for c in view["cards"]}))
         for item in view["cards"]:
             self.assertEqual(page.count(f'<section id="{item["id"]}">'), 1, item["id"])
-            self.assertIn(f'<div id="post-{item["id"]}">', card(page, item["id"]))
-        self.assertEqual(view["open"], sum(not c["practice"] for c in view["cards"]))
+            if item["kind"] == "atlas" and not item["options"]:
+                self.assertNotIn(f'<div id="post-{item["id"]}">', card(page, item["id"]))
+                self.assertIn("This is an area note, not a question yet", card(page, item["id"]))
+            else:
+                self.assertIn(f'<div id="post-{item["id"]}">', card(page, item["id"]))
+        self.assertEqual(view["open"], sum(not c["practice"] and not (c["kind"] == "atlas" and not c["options"])
+                                           for c in view["cards"]))
 
     def test_the_made_up_answers_for_a_local_look_are_well_formed(self):
         made_up = json.loads((HERE / "answer-fixtures.json").read_text(encoding="utf-8"))

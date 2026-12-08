@@ -137,6 +137,11 @@ class BuildTests(unittest.TestCase):
     def test_a_build_without_the_prototype_preview_publishes_no_prototype_folder(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
+            # An earlier build published it into the same output: turning it off must take it away.
+            earlier = root / "build/docs-site/public/prototype"
+            earlier.mkdir(parents=True)
+            for name in ("index.html", "app.html"):
+                (earlier / name).write_text("<html><body>an earlier preview</body></html>", encoding="utf-8")
             result, _ = self.exercise_build("link", root, prototype=False)
             self.assertEqual(result["prototype"], {"published": False, "reason": "turned off"})
             self.assertFalse((root / "build/docs-site/public/prototype").exists())

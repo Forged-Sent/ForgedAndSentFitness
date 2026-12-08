@@ -5,6 +5,18 @@ from pathlib import Path
 
 from build_explorer import build_catalog, copy_assets, produce_data_js, symbols_for, dependencies
 
+import struct
+import zlib
+
+
+def chunk(kind: bytes, data: bytes) -> bytes:
+    return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+
+
+# A whole PNG: one red pixel. Every chunk carries its checksum; IHDR first, IEND last.
+PNG = (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 1, 1, 8, 2, 0, 0, 0))
+       + chunk(b"IDAT", zlib.compress(b"\x00\xff\x00\x00")) + chunk(b"IEND", b""))
+
 
 class ExplorerTests(unittest.TestCase):
     def setUp(self):
@@ -97,7 +109,7 @@ class ExplorerTests(unittest.TestCase):
         picture, golden = "docs/design/reference/s1-today/v254-today-dark.png", "mobile/test/app/goldens/shell_dark.png"
         for path in (picture, golden, "docs/design/reference/s1-today/README.md"):
             (self.root/path).parent.mkdir(parents=True, exist_ok=True)
-            (self.root/path).write_bytes(b"png")
+            (self.root/path).write_bytes(PNG)
         out = self.root/"build"
         (out/"assets/left-over").mkdir(parents=True)
         copy_assets(self.root, out, [picture, golden], {picture, golden})
@@ -140,6 +152,22 @@ class ExplorerTests(unittest.TestCase):
             self.skipTest("this machine does not let the test make symbolic links")
         for path in ("docs/design/reference/a/out.png", "docs/design/reference/a/in.png", "docs/design/reference/linked/b.png"):
             with self.subTest(path=path), self.assertRaisesRegex(ValueError, "Not a tracked picture"):
+                copy_assets(self.root, self.root/"build", [path], {path})
+            self.assertFalse((self.root/"build/assets"/path).exists())
+
+    def test_a_tracked_file_named_png_that_is_not_a_png_is_refused(self):
+        (self.root/"docs/design/reference/a").mkdir(parents=True)
+        lookalike = PNG[:33] + b"anything at all after a real header"
+        no_image = PNG[:33] + chunk(b"IEND", b"")
+        long_end = PNG[:-12] + chunk(b"IEND", b"more")
+        bad_sum = PNG[:-1] + bytes([PNG[-1] ^ 1])
+        for name, content in (("text.png", b"not a picture"), ("short.png", PNG[:5]),
+                              ("jpeg.png", b"\xff\xd8\xff\xe0" + b"0" * 20), ("lookalike.png", lookalike),
+                              ("cut.png", PNG[:-12]), ("checksum.png", bad_sum), ("trailing.png", PNG + b"x"),
+                              ("no-image.png", no_image), ("long-end.png", long_end)):
+            path = "docs/design/reference/a/" + name
+            (self.root/path).write_bytes(content)
+            with self.subTest(name=name), self.assertRaisesRegex(ValueError, "not a PNG"):
                 copy_assets(self.root, self.root/"build", [path], {path})
             self.assertFalse((self.root/"build/assets"/path).exists())
 

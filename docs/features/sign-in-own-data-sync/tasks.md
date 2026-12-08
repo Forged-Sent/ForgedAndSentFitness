@@ -10,7 +10,7 @@ Tasks for [FNS-005](requirements.md), to be carried out once the maintainer appr
 - [ ] The maintainer answers W1 (two phones change one workout), W2 (rest-timer state) and W3 (his plan). Their open records are `2026-11-30-s4a-w1-two-phones-change-one-workout`, `2026-11-30-s4a-w2-rest-timer-state-sync` and `2026-11-30-s4a-w3-workout-plan-sync`. Tasks 6 and 7 below wait on them; the design is written for Claude's picks and is rewritten first if an answer differs.
 - [ ] The sixth review's known problems K1 to K6 on the [requirements page](requirements.md#known-problems-in-this-draft) are fixed or set aside by the maintainer, and the contract is reviewed again.
 - [ ] The maintainer approves this contract. `status` and `approved_by` on the requirements page are changed by him or on his recorded decision, not by an agent.
-- [ ] A prompt for building S4a exists. [P09](../../reviews/2026-11-10-prototype-to-flutter/prompts/P09-S4-implement-identity-groups-board.md) was written for the whole of S4 and must not be run as written.
+- [x] A prompt for building S4a exists: [P19](../../reviews/2026-11-10-prototype-to-flutter/prompts/P19-build-s4a.md), Build S4a. It stops at its first step until this contract reads approved. [P09](../../reviews/2026-11-10-prototype-to-flutter/prompts/P09-S4-implement-identity-groups-board.md) was written for the whole of S4 and must not be run as written.
 - [ ] `firebase-security-review` is run on the rules table and the two Functions' checks before they are implemented, and again on the implementation.
 
 ## Order of work

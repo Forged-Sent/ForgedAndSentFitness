@@ -89,7 +89,7 @@
       "prompts": [
         "p17",
         "p08",
-        "p09"
+        "p19"
       ],
       "contract": "FNS-005",
       "work": "S4a Sign-in and his own data on his account",
@@ -1850,6 +1850,14 @@
       "path": "docs/reviews/2026-11-10-prototype-to-flutter/prompts/P18-apply-a-decision.md",
       "kind": "implement",
       "note": "For a decision that is recorded while a contract, board row or task prompt still says what it said before. The agent brings those files into line, names them in the record and opens one pull request. It never changes the decision and never approves a contract."
+    },
+    {
+      "id": "p19",
+      "label": "P19 · Build S4a",
+      "path": "docs/reviews/2026-11-10-prototype-to-flutter/prompts/P19-build-s4a.md",
+      "kind": "implement",
+      "workItem": "Build S4a: waits on FNS-005's approval",
+      "note": "For S4a, once FNS-005 reads approved: ten slices, one pull request each, tests first, in the emulator only. It stops at its first step while the contract is proposed. It replaces P09 for S4a."
     },
     {
       "id": "p15",
@@ -5566,7 +5574,7 @@
       "blockedBy": [
         "s4a"
       ],
-      "then": "Ask for the S4a build prompt that replaces P09, then build from the approved contract.",
+      "then": "Build S4a with prompt P19, one slice per pull request, from the approved contract.",
       "requirements": [
         "FNS-005"
       ],
@@ -5613,6 +5621,7 @@
       ],
       "prompts": [
         "p17",
+        "p19",
         "p15",
         "p10"
       ]
@@ -5624,7 +5633,7 @@
       "availability": "planned",
       "outcome": "Sign in, and keep the days he logged before he had an account.",
       "gap": "Not started. The design is approved (Apple, Google, or email and password; no app lock). The contract is proposed.",
-      "nextAction": "Answer W1, W2 and W3 on the S4a contract, then approve the contract or change it.",
+      "nextAction": "Approve the S4a contract (FNS-005) or change it; then run prompt P19, which builds it.",
       "waitingOn": "maintainer-approval",
       "items": [
         {
@@ -5662,7 +5671,7 @@
       "blockedBy": [
         "s4a"
       ],
-      "then": "Ask for the S4a build prompt that replaces P09, then build from the approved contract.",
+      "then": "Build S4a with prompt P19, one slice per pull request, from the approved contract.",
       "requirements": [
         "FNS-005"
       ],
@@ -5733,7 +5742,7 @@
       "prompts": [
         "p17",
         "p08",
-        "p09",
+        "p19",
         "p15",
         "p10"
       ]
@@ -5744,8 +5753,8 @@
       "group": "account",
       "availability": "planned",
       "outcome": "Keep his days on his account, see them on a second phone, sign out, and delete his account.",
-      "gap": "Not started. His finished workouts sync in S4a (answer of 2026-11-28). Three questions about that are open in the contract: two phones changing one workout (W1), a running rest timer (W2) and his workout plan (W3).",
-      "nextAction": "Answer W1, W2 and W3 on the S4a contract, then approve the contract or change it.",
+      "gap": "Not started. His finished workouts sync in S4a (answer of 2026-11-28). The three questions about that are decided: a workout travels once, when it is finished (W1); a running rest timer never leaves the phone (W2); his plan syncs as one document he replaces, and the change the server receives last wins (W3).",
+      "nextAction": "Approve the S4a contract (FNS-005) or change it; then run prompt P19, which builds it.",
       "waitingOn": "maintainer-approval",
       "items": [
         {
@@ -5762,6 +5771,10 @@
           "blockedBy": [
             "s4a-w1"
           ]
+        },
+        {
+          "label": "His plan is kept on his account and is the same on his other phones",
+          "state": "remaining"
         },
         {
           "label": "Sign out of this phone",
@@ -5790,7 +5803,7 @@
         "s4a-w2",
         "s4a-w3"
       ],
-      "then": "Ask for the S4a build prompt that replaces P09, then build from the approved contract.",
+      "then": "Build S4a with prompt P19, one slice per pull request, from the approved contract.",
       "requirements": [
         "FNS-005"
       ],
@@ -5820,7 +5833,7 @@
       "prompts": [
         "p17",
         "p08",
-        "p09",
+        "p19",
         "p15",
         "p10"
       ]
@@ -6802,16 +6815,17 @@
           "scope": "pilot",
           "basis": "recorded",
           "waitingOn": "maintainer-approval",
-          "nextAction": "Answer the three open questions on the S4a contract, then approve it; the build follows.",
+          "nextAction": "Approve the S4a contract (FNS-005); then run prompt P19, which builds it.",
           "blockedBy": [
             "s4a"
           ],
-          "then": "Ask for the S4a build prompt that replaces P09, then build from the approved contract.",
+          "then": "Build S4a with prompt P19, one slice per pull request, from the approved contract.",
           "work": [
             "S4a Sign-in and his own data on his account"
           ],
           "prompts": [
             "p17",
+            "p19",
             "p15",
             "p10"
           ]
@@ -6835,6 +6849,7 @@
           ],
           "prompts": [
             "p17",
+            "p19",
             "p15",
             "p10"
           ]
@@ -7257,6 +7272,7 @@
     "Seven questions written as open records",
     "Tell the team when a question waits",
     "Decide from the site",
+    "Decide page: Start here, three tiers, short codes and plain words",
     "Read-only documentation website",
     "App page flow and delivery progress",
     "Atlas: the whole app, counted, with what happens next",
@@ -7272,6 +7288,7 @@
     "Document-only pull requests skip the platform builds",
     "Push from a worktree runs the local checks",
     "Agents may merge after review",
+    "Prototype preview: the frame and the other review findings",
     "Preview script runs on a Windows workstation",
     "Onboarding tests pass on a Windows workstation",
     "iPhone simulator launcher works with Xcode 27",

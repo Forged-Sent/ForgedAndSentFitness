@@ -27,6 +27,9 @@ from pathlib import Path, PurePosixPath
 
 _records = runpy.run_path(str(Path(__file__).with_name("records.py")))
 read_record, plain, without_quoted = _records["read"], _records["plain"], _records["without_quoted"]
+# How soon each answer is needed, and the short code each question is known by.
+_priority = runpy.run_path(str(Path(__file__).with_name("priority.py")))
+_codes = runpy.run_path(str(Path(__file__).with_name("codes.py")))
 
 DECISIONS = re.compile(r"docs/decisions/\d{4}-\d{2}-\d{2}-[^/]+\.md\Z")
 WORK = "docs/knowledge/WORK.md"
@@ -264,7 +267,18 @@ def decision_effects(root: Path, known: set[str], data: dict, fail) -> None:
                           "ask": [], "affects": [], "areas": [blocker["id"]], "opened": "",
                           "wording": wording(blocker["label"], blocker["detail"], [])})
 
-    # What holds up the most comes first; the practice question is always last.
-    questions.sort(key=lambda q: (q["practice"], -q["weight"], q["id"]))
+    # A short code for each question with a record: the one it stores, or the one it would be given.
+    codes = _codes["assign"]([{**r, "code": r.get("code", "")} for r in records.values()],
+                             {ident: c["path"] for ident, c in contracts.items()})
+    for question in questions:
+        entry = codes.get(question["id"]) if question["kind"] == "record" else None
+        question["code"] = entry["code"] if entry else ""
+        question["codeStored"] = bool(entry and entry["stored"])
+        question["codeProblem"] = entry["problem"] if entry else ""
     decided.sort(key=lambda d: (d["decidedOn"], d["id"]), reverse=True)
     data["questions"], data["decided"], data["needsUpdate"] = questions, decided, needs
+    # Needed now, Next or Later, from the Atlas's way to the Board (tooling/decide/priority.py).
+    work = root / WORK
+    data["priority"] = _priority["assign"](data, work.read_text(encoding="utf-8") if work.is_file() else "")
+    # Needed now first; within a tier what holds up the most; the practice question is always last.
+    data["questions"] = _priority["ordered"](questions)

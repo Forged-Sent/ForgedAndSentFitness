@@ -10,8 +10,11 @@ export default (() => {
   const page = `body[data-slug^="decide"] article`
   Decide.css = `
 ${page} section{border:1px solid var(--lightgray);border-radius:10px;padding:.25rem 1rem 1rem;margin:1.5rem 0;background:var(--light)}
-${page} section h2{margin-top:1rem;font-size:1.35rem;line-height:1.25}
-${page} section h3{margin-top:.75rem;font-size:1.15rem}
+${page} section h3{margin-top:.6rem;font-size:1.3rem;line-height:1.25}
+${page} .decide-badge{margin:.9rem 0 0;font-size:.9rem;font-weight:600;color:var(--darkgray)}
+${page} .decide-badge strong{display:inline-block;border:1px solid var(--secondary);color:var(--secondary);border-radius:999px;padding:.05rem .65rem;margin-right:.2rem}
+${page} .decide-badge-now strong{background:var(--secondary);color:var(--light)}
+${page} #user-content-decide-start li{margin:.35rem 0}
 ${page} details{margin-top:1rem;border-top:1px solid var(--lightgray);padding-top:.75rem}
 ${page} summary{cursor:pointer;font-weight:600;padding:.35rem 0}
 ${page} .decide-static,${page} .decide-hidden{display:none}

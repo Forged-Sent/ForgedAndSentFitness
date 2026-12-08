@@ -100,7 +100,8 @@ function outerPage(hash) {
   };
   vm.runInNewContext(read('frame.js'), sandbox);
   const frame = () => parts.prototype.children[0];
-  const say = (data, from, origin) => handlers.message({ data, source: from === undefined ? frame().contentWindow : from, origin: origin || location.origin });
+  // The frame is sandboxed, so what it posts comes from an opaque origin, which the browser writes as 'null'.
+  const say = (data, from, origin) => handlers.message({ data, source: from === undefined ? frame().contentWindow : from, origin: origin || 'null' });
   return { parts, handlers, made, location, frame, say };
 }
 
@@ -111,13 +112,18 @@ function outerPage(hash) {
   assert.strictEqual(page.frame().title, 'Forged & Sent prototype v254');
   // The frame may not open the device's share sheet, and is told so before it loads anything.
   assert.strictEqual(page.frame().allow, "web-share 'none'");
-  assert.deepStrictEqual(Object.keys(page.frame()).filter((key) => key === 'allow' || key === 'src'), ['allow', 'src']);
+  // It is sandboxed, before it loads anything: it runs its scripts, dialogs and downloads in an origin of its own, and opens no tab,
+  // and can reach neither this page nor the site's storage. Never allow-same-origin, which would undo that.
+  assert.strictEqual(page.frame().sandbox, 'allow-scripts allow-modals allow-downloads');
+  assert.deepStrictEqual(Object.keys(page.frame()).filter((key) => ['sandbox', 'allow', 'src'].includes(key)), ['sandbox', 'allow', 'src']);
   assert.strictEqual(page.parts['strip-saved'].textContent, '');
   assert.strictEqual(page.parts['strip-where'].textContent, '');
 
   // Only the prototype's own frame is listened to, and only from this site.
   page.say({ fsPrototypeStorage: 'memory' }, { some: 'other window' });
   page.say({ fsPrototypeStorage: 'memory' }, undefined, 'https://elsewhere.example');
+  // The site's own origin is not the frame's: the sandboxed frame cannot send from it.
+  page.say({ fsPrototypeStorage: 'memory' }, undefined, page.location.origin);
   page.say({ fsPrototype: { status: 'ok', label: 'Someone else' } }, { some: 'other window' });
   assert.strictEqual(page.parts['strip-saved'].textContent, '');
   assert.strictEqual(page.parts['strip-where'].textContent, '');
@@ -157,6 +163,7 @@ function outerPage(hash) {
   assert.notStrictEqual(page.frame(), before);
   assert.strictEqual(page.frame().src, 'app.html#train');
   assert.strictEqual(page.frame().allow, "web-share 'none'");
+  assert.strictEqual(page.frame().sandbox, 'allow-scripts allow-modals allow-downloads');
   assert.strictEqual(page.parts.prototype.children.length, 1);
   assert.strictEqual(page.parts['strip-saved'].textContent, '');
   page.say({ fsPrototypeStorage: 'memory' }, before.contentWindow);

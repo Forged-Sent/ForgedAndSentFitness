@@ -56,7 +56,9 @@ What the pictures are and are not:
 from __future__ import annotations
 
 import argparse
+import contextlib
 import datetime
+import hashlib
 import json
 import os
 import re
@@ -208,6 +210,32 @@ def keep(staged: list[tuple[Path, Path]], commit=None) -> None:
                 old(target).unlink(missing_ok=True)
 
 
+@contextlib.contextmanager
+def only_capture(root: Path = ROOT):
+    """One capture at a time in a checkout, from reading the recipe file to its last save.
+
+    Two captures in one checkout would share each picture's .part and .old
+    files, and each would save a recipe file it read before the other wrote
+    its own: one could lose the other's backup, or its dates. The lock is a
+    file in the system's temporary folder named for the checkout, made only if
+    it is not there; another checkout has its own. A capture that was killed
+    leaves it behind, and the message says to delete it.
+    """
+    where = os.path.normcase(str(Path(root).resolve()))
+    lock = Path(tempfile.gettempdir()) / f"fs-prototype-capture-{hashlib.sha256(where.encode()).hexdigest()[:16]}.lock"
+    try:
+        handle = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+    except FileExistsError:
+        raise SystemExit(f"Another capture is running in this checkout. Wait for it to finish. If none is running "
+                         f"(one was stopped half way), delete {lock} and capture again.") from None
+    try:
+        os.write(handle, f"process {os.getpid()}, {where}\n".encode("utf-8"))
+        os.close(handle)
+        yield lock
+    finally:
+        lock.unlink(missing_ok=True)
+
+
 def save(path: Path, data: dict) -> None:
     """Write the recipe file whole, or not at all.
 
@@ -224,7 +252,7 @@ def save(path: Path, data: dict) -> None:
 
 
 def take(jobs: list[tuple[str, str, Path]], shoot, scratch: Path, say=print,
-         done=None) -> tuple[list[Path], set[str], list[str]]:
+         done=None, clock=None) -> tuple[list[Path], set[str], list[str]]:
     """Run the jobs one recipe at a time. Returns the files written, the recipes taken and the misses.
 
     `done` is called with a recipe's id as soon as its pictures are in place,
@@ -236,24 +264,38 @@ def take(jobs: list[tuple[str, str, Path]], shoot, scratch: Path, say=print,
     together, only when every one of them landed. So a miss, a timeout or a
     browser that fails leaves the pictures that were there as they were, and
     a recipe's dark and light pictures never come from two different runs.
+
+    `clock`, if given, says what day it is. It is read before a recipe's
+    first picture and again before its pictures are put in place: a recipe
+    that shows the day it is taken must not have a picture from each side of
+    midnight, so if the day changed, none of its pictures is kept and it is
+    reported as missed, to be taken again. `done` is then called with the
+    recipe's id and that day.
     """
     written, taken, missed = [], set(), []
     order = list(dict.fromkeys(ident for ident, _, _ in jobs))
     number = 0
     for ident in order:
         staged = []
+        day = clock() if clock else ""
         try:
             for _, theme, target in [job for job in jobs if job[0] == ident]:
                 number += 1
                 shot = scratch / f"{number}.png"
                 shoot(ident, theme, shot, number)
                 staged.append((shot, target))
+            now = clock() if clock else day
+            if now != day:
+                raise Missed(f"{ident}: the day changed from {day} to {now} while its pictures were taken, "
+                             "so none of them is kept. Take it again.")
         except Missed as exc:
             # No picture is kept for a recipe that missed. The rest are still taken.
             missed.append(str(exc))
             say(f"MISSED {exc}")
             continue
-        keep(staged, (lambda: done(ident)) if done else None)
+        if done:
+            finish = (lambda: done(ident, day)) if clock else (lambda: done(ident))
+        keep(staged, finish if done else None)
         taken.add(ident)
         for _, target in staged:
             written.append(target)
@@ -361,6 +403,14 @@ def main() -> int:
     if args.recipes and (args.pages or args.source or args.date):
         raise SystemExit("--recipes takes its prototype file and its dates from the recipe file; "
                          "leave out --pages, --source and --date.")
+    if args.list:
+        return run(args)
+    with only_capture(ROOT):
+        return run(args)
+
+
+def run(args: argparse.Namespace) -> int:
+    """The capture itself, or the list. A capture runs inside only_capture."""
     try:
         data = recipe_file.load(ROOT)
         recipe_file.check(data)
@@ -400,11 +450,12 @@ def main() -> int:
 
         # A recipe's "shown" is the day its pictures show. It is written as soon as
         # the recipe's pictures are in place, so a browser that fails on a later
-        # recipe cannot leave new pictures under an old date.
-        today = datetime.date.today().isoformat()
+        # recipe cannot leave new pictures under an old date. The day is read for
+        # each recipe, before its first picture, and checked again before its
+        # pictures are kept (take), so a batch that runs past midnight mixes no days.
         dated: list[str] = []
 
-        def record(ident: str) -> None:
+        def record(ident: str, today: str) -> None:
             if not args.recipes or out or ident not in known:
                 return
             day = known[ident].get("date", today)
@@ -418,7 +469,8 @@ def main() -> int:
                     raise
                 dated.append(ident)
 
-        files, taken, missed = take(jobs, shoot, folder / "shots", done=record)
+        files, taken, missed = take(jobs, shoot, folder / "shots", done=record,
+                                    clock=lambda: datetime.date.today().isoformat())
     written = sum(file.stat().st_size for file in files)
     if dated:
         print(f"updated the shown date of {', '.join(dated)} in {recipe_file.PATH}")
