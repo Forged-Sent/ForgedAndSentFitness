@@ -1,5 +1,7 @@
 # Fuel and the AI guide
 
+**Reviewed 2026-12-07:** ready with specific caveats. 17 material issues are open and are not fixed here. See the [Cowork review](reviews/2026-12-07-cowork-review.md).
+
 The maintainer answered “None of these” to the first-release choices. He wants D (a private food log, macro bars, copy day and a seven-day chart), saved meals and recipes, correctable photo estimates, typed or dictated entry, and Apple Health and Health Connect sync. A barcode scanner depends on the research. His answer also asked for water and the private fast switch as an interim slice. PR #155 merged that note from answer #154. The first-release record remains open, its Answer is unanswered and FNS-011 is proposed. [S001] [S002] [S003]
 
 Fasting stays private and unscored, with an explicit request for prayer. Eating less earns no points and nutrition stays out of group queries. A pilot option would let him dictate or type, see the foods or sets the app understood, correct one field and tap Save. A bundled catalogue and local parser can keep entry text on his phone. The diary recovery choice determines whether stored history could travel in a phone backup. [S103] [S227] [S228] [S229] Native models add flexible wording on eligible phones. A hosted parser receives the transcript even when dictation happened locally. [S001] [S003] [S004] [S005] [S058] [S061] [S065] [S086] [S094]
