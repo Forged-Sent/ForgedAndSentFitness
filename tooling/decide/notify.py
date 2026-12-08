@@ -8,7 +8,8 @@ Two things, and nothing else:
   comment about them on the issue "Decisions waiting for the team": each question's title,
   a link to its card on the Decide page, what waits on it, and the people asked for it.
 * ``list``: once a week and when started by hand, post one comment that lists every open
-  question but the practice one, oldest first, with its age in days and its people.
+  question but the practice one and the area notes (an Atlas item with no record and no
+  choices, which has no Post button), oldest first, with its age in days and its people.
   Nothing is posted when no question is open.
 
 If the issue does not exist it is opened first. This script decides nothing, changes no
@@ -35,6 +36,7 @@ from zoneinfo import ZoneInfo
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import answers  # noqa: E402
 import people as people_rules  # noqa: E402
+import priority  # noqa: E402
 import questions as question_source  # noqa: E402
 import records  # noqa: E402
 
@@ -426,9 +428,10 @@ def opened(api, root: Path, before: str, after: str, load=None, config=None) -> 
 
 
 def listed(api, root: Path, today: date, scheduled: bool, load=None, config=None, run: str = "") -> str:
-    """The list of every open question but the practice one, oldest first. Nothing when none is open."""
+    """The list of every open question but the practice one and the area notes, oldest first.
+    Nothing when none is open. An area note has no Post button, so nobody is asked for it."""
     data = (load or (lambda: question_source.load(root)))()
-    waiting = [q for q in data["questions"] if not q.get("practice")]
+    waiting = [q for q in data["questions"] if not q.get("practice") and not priority.placeholder(q)]
     if not waiting:
         return "nothing said: no question is open"
     waiting.sort(key=lambda q: (q.get("opened") or "9999-99-99", q["id"]))
