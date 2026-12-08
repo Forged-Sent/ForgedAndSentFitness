@@ -2,6 +2,7 @@
 // (tooling/prototype/preview_report.mjs). The browser itself is not started here.
 // Run with: node dev/test_prototype_preview_check.cjs
 const assert = require('assert');
+const fs = require('fs');
 const path = require('path');
 const { pathToFileURL } = require('url');
 
@@ -9,7 +10,67 @@ const SITE = 'https://site.example';
 const ALLOWED = [SITE, 'https://fonts.googleapis.com', 'https://fonts.gstatic.com'];
 const get = (url, more) => ({ page: 'p', url, method: 'GET', type: 'Document', sent: '', ...more });
 
-import(pathToFileURL(path.join(__dirname, '..', 'tooling', 'prototype', 'preview_report.mjs')).href).then(({ cookiesFor, judgeRequests, leftBehind, pictureName, typedIn }) => {
+import(pathToFileURL(path.join(__dirname, '..', 'tooling', 'prototype', 'preview_report.mjs')).href).then(({ cookiesFor, exactSandbox, frameFailures, judgeRequests, leftBehind, openedTabs, pictureName, requestLog, typedIn, unknownOnly }) => {
+  // ---- headers reported apart from their request ---------------------------------
+  {
+    // They may come first, or after: either way they are kept with the request, beside its own.
+    const log = requestLog();
+    log.extra('s r1', { 'X-Note': 'early words' });
+    const first = log.sent('s r1', get(SITE + '/a', { headers: { Accept: '*/*', 'X-Same': 'own value' } }));
+    log.extra('s r1', { 'X-Same': 'reported value' });
+    assert.deepStrictEqual(first.headers, { Accept: '*/*', 'X-Same': 'own value' });       // never overwritten
+    assert.deepStrictEqual(first.extraHeaders, [{ 'X-Note': 'early words' }, { 'X-Same': 'reported value' }]);
+    assert.strictEqual(typedIn([first], ['own value'])[0].inRequests, 1);
+    assert.strictEqual(typedIn([first], ['reported value'])[0].inRequests, 1);
+    // Two hops of one redirect share an id, and a hop may have no event of its own: nothing is lost.
+    const hop1 = log.sent('s r2', get(SITE + '/b')), hop2 = log.sent('s r2', get(SITE + '/c'));
+    log.extra('s r2', { 'X-Hop': 'only the second hop reported' });
+    assert.strictEqual(typedIn([hop1, hop2], ['only the second hop reported'])[0].inRequests, 2);
+    // Headers that never meet a request are still looked at for typed text.
+    log.extra('s r9', { 'X-Typed': 'Water first, then salt' });
+    assert.strictEqual(log.rest().length, 1);
+    assert.strictEqual(typedIn(log.records.concat(log.rest()), ['Water first, then salt'])[0].inRequests, 1);
+    assert.strictEqual(log.records.length, 3);
+  }
+  // ---- the frame's sandbox -------------------------------------------------------
+  {
+    assert.ok(exactSandbox('allow-scripts allow-modals allow-downloads'));
+    assert.ok(exactSandbox('  allow-downloads allow-scripts\tallow-modals '));               // order and spacing do not matter
+    // A popup permission fails the frame even when nothing opens a popup.
+    assert.ok(!exactSandbox('allow-scripts allow-modals allow-downloads allow-popups'));
+    assert.ok(!exactSandbox('allow-scripts allow-modals allow-downloads allow-popups-to-escape-sandbox'));
+    assert.ok(!exactSandbox('allow-scripts allow-modals allow-downloads allow-same-origin'));
+    assert.ok(!exactSandbox('allow-scripts allow-scripts allow-modals'));
+    assert.ok(!exactSandbox('allow-scripts allow-modals'));
+    assert.ok(!exactSandbox(''));
+    assert.ok(!exactSandbox(null));
+    // The check requires the sandbox frame.js sets.
+    const frame = fs.readFileSync(path.join(__dirname, '..', 'tooling', 'prototype', 'frame.js'), 'utf8');
+    const set = /next\.sandbox = '([^']*)'/.exec(frame);
+    assert.ok(set && exactSandbox(set[1]), 'frame.js sets the sandbox the check requires');
+  }
+  // ---- what every framed page must show, --only included ---------------------------
+  {
+    const SAID = 'Nothing typed here is saved or sent.';
+    const good = { page: 'journal-entries', isolated: true };
+    assert.deepStrictEqual(frameFailures({ raw: false, probes: [good], shares: ['false'], saved: [SAID] }), []);
+    // One page whose frame is not isolated fails the run, even when it is the only one visited.
+    const open = frameFailures({ raw: false, probes: [good, { page: 'today', isolated: false }], shares: ['false'], saved: [SAID, SAID] });
+    assert.strictEqual(open.length, 1);
+    assert.ok(open[0].startsWith('the prototype frame is not isolated from the site on: today'));
+    assert.deepStrictEqual(frameFailures({ raw: false, probes: [], shares: [], saved: [] }), ['no framed page was probed for isolation']);
+    assert.ok(frameFailures({ raw: false, probes: [good], shares: ['false', 'true'], saved: [SAID] })[0].includes('share sheet'));
+    assert.ok(frameFailures({ raw: false, probes: [good], shares: ['false'], saved: [SAID, ''] })[0].includes('Nothing typed here is saved or sent.'));
+    // The raw prototype file has no frame and no strip: none of this applies to it.
+    assert.deepStrictEqual(frameFailures({ raw: true, probes: [], shares: ['true'], saved: [''] }), []);
+  }
+  // ---- tabs a page opened ---------------------------------------------------------
+  {
+    const seen = [{ type: 'page', url: 'about:blank' }, { type: 'iframe', url: SITE + '/prototype/app.html', openerId: 'X' },
+      { type: 'page', url: SITE + '/prototype/app.html', openerId: 'T1' }];
+    assert.deepStrictEqual(openedTabs(seen), [SITE + '/prototype/app.html']);
+    assert.deepStrictEqual(openedTabs([{ type: 'page', url: 'about:blank' }]), []);
+  }
   // ---- requests ---------------------------------------------------------------
   {
     const judged = judgeRequests([get(SITE + '/prototype/'), get(SITE + '/prototype/app.html'), get(SITE + '/prototype/'),
@@ -40,7 +101,20 @@ import(pathToFileURL(path.join(__dirname, '..', 'tooling', 'prototype', 'preview
     assert.strictEqual(judgeRequests([get('not an address')], ALLOWED).failures.length, 1);
   }
 
+  // A body the browser did not show inline still sends something: CDP says so with hasBody.
+  {
+    const judged = judgeRequests([get(SITE + '/_blob/x', { hasBody: true })], ALLOWED);
+    assert.deepStrictEqual(judged.failures, ['a request that sends something: GET ' + SITE + '/_blob/x']);
+  }
   // ---- typed text -------------------------------------------------------------
+  // In a header of an allowed GET, typed text is found as it is in the address or the body.
+  {
+    const typed = 'Water first, then salt';
+    const found = typedIn([get(SITE + '/prototype/app.html', { headers: { 'X-Note': encodeURIComponent(typed), Accept: '*/*' } })], [typed]);
+    assert.deepStrictEqual([found[0].inRequests, found[0].first], [1, SITE + '/prototype/app.html']);
+    const clean = typedIn([get(SITE + '/prototype/app.html', { headers: { Accept: '*/*' } })], [typed]);
+    assert.strictEqual(clean[0].inRequests, 0);
+  }
   {
     const typed = 'My truck. I think about it more than I pray.';
     const clean = typedIn([get(SITE + '/prototype/'), get(SITE + '/prototype/app.html')], [typed, typed]);
@@ -86,6 +160,15 @@ import(pathToFileURL(path.join(__dirname, '..', 'tooling', 'prototype', 'preview
     const names = [{ recipe: 'devotional-done', theme: 'dark' }, { recipe: 'devotional-done', theme: 'light' }, { recipe: 'today', theme: '' }].map(pictureName);
     assert.deepStrictEqual(names, ['devotional-done-dark.png', 'devotional-done-light.png', 'today.png']);
     assert.strictEqual(new Set(names).size, names.length);
+  }
+  // ---- --only -----------------------------------------------------------------
+  // A requested id the Atlas links nowhere is an error, never a pass over zero links. "none" asks for none.
+  {
+    const links = [{ recipe: 'today' }, { recipe: 'train' }];
+    assert.deepStrictEqual(unknownOnly(['today', 'trian'], links), ['trian']);
+    assert.deepStrictEqual(unknownOnly(['none'], links), []);
+    assert.deepStrictEqual(unknownOnly(null, links), []);
+    assert.deepStrictEqual(unknownOnly(['today', 'train'], links), []);
   }
   console.log('prototype preview check: ok');
 }).catch((error) => { console.error(error); process.exit(1); });
