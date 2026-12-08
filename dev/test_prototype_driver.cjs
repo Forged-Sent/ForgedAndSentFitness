@@ -26,11 +26,11 @@ const HIDDEN_BY_WHAT_IT_SITS_IN = {hidden: false, getClientRects: () => []};
 
 // A page: an address, a store, and a document with nothing to press.
 // `pages` gives it elements by id, for the driver to look at.
-function page(hash, stored, pages) {
+function page(hash, stored, pages, recipes) {
   const store = new Map(Object.entries(stored || {}));
   const writes = [], attributes = {}, posted = [];
   const window = {
-    FS_PROTOTYPE: {recipes: RECIPES},
+    FS_PROTOTYPE: {recipes: recipes || RECIPES},
     parent: {postMessage: (message) => posted.push(message)},
   };
   const sandbox = {
@@ -84,6 +84,26 @@ function finished(p) {
   assert.strictEqual(await chosen('#screen=fuel'), 'fuel-ideas');
   assert.strictEqual(await chosen('#recipe=train&theme=dark'), 'train');
   assert.strictEqual(await chosen('#screen=today&state=the-day&theme=light'), 'today-boxes');
+  // A bare screen address is the screen as it opens, wherever its recipe is listed.
+  {
+    const stateFirst = [RECIPES[1], RECIPES[0], ...RECIPES.slice(2)];
+    const p = page('#screen=today', {}, {}, stateFirst);
+    p.driver.before(); p.driver.after();
+    assert.strictEqual((await finished(p)).recipe, 'today');
+  }
+
+  // A wait that throws on a later look, not the first, still ends the recipe: it is reported, never left running.
+  {
+    let looks = 0;
+    const flaky = {get scroll() { looks += 1; if (looks > 1) throw new Error('the page went away'); return null; }};
+    const recipes = [...RECIPES, {id: 'journal-top', screen: 'journal', label: 'Journal', scroll: 'top', expect: {page: 'journal'}}];
+    const p = page('#screen=journal', {}, flaky, recipes);
+    p.driver.before(); p.driver.after();
+    const result = await finished(p);
+    assert.strictEqual(result.status, 'missed');
+    assert.strictEqual(result.message, 'the recipe could not be run: the page went away');
+    assert.ok(looks >= 2, 'it threw on a later look');
+  }
 
   // An unknown id opens Today and says so. It never runs another screen's steps.
   for (const hash of ['#screen=nowhere', '#screen=today&state=no-such-state', '#recipe=nothing', '#screen=today&view=the-day']) {

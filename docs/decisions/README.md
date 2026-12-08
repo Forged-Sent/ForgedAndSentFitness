@@ -50,7 +50,7 @@ The front matter has these nine required fields, each a one-line scalar:
 | `affects` | A comma-separated list of feature ids (`FNS-005`), ADR numbers (`ADR-0011`) or `process` |
 | `supersedes` | The `decision_id` this record replaces, or `none` |
 
-A record may also carry any of these seven optional fields. A record without them is valid, and so is every record written before they existed:
+A record may also carry any of these eight optional fields. A record without them is valid, and so is every record written before they existed:
 
 | Field | What it holds |
 |---|---|
@@ -60,6 +60,7 @@ A record may also carry any of these seven optional fields. A record without the
 | `updated` | A comma-separated list of what has been brought into line with this decision: feature ids (`FNS-005`), ADR numbers (`ADR-0011`), prompt ids (`P08`) or paths in this repository (`docs/knowledge/WORK.md`). A name that does not exist fails the build |
 | `practice` | `yes` on the practice question, which is counted nowhere. No other record carries it |
 | `atlas_item` | The id of the decision item in the Atlas inventory that this record was written for |
+| `code` | The short code the question is known by on the Decide page, in the Atlas and in the notices: `S4a-W2` for a question whose id already carries a build and a lettered number, otherwise `<contract short name>-Q<n>`, such as `Profile-Q1`. Leave it out when you write a record. After the record is on `main`, `python tooling/decide/codes.py --write` fills it in a small pull request, and it never changes after. Until then the site shows the code the record would be given, marked "(provisional)" because a record that lands later with an earlier date can still take its number, and lists the record under Needs your attention; that never fails a check |
 | `ask` | GitHub names, separated by commas, of the people asked about this question, in place of the routing in `.github/decision-people.yml`; a team is written `Forged-Sent/<team>`, and no name has an `@`. The file's `always` names are asked as well. Every name is mentioned in public, so only the maintainer adds one |
 
 Quote a value that holds YAML punctuation, such as a colon followed by a space or a ` #`: `title: "Use X: the plan"`. The site's generator refuses a record that breaks these rules, and names the file and the field.

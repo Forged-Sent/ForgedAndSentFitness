@@ -31,13 +31,20 @@
     if (at > 0) { try { asked[decodeURIComponent(pair.slice(0, at))] = decodeURIComponent(pair.slice(at + 1)); } catch (e) {} }
   });
   var wanted = !!(asked.recipe || asked.screen);
-  // A screen's first recipe in the list is the screen as it opens.
-  var recipe = !wanted ? null : recipes.filter(function (r) {
-    if (asked.recipe) return r.id === asked.recipe;
-    if (r.screen !== asked.screen) return false;
-    if (!asked.state && !asked.view) return true;
-    return (r.state || '') === (asked.state || '') && (r.view || '') === (asked.view || '');
-  })[0] || null;
+  var recipe = !wanted ? null : (function () {
+    var matches = recipes.filter(function (r) {
+      if (asked.recipe) return r.id === asked.recipe;
+      if (r.screen !== asked.screen) return false;
+      if (!asked.state && !asked.view) return true;
+      return (r.state || '') === (asked.state || '') && (r.view || '') === (asked.view || '');
+    });
+    // A bare screen address is the screen as it opens: its recipe with no state and no view, wherever
+    // it is listed, as recipes.py writes that address for it. A screen with no such recipe opens its first.
+    if (!asked.recipe && !asked.state && !asked.view) {
+      return matches.filter(function (r) { return !r.state && !r.view; })[0] || matches[0] || null;
+    }
+    return matches[0] || null;
+  })();
   var putBack = null;
 
   function visible(el) {
@@ -64,9 +71,12 @@
   function sleep(ms) { return new Promise(function (done) { setTimeout(done, ms); }); }
   function until(test, patience) {
     var waited = 0;
-    return new Promise(function (done) {
+    return new Promise(function (done, fail) {
       (function look() {
-        var value = test();
+        var value;
+        // A look that throws, on any try and not only the first, ends the wait with that error,
+        // so the recipe reports it and is never left marked as running.
+        try { value = test(); } catch (error) { return fail(error); }
         if (value || waited >= patience) return done(value || null);
         waited += POLL; setTimeout(look, POLL);
       })();

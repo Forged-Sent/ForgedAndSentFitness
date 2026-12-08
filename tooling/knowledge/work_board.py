@@ -1,19 +1,27 @@
 #!/usr/bin/env python3
-"""Generate the read-only work views from docs/knowledge/WORK.md.
+"""Read docs/knowledge/WORK.md and make the read-only work views from it.
 
 WORK.md is the only place a task's state, owner and next action are edited.
-This tool derives two views from it and can prove they are current:
+This tool derives two views from it:
 
 * docs/knowledge/WORK-BOARD-VIEW.md, a board in the Markdown format the
   Obsidian Kanban community plugin saves (five fixed lanes, one card per row);
-* the "work-focus" block at the top of docs/HOME.md (one recommended action
-  and a short list of ready or active work).
+* docs/knowledge/WORK-FOCUS.md, one recommended action, a short list of ready
+  or active work and the lane counts, which docs/HOME.md embeds under
+  "Do this next".
 
-    python tooling/knowledge/work_board.py            # check (default), exit 1 when stale
-    python tooling/knowledge/work_board.py --write    # regenerate both views
+Neither view is committed (the maintainer's decision D1 of 2026-12-06, record
+2026-12-06-d1-board-views-are-generated-where-they-are-read). Both are
+git-ignored and made where they are read: in the main checkout by
+tooling/knowledge/live_status.py, which writes them beside LIVE.md, and in the
+documentation site build. So a merge never changes them and two pull requests
+never conflict over them.
 
-Moving a card in Obsidian does not change WORK.md. Edit the row, then --write.
-No dependencies beyond the standard library.
+    python tooling/knowledge/work_board.py            # check (default): WORK.md can be read
+    python tooling/knowledge/work_board.py --write    # make both views in this checkout
+
+Moving a card in Obsidian does not change WORK.md. Edit the row; the next
+refresh puts the card back. No dependencies beyond the standard library.
 """
 from __future__ import annotations
 
@@ -28,8 +36,15 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 WORK = Path("docs/knowledge/WORK.md")
 BOARD = Path("docs/knowledge/WORK-BOARD-VIEW.md")
+FOCUS = Path("docs/knowledge/WORK-FOCUS.md")
 HOME = Path("docs/HOME.md")
-COMMAND = "python tooling/knowledge/work_board.py --write"
+# The views, made where they are read and never committed.
+GENERATED = (BOARD, FOCUS)
+# How HOME shows the focus note: an Obsidian embed, like ![[LIVE]].
+FOCUS_EMBED = "![[WORK-FOCUS]]"
+COMMAND = "python tooling/knowledge/work_board.py --check"
+WRITE_COMMAND = "python tooling/knowledge/work_board.py --write"
+REFRESH_COMMAND = "python tooling/knowledge/live_status.py --pull"
 
 LANES = ("Next", "In progress", "Waiting", "Done", "Later")
 
@@ -79,10 +94,19 @@ UNBLOCKS = re.compile(r"^(.*?)[.;]?\s+unblocks when:?\s+(.*)$", re.IGNORECASE)
 LINK_TARGET = re.compile(r"\]\(([^)\s]+)\)")
 INLINE_LINK = re.compile(r"\[([^\]]*)\]\([^)]*\)")
 
-FOCUS_START = "<!-- work-focus:start"
-FOCUS_END = "<!-- work-focus:end -->"
-FOCUS_OPEN = (f"{FOCUS_START} (generated from knowledge/WORK.md; edit that table, "
-              f"then run: {COMMAND}) -->")
+BOARD_UPDATE_BY = "update-by: edit WORK.md; live_status.py remakes this file, which is never committed"
+# What this tool wrote before decision D1 of 2026-12-06, when both views were
+# committed. live_status.py uses it to tell a copy this tool regenerated in the
+# main checkout, which holds nothing that is not in WORK.md, from a hand edit.
+LEGACY_UPDATE_BY = "update-by: edit WORK.md then run tooling/knowledge/work_board.py --write"
+LEGACY_FOCUS_OPEN = ("<!-- work-focus:start (generated from knowledge/WORK.md; edit that table, "
+                     "then run: python tooling/knowledge/work_board.py --write) -->")
+LEGACY_FOCUS_END = "<!-- work-focus:end -->"
+LEGACY_FOCUS = re.compile(r"<!-- work-focus:start[\s\S]*?<!-- work-focus:end -->")
+
+FOCUS_NOTE = ("<!-- Made from WORK.md on this computer by tooling/knowledge/live_status.py or "
+              "work_board.py --write. Not committed; do not edit. HOME shows it under "
+              "\"Do this next\". -->")
 
 # The settings footer is written exactly as the plugin serialises it, so opening
 # and saving the board in Obsidian without moving anything leaves the file unchanged.
@@ -280,8 +304,7 @@ def _card_lines(card: Card) -> list[str]:
 
 def render_board(cards: list[Card]) -> str:
     """The board exactly as obsidian-kanban 2.0.51 writes one (see OBSIDIAN-SETUP.md)."""
-    out = ["---", "", "kanban-plugin: board", "view-of: WORK.md",
-           "update-by: edit WORK.md then run tooling/knowledge/work_board.py --write", "", "---", ""]
+    out = ["---", "", "kanban-plugin: board", "view-of: WORK.md", BOARD_UPDATE_BY, "", "---", ""]
     for lane, lane_cards in by_lane(cards).items():
         out += [f"## {lane}", ""]
         if lane == "Done":
@@ -313,27 +336,33 @@ def _who(card: Card) -> list[str]:
     if card.owner:
         parts.append(f"Owner: {card.owner}")
     if card.ref:
-        parts.append(f"Branch or PR: {_rebase(card.ref)}")
+        parts.append(f"Branch or PR: {card.ref}")
     return parts
 
 
-def render_focus(cards: list[Card]) -> str:
-    """The generated block for HOME: one action, a short list, the lane counts."""
+def render_focus(cards: list[Card], for_home: bool = False) -> str:
+    """What HOME shows under "Do this next": one action, a short list, the lane counts.
+
+    By default this is the note docs/knowledge/WORK-FOCUS.md, which HOME embeds;
+    its links are relative to docs/knowledge, as in WORK.md, because Obsidian
+    resolves an embedded note's links from the note itself. With for_home the
+    links are rewritten to work from docs/, for the site build, which puts the
+    text into HOME's own page.
+    """
     lanes = by_lane(cards)
     ready = lanes["In progress"] + lanes["Next"]
-    board = "knowledge/WORK-BOARD-VIEW.md"
-    out = [FOCUS_OPEN, "## Do this next", ""]
+    board = "WORK-BOARD-VIEW.md"
+    out = [] if for_home else [FOCUS_NOTE, ""]
     if ready:
         first = ready[0]
-        facts = [f"Task: {_rebase(first.title)}", *_who(first), f"Lane: {first.lane}"]
-        out += [f"> **{_rebase(first.next_action)}**", ">", "> " + " · ".join(facts), ""]
+        facts = [f"Task: {first.title}", *_who(first), f"Lane: {first.lane}"]
+        out += [f"> **{first.next_action}**", ">", "> " + " · ".join(facts), ""]
         others = ready[1:3]
         if others:
             out += ["## Also ready or in progress", ""]
             for card in others:
                 who = f" ({'; '.join(_who(card))})" if _who(card) else ""
-                out.append(f"- **{card.lane}** · {_rebase(card.title)}{who}: "
-                           f"{_rebase(card.next_action)}")
+                out.append(f"- **{card.lane}** · {card.title}{who}: {card.next_action}")
             out.append("")
         more = len(ready) - 1 - len(others)
         if more > 0:
@@ -342,23 +371,106 @@ def render_focus(cards: list[Card]) -> str:
     else:
         out += [f"Nothing is marked Next or In progress. Open the [Work board]({board}) to "
                 f"triage: pick a Later or Waiting item and change its state in "
-                f"[WORK](knowledge/WORK.md).", ""]
+                f"[WORK](WORK.md).", ""]
     counts = " · ".join(f"{lane} {len(lanes[lane])}" for lane in LANES)
-    out += [f"Board now: {counts}.", FOCUS_END]
-    return "\n".join(out)
+    out.append(f"Board now: {counts}.")
+    text = "\n".join(out) + "\n"
+    return _rebase(text) if for_home else text
 
 
-def apply_focus(home: str, focus: str) -> str:
-    """HOME with its generated block replaced. HOME keeps its own line endings."""
-    newline = "\r\n" if "\r\n" in home else "\n"
-    text = home.replace("\r\n", "\n")
-    start = text.find(FOCUS_START)
-    end = text.find(FOCUS_END)
-    if start < 0 or end < start:
-        raise WorkBoardError(f"{HOME.as_posix()} has no work-focus block; restore the "
-                             f"'{FOCUS_START} ... {FOCUS_END}' markers")
-    text = text[:start] + focus + text[end + len(FOCUS_END):]
-    return text.replace("\n", newline)
+def render_unreadable(error: WorkBoardError) -> str:
+    """The focus note when WORK.md cannot be read: HOME says so instead of showing an old plan."""
+    lines = [FOCUS_NOTE, "",
+             "> [!WARNING]",
+             "> **The [work board](WORK.md) cannot be read, so there is no next action to show.** "
+             "Fix what is listed below, then run `" + REFRESH_COMMAND + "`. The board view says "
+             "the same until then.", ">"]
+    lines += [f"> - {line}" for line in str(error).splitlines()]
+    return "\n".join(lines) + "\n"
+
+
+def render_unavailable_board(error: WorkBoardError) -> str:
+    """The board view when WORK.md cannot be read: a notice, never the lanes of an older board."""
+    lines = ["# Work board view", "",
+             "<!-- Made from WORK.md on this computer by tooling/knowledge/live_status.py or "
+             "work_board.py --write. Not committed; do not edit. -->", "",
+             "> [!WARNING]",
+             "> **No lanes are shown because the [work board](WORK.md) cannot be read.** "
+             "Fix what is listed below, then run `" + REFRESH_COMMAND + "`.", ">"]
+    lines += [f"> - {line}" for line in str(error).splitlines()]
+    return "\n".join(lines) + "\n"
+
+
+def legacy_board(cards: list[Card]) -> str:
+    """The board view exactly as this tool wrote it while it was committed."""
+    return render_board(cards).replace(BOARD_UPDATE_BY, LEGACY_UPDATE_BY, 1)
+
+
+def legacy_focus_block(cards: list[Card]) -> str:
+    """HOME's generated block exactly as this tool wrote it while it was committed."""
+    body = render_focus(cards, for_home=True).rstrip("\n")
+    return f"{LEGACY_FOCUS_OPEN}\n## Do this next\n\n{body}\n{LEGACY_FOCUS_END}"
+
+
+EMBED_LINE = re.compile(r" {0,3}" + re.escape(FOCUS_EMBED) + r"[ \t]*")
+
+
+def focus_embed_span(home: str) -> tuple[int, int] | None:
+    """Where HOME shows the focus note, as (start, end) of the embed in `home`, or None.
+
+    It counts only once, on a line of its own under "Do this next", indented at
+    most three spaces (four, or a tab, make a code block), and outside any HTML
+    comment or code fence, where it would show nothing. A second live embed
+    anywhere makes it None. The site replaces exactly this span, so a literal
+    copy in an example stays as it is.
+    """
+    found: list[tuple[int, int]] = []
+    others = 0
+    section, fence, comment = False, "", False
+    offset = 0
+    for raw in home.splitlines(keepends=True):
+        start, offset = offset, offset + len(raw)
+        line = raw.rstrip("\r\n")
+        if fence:
+            mark = re.match(r" {0,3}(`{3,}|~{3,})", line)
+            if mark and mark.group(1)[0] == fence[0] and len(mark.group(1)) >= len(fence):
+                fence = ""
+            continue
+        if not comment:
+            mark = re.match(r" {0,3}(`{3,}|~{3,})", line)
+            if mark:
+                fence = mark.group(1)
+                continue
+        visible, rest = "", line
+        while rest:
+            if comment:
+                end = rest.find("-->")
+                if end < 0:
+                    rest = ""
+                    break
+                rest, comment = rest[end + 3:], False
+            else:
+                begin = rest.find("<!--")
+                if begin < 0:
+                    visible, rest = visible + rest, ""
+                else:
+                    visible, rest, comment = visible + rest[:begin], rest[begin + 4:], True
+        heading = HEADING.match(visible.strip())
+        if heading:
+            section = _plain(heading.group(1)).lower() == "do this next"
+            continue
+        if visible == line and EMBED_LINE.fullmatch(line):
+            at = start + line.index(FOCUS_EMBED)
+            if section:
+                found.append((at, at + len(FOCUS_EMBED)))
+            else:
+                others += 1                    # an embed anywhere else is never right
+    return found[0] if len(found) == 1 and not others else None
+
+
+def home_embeds_focus(home: str) -> bool:
+    """Whether HOME shows the focus note where it belongs: see focus_embed_span."""
+    return focus_embed_span(home) is not None
 
 
 def _read(path: Path) -> str | None:
@@ -370,58 +482,77 @@ def _console(text: str) -> str:
     return text.encode("ascii", "backslashreplace").decode("ascii")
 
 
-def expected(root: Path) -> dict[Path, str]:
-    """What each generated file should contain for the WORK.md in this checkout."""
-    work = _read(root / WORK)
-    if work is None:
-        raise WorkBoardError(f"{WORK.as_posix()} is missing")
+def views(work: str) -> dict[Path, str]:
+    """Both views for this WORK.md text. Raises WorkBoardError when it cannot be read."""
     cards = parse_work(work)
-    result = {BOARD: render_board(cards)}
-    home = _read(root / HOME)
-    if home is not None:
-        result[HOME] = apply_focus(home, render_focus(cards))
-    return result
+    return {BOARD: render_board(cards), FOCUS: render_focus(cards)}
 
 
 def problems(root: Path) -> list[str]:
-    """Reasons the generated views are not current; empty when they are.
+    """Why WORK.md in this checkout cannot be read; empty when it can.
 
-    A checkout without WORK.md has no board to check. Line endings are ignored
-    because Windows checkouts may hold CRLF copies of the same content.
+    Only WORK.md is checked. The views are made from it where they are read
+    and never committed, so there is no committed copy to be out of date.
+    A checkout without WORK.md has no board to check.
     """
-    if not (root / WORK).is_file():
+    work = _read(root / WORK)
+    if work is None:
         return []
     try:
-        wanted = expected(root)
+        parse_work(work)
     except WorkBoardError as error:
         return [_console(f"{WORK.as_posix()}: {line}") for line in str(error).splitlines()]
-    issues = []
-    for path, content in wanted.items():
-        current = _read(root / path)
-        if current is None:
-            issues.append(f"{path.as_posix()} is missing; run {COMMAND}")
-        elif current.replace("\r\n", "\n") != content.replace("\r\n", "\n"):
-            issues.append(f"{path.as_posix()} is out of date with {WORK.as_posix()} (or was "
-                          f"edited by hand or by moving a card); run {COMMAND}. If this branch "
-                          f"does not have that tool yet, merge origin/main into it first")
-    return issues
+    return []
 
 
 def write(root: Path) -> list[Path]:
-    """Regenerate the views; returns the files whose content changed."""
+    """Make both views in this checkout; returns the files whose content changed.
+
+    Raises WorkBoardError, and writes nothing, when WORK.md cannot be read.
+    """
+    work = _read(root / WORK)
+    if work is None:
+        raise WorkBoardError(f"{WORK.as_posix()} is missing")
     changed = []
-    for path, content in expected(root).items():
+    for path, content in views(work).items():
         if _read(root / path) != content:
             (root / path).write_bytes(content.encode("utf-8"))
             changed.append(path)
     return changed
 
 
+def refresh(root: Path) -> tuple[list[Path], list[str]]:
+    """Make the views in the checkout `root`, as live_status.py does in the main checkout.
+
+    Returns the files written and the problems found. When WORK.md cannot be
+    read, or is gone while views from an earlier refresh are still here, both
+    views say so instead, so neither HOME nor the board shows an old plan as if
+    it were current. A checkout that has neither WORK.md nor a view is left alone.
+    """
+    if _read(root / WORK) is None:
+        if not any((root / path).exists() for path in GENERATED):
+            return [], []
+        error = WorkBoardError(f"{WORK.as_posix()} is missing")
+    else:
+        try:
+            return write(root), []
+        except WorkBoardError as caught:
+            error = caught
+    written = []
+    for path, note in ((BOARD, render_unavailable_board(error)), (FOCUS, render_unreadable(error))):
+        if _read(root / path) != note:
+            (root / path).write_bytes(note.encode("utf-8"))
+            written.append(path)
+    return written, [_console(f"{WORK.as_posix()}: {line}") for line in str(error).splitlines()]
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     mode = parser.add_mutually_exclusive_group()
-    mode.add_argument("--write", action="store_true", help="regenerate the board and HOME block")
-    mode.add_argument("--check", action="store_true", help="fail when a view is stale (default)")
+    mode.add_argument("--write", action="store_true",
+                      help="make the board view and HOME's focus note in this checkout (never committed)")
+    mode.add_argument("--check", action="store_true",
+                      help="fail when WORK.md cannot be read (default)")
     args = parser.parse_args(argv)
     if args.write:
         try:
@@ -439,7 +570,7 @@ def main(argv: list[str] | None = None) -> int:
     for issue in issues:
         print("ERROR: " + issue)
     if not issues:
-        print("Work board view and HOME focus block match WORK.md.")
+        print("WORK.md can be read: every row has a lane.")
     return int(bool(issues))
 
 

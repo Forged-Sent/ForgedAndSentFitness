@@ -115,6 +115,44 @@ These two rules are the prototype's, read from `index.html` (identical on `main`
 
 One deliberate difference: the prototype works out the day of the year from elapsed milliseconds. During daylight-saving time that is an hour short, so for the first hour after midnight it shows the previous day's line. The app uses the calendar.
 
+## Proposed addition, written after the approval: Today's remaining cards and boxes
+
+**This section is not part of what the maintainer approved on 2026-11-19, and nothing in it is built.** It was drafted by Claude in the overnight run of 2026-12-06 with prompt P08's method, as his decision D4 of 2026-12-05 asks for the areas of the app that had no contract: a proposal whose open questions are decision records. It covers the Atlas item `c-today`, the cards and boxes on Today that S1 left out. It is **proposed** until he approves it, and each open question is decided only by its record. It changes nothing approved above; where a choice in a record would change an approved rule (the streak of Q6, or FNS-004's rule that the app stores nothing about his body), the record says so, and the change is made after his answer with prompt P18.
+
+**Already decided, or proposed elsewhere, and not asked again here**
+
+- **Q5** (point values hidden until server scoring, with the preview switch), **Q6** (the streak counts devotional days), **Q7** (BSB by default, ESV within its limits and with its notice), **Q8** (journal and body data on the phone for the pilot, with a manual export) and **Q9** (the day boundary).
+- **The Hydrate and Calories boxes** are the proposed Fuel contract FNS-011 and its records; **the Rally Call box** is the proposed Rally contract FNS-012 and its record `2026-12-05-rally-call-box`; **the Steps box** waits on steps and health data, the Atlas item `c-steps`; **the campaign card** waits on teams and S4b (`c-team`). The Workout box is FNS-004's, and what a rest day may hold is the open record `2026-12-05-rest-day-activity`.
+- **Out of every proposal here:** Bold Step (left out until scoring is decided, Q1), and the legacy log, the family report and the junior challenge (archived, D3a of 2026-11-30).
+
+**What he sees, as proposed.** Each item is either proposed here, or waits on the open record named beside it.
+
+1. **The My Creed box** (the app labels it "My Mission", v254's name; the seed calls it "My Creed"). What it holds and where his creed is kept: **BLOCKED** on record `2026-12-06-today-my-creed`.
+2. **First orders.** Whether a new man sees a list of first steps, and what is on it: **BLOCKED** on record `2026-12-06-today-first-orders`.
+3. **"Your two" habits.** **BLOCKED** on record `2026-12-06-today-your-two-habits`.
+4. **The Stand Firm creed card.** Proposed: a card above Today's boxes, "The Stand Firm creed", with 1 Corinthians 16:13–14, read-only, counting nothing, under Q7 as a whole: the BSB by default, a BSB and ESV tab, and Crossway's notice wherever ESV text shows. Today only verse 13 is bundled, in ESV (`seed/esv-verses.json`); the BSB text of both verses and the ESV of verse 14 are a change to the bundled scripture files, taken from a published text and checked as the work board's row on checking bundled scripture asks, never typed or copied from the prototype, and counted in Q7's ESV limits. FNS-004 records that the workout prayer echoes the same verses, and the work board's "Scripture licence" row carries that echo.
+5. **The grace card.** **BLOCKED** on record `2026-12-06-today-grace-reset`.
+6. **Sitting out a week.** **BLOCKED** on record `2026-12-06-today-sit-out`.
+7. **The Sabbath weigh-in**, as a card or a box, and whether it counts in the ring: **BLOCKED** on record `2026-12-06-today-weigh-in`.
+8. **The Sabbath photos box.** **BLOCKED** on record `2026-12-06-today-progress-photos`.
+9. **A full day.** What Today does when every box is checked, and which boxes count: **BLOCKED** on record `2026-12-06-today-mission-complete`.
+
+Where a card above appears "on his Sabbath", that is the weekly rest day of his stored plan (FNS-004), or Sunday, the default plan's rest day, if he has none yet, as the weigh-in and photos records say.
+
+**Authorization, privacy and data**
+
+- **Owner and place:** as above. Everything here is his, on his phone, in his own database file.
+- **What is new in the store**, each only if its item is built: that first orders are done or closed; his creed sentence (if the creed record chooses A); his habit names and their daily checks; a grace reset day; sit-out spans; his weight per date; the mark that the full-day dialog was shown that day. The photos card reads the photos from where the Profile contract keeps them on the phone, and stores nothing of its own. Each is a schema change with a migration tested from every earlier version, as before, and each survives a restart.
+- **Nothing here is in a group read, a score or a log line.** His creed, habits, grace and sit-out, weight and photos are his alone. The only sharing any choice offers is an empty, ordinary Rally post he writes himself, once Rally exists (habits B, grace C); nothing of the habit or the reset is passed into it.
+- **Phone backups:** everything this section stores is in his database file, which the phone's own backup copies, as it copies the journal (kept on for the journal by the maintainer on 2026-11-17). His weight per date and the photos the card reads are body data, and the maintainer decided on 2026-12-07 that they may be in the phone's encrypted backup ([record](../../decisions/2026-12-07-body-data-in-the-phones-encrypted-backup.md), B). So the design keeps them out of any backup the phone does not encrypt, and says how on each platform. "Never sent" below means never to the project.
+- **What S4a may send:** the proposed S4a contract (FNS-005) sends completion events for Today's boxes. Before any box or card of this section is built, FNS-005 has to list it as kept on the phone, or its checks go by a path of their own that never enters S4a's outbox; nothing from this section goes with his days: no habit name or check, no creed or its check, no reset day or sit-out span, no weigh-in or photos (not the values, not a card's state, not when), and no count made from any of them. Sending any body data would change Q8, which keeps it on the phone for the pilot.
+- **Scoring:** none; points stay hidden (Q5). The ring stays the approved one: the My Creed box counts in it once active, habits as their record says, and the weigh-in and photos only if their records choose a box.
+- **Negative tests, proposed:** no habit name or check, creed, reset day, sit-out span, weight, photo or photo detail reaches a log line, a platform message, a sync request, S4a's outbox, or anything a group could read, checked at the payload, also when he opens a Rally post from a habit or a reset; a full day changes no streak and no count beyond the ring; a Sabbath card never shows on another day; after a restart a reset or a sit-out still holds, the photos card reads right, and the full-day dialog does not show twice.
+
+**Failure and offline.** All local, as above. A box or a value that cannot be stored says "That did not save. Try again." and shows what is stored, as Today's boxes already do.
+
+**Not verified:** nothing in this section is built or run.
+
 ## Boundaries and evidence
 
 - **Source:** `mobile/lib/src/features/today/`, `devotional/` and `settings/`; `mobile/lib/src/core/` (local date, clock, event ids); `mobile/lib/src/storage/` (Drift tables, the local profile, the database file); `mobile/assets/content/` (bundled readings, ESV text, boxes, mission lines).
@@ -141,3 +179,20 @@ One deliberate difference: the prototype works out the day of the year from elap
 - [x] Maintainer: confirmed the two rules taken from the prototype, on 2026-11-12.
 - [x] S1b: v254's readings in `seed/devotionals.json` and the app's copy; the headline, the tags and "In Jesus" on the reading; tests and golden images.
 - [ ] Maintainer: approve this contract, or say what to change.
+
+## Proposed addition, written after the approval: Settings after the profile decision of 2026-12-07
+
+**This section is not part of what the maintainer approved on 2026-11-19, and nothing in it is built.** It records what his decision on the profile (record [`2026-12-07-c-profile`](../../decisions/2026-12-07-c-profile.md), answer 156) changes in this contract, which covers Settings as S1 built it. It changes nothing approved above.
+
+**Decided 2026-12-07**, the parts of his answer that touch this page:
+
+- "Settings: one switch, "Show my lift numbers to the group," off by default."
+- What the switch is about, from the same answer: "Keep one PR system, not two. PRs come only from logged workouts, matched to the exact lift and equipment"; "If a man wants to enter his old maxes, he can save them as private starting numbers. They aren't PRs and they never score."; shared with the group is "the fact that he hit a PR (which lift and the date)"; private by default is "the PR weight and reps". The switch is about those numbers. It does not hide the fact of a PR, which the answer shares, and it does not share his private starting numbers.
+- "Private by default: the PR weight and reps, progress photos, body weight and measurements, food and fasting, journal, and faith points (we already decided those stay hidden for each man)." Faith points stay as Q5 and ADR-0009 leave them: never shown to another man, and on his own Today no point values, apart from the preview switch above, off by default.
+
+**What follows here:**
+
+- Proposed: Settings gains the switch "Show my lift numbers to the group", off by default, once there is a group to show lift numbers to and a profile another man can open. Neither exists before groups (S4b, FNS-006) and the profile (the Atlas item `c-profile`), so nothing is built yet, and Settings as built is unchanged: the preview points switch, the scripture credits and the build status.
+- Where the switch is kept, and how another man's view of his profile is held to it, belong to the contract that builds the profile, with the answer's own test: "another man's profile never shows a private field". Group reads are authorized on the server (`AGENTS.md`), so a switch kept only on his phone could not hold another man's view to it. Proposed, beside the answer's test: with the switch on, a man outside his group still cannot read his lift numbers.
+
+**Not verified:** nothing in this section is built or run.

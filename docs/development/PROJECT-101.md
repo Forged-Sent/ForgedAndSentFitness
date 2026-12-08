@@ -108,7 +108,7 @@ The detailed [Decisions page](../reviews/2026-11-10-prototype-to-flutter/01-DECI
 5. **Check:** run the relevant commands in [Run commands](RUN-COMMANDS.md#e-check-a-change). Capture failures rather than guessing.
 6. **Review:** for an optional second opinion, ask an eligible non-author reviewer to inspect the exact change. Review is advice, not a merge permission.
 7. **Share:** inspect the diff, commit, publish the feature branch and open a draft PR. [First contribution](FIRST-CONTRIBUTION.md) gives the VS Code clicks.
-8. **Finish:** the PR includes the relevant work-row/doc updates, regenerated board views and test evidence. The maintainer decides when to merge. Refresh the main dashboard afterward.
+8. **Finish:** the PR includes the relevant work-row/doc updates and test evidence; the board views are never committed. The maintainer decides when to merge. Refresh the main dashboard afterward.
 
 **CI** means continuous integration: the computer checks that the proposed change still fits. This repo's `ci-gate` collects policy, documentation and applicable app/platform/rules checks. Some jobs skip when their paths are unaffected. Green checks do not mean store release, complete features or physical-device testing.
 

@@ -40,7 +40,7 @@ import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { cookiesFor, judgeRequests, leftBehind, pictureName, typedIn } from './preview_report.mjs';
+import { cookiesFor, exactSandbox, frameFailures, judgeRequests, leftBehind, openedTabs, pictureName, requestLog, typedIn, unknownOnly } from './preview_report.mjs';
 
 const args = Object.fromEntries(process.argv.slice(2).reduce((pairs, word, i, all) => {
   if (word.startsWith('--')) pairs.push([word.slice(2), all[i + 1] && !all[i + 1].startsWith('--') ? all[i + 1] : true]);
@@ -89,7 +89,12 @@ class Chrome {
 
 async function start() {
   const profile = mkdtempSync(path.join(tmpdir(), 'fs-prototype-check-'));
+  // The prototype's frame is sandboxed. Chrome may put such a frame in a process of its own, where its
+  // requests and its scripts would be reported to another session than the page's. This keeps it in the
+  // page's process, so every request it makes is judged here and it can be read in its own context. What
+  // the frame may reach is the same either way: that is its origin, not its process.
   const child = spawn(browser(), ['--headless=new', '--disable-gpu', '--hide-scrollbars', '--no-first-run', '--no-default-browser-check',
+    '--disable-features=IsolateSandboxedIframes',
     `--user-data-dir=${profile}`, '--remote-debugging-port=0', '--window-size=390,960', 'about:blank'], { stdio: 'ignore' });
   const portFile = path.join(profile, 'DevToolsActivePort');
   for (let i = 0; i < 100 && !existsSync(portFile); i++) await sleep(100);
@@ -105,21 +110,48 @@ async function start() {
   return { chrome, close };
 }
 
-const requests = [];       // every request of every page: {page, url, method, type, sent}
+const log = requestLog(); // every request of every page, with the headers reported apart (requestLog)
+const requests = log.records;   // {page, url, method, type, sent, hasBody, headers}
+const targets = [];       // every page or frame the browser reported, to find a tab a page opened
 const stopped = [];        // what the content policy stopped, and page errors
 const own = new Set();     // pages opened at one of the prototype's own addresses: no recipe ran
 const shares = [];         // per page: may the prototype's frame open the device's share sheet
 const tabs = [];           // per preview tab, just before it is closed: what the browser's own storage holds
+const probes = [];        // every framed page's isolation, read from both sides: see isolation()
+const unwatched = [];     // a frame or worker of a page that could not be attached and watched
 
 async function open(chrome, address, name, before) {
   const { targetId } = await chrome.send('Target.createTarget', { url: 'about:blank' });
   const { sessionId } = await chrome.send('Target.attachToTarget', { targetId, flatten: true });
   const call = (method, params) => chrome.send(method, params, sessionId);
+  const contexts = new Map();   // the page's JavaScript contexts, one per frame, by id
+  // Frames or workers the browser runs as targets of their own are attached, before they run, and
+  // watched as the page is. One that cannot be watched fails the check (`unwatched`).
+  const children = new Set();
+  const mine = (id) => id === sessionId || children.has(id);
   chrome.listeners.push((message) => {
-    if (message.sessionId !== sessionId) return;
+    if (!mine(message.sessionId)) return;
     const p = message.params;
+    if (message.method === 'Target.attachedToTarget') {
+      const child = p.sessionId;
+      children.add(child);
+      (async () => {
+        for (const domain of ['Network', 'Runtime']) await chrome.send(domain + '.enable', {}, child);
+        await chrome.send('Target.setAutoAttach', { autoAttach: true, waitForDebuggerOnStart: true, flatten: true }, child);
+        await chrome.send('Runtime.runIfWaitingForDebugger', {}, child);
+      })().catch((e) => unwatched.push(`${name}: ${p.targetInfo.type} ${p.targetInfo.url || ''} could not be watched (${e.message || e})`));
+      return;
+    }
+    if (message.sessionId !== sessionId && message.method.startsWith('Runtime.executionContext')) return;
+    if (message.method === 'Runtime.executionContextCreated') contexts.set(p.context.id, p.context);
+    else if (message.method === 'Runtime.executionContextDestroyed') contexts.delete(p.executionContextId);
+    else if (message.method === 'Runtime.executionContextsCleared') contexts.clear();
     if (message.method === 'Network.requestWillBeSent') {
-      requests.push({ page: name, url: p.request.url, method: p.request.method, type: p.type || '', sent: p.request.postData || '' });
+      log.sent(sessionId + ' ' + p.requestId, { page: name, url: p.request.url, method: p.request.method, type: p.type || '',
+        sent: p.request.postData || '', hasBody: Boolean(p.request.hasPostData), headers: { ...(p.request.headers || {}) } });
+    } else if (message.method === 'Network.requestWillBeSentExtraInfo') {
+      // The headers the network stack adds are reported apart, sometimes first: they are looked at too.
+      log.extra(sessionId + ' ' + p.requestId, p.headers);
     } else if (message.method === 'Audits.issueAdded' && p.issue.code === 'ContentSecurityPolicyIssue') {
       const d = p.issue.details.contentSecurityPolicyIssueDetails;
       stopped.push({ page: name, what: `content policy: ${d.violatedDirective} stopped ${d.blockedURL || 'something inline'}` });
@@ -130,12 +162,23 @@ async function open(chrome, address, name, before) {
     }
   });
   for (const domain of ['Page', 'Network', 'Runtime', 'Audits', 'DOMStorage']) await call(domain + '.enable');
+  await call('Target.setAutoAttach', { autoAttach: true, waitForDebuggerOnStart: true, flatten: true });
   await call('Emulation.setDeviceMetricsOverride', { width: 390, height: 960, deviceScaleFactor: 1, mobile: false });
   if (before) await call('Page.addScriptToEvaluateOnNewDocument', { source: before });
   await call('Page.navigate', { url: address });
   const look = async (expression) => (await call('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true })).result.value;
+  // The prototype's sandboxed frame cannot be read from the page around it, by design. It is read in its
+  // own context instead, as the browser keeps one for it. With --raw there is no frame: the page is the prototype.
+  const inFrame = async (expression) => {
+    if (raw) return look(expression);
+    const { frameTree } = await call('Page.getFrameTree');
+    const child = (frameTree.childFrames || []).map((c) => c.frame).find((f) => /\/app\.html/.test(f.url));
+    const context = child && [...contexts.values()].find((c) => c.auxData && c.auxData.frameId === child.id && c.auxData.isDefault);
+    if (!context) throw new Error('the prototype\'s frame has no page yet');
+    return (await call('Runtime.evaluate', { expression, contextId: context.id, returnByValue: true, awaitPromise: true })).result.value;
+  };
   const picture = async (file) => writeFileSync(file, Buffer.from((await call('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
-  return { look, picture, call, close: () => chrome.send('Target.closeTarget', { targetId }) };
+  return { look, inFrame, picture, call, close: () => chrome.send('Target.closeTarget', { targetId }) };
 }
 
 // What the browser itself holds for the site in this tab. It is asked of the browser, not of
@@ -163,33 +206,61 @@ async function canary(chrome, address) {
   if (!sees) throw new Error('This check cannot see what a page writes to the browser\'s storage, so it cannot say that nothing was written: ' + JSON.stringify({ seen, gone }));
 }
 
-// What the driver said, the strip's words, and which of the prototype's pages a person can see.
-const STATE = `(() => {
-  const frame = document.querySelector('#prototype iframe');
-  const inner = ${raw ? 'window' : '(frame && frame.contentWindow)'};
-  let result = null, showing = [];
+// What the driver said and which of the prototype's pages a person can see: read inside the frame.
+const INNER = `(() => {
+  let result = null, showing = [], share = '', theme = '';
   try {
-    result = inner.FS_PROTOTYPE_RESULT || null;
-    showing = [...inner.document.querySelectorAll('[id^="page-"]')].filter((p) => !p.hidden && p.getClientRects().length).map((p) => p.id.slice(5));
+    result = window.FS_PROTOTYPE_RESULT || null;
+    showing = [...document.querySelectorAll('[id^="page-"]')].filter((p) => !p.hidden && p.getClientRects().length).map((p) => p.id.slice(5));
   } catch (e) {}
-  const text = (id) => (document.getElementById(id) || {}).textContent || '';
-  let share = '', theme = '';
-  try { theme = inner.document.documentElement.getAttribute('data-theme') || ''; } catch (e) {}
-  try { share = inner.document.featurePolicy ? String(inner.document.featurePolicy.allowsFeature('web-share')) : 'unknown'; } catch (e) {}
-  return { result, showing, share, theme, saved: text('strip-saved'), where: text('strip-where'), storage: inner ? inner.FS_PROTOTYPE_STORAGE || '' : '',
-           strip: (document.querySelector('.strip') || {}).innerText || '', href: location.href };
+  try { theme = document.documentElement.getAttribute('data-theme') || ''; } catch (e) {}
+  try { share = document.featurePolicy ? String(document.featurePolicy.allowsFeature('web-share')) : 'unknown'; } catch (e) {}
+  return { result, showing, share, theme, storage: window.FS_PROTOTYPE_STORAGE || '' };
 })()`;
+// The strip's words and the address: read in the page around the frame.
+const OUTER = `(() => {
+  const text = (id) => (document.getElementById(id) || {}).textContent || '';
+  return { saved: text('strip-saved'), where: text('strip-where'), strip: (document.querySelector('.strip') || {}).innerText || '', href: location.href };
+})()`;
+const STATE = { INNER, OUTER };
+async function state_(page) {
+  let inner = { result: null, showing: [], share: '', theme: '', storage: '' };
+  try { inner = (await page.inFrame(INNER)) || inner; } catch (e) { /* no frame yet, or it was taken away */ }
+  return { ...inner, ...(raw ? {} : await page.look(OUTER)) };
+}
+
+// Isolation, from both sides: the page around the frame cannot read into it, and the prototype cannot
+// read the page around it or the site's own storage. Nothing here depends on the prototype's file.
+const OUT_TO_IN = `(() => { const f = document.querySelector('#prototype iframe'); if (!f) return { frame: false };
+  let reach = 'reachable'; try { void f.contentWindow.document.title; } catch (e) { reach = 'blocked'; }
+  return { frame: true, sandbox: f.getAttribute('sandbox') || '', reach }; })()`;
+const IN_TO_OUT = `(() => { const tried = (read) => { try { read(); return 'reachable'; } catch (e) { return 'blocked'; } };
+  return { page: tried(() => window.parent.document.title), storage: tried(() => window.parent.localStorage.length),
+           origin: self.origin }; })()`;
+async function isolation(page) {
+  const outside = await page.look(OUT_TO_IN);
+  const inside = await page.inFrame(IN_TO_OUT);
+  // The sandbox must be exactly frame.js's (exactSandbox): no allow-same-origin, no new tab or window, nothing else.
+  return { outside, inside, isolated: outside.frame && outside.reach === 'blocked' && exactSandbox(outside.sandbox)
+    && inside.page === 'blocked' && inside.storage === 'blocked' && inside.origin === 'null' };
+}
 
 async function visit(chrome, address, name, file) {
   const page = await open(chrome, address, name);
   let state = null;
   for (let i = 0; i < 360; i++) {            // up to 90 seconds
     await sleep(250);
-    try { state = await page.look(STATE); } catch (e) { continue; }
+    try { state = await state_(page); } catch (e) { continue; }
     if (state && state.result && state.result.status !== 'running') break;
   }
   await sleep(700);
-  state = await page.look(STATE);
+  state = await state_(page);
+  if (!raw) {
+    // Every framed page, not only the first: each address builds its own frame.
+    let probe;
+    try { probe = await isolation(page); } catch (e) { probe = { isolated: false, error: String(e && e.message || e) }; }
+    probes.push({ page: name, ...probe });
+  }
   shares.push(state.share);
   tabs.push({ page: name, ...(await native(page)) });
   if (file) await page.picture(file);
@@ -208,6 +279,9 @@ const { chrome, close } = await start();
 const report = { site: site.href, raw, checked: new Date().toISOString(), links: [], others: [], requests: [], storage: null, typed: [], stopped: [], failures: [] };
 try {
   report.browser = (await chrome.send('Browser.getVersion')).userAgent;
+  // Every page the browser makes is reported, so a tab one of the prototype's pages opened is seen.
+  chrome.listeners.push((message) => { if (!message.sessionId && message.method === 'Target.targetCreated') targets.push(message.params.targetInfo); });
+  await chrome.send('Target.setDiscoverTargets', { discover: true });
   await canary(chrome, new URL(raw ? 'recipes.js' : 'prototype/frame.css', site).href);
   // The links are the ones the built Atlas shows: its address for the preview, and each view's address.
   let links;
@@ -250,6 +324,8 @@ try {
   }
   requests.length = 0;      // the Atlas's own requests, and the canary's, are not the prototype's
   const only = typeof args.only === 'string' ? args.only.split(',') : null;
+  // A misspelled id would follow no link and pass over nothing: it fails instead.
+  unknownOnly(only, links).forEach((id) => report.failures.push('--only names a recipe no link in the Atlas answers: ' + id));
   for (const link of links.filter((l) => !only || only.includes(l.recipe))) {
     link.picture = pictureName(link);
     const state = await visit(chrome, link.href, link.recipe + (link.theme ? ' (' + link.theme + ')' : ''), path.join(out, link.picture));
@@ -281,7 +357,8 @@ try {
     if (!sent) report.failures.push('app.html opened by itself did not go to the page with the strip: ' + alone.href);
     // A browser that will not let a page replace its storage. Here that is forced: before any script
     // of the page runs, in every frame, localStorage is made a property that cannot be redefined.
-    const STUCK = `try { const real = window.localStorage; Object.defineProperty(window, 'localStorage', { configurable: false, enumerable: true, get() { return real; } }); } catch (e) {}`;
+    // In the sandboxed frame reading the real store throws, so it is fixed in place without being read first.
+    const STUCK = `try { let real; try { real = window.localStorage; } catch (e) { real = undefined; } Object.defineProperty(window, 'localStorage', { configurable: false, enumerable: true, get() { return real; } }); } catch (e) {}`;
     const refused = await open(chrome, new URL('prototype/#screen=journal&state=entries', site).href, 'storage-refused', STUCK);
     await sleep(4000);
     const shown = await refused.look(`({ frames: document.querySelectorAll('#prototype iframe').length, said: (document.querySelector('#prototype .refused') || {}).textContent || '',
@@ -303,17 +380,22 @@ try {
       status: stopped ? shown.said : JSON.stringify({ shown, inside, held }), good: stopped });
     if (!stopped) report.failures.push('with storage that cannot be replaced, the prototype still started or the page did not say so: ' + JSON.stringify({ shown, inside, held }));
     console.log(`${stopped ? 'ok    ' : 'WRONG '}  storage that cannot be replaced: ${stopped ? 'the prototype did not start' : 'the prototype started'}`);
-    const sentence = report.links.concat(report.others).map((l) => l.saved).filter((s) => s !== undefined);
-    if (sentence.some((s) => s !== 'Nothing typed here is saved or sent.')) report.failures.push('the strip did not say "Nothing typed here is saved or sent." on every page');
-    report.share = [...new Set(shares)];
-    if (report.share.some((s) => s !== 'false')) report.failures.push('the prototype\'s frame may open the share sheet (web-share allowed: ' + report.share.join(', ') + ')');
   }
+  // Judged on every run, `--only` without `--others` included: what each framed page visited showed.
+  report.share = [...new Set(shares)];
+  report.isolation = probes;
+  const sentences = report.links.concat(report.others).map((l) => l.saved).filter((s) => s !== undefined);
+  report.failures.push(...frameFailures({ raw, probes, shares: report.share, saved: sentences }));
   // The text the recipes type, read from the preview itself. This is the last page opened:
   // every request judged below was made before the judging starts, this page's included.
   const page = await open(chrome, new URL(raw ? 'app.html' : 'prototype/', site).href, 'typed');
   await sleep(1500);
-  const values = await page.look(`(() => { const f = document.querySelector('#prototype iframe'); const w = ${raw ? 'window' : 'f.contentWindow'};
-    return w.FS_PROTOTYPE.recipes.flatMap((r) => (r.steps || []).filter((s) => s.type).map((s) => String(s.value))); })()`);
+  let values = null;
+  for (let i = 0; i < 40 && !values; i++) {
+    try { values = await page.inFrame(`window.FS_PROTOTYPE.recipes.flatMap((r) => (r.steps || []).filter((s) => s.type).map((s) => String(s.value)))`); }
+    catch (e) { await sleep(250); }
+  }
+  if (!values) throw new Error('The recipes could not be read from the prototype\'s frame.');
   tabs.push({ page: 'typed', ...(await native(page)) });
   // What is left for this site when every preview tab is closed, asked in the same tab before it
   // goes: IndexedDB, the cache store and cookies are not kept out of a page's reach by name.
@@ -331,10 +413,16 @@ try {
   if (!raw && report.left.length) report.failures.push('left in the browser: ' + report.left.join('; '));
 
   // Every request of every page opened since the Atlas was read, judged one by one.
+  // With them, any headers the browser reported for no request it named: they are searched for typed text.
   const judged = judgeRequests(requests, ALLOWED);
   report.requests = judged.rows;
   report.failures.push(...judged.failures);
-  report.typed = typedIn(requests, values.filter((v) => v.length > 3));
+  report.typed = typedIn(requests.concat(log.rest()), values.filter((v) => v.length > 3));
+  // A tab or window a page opened would be a page this check does not watch: none may open.
+  report.unwatched = unwatched;
+  unwatched.forEach((what) => report.failures.push(what));
+  report.opened = openedTabs(targets);
+  report.opened.forEach((url) => report.failures.push('a page opened a new tab or window: ' + url));
   report.typed.filter((t) => t.inRequests).forEach((t) => report.failures.push(`typed text was in a request: "${t.value}" in ${t.first}`));
   report.stopped = stopped.filter((s) => !['atlas', 'canary'].includes(s.page));
   report.stopped.forEach((s) => { s.own = own.has(s.page) && s.what.startsWith('page error'); });

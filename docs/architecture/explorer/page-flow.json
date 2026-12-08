@@ -78,29 +78,18 @@
       "status": "Asked for in conversation after #111 merged. Recorded by the pull request that added it; the maintainer's merge is the approval."
     }
   ],
-  "proposals": [
-    {
-      "id": "pr-109",
-      "label": "Health contracts for the Flutter pilot (plan setup and screening, check-in and pain, set timer)",
-      "pr": 109,
-      "contracts": [
-        "FNS-007",
-        "FNS-008",
-        "FNS-009"
-      ]
-    }
-  ],
+  "proposals": [],
   "blockers": [
     {
       "id": "s4a",
       "type": "contract",
       "label": "S4a contract (FNS-005) is proposed, not approved",
       "waitingOn": "maintainer-approval",
-      "detail": "Sign-in, his days and his finished workouts on his account, sync, sign-out and account deletion. Revised with the answers of 2026-11-28 and merged as PR #108; it still reads proposed. Three questions in it are open (W1, W2, W3), each listed here with its record. Approve it or change it once they are answered. A build prompt replaces P09 only after approval.",
+      "detail": "Sign-in, his days, his finished workouts and his plan on his account, sync, sign-out and account deletion. Revised with the answers of 2026-11-28 (PR #108) and brought into line on 2026-12-07 with the answers to W1, W2 and W3 (A, A and B; the proposal now includes his plan). It still reads proposed, and its known problems K1 to K7 are listed in it, not fixed. Approve it or change it. A build prompt replaces P09 only after approval.",
       "prompts": [
         "p17",
         "p08",
-        "p09"
+        "p19"
       ],
       "contract": "FNS-005",
       "work": "S4a Sign-in and his own data on his account",
@@ -115,12 +104,12 @@
       "type": "decision",
       "label": "W1: two of his phones change the same workout without seeing each other",
       "waitingOn": "maintainer-decision",
-      "detail": "A: a workout travels once, when it is finished (Claude's pick). B: one phone owns a workout and the others see it. C: every change is an event settled like R2. The contract is written for A; its tasks 6 and 7 wait on this.",
+      "detail": "Decided 2026-12-06: A, a workout travels once, when it is finished, as the contract was written. The other choices were B, one phone owns a workout and the others see it, and C, every change is an event settled like R2.",
       "prompts": [
         "p17"
       ],
       "record": "docs/decisions/2026-11-30-s4a-w1-two-phones-change-one-workout.md",
-      "family": "S4a: questions open in the contract",
+      "family": "S4a: questions W1 to W3 of the contract",
       "evidence": [
         {
           "path": "docs/decisions/2026-11-30-s4a-w1-two-phones-change-one-workout.md"
@@ -132,12 +121,12 @@
       "type": "decision",
       "label": "W2: does a running rest timer leave the phone it was started on?",
       "waitingOn": "maintainer-decision",
-      "detail": "A: never sent (Claude's pick). B: sent, and only the phone that started it alerts. C: sent, and every phone alerts. With W1 answered A, finishing a workout already clears a running rest.",
+      "detail": "Decided 2026-12-07: A, rest-timer state never leaves the phone, as the contract was written. The other choices were B, it is sent and only the phone that started the rest alerts, and C, it is sent and every phone alerts.",
       "prompts": [
         "p17"
       ],
       "record": "docs/decisions/2026-11-30-s4a-w2-rest-timer-state-sync.md",
-      "family": "S4a: questions open in the contract",
+      "family": "S4a: questions W1 to W3 of the contract",
       "evidence": [
         {
           "path": "docs/decisions/2026-11-30-s4a-w2-rest-timer-state-sync.md"
@@ -149,12 +138,12 @@
       "type": "decision",
       "label": "W3: does his workout plan sync?",
       "waitingOn": "maintainer-decision",
-      "detail": "Your answer of 2026-11-28 names logs, and the plan is not a log. Claude's pick: not in S4a.",
+      "detail": "Decided 2026-12-07: B, his plan syncs as one document he replaces, and the change the server receives last wins. Claude's pick was A, not in S4a; the contract now sends his plan.",
       "prompts": [
         "p17"
       ],
       "record": "docs/decisions/2026-11-30-s4a-w3-workout-plan-sync.md",
-      "family": "S4a: questions open in the contract",
+      "family": "S4a: questions W1 to W3 of the contract",
       "evidence": [
         {
           "path": "docs/decisions/2026-11-30-s4a-w3-workout-plan-sync.md"
@@ -182,26 +171,36 @@
     {
       "id": "fns-007",
       "type": "contract",
-      "label": "Plan setup and health screening (FNS-007) is proposed in PR #109",
+      "label": "Plan setup and health screening (FNS-007) is proposed, not approved",
       "waitingOn": "maintainer-approval",
-      "detail": "Still open in that contract: the three easier movements, the 45-minute promise, coming back after a red flag, 'clinician' or 'doctor', backups and export for these answers, and three failure cases.",
+      "detail": "Still open in that contract: the three easier movements, the 45-minute promise, coming back after a red flag, 'clinician' or 'doctor', backups and export for these answers, and three failure cases, and what choosing 30 minutes commits the app to. Each is an open record with choices.",
       "prompts": [
         "p17"
       ],
       "contract": "FNS-007",
-      "pr": 109
+      "work": "Review response 1: plan setup and health screening (contract)",
+      "evidence": [
+        {
+          "path": "docs/features/plan-setup-and-screening/requirements.md"
+        }
+      ]
     },
     {
       "id": "fns-008",
       "type": "contract",
-      "label": "Pre-session check-in and pain flow (FNS-008) is proposed in PR #109",
+      "label": "Pre-session check-in and pain flow (FNS-008) is proposed, not approved",
       "waitingOn": "maintainer-approval",
-      "detail": "Still open: what makes two sessions comparable, whether the session continues as written after Stop · Pain, how a pain rest day is scored, and a plain Back that records nothing.",
+      "detail": "Still open, each an open record: what makes two sessions comparable, whether the session continues as written after Stop · Pain, how a pain rest day is scored, and a plain Back that records nothing. The words of the emergency line are an open record of their own. Three more found on 2026-12-06 are open records too: a lighter session for two sets or none, which sets of a ramp it keeps, and phone backups of these answers.",
       "prompts": [
         "p17"
       ],
       "contract": "FNS-008",
-      "pr": 109
+      "work": "Review response 2: check-in and pain flow (contract)",
+      "evidence": [
+        {
+          "path": "docs/features/session-check-in-and-pain/requirements.md"
+        }
+      ]
     },
     {
       "id": "emergency-words",
@@ -213,7 +212,6 @@
         "p17"
       ],
       "record": "docs/decisions/2026-12-05-emergency-line-words.md",
-      "pr": 109,
       "evidence": [
         {
           "path": "docs/decisions/2026-12-05-emergency-line-words.md"
@@ -223,14 +221,19 @@
     {
       "id": "fns-009",
       "type": "contract",
-      "label": "Set timer, timed rounds and keypad (FNS-009) is proposed in PR #109",
+      "label": "Set timer, timed rounds and keypad (FNS-009) is proposed, not approved",
       "waitingOn": "maintainer-approval",
-      "detail": "Low risk and not discussed yet.",
+      "detail": "Low risk. Four questions in it are open records: whether warm-up holds get the timer, whether interval circuits get one, a 2.5 lb step on the keypad, and the keypad on other number boxes.",
       "prompts": [
         "p17"
       ],
       "contract": "FNS-009",
-      "pr": 109
+      "work": "Set timer, timed rounds and in-app keypad",
+      "evidence": [
+        {
+          "path": "docs/features/set-timer-and-keypad/feature.md"
+        }
+      ]
     },
     {
       "id": "adr-0011",
@@ -341,16 +344,159 @@
       ]
     },
     {
+      "id": "c-today-creed",
+      "type": "decision",
+      "label": "What the My Creed box is, and where his creed is kept",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: a sentence he writes on the box, kept on his phone; a plain check with no words kept; or the box stays faded for now.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-06-today-my-creed.md",
+      "family": "Today (FNS-002 section): questions open in the proposal",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-06-today-my-creed.md"
+        }
+      ]
+    },
+    {
+      "id": "c-today-orders",
+      "type": "decision",
+      "label": "Whether a new man sees a list of first steps, and what is on it",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: the devotional and a first workout, shown only when Today would let him start one; the prototype's four steps with Rally and the Sabbath weigh-in or photos; or no list.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-06-today-first-orders.md",
+      "family": "Today (FNS-002 section): questions open in the proposal",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-06-today-first-orders.md"
+        }
+      ]
+    },
+    {
+      "id": "c-today-habits",
+      "type": "decision",
+      "label": "Whether he can add habits of his own, and who sees them",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: two habits on his phone only; the same, with an empty Rally post he writes himself once Rally exists, nothing of a habit copied into it; or no habits yet. No points in any choice.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-06-today-your-two-habits.md",
+      "family": "Today (FNS-002 section): questions open in the proposal",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-06-today-your-two-habits.md"
+        }
+      ]
+    },
+    {
+      "id": "c-today-grace",
+      "type": "decision",
+      "label": "Whether Today gives grace after a missed day, and whether it keeps his streak",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: a line of grace with no change to the streak; a private reset once in 30 days; or that reset with an optional post of his own once Rally exists, never required.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-06-today-grace-reset.md",
+      "family": "Today (FNS-002 section): questions open in the proposal",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-06-today-grace-reset.md"
+        }
+      ]
+    },
+    {
+      "id": "c-today-sitout",
+      "type": "decision",
+      "label": "Whether he can sit out a week without losing his streak",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: no sitting out; seven days held at most twice in 90 days, only he knows; or seven days held as often as he likes.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-06-today-sit-out.md",
+      "family": "Today (FNS-002 section): questions open in the proposal",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-06-today-sit-out.md"
+        }
+      ]
+    },
+    {
+      "id": "c-today-weigh",
+      "type": "decision",
+      "label": "Whether Today has a weekly weigh-in, and where his weight is kept",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: a Sabbath weigh-in card that never counts in the ring; the same as a box the ring counts, as the prototype; or no weigh-in. The weight never leaves the phone for any server in any choice.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-06-today-weigh-in.md",
+      "family": "Today (FNS-002 section): questions open in the proposal",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-06-today-weigh-in.md"
+        }
+      ]
+    },
+    {
+      "id": "c-today-photos",
+      "type": "decision",
+      "label": "Whether Today has a weekly progress-photos box",
+      "waitingOn": "maintainer-decision",
+      "detail": "Two choices: no photos card until the Profile decides about photos; or a Sabbath card that reads them on the phone and never counts in the ring.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-06-today-progress-photos.md",
+      "family": "Today (FNS-002 section): questions open in the proposal",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-06-today-progress-photos.md"
+        }
+      ]
+    },
+    {
+      "id": "c-today-complete",
+      "type": "decision",
+      "label": "What Today does when every box is checked, and which boxes count",
+      "waitingOn": "maintainer-decision",
+      "detail": "Four choices: a line and a once-a-day dialog when the program's boxes are all checked; the same with his habits counted; only the line; or nothing. Sabbath body boxes never count.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-06-today-mission-complete.md",
+      "family": "Today (FNS-002 section): questions open in the proposal",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-06-today-mission-complete.md"
+        }
+      ]
+    },
+    {
       "id": "c-today",
       "type": "decision",
-      "label": "Today's remaining cards and boxes",
-      "waitingOn": "maintainer-decision",
-      "detail": "My Creed box, first orders, 'Your two' habits, the Stand Firm creed card, grace and sit-out cards, the Sabbath-only weigh-in and photos, and the mission-complete dialog. FNS-002 covers the devotional box only.",
+      "label": "Today's remaining cards and boxes: a proposed section of FNS-002, not approved",
+      "waitingOn": "maintainer-approval",
+      "detail": "Proposed section of FNS-002 for the cards and boxes S1 left out. Eight questions in it are open records: the My Creed box, first orders, habits of his own, grace after a missed day, sitting out a week, the Sabbath weigh-in, the Sabbath photos box, and what a full day does and which boxes count. Proposed without a question: the Stand Firm creed card, from bundled scripture under Q7. Nothing in it reaches a group read or a sync; the phone's own backup copies it, as it copies the journal. Hydrate and Calories are FNS-011's, Rally Call FNS-012's, Steps c-steps'. Approve the section or change it once they are answered.",
       "prompts": [
         "p17",
         "p15"
       ],
-      "family": "No approved contract yet"
+      "family": "Today: proposed in FNS-002",
+      "work": "Today's remaining cards and boxes: proposed section of FNS-002",
+      "evidence": [
+        {
+          "path": "docs/features/today-devotional/feature.md",
+          "contains": "## Proposed addition, written after the approval: Today's remaining cards and boxes"
+        }
+      ]
     },
     {
       "id": "c-fuel",
@@ -524,16 +670,124 @@
       ]
     },
     {
-      "id": "c-steps",
+      "id": "c-steps-read",
       "type": "decision",
-      "label": "Steps and health data",
+      "label": "What the app reads from the phone's health store",
       "waitingOn": "maintainer-decision",
-      "detail": "The Steps box, the steps chart and any health connection. The prototype's health settings are stubs.",
+      "detail": "Three choices: nothing, steps typed by hand; the day's step count only, after he allows it; or steps, weight and recorded workouts, as the prototype lists them.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-06-health-what-is-read.md",
+      "family": "Steps and health data (FNS-021): questions open in the contract",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-06-health-what-is-read.md"
+        }
+      ]
+    },
+    {
+      "id": "c-steps-kept",
+      "type": "decision",
+      "label": "What the app keeps of his steps, and where",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: only the box's check, on the phone outside its backup; a count per day there too, for the chart; or the counts also on his account, which needs its own change to FNS-005.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-06-health-what-is-kept.md",
+      "family": "Steps and health data (FNS-021): questions open in the contract",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-06-health-what-is-kept.md"
+        }
+      ]
+    },
+    {
+      "id": "c-steps-seen",
+      "type": "decision",
+      "label": "Whether anyone else can see his steps or his Steps box",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: no one until a record after S4b; his group sees the box checked, never the count; or his group sees the count.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-06-health-who-sees.md",
+      "family": "Steps and health data (FNS-021): questions open in the contract",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-06-health-who-sees.md"
+        }
+      ]
+    },
+    {
+      "id": "c-steps-score",
+      "type": "decision",
+      "label": "Whether anything from his health data may count toward a score",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: never, the box counts in his own ring only; the box counts like any box once S4b scores; or the box and a capped step bonus from the count, worked out on the server.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-06-health-scoring.md",
+      "family": "Steps and health data (FNS-021): questions open in the contract",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-06-health-scoring.md"
+        }
+      ]
+    },
+    {
+      "id": "c-steps-goal",
+      "type": "decision",
+      "label": "What step goal checks his Steps box",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: he sets his own; 10,000, or 7,000 on his Sabbath, for every man; or no goal, he checks it himself.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-06-steps-goal.md",
+      "family": "Steps and health data (FNS-021): questions open in the contract",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-06-steps-goal.md"
+        }
+      ]
+    },
+    {
+      "id": "c-steps-which",
+      "type": "decision",
+      "label": "Which count stands when he typed one and the phone has one too",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: the phone count, with typing only when it has none; the higher of the two, as the prototype; or his typed count until he clears it.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-06-steps-typed-and-read.md",
+      "family": "Steps and health data (FNS-021): questions open in the contract",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-06-steps-typed-and-read.md"
+        }
+      ]
+    },
+    {
+      "id": "c-steps",
+      "type": "contract",
+      "label": "Steps and health data (FNS-021) is proposed, not approved",
+      "waitingOn": "maintainer-approval",
+      "detail": "Proposed contract for Today's Steps box, Train's steps chart and any reading from the phone's health store. As proposed nothing leaves the phone; some open choices would send the check or the count to his group, a score or his account, each only when every record it touches allows it. Under the maintainer's decision of 2026-10-27 (record 2026-10-27-private-data-is-never-a-scoring-input-by-default) nothing private is a scoring input by default. Six questions in it are open records: what is read, what is kept and where, who can see it, whether any of it may count toward a score, the step goal, and which count stands when he typed one. Approve it or change it once they are answered.",
       "prompts": [
         "p17",
         "p15"
       ],
-      "family": "No approved contract yet"
+      "contract": "FNS-021",
+      "work": "Steps and health data: proposed contract",
+      "evidence": [
+        {
+          "path": "docs/features/steps-health/requirements.md"
+        }
+      ]
     },
     {
       "id": "c-train",
@@ -1001,28 +1255,161 @@
       ]
     },
     {
+      "id": "c-journal-tags",
+      "type": "decision",
+      "label": "Whether he can tag entries and keep a list of his prayers",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: eight tags he picks and the prayer lists; the same with a prayer tag offered from his words; or one prayer switch and no tags. All private, on the phone.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-06-journal-tags-and-prayers.md",
+      "family": "Journal (FNS-003 section): questions open in the proposal",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-06-journal-tags-and-prayers.md"
+        }
+      ]
+    },
+    {
+      "id": "c-journal-export",
+      "type": "decision",
+      "label": "How he exports his journal, and what the file holds",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: a readable journal file from the Journal page, removed when the share sheet closes or at the next start; one file of a closed list of his data from Settings; or both. Nothing about his body or health, and no nutrition, in any choice; the app never sends it itself.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-06-journal-export.md",
+      "family": "Journal (FNS-003 section): questions open in the proposal",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-06-journal-export.md"
+        }
+      ]
+    },
+    {
+      "id": "c-journal-deleted",
+      "type": "decision",
+      "label": "Whether a deleted entry's words leave the app's files at once",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: overwrite freed space and empty the write-ahead file after a delete, finished at the next start if held up; leave it and say so; or encrypt the journal now and rewrite the file. Flash storage below the files is beyond any choice.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-06-journal-deleted-words.md",
+      "family": "Journal (FNS-003 section): questions open in the proposal",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-06-journal-deleted-words.md"
+        }
+      ]
+    },
+    {
+      "id": "c-journal-watch",
+      "type": "decision",
+      "label": "Whether the journal offers the Sabbath self-check, and can he share it",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: three questions on the weekly rest day of his stored plan, saved privately; the same with a share of the saved text he sees first; or not yet. Nothing about his body is counted in any choice.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-06-journal-sabbath-self-check.md",
+      "family": "Journal (FNS-003 section): questions open in the proposal",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-06-journal-sabbath-self-check.md"
+        }
+      ]
+    },
+    {
+      "id": "c-journal-otd",
+      "type": "decision",
+      "label": "Whether the journal brings back an entry from a year or a month ago",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: a line with the date and Read it, no words shown; the date and the start of the entry, as the prototype; or nothing.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-06-journal-on-this-day.md",
+      "family": "Journal (FNS-003 section): questions open in the proposal",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-06-journal-on-this-day.md"
+        }
+      ]
+    },
+    {
+      "id": "c-journal-saved",
+      "type": "decision",
+      "label": "What he sees after he saves a new entry from the pen",
+      "waitingOn": "maintainer-decision",
+      "detail": "Two choices: a saved card with Write another, My journal and Done; or the Journal page, as approved.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-06-journal-after-a-save.md",
+      "family": "Journal (FNS-003 section): questions open in the proposal",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-06-journal-after-a-save.md"
+        }
+      ]
+    },
+    {
+      "id": "c-journal-workout",
+      "type": "decision",
+      "label": "Whether a finished workout offers a way to write about it",
+      "waitingOn": "maintainer-decision",
+      "detail": "Two choices: a button on the summary that opens a new private entry; or none.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-06-journal-write-about-a-workout.md",
+      "family": "Journal (FNS-003 section): questions open in the proposal",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-06-journal-write-about-a-workout.md"
+        }
+      ]
+    },
+    {
       "id": "c-journal",
       "type": "decision",
-      "label": "The rest of the journal",
-      "waitingOn": "maintainer-decision",
-      "detail": "Tags, search, 'On this day', the saved card with its shortcuts, and export. Manual export for the pilot is decided (Q8); how it works is not written.",
+      "label": "The rest of the journal: a proposed section of FNS-003, not approved",
+      "waitingOn": "maintainer-approval",
+      "detail": "Proposed section of FNS-003 for what S2 left out. Seven questions in it are open records: tags and the prayer lists, how he exports his journal (Q8 decides that there is a manual export, not how), whether deleted words leave the app's files at once, the Sabbath self-check, 'On this day', the landing after a save from the pen, and 'Write about this workout'. Proposed without a question: search with no stored index of words. Sharing with a Paul is archived. Approve the section or change it once they are answered.",
       "prompts": [
         "p17",
         "p15"
       ],
-      "family": "No approved contract yet"
+      "family": "Journal: proposed in FNS-003",
+      "work": "The rest of the journal: proposed section of FNS-003",
+      "evidence": [
+        {
+          "path": "docs/features/private-journal/requirements.md",
+          "contains": "## Proposed addition, written after the approval: the rest of the journal"
+        }
+      ]
     },
     {
       "id": "c-brothers",
       "type": "decision",
-      "label": "The Brothers part of the Walk tab",
+      "label": "Whether Brothers is archived with the mentoring or is a feature of its own",
       "waitingOn": "maintainer-decision",
-      "detail": "It is in v254 and in no contract. What it shows and who can see it is not written.",
+      "detail": "In v254 the Walk tab's Brothers button opens only the Paul and Timothy page, which is archived. An open record asks whether Brothers goes with it. A: archived with the mentoring, so the Walk tab shows the journal, and Prayers only if Prayers is approved and built (Claude's pick). B: a page of its own listing the men of his group, after S4b. C: asked again with S4b.",
       "prompts": [
         "p17",
         "p15"
       ],
-      "family": "No approved contract yet"
+      "family": "No approved contract yet",
+      "record": "docs/decisions/2026-12-06-brothers-archived-or-own-feature.md",
+      "work": "Brothers: archived with the mentoring, or its own feature",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-06-brothers-archived-or-own-feature.md"
+        }
+      ]
     },
     {
       "id": "c-rally",
@@ -1146,39 +1533,177 @@
     },
     {
       "id": "c-team",
-      "type": "decision",
-      "label": "Campaign and team",
-      "waitingOn": "maintainer-decision",
-      "detail": "Tab placement differs between the prototype's forks. Rosters and averages are server data and wait on S4b.",
+      "type": "contract",
+      "label": "Campaign and team: a proposed section of FNS-006, not approved",
+      "waitingOn": "maintainer-approval",
+      "detail": "A section proposed on 2026-12-06 in the S4b stub: the page sits under the Board (Q1); rosters and totals are server data; each man's total, never a breakdown (Q2); no points shown (Q5). One question in it is an open record: how a team gets its name and banner. What a team is, its total, joining, and the board period stay parked in S4b.",
       "prompts": [
         "p17",
         "p15"
       ],
-      "family": "No approved contract yet"
+      "contract": "FNS-006",
+      "work": "Campaign, team and owner tools: proposed sections of FNS-006",
+      "evidence": [
+        {
+          "path": "docs/features/groups-teams-board/requirements.md",
+          "contains": "## Proposed addition, 2026-12-06: the campaign and team page"
+        }
+      ]
     },
     {
       "id": "c-profile",
-      "type": "decision",
-      "label": "Profile",
-      "waitingOn": "maintainer-decision",
-      "detail": "The prototype has two unrelated PR systems. What is shared and what is private needs to be written.",
+      "type": "contract",
+      "label": "Profile (FNS-014) is proposed, not approved",
+      "waitingOn": "maintainer-approval",
+      "detail": "Proposed contract: his own profile on the phone; another man's profile a server projection of what he shares, never a private field or a per-category breakdown (Q2). Four questions in it are open records: which PRs, what another man sees, where progress photos and weigh-ins are kept, and who sees the mission line. Another man's profile waits on S4b.",
       "prompts": [
         "p17",
         "p15"
       ],
-      "family": "No approved contract yet"
+      "contract": "FNS-014",
+      "work": "Profile: proposed contract",
+      "evidence": [
+        {
+          "path": "docs/features/profile/requirements.md"
+        }
+      ]
+    },
+    {
+      "id": "c-profile-prs",
+      "type": "decision",
+      "label": "Which personal records the app keeps, and who sees them",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: worked out from his logs and his own; typed and shared; or both under two names.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-05-profile-personal-records.md",
+      "family": "Profile (FNS-014): questions open in the contract",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-05-profile-personal-records.md"
+        }
+      ]
+    },
+    {
+      "id": "c-profile-visibility",
+      "type": "decision",
+      "label": "What another man in his group sees on his profile",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: name, picture and a shared mission line; that with his week total and shared PRs; or that with his streak.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-05-profile-what-others-see.md",
+      "family": "Profile (FNS-014): questions open in the contract",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-05-profile-what-others-see.md"
+        }
+      ]
+    },
+    {
+      "id": "c-profile-photos",
+      "type": "decision",
+      "label": "Where his progress photos and weigh-ins are kept",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: on the phone with export, as Q8; on his account; or weigh-ins only on the phone.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-05-profile-progress-photos.md",
+      "family": "Profile (FNS-014): questions open in the contract",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-05-profile-progress-photos.md"
+        }
+      ]
+    },
+    {
+      "id": "c-profile-mission",
+      "type": "decision",
+      "label": "Who sees the mission line he writes",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: his group; only he unless he shares it; only he.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-05-profile-mission-line.md",
+      "family": "Profile (FNS-014): questions open in the contract",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-05-profile-mission-line.md"
+        }
+      ]
     },
     {
       "id": "c-settings",
-      "type": "decision",
-      "label": "The rest of Settings",
-      "waitingOn": "maintainer-decision",
-      "detail": "Appearance, profile, logging, service record, goal, food mode, targets, reminders, health, privacy, export and legal. Reminders and health are stubs in the prototype.",
+      "type": "contract",
+      "label": "Settings (FNS-015) is proposed, not approved",
+      "waitingOn": "maintainer-approval",
+      "detail": "Proposed contract for the sections of Settings that are not built: each section belongs to one contract and is drawn only when its feature is built. Three questions in it are open records: appearance, daily reminders, and where he downloads his data.",
       "prompts": [
         "p17",
         "p15"
       ],
-      "family": "No approved contract yet"
+      "contract": "FNS-015",
+      "work": "Settings: proposed contract",
+      "evidence": [
+        {
+          "path": "docs/features/settings/requirements.md"
+        }
+      ]
+    },
+    {
+      "id": "c-settings-appearance",
+      "type": "decision",
+      "label": "Whether he chooses light or dark himself, and where the choice is kept",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: follow the phone, as today; a choice kept on this phone (Claude's pick); a choice kept with his account.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-06-settings-appearance.md",
+      "family": "Settings (FNS-015): questions open in the contract",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-06-settings-appearance.md"
+        }
+      ]
+    },
+    {
+      "id": "c-settings-reminders",
+      "type": "decision",
+      "label": "Whether the first release sends daily reminders, and which",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: none; a morning devotional reminder he turns on (Claude's pick); both of the prototype, morning and evening.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-06-settings-reminders.md",
+      "family": "Settings (FNS-015): questions open in the contract",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-06-settings-reminders.md"
+        }
+      ]
+    },
+    {
+      "id": "c-settings-export",
+      "type": "decision",
+      "label": "Where he downloads his data, and what it gathers",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: one download in Settings gathering every built area (Claude's pick); each area exports from its own page; only the journal and body data, as Q8 asks.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-06-settings-download-my-data.md",
+      "family": "Settings (FNS-015): questions open in the contract",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-06-settings-download-my-data.md"
+        }
+      ]
     },
     {
       "id": "c-help",
@@ -1234,27 +1759,78 @@
     },
     {
       "id": "c-owner",
-      "type": "decision",
-      "label": "Owner tools",
-      "waitingOn": "maintainer-decision",
-      "detail": "The prototype hides them behind a flag. The role must be enforced by server rules, which waits on S4b.",
+      "type": "contract",
+      "label": "Owner tools: a proposed section of FNS-006, not approved",
+      "waitingOn": "maintainer-approval",
+      "detail": "A section proposed on 2026-12-06 in the S4b stub: the owner role is granted and checked on the server, reports follow Rally's moderation record, campaign settings wait on S4b, and no test date ships. One question in it is an open record: where owner work is done. What an owner may do and see (B5) stays parked in S4b.",
       "prompts": [
         "p17",
         "p15"
       ],
-      "family": "No approved contract yet"
+      "contract": "FNS-006",
+      "work": "Campaign, team and owner tools: proposed sections of FNS-006",
+      "evidence": [
+        {
+          "path": "docs/features/groups-teams-board/requirements.md",
+          "contains": "## Proposed addition, 2026-12-06: owner tools"
+        }
+      ]
+    },
+    {
+      "id": "c-team-names",
+      "type": "decision",
+      "label": "How a team gets its name and banner",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: typed or picked, and changed later if not fitting (the prototype); picked from fixed lists only (Claude's pick); typed, and shown once approved. Who names a team, and who may change or approve a name, stay parked in S4b (B3, B5).",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-06-team-names.md",
+      "family": "FNS-006: questions open in its proposed sections",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-06-team-names.md"
+        }
+      ]
+    },
+    {
+      "id": "c-owner-place",
+      "type": "decision",
+      "label": "Where the people who run Forged & Sent do their owner work",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: a page in the app for an account the server marks as owner (Claude's pick); outside the app, as scripts in the repository; a separate owner page on the web. What an owner may do and see stays parked in S4b (B5).",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-06-owner-tools-in-the-app.md",
+      "family": "FNS-006: questions open in its proposed sections",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-06-owner-tools-in-the-app.md"
+        }
+      ]
     },
     {
       "id": "c-legal",
       "type": "decision",
-      "label": "The terms gate outside sign-in",
+      "label": "Whether a man who uses the app without signing in agrees to the terms first",
       "waitingOn": "maintainer-decision",
-      "detail": "S4a builds the 18+ box on the sign-in screen with placeholder text (O5). Whether a man using the app signed out must agree first is not written.",
+      "detail": "S4a builds the 18+ box on the sign-in screen with placeholder text (O5). An open record asks whether a man using the app signed out agrees first. A: yes, at first launch, kept on the phone, with an account still agreeing at its own sign-in (Claude's pick). B: only at sign-in. C: a short notice at first launch, nothing recorded. The terms text itself stays parked in S4b (B16).",
       "prompts": [
         "p17",
         "p15"
       ],
-      "family": "No approved contract yet"
+      "record": "docs/decisions/2026-12-06-terms-before-sign-in.md",
+      "work": "Terms outside sign-in: a proposed section of FNS-005",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-06-terms-before-sign-in.md"
+        },
+        {
+          "path": "docs/features/sign-in-own-data-sync/requirements.md",
+          "contains": "## Proposed addition, 2026-12-06: the terms outside sign-in"
+        }
+      ]
     }
   ],
   "prompts": [
@@ -1325,6 +1901,14 @@
       "path": "docs/reviews/2026-11-10-prototype-to-flutter/prompts/P18-apply-a-decision.md",
       "kind": "implement",
       "note": "For a decision that is recorded while a contract, board row or task prompt still says what it said before. The agent brings those files into line, names them in the record and opens one pull request. It never changes the decision and never approves a contract."
+    },
+    {
+      "id": "p19",
+      "label": "P19 · Build S4a",
+      "path": "docs/reviews/2026-11-10-prototype-to-flutter/prompts/P19-build-s4a.md",
+      "kind": "implement",
+      "workItem": "Build S4a: waits on FNS-005's approval",
+      "note": "For S4a, once FNS-005 reads approved: ten slices, one pull request each, tests first, in the emulator only. It stops at its first step while the contract is proposed. It replaces P09 for S4a."
     },
     {
       "id": "p15",
@@ -1597,7 +2181,7 @@
       "availability": "implemented",
       "outcome": "See today's mission and what he has done today.",
       "gap": "Two of the seven daily boxes work. Five are drawn faded and say 'Not active yet', and the cards around them are not built.",
-      "nextAction": "Nothing here can be built until its scope is agreed; start with which boxes and cards the pilot needs.",
+      "nextAction": "Answer the eight open records of the proposed Today section (My Creed, first orders, habits, grace, sitting out, weigh-in, photos, a full day), then approve the section or change it; the Hydrate, Calories, Rally Call and Steps boxes wait on their own contracts.",
       "waitingOn": "maintainer-decision",
       "items": [
         {
@@ -1705,7 +2289,8 @@
           "label": "My Creed box",
           "state": "remaining",
           "blockedBy": [
-            "c-today"
+            "c-today",
+            "c-today-creed"
           ]
         },
         {
@@ -1739,21 +2324,26 @@
           "label": "Steps box",
           "state": "remaining",
           "blockedBy": [
-            "c-steps"
+            "c-steps",
+            "c-steps-read",
+            "c-steps-goal",
+            "c-steps-which"
           ]
         },
         {
           "label": "First orders",
           "state": "remaining",
           "blockedBy": [
-            "c-today"
+            "c-today",
+            "c-today-orders"
           ]
         },
         {
           "label": "'Your two' habits",
           "state": "remaining",
           "blockedBy": [
-            "c-today"
+            "c-today",
+            "c-today-habits"
           ]
         },
         {
@@ -1775,35 +2365,40 @@
           "label": "Grace card, and the 'Own it' reset it opens",
           "state": "remaining",
           "blockedBy": [
-            "c-today"
+            "c-today",
+            "c-today-grace"
           ]
         },
         {
           "label": "Sit-out card",
           "state": "remaining",
           "blockedBy": [
-            "c-today"
+            "c-today",
+            "c-today-sitout"
           ]
         },
         {
           "label": "Sabbath-only weigh-in box",
           "state": "remaining",
           "blockedBy": [
-            "c-today"
+            "c-today",
+            "c-today-weigh"
           ]
         },
         {
           "label": "Sabbath-only photos box",
           "state": "remaining",
           "blockedBy": [
-            "c-today"
+            "c-today",
+            "c-today-photos"
           ]
         },
         {
           "label": "Mission-complete dialog",
           "state": "remaining",
           "blockedBy": [
-            "c-today"
+            "c-today",
+            "c-today-complete"
           ]
         }
       ],
@@ -2298,7 +2893,7 @@
       "availability": "implemented",
       "outcome": "Change how the app behaves for him, and reach his journal, the credits and Build status.",
       "gap": "One switch exists. The prototype's sixteen sections are not built; reminders and health are stubs there and delete is incomplete (U8).",
-      "nextAction": "Agree which settings the pilot needs. Sign-in and security belongs to S4a.",
+      "nextAction": "Answer FNS-015's three open records, then approve or change it; each other section comes with its own contract. Sign-in and security belongs to S4a.",
       "waitingOn": "maintainer-decision",
       "items": [
         {
@@ -2362,7 +2957,8 @@
           "label": "Appearance",
           "state": "remaining",
           "blockedBy": [
-            "c-settings"
+            "c-settings",
+            "c-settings-appearance"
           ]
         },
         {
@@ -2407,7 +3003,8 @@
           "label": "Reminders",
           "state": "remaining",
           "blockedBy": [
-            "c-settings"
+            "c-settings",
+            "c-settings-reminders"
           ]
         },
         {
@@ -2430,7 +3027,8 @@
           "state": "remaining",
           "blockedBy": [
             "c-settings",
-            "c-journal"
+            "c-journal",
+            "c-settings-export"
           ]
         },
         {
@@ -2447,7 +3045,8 @@
         "localstore"
       ],
       "requirements": [
-        "FNS-002"
+        "FNS-002",
+        "FNS-015"
       ],
       "parity": [
         "Settings"
@@ -2505,6 +3104,9 @@
         },
         {
           "path": "docs/features/today-devotional/feature.md"
+        },
+        {
+          "path": "docs/features/settings/requirements.md"
         }
       ],
       "work": [
@@ -2664,7 +3266,7 @@
       "availability": "implemented",
       "outcome": "See this week of his program and get back into an unfinished workout.",
       "gap": "Every member gets the Forged program, a full gym, rest on Sunday and lifting on Monday, Wednesday and Friday. There is no plan setup, no other week and no chart.",
-      "nextAction": "Approve the plan-setup contract in PR #109; the rest of Train is a proposed section of FNS-004 whose two questions of its own are open records (moving a day, 'Ready to protect').",
+      "nextAction": "Approve or change the plan-setup contract, FNS-007, once its open records are answered; the rest of Train is a proposed section of FNS-004 whose two questions of its own are open records (moving a day, 'Ready to protect').",
       "waitingOn": "maintainer-approval",
       "items": [
         {
@@ -2812,7 +3414,8 @@
           "label": "Steps chart",
           "state": "remaining",
           "blockedBy": [
-            "c-steps"
+            "c-steps",
+            "c-steps-kept"
           ]
         },
         {
@@ -3625,8 +4228,8 @@
       "group": "train",
       "availability": "planned",
       "outcome": "A thirty-second check before a workout, and a way to stop a lift for pain.",
-      "gap": "Proposed in PR #109 as FNS-008 and not on this branch. Nothing is built.",
-      "nextAction": "Approve or change FNS-008 in PR #109, and approve the emergency line's words.",
+      "gap": "Proposed as FNS-008, not approved. Nothing is built.",
+      "nextAction": "Answer FNS-008's open records, the emergency line's words among them, then approve or change FNS-008.",
       "waitingOn": "maintainer-approval",
       "items": [
         {
@@ -4014,8 +4617,8 @@
       "group": "walk",
       "availability": "implemented",
       "outcome": "Read his private journal entries and open or start one.",
-      "gap": "The Walk tab opens on the journal. Tags, the prayer tabs, search and export are not built, and the journal stays on the phone, unencrypted (Q8).",
-      "nextAction": "Agree the next journal slice. Export for the pilot is decided (Q8) and not written.",
+      "gap": "The Walk tab opens on the journal. Tags, the prayer tabs, search, 'On this day', the saved card and export are not built, and the journal stays on the phone, unencrypted (Q8). They are a proposed section of FNS-003 with seven open records.",
+      "nextAction": "Answer the seven open records of the proposed journal section (tags and prayers, export, deleted words, the Sabbath self-check, 'On this day', the landing after a save, 'Write about this workout'), then approve the section or change it.",
       "waitingOn": "maintainer-decision",
       "items": [
         {
@@ -4074,21 +4677,24 @@
           "label": "Tags",
           "state": "remaining",
           "blockedBy": [
-            "c-journal"
+            "c-journal",
+            "c-journal-tags"
           ]
         },
         {
           "label": "'Praying for' tab",
           "state": "remaining",
           "blockedBy": [
-            "c-journal"
+            "c-journal",
+            "c-journal-tags"
           ]
         },
         {
           "label": "'Answered' tab",
           "state": "remaining",
           "blockedBy": [
-            "c-journal"
+            "c-journal",
+            "c-journal-tags"
           ]
         },
         {
@@ -4102,21 +4708,32 @@
           "label": "'On this day'",
           "state": "remaining",
           "blockedBy": [
-            "c-journal"
+            "c-journal",
+            "c-journal-otd"
           ]
         },
         {
           "label": "Saved card with its shortcuts",
           "state": "remaining",
           "blockedBy": [
-            "c-journal"
+            "c-journal",
+            "c-journal-saved"
           ]
         },
         {
           "label": "Export",
           "state": "remaining",
           "blockedBy": [
-            "c-journal"
+            "c-journal",
+            "c-journal-export"
+          ]
+        },
+        {
+          "label": "Sabbath self-check, 'Be watchful'",
+          "state": "remaining",
+          "blockedBy": [
+            "c-journal",
+            "c-journal-watch"
           ]
         },
         {
@@ -4325,7 +4942,24 @@
           "label": "Tags on an entry",
           "state": "remaining",
           "blockedBy": [
-            "c-journal"
+            "c-journal",
+            "c-journal-tags"
+          ]
+        },
+        {
+          "label": "What stays on disk after a delete",
+          "state": "remaining",
+          "blockedBy": [
+            "c-journal",
+            "c-journal-deleted"
+          ]
+        },
+        {
+          "label": "'Write about this workout' from a finished workout",
+          "state": "remaining",
+          "blockedBy": [
+            "c-journal",
+            "c-journal-workout"
           ]
         }
       ],
@@ -4520,8 +5154,8 @@
       "group": "walk",
       "availability": "planned",
       "outcome": "The relationships part of the Walk tab.",
-      "gap": "It is in v254 and in no contract. What it shows, and who can see it, is not written anywhere on this branch.",
-      "nextAction": "Say what Brothers is for the pilot.",
+      "gap": "In v254 the Brothers button opens only the Paul and Timothy page, which is archived (D3a of 2026-11-30), so Brothers is listed here and in the archived mentoring. Whether it is archived with the mentoring or is a feature of its own is an open record; no contract is written until it is answered.",
+      "nextAction": "Answer the open record on Brothers: archived with the mentoring, a feature of its own after S4b, or asked again with S4b.",
       "waitingOn": "maintainer-decision",
       "items": [
         {
@@ -4545,6 +5179,10 @@
           "path": "docs/knowledge/PROTOTYPE-PARITY.md",
           "contains": "| Journal editor and page |",
           "label": "Parity row"
+        },
+        {
+          "path": "docs/decisions/2026-12-06-brothers-archived-or-own-feature.md",
+          "label": "Open record"
         }
       ],
       "prompts": [
@@ -4724,8 +5362,8 @@
       "group": "board",
       "availability": "planned",
       "outcome": "See his team and the campaign it is in.",
-      "gap": "Not started. The prototype's forks put it on different tabs.",
-      "nextAction": "Decide placement and scope with the S4b contract.",
+      "gap": "Not started. Proposed as a section of FNS-006 on 2026-12-06, not approved; under the Board, as v254 places it (Q1). What a team is, its total and joining stay parked in S4b.",
+      "nextAction": "Answer the open record on team names, then approve or change the proposed section with the S4b contract.",
       "waitingOn": "maintainer-decision",
       "items": [
         {
@@ -4734,7 +5372,10 @@
         },
         {
           "label": "Raise a team",
-          "state": "remaining"
+          "state": "remaining",
+          "blockedBy": [
+            "c-team-names"
+          ]
         },
         {
           "label": "Invite brothers to a team",
@@ -4951,7 +5592,7 @@
       "availability": "planned",
       "outcome": "Agree to the terms once, and again when they change.",
       "gap": "Not started. The prototype stores the agreement in private settings and does not enforce it on writes. S4a builds the 18+ box on the sign-in screen with placeholder text.",
-      "nextAction": "Approve S4a; decide whether a man using the app signed out must agree first.",
+      "nextAction": "Approve S4a; answer the open record on whether a man using the app signed out agrees first. The terms text waits on S4b (B16).",
       "waitingOn": "maintainer-approval",
       "items": [
         {
@@ -4970,6 +5611,13 @@
           "label": "The final terms text",
           "state": "remaining",
           "blockedBy": [
+            "s4b"
+          ]
+        },
+        {
+          "label": "Whether a man using the app signed out agrees first",
+          "state": "remaining",
+          "blockedBy": [
             "c-legal"
           ]
         }
@@ -4977,7 +5625,7 @@
       "blockedBy": [
         "s4a"
       ],
-      "then": "Ask for the S4a build prompt that replaces P09, then build from the approved contract.",
+      "then": "Build S4a with prompt P19, one slice per pull request, from the approved contract.",
       "requirements": [
         "FNS-005"
       ],
@@ -5024,6 +5672,7 @@
       ],
       "prompts": [
         "p17",
+        "p19",
         "p15",
         "p10"
       ]
@@ -5035,7 +5684,7 @@
       "availability": "planned",
       "outcome": "Sign in, and keep the days he logged before he had an account.",
       "gap": "Not started. The design is approved (Apple, Google, or email and password; no app lock). The contract is proposed.",
-      "nextAction": "Answer W1, W2 and W3 on the S4a contract, then approve the contract or change it.",
+      "nextAction": "Approve the S4a contract (FNS-005) or change it; then run prompt P19, which builds it.",
       "waitingOn": "maintainer-approval",
       "items": [
         {
@@ -5073,7 +5722,7 @@
       "blockedBy": [
         "s4a"
       ],
-      "then": "Ask for the S4a build prompt that replaces P09, then build from the approved contract.",
+      "then": "Build S4a with prompt P19, one slice per pull request, from the approved contract.",
       "requirements": [
         "FNS-005"
       ],
@@ -5144,7 +5793,7 @@
       "prompts": [
         "p17",
         "p08",
-        "p09",
+        "p19",
         "p15",
         "p10"
       ]
@@ -5155,8 +5804,8 @@
       "group": "account",
       "availability": "planned",
       "outcome": "Keep his days on his account, see them on a second phone, sign out, and delete his account.",
-      "gap": "Not started. His finished workouts sync in S4a (answer of 2026-11-28). Three questions about that are open in the contract: two phones changing one workout (W1), a running rest timer (W2) and his workout plan (W3).",
-      "nextAction": "Answer W1, W2 and W3 on the S4a contract, then approve the contract or change it.",
+      "gap": "Not started. His finished workouts sync in S4a (answer of 2026-11-28). The three questions about that are decided: a workout travels once, when it is finished (W1); a running rest timer never leaves the phone (W2); his plan syncs as one document he replaces, and the change the server receives last wins (W3).",
+      "nextAction": "Approve the S4a contract (FNS-005) or change it; then run prompt P19, which builds it.",
       "waitingOn": "maintainer-approval",
       "items": [
         {
@@ -5173,6 +5822,10 @@
           "blockedBy": [
             "s4a-w1"
           ]
+        },
+        {
+          "label": "His plan is kept on his account and is the same on his other phones",
+          "state": "remaining"
         },
         {
           "label": "Sign out of this phone",
@@ -5201,7 +5854,7 @@
         "s4a-w2",
         "s4a-w3"
       ],
-      "then": "Ask for the S4a build prompt that replaces P09, then build from the approved contract.",
+      "then": "Build S4a with prompt P19, one slice per pull request, from the approved contract.",
       "requirements": [
         "FNS-005"
       ],
@@ -5231,7 +5884,7 @@
       "prompts": [
         "p17",
         "p08",
-        "p09",
+        "p19",
         "p15",
         "p10"
       ]
@@ -5242,8 +5895,8 @@
       "group": "account",
       "availability": "planned",
       "outcome": "Put him on a plan he can do safely, with what he has.",
-      "gap": "Proposed in PR #109 as FNS-007 and not on this branch. Today the app assigns one default plan. Whether setup runs at first launch is not on record.",
-      "nextAction": "Approve or change FNS-007 in PR #109.",
+      "gap": "Proposed as FNS-007, not approved. Today the app assigns one default plan. Whether setup runs at first launch is not on record.",
+      "nextAction": "Answer FNS-007's open records, then approve or change FNS-007.",
       "waitingOn": "maintainer-approval",
       "items": [
         {
@@ -5329,32 +5982,50 @@
       "availability": "planned",
       "outcome": "Show a brother who he is, without showing what is private.",
       "gap": "Not started. The prototype has two unrelated PR systems.",
-      "nextAction": "Agree what a profile shares; it needs sign-in and groups first.",
+      "nextAction": "Answer the four open questions in FNS-014, then approve or change the contract; another man's profile waits on S4b.",
       "waitingOn": "maintainer-decision",
       "items": [
         {
           "label": "Banner",
-          "state": "remaining"
+          "state": "remaining",
+          "blockedBy": [
+            "c-profile-visibility"
+          ]
         },
         {
           "label": "Creed",
-          "state": "remaining"
+          "state": "remaining",
+          "blockedBy": [
+            "c-profile-mission"
+          ]
         },
         {
           "label": "Stats",
-          "state": "remaining"
+          "state": "remaining",
+          "blockedBy": [
+            "c-profile-visibility"
+          ]
         },
         {
-          "label": "Points breakdown",
-          "state": "remaining"
+          "label": "His own points breakdown, never shown to another man (Q2), with points hidden until server scoring (Q5)",
+          "state": "remaining",
+          "blockedBy": [
+            "s4b"
+          ]
         },
         {
           "label": "Lift PRs",
-          "state": "remaining"
+          "state": "remaining",
+          "blockedBy": [
+            "c-profile-prs"
+          ]
         },
         {
           "label": "Progress photos, private",
-          "state": "remaining"
+          "state": "remaining",
+          "blockedBy": [
+            "c-profile-photos"
+          ]
         },
         {
           "label": "Invite",
@@ -5418,6 +6089,9 @@
         "p17",
         "p15",
         "p10"
+      ],
+      "requirements": [
+        "FNS-014"
       ]
     },
     {
@@ -5508,8 +6182,8 @@
       "group": "other",
       "availability": "planned",
       "outcome": "Let the group's owner handle reports and campaign settings.",
-      "gap": "Not started. The prototype only hides them behind a flag.",
-      "nextAction": "Write the role and its rules with S4b.",
+      "gap": "Not started. The prototype only hides them behind a flag. Proposed as a section of FNS-006 on 2026-12-06, not approved: the role is checked on the server.",
+      "nextAction": "Answer the open record on where owner work is done; what an owner may do waits on S4b (B5).",
       "waitingOn": "maintainer-decision",
       "items": [
         {
@@ -5531,6 +6205,7 @@
       ],
       "blockedBy": [
         "c-owner",
+        "c-owner-place",
         "s4b"
       ],
       "dependsOn": [
@@ -5575,12 +6250,19 @@
           "path": "docs/knowledge/PROTOTYPE-PARITY.md",
           "contains": "| Owner tools |",
           "label": "Parity row"
+        },
+        {
+          "path": "docs/features/groups-teams-board/requirements.md",
+          "contains": "## Proposed addition, 2026-12-06: owner tools"
         }
       ],
       "prompts": [
         "p17",
         "p15",
         "p10"
+      ],
+      "requirements": [
+        "FNS-006"
       ]
     }
   ],
@@ -5983,14 +6665,22 @@
       "to": "check-in",
       "label": "A thirty-second check before a workout",
       "state": "planned",
-      "proposal": "pr-109"
+      "evidence": [
+        {
+          "path": "docs/features/session-check-in-and-pain/requirements.md"
+        }
+      ]
     },
     {
       "from": "check-in",
       "to": "workout",
       "label": "Train as written, train lighter, or rest",
       "state": "planned",
-      "proposal": "pr-109"
+      "evidence": [
+        {
+          "path": "docs/features/session-check-in-and-pain/requirements.md"
+        }
+      ]
     },
     {
       "from": "train",
@@ -6176,16 +6866,17 @@
           "scope": "pilot",
           "basis": "recorded",
           "waitingOn": "maintainer-approval",
-          "nextAction": "Answer the three open questions on the S4a contract, then approve it; the build follows.",
+          "nextAction": "Approve the S4a contract (FNS-005); then run prompt P19, which builds it.",
           "blockedBy": [
             "s4a"
           ],
-          "then": "Ask for the S4a build prompt that replaces P09, then build from the approved contract.",
+          "then": "Build S4a with prompt P19, one slice per pull request, from the approved contract.",
           "work": [
             "S4a Sign-in and his own data on his account"
           ],
           "prompts": [
             "p17",
+            "p19",
             "p15",
             "p10"
           ]
@@ -6209,6 +6900,7 @@
           ],
           "prompts": [
             "p17",
+            "p19",
             "p15",
             "p10"
           ]
@@ -6590,7 +7282,7 @@
     {
       "id": "mentoring",
       "label": "Paul & Timothy mentoring",
-      "reason": "Archived or for later, by the maintainer's answer of 2026-11-30. The main prototype had already deferred it for privacy.",
+      "reason": "Archived or for later, by the maintainer's answer of 2026-11-30. The main prototype had already deferred it for privacy. In v254 the Walk tab's Brothers button opens this page; whether Brothers is archived with it is an open record, 2026-12-06-brothers-archived-or-own-feature.",
       "parity": [
         "Paul & Timothy"
       ],
@@ -6631,6 +7323,7 @@
     "Seven questions written as open records",
     "Tell the team when a question waits",
     "Decide from the site",
+    "Decide page: Start here, three tiers, short codes and plain words",
     "Read-only documentation website",
     "App page flow and delivery progress",
     "Atlas: the whole app, counted, with what happens next",
@@ -6641,9 +7334,12 @@
     "CI accepts images and fonts",
     "Publish review and rules cleanup",
     "Obsidian focus workspace",
+    "The board views are made where they are read, not committed",
     "Lockfile-only pull requests pass the review check",
+    "Document-only pull requests skip the platform builds",
     "Push from a worktree runs the local checks",
     "Agents may merge after review",
+    "Prototype preview: the frame and the other review findings",
     "Preview script runs on a Windows workstation",
     "Onboarding tests pass on a Windows workstation",
     "iPhone simulator launcher works with Xcode 27",

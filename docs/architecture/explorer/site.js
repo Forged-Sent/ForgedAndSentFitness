@@ -1,4 +1,13 @@
 /* Architecture Atlas: offline viewer, no external packages or network calls. */
+// atlasRoute:start
+// Which view and which page-flow screen an address opens, or null to leave it alone. A bare
+// #flow is the page flow's first screen, as on first load, so Back to it shows that screen again.
+function atlasRoute(hash, hasFlow, entry) {
+  var parts = String(hash || '').replace('#', '').split('/');
+  if (['flow', 'map', 'files', 'agents', 'guide', 'docs'].indexOf(parts[0]) < 0 || (parts[0] === 'flow' && !hasFlow)) return null;
+  return {view: parts[0], screen: parts[0] === 'flow' ? (parts[1] || entry || '') : ''};
+}
+// atlasRoute:end
 (function () {
   'use strict';
   var DATA=window.FS_ATLAS_DATA;
@@ -492,10 +501,10 @@
     else go(flowView?'flow':'map');
     // An address typed, pasted or reached with Back opens its screen without a reload.
     window.addEventListener('hashchange',function(){
-      var parts=location.hash.replace('#','').split('/');
-      if(!['flow','map','files','agents','guide','docs'].includes(parts[0])||parts[0]==='flow'&&!flowView)return;
-      if(parts[0]!==view)go(parts[0]);
-      if(parts[0]==='flow'&&parts[1])flowView.select(parts[1]);
+      var route=atlasRoute(location.hash,!!flowView,DATA.pageFlow&&DATA.pageFlow.summary&&DATA.pageFlow.summary.entry);
+      if(!route)return;
+      if(route.view!==view)go(route.view);
+      if(route.view==='flow'&&route.screen)flowView.select(route.screen);
     });
   }
   init();
