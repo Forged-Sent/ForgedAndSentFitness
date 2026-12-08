@@ -9,6 +9,7 @@ recorded_from: the overnight run of 2026-12-06, from the Atlas items brothers an
 affects: FNS-003, FNS-006
 supersedes: none
 atlas_item: c-brothers
+code: Journal-Q1
 ---
 
 ## Question

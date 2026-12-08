@@ -8,6 +8,7 @@ decided_by: maintainer
 recorded_from: "the overnight run of 2026-12-06, bringing pull request #109 up to date"
 affects: FNS-008
 supersedes: none
+code: Check-in-Q8
 ---
 
 ## Question

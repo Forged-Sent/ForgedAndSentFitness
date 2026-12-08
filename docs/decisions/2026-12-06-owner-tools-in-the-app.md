@@ -9,6 +9,7 @@ recorded_from: the overnight run of 2026-12-06, writing the proposed team and ow
 affects: FNS-006, FNS-012
 supersedes: none
 atlas_item: c-owner-place
+code: S4b-Q1
 ---
 
 ## Question

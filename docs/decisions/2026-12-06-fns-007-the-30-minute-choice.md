@@ -8,6 +8,7 @@ decided_by: maintainer
 recorded_from: "the overnight run of 2026-12-06, bringing pull request #109 up to date"
 affects: FNS-007
 supersedes: none
+code: Plan-Q9
 ---
 
 ## Question

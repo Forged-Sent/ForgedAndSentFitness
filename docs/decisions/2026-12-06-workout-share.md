@@ -9,6 +9,7 @@ recorded_from: the overnight run of 2026-12-06, drafting the rest of the workout
 affects: FNS-004, FNS-012
 supersedes: none
 atlas_item: c-workout-share
+code: Workout-Q17
 ---
 
 ## Question

@@ -9,6 +9,7 @@ recorded_from: the overnight run of 2026-12-05, drafting the proposed contract F
 affects: FNS-012, FNS-005
 supersedes: none
 atlas_item: c-rally-keeping
+code: Rally-Q4
 ---
 
 ## Question

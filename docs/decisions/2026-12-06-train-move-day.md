@@ -9,6 +9,7 @@ recorded_from: the overnight run of 2026-12-06, drafting the rest of Train as a 
 affects: FNS-004, FNS-002, FNS-007
 supersedes: none
 atlas_item: c-train-move
+code: Workout-Q8
 ---
 
 ## Question

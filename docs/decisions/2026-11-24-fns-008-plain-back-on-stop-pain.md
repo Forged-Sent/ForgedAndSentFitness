@@ -8,6 +8,7 @@ decided_by: maintainer
 recorded_from: FNS-008 draft of 2026-11-24, pull request 100
 affects: FNS-008
 supersedes: none
+code: Check-in-Q4
 ---
 
 ## Question
