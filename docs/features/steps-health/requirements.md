@@ -21,7 +21,7 @@ This contract covers the Atlas item `c-steps`: Today's Steps box, which reads "N
 
 ## What is already decided
 
-- **The maintainer's decision of 2026-10-27, as his instructions for this run restate it:** private data never becomes a scoring input by default. It is not yet a record of its own on `main`; this draft takes it as the constraint for scoring until it is recorded. It says nothing about group visibility or sync, which are proposed below and asked in their own records.
+- **[Private data never becomes a scoring input by default](../../decisions/2026-10-27-private-data-is-never-a-scoring-input-by-default.md):** the maintainer's decision of 2026-10-27, recorded on 2026-12-07. It says nothing about group visibility or sync, which are proposed below and asked in their own records.
 - **Q8** ([Decisions page](../../reviews/2026-11-10-prototype-to-flutter/01-DECISIONS.md)): journal and body data are kept on the phone for the pilot, with a manual export, designed so that sync and encryption can come later.
 - **Q5**: point values are hidden until server scoring exists. **Q6**: the streak counts days with the devotional done. **Q9**: the day boundary is the phone's local date.
 - **ADR-0007**: scores come only from the server's ledger; a phone never writes a score.

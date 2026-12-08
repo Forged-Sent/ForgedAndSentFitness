@@ -6,7 +6,7 @@ Design page for [FNS-014](requirements.md). **Proposed, not approved, and not bu
 
 - His own profile reads the phone's own data through repositories (ADR-0005): his streak from Today, his lifts from the workout store (FNS-004).
 - Another man's profile reads one server document per member under the group's path (ADR-0006), written only by the server from what he chose to share and what the visibility record allows.
-- Photos and weigh-ins, if kept, follow their record; on the phone they sit in the app's own storage and its export (Q8's pattern).
+- Photos and weigh-ins, if kept, follow their record; on the phone they sit in the app's own storage, in the phone's encrypted backup ([record](../../decisions/2026-12-07-body-data-in-the-phones-encrypted-backup.md)) and in its export (Q8's pattern).
 
 ## What the prototype does
 
