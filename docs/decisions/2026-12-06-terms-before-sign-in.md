@@ -2,12 +2,14 @@
 kind: decision
 decision_id: 2026-12-06-terms-before-sign-in
 title: Does a man who uses the app without signing in agree to the terms first?
-status: open
-decided_on:
+status: decided
+decided_on: 2026-12-08
 decided_by: maintainer
 recorded_from: the overnight run of 2026-12-06, writing the proposed terms section of FNS-005
 affects: FNS-005
 supersedes: none
+option: A
+updated: FNS-005, P19, docs/knowledge/WORK.md
 atlas_item: c-legal
 code: S4a-Q1
 ---
@@ -30,14 +32,22 @@ A man may use the app before he signs in (Q10). S4a puts the 18+ terms box on th
 
 ## Answer
 
-Not answered yet.
+**A.** Yes: at first launch, before anything else, he ticks that he is 18 or older and agrees to the terms; that agreement is kept on the phone, and an account still gets its own at sign-in.
+
+The maintainer's own answer, D3 of his written instructions for the overnight run of 2026-12-08:
+
+> D3. S4a-Q1, choice A: at first launch, before anything else, he ticks that he is 18 or older and agrees to the terms; that agreement is kept on the phone, and an account still gets its own at sign-in.
 
 ## Consequences
 
-What waits on it: the Atlas item `c-legal` ("The terms gate outside sign-in") and the proposed terms section of FNS-005 (`docs/features/sign-in-own-data-sync/requirements.md`). Which terms text and version the app shows stays parked in S4b (B16), and is not asked here.
+What waited on it: the Atlas item `c-legal` ("The terms gate outside sign-in") and the proposed terms section of FNS-005 (`docs/features/sign-in-own-data-sync/requirements.md`). Which terms text and version the app shows stays parked in S4b (B16), and is not asked here.
+
+With choice A, FNS-005 gains the first-launch terms page: its requirements, design and tasks pages, and slice 2 of prompt P19, are brought into line by the pull request that records this answer. Where the agreement is kept on the phone, when the page is shown again and what an erase leaves are proposals in that contract, approved or changed with it; the answer decides that the page comes first, that the agreement is kept on the phone, and that an account still makes its own at sign-in.
 
 This record does not approve FNS-005 or change its sign-in design.
 
 ## Source
 
 The Atlas item `c-legal` ("S4a builds the 18+ box on the sign-in screen with placeholder text (O5). Whether a man using the app signed out must agree first is not written."). The prototype v254 (`versions/app-v254.html` on branch `app/v241-bold`, the commit the Atlas pins): the "Before you begin" page (`lg-gate`), `drawLegalSettings` and `openLegalDoc`, described here and not decided. Written as an open record by the overnight run of 2026-12-06 (the maintainer's decision D1 of 2026-12-05), branch `claude/contract-legal`.
+
+Recorded on 2026-12-08 from the maintainer's written instructions for the overnight run of that day, under "My decisions of 2026-12-08", where this is D3, by the pull request for branch `claude/s4a-known-problems`. It is decided only once that pull request is merged.

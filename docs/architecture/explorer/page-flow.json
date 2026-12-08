@@ -85,7 +85,7 @@
       "type": "contract",
       "label": "S4a contract (FNS-005) is proposed, not approved",
       "waitingOn": "maintainer-approval",
-      "detail": "Sign-in, his days, his finished workouts and his plan on his account, sync, sign-out and account deletion. Revised with the answers of 2026-11-28 (PR #108) and brought into line on 2026-12-07 with the answers to W1, W2 and W3 (A, A and B; the proposal now includes his plan). It still reads proposed, and its known problems K1 to K7 are listed in it, not fixed. Approve it or change it. A build prompt replaces P09 only after approval.",
+      "detail": "Sign-in, his days, his finished workouts and his plan on his account, sync, sign-out and account deletion. Revised with the answers of 2026-11-28 (PR #108) and brought into line on 2026-12-07 with the answers to W1, W2 and W3 (A, A and B; the proposal now includes his plan), and on 2026-12-08 with the decisions of that day: its known problems K1 to K7 are fixed as their picks say, and a man agrees to the terms before anything else at first launch (S4a-Q1, A). It still reads proposed, and lists two Low problems found while those were fixed, K8 and K9. Approve it or change it. A build prompt replaces P09 only after approval.",
       "prompts": [
         "p17",
         "p08",
@@ -1764,7 +1764,7 @@
       "type": "decision",
       "label": "Whether a man who uses the app without signing in agrees to the terms first",
       "waitingOn": "maintainer-decision",
-      "detail": "S4a builds the 18+ box on the sign-in screen with placeholder text (O5). An open record asks whether a man using the app signed out agrees first. A: yes, at first launch, kept on the phone, with an account still agreeing at its own sign-in (Claude's pick). B: only at sign-in. C: a short notice at first launch, nothing recorded. The terms text itself stays parked in S4b (B16).",
+      "detail": "Decided 2026-12-08: A, at first launch, before anything else, he ticks that he is 18 or older and agrees to the terms; the agreement is kept on the phone, and an account still makes its own at sign-in. The other choices were B, only at sign-in, and C, a short notice at first launch with nothing recorded. S4a builds the page and the 18+ box on the sign-in screen with placeholder text (O5). The terms text itself stays parked in S4b (B16).",
       "prompts": [
         "p17",
         "p15"
@@ -5540,8 +5540,8 @@
       "group": "account",
       "availability": "planned",
       "outcome": "Agree to the terms once, and again when they change.",
-      "gap": "Not started. The prototype stores the agreement in private settings and does not enforce it on writes. S4a builds the 18+ box on the sign-in screen with placeholder text.",
-      "nextAction": "Approve S4a; answer the open record on whether a man using the app signed out agrees first. The terms text waits on S4b (B16).",
+      "gap": "Not started. The prototype stores the agreement in private settings and does not enforce it on writes. S4a builds the 18+ box on the sign-in screen with placeholder text and, by the answer of 2026-12-08 (S4a-Q1, A), a terms page at first launch, before anything else, whose agreement is kept on the phone.",
+      "nextAction": "Approve S4a (FNS-005); slice 2 of prompt P19 then builds the first-launch page and the sign-in box. The terms text waits on S4b (B16).",
       "waitingOn": "maintainer-approval",
       "items": [
         {
@@ -5564,7 +5564,7 @@
           ]
         },
         {
-          "label": "Whether a man using the app signed out agrees first",
+          "label": "At first launch, before anything else, he ticks 18+ and agrees; the agreement is kept on the phone (S4a-Q1, A)",
           "state": "remaining",
           "blockedBy": [
             "c-legal"

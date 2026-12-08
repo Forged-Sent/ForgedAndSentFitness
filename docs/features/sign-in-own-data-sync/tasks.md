@@ -6,31 +6,35 @@ Tasks for [FNS-005](requirements.md), to be carried out once the maintainer appr
 
 - [x] The fourth review's H1 to H4 are settled: the maintainer answered all four on 2026-11-28 (H1 accepted as a limit; H2, H3 and H4 fixed in the text).
 - [x] The answers this contract rests on that were given in conversation are decision records under `docs/decisions/`, named by id on the requirements page. They are added by the decision-records pull request (branch `claude/decision-records`); they count once that pull request is merged.
-- [x] The maintainer approved the [sign-in design](../../design/sign-in.md) on 2026-11-28. Tasks 2 and 8 no longer wait on it. Per-device sign-out stays for later (decided 2026-11-19).
-- [x] The maintainer answered W1 on 2026-12-06 (A: a workout travels once, when it is finished), and W2 (A: rest-timer state never leaves the phone) and W3 (B: his plan syncs as one document he replaces; the change the server receives last wins) on 2026-12-07, in the records `2026-11-30-s4a-w1-two-phones-change-one-workout`, `2026-11-30-s4a-w2-rest-timer-state-sync` and `2026-11-30-s4a-w3-workout-plan-sync`. The design had been written for A on all three. W3's answer added his plan to tasks 1, 4, 6 and 7 and to the tests below.
-- [ ] The known problems K1 to K7 on the [requirements page](requirements.md#known-problems-in-this-draft) (K1 to K6 from the sixth review, K7 from the review of 2026-12-07) are fixed or set aside by the maintainer, and the contract is reviewed again.
+- [x] The maintainer approved the [sign-in design](../../design/sign-in.md) on 2026-11-28. Tasks 2 and 9 no longer wait on it. Per-device sign-out stays for later (decided 2026-11-19).
+- [x] The maintainer answered W1 on 2026-12-06 (A: a workout travels once, when it is finished), and W2 (A: rest-timer state never leaves the phone) and W3 (B: his plan syncs as one document he replaces; the change the server receives last wins) on 2026-12-07, in the records `2026-11-30-s4a-w1-two-phones-change-one-workout`, `2026-11-30-s4a-w2-rest-timer-state-sync` and `2026-11-30-s4a-w3-workout-plan-sync`. The design had been written for A on all three. W3's answer added his plan to the rules, the plan row's columns, adoption, upload and download (tasks 1, 4, 5, 7 and 8, as they are numbered since 2026-12-08) and to the tests below.
+- [x] The maintainer answered S4a-Q1 on 2026-12-08 (A: at first launch, before anything else, he ticks that he is 18 or older and agrees to the terms; that agreement is kept on the phone, and an account still gets its own at sign-in), in the record `2026-12-06-terms-before-sign-in`. It added the first-launch terms page to task 2 and to the tests below.
+- [ ] The known problems K1 to K7 (K1 to K6 from the sixth review, K7 from the review of 2026-12-07) are fixed, as their picks say, on the maintainer's decision D1 of 2026-12-08, and the contract is reviewed again. What changed for each is in the [review history](requirements.md#review-history).
+- [ ] Every problem still listed under [Known problems](requirements.md#known-problems-in-this-draft) on the requirements page, found while K1 to K7 were fixed, is fixed or set aside by the maintainer.
 - [ ] The maintainer approves this contract. `status` and `approved_by` on the requirements page are changed by him or on his recorded decision, not by an agent.
 - [x] A prompt for building S4a exists: [P19](../../reviews/2026-11-10-prototype-to-flutter/prompts/P19-build-s4a.md), Build S4a. It stops at its first step until this contract reads approved. [P09](../../reviews/2026-11-10-prototype-to-flutter/prompts/P09-S4-implement-identity-groups-board.md) was written for the whole of S4 and must not be run as written.
 - [ ] `firebase-security-review` is run on the rules table and the two Functions' checks before they are implemented, and again on the implementation.
 
 ## Order of work
 
-Each step is its own small pull request, with its tests. Rules and Functions run in the emulator only (ADR-0002).
+Each step is its own small pull request, with its tests. Rules and Functions run in the emulator only (ADR-0002). The steps are the ten slices of [P19](../../reviews/2026-11-10-prototype-to-flutter/prompts/P19-build-s4a.md), one for one.
 
-1. **Rules and their tests.** Write `firebase/firestore.rules` from the [rules table](design.md#firestore-rules-as-a-table), workouts and his plan included. Every row gets a positive and a negative test under `tooling/firebase/tests/`. Keep the developer smoke path out of anything but the emulator.
-2. **Session.** `SessionRepository` and its Firebase Auth adapter; the sign-in, create-account and email sign-in screens; the agreement record with its placeholder text.
+1. **Rules and their tests.** Write `firebase/firestore.rules` from the [rules table](design.md#firestore-rules-as-a-table), workouts and his plan included: an exercise or a set is accepted only in the write that creates its finished session, and no client reads or writes a deletion decision. Every row gets a positive and a negative test under `tooling/firebase/tests/`. Keep the developer smoke path out of anything but the emulator.
+2. **Session.** `SessionRepository` and its Firebase Auth adapter; the first-launch terms page and the agreement kept on the phone (S4a-Q1); the sign-in, create-account and email sign-in screens; the agreement record with its placeholder text.
 3. **Rule R2 on the phone.** The chain length column, its migration tested on a real file, the three states, and the day state worked out from them, including every held event that names a newly stored id, whatever its box. This step needs no server and comes before sync.
-4. **The signed-out profile and adoption.** The question "Are these yours?", the second tap on "No", the move after Yes with its record, his plan's move as the design says, and what a confirmed No leaves in place. The plan row's mark, send state and change id are added in this task, before the move, since the move needs them.
-5. **Outbox and upload of events.** The send state on the event row, the sync worker, the server read-back on a denied create.
-6. **Upload of finished workouts and of his plan.** The workout outbox and its send state, written in the finish transaction; upload of a finished workout, its finish event first and its session document last; a workout whose finish event is refused or blocked marked blocked. A change he makes to the plan sent as a replace, with the record of its change id in the same write, and, when the write gets no answer, confirmed by reading that record back from the server; a plan the app made sent only to create the document while his account holds none, and, when the server already holds one, that one stored in its place. That read is the only download in this step; every other download is task 7. FNS-004 is amended in the same pull request: it says today that nothing leaves his phone.
-7. **Download.** A second device fetches its owner's events, finished workouts and plan, stores a workout only when it fits, takes the server's plan unless a change of its own is pending or refused (checked again in the local transaction that applies it), and works out day state; the change from the one-session-per-day key to the check made at start, and the way to open every workout of a day. This step owns the two-device tests, for boxes, for workouts and for the plan.
-8. **Sign-out.** "Sign out of this phone", "Sign out and erase this phone" with its erase record, account switching, taking back a signed-out owner's rest alerts, and the Function for "Sign out everywhere". This adds the `functions/` folder: TypeScript on the Node version CI already uses.
-9. **Account deletion.** The request with its request id, the decision made once per id, the worker, the marker, the sweep, the erase on the phone, and the test that lists every path.
+4. **Local data that sync needs.** The database's key of one session per owner per day becomes the check that starting a workout already makes, which still refuses a second start that day. Train opens every workout of a day by its id, in progress or finished, and says when the day has more than one. The send state of each event and of each finished workout is added, a finished workout's written in the finish transaction, with nothing sent yet. The plan row gains its mark, send state and change id. One migration, tested on a real file. This step needs no server. It comes before adoption, which can put a second workout on a day and puts what it copies in the outboxes.
+5. **The signed-out profile and adoption.** The question "Are these yours?", the second tap on "No", the move after Yes with its record, his plan's move as the design says, and what a confirmed No leaves in place. The same-day adoption tests, each with a restart, are run here: two finished workouts of one day, and two in progress.
+6. **Outbox and upload of events.** The sync worker, which reads each event's send state and carries on after a restart; the server read-back on a denied create.
+7. **Upload of finished workouts and of his plan.** The sync worker reads the workout outbox and carries on after a restart. Upload of a finished workout: its finish event first, then the phone's check of the whole workout, then its session, exercises and sets in one batched write; a workout whose finish event is refused or blocked marked blocked. A change he makes to the plan sent as a replace, with the record of its change id in the same write, and, when the write gets no answer, confirmed by reading that record back from the server; a plan the app made sent only to create the document while his account holds none, and, when the server already holds one, that one stored in its place. That read is the only download in this step; every other download is task 8. FNS-004 is amended in the same pull request: it says today that nothing leaves his phone.
+8. **Download.** A second device fetches its owner's events, finished workouts and plan, stores a workout only when it fits, positions included, takes the server's plan unless a change of its own is pending or refused (checked again in the local transaction that applies it), and works out day state. This step owns the two-device tests, for boxes, for workouts and for the plan.
+9. **Sign-out.** "Sign out of this phone", "Sign out and erase this phone" with its erase record, account switching, taking back a signed-out owner's rest alerts, and the Function for "Sign out everywhere". This adds the `functions/` folder: TypeScript on the Node version CI already uses.
+10. **Account deletion.** The request with its request id, the decision made once per id and kept in a document of its own, the worker, the marker, the sweep, the erase on the phone, and the test that lists every path.
 
 ## Positive tests
 
 - Sign in with each provider the emulator supports, using mock ID tokens for Apple and Google; the session survives a restart.
 - The agreement is recorded once per version with the server's time; a new version prompts again.
+- First launch: the terms page is shown before Today. Until the 18+ box is ticked and he agrees, no other screen can be reached, also after the app is closed and opened again. Once he agrees, the app opens; the version and the time are kept on the phone and are still there after a restart, and Settings shows the version and the day. A new version of the terms shows the page again at the next start, signed in or not.
 - A man with days, a finished workout and a workout in progress in the signed-out profile signs in and answers Yes: every event is in the outbox with its original id, the finished workout is in the workout outbox, the workout in progress is not, his days read the same before and after, the journal is in his account's file and has not left the phone, and the old signed-out profile is gone, replaced by a new, empty one with a new id.
 - A man signs in on a phone whose signed-out profile is empty: he is asked nothing.
 - A man whose signed-out profile holds a day and a plan he set answers Yes: after sync that plan is his account's plan on every phone. A signed-out profile that holds a day and a plan the app made answers Yes into an account whose file on this phone already holds a plan: the account's plan is kept, and nothing is sent for the other. The same into an account whose file is new on this phone: the profile's plan comes across as one the app made, and at the first sync the account's plan replaces it if the server holds one, or it creates the account's plan if not.
@@ -40,7 +44,10 @@ Each step is its own small pull request, with its tests. Rules and Functions run
 - "No" shows the second step, which says the days stay on this phone only; "Go back" returns to "Are these yours?" with nothing recorded; confirming records the No.
 - A box checked in airplane mode is created on the server after reconnect, once.
 - A create whose acknowledgement is lost, then replayed and denied: the server read-back finds the same event and the phone marks it uploaded.
-- A workout finished in airplane mode: after reconnect its finish event is created first, then each set and exercise, then its session document, once each, and the workout is marked uploaded. Sending it again changes nothing on the server.
+- A workout finished in airplane mode: after reconnect its finish event is created first, then its session, exercises and sets in one write, once, and the workout is marked uploaded. Sending it again changes nothing on the server.
+- A whole finished workout, its session, exercises and sets in one write, is accepted by the rules, also with the most documents one workout may have.
+- A workout finished offline after the phone's clock was moved back, so that its finish is earlier than its start, and a workout like it that was finished before the migration: each passes the phone's check, is sent whole with the times the phone stored, and a second device shows it.
+- The sync worker is stopped and started again with one finished workout pending and one uploaded, and one event pending and one uploaded: it sends the pending ones and makes no request for the uploaded ones.
 - A second device signs in and shows the same boxes as the first, and the first device's finished workouts in Train's history and as "last time". Two devices given the same events in different orders show the same boxes.
 - A plan change made in airplane mode: after reconnect the server holds it with its change id, once, and a second device shows it in Train and in the rest-day rule for Today's Workout box. A workout already started on the second device keeps what it prescribed.
 - Two devices change the plan offline: after both reach the server, and each has synced again, both show the change the server received last.
@@ -54,11 +61,15 @@ Each step is its own small pull request, with its tests. Rules and Functions run
 - An event that becomes visible on the server with a time older than the overlap is still stored: by its id when another event waits for it, and by the full pass when nothing does.
 - A downloaded workout for a day that already holds a workout on this phone: both are kept with every set, also after a restart; Train opens the day on the one in progress or else the one finished last, and offers the other; each opens by its id; starting another workout that day is still refused.
 - Adoption when the signed-out profile and his account's file each hold a workout of the same day, with different ids: after Yes and a restart both workouts and all their sets are in his account's file, and only the finished ones are in the workout outbox.
+- Adoption when the signed-out profile and his account's file each hold a workout in progress for the same day: after Yes and a restart, Train says the day has more than one workout and opens each by its id. He finishes one and then the other: each is finished with its own sets, both are in the workout outbox, and the Workout box follows R2 from their two finish events.
 - After "Sign out of this phone" and signing in again as the same man, his days, his workouts, his plan and his journal are there, and unsent events, workouts and a plan change are sent. The warning before he signed out named the plan change that was not sent.
 - After "Sign out and erase this phone" his file and its side files are gone from the phone, he is signed out, and the erase record is gone. Signing in again brings back the days, workouts and plan that had been sent, and not the journal.
+- After "Sign out and erase this phone", and after account deletion, the phone still holds the agreement made on it: the signed-out profile opens without the terms page.
 - A lost acknowledgement replayed at a later server time: the read-back still finds the same event, because `receivedAt` is not compared.
 - After "Sign out everywhere" a second phone's next write is refused at once, although its token has not run out.
-- After account deletion, a walk of every path in the rules table finds no document of his (events, workout sessions, exercises and sets, the plan, agreements), including a nested document seeded under the emulator's smoke path, and after the sweep the marker and the refused ids are gone too. Running the deletion twice gives the same result.
+- After account deletion, a walk of every path in the rules table finds no document of his (events, workout sessions, exercises and sets, the plan, agreements), including a nested document seeded under the emulator's smoke path, and after the sweep the marker and every decision document are gone too. Running the deletion twice gives the same result.
+- More deletion requests of his have been refused than one document could hold, each in a decision document of its own, which the test writes itself: a valid request is then accepted, and its decision and the marker are written in one step.
+- With no deletion under way, a refusal older than two hours is deleted by the sweep, and a send of its id is then decided again.
 - After account deletion on a phone, his file on that phone is gone. If the server refuses the request's id, his file is untouched.
 - A deletion request sent twice with the same id: the second is answered "recorded" for that id, and only one marker exists.
 - He asks to delete on two phones. The second phone's request, with its own id and no decision yet, arrives after the first is recorded: it is answered "recorded" for its own id, and that phone erases its file.
@@ -69,7 +80,7 @@ Rules, in the emulator. Each must be refused.
 
 **Another signed-in man**
 
-- Reads another man's events, workout sessions, exercises, sets, plan, agreements or account state.
+- Reads another man's events, workout sessions, exercises, sets, plan, agreements, account state or deletion decisions.
 - Creates an event or a workout document, or creates or replaces a plan, under another man's path, or under his own path with another man's uid in `owner`.
 - Runs a collection-group query over events or over any workout collection.
 
@@ -84,12 +95,14 @@ Rules, in the emulator. Each must be refused.
 - Updates an event. Deletes an event.
 - Changes an agreement record, or creates one with a time that is not the server's.
 - Writes `account/state`, with any field.
+- Reads, creates, changes or deletes a deletion decision document, on his own path or on another man's.
 
 **Workouts**
 
 - Creates a session, exercise or set document whose document id differs from its `id`, or whose id, `sessionId`, `exerciseId` or `finishEventId` is not a lowercase UUID.
 - Creates one with a field that is not allowed: a note, journal text, his body weight, a rest timer's running end or paused seconds, or a field only the plan has, such as `liftWeekdays`. The fields a session copies from the plan (`program`, `planDay`, `planWeek`) stay allowed. With a wrong type, or a value outside its bound (a negative weight, reps over the bound, more exercises or sets than the bounds allow).
-- Creates a session document with no finish time (W1), or, as proposed, with a finish before its start (see K4).
+- Creates a session document with no finish time (W1), or one whose counts add up to more documents than one write may hold. A finish earlier than its start is not refused: the positive tests cover it.
+- Creates an exercise or a set with no session document in the same write (an orphan piece); in a write whose session document has no finish time, or has another man's uid in `owner`; or for a session that is already on the server.
 - Updates or deletes any workout document.
 - Writes any path under `users/{uid}` that is not in the rules table, such as a second document under `workoutPlan`.
 
@@ -127,21 +140,24 @@ Rules, in the emulator. Each must be refused.
 - A document with the same id and different fields: marked refused with "id in use" and reported.
 - A refused first event followed by a valid tap that replaces it: the second is marked blocked and is never sent. The box on the phone is unchanged, Settings says the other devices will not show it, and the erase warning counts it.
 - An event is never sent before the event it replaces is uploaded.
-- A workout's documents are never sent before its finish event is uploaded, and its session document never before every one of its sets and exercises is confirmed.
+- A workout's documents are never sent before its finish event is uploaded, and never apart: one write holds its session, exercises and sets.
+- A finished workout that the rules would refuse (a value outside its bound, or more pieces than one write holds): the phone's check marks it refused before anything is sent, no request is made for it, and Settings and the erase warning name it.
+- A workout write that is denied: with the session document on the server and every document equal to the phone's, the workout is marked uploaded; with the session document there and a piece missing or different, refused with "id in use"; with no session document there, refused with the denial; with no answer to the read-back, or one from a cache, still pending.
 - A workout in progress is never sent (W1). A rest timer's running end or paused seconds is in no request (W2). The plan is in no request but its own document's, and with only its allowed fields (W3).
 - A plan the app made is never sent while the server holds a plan, so a new phone's default never replaces his plan.
 - A plan change whose read-back, after no answer or after a denial, gets no answer from the server stays pending; a read-back answered from a cache is not accepted.
 - A downloaded plan never replaces a change of his that is not sent yet, nor one that was refused: a refused change and its warning survive a sync that reads a different plan from the server, and a restart.
 - He sets a second plan while the first is on its way, and again while a default's create is on its way: the newer change stays pending and is sent, and no result of the older send marks it uploaded.
-- The pieces of a workout in progress are never sent. The rules cannot refuse an exercise or set document of an unfinished workout, so this is a test of the sync worker; a downloading phone stores no piece without its finished session document.
+- The pieces of a workout in progress are never sent: a test of the sync worker. The rules refuse them as well (under Workouts, above), and a downloading phone stores no piece without its finished session document.
 - A refused plan change (denied, and the server answers that its record is not there): the plan on the phone stays as he set it, it is not sent again unchanged, and Settings and the erase warning name it.
-- A refused piece of a workout: the workout is marked refused, its session document is never sent, and Settings and the erase warning name it.
+- A refused workout write: the workout is marked refused, nothing of it is on the server, and Settings and the erase warning name it.
 - A workout whose finish event is refused, and one whose finish event is blocked behind a refused event: each workout is marked blocked, nothing of it is sent, and Settings and the erase warning name it.
 
 **Downloading a workout**
 
 - A session document whose pieces are not all on the server, or whose counts do not match: nothing of it is stored, and after a full pass it is reported.
 - A set whose `exerciseId` is not one of the session's exercises, or a piece whose `owner` is another uid: nothing of the workout is stored.
+- A workout whose ids, links and counts are right, but in which two exercises share a position, or two sets of one exercise do: nothing of it is stored.
 - A downloaded workout cannot be changed on the phone that downloaded it.
 
 **Rule R2 on the phone**
@@ -155,6 +171,7 @@ Rules, in the emulator. Each must be refused.
 - After that No, he signs out, adds a day of his own while signed out, and signs in again: he is asked nothing, and neither the old data nor the new day is moved or sent. The same for any other account that signs in.
 - The question cannot be closed without an answer. The app is killed while it shows, or while the second step shows: nothing is recorded, and it is asked at the next sign-in.
 - The app is killed after the rows are copied and before the signed-out profile's file is removed, then a different account signs in: the data is not moved again, and the first account's file holds its rows once.
+- One man agrees to the terms on the phone, signed out. Another man signs in on it: the agreement made on the phone is in no request the phone makes, his account's agreement is the one he makes at sign-in, with the server's time, and nothing of the first man's is recorded against it.
 
 **Sign out and erase, cut short**
 
@@ -169,7 +186,7 @@ Rules, in the emulator. Each must be refused.
 
 - A second account on the same phone sees none of the first account's days, workouts, plan or journal, including after the app is killed and reopened.
 - After sign-out nothing of his is returned by any repository, the Firestore SDK holds none of his documents, and the phone holds no rest alert of his.
-- The sync worker reads the events table, the three workout tables and the plan table, and no other. A journal entry written before sign-in is in no request the phone makes, nor is any setting.
+- The sync worker reads the events table with each event's send state, the three workout tables with the workout outbox, and the plan table with its send state, and no other. A journal entry written before sign-in is in no request the phone makes, nor is any setting, nor is a send state.
 - A send that fails leaves the event or workout pending; neither a failed nor a refused send changes what Today or Train shows.
 
 ## Platform evidence
