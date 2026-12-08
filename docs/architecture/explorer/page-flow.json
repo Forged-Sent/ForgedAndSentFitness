@@ -96,7 +96,7 @@
       "type": "contract",
       "label": "S4a contract (FNS-005) is proposed, not approved",
       "waitingOn": "maintainer-approval",
-      "detail": "Sign-in, his days and his finished workouts on his account, sync, sign-out and account deletion. Revised with the answers of 2026-11-28 and merged as PR #108; it still reads proposed. Three questions in it are open (W1, W2, W3), each listed here with its record. Approve it or change it once they are answered. A build prompt replaces P09 only after approval.",
+      "detail": "Sign-in, his days, his finished workouts and his plan on his account, sync, sign-out and account deletion. Revised with the answers of 2026-11-28 (PR #108) and brought into line on 2026-12-07 with the answers to W1, W2 and W3 (A, A and B; the proposal now includes his plan). It still reads proposed, and its known problems K1 to K7 are listed in it, not fixed. Approve it or change it. A build prompt replaces P09 only after approval.",
       "prompts": [
         "p17",
         "p08",
@@ -115,12 +115,12 @@
       "type": "decision",
       "label": "W1: two of his phones change the same workout without seeing each other",
       "waitingOn": "maintainer-decision",
-      "detail": "A: a workout travels once, when it is finished (Claude's pick). B: one phone owns a workout and the others see it. C: every change is an event settled like R2. The contract is written for A; its tasks 6 and 7 wait on this.",
+      "detail": "Decided 2026-12-06: A, a workout travels once, when it is finished, as the contract was written. The other choices were B, one phone owns a workout and the others see it, and C, every change is an event settled like R2.",
       "prompts": [
         "p17"
       ],
       "record": "docs/decisions/2026-11-30-s4a-w1-two-phones-change-one-workout.md",
-      "family": "S4a: questions open in the contract",
+      "family": "S4a: questions W1 to W3 of the contract",
       "evidence": [
         {
           "path": "docs/decisions/2026-11-30-s4a-w1-two-phones-change-one-workout.md"
@@ -132,12 +132,12 @@
       "type": "decision",
       "label": "W2: does a running rest timer leave the phone it was started on?",
       "waitingOn": "maintainer-decision",
-      "detail": "A: never sent (Claude's pick). B: sent, and only the phone that started it alerts. C: sent, and every phone alerts. With W1 answered A, finishing a workout already clears a running rest.",
+      "detail": "Decided 2026-12-07: A, rest-timer state never leaves the phone, as the contract was written. The other choices were B, it is sent and only the phone that started the rest alerts, and C, it is sent and every phone alerts.",
       "prompts": [
         "p17"
       ],
       "record": "docs/decisions/2026-11-30-s4a-w2-rest-timer-state-sync.md",
-      "family": "S4a: questions open in the contract",
+      "family": "S4a: questions W1 to W3 of the contract",
       "evidence": [
         {
           "path": "docs/decisions/2026-11-30-s4a-w2-rest-timer-state-sync.md"
@@ -149,12 +149,12 @@
       "type": "decision",
       "label": "W3: does his workout plan sync?",
       "waitingOn": "maintainer-decision",
-      "detail": "Your answer of 2026-11-28 names logs, and the plan is not a log. Claude's pick: not in S4a.",
+      "detail": "Decided 2026-12-07: B, his plan syncs as one document he replaces, and the change the server receives last wins. Claude's pick was A, not in S4a; the contract now sends his plan.",
       "prompts": [
         "p17"
       ],
       "record": "docs/decisions/2026-11-30-s4a-w3-workout-plan-sync.md",
-      "family": "S4a: questions open in the contract",
+      "family": "S4a: questions W1 to W3 of the contract",
       "evidence": [
         {
           "path": "docs/decisions/2026-11-30-s4a-w3-workout-plan-sync.md"
