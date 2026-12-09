@@ -168,7 +168,7 @@ For the maintainer, and for an AI session on either machine: read this before th
 | The commands | "Everyday simulator commands", run on 2026-11-25 at `49104c9` | "Everyday Android emulator commands", from 2026-11-26 |
 | Host tests | 634 passed, 34 skipped (2026-11-25, `49104c9`) | 732 passed, none skipped (2026-11-26, `cf5f744`) |
 | Device tests that have passed there | The devotional (S1), journal, workout, and journal change-and-delete sets, on 2026-11-25 | Those four, the added-set pair and the upgrade test (dates in `mobile/README.md`); the superset test and the upgrade from the S3 build, on 2026-11-23 (the [workout contract](../features/workout-logging/feature.md)) |
-| Device tests with no run recorded there | The added-set pair, the superset test, the upgrade test, the upgrade from the S3 build | None |
+| Device tests with no run recorded there | The upgrade test, the upgrade from the S3 build and the rest alert test (the added-set pair and the superset test first passed there on 2026-12-09) | None |
 | The app by hand | A debug build only: a simulator does not run a profile build | A profile build, installed with `adb` |
 | Another day's date | Not tried. NOT VERIFIED | The emulator's clock moved with `cmd alarm set-time` |
 | A real phone | None has been connected. Nothing has run on an iPhone | Nothing has run on an Android phone |
@@ -194,7 +194,7 @@ Helper scripts for this emulator (a start that waits for Android, one device tes
 ### Open on the Mac
 
 1. `mobile/README.md` and the S3 row of the work board do not yet record the simulator runs of 2026-11-25: the README says the journal change-and-delete test "has not run on a phone or on iOS" and names only the Android emulator for the workout restart test, and the board says "iOS is built only by CI". The runs are listed in pull request #101.
-2. The added-set pair, the superset test, the upgrade test and the upgrade from the S3 build have no run recorded on the simulator.
+2. The upgrade test, the upgrade from the S3 build and the rest alert test have no run recorded on the simulator. (The added-set pair and the superset test passed there on 2026-12-09, with the device tests added that day: see "Added on 2026-12-09" below.)
 3. Whether the simulator's date can be moved, to look at a lifting day on a rest day, has not been tried.
 4. A profile or release build on a real iPhone: NOT VERIFIED, because none has been connected.
 5. Why `bootstatus` ends with "Data Migration Failed" has not been looked into.
@@ -324,6 +324,74 @@ flutter test integration_test/journal_edit_restart_3_gone_test.dart -d $SIM
 - **The upgrade test** (`upgrade_1`, `upgrade_2`, `upgrade_3`) was not run on the simulator that day. NOT VERIFIED on iOS. Its steps are in [mobile/README.md](../../mobile/README.md).
 - **"Failed to copy plugin cloud_firestore ... rsync ... No such file or directory"** before any build starts: the folder `mobile/build/ios/SourcePackages` is missing, and the `rsync` from Homebrew will not create it. `mkdir -p build/ios/SourcePackages` from `mobile/`, then run the command again. Seen that day after `mobile/build` was deleted; the launcher makes the folder itself.
 - **Disk space.** The first iPhone build in a checkout or worktree puts about 2 GB into its `mobile/build`. That morning the Mac ran out of space during a build ("No space left on device"), and every test failed before it started. `df -h /System/Volumes/Data` shows what is free. `mobile/build` in a worktree that is no longer used can be deleted; the next build makes it again.
+
+#### Added on 2026-12-09
+
+Run that day on the same simulator (one iPhone 17, iOS 27.2, Xcode 27.2, Flutter 3.47.8), from branch `claude/verify-s0-s3-ios`. What each one shows, and where each has passed, is in [mobile/README.md](../../mobile/README.md). Start each set with the app removed, as above.
+
+The two sets that had no Mac recipe, the added-set pair and the superset test:
+
+```bash
+flutter test integration_test/workout_sets_restart_1_add_test.dart -d $SIM --no-uninstall
+flutter test integration_test/workout_sets_restart_2_verify_test.dart -d $SIM
+
+flutter test integration_test/workout_superset_test.dart -d $SIM
+```
+
+The device tests that walk the built screens. Sets of two or three files, each file a new process:
+
+```bash
+flutter test integration_test/settings_restart_1_switch_test.dart -d $SIM --no-uninstall
+flutter test integration_test/settings_restart_2_verify_test.dart -d $SIM
+
+flutter test integration_test/devotional_undo_restart_1_undo_test.dart -d $SIM --no-uninstall
+flutter test integration_test/devotional_undo_restart_2_verify_test.dart -d $SIM
+
+flutter test integration_test/next_day_restart_1_first_day_test.dart -d $SIM --no-uninstall
+flutter test integration_test/next_day_restart_2_day_after_test.dart -d $SIM --no-uninstall
+flutter test integration_test/next_day_restart_3_rest_day_test.dart -d $SIM
+
+flutter test integration_test/last_time_restart_1_this_week_test.dart -d $SIM --no-uninstall
+flutter test integration_test/last_time_restart_2_next_week_test.dart -d $SIM
+
+flutter test integration_test/last_time_moved_restart_1_wednesday_test.dart -d $SIM --no-uninstall
+flutter test integration_test/last_time_moved_restart_2_later_friday_test.dart -d $SIM
+
+flutter test integration_test/rest_restart_1_start_test.dart -d $SIM --no-uninstall
+flutter test integration_test/rest_restart_2_verify_test.dart -d $SIM
+```
+
+Single files, each with the app removed first:
+
+```bash
+flutter test integration_test/workout_finish_check_test.dart -d $SIM
+flutter test integration_test/workout_rest_timer_test.dart -d $SIM
+flutter test integration_test/storage_failure_test.dart -d $SIM
+flutter test integration_test/midnight_reading_test.dart -d $SIM
+flutter test integration_test/midnight_workout_test.dart -d $SIM
+flutter test integration_test/keyboard_journal_test.dart -d $SIM
+flutter test integration_test/keyboard_workout_test.dart -d $SIM
+flutter test integration_test/screens_audit_test.dart -d $SIM
+flutter test integration_test/shell_tabs_test.dart -d $SIM
+```
+
+- **`shell_tabs_test.dart` needs a second Terminal.** When it prints `DEVICE DO: appearance dark`, and then `DEVICE DO: appearance light`, run the matching line within 40 seconds:
+
+  ```bash
+  xcrun simctl ui $SIM appearance dark
+  xcrun simctl ui $SIM appearance light
+  ```
+
+- **The text size is set on the simulator, not by a test.** `screens_audit_test.dart` reports what it finds at whatever size the simulator has:
+
+  ```bash
+  xcrun simctl ui $SIM content_size accessibility-extra-extra-extra-large   # the largest size of Larger Text
+  xcrun simctl ui $SIM content_size large                                   # the default
+  ```
+
+- **A picture of the simulator's screen:** `xcrun simctl io $SIM screenshot <name>.png`. Several tests print `DEVICE SHOT: <name>` where one is worth taking and wait two seconds; nothing depends on it.
+- **The keyboard tests need the simulator's own keyboard.** It opened during a device test here with no window showing. If a test says no keyboard opened, turn "Connect Hardware Keyboard" off.
+- **The first rest of an install opens the phone's prompt about notifications**, and nothing in a session can tap it. `workout_rest_timer_test.dart` and the rest restart pair go on without an answer. `rest_alert_test.dart`, which needs the answer, has not been run on the simulator: NOT VERIFIED on iOS.
 
 ## Everyday Android emulator commands
 
