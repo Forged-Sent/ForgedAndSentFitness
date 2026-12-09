@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forged_and_sent/src/app/forged_sent_app.dart';
 import 'package:forged_and_sent/src/core/date_text.dart';
@@ -258,6 +259,46 @@ void main() {
     );
     expect(bar.color, FsColors.night);
   });
+
+  // One test for each appearance, so that each starts with nothing on
+  // screen: a shell left from the other appearance could otherwise give
+  // the phone its answer before this one is drawn. Only the light one
+  // failed before the shell asked: in the dark theme `MaterialApp` asks
+  // for light figures by itself. The dark one keeps that from changing.
+  for (final phone in Brightness.values) {
+    testWidgets('the shell asks the phone for light figures over the brand '
+        'bar, in ${phone.name} appearance', (tester) async {
+      tester.platformDispatcher.platformBrightnessTestValue = phone;
+      addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+
+      // As a phone in light appearance starts: dark figures on its status
+      // bar, for a light page. The opposite of what the shell must ask for.
+      SystemChrome.setSystemUIOverlayStyle(SystemUiOverlayStyle.dark);
+      await tester.pump();
+      expect(SystemChrome.latestStyle?.statusBarBrightness, Brightness.light);
+      expect(
+        SystemChrome.latestStyle?.statusBarIconBrightness,
+        Brightness.dark,
+      );
+
+      await pumpApp(tester, themeMode: ThemeMode.system);
+      await tester.pumpAndSettle();
+      expect(Theme.of(tester.element(find.byType(FsShell))).brightness, phone);
+
+      // The brand bar is the same dark surface in both themes, so the
+      // clock and the battery the phone draws over it must be light in
+      // both. An iPhone reads how bright the bar behind them is; an
+      // Android phone reads how bright the figures are. This is what the
+      // app last asked of the phone, not what a phone then drew.
+      final style = SystemChrome.latestStyle;
+      expect(style?.statusBarBrightness, Brightness.dark, reason: 'iPhone');
+      expect(
+        style?.statusBarIconBrightness,
+        Brightness.light,
+        reason: 'Android',
+      );
+    });
+  }
 
   testWidgets('a screen reader hears each tab as a button, and which is on', (
     tester,
