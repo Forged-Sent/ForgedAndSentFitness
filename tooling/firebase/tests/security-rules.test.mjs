@@ -4,6 +4,11 @@ import assert from 'node:assert/strict';
 import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { ref, uploadBytes, getMetadata } from 'firebase/storage';
+// The rules of a man's own data (S4a, FNS-005). Loaded here, and not as a test
+// file of its own: `node --test` runs test files side by side, and this file
+// empties the emulator when it starts. Loaded here, every Firestore test runs
+// in one process, one after another.
+import './s4a-own-data.suite.mjs';
 
 const PROJECT = 'demo-forgedandsent';
 let env;
