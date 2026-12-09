@@ -297,6 +297,24 @@ void main() {
         Brightness.light,
         reason: 'Android',
       );
+      // For the phone's own bar at the foot of an Android screen it asks
+      // what `MaterialApp` asked before, in either theme.
+      expect(
+        style?.systemNavigationBarColor,
+        SystemUiOverlayStyle.dark.systemNavigationBarColor,
+      );
+      expect(
+        style?.systemNavigationBarIconBrightness,
+        SystemUiOverlayStyle.dark.systemNavigationBarIconBrightness,
+      );
+
+      // And it is the shell that asks: what is drawn at the top of the
+      // screen, where the framework looks, carries the shell's request. In
+      // the dark theme `MaterialApp` asks the same by itself, so this is
+      // what tells the two apart there.
+      final drawn = tester.binding.renderViews.first.debugLayer!;
+      final atTop = Offset(tester.view.physicalSize.width / 2, 1);
+      expect(drawn.find<SystemUiOverlayStyle>(atTop), FsShell.statusBar);
     });
   }
 

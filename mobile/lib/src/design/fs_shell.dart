@@ -49,12 +49,13 @@ class FsShell extends StatelessWidget {
   /// it is dark (an iPhone reads that), so its figures are light (an
   /// Android phone reads that). The framework reads this from whatever is
   /// drawn at the top of the screen, on every frame, after `MaterialApp`
-  /// has asked for its own default. Nothing is said about the phone's own
-  /// bar at the foot of the screen.
-  static const SystemUiOverlayStyle statusBar = SystemUiOverlayStyle(
-    statusBarBrightness: Brightness.dark,
-    statusBarIconBrightness: Brightness.light,
-  );
+  /// has asked for its own default.
+  ///
+  /// It is the very request `MaterialApp` makes by itself in the dark
+  /// theme, and differs from its request in the light theme in the status
+  /// bar alone. So what is asked for the phone's own bar at the foot of
+  /// an Android screen is what was asked before, in both themes.
+  static const SystemUiOverlayStyle statusBar = SystemUiOverlayStyle.light;
 
   @override
   Widget build(BuildContext context) {
