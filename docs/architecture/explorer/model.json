@@ -185,7 +185,7 @@
         "firebase/storage.rules"
       ],
       "depends": [],
-      "notes": "Rules are deny-by-default outside owner-scoped developer_smoke paths. This is not production-ready group authorization."
+      "notes": "Rules are deny-by-default. They allow a signed-in man his own data under users/{uid}, as the rules table of FNS-005 says (S4a slice 1, built before that contract is approved; no app code uses those paths yet), and the owner-scoped developer_smoke paths. This is not production-ready group authorization."
     },
     {
       "id": "devtools",
@@ -240,7 +240,8 @@
       "files": [
         ".github/workflows/ci-gate.yml",
         "tooling/policy/check.py",
-        "tooling/firebase/tests/security-rules.test.mjs"
+        "tooling/firebase/tests/security-rules.test.mjs",
+        "tooling/firebase/tests/s4a-own-data.suite.mjs"
       ],
       "depends": [],
       "notes": "A passing AI review never replaces GitHub checks or a human decision."

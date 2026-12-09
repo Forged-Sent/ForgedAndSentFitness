@@ -317,6 +317,20 @@ describe('S4a rules (FNS-005, slice 1)', () => {
       await assertSucceeds(commitWorkout(db, uid, workoutOf(uid, ids)));
     });
 
+    test('refused: a session document with no finish time, also when it is sent alone', async () => {
+      const uid = newUid();
+      const db = signedIn(env, uid);
+      const ids = workoutIds(1, 1);
+      const unfinished = workoutOf(uid, ids).session;
+      unfinished.data.finishedAtUtc = null;
+      await assertFails(commitWorkout(db, uid, { session: unfinished }));
+      const neverFinished = workoutOf(uid, ids).session;
+      neverFinished.data = without(neverFinished.data, 'finishedAtUtc');
+      await assertFails(commitWorkout(db, uid, { session: neverFinished }));
+      // The same workout, finished and whole, is accepted.
+      await assertSucceeds(commitWorkout(db, uid, workoutOf(uid, ids)));
+    });
+
     test('refused: an exercise or a set for a session that is already on the server', async () => {
       const uid = newUid();
       const db = signedIn(env, uid);
