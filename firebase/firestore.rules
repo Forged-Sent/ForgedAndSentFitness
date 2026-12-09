@@ -64,9 +64,11 @@ service cloud.firestore {
 
     // A sign-in of S4a: Apple, Google, or email and password. A session with
     // no account behind it, such as the one the app's emulator health check
-    // makes, is a signed-out phone to these rules.
+    // makes, is a signed-out phone to these rules. So is a token that does not
+    // say when its session began: it could not be held against a cutoff.
     function isAccountSignIn() {
-      return request.auth.token.firebase.sign_in_provider in ['password', 'google.com', 'apple.com'];
+      return request.auth.token.firebase.sign_in_provider in ['password', 'google.com', 'apple.com']
+        && request.auth.token.auth_time is number;
     }
 
     // The two conditions every "Own" row carries, from one document read.
@@ -76,6 +78,12 @@ service cloud.firestore {
     // No document, or a document without a field, means it never happened.
     // A session passes the first only if it began (auth_time, whole seconds,
     // unchanged by a token refresh) in a later second than the cutoff.
+    //
+    // Both Functions must change their own field only and leave the other in
+    // place. Once the marker is gone these rules cannot tell a token made
+    // before a deletion from any other, so the deletion worker removes it
+    // last, and only when no token of his can still be valid (design, account
+    // deletion, step 6).
     function sessionStands(uid) {
       let state = get(/databases/$(database)/documents/users/$(uid)/account/state);
       return state == null
@@ -201,7 +209,14 @@ service cloud.firestore {
     // finished, with his uid in owner. So no piece is ever on the server
     // without its finished session. The rules cannot count the pieces of a
     // write: the phone sends a workout whole, and a phone that downloads one
-    // stores none of a workout that does not fit.
+    // stores none of a workout that does not fit. Nor can they check that a
+    // set's exercise is in the same write: that would be a read for each
+    // exercise, and a batched write may make 20.
+    //
+    // A session that is absent before the write and there after it was
+    // created by this write, so its own rule has already checked its owner
+    // and its finish time. The last two conditions repeat that, so that this
+    // rule stands on its own.
     function isCreatedWithItsSession(uid, sessionId) {
       let sessionAfter = getAfter(/databases/$(database)/documents/users/$(uid)/workoutSessions/$(sessionId));
       return !exists(/databases/$(database)/documents/users/$(uid)/workoutSessions/$(sessionId))

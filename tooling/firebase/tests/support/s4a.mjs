@@ -15,6 +15,7 @@ import { Timestamp, doc, serverTimestamp, setDoc, writeBatch } from 'firebase/fi
 
 export const PROJECT = 'demo-forgedandsent';
 export const RULES_FILE = 'firebase/firestore.rules';
+export const STORAGE_RULES_FILE = 'firebase/storage.rules';
 export const FIRESTORE = { host: '127.0.0.1', port: 8080 };
 export const STORAGE = { host: '127.0.0.1', port: 9199 };
 export const BUCKET = 'gs://demo-forgedandsent.appspot.com';
@@ -23,29 +24,53 @@ export function rulesText() {
   return readFileSync(RULES_FILE, 'utf8');
 }
 
-export function openEnvironment(firestoreRules = rulesText()) {
+export function storageRulesText() {
+  return readFileSync(STORAGE_RULES_FILE, 'utf8');
+}
+
+// A ruleset as it must be before any cloud project: its marked smoke path
+// taken out, from the BEGIN line to the END line.
+export function withoutSmokePath(text) {
+  const begin = text.indexOf('// BEGIN developer smoke path');
+  const end = text.indexOf('// END developer smoke path');
+  if (begin < 0 || end < begin) {
+    throw new Error('the ruleset does not mark where its smoke path begins and ends');
+  }
+  return text.slice(0, begin) + text.slice(text.indexOf('\n', end) + 1);
+}
+
+export function openEnvironment(firestoreRules = rulesText(), storageRules = storageRulesText()) {
   return initializeTestEnvironment({
     projectId: PROJECT,
     firestore: { ...FIRESTORE, rules: firestoreRules },
-    storage: { ...STORAGE, rules: readFileSync('firebase/storage.rules', 'utf8') },
+    storage: { ...STORAGE, rules: storageRules },
   });
 }
 
 // ---- who is asking ---------------------------------------------------------
 
 export const newUid = () => `man-${randomUUID()}`;
-export const newId = () => randomUUID();
+// Every id made here holds a letter, so that its uppercase form differs.
+export const newId = () => {
+  let id = randomUUID();
+  while (!/[a-f]/.test(id)) id = randomUUID();
+  return id;
+};
 export const nowSeconds = () => Math.floor(Date.now() / 1000);
 
 // A test token for a man signed in as S4a signs him in. `began` is the second
 // his session began (the token's auth_time); `issued` is when this token was
 // made, which moves on every refresh while `began` stays.
-function tokenOf({ provider = 'password', began, issued } = {}) {
+// `omit` leaves a claim out of the token altogether: 'provider' or 'auth_time'.
+function tokenOf({ provider = 'password', began, issued, omit = [] } = {}) {
   const authTime = began ?? nowSeconds() - 60;
   return {
-    auth_time: authTime,
+    // A key that is undefined is dropped when the token is written out.
+    auth_time: omit.includes('auth_time') ? undefined : authTime,
     iat: issued ?? Math.max(authTime, nowSeconds() - 30),
-    firebase: { sign_in_provider: provider, identities: {} },
+    firebase: omit.includes('provider')
+      ? { identities: {} }
+      : { sign_in_provider: provider, identities: {} },
   };
 }
 

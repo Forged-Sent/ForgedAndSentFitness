@@ -1,9 +1,22 @@
 rules_version = '2';
+
+// Forged & Sent: Storage. S4a keeps nothing in Storage, and no client stores,
+// lists or deletes anything here (FNS-005's rules table: "all of Storage: No").
+// These rules run in the Local Emulator Suite only.
 service firebase.storage {
   match /b/{bucket}/o {
+    // BEGIN developer smoke path (emulator only)
+    // The emulator check the app makes when it starts asks after an object
+    // that is not there, to see that Storage answers. Its owner may ask that;
+    // nobody stores anything, so nothing here can outlive an account. Before
+    // any ruleset is used with a cloud project, everything from the BEGIN
+    // line to the END line is removed; a test does that and finds the path
+    // refused.
     match /developer_smoke/{userId}/{allPaths=**} {
-      allow read, write: if request.auth != null && request.auth.uid == userId;
+      allow get: if request.auth != null && request.auth.uid == userId;
     }
+    // END developer smoke path
+
     match /{allPaths=**} {
       allow read, write: if false;
     }

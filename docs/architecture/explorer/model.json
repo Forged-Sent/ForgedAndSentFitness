@@ -185,7 +185,7 @@
         "firebase/storage.rules"
       ],
       "depends": [],
-      "notes": "Rules are deny-by-default. They allow a signed-in man his own data under users/{uid}, as the rules table of FNS-005 says (S4a slice 1, built before that contract is approved; no app code uses those paths yet), and the owner-scoped developer_smoke paths. This is not production-ready group authorization."
+      "notes": "Rules are deny-by-default. They allow a signed-in man his own data under users/{uid}, as the rules table of FNS-005 says (S4a slice 1, built before that contract is approved; no app code uses those paths yet), and the owner-scoped developer_smoke path of Firestore. In Storage no client stores anything; the owner of the smoke path there may only ask after an object, as the app's start-up check does. This is not production-ready group authorization."
     },
     {
       "id": "devtools",

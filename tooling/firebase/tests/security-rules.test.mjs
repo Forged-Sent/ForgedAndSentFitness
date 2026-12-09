@@ -52,12 +52,16 @@ test('Firestore: everything outside developer_smoke is denied', async () => {
   await assertFails(getDoc(doc(alice.firestore(), 'private_prayers', 'secret-1')));
 });
 
-test('Storage: owner can write local smoke object, other user cannot', async () => {
+// Changed in S4a slice 1. S4a keeps nothing in Storage (FNS-005's rules table:
+// "all of Storage: No"), so the smoke path there is now only what the health
+// check asks, below: its owner asks after an object. Nobody stores one. Before
+// that change this test expected the owner's upload to be accepted.
+test('Storage: nobody writes a smoke object, its owner included', async () => {
   const alice = env.authenticatedContext('alice');
   const bob = env.authenticatedContext('bob');
   const storageA = alice.storage('gs://demo-forgedandsent.appspot.com');
   const storageB = bob.storage('gs://demo-forgedandsent.appspot.com');
-  await assertSucceeds(uploadBytes(ref(storageA, 'developer_smoke/alice/photo.txt'), new Uint8Array([1, 2, 3])));
+  await assertFails(uploadBytes(ref(storageA, 'developer_smoke/alice/photo.txt'), new Uint8Array([1, 2, 3])));
   await assertFails(uploadBytes(ref(storageB, 'developer_smoke/alice/other.txt'), new Uint8Array([4])));
 });
 
