@@ -19,7 +19,7 @@ import {
   Timestamp, collection, collectionGroup, deleteDoc, doc, getDoc, getDocs, query,
   serverTimestamp, setDoc, updateDoc, where, writeBatch,
 } from 'firebase/firestore';
-import { deleteObject, getMetadata, listAll, ref, uploadBytes } from 'firebase/storage';
+import { deleteObject, getBytes, getMetadata, listAll, ref, uploadBytes } from 'firebase/storage';
 import {
   BUCKET, agreementData, asServer, changeData, commitPlan, commitWorkout, eventData, exerciseData,
   newId, newUid, nowSeconds, openEnvironment, planData, planOf, rulesText,
@@ -681,19 +681,28 @@ describe('S4a rules (FNS-005, slice 1)', () => {
   describe('a day must be a day of the calendar (D6; F14)', () => {
     const pad = (n) => String(n).padStart(2, '0');
     const MONTH_DAYS_2026 = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
-    // The last day of every month of 2026, and 29 February of leap years:
-    // divisible by 4 (2024, 2028), and by 400 (2000).
+    // The last day of every month of 2026, the first of a month, and 29
+    // February of leap years: divisible by 4 (each kind of last two digits:
+    // 2004, 2012, 2024, 2028, 2032), and by 400 (1600, 2000, 2400).
     const DAYS = [
       ...MONTH_DAYS_2026.map((last, month) => `2026-${pad(month + 1)}-${pad(last)}`),
-      '2024-02-29', '2028-02-29', '2000-02-29',
+      '2026-01-01',
+      '2004-02-29', '2012-02-29', '2024-02-29', '2028-02-29', '2032-02-29',
+      '1600-02-29', '2000-02-29', '2400-02-29',
     ];
     // The day after the last of each month of 30 days; 29, 30 and 31
     // February of a year that is not a leap year; 29 February of a year
     // divisible by 100 and not by 400.
+    // Also years that are not divisible by 4 (2001, 2013, 2025), centuries
+    // not divisible by 400 (2200, 2300), day 00 and 32, a month of 00 and
+    // 13, text around the date, and a number in place of the text.
     const NOT_DAYS = [
       '2026-04-31', '2026-06-31', '2026-09-31', '2026-11-31',
       '2026-02-29', '2027-02-29', '2026-02-30', '2026-02-31',
-      '2100-02-29', '1900-02-29',
+      '2100-02-29', '1900-02-29', '2200-02-29', '2300-02-29',
+      '2001-02-29', '2013-02-29', '2025-02-29',
+      '2026-01-00', '2026-01-32', '2026-00-10', '2026-13-10',
+      ' 2026-01-31', '2026-01-31 ', '2026-01-31T00:00', 20260131,
     ];
 
     test('his event: a local date that does not exist is refused; the last day of every month, and 29 February of a leap year, are accepted', async () => {
@@ -1151,7 +1160,7 @@ describe('S4a rules (FNS-005, slice 1)', () => {
         const missing = ref(storage, HEALTH_CHECK(uid));
         await assert.rejects(getMetadata(missing), notFound);
         // Any other object under his prefix is refused, also one of the same
-        // name further down, and also a download of the one object.
+        // name further down.
         await assertFails(getMetadata(ref(storage, `developer_smoke/${uid}/other.txt`)));
         await assertFails(getMetadata(ref(storage, `developer_smoke/${uid}/nested/__healthcheck_missing__.txt`)));
         await assertFails(getMetadata(ref(storage, `developer_smoke/${uid}/__healthcheck_missing__.txt.bak`)));
@@ -1164,6 +1173,58 @@ describe('S4a rules (FNS-005, slice 1)', () => {
       await assertFails(getMetadata(ref(other, HEALTH_CHECK(uid))));
       await assertFails(uploadBytes(ref(other, `developer_smoke/${uid}/photo.txt`), new Uint8Array([1])));
       await assertFails(getMetadata(ref(env.unauthenticatedContext().storage(BUCKET), HEALTH_CHECK(uid))));
+    });
+
+    // The rule allows the one object only while it is not there: asking
+    // after it answers "not found", and nothing stored under that name, by
+    // a fixture or by a privileged writer, can be read or downloaded through
+    // it. The test stores it with the rules switched off to reach that case.
+    test('in Storage the health check\'s object, once something is stored under its name, is refused to its owner: its details and its contents', async () => {
+      const uid = newUid();
+      await env.withSecurityRulesDisabled(async (context) => {
+        await uploadBytes(ref(context.storage(BUCKET), HEALTH_CHECK(uid)), new Uint8Array([1, 2, 3]));
+      });
+      for (const provider of ['password', 'anonymous']) {
+        const storage = signedInStorage(env, uid, { provider });
+        await assertFails(getMetadata(ref(storage, HEALTH_CHECK(uid))));
+        await assertFails(getBytes(ref(storage, HEALTH_CHECK(uid))));
+      }
+      // Another man's object of that name, not there, still answers "not
+      // found" to its own owner.
+      const other = newUid();
+      await assert.rejects(getMetadata(ref(signedInStorage(env, other), HEALTH_CHECK(other))), notFound);
+    });
+
+    // The same edge cases as the Firestore rules' account state: an empty
+    // state document refuses nothing; a marker with no content is a marker;
+    // a cutoff that is not a time refuses; a token that does not say when
+    // its session began cannot pass a cutoff. And a name one segment longer
+    // than the object's is refused.
+    test('in Storage the health check\'s object reads the account state as the Firestore rules do, and a longer name is refused', async () => {
+      const notFoundFor = (uid, options) =>
+        assert.rejects(getMetadata(ref(signedInStorage(env, uid, options), HEALTH_CHECK(uid))), notFound);
+      const refusedFor = (uid, options) =>
+        assertFails(getMetadata(ref(signedInStorage(env, uid, options), HEALTH_CHECK(uid))));
+
+      const empty = newUid();
+      await asServer(env, (server) => setDoc(statePath(server, empty), {}));
+      await notFoundFor(empty);
+
+      const nullMarker = newUid();
+      await asServer(env, (server) => setDoc(statePath(server, nullMarker), { deletion: null }));
+      await refusedFor(nullMarker);
+
+      const textCutoff = newUid();
+      await asServer(env, (server) => setDoc(statePath(server, textCutoff), { signOutEverywhereAt: 'yesterday' }));
+      await refusedFor(textCutoff);
+
+      const noAuthTime = newUid();
+      await setSignOutEverywhere(env, noAuthTime, (nowSeconds() - 600) * 1000);
+      await refusedFor(noAuthTime, { omit: ['auth_time'] });
+      await notFoundFor(noAuthTime);
+
+      const longer = newUid();
+      await assertFails(getMetadata(ref(signedInStorage(env, longer), `${HEALTH_CHECK(longer)}/child`)));
     });
 
     test('in Storage the health check\'s object carries the two conditions: a session that began before "Sign out everywhere", or any session while his account is being deleted, is refused', async () => {

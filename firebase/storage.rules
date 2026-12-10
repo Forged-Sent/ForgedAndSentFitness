@@ -28,9 +28,12 @@ service firebase.storage {
         );
     }
 
+    // Only while the object is not there: the answer is "not found", and
+    // nothing stored under this name could be read or downloaded through it.
     match /developer_smoke/{userId}/__healthcheck_missing__.txt {
       allow get: if request.auth != null
         && request.auth.uid == userId
+        && resource == null
         && sessionStands(userId);
     }
     // END developer smoke path
