@@ -28,7 +28,7 @@ Slice 1 of S4a, the Firestore and Storage rules of a man's own data and their te
 
 - **K24** is an accepted limit, as the decision D5 of the same day (record `2026-12-09-d5-fns-005-k8-to-k28-fixed-k12-and-k24-accepted`) records it. A review finding that is K24, or the limit K23 names, or F20, does not stop the stack of S4a's slices. The tests that pin it stay.
 - **The Storage smoke path** is the one path the app's start-up health check asks for, `developer_smoke/{uid}/__healthcheck_missing__.txt`. FNS-005's rules table gains a row for it in the pull request that adds this record, beside the Firestore smoke path's row; until then its "all of Storage" row denied it.
-- **Impossible dates** are refused. FNS-005's rules table already refuses "a start day that is not a date"; this answer says a date that does not exist is one.
+- **Impossible dates** are refused. FNS-005's negative tests already refuse "a start day that is not a date" (tasks page, under The plan); this answer says a date that does not exist is one. The rules table does not yet say so in its bounds: that is known problem K38.
 
 How slice 1 applies them is not part of the answer. The maintainer's instructions for the overnight run of 2026-12-09 say how, for pull request 171: "the Storage smoke path allows only the one path the start-up health check asks, with the same two conditions as the rest; a test that another object under his prefix is refused. Impossible dates (such as 2026-02-31, and 29 February outside a leap year) are refused for startDay and localDate, with tests for each month length and a leap year." Pull request 171 applies them, and says so. This record does not approve FNS-005 or slice 1.
 
