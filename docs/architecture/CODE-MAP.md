@@ -494,6 +494,7 @@ flowchart LR
     N93 --> N26
     N93 --> N27
     N93 --> N46
+    N94 --> N6
     N94 --> N9
     N94 --> N15
     N94 --> N16
@@ -523,6 +524,7 @@ flowchart LR
 - fn start()
 - fn _connectAndStart()
 - fn Function()
+- fn openStartupStore()
 
 ### mobile/lib/src/alerts/local_notification_rest_alerts.dart
 
@@ -984,6 +986,8 @@ flowchart LR
 - fn signIn()
 - fn agreeToCurrentTerms()
 - fn settleOwedAgreement()
+- fn _settle()
+- fn signOut()
 - fn _settleState()
 - fn _setState()
 - fn _isCurrent()
@@ -1045,6 +1049,7 @@ flowchart LR
 
 - class AccountAgreement
 - fn asksForTerms()
+- fn settledFor()
 - class AccountAgreementNotifier
 - fn set()
 - class PhoneAgreementNotifier
@@ -1079,6 +1084,7 @@ flowchart LR
 - class TermsPage
 - class _TermsPageState
 - fn _agree()
+- fn _signOut()
 - fn build()
 
 ### mobile/lib/src/features/today/data/day_repository.dart
@@ -1373,6 +1379,7 @@ flowchart LR
 - fn locked()
 - class WorkoutWrites
 - fn add()
+- fn run()
 - fn settled()
 - fn waiting()
 - class WorkoutViewModel

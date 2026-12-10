@@ -14,9 +14,18 @@ import 'package:forged_and_sent/src/features/terms/application/terms_gate.dart';
 import 'package:forged_and_sent/src/features/terms/data/phone_agreement_store.dart';
 import 'package:forged_and_sent/src/features/terms/domain/terms.dart';
 
+import 'package:forged_and_sent/src/core/local_date.dart';
+import 'package:forged_and_sent/src/features/settings/data/settings_repository.dart';
+import 'package:forged_and_sent/src/features/workout/presentation/workout_view_model.dart';
 import 'package:forged_and_sent/src/firebase/firebase_session_repository.dart';
 
 import '../../support/fs_test_support.dart';
+
+/// Settings whose agreement cannot be read.
+class _UnreadableSettings extends MemorySettingsRepository {
+  @override
+  Future<String?> owedAgreement() async => throw StateError('unreadable');
+}
 
 /// Signed in as man1; its record waits for the test to answer.
 class _SlowRefusal extends FakeSessionRepository {
@@ -346,13 +355,69 @@ void main() {
       expect(shown(), 'man1');
     });
 
-    test(
-      'the profile id starts with local-; any other owner is an account',
-      () {
-        expect(ActiveStore.isAccountOwner('local-test'), isFalse);
-        expect(ActiveStore.isAccountOwner('abc123'), isTrue);
-      },
-    );
+    test('the profile id starts with local-, the store that keeps nothing is '
+        'preview; any other owner is an account', () {
+      expect(ActiveStore.isAccountOwner('local-test'), isFalse);
+      expect(ActiveStore.isAccountOwner('abc123'), isTrue);
+      // The store that stands in when no file opened (the Mac's finding of
+      // 2026-12-10): never taken for an account, so its file is never
+      // opened a second time.
+      expect(
+        ActiveStore.isAccountOwner(LocalStore.inMemory().ownerId),
+        isFalse,
+      );
+    });
+
+    test('two asks for the profile at once open its file once', () async {
+      var opens = 0;
+      final gate = Completer<LocalStore>();
+      final c = ProviderContainer(
+        overrides: [
+          startupStoreProvider.overrideWithValue(closing('man1')),
+          accountStoreOpenerProvider.overrideWithValue(
+            (String uid) async => closing(uid),
+          ),
+          profileStoreOpenerProvider.overrideWithValue(() {
+            opens++;
+            return gate.future;
+          }),
+        ],
+      );
+      addTearDown(c.dispose);
+      final s = c.read(activeStoreProvider.notifier);
+      final first = s.showProfile();
+      final second = s.showProfile();
+      await turn();
+      gate.complete(profile);
+      await Future.wait(<Future<void>>[first, second]);
+      expect(opens, 1);
+      expect(c.read(localStoreProvider), same(profile));
+    });
+
+    test('a workout change made before his session ended is stored in his '
+        'own file: the file is closed only after it', () async {
+      final first = stores().showAccount('man1');
+      await turn();
+      final man1 = closing('man1');
+      pending['man1']!.complete(man1);
+      await first;
+
+      final writes = container.read(workoutWritesProvider);
+      final release = Completer<void>();
+      var stored = false;
+      final change = writes.add(const LocalDate(2026, 12, 10), () async {
+        await release.future;
+        stored = true;
+      });
+      await stores().showProfile();
+      expect(closed, isEmpty);
+
+      release.complete();
+      expect(await change, isTrue);
+      expect(stored, isTrue);
+      await turn();
+      expect(closed, <String>['man1']);
+    });
   });
 
   group('the agreement and the session', () {
@@ -431,6 +496,71 @@ void main() {
       await container.read(sessionActionsProvider).settleOwedAgreement();
       expect(await man1.settings.owedAgreement(), currentTermsVersion);
       expect(container.read(termsAgreedProvider), isTrue);
+    });
+
+    test('settles asked for at once send one record', () async {
+      await man1.settings.setOwedAgreement(currentTermsVersion);
+      final actions = container.read(sessionActionsProvider);
+      await Future.wait(<Future<void>>[
+        actions.settleOwedAgreement(),
+        actions.settleOwedAgreement(),
+      ]);
+      expect(sessions.recordCalls, 1);
+      expect(
+        container.read(accountAgreementProvider).state,
+        AccountAgreementState.agreed,
+      );
+    });
+
+    test('a late record of an older version never takes the place of the '
+        'current version\'s mark', () async {
+      await man1.settings.setRecordedAgreement(currentTermsVersion);
+      await man1.settings.setOwedAgreement('placeholder-0');
+      await container.read(sessionActionsProvider).settleOwedAgreement();
+      expect(await man1.settings.recordedAgreement(), currentTermsVersion);
+      expect(await man1.settings.owedAgreement(), isNull);
+      expect(container.read(termsAgreedProvider), isTrue);
+    });
+
+    test('a note owed, the server unreachable: the state says owed, so '
+        'Settings does not say it is recorded', () async {
+      await man1.settings.setOwedAgreement(currentTermsVersion);
+      sessions.reachable = false;
+      await container.read(sessionActionsProvider).settleOwedAgreement();
+      expect(
+        container.read(accountAgreementProvider).state,
+        AccountAgreementState.owed,
+      );
+    });
+
+    test('a file that cannot be read: nothing of his is known to be agreed, '
+        'and the state says so for the app to offer Try again', () async {
+      final broken = LocalStore(
+        ownerId: 'man1',
+        days: man1.days,
+        journal: man1.journal,
+        settings: _UnreadableSettings(),
+        workouts: man1.workouts,
+        close: () async {},
+      );
+      final c = ProviderContainer(
+        overrides: [
+          startupStoreProvider.overrideWithValue(broken),
+          sessionRepositoryProvider.overrideWithValue(sessions),
+          phoneAgreementStoreProvider.overrideWithValue(
+            MemoryPhoneAgreementStore(),
+          ),
+          startupPhoneAgreementProvider.overrideWithValue(null),
+        ],
+      );
+      addTearDown(c.dispose);
+      await expectLater(
+        c.read(sessionActionsProvider).settleOwedAgreement(),
+        throwsStateError,
+      );
+      final state = c.read(accountAgreementProvider);
+      expect(state.state, AccountAgreementState.unreadable);
+      expect(state.settledFor('man1'), isFalse);
     });
 
     test('a refusal that comes after a slow write is still a refusal: the '

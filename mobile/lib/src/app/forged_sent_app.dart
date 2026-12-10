@@ -139,6 +139,10 @@ class _ForgedSentAppState extends ConsumerState<ForgedSentApp> {
     // may change: it waits one turn of the event loop.
     await Future<void>.value();
     if (!mounted) return;
+    // No file could be opened at start: the app runs on a store that keeps
+    // nothing and shows the status page (FNS-002). Whoever the session
+    // names, no file is opened again behind it.
+    if (widget.storageFailed) return;
     final stores = ref.read(activeStoreProvider.notifier);
     try {
       switch (session) {
@@ -176,6 +180,17 @@ class _ForgedSentAppState extends ConsumerState<ForgedSentApp> {
   @override
   Widget build(BuildContext context) {
     final status = ref.watch(storeStatusProvider);
+    final session = ref.watch(currentSessionProvider);
+    final account = ref.watch(accountAgreementProvider);
+    // Signed in, his file is shown only once it is known to hold his own
+    // agreement: until it has been read, nothing of his is shown, and if it
+    // cannot be read the app offers to try again. The terms page is the
+    // router's when his file holds none.
+    final accountUnsettled =
+        !widget.storageFailed &&
+        session is SignedIn &&
+        !account.asksForTerms &&
+        !account.settledFor(session.uid);
     return MaterialApp.router(
       title: 'Forged & Sent',
       // The corner ribbon would sit on top of the brand bar.
@@ -189,6 +204,15 @@ class _ForgedSentAppState extends ConsumerState<ForgedSentApp> {
       // be opened, the app says so and offers to try again, on the terms
       // page too, where agreeing needs his file.
       builder: (BuildContext context, Widget? child) {
+        if (widget.storageFailed) return child ?? const SizedBox.shrink();
+        if (status == StoreStatus.ready && accountUnsettled) {
+          return _StoreNotReady(
+            failed:
+                account.state == AccountAgreementState.unreadable &&
+                account.uid == session.uid,
+            onRetry: _settleOwedAgreement,
+          );
+        }
         if (status == StoreStatus.ready ||
             (status == StoreStatus.opening && !_termsAgreed.value)) {
           return child ?? const SizedBox.shrink();

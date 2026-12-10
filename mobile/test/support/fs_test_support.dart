@@ -696,6 +696,7 @@ class FakeSessionRepository implements SessionRepository {
     String version, {
     required String uid,
   }) async {
+    recordCalls++;
     final state = _current;
     if (state is! SignedIn || state.uid != uid || !reachable) {
       return AgreementRecord.unreachable;
@@ -706,6 +707,9 @@ class FakeSessionRepository implements SessionRepository {
     }
     return AgreementRecord.recorded;
   }
+
+  /// How many times an agreement record was asked for, made or not.
+  int recordCalls = 0;
 
   /// When true, the server answers every agreement record with a refusal.
   bool refuseRecords = false;
@@ -857,6 +861,7 @@ Future<AppHarness> pumpApp(
         ),
   );
   var issued = 0;
+  LocalStore? signedOutProfile;
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
@@ -867,7 +872,13 @@ Future<AppHarness> pumpApp(
             () => testStore(ownerId: uid),
           ),
         ),
-        profileStoreOpenerProvider.overrideWithValue(() async => harness.store),
+        // The signed-out profile's own store: the one the app started with,
+        // unless that is an account's, which is never the profile's.
+        profileStoreOpenerProvider.overrideWithValue(
+          () async => ActiveStore.isAccountOwner(harness.store.ownerId)
+              ? (signedOutProfile ??= testStore())
+              : harness.store,
+        ),
         sessionRepositoryProvider.overrideWithValue(harness.sessions),
         phoneAgreementStoreProvider.overrideWithValue(harness.agreements),
         startupPhoneAgreementProvider.overrideWithValue(

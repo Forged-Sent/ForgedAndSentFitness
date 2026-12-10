@@ -62,6 +62,17 @@ class _TermsPageState extends ConsumerState<TermsPage> {
     if (kept) widget.onAgreed();
   }
 
+  Future<void> _signOut() async {
+    if (_saving) return;
+    setState(() => _saving = true);
+    try {
+      await ref.read(sessionActionsProvider).signOut();
+    } catch (_) {
+      // Still signed in: the page stays, and he can try again.
+    }
+    if (mounted) setState(() => _saving = false);
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = FsColors.of(context);
@@ -132,6 +143,17 @@ class _TermsPageState extends ConsumerState<TermsPage> {
                       label: 'I agree',
                       onPressed: _ticked && !_saving ? _agree : null,
                     ),
+                    if (account.asksForTerms) ...<Widget>[
+                      // His account's record is asked for here; if the
+                      // server will not take it, he can still leave his
+                      // account and use the phone signed out.
+                      const SizedBox(height: 10),
+                      FsButton.ghost(
+                        key: const ValueKey<String>('fs-terms-sign-out'),
+                        label: 'Sign out of this phone',
+                        onPressed: _saving ? null : _signOut,
+                      ),
+                    ],
                     if (refused) ...<Widget>[
                       const SizedBox(height: 8),
                       Semantics(

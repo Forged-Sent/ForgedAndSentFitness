@@ -182,16 +182,33 @@ Future<void> _connectAndStart(
   }
   // A session the phone kept opens his own file, never the signed-out
   // profile's (FNS-005: "locked to his account"), also when the emulators'
-  // check failed.
-  final current = sessions.current;
-  start(
-    'emulator',
-    await openLocalStoreOrFallback(
-      current is SignedIn
-          ? () => openAccountStore(current.uid)
-          : openLocalStore,
-    ),
-    sessions,
-    startupError: healthError,
-  );
+  // check failed. The session is read again once the file is open: if it
+  // changed meanwhile, that file is closed and the right one opened, so the
+  // app never starts on the previous owner's file.
+  var startup = await openStartupStore(sessions.current);
+  for (var tries = 0; tries < 3; tries++) {
+    if (startup.storageFailed ||
+        ownerOfSession(sessions.current) == startup.store.ownerId ||
+        (sessions.current is SignedOut &&
+            !ActiveStore.isAccountOwner(startup.store.ownerId))) {
+      break;
+    }
+    await startup.store.close();
+    startup = await openStartupStore(sessions.current);
+  }
+  start('emulator', startup, sessions, startupError: healthError);
 }
+
+/// The store the app starts with for [session]: his own file, or the
+/// signed-out profile's; a store that keeps nothing if neither opens.
+Future<StartupStore> openStartupStore(SessionState session) =>
+    openLocalStoreOrFallback(
+      session is SignedIn
+          ? () => openAccountStore(session.uid)
+          : openLocalStore,
+    );
+
+/// The owner whose file [session] asks for: his uid, or null when signed
+/// out.
+String? ownerOfSession(SessionState session) =>
+    session is SignedIn ? session.uid : null;

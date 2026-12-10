@@ -9,6 +9,7 @@ import 'package:forged_and_sent/src/features/session/presentation/sign_in_page.d
 import 'package:forged_and_sent/src/features/terms/domain/terms.dart';
 import 'package:forged_and_sent/src/features/today/presentation/today_page.dart';
 import 'package:forged_and_sent/src/features/journal/presentation/journal_entry_page.dart';
+import 'package:forged_and_sent/src/app/forged_sent_app.dart';
 import 'package:forged_and_sent/src/app/local_store.dart';
 import 'package:forged_and_sent/src/app/shell_destinations.dart';
 import 'package:forged_and_sent/src/features/terms/presentation/terms_page.dart';
@@ -502,6 +503,59 @@ void main() {
         await tester.runAsync(own.settings.recordedAgreement),
         currentTermsVersion,
       );
+    });
+
+    testWidgets('no file could be opened at start, his session restored: the '
+        'status page shows (FNS-002), and no file is opened again behind it '
+        '(the Mac\'s finding of 2026-12-10)', (tester) async {
+      final sessions = FakeSessionRepository(
+        signedInAs: const SignedIn(uid: 'man4', method: SignInMethod.apple),
+      );
+      final app = await pumpApp(
+        tester,
+        sessions: sessions,
+        store: LocalStore.inMemory(),
+        storageFailed: true,
+      );
+      expect(find.byType(FoundationHomeScreen), findsOneWidget);
+      expect(
+        find.text(
+          'Local storage could not be opened. Nothing is saved on this device.',
+        ),
+        findsOneWidget,
+      );
+      expect(byKey('fs-store-not-ready'), findsNothing);
+      expect(app.accountStores, isEmpty);
+    });
+
+    testWidgets('refused for good, he can sign out from the terms page and '
+        'use the phone signed out', (tester) async {
+      final sessions = FakeSessionRepository()..refuseRecords = true;
+      await openSignIn(tester, sessions: sessions);
+      await tapVisible(tester, signInBox);
+      await tapVisible(tester, appleButton);
+      expect(find.byType(TermsPage), findsOneWidget);
+
+      await tapVisible(tester, byKey('fs-terms-sign-out'));
+      expect(sessions.current, const SignedOut());
+      expect(find.byType(TermsPage), findsNothing);
+      expect(find.byType(TodayPage), findsOneWidget);
+    });
+
+    testWidgets('signed in with the record owed, Settings says it is sent '
+        'when the server can be reached, not that it is recorded', (
+      tester,
+    ) async {
+      final sessions = FakeSessionRepository()..reachable = false;
+      await openSignIn(tester, sessions: sessions);
+      await tapVisible(tester, signInBox);
+      await tapVisible(tester, appleButton);
+      await openSettings(tester);
+      expect(
+        find.textContaining('sent to your account when the server can be'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('is recorded on your account'), findsNothing);
     });
 
     testWidgets('a session restored with his file marked as agreed opens '

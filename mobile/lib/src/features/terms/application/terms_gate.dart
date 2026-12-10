@@ -47,9 +47,17 @@ enum AccountAgreementState {
   /// own agreement decides.
   notKnown,
 
-  /// His file marks the version as recorded on his account, or notes it as
-  /// owed: he agreed on this phone, signed in.
+  /// His file marks the version as recorded on his account: he agreed on
+  /// this phone, signed in, and the server holds it.
   agreed,
+
+  /// His file notes the version as owed: he agreed on this phone, signed
+  /// in, and the record is made when the server is next reached.
+  owed,
+
+  /// His file could not be read. The app shows nothing of his and offers
+  /// to try again.
+  unreadable,
 
   /// His file has neither: nothing shows that this account agreed on this
   /// phone. The phone's own agreement, which may be another man's, is never
@@ -78,6 +86,13 @@ class AccountAgreement {
   bool get asksForTerms =>
       state == AccountAgreementState.needed ||
       state == AccountAgreementState.refused;
+
+  /// Whether his file shows that [uid] agreed (recorded or owed): only then
+  /// may the app show anything of his.
+  bool settledFor(String uid) =>
+      this.uid == uid &&
+      (state == AccountAgreementState.agreed ||
+          state == AccountAgreementState.owed);
 }
 
 /// The account's agreement, as `SessionActions` last found it in his file.

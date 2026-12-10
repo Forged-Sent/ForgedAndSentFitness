@@ -82,6 +82,9 @@ class ActiveStore extends Notifier<LocalStore> {
   /// the signed-out profile.
   String? _wanted;
 
+  /// The open of the profile's file under way, if one is.
+  Future<LocalStore>? _openingProfile;
+
   /// The opens under way, by uid.
   final Map<String, Future<void>> _opening = <String, Future<void>>{};
 
@@ -103,9 +106,15 @@ class ActiveStore extends Notifier<LocalStore> {
     return start;
   }
 
-  /// A signed-out profile's id starts with `local-`; any other owner is an
-  /// account, named by its uid.
-  static bool isAccountOwner(String ownerId) => !ownerId.startsWith('local-');
+  /// A signed-out profile's id starts with `local-`, and the store that
+  /// stands in when no file could be opened, or in the web preview, is
+  /// `preview` (`LocalStore.inMemory`); any other owner is an account, named
+  /// by its uid. A uid is letters and digits only, so it is never either.
+  static bool isAccountOwner(String ownerId) =>
+      ownerId != fallbackOwner && !ownerId.startsWith('local-');
+
+  /// The owner of the store that keeps nothing: see [isAccountOwner].
+  static const String fallbackOwner = 'preview';
 
   /// Whether [store] is the one shown now, and ready.
   bool isShownAndReady(LocalStore store) =>
@@ -183,7 +192,10 @@ class ActiveStore extends Notifier<LocalStore> {
     _takeAway();
     final LocalStore profile;
     try {
-      profile = _profile ??= await ref.read(profileStoreOpenerProvider)();
+      // Asks at once share one open of the profile's file.
+      profile = _profile ??= await (_openingProfile ??= ref
+          .read(profileStoreOpenerProvider)()
+          .whenComplete(() => _openingProfile = null));
     } catch (_) {
       if (_wanted == null) {
         ref.read(storeStatusProvider.notifier).set(StoreStatus.failed);

@@ -32,7 +32,7 @@ Detail for every row, with actions, data and acceptance criteria: [screens and U
 | Paul & Timothy | Not started | Later, not yet scheduled | The forks disagree; `main` deferred it for privacy |
 | Legacy log, family report, junior challenge | Not started | Later, not yet scheduled | Family report sends personal text to a model without saying so |
 | Help and Ask | Not started | Later, not yet scheduled | Proposed contract FNS-010, with two open records (search, tour) |
-| Sign-in | In progress | S4a slice 2 (branch `claude/s4a-slice-02-session`, a draft built before FNS-005 is approved; not on `main`) | The sign-in screen behind the 18+ terms box with Apple, Google and email; email sign-in, "Forgot password" and create account; his own file opened after sign-in. Apple and Google use the Auth emulator's mock tokens: their real sheets are NOT VERIFIED and wait on a cloud project (Apple also on the open record `2026-12-09-s4a-apple-sign-in-package`). Sign-out is slice 9. The prototype has no sign-in screen of its own |
+| Sign-in | In progress | S4a slice 2 (branch `claude/s4a-slice-02-session`, a draft built before FNS-005 is approved; not on `main`) | The sign-in screen behind the 18+ terms box with Apple, Google and email; email sign-in, "Forgot password" and create account; his own file opened after sign-in. Apple and Google use the Auth emulator's mock tokens: their real sheets are NOT VERIFIED and wait on a cloud project (Apple will use Firebase's own flow, with no package: record `2026-12-09-s4a-apple-sign-in-package`, answered A). The way in is Settings › Account (record `2026-12-09-s4a-where-sign-in-is-offered`, answered A). Sign-out is slice 9. The prototype has no sign-in screen of its own |
 
 ### The reading shows v254's words (step S1b)
 

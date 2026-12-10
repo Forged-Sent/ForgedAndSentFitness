@@ -199,10 +199,10 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        'Your agreement to the terms is recorded on your '
-                        'account on the server. Everything else you record '
-                        'is kept in your own file on this phone and is not '
-                        'sent yet.',
+                        '${ref.watch(accountAgreementProvider).state == AccountAgreementState.owed ? 'Your agreement to the terms is sent to your account when the server can be reached.' : 'Your agreement to the terms is recorded on your account on the server.'} '
+                        'Everything else you record is kept in your own file '
+                        'on this phone and is not sent yet.',
+                        key: const ValueKey<String>('fs-settings-account-note'),
                         style: note,
                       ),
                     ] else ...<Widget>[

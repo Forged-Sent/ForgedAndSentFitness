@@ -5632,8 +5632,8 @@
       "group": "account",
       "availability": "planned",
       "outcome": "Sign in, and keep the days he logged before he had an account.",
-      "gap": "Built in a draft, not on main: S4a slice 2 (branch claude/s4a-slice-02-session, built before FNS-005 is approved) has the sign-in screen behind the 18+ terms box, email sign-in with Forgot password, create account with its confirmation email, and his own file opened after sign-in. Apple and Google use the Auth emulator's mock tokens; their real sheets wait on a cloud project, and Apple also on the open record 2026-12-09-s4a-apple-sign-in-package. Adoption ('Are these yours?') is slice 5. The design is approved; the contract is proposed.",
-      "nextAction": "Approve the S4a contract (FNS-005) or change it, and answer where sign-in is offered (record 2026-12-09-s4a-where-sign-in-is-offered); then merge its slices in order.",
+      "gap": "Built in a draft, not on main: S4a slice 2 (branch claude/s4a-slice-02-session, built before FNS-005 is approved) has the sign-in screen behind the 18+ terms box, email sign-in with Forgot password, create account with its confirmation email, and his own file opened after sign-in. Apple and Google use the Auth emulator's mock tokens; their real sheets wait on a cloud project; Apple will use Firebase's own flow, with no package (record 2026-12-09-s4a-apple-sign-in-package, answered A on 2026-12-10). Adoption ('Are these yours?') is slice 5. The design is approved; the contract is proposed.",
+      "nextAction": "Approve the S4a contract (FNS-005) or change it; then merge its slices in order.",
       "waitingOn": "maintainer-approval",
       "items": [
         {
@@ -6353,8 +6353,14 @@
       "from": "shell",
       "to": "sign-in",
       "label": "Where sign-in is offered",
-      "state": "undecided",
-      "note": "A man may use the app before signing in (Q10). No decided record says where the signed-out app offers sign-in: the open record 2026-12-09-s4a-where-sign-in-is-offered asks it. S4a slice 2, a draft, offers it in Settings under Account, as that record's choice A."
+      "state": "planned",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-09-s4a-where-sign-in-is-offered.md",
+          "contains": "Where sign-in is offered: choice A"
+        }
+      ],
+      "note": "A man may use the app before signing in (Q10). Answered on 2026-12-10, choice A of record 2026-12-09-s4a-where-sign-in-is-offered: \"Sign in\" in Settings under Account; nothing asks him at first launch or on Today. Built in S4a slice 2, a draft, not on main; the record counts once its pull request is merged."
     },
     {
       "from": "today",

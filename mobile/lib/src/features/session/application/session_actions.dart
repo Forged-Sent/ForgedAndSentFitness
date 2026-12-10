@@ -131,71 +131,103 @@ class SessionActions {
 
   /// Reads what his own file holds of his agreement, makes the record it
   /// notes as owed, if any, and says what the terms page must do: at every
-  /// start, every return to the app and every new store shown.
+  /// start, every return to the app and every new store shown. Calls at once
+  /// for one store share one settle, so one note is sent once.
   ///
   /// Only his own file counts as evidence that this account agreed on this
   /// phone: a note that a record is owed, or a mark that one was made, for
   /// the current version. A file with neither (a new one, or a sign-in cut
   /// short before its note was written) is not given the phone's agreement,
   /// which may be another man's: the terms page asks him. On a failure to
-  /// reach the server the note is left as it is, and he goes on.
+  /// reach the server the note is left as it is, and he goes on. A file that
+  /// cannot be read shows nothing of his, and the app offers to try again.
   ///
   /// Which part of the app holds the sync worker back until this is done is
   /// known problem K36 of FNS-005: no sync worker exists yet.
-  Future<void> settleOwedAgreement() async {
+  Future<void> settleOwedAgreement() {
     final session = _ref.read(currentSessionProvider);
     if (session is! SignedIn) {
       _setState(AccountAgreement.notKnown);
-      return;
+      return Future<void>.value();
     }
     // A sign-in under way for him settles his agreement itself.
-    if (_signingIn == session.uid) return;
+    if (_signingIn == session.uid) return Future<void>.value();
     final store = _ownStore(session.uid);
-    if (store == null) return;
-    await _stores.hold(store, () async {
-      final version = _ref.read(termsVersionProvider);
-      final owed = await store.settings.owedAgreement();
-      if (owed != null) {
-        final result = await _record(store, session.uid, owed);
-        if (owed == version) {
-          await _settleState(store, session.uid, version, result);
-          return;
-        }
-        if (result == AgreementRecord.refused &&
-            _stores.isShownAndReady(store)) {
-          await store.settings.clearOwedAgreement(owed);
-        }
-      }
-      final recorded = await store.settings.recordedAgreement();
-      if (!_stores.isShownAndReady(store)) return;
-      _setState(
-        AccountAgreement(
-          session.uid,
-          recorded == version
-              ? AccountAgreementState.agreed
-              : AccountAgreementState.needed,
-        ),
-      );
+    if (store == null) return Future<void>.value();
+    return _settling[store] ??= _settle(store, session.uid).whenComplete(() {
+      // A block, not an arrow: the removed value is this very future, and
+      // whenComplete would wait for it.
+      _settling.remove(store);
     });
   }
 
+  final Map<LocalStore, Future<void>> _settling =
+      Map<LocalStore, Future<void>>.identity();
+
+  Future<void> _settle(LocalStore store, String uid) async {
+    try {
+      await _stores.hold(store, () async {
+        final version = _ref.read(termsVersionProvider);
+        final owed = await store.settings.owedAgreement();
+        if (owed != null) {
+          final result = await _record(store, uid, owed, current: version);
+          if (owed == version) {
+            await _settleState(store, uid, version, result);
+            return;
+          }
+          // An older version refused for good is not sent again.
+          if (result == AgreementRecord.refused) {
+            await store.settings.clearOwedAgreement(owed);
+          }
+        }
+        final recorded = await store.settings.recordedAgreement();
+        if (!_stores.isShownAndReady(store)) return;
+        _setState(
+          AccountAgreement(
+            uid,
+            recorded == version
+                ? AccountAgreementState.agreed
+                : AccountAgreementState.needed,
+          ),
+        );
+      });
+    } catch (_) {
+      if (_stores.isShownAndReady(store)) {
+        _setState(AccountAgreement(uid, AccountAgreementState.unreadable));
+      }
+      rethrow;
+    }
+  }
+
+  /// Ends his session on this phone, from a page that cannot go on with it:
+  /// the terms page when the server refuses his account's record for good.
+  /// "Sign out of this phone", with its warning, is slice 9's.
+  Future<void> signOut() => _ref.read(sessionRepositoryProvider).signOut();
+
   /// What [result] of the record of [version] leaves for the terms page,
-  /// once his file is in step with it.
+  /// once his file is in step with it. A refusal for good takes the note
+  /// away from his own file, whichever store is shown by then.
   Future<void> _settleState(
     LocalStore store,
     String uid,
     String version,
     AgreementRecord result,
   ) async {
-    if (!_stores.isShownAndReady(store)) return;
     if (result == AgreementRecord.refused) {
       await store.settings.clearOwedAgreement(version);
       if (!_stores.isShownAndReady(store)) return;
       _setState(AccountAgreement(uid, AccountAgreementState.refused));
       return;
     }
-    // Recorded, or owed and noted in his file.
-    _setState(AccountAgreement(uid, AccountAgreementState.agreed));
+    if (!_stores.isShownAndReady(store)) return;
+    _setState(
+      AccountAgreement(
+        uid,
+        result == AgreementRecord.recorded
+            ? AccountAgreementState.agreed
+            : AccountAgreementState.owed,
+      ),
+    );
   }
 
   void _setState(AccountAgreement agreement) =>
@@ -218,21 +250,27 @@ class SessionActions {
   }
 
   /// The record of [version] on [uid]'s account. When it is made, the version
-  /// is marked as recorded and the note taken away in one step, if [store]
-  /// is still the one shown; otherwise the note stays for the next time his
-  /// file is open. How long the server is waited for is the repository's
+  /// is marked as recorded and the note taken away in one step, in his own
+  /// [store], which the caller holds open, whichever store is shown by then. How long the server is waited for is the repository's
   /// own (FNS-005, "Sign-in and the session"): this waits for its answer,
   /// so a refusal that comes after a slow write is still a refusal.
   Future<AgreementRecord> _record(
     LocalStore store,
     String uid,
-    String version,
-  ) async {
+    String version, {
+    String? current,
+  }) async {
     final result = await _ref
         .read(sessionRepositoryProvider)
         .recordAgreement(version, uid: uid);
-    if (result == AgreementRecord.recorded && _stores.isShownAndReady(store)) {
-      await store.settings.markAgreementRecorded(version);
+    if (result == AgreementRecord.recorded) {
+      if (current == null || version == current) {
+        await store.settings.markAgreementRecorded(version);
+      } else {
+        // An older version's late record never takes the place of the
+        // current version's mark: only its note is taken away.
+        await store.settings.clearOwedAgreement(version);
+      }
     }
     return result;
   }
