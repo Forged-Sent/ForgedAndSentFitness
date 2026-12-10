@@ -21,7 +21,7 @@ import {
 } from 'firebase/firestore';
 import { deleteObject, getMetadata, listAll, ref, uploadBytes } from 'firebase/storage';
 import {
-  agreementData, asServer, changeData, commitPlan, commitWorkout, eventData, exerciseData,
+  BUCKET, agreementData, asServer, changeData, commitPlan, commitWorkout, eventData, exerciseData,
   newId, newUid, nowSeconds, openEnvironment, planData, planOf, rulesText,
   setData, setDeletionMarker, setSignOutEverywhere, signedIn, signedInStorage, signedOut,
   statePath, storageRulesText, without, withoutSmokePath, workoutIds, workoutIdsWithSets, workoutOf,
@@ -202,6 +202,18 @@ describe('S4a rules (FNS-005, slice 1)', () => {
       await assertSucceeds(commitWorkout(db, uid, workout));
       const sets = await assertSucceeds(getDocs(collection(db, 'users', uid, 'workoutSets')));
       assert.equal(sets.size, 209);
+    });
+
+    // Known problem K28, fixed in the contract: no workout the app can make
+    // today comes near 250. The largest in seed/workouts.json has 8 exercises.
+    test('the largest workout the app can make today, 8 exercises of 12 sets, 105 documents, is accepted in one write', async () => {
+      const uid = newUid();
+      const db = signedIn(env, uid);
+      const workout = workoutOf(uid, workoutIds(8, 12));
+      assert.equal(1 + workout.exercises.length + workout.sets.length, 105);
+      await assertSucceeds(commitWorkout(db, uid, workout));
+      const sets = await assertSucceeds(getDocs(collection(db, 'users', uid, 'workoutSets')));
+      assert.equal(sets.size, 96);
     });
 
     test('the largest workout is accepted also when his account has a "Sign out everywhere" behind it', async () => {
@@ -440,7 +452,7 @@ describe('S4a rules (FNS-005, slice 1)', () => {
     // is wanted. The rules cannot count the documents of a write. The phone
     // sends a workout whole, and a phone that downloads one stores none of a
     // workout that does not fit (slices 7 and 8).
-    test('a limit of the rules: a finished session sent with fewer pieces than it names is accepted, and the pieces are then refused for good', async () => {
+    test('accepted limit K24 (the limit K23 names): a finished session sent with fewer pieces than it names is accepted, and the pieces are then refused for good', async () => {
       const uid = newUid();
       const db = signedIn(env, uid);
       const ids = workoutIds(2, 3);
@@ -451,7 +463,7 @@ describe('S4a rules (FNS-005, slice 1)', () => {
       assert.equal(stored.size, 0);
     });
 
-    test('a limit of the rules (known problem K24): a write with more pieces than its session names is accepted', async () => {
+    test('accepted limit K24: a write with more pieces than its session names is accepted whole', async () => {
       const uid = newUid();
       const db = signedIn(env, uid);
       const ids = workoutIds(2, 3);
@@ -459,14 +471,17 @@ describe('S4a rules (FNS-005, slice 1)', () => {
       workout.session.data.exerciseCount = 1;
       workout.session.data.setCount = 1;
       await assertSucceeds(commitWorkout(db, uid, workout));
+      const sets = await assertSucceeds(getDocs(collection(db, 'users', uid, 'workoutSets')));
+      assert.equal(sets.size, 6);
     });
   });
 
   describe('his finished workouts: one more limit', () => {
-    // Not wanted. Found by the review of this slice; it is in "What building
-    // found". To check it the rules would read one document for each exercise,
-    // and a batched write may make 20 such reads.
-    test('a limit of the rules: a set that names an exercise which is not in its workout is accepted', async () => {
+    // F20, found by the review of this slice, and part of the accepted limit
+    // K24 (the maintainer's decision D5 of 2026-12-09). To check it the rules
+    // would read one document for each exercise, and a batched write may make
+    // 20 such reads. The phone that downloads a workout checks it (slice 8).
+    test('accepted limit K24 (F20): a set that names an exercise which is not in its workout is accepted', async () => {
       const uid = newUid();
       const db = signedIn(env, uid);
       const workout = workoutOf(uid, workoutIds(1, 1));
@@ -618,13 +633,114 @@ describe('S4a rules (FNS-005, slice 1)', () => {
       await assertSucceeds(commitPlan(db, uid, planOf(uid, sound)));
     });
 
-    // Not wanted, and listed in the contract as known problem K13. Written as a
-    // test so that the fix has one to turn round.
-    test('a limit of the rules (known problem K13): the record of a change can be created without changing the plan', async () => {
+    // Known problem K13, fixed in the contract: the record of a change is
+    // accepted only in the write that creates or replaces his plan with the
+    // same change id. Until slice 1 was brought up to it, this was a test of
+    // the limit, accepted.
+    test('refused: the record of a change sent without changing the plan, or with a plan of another change; accepted with its own plan', async () => {
       const uid = newUid();
       const db = signedIn(env, uid);
       const changeId = newId();
-      await assertSucceeds(setDoc(changeAt(db, uid, changeId), changeData(uid, changeId)));
+      // Alone, while he has no plan.
+      await assertFails(setDoc(changeAt(db, uid, changeId), changeData(uid, changeId)));
+      // Beside a plan of another change, with that change's own record.
+      const other = planOf(uid);
+      const beside = writeBatch(db);
+      beside.set(planAt(db, uid), other.plan);
+      beside.set(changeAt(db, uid, other.change.id), other.change.data);
+      beside.set(changeAt(db, uid, changeId), changeData(uid, changeId));
+      await assertFails(beside.commit());
+      await asServer(env, async (server) => {
+        assert.equal((await getDoc(planAt(server, uid))).exists(), false, 'no plan was stored');
+        assert.equal((await getDocs(collection(server, 'users', uid, 'workoutPlanChanges'))).size, 0, 'no record was stored');
+      });
+      // With its own plan: accepted.
+      await assertSucceeds(commitPlan(db, uid, planOf(uid, changeId)));
+      // Alone, while he has a plan of another change.
+      const later = newId();
+      await assertFails(setDoc(changeAt(db, uid, later), changeData(uid, later)));
+      assert.equal((await assertSucceeds(getDoc(planAt(db, uid)))).data().changeId, changeId);
+    });
+
+    // The record of the change his plan already carries cannot be made again
+    // for a later write: before the write the plan must not carry that id. A
+    // client can never delete a record; a Function deletes one only in account
+    // deletion. The test deletes it itself to reach the condition.
+    test('refused: the record of the change his plan already carries, made again after it is gone', async () => {
+      const uid = newUid();
+      const db = signedIn(env, uid);
+      const first = planOf(uid);
+      await assertSucceeds(commitPlan(db, uid, first));
+      await asServer(env, (server) => deleteDoc(changeAt(server, uid, first.change.id)));
+      await assertFails(setDoc(changeAt(db, uid, first.change.id), changeData(uid, first.change.id)));
+      // A new change, with its plan, still goes through.
+      await assertSucceeds(commitPlan(db, uid, planOf(uid)));
+    });
+  });
+
+  describe('a day must be a day of the calendar (D6; F14)', () => {
+    const pad = (n) => String(n).padStart(2, '0');
+    const MONTH_DAYS_2026 = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+    // The last day of every month of 2026, and 29 February of leap years:
+    // divisible by 4 (2024, 2028), and by 400 (2000).
+    const DAYS = [
+      ...MONTH_DAYS_2026.map((last, month) => `2026-${pad(month + 1)}-${pad(last)}`),
+      '2024-02-29', '2028-02-29', '2000-02-29',
+    ];
+    // The day after the last of each month of 30 days; 29, 30 and 31
+    // February of a year that is not a leap year; 29 February of a year
+    // divisible by 100 and not by 400.
+    const NOT_DAYS = [
+      '2026-04-31', '2026-06-31', '2026-09-31', '2026-11-31',
+      '2026-02-29', '2027-02-29', '2026-02-30', '2026-02-31',
+      '2100-02-29', '1900-02-29',
+    ];
+
+    test('his event: a local date that does not exist is refused; the last day of every month, and 29 February of a leap year, are accepted', async () => {
+      const uid = newUid();
+      const db = signedIn(env, uid);
+      for (const day of NOT_DAYS) {
+        const id = newId();
+        await assertFails(setDoc(eventAt(db, uid, id), eventData(uid, id, { localDate: day })), `${day} was accepted`);
+      }
+      for (const day of DAYS) {
+        const id = newId();
+        await assertSucceeds(setDoc(eventAt(db, uid, id), eventData(uid, id, { localDate: day })));
+      }
+    });
+
+    test('his finished workout: a session whose day does not exist is refused whole; the last day of every month, and 29 February of a leap year, are accepted', async () => {
+      const uid = newUid();
+      const db = signedIn(env, uid);
+      for (const day of NOT_DAYS) {
+        const workout = workoutOf(uid, workoutIds(1, 1));
+        workout.session.data.localDate = day;
+        await assertFails(commitWorkout(db, uid, workout), `${day} was accepted`);
+      }
+      await asServer(env, async (server) => {
+        assert.equal((await getDocs(collection(server, 'users', uid, 'workoutSessions'))).size, 0, 'no session was stored');
+      });
+      for (const day of DAYS) {
+        const workout = workoutOf(uid, workoutIds(1, 1));
+        workout.session.data.localDate = day;
+        await assertSucceeds(commitWorkout(db, uid, workout));
+      }
+    });
+
+    test('his plan: a start day that does not exist is refused; the last day of every month, and 29 February of a leap year, are accepted', async () => {
+      const uid = newUid();
+      const db = signedIn(env, uid);
+      for (const day of NOT_DAYS) {
+        const change = planOf(uid);
+        change.plan.startDay = day;
+        await assertFails(commitPlan(db, uid, change), `${day} was accepted`);
+      }
+      for (const day of DAYS) {
+        const change = planOf(uid);
+        change.plan.startDay = day;
+        await assertSucceeds(commitPlan(db, uid, change));
+        assert.equal((await assertSucceeds(getDoc(planAt(db, uid)))).data().startDay, day);
+      }
     });
   });
 
@@ -1022,19 +1138,56 @@ describe('S4a rules (FNS-005, slice 1)', () => {
       await assertFails(getDoc(doc(signedOut(env), 'developer_smoke', uid)));
     });
 
-    test('in Storage its owner asks after an object that is not there, as the app\'s health check does; nobody stores, lists or deletes anything', async () => {
+    // D6: "the one path the health check asks". The answer to the one object
+    // it asks for is "not found", which is what the app's check looks for; a
+    // refusal is "unauthorized", which assertFails looks for.
+    const HEALTH_CHECK = (uid) => `developer_smoke/${uid}/__healthcheck_missing__.txt`;
+    const notFound = (error) => error.code === 'storage/object-not-found';
+
+    test('in Storage its owner asks after the one object the app\'s health check asks for, also in the session that check makes; nothing else is allowed', async () => {
       const uid = newUid();
       for (const provider of ['password', 'anonymous']) {
         const storage = signedInStorage(env, uid, { provider });
-        const missing = ref(storage, `developer_smoke/${uid}/__healthcheck_missing__.txt`);
-        await assert.rejects(getMetadata(missing), (error) => error.code === 'storage/object-not-found');
+        const missing = ref(storage, HEALTH_CHECK(uid));
+        await assert.rejects(getMetadata(missing), notFound);
+        // Any other object under his prefix is refused, also one of the same
+        // name further down, and also a download of the one object.
+        await assertFails(getMetadata(ref(storage, `developer_smoke/${uid}/other.txt`)));
+        await assertFails(getMetadata(ref(storage, `developer_smoke/${uid}/nested/__healthcheck_missing__.txt`)));
+        await assertFails(getMetadata(ref(storage, `developer_smoke/${uid}/__healthcheck_missing__.txt.bak`)));
+        await assertFails(uploadBytes(missing, new Uint8Array([1])));
         await assertFails(uploadBytes(ref(storage, `developer_smoke/${uid}/photo.txt`), new Uint8Array([1])));
         await assertFails(listAll(ref(storage, `developer_smoke/${uid}`)));
         await assertFails(deleteObject(missing));
       }
       const other = signedInStorage(env, newUid());
-      await assertFails(getMetadata(ref(other, `developer_smoke/${uid}/__healthcheck_missing__.txt`)));
+      await assertFails(getMetadata(ref(other, HEALTH_CHECK(uid))));
       await assertFails(uploadBytes(ref(other, `developer_smoke/${uid}/photo.txt`), new Uint8Array([1])));
+      await assertFails(getMetadata(ref(env.unauthenticatedContext().storage(BUCKET), HEALTH_CHECK(uid))));
+    });
+
+    test('in Storage the health check\'s object carries the two conditions: a session that began before "Sign out everywhere", or any session while his account is being deleted, is refused', async () => {
+      const uid = newUid();
+      const began = nowSeconds() - 600;
+      await setSignOutEverywhere(env, uid, (began + 60) * 1000);
+      for (const provider of ['password', 'anonymous']) {
+        await assertFails(getMetadata(ref(signedInStorage(env, uid, { provider, began }), HEALTH_CHECK(uid))));
+        await assert.rejects(
+          getMetadata(ref(signedInStorage(env, uid, { provider, began: began + 120 }), HEALTH_CHECK(uid))), notFound);
+      }
+      // A session that began in the same second as the cutoff is refused; the
+      // next second passes, as in Firestore.
+      const same = newUid();
+      const second = nowSeconds() - 300;
+      await setSignOutEverywhere(env, same, second * 1000 + 500);
+      await assertFails(getMetadata(ref(signedInStorage(env, same, { began: second }), HEALTH_CHECK(same))));
+      await assert.rejects(getMetadata(ref(signedInStorage(env, same, { began: second + 1 }), HEALTH_CHECK(same))), notFound);
+      const marked = newUid();
+      await assert.rejects(getMetadata(ref(signedInStorage(env, marked), HEALTH_CHECK(marked))), notFound);
+      await setDeletionMarker(env, marked);
+      for (const provider of ['password', 'anonymous']) {
+        await assertFails(getMetadata(ref(signedInStorage(env, marked, { provider }), HEALTH_CHECK(marked))));
+      }
     });
 
     // Last, because it changes the ruleset the emulator holds, and puts it back.
