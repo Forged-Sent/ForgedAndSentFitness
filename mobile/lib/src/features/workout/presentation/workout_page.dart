@@ -264,6 +264,28 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
     });
   }
 
+  /// Midnight passed while the page offered Start, and nothing was started:
+  /// the day on screen can no longer be started, and the page says so, as
+  /// it does when Amen comes after midnight (FNS-004). If the clock is set
+  /// back to that day, as after a change of time zone, Start is offered
+  /// again and the notice goes.
+  void _onStartChanged(
+    AsyncValue<WorkoutView>? previous,
+    AsyncValue<WorkoutView> next,
+  ) {
+    final before = previous?.value;
+    final now = next.value;
+    if (before == null || now == null) return;
+    if (before.canStart &&
+        !now.canStart &&
+        now.session == null &&
+        now.today != now.day) {
+      setState(() => _newDay = true);
+    } else if (!before.canStart && now.canStart && _newDay) {
+      setState(() => _newDay = false);
+    }
+  }
+
   Future<void> _finish() async {
     if (_busy) return;
     // The keyboard closes with the boxes: what the box he was in shows
@@ -375,6 +397,10 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(workoutViewModelProvider(widget.day));
+    ref.listen<AsyncValue<WorkoutView>>(
+      workoutViewModelProvider(widget.day),
+      _onStartChanged,
+    );
     final view = state.value;
     final alertsOff = ref.watch(restAlertsOffProvider).value ?? false;
     final alertsLate = ref.watch(restAlertsLateProvider).value ?? false;
