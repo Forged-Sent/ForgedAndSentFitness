@@ -2517,10 +2517,75 @@ void main() {
         findsOneWidget,
       );
       expect(startWorkoutButton, findsNothing);
+      // The new-day line says what to do; the line for a day gone by,
+      // which would contradict it, is not shown with it.
+      expect(find.text('No workout was logged on this day.'), findsNothing);
       expect(await app.savedSession(tester, _monday), isNull);
       expect(
         await app.savedSession(tester, const LocalDate(2026, 11, 10)),
         isNull,
+      );
+    });
+
+    testWidgets('"Not now" after midnight starts nothing, and the page says '
+        'it is a new day', (tester) async {
+      final clock = TestClock(DateTime(2026, 11, 9, 23, 59));
+      final app = await pumpApp(tester, clock: clock);
+      await openTodaysWorkout(tester);
+      await tester.tap(startWorkoutButton);
+      await tester.pumpAndSettle();
+      expect(prayerNotNowButton, findsOneWidget);
+
+      // Midnight comes while the prayer is open; he closes it.
+      clock.time = DateTime(2026, 11, 10, 0, 0, 5);
+      await tester.pump(clockCheckInterval);
+      await tester.pumpAndSettle();
+      await tester.tap(prayerNotNowButton);
+      await tester.pumpAndSettle();
+
+      expect(prayerNotNowButton, findsNothing);
+      expect(newDayNotice, findsOneWidget);
+      expect(startWorkoutButton, findsNothing);
+      expect(await app.savedSession(tester, _monday), isNull);
+      expect(
+        await app.savedSession(tester, const LocalDate(2026, 11, 10)),
+        isNull,
+      );
+    });
+
+    testWidgets('a day gone by, opened after it ended, does not say it is a '
+        'new day', (tester) async {
+      // Tuesday morning; he opens Monday's page from the week.
+      await pumpApp(tester, clock: TestClock(DateTime(2026, 11, 10, 9)));
+      await openTab(tester, 'Train');
+      final monday = find.byKey(const ValueKey<String>('fs-week-2026-11-09'));
+      await tester.ensureVisible(monday);
+      await tester.pumpAndSettle();
+      await tester.tap(monday);
+      await tester.pumpAndSettle();
+
+      expect(find.text('MONDAY, NOVEMBER 9'), findsOneWidget);
+      expect(newDayNotice, findsNothing);
+      expect(find.text('No workout was logged on this day.'), findsOneWidget);
+    });
+
+    testWidgets('a clock set back to the day before does not make it a new '
+        'day', (tester) async {
+      final clock = TestClock(DateTime(2026, 11, 9, 23, 59));
+      await pumpApp(tester, clock: clock);
+      await openTodaysWorkout(tester);
+
+      // As after a change of time zone, to Sunday evening.
+      clock.time = DateTime(2026, 11, 8, 23, 30);
+      await tester.pump(clockCheckInterval);
+      await tester.pumpAndSettle();
+
+      expect(find.text('MONDAY, NOVEMBER 9'), findsOneWidget);
+      expect(newDayNotice, findsNothing);
+      expect(startWorkoutButton, findsNothing);
+      expect(
+        find.text('You can start this workout on its day.'),
+        findsOneWidget,
       );
     });
 

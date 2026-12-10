@@ -1090,7 +1090,7 @@ flowchart LR
 - fn _setChangesStored()
 - fn _removeSet()
 - fn _start()
-- fn _onStartChanged()
+- fn _isNewDay()
 - fn _finish()
 - fn _boxesClosed()
 - fn _finishNow()
