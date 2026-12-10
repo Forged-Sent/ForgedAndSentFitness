@@ -639,8 +639,15 @@ class FakeSessionRepository implements SessionRepository {
     );
   }
 
+  /// The names given when an account was made, by uid.
+  final Map<String, String> names = <String, String>{};
+
   @override
-  Future<SignedIn> createAccount(String email, String password) async {
+  Future<SignedIn> createAccount(
+    String email,
+    String password,
+    String name,
+  ) async {
     if (failNext == null && passwords.containsKey(email.trim())) {
       failNext = const SessionFailure(SessionProblem.emailInUse);
     }
@@ -653,6 +660,7 @@ class FakeSessionRepository implements SessionRepository {
       ),
     );
     passwords[email.trim()] = password;
+    names[state.uid] = name;
     return state;
   }
 

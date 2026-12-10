@@ -193,7 +193,7 @@ const (String reps, String weight) addedSet = ('6', '100');
 /// for Today's boxes.
 Future<NextLiftingDayClock> startAppOnLiftingDay(WidgetTester tester) async {
   final clock = NextLiftingDayClock();
-  await app.startApp(testClock: clock);
+  await app.startApp(testClock: clock, testTermsAgreed: true);
   await tester.pumpAndSettle();
   for (var i = 0; i < 100 && find.byType(FsBoxRow).evaluate().isEmpty; i++) {
     await tester.pump(const Duration(milliseconds: 100));

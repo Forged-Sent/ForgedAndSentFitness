@@ -217,10 +217,16 @@ void main() {
 
       await typeInto(tester, byKey('fs-new-email'), 'new@example.invalid');
       await typeInto(tester, byKey('fs-new-password'), 'iron sharpens iron 27');
+      // A name is asked for (the sign-in design's create-account screen).
+      await tapVisible(tester, byKey('fs-create-account'));
+      expect(find.text('Give your name.'), findsOneWidget);
+      expect(sessions.attempts, isEmpty);
+      await typeInto(tester, byKey('fs-new-name'), 'Caleb');
       await tapVisible(tester, byKey('fs-create-account'));
 
       expect(find.byType(TodayPage), findsOneWidget);
       final uid = FakeSessionRepository.uidOf('new@example.invalid');
+      expect(sessions.names[uid], 'Caleb');
       expect(sessions.attempts, <String>['create']);
       expect(app.accountStores.keys, <String>[uid]);
       expect(sessions.agreements, <(String, String)>[
@@ -317,7 +323,7 @@ void main() {
     for (final name in <String>[
       'Continue with Apple',
       'Continue with Google',
-      'Continue with email',
+      'Sign up or sign in with email',
     ]) {
       expect(
         find.bySemanticsLabel(RegExp(name, caseSensitive: false)),

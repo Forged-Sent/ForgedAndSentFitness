@@ -35,7 +35,7 @@ Finder scrollableOf(Type page) =>
 
 /// Starts the app as the launcher does and waits for Today's boxes.
 Future<void> startApp(WidgetTester tester) async {
-  await app.main();
+  await app.startApp(testTermsAgreed: true);
   await tester.pumpAndSettle();
   for (var i = 0; i < 100 && find.byType(FsBoxRow).evaluate().isEmpty; i++) {
     await tester.pump(const Duration(milliseconds: 100));

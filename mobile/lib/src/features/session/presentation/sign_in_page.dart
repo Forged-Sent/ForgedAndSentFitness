@@ -130,7 +130,7 @@ class _SignInPageState extends ConsumerState<SignInPage> {
                 const SizedBox(height: 10),
                 FsButton.ghost(
                   key: const ValueKey<String>('fs-sign-in-email'),
-                  label: 'Continue with email',
+                  label: 'Sign up or sign in with email',
                   onPressed: ready ? widget.onEmail : null,
                 ),
                 if (_problem != null) ...<Widget>[

@@ -123,6 +123,7 @@ class FirebaseSessionRepository implements SessionRepository {
     'email-already-in-use' => SessionProblem.emailInUse,
     'weak-password' => SessionProblem.weakPassword,
     'invalid-email' => SessionProblem.invalidEmail,
+    'too-many-requests' => SessionProblem.tooManyAttempts,
     'network-request-failed' => SessionProblem.network,
     'web-context-cancelled' ||
     'popup-closed-by-user' ||
@@ -161,13 +162,31 @@ class FirebaseSessionRepository implements SessionRepository {
   );
 
   @override
-  Future<SignedIn> createAccount(String email, String password) async {
-    final state = await _signedIn(
+  Future<SignedIn> createAccount(
+    String email,
+    String password,
+    String name,
+  ) async {
+    var state = await _signedIn(
       () => _auth.createUserWithEmailAndPassword(
         email: email.trim(),
         password: password,
       ),
     );
+    // His name is his display name. The account is made either way: a name
+    // that could not be saved is not a reason to undo it.
+    try {
+      await _auth.currentUser?.updateDisplayName(name.trim());
+      state = SignedIn(
+        uid: state.uid,
+        method: state.method,
+        email: state.email,
+        displayName: name.trim(),
+      );
+      _current = state;
+    } on FirebaseAuthException {
+      // Left without a name; he can give one when a profile screen exists.
+    }
     // The link that verifies the address. Nothing in S4a waits for it, so
     // a failure to send it does not undo the account.
     try {

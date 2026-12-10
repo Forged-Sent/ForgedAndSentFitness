@@ -1,0 +1,39 @@
+---
+kind: decision
+decision_id: 2026-12-09-s4a-where-sign-in-is-offered
+title: Where a man using the app signed out is offered sign-in
+status: open
+decided_on:
+decided_by: maintainer
+recorded_from: S4a slice 2, built on 2026-12-09
+affects: FNS-005
+supersedes: none
+---
+
+## Question
+
+A man may use the app before he signs in (decision Q10), and S4a builds sign-in by Apple, Google, or email and password behind the 18+ terms box (record `2026-11-28-sign-in-design-approved`). The approved sign-in design lists the sign-in screen and Settings › Sign-in & security, but no record says where the signed-out app offers sign-in in the first place; the Atlas lists that path as undecided ("Where sign-in is offered"). Slice 2 of S4a had to put the way in somewhere to be used at all. Where should a man who uses the app signed out find it?
+
+- **A.** In Settings, under "Account": "Sign in", with a line that says everything is kept on this phone only until he does. Nothing asks him. Claude's pick.
+- **B.** Right after the first-launch terms page, a sign-in screen with "Not now"; after that, in Settings as in A.
+- **C.** A line on Today while he is signed out, "Sign in to keep your days on your account", that opens the sign-in screen; and in Settings as in A.
+
+**Why A:** it asks nothing of a man who wants to use the app signed out (Q10), it is where the approved design already puts his account's other actions, and B or C can be added later without moving A.
+
+**A in full.** He opens Settings from Today's round profile button and finds "Account: Not signed in. Everything is kept on this phone only." with a "Sign in" button. Built in slice 2 as it stands. Later: easy to add B or C beside it. It may be found late by a man who never opens Settings, so his days stay on one phone longer. No privacy or scoring consequence.
+
+**B in full.** The first launch is two screens before Today: the terms, then sign-in with "Not now". Costs a screen state and its tests, and a rule for when "Not now" asks again (never, or once more later). It makes the first launch longer for a man who wants to try the app first, which Q10 allows. No privacy or scoring consequence.
+
+**C in full.** Today carries one more line while he is signed out, and the line goes once he signs in. Costs a line on Today, its golden images and its tests; Today's images change. It keeps sign-in in sight without asking. No privacy or scoring consequence.
+
+## Answer
+
+Not answered yet.
+
+## Consequences
+
+Waits on it: the way into sign-in from the signed-out app. Slice 2 builds the sign-in screens and puts the way in under Settings › Account, as choice A has it, so that the screens can be used and tested; another answer adds a way in (B or C) or moves this one, and changes no sign-in screen. It does not decide Settings › Sign-in & security, which is slice 9's, or adoption ("Are these yours?"), which is slice 5's.
+
+## Source
+
+Found while building S4a slice 2 on 2026-12-09, branch `claude/s4a-slice-02-session`; the Atlas's page flow lists the path "Where sign-in is offered" as undecided.

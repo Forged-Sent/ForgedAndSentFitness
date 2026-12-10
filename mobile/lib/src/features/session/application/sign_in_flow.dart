@@ -37,6 +37,8 @@ String? sessionProblemText(SessionProblem problem) => switch (problem) {
   SessionProblem.emailInUse =>
     'An account with that email exists already. Sign in instead.',
   SessionProblem.weakPassword => 'Choose a stronger password.',
+  SessionProblem.tooManyAttempts =>
+    'Too many tries. Sign-in is paused for a while; try again later.',
   SessionProblem.invalidEmail => 'That is not an email address.',
   SessionProblem.network =>
     'The server could not be reached. Try again when you are online.',

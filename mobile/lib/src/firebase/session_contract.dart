@@ -72,6 +72,9 @@ enum SessionProblem {
   /// The provider refused the password as too weak.
   weakPassword,
 
+  /// Too many wrong tries: Firebase pauses sign-in for a while.
+  tooManyAttempts,
+
   /// What was typed is not an email address.
   invalidEmail,
 
@@ -123,10 +126,12 @@ abstract interface class SessionRepository {
   /// Signs in with an email address and a password. Throws [SessionFailure].
   Future<SignedIn> signInWithEmail(String email, String password);
 
-  /// Makes an account with an email address and a password, signs him in
-  /// with it, and sends the link that verifies the address. Nothing in S4a
-  /// waits for him to follow it. Throws [SessionFailure].
-  Future<SignedIn> createAccount(String email, String password);
+  /// Makes an account with an email address and a password, with the name
+  /// he gave (his display name, apart from the email address, which is his
+  /// account's id), signs him in with it, and sends the link that verifies
+  /// the address. Nothing in S4a waits for him to follow it. Throws
+  /// [SessionFailure].
+  Future<SignedIn> createAccount(String email, String password, String name);
 
   /// Sends the "Forgot password" email. Throws [SessionFailure].
   Future<void> sendPasswordReset(String email);

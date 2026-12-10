@@ -129,6 +129,11 @@ class _EmailSignInPageState extends ConsumerState<EmailSignInPage> {
           label: 'Create an account',
           onPressed: _busy ? null : widget.onCreateAccount,
         ),
+        const SizedBox(height: 10),
+        Text(
+          'After several wrong tries, sign-in is paused for a while.',
+          style: FsText.bodySmall.copyWith(color: colors.textMuted),
+        ),
         _Message(problem: _problem, notice: _notice, colors: colors),
       ],
     );
@@ -152,14 +157,17 @@ class CreateAccountPage extends ConsumerStatefulWidget {
 }
 
 class _CreateAccountPageState extends ConsumerState<CreateAccountPage> {
+  final TextEditingController _name = TextEditingController();
   final TextEditingController _email = TextEditingController();
   final TextEditingController _password = TextEditingController();
   bool _busy = false;
+  String? _nameProblem;
   String? _passwordProblem;
   String? _problem;
 
   @override
   void dispose() {
+    _name.dispose();
     _email.dispose();
     _password.dispose();
     super.dispose();
@@ -167,19 +175,22 @@ class _CreateAccountPageState extends ConsumerState<CreateAccountPage> {
 
   Future<void> _create() async {
     if (_busy) return;
+    final noName = _name.text.trim().isEmpty ? 'Give your name.' : null;
     final weak = newPasswordProblem(_password.text);
     setState(() {
+      _nameProblem = noName;
       _passwordProblem = weak;
       _problem = null;
     });
-    if (weak != null) return;
+    if (noName != null || weak != null) return;
     setState(() => _busy = true);
     String? problem;
     var done = false;
     try {
       await signIn(
         ref,
-        (sessions) => sessions.createAccount(_email.text, _password.text),
+        (sessions) =>
+            sessions.createAccount(_email.text, _password.text, _name.text),
       );
       done = true;
     } on SessionFailure catch (failure) {
@@ -202,6 +213,16 @@ class _CreateAccountPageState extends ConsumerState<CreateAccountPage> {
       onBack: widget.onBack,
       title: 'Create an account',
       children: <Widget>[
+        FsTextField(
+          key: const ValueKey<String>('fs-new-name'),
+          controller: _name,
+          label: 'Name',
+          errorText: _nameProblem,
+          autofillHints: const <String>[AutofillHints.name],
+          maxLength: 80,
+          enabled: !_busy,
+        ),
+        const SizedBox(height: 14),
         FsTextField(
           key: const ValueKey<String>('fs-new-email'),
           controller: _email,

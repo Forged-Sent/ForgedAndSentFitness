@@ -51,8 +51,11 @@ class PreviewSessionRepository implements SessionRepository {
       throw _notHere;
 
   @override
-  Future<SignedIn> createAccount(String email, String password) async =>
-      throw _notHere;
+  Future<SignedIn> createAccount(
+    String email,
+    String password,
+    String name,
+  ) async => throw _notHere;
 
   @override
   Future<void> sendPasswordReset(String email) async => throw _notHere;
