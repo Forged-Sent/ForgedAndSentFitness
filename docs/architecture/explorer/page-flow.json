@@ -85,7 +85,7 @@
       "type": "contract",
       "label": "S4a contract (FNS-005) is proposed, not approved",
       "waitingOn": "maintainer-approval",
-      "detail": "Sign-in, his days, his finished workouts and his plan on his account, sync, sign-out and account deletion. Revised with the answers of 2026-11-28 (PR #108) and brought into line on 2026-12-07 with the answers to W1, W2 and W3 (A, A and B; the proposal now includes his plan), and on 2026-12-08 with the decisions of that day: its known problems K1 to K7 are fixed as their picks say, and a man agrees to the terms before anything else at first launch (S4a-Q1, A). It still reads proposed, and lists 21 known problems, K8 to K28, found while those were fixed or by the two reviews of the change: six High, twelve Medium and three Low. Approve it or change it. A build prompt replaces P09 only after approval.",
+      "detail": "Sign-in, his days, his finished workouts and his plan on his account, sync, sign-out and account deletion. Revised with the answers of 2026-11-28 (PR #108) and brought into line on 2026-12-07 with the answers to W1, W2 and W3 (A, A and B; the proposal now includes his plan), and on 2026-12-08 with the decisions of that day: its known problems K1 to K7 are fixed as their picks say, and a man agrees to the terms before anything else at first launch (S4a-Q1, A). On 2026-12-09, by the decision D5, K8 to K28 are fixed as their picks say, apart from K12 and K24, which are accepted limits. It still reads proposed, and lists fifteen known problems, K29 to K43, found by the two reviews of that change: two High, eleven Medium and two Low. Approve it or change it. A build prompt replaces P09 only after approval.",
       "prompts": [
         "p17",
         "p08",
