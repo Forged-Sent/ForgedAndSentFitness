@@ -27,6 +27,7 @@ class CompletionEvent {
     required this.tappedAtUtc,
     required this.utcOffset,
     this.replacesEventId,
+    this.chainLength,
   }) : assert(tappedAtUtc.isUtc, 'tappedAtUtc must be a UTC DateTime');
 
   /// A completion tapped at [tappedAt], the phone's local time. Its day is
@@ -38,7 +39,8 @@ class CompletionEvent {
     required this.item,
     required DateTime tappedAt,
     this.replacesEventId,
-  }) : day = LocalDate.of(tappedAt),
+  }) : chainLength = null,
+       day = LocalDate.of(tappedAt),
        done = true,
        tappedAtUtc = tappedAt.toUtc(),
        utcOffset = tappedAt.timeZoneOffset;
@@ -53,7 +55,8 @@ class CompletionEvent {
     required this.day,
     required ItemState completion,
     required DateTime tappedAt,
-  }) : done = false,
+  }) : chainLength = null,
+       done = false,
        tappedAtUtc = tappedAt.toUtc(),
        utcOffset = tappedAt.timeZoneOffset,
        replacesEventId = completion.latestEventId;
@@ -88,10 +91,31 @@ class CompletionEvent {
   /// the day of the completion it undoes.
   LocalDate get tapLocalDate => LocalDate.of(tappedAtUtc.add(utcOffset));
 
-  /// The event that set this box when the tap was made, if any. Unused on
-  /// one device; from build step S4 the server orders events from two
-  /// devices by it.
+  /// The event that set this box when the tap was made, if any. Rule R2
+  /// follows these links (FNS-005; `rule_r2.dart`).
   final String? replacesEventId;
+
+  /// Rule R2's chain length: 1 when it replaces nothing, otherwise one more
+  /// than the chain length of the event it replaces. The phone that makes
+  /// the event writes it, and it travels with the event. Null on a tap not
+  /// stored yet: the store fills it from the event it replaces.
+  final int? chainLength;
+
+  /// This event with [chainLength] and [replacesEventId] as given.
+  CompletionEvent withChain({
+    required int chainLength,
+    required String? replacesEventId,
+  }) => CompletionEvent(
+    id: id,
+    ownerId: ownerId,
+    day: day,
+    item: item,
+    done: done,
+    tappedAtUtc: tappedAtUtc,
+    utcOffset: utcOffset,
+    replacesEventId: replacesEventId,
+    chainLength: chainLength,
+  );
 }
 
 /// Where one box of one day stands.

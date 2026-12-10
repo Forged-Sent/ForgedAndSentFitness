@@ -315,4 +315,138 @@ void dayRepositoryContract(Future<DayRepository> Function() create) {
       nov12: {devotional},
     });
   });
+  group('rule R2 on the phone (S4a slice 3)', () {
+    String uuid(String short) =>
+        '00000000-0000-4000-8000-${short.padLeft(12, '0')}';
+
+    /// An event from another phone, as the download will hand it over.
+    CompletionEvent arrived(
+      String short,
+      int chain,
+      bool done, {
+      String? replaces,
+      LocalDate on = nov12,
+      String item = devotional,
+      String owner = ownerA,
+    }) => CompletionEvent(
+      id: uuid(short),
+      ownerId: owner,
+      day: on,
+      item: item,
+      done: done,
+      tappedAtUtc: DateTime.utc(2026, 11, 12, 13),
+      utcOffset: const Duration(hours: -7),
+      replacesEventId: replaces == null ? null : uuid(replaces),
+      chainLength: chain,
+    );
+
+    test('a tap stores its chain length: 1 first, then one more than the '
+        'event it replaces', () async {
+      await repository.record(amen('e1', DateTime(2026, 11, 12, 6)));
+      await repository.record(
+        await undoOf(repository, 'e2', nov12, DateTime(2026, 11, 12, 7)),
+      );
+      await repository.record(amen('e3', DateTime(2026, 11, 12, 8)));
+      final events = await repository.eventsFor(ownerA, nov12, devotional);
+      expect(events.map((e) => e.chainLength), <int>[1, 2, 3]);
+      // A completion that named nothing replaces the event that set the box.
+      expect(events.last.replacesEventId, 'e2');
+      expect((await day(nov12)).isDone(devotional), isTrue);
+    });
+
+    test('an event that arrives before the one it replaces is provisional '
+        'and counts for nothing; once that one arrives, both count', () async {
+      expect(
+        await repository.storeArrived([arrived('b', 2, false, replaces: 'a')]),
+        1,
+      );
+      expect((await day(nov12)).items, isEmpty);
+
+      await repository.storeArrived([arrived('a', 1, true)]);
+      final record = await day(nov12);
+      expect(record.isDone(devotional), isFalse);
+      expect(record.items[devotional]!.latestEventId, uuid('b'));
+    });
+
+    test('an event of another date or item that names a late arrival is '
+        'worked out again when it arrives, and rejected (H4)', () async {
+      // The workout box of Nov 13 names an event not held yet.
+      await repository.storeArrived([
+        arrived('c1', 2, false, replaces: 'a', on: nov13, item: 'workout'),
+        arrived('c0', 1, true, on: nov13, item: 'workout'),
+      ]);
+      expect((await day(nov13)).isDone('workout'), isTrue);
+
+      // The event it names arrives, in another box: C1 is rejected, and the
+      // workout box keeps its own first event.
+      await repository.storeArrived([arrived('a', 1, true)]);
+      final record = await day(nov13);
+      expect(record.isDone('workout'), isTrue);
+      expect(record.items['workout']!.latestEventId, uuid('c0'));
+      expect((await day(nov12)).isDone(devotional), isTrue);
+    });
+
+    test('two phones holding the same events show the same box, whatever '
+        'order they arrived in', () async {
+      final events = [
+        arrived('a', 1, true),
+        arrived('b', 2, false, replaces: 'a'),
+        arrived('c', 2, false, replaces: 'a'),
+        arrived('d', 3, true, replaces: 'c'),
+      ];
+      await repository.storeArrived(events.reversed.toList());
+      final record = await day(nov12);
+      expect(record.isDone(devotional), isTrue);
+      expect(record.items[devotional]!.latestEventId, uuid('d'));
+      // Storing them again changes nothing.
+      expect(await repository.storeArrived(events), 0);
+    });
+
+    test('a forged chain length is rejected, and so is what replaces it; '
+        'the box keeps the event before it', () async {
+      await repository.storeArrived([
+        arrived('a', 1, true),
+        arrived('x', 5, false, replaces: 'a'),
+        arrived('y', 6, true, replaces: 'x'),
+      ]);
+      final record = await day(nov12);
+      expect(record.isDone(devotional), isTrue);
+      expect(record.items[devotional]!.latestEventId, uuid('a'));
+    });
+
+    test('a tap on this phone after events from elsewhere wins here', () async {
+      await repository.storeArrived([
+        arrived('a', 1, true),
+        arrived('b', 2, false, replaces: 'a'),
+      ]);
+      await repository.record(amen('e1', DateTime(2026, 11, 12, 9)));
+      final events = await repository.eventsFor(ownerA, nov12, devotional);
+      expect(events.last.chainLength, 3);
+      expect(events.last.replacesEventId, uuid('b'));
+      expect((await day(nov12)).isDone(devotional), isTrue);
+    });
+
+    test('an event from elsewhere whose id is not a lowercase UUID is not '
+        'stored: it counts for nothing', () async {
+      final bad = CompletionEvent(
+        id: uuid('a').toUpperCase(),
+        ownerId: ownerA,
+        day: nov12,
+        item: devotional,
+        done: true,
+        tappedAtUtc: DateTime.utc(2026, 11, 12, 13),
+        utcOffset: Duration.zero,
+        chainLength: 1,
+      );
+      expect(await repository.storeArrived([bad]), 0);
+      expect((await day(nov12)).items, isEmpty);
+    });
+
+    test('an event from elsewhere must carry its chain length', () async {
+      await expectLater(
+        repository.storeArrived([amen(uuid('a'), DateTime(2026, 11, 12, 6))]),
+        throwsArgumentError,
+      );
+    });
+  });
 }

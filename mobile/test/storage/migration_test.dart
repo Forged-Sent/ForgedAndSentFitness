@@ -16,6 +16,7 @@ import 'generated_migrations/schema.dart';
 import 'generated_migrations/schema_v1.dart' as v1;
 import 'generated_migrations/schema_v2.dart' as v2;
 import 'generated_migrations/schema_v3.dart' as v3;
+import 'generated_migrations/schema_v4.dart' as v4;
 
 /// Schema migrations, tested against the frozen schema of every version
 /// in `drift_schemas/`.
@@ -87,26 +88,26 @@ void main() {
   }
 
   test(
-    'version 1 migrates to version 4 with exactly the frozen schema',
+    'version 1 migrates to version 5 with exactly the frozen schema',
     () async {
       final connection = await verifier.startAt(1);
       final database = AppDatabase(connection);
       addTearDown(database.close);
 
-      await verifier.migrateAndValidate(database, 4);
+      await verifier.migrateAndValidate(database, 5);
     },
   );
 
-  test('a new install is created at version 4 with the same schema', () async {
+  test('a new install is created at version 5 with the same schema', () async {
     final database = AppDatabase(NativeDatabase.memory());
     addTearDown(database.close);
 
-    await verifier.migrateAndValidate(database, 4);
+    await verifier.migrateAndValidate(database, 5);
 
     final version = await database
         .customSelect('PRAGMA user_version')
         .getSingle();
-    expect(version.read<int>('user_version'), 4);
+    expect(version.read<int>('user_version'), 5);
   });
 
   test(
@@ -119,7 +120,7 @@ void main() {
 
       final database = AppDatabase(schema.newConnection());
       addTearDown(database.close);
-      await verifier.migrateAndValidate(database, 4);
+      await verifier.migrateAndValidate(database, 5);
 
       final events = await (database.select(
         database.completionEvents,
@@ -158,7 +159,7 @@ void main() {
     },
   );
 
-  test('version 2 migrates to version 4 with exactly the frozen schema, and '
+  test('version 2 migrates to version 5 with exactly the frozen schema, and '
       'the journal and the rows of version 1 are all still there', () async {
     final schema = await verifier.schemaAt(2);
     final old = v2.DatabaseAtV2(schema.newConnection());
@@ -190,7 +191,7 @@ void main() {
 
     final database = AppDatabase(schema.newConnection());
     addTearDown(database.close);
-    await verifier.migrateAndValidate(database, 4);
+    await verifier.migrateAndValidate(database, 5);
 
     final entry = (await database.select(database.journalEntries).get()).single;
     expect(
@@ -252,7 +253,7 @@ void main() {
     );
   }
 
-  test('version 3 migrates to version 4 with exactly the frozen schema: a '
+  test('version 3 migrates to version 5 with exactly the frozen schema: a '
       'workout already in the file is as it was, and its new column is '
       'empty', () async {
     final schema = await verifier.schemaAt(3);
@@ -262,7 +263,7 @@ void main() {
 
     final database = AppDatabase(schema.newConnection());
     addTearDown(database.close);
-    await verifier.migrateAndValidate(database, 4);
+    await verifier.migrateAndValidate(database, 5);
 
     final session =
         (await database.select(database.workoutSessions).get()).single;
@@ -437,5 +438,69 @@ void main() {
       await second.days.eventsFor(owner, nov12, DayItems.devotional),
       hasLength(2),
     );
+  });
+  test('version 4 migrates to version 5 with exactly the frozen schema, and '
+      'each event gets the chain length its links imply, with two items '
+      'written in turn on one day (S4a slice 3)', () async {
+    final schema = await verifier.schemaAt(4);
+    final old = v4.DatabaseAtV4(schema.newConnection());
+    Future<void> event(
+      String id,
+      String item,
+      int counter, {
+      required bool done,
+      String? replaces,
+      String day = '2026-12-10',
+    }) => old
+        .into(old.completionEvents)
+        .insert(
+          v4.CompletionEventsCompanion.insert(
+            id: id,
+            ownerId: 'local-a',
+            day: day,
+            item: item,
+            done: done ? 1 : 0,
+            counter: counter,
+            tappedAtUtcMs: 1794560000000 + counter,
+            utcOffsetMinutes: -420,
+            replacesEventId: Value(replaces),
+          ),
+        );
+    // The devotional and the workout box, tapped in turn: the counter runs
+    // across both, so it cannot be copied as a chain length.
+    await event('d1', 'devotional', 1, done: true);
+    await event('w1', 'workout', 2, done: true);
+    await event('d2', 'devotional', 3, done: false, replaces: 'd1');
+    await event('w2', 'workout', 4, done: false, replaces: 'w1');
+    await event('d3', 'devotional', 5, done: true, replaces: 'd2');
+    // Another day starts again at 1.
+    await event('n1', 'devotional', 6, done: true, day: '2026-12-11');
+    // A link to an event of another box does not continue that box's chain.
+    await event(
+      'x1',
+      'workout',
+      7,
+      done: true,
+      day: '2026-12-11',
+      replaces: 'd3',
+    );
+    await old.close();
+
+    final database = AppDatabase(schema.newConnection());
+    addTearDown(database.close);
+    await verifier.migrateAndValidate(database, 5);
+
+    final rows = await (database.select(
+      database.completionEvents,
+    )..orderBy([(t) => OrderingTerm.asc(t.counter)])).get();
+    expect(rows.map((r) => (r.id, r.chainLength)), <(String, int)>[
+      ('d1', 1),
+      ('w1', 1),
+      ('d2', 2),
+      ('w2', 2),
+      ('d3', 3),
+      ('n1', 1),
+      ('x1', 1),
+    ]);
   });
 }

@@ -38,6 +38,12 @@ class CompletionEvents extends Table {
   /// The event that set the box when the tap was made, if any.
   TextColumn get replacesEventId => text().nullable()();
 
+  /// Rule R2's chain length (schema version 5, S4a slice 3): 1 when the
+  /// event replaces nothing, otherwise one more than that of the event it
+  /// replaces. A file from before version 5 has it filled by the migration
+  /// from the replacement links within each owner, date and item.
+  IntColumn get chainLength => integer().withDefault(const Constant(1))();
+
   @override
   Set<Column<Object>> get primaryKey => {id};
 }
@@ -373,7 +379,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -443,6 +449,52 @@ final _upgradeSteps = migrationSteps(
       sessions.supersetPlaces.name,
     )) {
       await m.addColumn(sessions, sessions.supersetPlaces);
+    }
+  },
+  // Every event already in the file gets its chain length from the links
+  // between the events of its own box (S4a slice 3). Within one owner, date
+  // and item, in the order of the file's counter, an event that replaces
+  // nothing, or names an event the box does not hold, is 1; any other is one
+  // more than the event it names. The counter itself is not copied: it
+  // counts every event in the file, across all boxes. Filling it again
+  // after a step that was cut off gives the same numbers.
+  from4To5: (Migrator m, Schema5 schema) async {
+    final events = schema.completionEvents;
+    if (!await _hasColumn(
+      m.database,
+      events.actualTableName,
+      events.chainLength.name,
+    )) {
+      await m.addColumn(events, events.chainLength);
+    }
+    final rows = await m.database
+        .customSelect(
+          'SELECT id, owner_id, day, item, replaces_event_id '
+          'FROM completion_events ORDER BY counter',
+        )
+        .get();
+    final chains = <String, int>{};
+    final boxOf = <String, String>{};
+    for (final row in rows) {
+      final id = row.read<String>('id');
+      final box =
+          '${row.read<String>('owner_id')}\u0000${row.read<String>('day')}'
+          '\u0000${row.read<String>('item')}';
+      final replaces = row.readNullable<String>('replaces_event_id');
+      final previous = replaces == null || boxOf[replaces] != box
+          ? null
+          : chains[replaces];
+      chains[id] = (previous ?? 0) + 1;
+      boxOf[id] = box;
+    }
+    for (final entry in chains.entries) {
+      await m.database.customUpdate(
+        'UPDATE completion_events SET chain_length = ? WHERE id = ?',
+        variables: <Variable<Object>>[
+          Variable<int>(entry.value),
+          Variable<String>(entry.key),
+        ],
+      );
     }
   },
 );
