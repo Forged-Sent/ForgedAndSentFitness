@@ -25,8 +25,8 @@ The change that fixed K8 to K28 of [FNS-005](../features/sign-in-own-data-sync/r
 
 ## Consequences
 
-- **K29 to K43, apart from K32,** are fixed in FNS-005's three pages and in P19, as their picks say, in the pull request that adds this record. What changed for each is in the review history on the requirements page.
-- **K32**: the phone keeps a waiting erase record until the server answers "recorded" or gives a definite refusal, naming its id, or until its sign-in stops working; it never drops one on its own clock. K32's pick also asked to say that an id once refused is refused on every later send, and that the reason can change from its first refusal to "too old": the pages say so.
+- **K29 to K43, apart from K32,** are to be fixed in FNS-005's three pages and in P19, as their picks say; the pull request that adds this record does that work, and its reviews check it. What changed for each is in the review history on the requirements page.
+- **K32**: the phone keeps a waiting erase record until the server answers "recorded" or gives a definite refusal, naming its id; it never drops one on its own clock. That it also gives the record up when its sign-in stops working is not part of this answer: it is the case the maintainer accepted on 2026-11-28 (H1, record `2026-11-28-s4a-h1-no-deletion-receipt`), unchanged. K32's pick also asked to say that an id once refused is refused on every later send, and that the reason can change from its first refusal to "too old": the pages say so.
 - Nothing here approves FNS-005: its `status` and `approved_by` are unchanged.
 
 ## Source
