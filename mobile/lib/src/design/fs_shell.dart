@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'fs_colors.dart';
 import 'fs_icons.dart';
@@ -21,6 +22,13 @@ class FsShellDestination {
 /// `.tabbar`). The bar holds six tabs, more than Material's
 /// `NavigationBar` is meant for, so it is drawn here.
 ///
+/// The phone draws its own status bar (the clock, the signal, the battery)
+/// over the brand bar. Because that bar is dark in both themes, the shell
+/// asks the phone for light figures in both. Left to itself `MaterialApp`
+/// asks for dark figures whenever the theme is light, and an iPhone in
+/// light appearance then draws them black on the bar, where they cannot be
+/// read.
+///
 /// This widget knows nothing about routing. The router passes the current
 /// index, the page and what to do when a tab is tapped.
 class FsShell extends StatelessWidget {
@@ -37,31 +45,46 @@ class FsShell extends StatelessWidget {
   final ValueChanged<int> onSelect;
   final Widget child;
 
+  /// What the shell asks of the phone for its status bar: what is behind
+  /// it is dark (an iPhone reads that), so its figures are light (an
+  /// Android phone reads that). The framework reads this from whatever is
+  /// drawn at the top of the screen, on every frame, after `MaterialApp`
+  /// has asked for its own default.
+  ///
+  /// It is the very request `MaterialApp` makes by itself in the dark
+  /// theme, and differs from its request in the light theme in the status
+  /// bar alone. So what is asked for the phone's own bar at the foot of
+  /// an Android screen is what was asked before, in both themes.
+  static const SystemUiOverlayStyle statusBar = SystemUiOverlayStyle.light;
+
   @override
   Widget build(BuildContext context) {
     final inset = MediaQuery.paddingOf(context);
-    return Scaffold(
-      backgroundColor: FsColors.of(context).background,
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          _BrandBar(topInset: inset.top),
-          Expanded(
-            // The bars already cover the status bar and the home indicator.
-            child: MediaQuery.removePadding(
-              context: context,
-              removeTop: true,
-              removeBottom: true,
-              child: child,
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: statusBar,
+      child: Scaffold(
+        backgroundColor: FsColors.of(context).background,
+        body: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            _BrandBar(topInset: inset.top),
+            Expanded(
+              // The bars already cover the status bar and the home indicator.
+              child: MediaQuery.removePadding(
+                context: context,
+                removeTop: true,
+                removeBottom: true,
+                child: child,
+              ),
             ),
-          ),
-          _TabBar(
-            destinations: destinations,
-            currentIndex: currentIndex,
-            onSelect: onSelect,
-            inset: inset,
-          ),
-        ],
+            _TabBar(
+              destinations: destinations,
+              currentIndex: currentIndex,
+              onSelect: onSelect,
+              inset: inset,
+            ),
+          ],
+        ),
       ),
     );
   }
