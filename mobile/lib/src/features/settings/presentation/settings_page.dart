@@ -199,8 +199,10 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        'What you record on this phone is kept in your '
-                        'own file here. Nothing is sent to the server yet.',
+                        'Your agreement to the terms is recorded on your '
+                        'account on the server. Everything else you record '
+                        'is kept in your own file on this phone and is not '
+                        'sent yet.',
                         style: note,
                       ),
                     ] else ...<Widget>[

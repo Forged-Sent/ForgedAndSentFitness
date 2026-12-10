@@ -521,6 +521,8 @@ flowchart LR
 - fn termsAgreedForStart()
 - fn startApp()
 - fn start()
+- fn _connectAndStart()
+- fn Function()
 
 ### mobile/lib/src/alerts/local_notification_rest_alerts.dart
 
@@ -570,11 +572,12 @@ flowchart LR
 - fn set()
 - class ActiveStore
 - fn isAccountOwner()
+- fn isShownAndReady()
 - fn showAccount()
+- fn _openAndShow()
 - fn showProfile()
-- fn _hide()
-- fn _open()
-- fn _closeIfAccount()
+- fn _takeAway()
+- fn _close()
 
 ### mobile/lib/src/app/forged_sent_app.dart
 
@@ -587,6 +590,9 @@ flowchart LR
 - fn dispose()
 - fn build()
 - class _StoreNotReady
+- class SessionStartFailedApp
+- class _SessionStartFailedAppState
+- fn _retry()
 - class FoundationHomeScreen
 
 ### mobile/lib/src/app/fs_router.dart
@@ -958,6 +964,7 @@ flowchart LR
 
 ### mobile/lib/src/features/session/application/session.dart
 
+- fn tell()
 - class PreviewSessionRepository
 - fn changes()
 - fn signInWithApple()
@@ -977,6 +984,9 @@ flowchart LR
 - fn signIn()
 - fn agreeToCurrentTerms()
 - fn settleOwedAgreement()
+- fn _settleState()
+- fn _setState()
+- fn _isCurrent()
 - fn _record()
 
 ### mobile/lib/src/features/session/domain/password_rules.dart
@@ -1002,6 +1012,8 @@ flowchart LR
 
 - class SignInPage
 - class _SignInPageState
+- fn initState()
+- fn dispose()
 - fn _signIn()
 - fn build()
 
@@ -1016,6 +1028,7 @@ flowchart LR
 - fn clearOwedAgreement()
 - fn recordedAgreement()
 - fn setRecordedAgreement()
+- fn markAgreementRecorded()
 - class DriftSettingsRepository
 - class MemorySettingsRepository
 
@@ -1030,6 +1043,10 @@ flowchart LR
 
 ### mobile/lib/src/features/terms/application/terms_gate.dart
 
+- class AccountAgreement
+- fn asksForTerms()
+- class AccountAgreementNotifier
+- fn set()
 - class PhoneAgreementNotifier
 - fn agree()
 
@@ -1388,12 +1405,16 @@ flowchart LR
 - fn _publish()
 - fn changes()
 - fn _signedIn()
+- fn _signedInUser()
+- fn Function()
+- fn _publishIfCurrent()
 - fn signInWithApple()
 - fn signInWithGoogle()
 - fn signInWithEmail()
 - fn createAccount()
 - fn sendPasswordReset()
 - fn recordAgreement()
+- fn _isStill()
 - fn signOut()
 - fn dispose()
 

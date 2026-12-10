@@ -70,6 +70,25 @@ void main() {
     expect(await store.read(), isNull);
   });
 
+  test('saves asked for at once all complete, one after the other: the file '
+      'holds the last one whole, and no file is left beside it', () async {
+    final store = FilePhoneAgreementStore(folder);
+    final versions = <PhoneAgreement>[
+      for (var i = 1; i <= 8; i++)
+        PhoneAgreement(
+          version: 'placeholder-$i',
+          agreedAt: DateTime.utc(2026, 12, 10, 1, i),
+        ),
+    ];
+    await Future.wait(<Future<void>>[for (final v in versions) store.save(v)]);
+    expect(await FilePhoneAgreementStore(folder).read(), versions.last);
+    final names = folder
+        .listSync()
+        .map((entry) => entry.uri.pathSegments.last)
+        .toList();
+    expect(names, <String>[FilePhoneAgreementStore.fileName]);
+  });
+
   test('an agreement covers its own version only', () {
     expect(first.covers('placeholder-1'), isTrue);
     expect(first.covers('placeholder-2'), isFalse);

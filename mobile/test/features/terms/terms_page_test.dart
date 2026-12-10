@@ -259,7 +259,11 @@ void main() {
       expect(sessions.agreements, hasLength(1));
     });
 
-    testWidgets('killed after the note and before the phone\'s copy: the next '
+    // A save of the phone's copy that fails stands in for a kill between the
+    // note and that save. That a kill itself leaves the note on disk, and
+    // that the phone's write starts only after the note is committed, is
+    // read in the code and NOT VERIFIED here: the stores are in memory.
+    testWidgets('the phone\'s copy fails to save after the note: the next '
         'start asks again, and agreeing again leaves one note (K16)', (
       tester,
     ) async {

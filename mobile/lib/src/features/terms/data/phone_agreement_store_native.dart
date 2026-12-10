@@ -37,11 +37,37 @@ class FilePhoneAgreementStore implements PhoneAgreementStore {
     }
   }
 
+  /// The save before this one, which the next save waits for: saves are
+  /// made one after the other, in the order they were asked for.
+  Future<void> _last = Future<void>.value();
+  int _saves = 0;
+
   @override
-  Future<void> save(PhoneAgreement agreement) async {
-    await folder.create(recursive: true);
-    final next = File('${file.path}.next');
-    await next.writeAsString(jsonEncode(agreement.toJson()), flush: true);
-    await next.rename(file.path);
+  Future<void> save(PhoneAgreement agreement) {
+    final previous = _last;
+    final saving = () async {
+      try {
+        await previous;
+      } catch (_) {
+        // An earlier save that failed told its own caller.
+      }
+      await folder.create(recursive: true);
+      // A file of its own for each save, renamed over the old one only once
+      // it is wholly written.
+      final next = File('${file.path}.${pid}_${++_saves}.next');
+      try {
+        await next.writeAsString(jsonEncode(agreement.toJson()), flush: true);
+        await next.rename(file.path);
+      } catch (_) {
+        try {
+          if (await next.exists()) await next.delete();
+        } catch (_) {
+          // Left behind; it is never read.
+        }
+        rethrow;
+      }
+    }();
+    _last = saving;
+    return saving;
   }
 }

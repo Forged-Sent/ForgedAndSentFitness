@@ -41,6 +41,31 @@ class _SignInPageState extends ConsumerState<SignInPage> {
   bool _busy = false;
   String? _problem;
 
+  /// The box's tick lasts for this visit to the sign-in screens: the email
+  /// screens sit above this page, and leaving all of them closes it.
+  late final SignInAssent _assent = ref.read(signInAssentProvider.notifier);
+
+  @override
+  void initState() {
+    super.initState();
+    _assent;
+  }
+
+  @override
+  void dispose() {
+    // A provider may not change while the tree is being taken down: the tick
+    // is cleared one turn later.
+    final assent = _assent;
+    Future<void>.microtask(() {
+      try {
+        assent.set(false);
+      } catch (_) {
+        // The app itself is gone: nothing is left to clear.
+      }
+    });
+    super.dispose();
+  }
+
   Future<void> _signIn(SignInAttempt attempt) async {
     if (!ref.read(signInAssentProvider) || _busy) return;
     final actions = ref.read(sessionActionsProvider);

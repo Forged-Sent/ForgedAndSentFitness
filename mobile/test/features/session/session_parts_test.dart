@@ -14,7 +14,25 @@ import 'package:forged_and_sent/src/features/terms/application/terms_gate.dart';
 import 'package:forged_and_sent/src/features/terms/data/phone_agreement_store.dart';
 import 'package:forged_and_sent/src/features/terms/domain/terms.dart';
 
+import 'package:forged_and_sent/src/firebase/firebase_session_repository.dart';
+
 import '../../support/fs_test_support.dart';
+
+/// Signed in as man1; its record waits for the test to answer.
+class _SlowRefusal extends FakeSessionRepository {
+  _SlowRefusal()
+    : super(
+        signedInAs: const SignedIn(uid: 'man1', method: SignInMethod.apple),
+      );
+
+  final Completer<AgreementRecord> answer = Completer<AgreementRecord>();
+
+  @override
+  Future<AgreementRecord> recordAgreement(
+    String version, {
+    required String uid,
+  }) => answer.future;
+}
 
 /// The parts of S4a slice 2 that need no screen.
 void main() {
@@ -249,6 +267,86 @@ void main() {
     });
 
     test(
+      'A, then B, then A again while both open: his file is opened once, '
+      'shown once, B\'s is closed, and the handle shown stays open',
+      () async {
+        final a1 = stores().showAccount('man1');
+        final b = stores().showAccount('man2');
+        final a2 = stores().showAccount('man1');
+        await turn();
+        expect(opened, <String>['man1', 'man2']);
+        pending['man1']!.complete(closing('man1'));
+        pending['man2']!.complete(closing('man2'));
+        await Future.wait(<Future<void>>[a1, b, a2]);
+        expect(shown(), 'man1');
+        expect(status(), StoreStatus.ready);
+        expect(closed, <String>['man2']);
+      },
+    );
+
+    test('a profile that cannot be opened: the status says failed, so the '
+        'app offers Try again, and Try again shows it', () async {
+      var profileFails = true;
+      final c = ProviderContainer(
+        overrides: [
+          startupStoreProvider.overrideWithValue(closing('man1')),
+          accountStoreOpenerProvider.overrideWithValue(
+            (String uid) async => closing(uid),
+          ),
+          profileStoreOpenerProvider.overrideWithValue(() async {
+            if (profileFails) throw StateError('disk');
+            return profile;
+          }),
+        ],
+      );
+      addTearDown(c.dispose);
+      final s = c.read(activeStoreProvider.notifier);
+      await expectLater(s.showProfile(), throwsStateError);
+      expect(c.read(storeStatusProvider), StoreStatus.failed);
+      expect(c.read(localStoreProvider).ownerId, isNot('man1'));
+
+      profileFails = false;
+      await s.showProfile();
+      expect(c.read(storeStatusProvider), StoreStatus.ready);
+      expect(c.read(localStoreProvider), same(profile));
+    });
+
+    test('a file taken away is closed only once the work that holds it is '
+        'done, and opened again only after that', () async {
+      final first = stores().showAccount('man1');
+      await turn();
+      final man1 = closing('man1');
+      pending['man1']!.complete(man1);
+      await first;
+
+      final release = Completer<void>();
+      final work = stores().hold(man1, () async {
+        await release.future;
+        // Still open, though no longer shown.
+        expect(closed, isEmpty);
+        expect(stores().isShownAndReady(man1), isFalse);
+      });
+      await stores().showProfile();
+      expect(container.read(localStoreProvider), same(profile));
+      expect(closed, isEmpty);
+
+      // He signs in again while the work still holds his old handle.
+      final again = stores().showAccount('man1');
+      await turn();
+      expect(opened, <String>['man1']);
+
+      release.complete();
+      await work;
+      await turn();
+      expect(closed, <String>['man1']);
+      await turn();
+      expect(opened, <String>['man1', 'man1']);
+      pending['man1']!.complete(closing('man1'));
+      await again;
+      expect(shown(), 'man1');
+    });
+
+    test(
       'the profile id starts with local-; any other owner is an account',
       () {
         expect(ActiveStore.isAccountOwner('local-test'), isFalse);
@@ -289,16 +387,118 @@ void main() {
     });
     tearDown(() => container.dispose());
 
-    test('a sign-in cut short before anything was noted or recorded: the '
-        'record is made at the next settle, once', () async {
+    test('a file with neither a note nor a mark (a new file, or a sign-in '
+        'cut short): the phone\'s agreement, which may be another man\'s, is '
+        'not recorded for him; the terms page asks him', () async {
       final actions = container.read(sessionActionsProvider);
       await actions.settleOwedAgreement();
-      expect(sessions.agreements, <(String, String)>[
-        ('man1', currentTermsVersion),
-      ]);
-      expect(await man1.settings.recordedAgreement(), currentTermsVersion);
+      expect(sessions.agreements, isEmpty);
+      expect(
+        container.read(accountAgreementProvider).state,
+        AccountAgreementState.needed,
+      );
+      expect(container.read(termsAgreedProvider), isFalse);
+
+      // Once his file marks the version as recorded, the app goes on.
+      await man1.settings.setRecordedAgreement(currentTermsVersion);
       await actions.settleOwedAgreement();
-      expect(sessions.agreements, hasLength(1));
+      expect(
+        container.read(accountAgreementProvider).state,
+        AccountAgreementState.agreed,
+      );
+      expect(container.read(termsAgreedProvider), isTrue);
+      expect(sessions.agreements, isEmpty);
+    });
+
+    test('an owed record of the current version the server refuses for '
+        'good: the note is taken away and the terms page asks again, '
+        'saying why', () async {
+      await man1.settings.setOwedAgreement(currentTermsVersion);
+      sessions.refuseRecords = true;
+      await container.read(sessionActionsProvider).settleOwedAgreement();
+      expect(await man1.settings.owedAgreement(), isNull);
+      expect(
+        container.read(accountAgreementProvider).state,
+        AccountAgreementState.refused,
+      );
+      expect(container.read(termsAgreedProvider), isFalse);
+    });
+
+    test('an owed record the server cannot be reached for: he goes on, and '
+        'the note stays', () async {
+      await man1.settings.setOwedAgreement(currentTermsVersion);
+      sessions.reachable = false;
+      await container.read(sessionActionsProvider).settleOwedAgreement();
+      expect(await man1.settings.owedAgreement(), currentTermsVersion);
+      expect(container.read(termsAgreedProvider), isTrue);
+    });
+
+    test('a refusal that comes after a slow write is still a refusal: the '
+        'app adds no wait of its own', () async {
+      final slow = _SlowRefusal();
+      final c = ProviderContainer(
+        overrides: [
+          startupStoreProvider.overrideWithValue(man1),
+          sessionRepositoryProvider.overrideWithValue(slow),
+          phoneAgreementStoreProvider.overrideWithValue(
+            MemoryPhoneAgreementStore(),
+          ),
+          startupPhoneAgreementProvider.overrideWithValue(null),
+        ],
+      );
+      addTearDown(c.dispose);
+      final agreeing = c.read(sessionActionsProvider).agreeToCurrentTerms();
+      // Far longer than any wait the app once added; the adapter's own
+      // answer decides.
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      slow.answer.complete(AgreementRecord.refused);
+      await expectLater(
+        agreeing,
+        throwsA(
+          isA<SessionFailure>().having(
+            (f) => f.problem,
+            'problem',
+            SessionProblem.refused,
+          ),
+        ),
+      );
+      expect(c.read(phoneAgreementProvider), isNull);
+    });
+
+    test(
+      'a sign-in whose session moved on while it finished opens nothing',
+      () async {
+        container.read(signInAssentProvider.notifier).set(true);
+        final actions = container.read(sessionActionsProvider);
+        await expectLater(
+          actions.signIn((s) async {
+            final signedIn = await s.signInWithGoogle();
+            // Firebase ends that session before the app goes on.
+            sessions.setCurrent(const SignedOut());
+            return signedIn;
+          }),
+          throwsA(isA<SessionFailure>()),
+        );
+        expect(container.read(localStoreProvider).ownerId, 'man1');
+        expect(sessions.agreements, isEmpty);
+      },
+    );
+
+    test('the session stream misses no change made while it starts', () async {
+      final events = <SessionState>[];
+      final sub = container.listen<AsyncValue<SessionState>>(
+        sessionStateProvider,
+        (_, next) {
+          if (next.hasValue) events.add(next.value!);
+        },
+        fireImmediately: true,
+      );
+      // A change at once, before any event could have been delivered.
+      sessions.setCurrent(const SignedOut());
+      await Future<void>.delayed(Duration.zero);
+      expect(events.last, const SignedOut());
+      expect(container.read(currentSessionProvider), const SignedOut());
+      sub.close();
     });
 
     test(
@@ -364,6 +564,18 @@ void main() {
         await first;
         expect(container.read(signInAssentProvider), isFalse);
       },
+    );
+  });
+
+  test('the emulator\'s test person is the same at every tap, so signing in '
+      'again opens the same account and the same file', () async {
+    const tokens = EmulatorIdentityTokens();
+    expect(await tokens.apple(), await tokens.apple());
+    expect(await tokens.google(), await tokens.google());
+    expect(await tokens.apple(), isNot(await tokens.google()));
+    expect(
+      await const EmulatorIdentityTokens(person: 'second').apple(),
+      isNot(await tokens.apple()),
     );
   });
 

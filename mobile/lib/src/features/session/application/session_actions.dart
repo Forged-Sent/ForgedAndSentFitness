@@ -7,17 +7,14 @@ import '../../../app/local_store.dart';
 import '../../terms/application/terms_gate.dart';
 import 'session.dart';
 
-/// How long a record on the server is waited for before it is taken as
-/// owed. With Firestore's own cache off, a write the server cannot be
-/// reached for would otherwise wait for as long as the network is gone.
-const Duration agreementRecordWait = Duration(seconds: 10);
-
 /// One way in: one of the repository's sign-in calls.
 typedef SignInAttempt = Future<SignedIn> Function(SessionRepository sessions);
 
-/// The 18+ terms box on the sign-in screen, ticked for the sign-in under
-/// way. The email screens and the sign-in itself need it; it is cleared
-/// once he is signed in.
+/// The 18+ terms box on the sign-in screen, ticked for the visit to the
+/// sign-in screens under way. The email screens and the sign-in itself need
+/// it. It is cleared once he is signed in, when the sign-in screens are
+/// left, and whenever the owner shown changes, so the next person to open
+/// them ticks it himself.
 final signInAssentProvider = NotifierProvider<SignInAssent, bool>(
   SignInAssent.new,
 );
@@ -37,43 +34,64 @@ class SessionActions {
   SessionActions(this._ref);
 
   final Ref _ref;
-  bool _signingIn = false;
+
+  /// The account whose sign-in is under way, if one is: one at a time.
+  String? _signingIn;
+  bool _attempting = false;
 
   /// Signs him in with [attempt], then opens his own file and records his
   /// agreement on his account (FNS-005, "Sign-in and the session").
   ///
-  /// In this order: the box must be ticked; the sign-in; his own file
-  /// opened, or made at his first sign-in on this phone, in place of the
-  /// signed-out profile's; a note in that file that his agreement to the
-  /// current version is owed, so that nothing can lose it; the record on
-  /// the server, for that account and no other, and the note taken away
-  /// once it is made. Nothing is copied from the phone's own agreement, so
-  /// on a phone two men share, one man's agreement is never recorded
-  /// against the other's account. One sign-in at a time.
+  /// In this order: the box must be ticked when the attempt starts; the
+  /// sign-in, after which the tick is cleared; his own file opened, or made at his
+  /// first sign-in on this phone, in place of the signed-out profile's,
+  /// only while the session is still his; a note in that file that his
+  /// agreement to the current version is owed, so that nothing can lose it;
+  /// the record on the server, for that account and no other, and the note
+  /// taken away once it is made. Nothing is copied from the phone's own
+  /// agreement, so on a phone two men share, one man's agreement is never
+  /// recorded against the other's account. One sign-in at a time.
   ///
   /// A sign-in that fails or is cancelled throws [SessionFailure] before
-  /// anything is opened or recorded: he is where he was.
+  /// anything is opened or recorded: he is where he was. A session that changed while the sign-in finished
+  /// throws [SessionProblem.unknown]: whoever the session now names is the
+  /// one shown. A record the server refuses for good does not undo the
+  /// sign-in: the note is taken away and the terms page asks him, and says
+  /// why (see [AccountAgreementState.refused]).
   Future<SignedIn> signIn(SignInAttempt attempt) async {
     if (!_ref.read(signInAssentProvider)) {
       throw const SessionFailure(SessionProblem.termsNotAgreed);
     }
-    if (_signingIn) {
+    if (_attempting) {
       throw const SessionFailure(SessionProblem.alreadyUnderWay);
     }
-    _signingIn = true;
+    _attempting = true;
     try {
-      final signedIn = await attempt(_ref.read(sessionRepositoryProvider));
+      final sessions = _ref.read(sessionRepositoryProvider);
+      final signedIn = await attempt(sessions);
+      // The session is the one authority on whose file is shown: if it
+      // moved on while the sign-in finished, this sign-in opens nothing.
+      if (!_isCurrent(signedIn.uid)) {
+        throw const SessionFailure(SessionProblem.unknown);
+      }
+      _signingIn = signedIn.uid;
+      // He is in: the tick was his, and is not left for anyone after him.
+      _ref.read(signInAssentProvider.notifier).set(false);
       await _ref.read(activeStoreProvider.notifier).showAccount(signedIn.uid);
       final store = _ownStore(signedIn.uid);
-      if (store != null) {
-        final version = _ref.read(termsVersionProvider);
-        await store.settings.setOwedAgreement(version);
-        await _record(store, signedIn.uid, version);
+      if (store == null) {
+        throw const SessionFailure(SessionProblem.unknown);
       }
-      _ref.read(signInAssentProvider.notifier).set(false);
+      final version = _ref.read(termsVersionProvider);
+      await _stores.hold(store, () async {
+        await store.settings.setOwedAgreement(version);
+        final result = await _record(store, signedIn.uid, version);
+        await _settleState(store, signedIn.uid, version, result);
+      });
       return signedIn;
     } finally {
-      _signingIn = false;
+      _signingIn = null;
+      _attempting = false;
     }
   }
 
@@ -86,10 +104,10 @@ class SessionActions {
   /// takes the note away once it is made. The phone's own copy is kept
   /// last, so an app killed before it asks again at the next start, and
   /// agreeing again records nothing twice. A record the server refuses for
-  /// good is not taken as made: the phone's copy is not kept, and this
-  /// throws. Signed out, only the phone's copy is kept: an agreement made
-  /// on the phone is never sent, and an account makes its own at its
-  /// sign-in.
+  /// good is not taken as made: the note is taken away, the phone's copy is
+  /// not kept, and this throws. Signed out, only the phone's copy is kept:
+  /// an agreement made on the phone is never sent, and an account makes its
+  /// own at its sign-in.
   Future<void> agreeToCurrentTerms() async {
     final version = _ref.read(termsVersionProvider);
     final session = _ref.read(currentSessionProvider);
@@ -98,8 +116,12 @@ class SessionActions {
       if (store == null) {
         throw const SessionFailure(SessionProblem.unknown);
       }
-      await store.settings.setOwedAgreement(version);
-      final result = await _record(store, session.uid, version);
+      final result = await _stores.hold(store, () async {
+        await store.settings.setOwedAgreement(version);
+        final result = await _record(store, session.uid, version);
+        await _settleState(store, session.uid, version, result);
+        return result;
+      });
       if (result == AgreementRecord.refused) {
         throw const SessionFailure(SessionProblem.refused);
       }
@@ -107,28 +129,84 @@ class SessionActions {
     await _ref.read(phoneAgreementProvider.notifier).agree();
   }
 
-  /// Makes the record his own file notes as owed, if there is one: at every
-  /// start, every return to the app and every new store shown. A sign-in
-  /// cut short after the sign-in and before the note was written leaves
-  /// neither a note nor a mark that a record was made: that, too, is owed,
-  /// for the version the phone holds an agreement to. On any failure the
-  /// note is left as it is.
+  /// Reads what his own file holds of his agreement, makes the record it
+  /// notes as owed, if any, and says what the terms page must do: at every
+  /// start, every return to the app and every new store shown.
+  ///
+  /// Only his own file counts as evidence that this account agreed on this
+  /// phone: a note that a record is owed, or a mark that one was made, for
+  /// the current version. A file with neither (a new one, or a sign-in cut
+  /// short before its note was written) is not given the phone's agreement,
+  /// which may be another man's: the terms page asks him. On a failure to
+  /// reach the server the note is left as it is, and he goes on.
   ///
   /// Which part of the app holds the sync worker back until this is done is
   /// known problem K36 of FNS-005: no sync worker exists yet.
   Future<void> settleOwedAgreement() async {
     final session = _ref.read(currentSessionProvider);
-    if (session is! SignedIn) return;
+    if (session is! SignedIn) {
+      _setState(AccountAgreement.notKnown);
+      return;
+    }
+    // A sign-in under way for him settles his agreement itself.
+    if (_signingIn == session.uid) return;
     final store = _ownStore(session.uid);
     if (store == null) return;
-    var owed = await store.settings.owedAgreement();
-    if (owed == null && await store.settings.recordedAgreement() == null) {
-      final phone = _ref.read(phoneAgreementProvider);
+    await _stores.hold(store, () async {
       final version = _ref.read(termsVersionProvider);
-      if (phone != null && phone.covers(version)) owed = version;
+      final owed = await store.settings.owedAgreement();
+      if (owed != null) {
+        final result = await _record(store, session.uid, owed);
+        if (owed == version) {
+          await _settleState(store, session.uid, version, result);
+          return;
+        }
+        if (result == AgreementRecord.refused &&
+            _stores.isShownAndReady(store)) {
+          await store.settings.clearOwedAgreement(owed);
+        }
+      }
+      final recorded = await store.settings.recordedAgreement();
+      if (!_stores.isShownAndReady(store)) return;
+      _setState(
+        AccountAgreement(
+          session.uid,
+          recorded == version
+              ? AccountAgreementState.agreed
+              : AccountAgreementState.needed,
+        ),
+      );
+    });
+  }
+
+  /// What [result] of the record of [version] leaves for the terms page,
+  /// once his file is in step with it.
+  Future<void> _settleState(
+    LocalStore store,
+    String uid,
+    String version,
+    AgreementRecord result,
+  ) async {
+    if (!_stores.isShownAndReady(store)) return;
+    if (result == AgreementRecord.refused) {
+      await store.settings.clearOwedAgreement(version);
+      if (!_stores.isShownAndReady(store)) return;
+      _setState(AccountAgreement(uid, AccountAgreementState.refused));
+      return;
     }
-    if (owed == null) return;
-    await _record(store, session.uid, owed);
+    // Recorded, or owed and noted in his file.
+    _setState(AccountAgreement(uid, AccountAgreementState.agreed));
+  }
+
+  void _setState(AccountAgreement agreement) =>
+      _ref.read(accountAgreementProvider.notifier).set(agreement);
+
+  ActiveStore get _stores => _ref.read(activeStoreProvider.notifier);
+
+  /// Whether the repository says [uid] is signed in now.
+  bool _isCurrent(String uid) {
+    final now = _ref.read(sessionRepositoryProvider).current;
+    return now is SignedIn && now.uid == uid;
   }
 
   /// His own store, if it is the one shown and ready; otherwise null.
@@ -139,10 +217,12 @@ class SessionActions {
     return store;
   }
 
-  /// The record of [version] on [uid]'s account. When it is made, the note
-  /// in [store] is taken away and the version marked as recorded, if
-  /// [store] is still the one shown; otherwise the note stays for the next
-  /// time his file is open.
+  /// The record of [version] on [uid]'s account. When it is made, the version
+  /// is marked as recorded and the note taken away in one step, if [store]
+  /// is still the one shown; otherwise the note stays for the next time his
+  /// file is open. How long the server is waited for is the repository's
+  /// own (FNS-005, "Sign-in and the session"): this waits for its answer,
+  /// so a refusal that comes after a slow write is still a refusal.
   Future<AgreementRecord> _record(
     LocalStore store,
     String uid,
@@ -150,15 +230,9 @@ class SessionActions {
   ) async {
     final result = await _ref
         .read(sessionRepositoryProvider)
-        .recordAgreement(version, uid: uid)
-        .timeout(
-          agreementRecordWait,
-          onTimeout: () => AgreementRecord.unreachable,
-        );
-    if (result == AgreementRecord.recorded &&
-        identical(_ref.read(activeStoreProvider), store)) {
-      await store.settings.setRecordedAgreement(version);
-      await store.settings.clearOwedAgreement(version);
+        .recordAgreement(version, uid: uid);
+    if (result == AgreementRecord.recorded && _stores.isShownAndReady(store)) {
+      await store.settings.markAgreementRecorded(version);
     }
     return result;
   }

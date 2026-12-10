@@ -65,7 +65,16 @@ class _TermsPageState extends ConsumerState<TermsPage> {
   @override
   Widget build(BuildContext context) {
     final colors = FsColors.of(context);
-    final updated = ref.watch(phoneAgreementProvider) != null;
+    final account = ref.watch(accountAgreementProvider);
+    final phone = ref.watch(phoneAgreementProvider);
+    // The phone holds an agreement to this version, but nothing shows that
+    // the account signed in agreed: the page asks for his own.
+    final forAccount =
+        account.asksForTerms &&
+        phone != null &&
+        phone.covers(ref.watch(termsVersionProvider));
+    final updated = phone != null && !forAccount;
+    final refused = account.state == AccountAgreementState.refused && !_failed;
     final body = FsText.body.copyWith(color: colors.text);
     final note = FsText.bodySmall.copyWith(color: colors.textMuted);
 
@@ -77,7 +86,11 @@ class _TermsPageState extends ConsumerState<TermsPage> {
           children: <Widget>[
             FsHeroHeader(
               kicker: 'Forged & Sent',
-              title: updated ? 'We updated our terms' : 'Before you begin',
+              title: forAccount
+                  ? 'Agree for your account'
+                  : updated
+                  ? 'We updated our terms'
+                  : 'Before you begin',
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(
@@ -91,7 +104,10 @@ class _TermsPageState extends ConsumerState<TermsPage> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: <Widget>[
                     Text(
-                      updated
+                      forAccount
+                          ? 'Your account has no agreement from you on this '
+                                'phone yet. Agree once to keep going.'
+                          : updated
                           ? 'Read what changed, then agree once to keep going.'
                           : 'Agree once, and the app opens. You are asked '
                                 'again only when the terms change.',
@@ -116,6 +132,20 @@ class _TermsPageState extends ConsumerState<TermsPage> {
                       label: 'I agree',
                       onPressed: _ticked && !_saving ? _agree : null,
                     ),
+                    if (refused) ...<Widget>[
+                      const SizedBox(height: 8),
+                      Semantics(
+                        liveRegion: true,
+                        child: Text(
+                          'The server refused the record of your agreement. '
+                          'Try again later.',
+                          key: const ValueKey<String>('fs-terms-refused'),
+                          style: FsText.bodySmall.copyWith(
+                            color: colors.danger,
+                          ),
+                        ),
+                      ),
+                    ],
                     if (_failed) ...<Widget>[
                       const SizedBox(height: 8),
                       Semantics(

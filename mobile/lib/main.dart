@@ -152,17 +152,32 @@ Future<void> startApp({Clock? testClock, bool testTermsAgreed = false}) async {
     return;
   }
 
+  await _connectAndStart(start);
+}
+
+/// Connects to the emulators and starts the app on the session Auth
+/// restored.
+///
+/// If Auth cannot start, nobody's file is opened: the phone may hold a
+/// session Auth could not read, and his file must not be shown as the
+/// signed-out profile's, nor the profile's in place of his. The app shows
+/// only that sign-in could not start, with Try again, which runs this
+/// again.
+Future<void> _connectAndStart(
+  void Function(
+    String mode,
+    StartupStore startup,
+    SessionRepository sessions, {
+    String? startupError,
+  })
+  start,
+) async {
   final SessionRepository sessions;
   final String? healthError;
   try {
     (:sessions, :healthError) = await ForgedFirebaseRuntime.connectEmulators();
   } catch (error) {
-    start(
-      'emulator',
-      await openLocalStoreOrFallback(),
-      const PreviewSessionRepository(),
-      startupError: 'Emulator startup check failed.',
-    );
+    runApp(SessionStartFailedApp(onRetry: () => _connectAndStart(start)));
     return;
   }
   // A session the phone kept opens his own file, never the signed-out

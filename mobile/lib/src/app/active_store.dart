@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'local_store.dart';
@@ -66,8 +68,13 @@ class StoreStatusNotifier extends Notifier<StoreStatus> {
 ///
 /// Every change of owner names the owner wanted. An open that finishes for
 /// an owner no longer wanted is closed and never shown, so a slow open of
-/// one man's file can never be shown after the session moved on. Two asks
-/// for the same owner share one open, so his file is never opened twice.
+/// one man's file can never be shown after the session moved on. Every ask
+/// for an owner whose file is already opening shares that open, whatever
+/// was asked in between, so his file is never opened twice; and each file
+/// opened is shown, or closed, once, by the open itself.
+///
+/// A store taken away is closed only once the work that holds it is done
+/// (see [hold]); its owner's file is opened again only after that.
 class ActiveStore extends Notifier<LocalStore> {
   LocalStore? _profile;
 
@@ -75,9 +82,18 @@ class ActiveStore extends Notifier<LocalStore> {
   /// the signed-out profile.
   String? _wanted;
 
-  /// The open under way, and for whom.
-  String? _openingUid;
-  Future<LocalStore>? _opening;
+  /// The opens under way, by uid.
+  final Map<String, Future<void>> _opening = <String, Future<void>>{};
+
+  /// The closes under way, by uid: his file is not opened again until it
+  /// is closed.
+  final Map<String, Future<void>> _closing = <String, Future<void>>{};
+
+  /// How many pieces of work hold each store (see [hold]), and who waits
+  /// for them to end.
+  final Map<LocalStore, int> _holds = Map<LocalStore, int>.identity();
+  final Map<LocalStore, Completer<void>> _freed =
+      Map<LocalStore, Completer<void>>.identity();
 
   @override
   LocalStore build() {
@@ -91,82 +107,117 @@ class ActiveStore extends Notifier<LocalStore> {
   /// account, named by its uid.
   static bool isAccountOwner(String ownerId) => !ownerId.startsWith('local-');
 
+  /// Whether [store] is the one shown now, and ready.
+  bool isShownAndReady(LocalStore store) =>
+      identical(state, store) &&
+      ref.read(storeStatusProvider) == StoreStatus.ready;
+
+  /// Runs [work] on [store], which is not closed until [work] ends, even if
+  /// it is taken away meanwhile. Work that must end with the owner it began
+  /// with (the record of his agreement, and its note in his file) runs
+  /// here; it checks [isShownAndReady] itself before it acts on what it
+  /// found.
+  Future<T> hold<T>(LocalStore store, Future<T> Function() work) async {
+    _holds[store] = (_holds[store] ?? 0) + 1;
+    try {
+      return await work();
+    } finally {
+      final left = _holds[store]! - 1;
+      if (left == 0) {
+        _holds.remove(store);
+        _freed.remove(store)?.complete();
+      } else {
+        _holds[store] = left;
+      }
+    }
+  }
+
   /// Shows [uid]'s own file: opened, or made if this is his first sign-in on
   /// this phone. Nothing of the profile's file comes with it (adoption is
   /// slice 5's). Throws if it cannot be opened; the status is then failed.
-  Future<void> showAccount(String uid) async {
+  Future<void> showAccount(String uid) {
     _wanted = uid;
     if (state.ownerId == uid &&
         ref.read(storeStatusProvider) == StoreStatus.ready) {
-      return;
+      return Future<void>.value();
     }
-    final previous = state;
-    _hide(previous);
-    await _closeIfAccount(previous);
-    final LocalStore opened;
+    _takeAway();
+    return _opening[uid] ??= _openAndShow(uid);
+  }
+
+  Future<void> _openAndShow(String uid) async {
     try {
-      opened = await _open(uid);
-    } catch (_) {
-      if (_wanted == uid) {
-        ref.read(storeStatusProvider.notifier).set(StoreStatus.failed);
+      // His file, taken away before, is closed before it is opened again.
+      await _closing[uid];
+      final LocalStore opened;
+      try {
+        opened = await ref.read(accountStoreOpenerProvider)(uid);
+      } catch (_) {
+        if (_wanted == uid) {
+          ref.read(storeStatusProvider.notifier).set(StoreStatus.failed);
+        }
+        rethrow;
       }
-      rethrow;
+      if (_wanted != uid) {
+        // The session moved on while this file opened: it is never shown.
+        await _close(opened);
+        return;
+      }
+      state = opened;
+      ref.read(storeStatusProvider.notifier).set(StoreStatus.ready);
+    } finally {
+      _opening.remove(uid);
     }
-    if (_wanted != uid) {
-      // The session moved on while this file opened: it is never shown.
-      if (!identical(opened, state)) await opened.close();
-      return;
-    }
-    if (identical(opened, state)) return;
-    state = opened;
-    ref.read(storeStatusProvider.notifier).set(StoreStatus.ready);
   }
 
   /// Shows the phone's signed-out profile again, after a session ended. His
   /// file is closed and stays on the phone; an open of it still under way
-  /// is never shown.
+  /// is never shown. Throws if the profile cannot be opened; the status is
+  /// then failed, and the app offers to try again.
   Future<void> showProfile() async {
     _wanted = null;
-    final previous = state;
-    if (!isAccountOwner(previous.ownerId) &&
+    if (!isAccountOwner(state.ownerId) &&
         ref.read(storeStatusProvider) == StoreStatus.ready) {
       return;
     }
-    _hide(previous);
-    await _closeIfAccount(previous);
-    final profile = _profile ??= await ref.read(profileStoreOpenerProvider)();
+    _takeAway();
+    final LocalStore profile;
+    try {
+      profile = _profile ??= await ref.read(profileStoreOpenerProvider)();
+    } catch (_) {
+      if (_wanted == null) {
+        ref.read(storeStatusProvider.notifier).set(StoreStatus.failed);
+      }
+      rethrow;
+    }
     if (_wanted != null) return;
     state = profile;
     ref.read(storeStatusProvider.notifier).set(StoreStatus.ready);
   }
 
   /// Takes the shown store away at once: an empty store that keeps nothing
-  /// stands in its place until the next one is ready.
-  void _hide(LocalStore previous) {
+  /// stands in its place until the next one is ready. An account's store
+  /// taken away is closed once nothing holds it.
+  void _takeAway() {
     ref.read(storeStatusProvider.notifier).set(StoreStatus.opening);
-    if (previous.ownerId != _placeholderOwner) {
-      state = LocalStore.inMemory(ownerId: _placeholderOwner);
-    }
+    final previous = state;
+    if (previous.ownerId == _placeholderOwner) return;
+    state = LocalStore.inMemory(ownerId: _placeholderOwner);
+    if (!isAccountOwner(previous.ownerId)) return;
+    final uid = previous.ownerId;
+    late final Future<void> closing;
+    closing = _close(previous).whenComplete(() {
+      if (identical(_closing[uid], closing)) _closing.remove(uid);
+    });
+    _closing[uid] = closing;
   }
 
   static const String _placeholderOwner = 'local-nobody';
 
-  Future<LocalStore> _open(String uid) {
-    if (_openingUid == uid && _opening != null) return _opening!;
-    _openingUid = uid;
-    final opening = ref.read(accountStoreOpenerProvider)(uid);
-    _opening = opening;
-    return opening.whenComplete(() {
-      if (identical(_opening, opening)) {
-        _opening = null;
-        _openingUid = null;
-      }
-    });
-  }
-
-  Future<void> _closeIfAccount(LocalStore store) async {
-    if (!isAccountOwner(store.ownerId) || store.ownerId == _placeholderOwner) {
-      return;
+  /// Closes [store] once nothing holds it.
+  Future<void> _close(LocalStore store) async {
+    if (_holds.containsKey(store)) {
+      await (_freed[store] ??= Completer<void>()).future;
     }
     try {
       await store.close();

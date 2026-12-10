@@ -2,12 +2,13 @@
 kind: decision
 decision_id: 2026-12-09-s4a-where-sign-in-is-offered
 title: Where a man using the app signed out is offered sign-in
-status: open
-decided_on:
+status: decided
+decided_on: 2026-12-10
 decided_by: maintainer
 recorded_from: S4a slice 2, built on 2026-12-09
 affects: FNS-005
 supersedes: none
+option: A
 ---
 
 ## Question
@@ -28,12 +29,14 @@ A man may use the app before he signs in (decision Q10), and S4a builds sign-in 
 
 ## Answer
 
-Not answered yet.
+> Slice 2: one more fix round on the High findings still standing. From now on a slice may have two fix rounds before the stop rule applies. Where sign-in is offered: choice A (Settings › Account). Apple sign-in: Firebase's own flow, no package.
 
 ## Consequences
 
-Waits on it: the way into sign-in from the signed-out app. Slice 2 builds the sign-in screens and puts the way in under Settings › Account, as choice A has it, so that the screens can be used and tested; another answer adds a way in (B or C) or moves this one, and changes no sign-in screen. It does not decide Settings › Sign-in & security, which is slice 9's, or adoption ("Are these yours?"), which is slice 5's.
+Choice A: the way into sign-in from the signed-out app is "Sign in" under Settings › Account, as slice 2 builds it. Nothing asks him to sign in at first launch or on Today. It does not decide Settings › Sign-in & security, which is slice 9's, or adoption ("Are these yours?"), which is slice 5's. The rest of the same comment (a second fix round for slice 2, and two fix rounds for each slice before the stop rule) is about how the work is run, not about the product, and is not recorded as a decision here.
 
 ## Source
 
 Found while building S4a slice 2 on 2026-12-09, branch `claude/s4a-slice-02-session`; the Atlas's page flow lists the path "Where sign-in is offered" as undecided.
+
+Answered in the maintainer's comment of 2026-12-10 on pull request 172, branch `claude/s4a-slice-02-session`, quoted whole above; recorded by that pull request. His merge of it approves this record; it does not approve FNS-005 or slice 2.

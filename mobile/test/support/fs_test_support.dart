@@ -558,6 +558,30 @@ class FakeRestAlerts implements RestAlerts {
   }
 }
 
+/// An account's own store whose file marks the current terms as recorded on
+/// his account, as it is after his first sign-in on this phone. A test that
+/// starts the app with his session restored gives it, so the app opens
+/// past the terms page. [onClose] is told when the app closes the file.
+Future<LocalStore> agreedAccountStore(
+  String uid, {
+  void Function()? onClose,
+}) async {
+  final store = testStore(ownerId: uid);
+  await store.settings.setRecordedAgreement(currentTermsVersion);
+  if (onClose == null) return store;
+  return LocalStore(
+    ownerId: store.ownerId,
+    days: store.days,
+    journal: store.journal,
+    settings: store.settings,
+    workouts: store.workouts,
+    close: () async {
+      onClose();
+      await store.close();
+    },
+  );
+}
+
 /// A session repository for widget tests: nobody signed in until a test
 /// signs someone in, and every way in answers as the test sets it.
 class FakeSessionRepository implements SessionRepository {

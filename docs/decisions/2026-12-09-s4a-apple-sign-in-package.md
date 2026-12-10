@@ -2,12 +2,13 @@
 kind: decision
 decision_id: 2026-12-09-s4a-apple-sign-in-package
 title: How "Continue with Apple" reaches Apple's sign-in on a phone, given that the sign_in_with_apple package is not one decision D4 covers
-status: open
-decided_on:
+status: decided
+decided_on: 2026-12-10
 decided_by: maintainer
 recorded_from: S4a slice 2, built on 2026-12-09
 affects: FNS-005
 supersedes: none
+option: A
 ---
 
 ## Question
@@ -28,12 +29,14 @@ The approved [sign-in design](../design/sign-in.md) has "Continue with Apple" as
 
 ## Answer
 
-Not answered yet.
+> Slice 2: one more fix round on the High findings still standing. From now on a slice may have two fix rounds before the stop rule applies. Where sign-in is offered: choice A (Settings › Account). Apple sign-in: Firebase's own flow, no package.
 
 ## Consequences
 
-Waits on it: how the real Apple sign-in is reached on a phone. Slice 2 builds the button, the session repository's Apple sign-in and its tests with the Authentication emulator's mock token; the real sign-in on a phone stays NOT VERIFIED until this is answered and a cloud project exists, whatever the answer. This record does not decide Google sign-in: its package `google_sign_in` is published by `flutter.dev` and is covered by D4, but nothing can run it without a cloud project either, and slice 2 does not add it.
+Choice A: "Continue with Apple" will use Firebase Authentication's own Apple flow in `firebase_auth`, a package the app already has; `sign_in_with_apple` is not added. Slice 2 still builds Apple sign-in against the Authentication emulator's mock token: the real Apple sheet needs a cloud project and the iOS capability, so it stays NOT VERIFIED until both exist. This record does not decide Google sign-in. The rest of the same comment is about how the work is run, and is not recorded as a decision here.
 
 ## Source
 
 Found while building S4a slice 2 on 2026-12-09, branch `claude/s4a-slice-02-session`, on checking each package against D4, as the maintainer's instructions for that night ask.
+
+Answered in the maintainer's comment of 2026-12-10 on pull request 172, branch `claude/s4a-slice-02-session`, quoted whole above; recorded by that pull request. His merge of it approves this record; it does not approve FNS-005 or slice 2.

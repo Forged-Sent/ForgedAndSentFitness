@@ -106,6 +106,12 @@ class _ForgedSentAppState extends ConsumerState<ForgedSentApp> {
       LocalStore now,
     ) {
       if (now.ownerId == _routerOwner) return;
+      // What was known of the last owner's agreement, and the box he may
+      // have ticked on the sign-in screen, are not the next owner's.
+      ref
+          .read(accountAgreementProvider.notifier)
+          .set(AccountAgreement.notKnown);
+      ref.read(signInAssentProvider.notifier).set(false);
       final old = _router;
       setState(() {
         _routerOwner = now.ownerId;
@@ -178,11 +184,13 @@ class _ForgedSentAppState extends ConsumerState<ForgedSentApp> {
       darkTheme: FsTheme.dark,
       themeMode: widget.themeMode,
       routerConfig: _router,
-      // While a new owner's file opens, or if it cannot be opened, nothing
-      // of anyone is shown: the terms page excepted, which holds nothing of
-      // an owner.
+      // While a new owner's file opens, nothing of anyone is shown: the
+      // terms page excepted, which holds nothing of an owner. If it cannot
+      // be opened, the app says so and offers to try again, on the terms
+      // page too, where agreeing needs his file.
       builder: (BuildContext context, Widget? child) {
-        if (status == StoreStatus.ready || !_termsAgreed.value) {
+        if (status == StoreStatus.ready ||
+            (status == StoreStatus.opening && !_termsAgreed.value)) {
           return child ?? const SizedBox.shrink();
         }
         return _StoreNotReady(
@@ -236,6 +244,87 @@ class _StoreNotReady extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// The whole app when Firebase Authentication could not start in emulator
+/// mode: no file of anyone is opened or shown, since whether the phone
+/// holds a session is not known. Try again starts it again.
+class SessionStartFailedApp extends StatefulWidget {
+  const SessionStartFailedApp({
+    super.key,
+    required this.onRetry,
+    this.themeMode = ThemeMode.system,
+  });
+
+  final Future<void> Function() onRetry;
+  final ThemeMode themeMode;
+
+  @override
+  State<SessionStartFailedApp> createState() => _SessionStartFailedAppState();
+}
+
+class _SessionStartFailedAppState extends State<SessionStartFailedApp> {
+  bool _trying = false;
+
+  Future<void> _retry() async {
+    if (_trying) return;
+    setState(() => _trying = true);
+    try {
+      await widget.onRetry();
+    } finally {
+      if (mounted) setState(() => _trying = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'Forged & Sent',
+      debugShowCheckedModeBanner: false,
+      theme: FsTheme.light,
+      darkTheme: FsTheme.dark,
+      themeMode: widget.themeMode,
+      home: Builder(
+        builder: (BuildContext context) {
+          final colors = FsColors.of(context);
+          return Scaffold(
+            backgroundColor: colors.background,
+            body: SafeArea(
+              child: Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(FsSpacing.page),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      Semantics(
+                        liveRegion: true,
+                        child: Text(
+                          'Sign-in could not start on this phone, so nothing '
+                          'of yours is shown. Start the Firebase emulators, '
+                          'then try again.',
+                          key: const ValueKey<String>(
+                            'fs-session-start-failed',
+                          ),
+                          textAlign: TextAlign.center,
+                          style: FsText.body.copyWith(color: colors.text),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      FsButton(
+                        key: const ValueKey<String>('fs-session-start-retry'),
+                        label: 'Try again',
+                        onPressed: _trying ? null : _retry,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
       ),
     );
   }

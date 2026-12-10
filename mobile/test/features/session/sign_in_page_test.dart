@@ -9,7 +9,9 @@ import 'package:forged_and_sent/src/features/session/presentation/sign_in_page.d
 import 'package:forged_and_sent/src/features/terms/domain/terms.dart';
 import 'package:forged_and_sent/src/features/today/presentation/today_page.dart';
 import 'package:forged_and_sent/src/features/journal/presentation/journal_entry_page.dart';
+import 'package:forged_and_sent/src/app/local_store.dart';
 import 'package:forged_and_sent/src/app/shell_destinations.dart';
+import 'package:forged_and_sent/src/features/terms/presentation/terms_page.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../support/fs_test_support.dart';
@@ -33,8 +35,14 @@ Future<AppHarness> openSignIn(
   WidgetTester tester, {
   FakeSessionRepository? sessions,
   double textScale = 1,
+  Map<String, LocalStore>? accountStores,
 }) async {
-  final app = await pumpApp(tester, sessions: sessions, textScale: textScale);
+  final app = await pumpApp(
+    tester,
+    sessions: sessions,
+    textScale: textScale,
+    accountStores: accountStores,
+  );
   await openSettings(tester);
   await tapVisible(tester, byKey('fs-settings-sign-in'));
   expect(find.byType(SignInPage), findsOneWidget);
@@ -280,7 +288,16 @@ void main() {
 
   testWidgets('nothing of his is reachable once his session ends: the phone '
       'shows the signed-out profile, and his file is closed', (tester) async {
-    final app = await openSignIn(tester);
+    var closes = 0;
+    final app = await openSignIn(
+      tester,
+      accountStores: <String, LocalStore>{
+        'appleUid1': await agreedAccountStore(
+          'appleUid1',
+          onClose: () => closes++,
+        ),
+      },
+    );
     await tapVisible(tester, signInBox);
     await tapVisible(tester, appleButton);
     expect(find.byType(TodayPage), findsOneWidget);
@@ -296,8 +313,11 @@ void main() {
     final profileDay = await app.savedDay(tester, today);
     expect(profileDay.isDone('devotional'), isFalse);
 
+    expect(closes, 0);
     app.sessions.setCurrent(const SignedOut());
     await tester.pumpAndSettle();
+    // His file itself is closed, not only hidden.
+    expect(closes, 1);
 
     await openTab(tester, 'Today');
     await scrollTodayToTop(tester);
@@ -366,7 +386,13 @@ void main() {
     final sessions = FakeSessionRepository(
       signedInAs: const SignedIn(uid: 'appleUid1', method: SignInMethod.apple),
     );
-    await pumpApp(tester, sessions: sessions);
+    await pumpApp(
+      tester,
+      sessions: sessions,
+      accountStores: <String, LocalStore>{
+        'appleUid1': await agreedAccountStore('appleUid1'),
+      },
+    );
     await openJournal(tester);
     await tapVisible(
       tester,
@@ -379,5 +405,119 @@ void main() {
 
     expect(find.byType(JournalEntryPage), findsNothing);
     expect(find.byType(TodayPage), findsOneWidget);
+  });
+
+  group('the second fix round (2026-12-10)', () {
+    testWidgets('the box ticked by one visitor is not left for the next: '
+        'leaving the sign-in screens clears it, and the email screens lead '
+        'back again', (tester) async {
+      final app = await openSignIn(tester);
+      await tapVisible(tester, signInBox);
+      expect(enabled(tester, appleButton), isTrue);
+
+      // He leaves without signing in.
+      final router = GoRouter.of(tester.element(find.byType(SignInPage)));
+      router.go(ShellDestinations.settingsPath);
+      await tester.pumpAndSettle();
+      expect(find.byType(SignInPage), findsNothing);
+
+      // The next person reaches the email screen directly: it leads back.
+      router.go(ShellDestinations.emailSignInPath);
+      await tester.pumpAndSettle();
+      expect(find.byType(EmailSignInPage), findsNothing);
+      expect(find.byType(SignInPage), findsOneWidget);
+      for (final button in <Finder>[appleButton, googleButton, emailButton]) {
+        expect(enabled(tester, button), isFalse);
+      }
+      expect(app.sessions.attempts, isEmpty);
+    });
+
+    testWidgets('the box stays ticked across the email screens of one visit, '
+        'and after a wrong password', (tester) async {
+      final sessions = FakeSessionRepository();
+      sessions.passwords['man@example.invalid'] = 'a long true password';
+      await openSignIn(tester, sessions: sessions);
+      await openEmail(tester);
+      await typeInto(tester, byKey('fs-email'), 'man@example.invalid');
+      await typeInto(tester, byKey('fs-password'), 'not his password');
+      await tapVisible(tester, byKey('fs-email-sign-in'));
+      expect(find.byType(EmailSignInPage), findsOneWidget);
+      await tapVisible(tester, byKey('fs-open-create-account'));
+      expect(find.byType(CreateAccountPage), findsOneWidget);
+    });
+
+    testWidgets('a record the server refuses for good at sign-in: he is '
+        'signed in, the app does not open past the terms page, and the page '
+        'says why; agreeing again once the server accepts opens Today', (
+      tester,
+    ) async {
+      final sessions = FakeSessionRepository()..refuseRecords = true;
+      final app = await openSignIn(tester, sessions: sessions);
+      await tapVisible(tester, signInBox);
+      await tapVisible(tester, appleButton);
+
+      expect(sessions.current, isA<SignedIn>());
+      expect(find.byType(TermsPage), findsOneWidget);
+      expect(find.byType(TodayPage), findsNothing);
+      expect(byKey('fs-terms-refused'), findsOneWidget);
+      // The refused version is not left as owed, to be retried for ever.
+      final own = app.accountStores['appleUid1']!;
+      expect(await tester.runAsync(own.settings.owedAgreement), isNull);
+
+      // Still refused: the page says so, and stays.
+      await tapVisible(tester, byKey('fs-terms-box'));
+      await tapVisible(tester, byKey('fs-terms-agree'));
+      expect(find.byType(TermsPage), findsOneWidget);
+
+      sessions.refuseRecords = false;
+      await tapVisible(tester, byKey('fs-terms-agree'));
+      expect(find.byType(TodayPage), findsOneWidget);
+      expect(sessions.agreements, <(String, String)>[
+        ('appleUid1', currentTermsVersion),
+      ]);
+    });
+
+    testWidgets('a session restored with a file that shows no agreement of '
+        'his: the phone\'s agreement is not taken for his account; the terms '
+        'page asks him, and his agreement is recorded once he agrees', (
+      tester,
+    ) async {
+      final sessions = FakeSessionRepository(
+        signedInAs: const SignedIn(uid: 'man2', method: SignInMethod.google),
+      );
+      final app = await pumpApp(tester, sessions: sessions);
+
+      expect(find.byType(TermsPage), findsOneWidget);
+      expect(find.text('AGREE FOR YOUR ACCOUNT'), findsOneWidget);
+      expect(sessions.agreements, isEmpty);
+
+      await tapVisible(tester, byKey('fs-terms-box'));
+      await tapVisible(tester, byKey('fs-terms-agree'));
+      expect(find.byType(TodayPage), findsOneWidget);
+      expect(sessions.agreements, <(String, String)>[
+        ('man2', currentTermsVersion),
+      ]);
+      final own = app.accountStores['man2']!;
+      expect(
+        await tester.runAsync(own.settings.recordedAgreement),
+        currentTermsVersion,
+      );
+    });
+
+    testWidgets('a session restored with his file marked as agreed opens '
+        'Today, and records nothing again', (tester) async {
+      final sessions = FakeSessionRepository(
+        signedInAs: const SignedIn(uid: 'man3', method: SignInMethod.google),
+      );
+      await pumpApp(
+        tester,
+        sessions: sessions,
+        accountStores: <String, LocalStore>{
+          'man3': await agreedAccountStore('man3'),
+        },
+      );
+      expect(find.byType(TodayPage), findsOneWidget);
+      expect(sessions.agreements, isEmpty);
+    });
   });
 }

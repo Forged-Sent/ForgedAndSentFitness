@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -23,23 +22,21 @@ abstract interface class ProviderIdentityTokens {
   Future<String?> google();
 }
 
-/// The Authentication emulator's mock tokens. Each tap names a new made-up
-/// person, with an address that cannot be delivered to, so two people who
-/// try Apple or Google against one emulator are never the same account.
+/// The Authentication emulator's mock tokens: one made-up test person for
+/// each provider, with an address that cannot be delivered to. The same
+/// person every time, so signing out and in again with Apple, or with
+/// Google, is the same account, and opens the same file on the phone, as it
+/// would with the real provider. [person] names another test person, for a
+/// test that needs two.
 class EmulatorIdentityTokens implements ProviderIdentityTokens {
-  EmulatorIdentityTokens([Random? random])
-    : _random = random ?? Random.secure();
+  const EmulatorIdentityTokens({this.person = 'tester'});
 
-  final Random _random;
+  /// Letters and digits only.
+  final String person;
 
-  String _token(String provider) {
-    final id = List<String>.generate(
-      16,
-      (_) => _random.nextInt(16).toRadixString(16),
-    ).join();
-    return '{"sub": "emulator-$provider-$id", '
-        '"email": "$provider-$id@example.invalid", "email_verified": true}';
-  }
+  String _token(String provider) =>
+      '{"sub": "emulator-$provider-$person", '
+      '"email": "$provider-$person@example.invalid", "email_verified": true}';
 
   @override
   Future<String?> apple() async => _token('apple');
@@ -61,7 +58,7 @@ class FirebaseSessionRepository implements SessionRepository {
     ProviderIdentityTokens? tokens,
   }) : _auth = auth,
        _firestore = firestore,
-       _tokens = tokens ?? EmulatorIdentityTokens() {
+       _tokens = tokens ?? const EmulatorIdentityTokens() {
     _current = _stateOf(_auth.currentUser);
     _subscription = _auth.userChanges().listen(
       (User? user) => _publish(_stateOf(user)),
@@ -117,18 +114,32 @@ class FirebaseSessionRepository implements SessionRepository {
   @override
   Stream<SessionState> get changes => _changes.stream;
 
-  Future<SignedIn> _signedIn(Future<UserCredential> Function() attempt) async {
+  Future<SignedIn> _signedIn(Future<UserCredential> Function() attempt) async =>
+      (await _signedInUser(attempt)).state;
+
+  /// Signs in with [attempt], and returns the user it signed in with that
+  /// user's state. The session is told only while that user is still the
+  /// one Firebase holds: a session that changed while the attempt finished
+  /// is told by Firebase's own stream, never overwritten from here.
+  Future<({User user, SignedIn state})> _signedInUser(
+    Future<UserCredential> Function() attempt,
+  ) async {
     try {
       final credential = await attempt();
-      final state = _stateOf(credential.user);
-      if (state is! SignedIn) {
+      final user = credential.user;
+      final state = _stateOf(user);
+      if (user == null || state is! SignedIn) {
         throw const SessionFailure(SessionProblem.unknown);
       }
-      _publish(state);
-      return state;
+      _publishIfCurrent(user, state);
+      return (user: user, state: state);
     } on FirebaseAuthException catch (error) {
       throw SessionFailure(_problemOf(error.code));
     }
+  }
+
+  void _publishIfCurrent(User user, SignedIn state) {
+    if (_auth.currentUser?.uid == user.uid) _publish(state);
   }
 
   static SessionProblem _problemOf(String code) => switch (code) {
@@ -183,30 +194,34 @@ class FirebaseSessionRepository implements SessionRepository {
     String password,
     String name,
   ) async {
-    var state = await _signedIn(
+    final made = await _signedInUser(
       () => _auth.createUserWithEmailAndPassword(
         email: email.trim(),
         password: password,
       ),
     );
+    // Everything after this acts on the user the account was made for,
+    // never on whoever Firebase holds by then.
+    final user = made.user;
+    var state = made.state;
     // His name is his display name. The account is made either way: a name
     // that could not be saved is not a reason to undo it.
     try {
-      await _auth.currentUser?.updateDisplayName(name.trim());
+      await user.updateDisplayName(name.trim());
       state = SignedIn(
         uid: state.uid,
         method: state.method,
         email: state.email,
         displayName: name.trim(),
       );
-      _publish(state);
+      _publishIfCurrent(user, state);
     } on FirebaseAuthException {
       // Left without a name; he can give one when a profile screen exists.
     }
     // The link that verifies the address. Nothing in S4a waits for it, so
     // a failure to send it does not undo the account.
     try {
-      await _auth.currentUser?.sendEmailVerification();
+      await user.sendEmailVerification();
     } on FirebaseAuthException {
       // He can ask for it again once the screen for it exists.
     }
@@ -271,9 +286,21 @@ class FirebaseSessionRepository implements SessionRepository {
       return AgreementRecord.refused;
     } on TimeoutException {
       return AgreementRecord.unreachable;
-    } on FirebaseException {
+    } on FirebaseException catch (error) {
+      // The server answered both the write and the read with a refusal,
+      // while this account is still the one signed in: it refuses this
+      // account its record (one being deleted, or a session the server no
+      // longer accepts). A session that changed meanwhile is nothing known.
+      if (error.code == 'permission-denied' && _isStill(uid)) {
+        return AgreementRecord.refused;
+      }
       return AgreementRecord.unreachable;
     }
+  }
+
+  bool _isStill(String uid) {
+    final now = _current;
+    return now is SignedIn && now.uid == uid && _auth.currentUser?.uid == uid;
   }
 
   @override

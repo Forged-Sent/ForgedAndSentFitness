@@ -25,6 +25,10 @@ class ForgedFirebaseRuntime {
     storageBucket: 'demo-forgedandsent.appspot.com',
   );
 
+  /// Whether the default app's Auth and Firestore were pointed at the
+  /// emulators, all of it, by an earlier try in this process.
+  static bool _pointedAtEmulators = false;
+
   static bool get emulatorRequested =>
       const String.fromEnvironment('FS_ENV', defaultValue: 'preview') ==
       'emulator';
@@ -63,12 +67,21 @@ class ForgedFirebaseRuntime {
       );
     }
 
-    final app = await Firebase.initializeApp(options: _demoOptions);
+    // A second try, after Auth could not start, finds the app made by the
+    // first. It is pointed at the emulators again unless the first try did
+    // all of that: it never goes on with an app not pointed at them.
+    final made = Firebase.apps.any((app) => app.name == defaultFirebaseAppName);
+    final app = made
+        ? Firebase.app()
+        : await Firebase.initializeApp(options: _demoOptions);
     final auth = FirebaseAuth.instanceFor(app: app);
     final firestore = FirebaseFirestore.instanceFor(app: app);
-    firestore.settings = const Settings(persistenceEnabled: false);
-    await auth.useAuthEmulator(emulatorHost, 9099);
-    firestore.useFirestoreEmulator(emulatorHost, 8080);
+    if (!_pointedAtEmulators) {
+      firestore.settings = const Settings(persistenceEnabled: false);
+      await auth.useAuthEmulator(emulatorHost, 9099);
+      firestore.useFirestoreEmulator(emulatorHost, 8080);
+      _pointedAtEmulators = true;
+    }
     // The session the phone kept, if any, is known once Auth has read it.
     await auth.authStateChanges().first.timeout(const Duration(seconds: 15));
 

@@ -153,7 +153,10 @@ abstract interface class SessionRepository {
   /// the server's time, if [uid] is the account signed in now; otherwise
   /// nothing is written and the answer is [AgreementRecord.unreachable]. A
   /// record already there is read back from the server and counts as
-  /// recorded.
+  /// recorded. The repository owns how long the server is waited for, and
+  /// always answers: a server it cannot reach in that time is
+  /// [AgreementRecord.unreachable]. The app adds no wait of its own, so a
+  /// refusal that comes after a slow write is still told as a refusal.
   Future<AgreementRecord> recordAgreement(
     String version, {
     required String uid,

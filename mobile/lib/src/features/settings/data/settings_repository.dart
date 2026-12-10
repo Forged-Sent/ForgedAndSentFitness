@@ -39,6 +39,11 @@ abstract interface class SettingsRepository {
 
   /// Marks [version] as recorded on his account.
   Future<void> setRecordedAgreement(String version);
+
+  /// Marks [version] as recorded on his account and takes away the note
+  /// that it is owed, if it names [version], in one step: a file closed or
+  /// a phone that dies in between keeps both or neither.
+  Future<void> markAgreementRecorded(String version);
 }
 
 class DriftSettingsRepository implements SettingsRepository {
@@ -116,6 +121,13 @@ class DriftSettingsRepository implements SettingsRepository {
             ..where((t) => t.key.equals(_owedAgreement))
             ..where((t) => t.value.equals(version)))
           .go();
+
+  @override
+  Future<void> markAgreementRecorded(String version) =>
+      _db.transaction(() async {
+        await setRecordedAgreement(version);
+        await clearOwedAgreement(version);
+      });
 }
 
 /// Settings held in memory only: the web preview and widget tests.
@@ -172,4 +184,10 @@ class MemorySettingsRepository implements SettingsRepository {
   @override
   Future<void> setRecordedAgreement(String version) async =>
       _recorded = version;
+
+  @override
+  Future<void> markAgreementRecorded(String version) async {
+    _recorded = version;
+    if (_owed == version) _owed = null;
+  }
 }

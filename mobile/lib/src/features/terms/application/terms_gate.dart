@@ -29,11 +29,69 @@ final phoneAgreementProvider =
     );
 
 /// True when the phone holds an agreement to the version this build asks
-/// for: the app may go past the terms page.
+/// for, and the account signed in, if any, is not known to lack its own:
+/// the app may go past the terms page.
 final termsAgreedProvider = Provider<bool>((ref) {
   final agreement = ref.watch(phoneAgreementProvider);
-  return agreement != null && agreement.covers(ref.watch(termsVersionProvider));
+  if (agreement == null || !agreement.covers(ref.watch(termsVersionProvider))) {
+    return false;
+  }
+  return !ref.watch(accountAgreementProvider).asksForTerms;
 });
+
+/// What the account signed in has of an agreement to the current version,
+/// as his own file shows it (FNS-005, "Sign-in and the session"; the second
+/// fix round of S4a slice 2, 2026-12-10).
+enum AccountAgreementState {
+  /// Nobody is signed in, or his file has not been read yet: the phone's
+  /// own agreement decides.
+  notKnown,
+
+  /// His file marks the version as recorded on his account, or notes it as
+  /// owed: he agreed on this phone, signed in.
+  agreed,
+
+  /// His file has neither: nothing shows that this account agreed on this
+  /// phone. The phone's own agreement, which may be another man's, is never
+  /// taken for his: the terms page asks him.
+  needed,
+
+  /// The server refused the record of his agreement for good. The terms
+  /// page asks him again, and says so.
+  refused,
+}
+
+/// [AccountAgreementState] for one account.
+class AccountAgreement {
+  const AccountAgreement(this.uid, this.state);
+
+  static const AccountAgreement notKnown = AccountAgreement(
+    null,
+    AccountAgreementState.notKnown,
+  );
+
+  /// The account it is about; null when nobody's.
+  final String? uid;
+  final AccountAgreementState state;
+
+  /// Whether the terms page must ask before the app goes on.
+  bool get asksForTerms =>
+      state == AccountAgreementState.needed ||
+      state == AccountAgreementState.refused;
+}
+
+/// The account's agreement, as `SessionActions` last found it in his file.
+final accountAgreementProvider =
+    NotifierProvider<AccountAgreementNotifier, AccountAgreement>(
+      AccountAgreementNotifier.new,
+    );
+
+class AccountAgreementNotifier extends Notifier<AccountAgreement> {
+  @override
+  AccountAgreement build() => AccountAgreement.notKnown;
+
+  void set(AccountAgreement agreement) => state = agreement;
+}
 
 class PhoneAgreementNotifier extends Notifier<PhoneAgreement?> {
   @override
