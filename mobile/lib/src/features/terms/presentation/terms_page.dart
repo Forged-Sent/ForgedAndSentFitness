@@ -9,7 +9,8 @@ import '../../../design/fs_hero_header.dart';
 import '../../../design/fs_section_head.dart';
 import '../../../design/fs_tokens.dart';
 import '../../../design/fs_typography.dart';
-import '../application/terms_agreement.dart';
+import '../../session/application/session.dart';
+import '../../session/application/session_actions.dart';
 import '../application/terms_gate.dart';
 import '../domain/terms.dart';
 
@@ -34,6 +35,7 @@ class _TermsPageState extends ConsumerState<TermsPage> {
   bool _ticked = false;
   bool _saving = false;
   bool _failed = false;
+  String? _problem;
 
   Future<void> _agree() async {
     if (!_ticked || _saving) return;
@@ -42,8 +44,12 @@ class _TermsPageState extends ConsumerState<TermsPage> {
       _failed = false;
     });
     var kept = true;
+    String? problem;
     try {
-      await agreeToCurrentTerms(ref);
+      await ref.read(sessionActionsProvider).agreeToCurrentTerms();
+    } on SessionFailure catch (failure) {
+      kept = false;
+      problem = sessionProblemText(failure.problem);
     } catch (_) {
       kept = false;
     }
@@ -51,6 +57,7 @@ class _TermsPageState extends ConsumerState<TermsPage> {
     setState(() {
       _saving = false;
       _failed = !kept;
+      _problem = problem;
     });
     if (kept) widget.onAgreed();
   }
@@ -114,7 +121,7 @@ class _TermsPageState extends ConsumerState<TermsPage> {
                       Semantics(
                         liveRegion: true,
                         child: Text(
-                          'That did not save. Try again.',
+                          _problem ?? 'That did not save. Try again.',
                           style: FsText.bodySmall.copyWith(
                             color: colors.danger,
                           ),

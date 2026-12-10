@@ -31,6 +31,14 @@ abstract interface class SettingsRepository {
 
   /// Takes the note away, if it names [version].
   Future<void> clearOwedAgreement(String version);
+
+  /// The version of the terms whose record on his account was last made
+  /// from this file, or null if none was. A file with neither this nor an
+  /// owed note had its sign-in cut short before either was written.
+  Future<String?> recordedAgreement();
+
+  /// Marks [version] as recorded on his account.
+  Future<void> setRecordedAgreement(String version);
 }
 
 class DriftSettingsRepository implements SettingsRepository {
@@ -39,6 +47,7 @@ class DriftSettingsRepository implements SettingsRepository {
   static const String _showPreviewPoints = 'show_preview_points';
   static const String _restAlertAsked = 'rest_alert_asked';
   static const String _owedAgreement = 'agreement_owed';
+  static const String _recordedAgreement = 'agreement_recorded';
 
   final AppDatabase _db;
 
@@ -85,6 +94,20 @@ class DriftSettingsRepository implements SettingsRepository {
       .into(_db.appSettings)
       .insertOnConflictUpdate(
         AppSettingsCompanion.insert(key: _owedAgreement, value: version),
+      );
+
+  @override
+  Future<String?> recordedAgreement() async {
+    final query = _db.select(_db.appSettings)
+      ..where((t) => t.key.equals(_recordedAgreement));
+    return (await query.getSingleOrNull())?.value;
+  }
+
+  @override
+  Future<void> setRecordedAgreement(String version) => _db
+      .into(_db.appSettings)
+      .insertOnConflictUpdate(
+        AppSettingsCompanion.insert(key: _recordedAgreement, value: version),
       );
 
   @override
@@ -140,4 +163,13 @@ class MemorySettingsRepository implements SettingsRepository {
   Future<void> clearOwedAgreement(String version) async {
     if (_owed == version) _owed = null;
   }
+
+  String? _recorded;
+
+  @override
+  Future<String?> recordedAgreement() async => _recorded;
+
+  @override
+  Future<void> setRecordedAgreement(String version) async =>
+      _recorded = version;
 }

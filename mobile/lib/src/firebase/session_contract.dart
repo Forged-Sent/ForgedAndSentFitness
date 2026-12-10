@@ -81,6 +81,15 @@ enum SessionProblem {
   /// The server could not be reached.
   network,
 
+  /// The 18+ terms box on the sign-in screen is not ticked.
+  termsNotAgreed,
+
+  /// Another sign-in is under way.
+  alreadyUnderWay,
+
+  /// The server answered, and refused it for good.
+  refused,
+
   /// This build cannot do it: no local emulator suite in the preview, or
   /// a provider's own sheet, which needs a cloud project.
   notAvailable,
@@ -104,7 +113,11 @@ enum AgreementRecord {
   /// The server holds it now: made by this call, or there already.
   recorded,
 
-  /// The server could not be reached. Nothing is known of it.
+  /// The server answered: it refused the record, and it does not hold it.
+  refused,
+
+  /// The server could not be reached, or the session is not that account's
+  /// any more. Nothing is known of it.
   unreachable,
 }
 
@@ -136,10 +149,15 @@ abstract interface class SessionRepository {
   /// Sends the "Forgot password" email. Throws [SessionFailure].
   Future<void> sendPasswordReset(String email);
 
-  /// Records on the signed-in account that he agreed to [version], once,
-  /// with the server's time. A record already there is read back from the
-  /// server and counts as recorded.
-  Future<AgreementRecord> recordAgreement(String version);
+  /// Records on the account [uid] that he agreed to [version], once, with
+  /// the server's time, if [uid] is the account signed in now; otherwise
+  /// nothing is written and the answer is [AgreementRecord.unreachable]. A
+  /// record already there is read back from the server and counts as
+  /// recorded.
+  Future<AgreementRecord> recordAgreement(
+    String version, {
+    required String uid,
+  });
 
   /// Ends the session on this phone. "Sign out of this phone", with its
   /// warning, is slice 9's; this is the step it ends with.

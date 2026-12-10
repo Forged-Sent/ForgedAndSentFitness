@@ -61,8 +61,10 @@ class PreviewSessionRepository implements SessionRepository {
   Future<void> sendPasswordReset(String email) async => throw _notHere;
 
   @override
-  Future<AgreementRecord> recordAgreement(String version) async =>
-      AgreementRecord.unreachable;
+  Future<AgreementRecord> recordAgreement(
+    String version, {
+    required String uid,
+  }) async => AgreementRecord.unreachable;
 
   @override
   Future<void> signOut() async {}

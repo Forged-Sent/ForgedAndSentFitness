@@ -38,14 +38,20 @@ class ForgedFirebaseRuntime {
   }
 
   /// Connects to the local emulator suite, checks that each of its three
-  /// emulators answers, and returns the session repository on it.
+  /// emulators answers, and returns the session repository on it, with what
+  /// the check found: null when every emulator answered.
+  ///
+  /// The session the phone kept is known before the check, and is returned
+  /// whatever the check finds, so a check that fails never hides a man's
+  /// session or opens the signed-out profile in place of his file.
   ///
   /// Firestore's own offline cache is turned off before the first Firestore
   /// call (FNS-005: the outbox is in his own file, and nothing of his is
   /// kept on the phone outside it). A session the phone kept from before is
   /// restored, not replaced: the health check signs in anonymously on a
   /// second app of its own, which is deleted when the check is done.
-  static Future<SessionRepository> connectEmulators() async {
+  static Future<({SessionRepository sessions, String? healthError})>
+  connectEmulators() async {
     const configuredProject = String.fromEnvironment(
       'FNS_FIREBASE_PROJECT',
       defaultValue: projectId,
@@ -66,8 +72,19 @@ class ForgedFirebaseRuntime {
     // The session the phone kept, if any, is known once Auth has read it.
     await auth.authStateChanges().first.timeout(const Duration(seconds: 15));
 
-    await _checkEmulators();
-    return FirebaseSessionRepository(auth: auth, firestore: firestore);
+    final sessions = FirebaseSessionRepository(
+      auth: auth,
+      firestore: firestore,
+    );
+    try {
+      await _checkEmulators();
+      return (sessions: sessions, healthError: null);
+    } catch (_) {
+      return (
+        sessions: sessions,
+        healthError: 'Emulator startup check failed.',
+      );
+    }
   }
 
   /// Real round-trips against all three emulators, not only configuration,
@@ -106,8 +123,13 @@ class ForgedFirebaseRuntime {
       } on FirebaseException catch (error) {
         if (error.code != 'object-not-found') rethrow;
       }
-      await auth.signOut();
     } finally {
+      // The anonymous session ends with the check, whatever happened.
+      try {
+        await FirebaseAuth.instanceFor(app: check).signOut();
+      } catch (_) {
+        // Nothing to sign out of.
+      }
       await check.delete();
     }
   }

@@ -69,7 +69,14 @@ Future<void> startApp({Clock? testClock, bool testTermsAgreed = false}) async {
 
   // The agreement kept on the phone is read before the first frame, so the
   // first screen is the terms page when it should be, and only then.
-  final agreements = await openPhoneAgreementStore();
+  // If its folder cannot be reached, the page is still shown, and what he
+  // agrees to is kept for as long as the app runs.
+  PhoneAgreementStore agreements;
+  try {
+    agreements = await openPhoneAgreementStore();
+  } catch (_) {
+    agreements = MemoryPhoneAgreementStore();
+  }
   if (agreeFirst) {
     await agreements.save(
       PhoneAgreement(
@@ -146,8 +153,9 @@ Future<void> startApp({Clock? testClock, bool testTermsAgreed = false}) async {
   }
 
   final SessionRepository sessions;
+  final String? healthError;
   try {
-    sessions = await ForgedFirebaseRuntime.connectEmulators();
+    (:sessions, :healthError) = await ForgedFirebaseRuntime.connectEmulators();
   } catch (error) {
     start(
       'emulator',
@@ -158,7 +166,8 @@ Future<void> startApp({Clock? testClock, bool testTermsAgreed = false}) async {
     return;
   }
   // A session the phone kept opens his own file, never the signed-out
-  // profile's (FNS-005: "locked to his account").
+  // profile's (FNS-005: "locked to his account"), also when the emulators'
+  // check failed.
   final current = sessions.current;
   start(
     'emulator',
@@ -168,5 +177,6 @@ Future<void> startApp({Clock? testClock, bool testTermsAgreed = false}) async {
           : openLocalStore,
     ),
     sessions,
+    startupError: healthError,
   );
 }

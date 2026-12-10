@@ -69,48 +69,47 @@ flowchart LR
     N58["mobile/lib/src/features/journal/presentation/journal_view_model.dart"]
     N59["mobile/lib/src/features/journal/presentation/write_it_down.dart"]
     N60["mobile/lib/src/features/session/application/session.dart"]
-    N61["mobile/lib/src/features/session/application/sign_in_flow.dart"]
+    N61["mobile/lib/src/features/session/application/session_actions.dart"]
     N62["mobile/lib/src/features/session/domain/password_rules.dart"]
     N63["mobile/lib/src/features/session/presentation/email_pages.dart"]
     N64["mobile/lib/src/features/session/presentation/sign_in_page.dart"]
     N65["mobile/lib/src/features/settings/data/settings_repository.dart"]
     N66["mobile/lib/src/features/settings/presentation/settings_page.dart"]
-    N67["mobile/lib/src/features/terms/application/terms_agreement.dart"]
-    N68["mobile/lib/src/features/terms/application/terms_gate.dart"]
-    N69["mobile/lib/src/features/terms/data/phone_agreement_store.dart"]
-    N70["mobile/lib/src/features/terms/data/phone_agreement_store_memory.dart"]
-    N71["mobile/lib/src/features/terms/data/phone_agreement_store_native.dart"]
-    N72["mobile/lib/src/features/terms/domain/terms.dart"]
-    N73["mobile/lib/src/features/terms/presentation/terms_page.dart"]
-    N74["mobile/lib/src/features/today/data/day_repository.dart"]
-    N75["mobile/lib/src/features/today/data/drift_day_repository.dart"]
-    N76["mobile/lib/src/features/today/data/memory_day_repository.dart"]
-    N77["mobile/lib/src/features/today/data/today_content.dart"]
-    N78["mobile/lib/src/features/today/domain/completion_event.dart"]
-    N79["mobile/lib/src/features/today/domain/day_box.dart"]
-    N80["mobile/lib/src/features/today/domain/streak.dart"]
-    N81["mobile/lib/src/features/today/presentation/today_page.dart"]
-    N82["mobile/lib/src/features/today/presentation/today_view_model.dart"]
-    N83["mobile/lib/src/features/workout/application/rest_alert_keeper.dart"]
-    N84["mobile/lib/src/features/workout/data/drift_workout_repository.dart"]
-    N85["mobile/lib/src/features/workout/data/memory_workout_repository.dart"]
-    N86["mobile/lib/src/features/workout/data/workout_library.dart"]
-    N87["mobile/lib/src/features/workout/data/workout_repository.dart"]
-    N88["mobile/lib/src/features/workout/domain/prescription.dart"]
-    N89["mobile/lib/src/features/workout/domain/workout_plan.dart"]
-    N90["mobile/lib/src/features/workout/domain/workout_session.dart"]
-    N91["mobile/lib/src/features/workout/presentation/train_page.dart"]
-    N92["mobile/lib/src/features/workout/presentation/train_view_model.dart"]
-    N93["mobile/lib/src/features/workout/presentation/workout_page.dart"]
-    N94["mobile/lib/src/features/workout/presentation/workout_prayer_dialog.dart"]
-    N95["mobile/lib/src/features/workout/presentation/workout_view_model.dart"]
-    N96["mobile/lib/src/firebase/firebase_session_repository.dart"]
-    N97["mobile/lib/src/firebase/forged_firebase_runtime.dart"]
-    N98["mobile/lib/src/firebase/session_contract.dart"]
-    N99["mobile/lib/src/storage/app_database.dart"]
-    N100["mobile/lib/src/storage/app_database.g.dart"]
-    N101["mobile/lib/src/storage/app_database.steps.dart"]
-    N102["mobile/lib/src/storage/native_storage.dart"]
+    N67["mobile/lib/src/features/terms/application/terms_gate.dart"]
+    N68["mobile/lib/src/features/terms/data/phone_agreement_store.dart"]
+    N69["mobile/lib/src/features/terms/data/phone_agreement_store_memory.dart"]
+    N70["mobile/lib/src/features/terms/data/phone_agreement_store_native.dart"]
+    N71["mobile/lib/src/features/terms/domain/terms.dart"]
+    N72["mobile/lib/src/features/terms/presentation/terms_page.dart"]
+    N73["mobile/lib/src/features/today/data/day_repository.dart"]
+    N74["mobile/lib/src/features/today/data/drift_day_repository.dart"]
+    N75["mobile/lib/src/features/today/data/memory_day_repository.dart"]
+    N76["mobile/lib/src/features/today/data/today_content.dart"]
+    N77["mobile/lib/src/features/today/domain/completion_event.dart"]
+    N78["mobile/lib/src/features/today/domain/day_box.dart"]
+    N79["mobile/lib/src/features/today/domain/streak.dart"]
+    N80["mobile/lib/src/features/today/presentation/today_page.dart"]
+    N81["mobile/lib/src/features/today/presentation/today_view_model.dart"]
+    N82["mobile/lib/src/features/workout/application/rest_alert_keeper.dart"]
+    N83["mobile/lib/src/features/workout/data/drift_workout_repository.dart"]
+    N84["mobile/lib/src/features/workout/data/memory_workout_repository.dart"]
+    N85["mobile/lib/src/features/workout/data/workout_library.dart"]
+    N86["mobile/lib/src/features/workout/data/workout_repository.dart"]
+    N87["mobile/lib/src/features/workout/domain/prescription.dart"]
+    N88["mobile/lib/src/features/workout/domain/workout_plan.dart"]
+    N89["mobile/lib/src/features/workout/domain/workout_session.dart"]
+    N90["mobile/lib/src/features/workout/presentation/train_page.dart"]
+    N91["mobile/lib/src/features/workout/presentation/train_view_model.dart"]
+    N92["mobile/lib/src/features/workout/presentation/workout_page.dart"]
+    N93["mobile/lib/src/features/workout/presentation/workout_prayer_dialog.dart"]
+    N94["mobile/lib/src/features/workout/presentation/workout_view_model.dart"]
+    N95["mobile/lib/src/firebase/firebase_session_repository.dart"]
+    N96["mobile/lib/src/firebase/forged_firebase_runtime.dart"]
+    N97["mobile/lib/src/firebase/session_contract.dart"]
+    N98["mobile/lib/src/storage/app_database.dart"]
+    N99["mobile/lib/src/storage/app_database.g.dart"]
+    N100["mobile/lib/src/storage/app_database.steps.dart"]
+    N101["mobile/lib/src/storage/native_storage.dart"]
     N0 --> N2
     N0 --> N5
     N0 --> N6
@@ -118,11 +117,11 @@ flowchart LR
     N0 --> N10
     N0 --> N15
     N0 --> N60
+    N0 --> N67
     N0 --> N68
-    N0 --> N69
-    N0 --> N72
-    N0 --> N83
-    N0 --> N97
+    N0 --> N71
+    N0 --> N82
+    N0 --> N96
     N1 --> N5
     N2 --> N5
     N3 --> N1
@@ -131,12 +130,17 @@ flowchart LR
     N6 --> N9
     N7 --> N6
     N7 --> N8
+    N7 --> N9
     N7 --> N15
+    N7 --> N22
+    N7 --> N26
     N7 --> N43
+    N7 --> N44
+    N7 --> N45
     N7 --> N60
+    N7 --> N61
     N7 --> N67
-    N7 --> N68
-    N7 --> N83
+    N7 --> N82
     N8 --> N7
     N8 --> N13
     N8 --> N14
@@ -148,25 +152,25 @@ flowchart LR
     N8 --> N63
     N8 --> N64
     N8 --> N66
-    N8 --> N73
-    N8 --> N81
-    N8 --> N91
-    N8 --> N93
+    N8 --> N72
+    N8 --> N80
+    N8 --> N90
+    N8 --> N92
     N9 --> N6
     N9 --> N53
     N9 --> N54
     N9 --> N65
-    N9 --> N74
-    N9 --> N76
-    N9 --> N85
-    N9 --> N87
+    N9 --> N73
+    N9 --> N75
+    N9 --> N84
+    N9 --> N86
     N10 --> N9
     N11 --> N9
     N11 --> N51
     N11 --> N65
-    N11 --> N75
-    N11 --> N84
-    N11 --> N102
+    N11 --> N74
+    N11 --> N83
+    N11 --> N101
     N12 --> N9
     N13 --> N28
     N13 --> N29
@@ -262,12 +266,12 @@ flowchart LR
     N50 --> N45
     N50 --> N48
     N50 --> N59
-    N50 --> N82
+    N50 --> N81
     N51 --> N18
     N51 --> N52
     N51 --> N53
     N51 --> N55
-    N51 --> N99
+    N51 --> N98
     N53 --> N55
     N54 --> N53
     N54 --> N55
@@ -310,11 +314,11 @@ flowchart LR
     N59 --> N45
     N59 --> N55
     N59 --> N58
-    N60 --> N98
+    N60 --> N97
     N61 --> N6
+    N61 --> N9
     N61 --> N60
     N61 --> N67
-    N61 --> N68
     N63 --> N22
     N63 --> N23
     N63 --> N26
@@ -336,9 +340,9 @@ flowchart LR
     N64 --> N45
     N64 --> N60
     N64 --> N61
+    N64 --> N71
     N64 --> N72
-    N64 --> N73
-    N65 --> N99
+    N65 --> N98
     N66 --> N22
     N66 --> N23
     N66 --> N26
@@ -349,166 +353,164 @@ flowchart LR
     N66 --> N45
     N66 --> N48
     N66 --> N60
-    N66 --> N68
-    N66 --> N72
-    N66 --> N82
-    N67 --> N9
-    N67 --> N60
+    N66 --> N67
+    N66 --> N71
+    N66 --> N81
+    N67 --> N15
     N67 --> N68
-    N68 --> N15
-    N68 --> N69
-    N68 --> N72
-    N69 --> N72
-    N70 --> N69
-    N71 --> N69
-    N71 --> N72
-    N73 --> N22
-    N73 --> N23
-    N73 --> N24
-    N73 --> N26
-    N73 --> N28
-    N73 --> N37
-    N73 --> N44
-    N73 --> N45
-    N73 --> N67
-    N73 --> N68
-    N73 --> N72
+    N67 --> N71
+    N68 --> N71
+    N69 --> N68
+    N70 --> N68
+    N70 --> N71
+    N72 --> N22
+    N72 --> N23
+    N72 --> N24
+    N72 --> N26
+    N72 --> N28
+    N72 --> N37
+    N72 --> N44
+    N72 --> N45
+    N72 --> N60
+    N72 --> N61
+    N72 --> N67
+    N72 --> N71
+    N73 --> N18
+    N73 --> N77
     N74 --> N18
-    N74 --> N78
+    N74 --> N73
+    N74 --> N77
+    N74 --> N98
     N75 --> N18
-    N75 --> N74
-    N75 --> N78
-    N75 --> N99
+    N75 --> N73
+    N75 --> N77
     N76 --> N18
-    N76 --> N74
+    N76 --> N47
+    N76 --> N77
     N76 --> N78
     N77 --> N18
-    N77 --> N47
-    N77 --> N78
-    N77 --> N79
     N78 --> N18
     N79 --> N18
-    N80 --> N18
+    N79 --> N77
+    N80 --> N15
+    N80 --> N16
+    N80 --> N21
+    N80 --> N22
+    N80 --> N23
+    N80 --> N26
+    N80 --> N28
+    N80 --> N30
+    N80 --> N34
+    N80 --> N37
+    N80 --> N44
+    N80 --> N45
+    N80 --> N77
     N80 --> N78
+    N80 --> N81
+    N81 --> N9
     N81 --> N15
-    N81 --> N16
-    N81 --> N21
-    N81 --> N22
-    N81 --> N23
-    N81 --> N26
-    N81 --> N28
-    N81 --> N30
-    N81 --> N34
-    N81 --> N37
-    N81 --> N44
-    N81 --> N45
+    N81 --> N17
+    N81 --> N18
+    N81 --> N47
+    N81 --> N48
+    N81 --> N76
+    N81 --> N77
     N81 --> N78
     N81 --> N79
-    N81 --> N82
+    N82 --> N5
     N82 --> N9
     N82 --> N15
-    N82 --> N17
-    N82 --> N18
-    N82 --> N47
-    N82 --> N48
-    N82 --> N77
-    N82 --> N78
-    N82 --> N79
-    N82 --> N80
-    N83 --> N5
-    N83 --> N9
-    N83 --> N15
-    N83 --> N65
+    N82 --> N65
+    N82 --> N86
+    N83 --> N18
+    N83 --> N73
+    N83 --> N77
+    N83 --> N86
     N83 --> N87
+    N83 --> N88
+    N83 --> N89
+    N83 --> N98
     N84 --> N18
-    N84 --> N74
-    N84 --> N78
+    N84 --> N73
+    N84 --> N77
+    N84 --> N86
     N84 --> N87
     N84 --> N88
     N84 --> N89
-    N84 --> N90
-    N84 --> N99
     N85 --> N18
-    N85 --> N74
-    N85 --> N78
     N85 --> N87
     N85 --> N88
-    N85 --> N89
-    N85 --> N90
     N86 --> N18
     N86 --> N88
     N86 --> N89
-    N87 --> N18
-    N87 --> N89
-    N87 --> N90
+    N88 --> N18
     N89 --> N18
+    N89 --> N87
+    N90 --> N13
+    N90 --> N16
     N90 --> N18
-    N90 --> N88
-    N91 --> N13
+    N90 --> N19
+    N90 --> N22
+    N90 --> N23
+    N90 --> N25
+    N90 --> N26
+    N90 --> N28
+    N90 --> N30
+    N90 --> N37
+    N90 --> N44
+    N90 --> N45
+    N90 --> N46
+    N90 --> N91
+    N91 --> N9
+    N91 --> N15
     N91 --> N16
     N91 --> N18
-    N91 --> N19
-    N91 --> N22
-    N91 --> N23
-    N91 --> N25
-    N91 --> N26
-    N91 --> N28
-    N91 --> N30
-    N91 --> N37
-    N91 --> N44
-    N91 --> N45
-    N91 --> N46
-    N91 --> N92
-    N92 --> N9
+    N91 --> N77
+    N91 --> N85
+    N91 --> N88
+    N91 --> N89
+    N91 --> N94
     N92 --> N15
     N92 --> N16
     N92 --> N18
-    N92 --> N78
-    N92 --> N86
+    N92 --> N19
+    N92 --> N22
+    N92 --> N26
+    N92 --> N27
+    N92 --> N30
+    N92 --> N31
+    N92 --> N32
+    N92 --> N33
+    N92 --> N44
+    N92 --> N45
+    N92 --> N46
+    N92 --> N82
+    N92 --> N85
+    N92 --> N87
     N92 --> N89
-    N92 --> N90
-    N92 --> N95
-    N93 --> N15
-    N93 --> N16
-    N93 --> N18
-    N93 --> N19
+    N92 --> N93
+    N92 --> N94
     N93 --> N22
     N93 --> N26
     N93 --> N27
-    N93 --> N30
-    N93 --> N31
-    N93 --> N32
-    N93 --> N33
-    N93 --> N44
-    N93 --> N45
     N93 --> N46
-    N93 --> N83
-    N93 --> N86
-    N93 --> N88
-    N93 --> N90
-    N93 --> N94
-    N93 --> N95
-    N94 --> N22
-    N94 --> N26
-    N94 --> N27
-    N94 --> N46
-    N95 --> N9
-    N95 --> N15
-    N95 --> N16
-    N95 --> N17
-    N95 --> N18
-    N95 --> N83
-    N95 --> N86
-    N95 --> N87
-    N95 --> N88
-    N95 --> N89
-    N95 --> N90
-    N96 --> N98
-    N97 --> N96
-    N97 --> N98
-    N99 --> N101
-    N102 --> N17
-    N102 --> N99
+    N94 --> N9
+    N94 --> N15
+    N94 --> N16
+    N94 --> N17
+    N94 --> N18
+    N94 --> N82
+    N94 --> N85
+    N94 --> N86
+    N94 --> N87
+    N94 --> N88
+    N94 --> N89
+    N95 --> N97
+    N96 --> N95
+    N96 --> N97
+    N98 --> N100
+    N101 --> N17
+    N101 --> N98
 ```
 
 ## Declared classes and functions
@@ -564,10 +566,14 @@ flowchart LR
 
 ### mobile/lib/src/app/active_store.dart
 
+- class StoreStatusNotifier
+- fn set()
 - class ActiveStore
 - fn isAccountOwner()
 - fn showAccount()
 - fn showProfile()
+- fn _hide()
+- fn _open()
 - fn _closeIfAccount()
 
 ### mobile/lib/src/app/forged_sent_app.dart
@@ -580,6 +586,7 @@ flowchart LR
 - fn _settleOwedAgreement()
 - fn dispose()
 - fn build()
+- class _StoreNotReady
 - class FoundationHomeScreen
 
 ### mobile/lib/src/app/fs_router.dart
@@ -961,9 +968,16 @@ flowchart LR
 - fn recordAgreement()
 - fn signOut()
 
-### mobile/lib/src/features/session/application/sign_in_flow.dart
+### mobile/lib/src/features/session/application/session_actions.dart
 
+- class SignInAssent
+- fn build()
+- fn set()
+- class SessionActions
 - fn signIn()
+- fn agreeToCurrentTerms()
+- fn settleOwedAgreement()
+- fn _record()
 
 ### mobile/lib/src/features/session/domain/password_rules.dart
 
@@ -1000,6 +1014,8 @@ flowchart LR
 - fn owedAgreement()
 - fn setOwedAgreement()
 - fn clearOwedAgreement()
+- fn recordedAgreement()
+- fn setRecordedAgreement()
 - class DriftSettingsRepository
 - class MemorySettingsRepository
 
@@ -1011,12 +1027,6 @@ flowchart LR
 - fn build()
 - fn _methodName()
 - fn _dayText()
-
-### mobile/lib/src/features/terms/application/terms_agreement.dart
-
-- fn agreeToCurrentTerms()
-- fn recordAgreementOrNoteIt()
-- fn settleOwedAgreement()
 
 ### mobile/lib/src/features/terms/application/terms_gate.dart
 
@@ -1373,7 +1383,9 @@ flowchart LR
 - fn apple()
 - fn google()
 - class EmulatorIdentityTokens
+- fn _token()
 - class FirebaseSessionRepository
+- fn _publish()
 - fn changes()
 - fn _signedIn()
 - fn signInWithApple()
@@ -1390,7 +1402,6 @@ flowchart LR
 - class ForgedFirebaseRuntime
 - fn emulatorRequested()
 - fn emulatorHost()
-- fn connectEmulators()
 - fn _checkEmulators()
 
 ### mobile/lib/src/firebase/session_contract.dart

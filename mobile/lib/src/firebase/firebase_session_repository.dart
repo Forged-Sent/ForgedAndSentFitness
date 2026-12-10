@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -22,23 +23,29 @@ abstract interface class ProviderIdentityTokens {
   Future<String?> google();
 }
 
-/// The Authentication emulator's mock tokens: one test person for Apple and
-/// one for Google, made up, with addresses that cannot be delivered to.
+/// The Authentication emulator's mock tokens. Each tap names a new made-up
+/// person, with an address that cannot be delivered to, so two people who
+/// try Apple or Google against one emulator are never the same account.
 class EmulatorIdentityTokens implements ProviderIdentityTokens {
-  const EmulatorIdentityTokens();
+  EmulatorIdentityTokens([Random? random])
+    : _random = random ?? Random.secure();
 
-  static const String appleToken =
-      '{"sub": "emulator-apple-person", '
-      '"email": "apple-person@example.invalid", "email_verified": true}';
-  static const String googleToken =
-      '{"sub": "emulator-google-person", '
-      '"email": "google-person@example.invalid", "email_verified": true}';
+  final Random _random;
+
+  String _token(String provider) {
+    final id = List<String>.generate(
+      16,
+      (_) => _random.nextInt(16).toRadixString(16),
+    ).join();
+    return '{"sub": "emulator-$provider-$id", '
+        '"email": "$provider-$id@example.invalid", "email_verified": true}';
+  }
 
   @override
-  Future<String?> apple() async => appleToken;
+  Future<String?> apple() async => _token('apple');
 
   @override
-  Future<String?> google() async => googleToken;
+  Future<String?> google() async => _token('google');
 }
 
 /// The session repository on Firebase Authentication, with the agreement
@@ -51,18 +58,18 @@ class FirebaseSessionRepository implements SessionRepository {
   FirebaseSessionRepository({
     required FirebaseAuth auth,
     required FirebaseFirestore firestore,
-    ProviderIdentityTokens tokens = const EmulatorIdentityTokens(),
+    ProviderIdentityTokens? tokens,
   }) : _auth = auth,
        _firestore = firestore,
-       _tokens = tokens {
+       _tokens = tokens ?? EmulatorIdentityTokens() {
     _current = _stateOf(_auth.currentUser);
-    _subscription = _auth.userChanges().listen((User? user) {
-      final next = _stateOf(user);
-      if (next == _current) return;
-      _current = next;
-      _changes.add(next);
-    });
+    _subscription = _auth.userChanges().listen(
+      (User? user) => _publish(_stateOf(user)),
+    );
   }
+
+  /// How long a write or a read of the agreement record is waited for.
+  static const Duration _wait = Duration(seconds: 10);
 
   final FirebaseAuth _auth;
   final FirebaseFirestore _firestore;
@@ -98,6 +105,15 @@ class FirebaseSessionRepository implements SessionRepository {
   @override
   SessionState get current => _current;
 
+  /// The one way the session changes here: from a sign-in that returned,
+  /// or from Firebase's own stream, whichever comes first. Each change is
+  /// told once.
+  void _publish(SessionState next) {
+    if (next == _current) return;
+    _current = next;
+    _changes.add(next);
+  }
+
   @override
   Stream<SessionState> get changes => _changes.stream;
 
@@ -108,7 +124,7 @@ class FirebaseSessionRepository implements SessionRepository {
       if (state is! SignedIn) {
         throw const SessionFailure(SessionProblem.unknown);
       }
-      _current = state;
+      _publish(state);
       return state;
     } on FirebaseAuthException catch (error) {
       throw SessionFailure(_problemOf(error.code));
@@ -183,7 +199,7 @@ class FirebaseSessionRepository implements SessionRepository {
         email: state.email,
         displayName: name.trim(),
       );
-      _current = state;
+      _publish(state);
     } on FirebaseAuthException {
       // Left without a name; he can give one when a profile screen exists.
     }
@@ -210,21 +226,30 @@ class FirebaseSessionRepository implements SessionRepository {
   }
 
   @override
-  Future<AgreementRecord> recordAgreement(String version) async {
+  Future<AgreementRecord> recordAgreement(
+    String version, {
+    required String uid,
+  }) async {
     final state = _current;
-    if (state is! SignedIn) return AgreementRecord.unreachable;
+    if (state is! SignedIn || state.uid != uid) {
+      return AgreementRecord.unreachable;
+    }
     final record = _firestore
         .collection('users')
         .doc(state.uid)
         .collection('agreements')
         .doc(version);
     try {
-      await record.set(<String, Object>{
-        'version': version,
-        'owner': state.uid,
-        'receivedAt': FieldValue.serverTimestamp(),
-      });
+      await record
+          .set(<String, Object>{
+            'version': version,
+            'owner': state.uid,
+            'receivedAt': FieldValue.serverTimestamp(),
+          })
+          .timeout(_wait);
       return AgreementRecord.recorded;
+    } on TimeoutException {
+      return AgreementRecord.unreachable;
     } on FirebaseException catch (error) {
       if (error.code != 'permission-denied') {
         return AgreementRecord.unreachable;
@@ -235,10 +260,17 @@ class FirebaseSessionRepository implements SessionRepository {
     // never from a cache: there, it was made before; not there, it was
     // refused, and there is nothing to retry.
     try {
-      final read = await record.get(const GetOptions(source: Source.server));
-      return read.exists
-          ? AgreementRecord.recorded
-          : AgreementRecord.unreachable;
+      final read = await record
+          .get(const GetOptions(source: Source.server))
+          .timeout(_wait);
+      // Only what the server holds counts: not a write of this phone still
+      // waiting to be sent, and not a record of another owner.
+      if (read.metadata.hasPendingWrites) return AgreementRecord.unreachable;
+      final owner = read.data()?['owner'];
+      if (read.exists && owner == state.uid) return AgreementRecord.recorded;
+      return AgreementRecord.refused;
+    } on TimeoutException {
+      return AgreementRecord.unreachable;
     } on FirebaseException {
       return AgreementRecord.unreachable;
     }

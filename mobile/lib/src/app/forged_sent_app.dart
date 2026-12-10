@@ -3,13 +3,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/clock.dart';
+import '../design/fs_button.dart';
+import '../design/fs_colors.dart';
 import '../design/fs_theme.dart';
+import '../design/fs_tokens.dart';
+import '../design/fs_typography.dart';
 import '../features/session/application/session.dart';
-import '../features/terms/application/terms_agreement.dart';
+import '../features/session/application/session_actions.dart';
 import '../features/terms/application/terms_gate.dart';
 import '../features/workout/application/rest_alert_keeper.dart';
 import 'active_store.dart';
 import 'fs_router.dart';
+import 'local_store.dart';
 
 /// The app. It must sit under a `ProviderScope` that supplies the store it
 /// starts with, the session repository and the agreement kept on the phone;
@@ -38,18 +43,33 @@ class ForgedSentApp extends ConsumerStatefulWidget {
 }
 
 class _ForgedSentAppState extends ConsumerState<ForgedSentApp> {
-  /// Whether the phone holds an agreement to the current terms, for the
-  /// router, which reads it on every navigation and when it changes.
+  /// Whether the phone holds an agreement to the current terms, and whether
+  /// the box on the sign-in screen is ticked, for the router, which reads
+  /// both on every navigation and when they change.
   late final ValueNotifier<bool> _termsAgreed = ValueNotifier<bool>(
     ref.read(termsAgreedProvider),
   );
+  late final ValueNotifier<bool> _signInAssent = ValueNotifier<bool>(
+    ref.read(signInAssentProvider),
+  );
+  late final Listenable _routerRefresh = Listenable.merge(<Listenable>[
+    _termsAgreed,
+    _signInAssent,
+  ]);
 
-  late final GoRouter _router = buildFsRouter(
+  /// The router, and the owner whose screens it holds. A new owner gets a
+  /// new router: every tab's stack, and every page's state in it (a journal
+  /// entry being written, a set being typed), goes with the old owner.
+  late GoRouter _router = _newRouter();
+  late String _routerOwner = ref.read(activeStoreProvider).ownerId;
+
+  GoRouter _newRouter() => buildFsRouter(
     mode: widget.mode,
     startupError: widget.startupError,
     storageFailed: widget.storageFailed,
     termsAgreed: () => _termsAgreed.value,
-    refresh: _termsAgreed,
+    signInAssented: () => _signInAssent.value,
+    refresh: _routerRefresh,
   );
 
   /// Coming back to the app after midnight: Today must not still show
@@ -61,7 +81,7 @@ class _ForgedSentAppState extends ConsumerState<ForgedSentApp> {
     onResume: () {
       ref.read(todayDateProvider.notifier).refresh();
       _syncRestAlerts();
-      _settleOwedAgreement();
+      _followSession(ref.read(currentSessionProvider));
     },
   );
 
@@ -76,10 +96,28 @@ class _ForgedSentAppState extends ConsumerState<ForgedSentApp> {
     ref.listenManual<bool>(termsAgreedProvider, (bool? before, bool now) {
       _termsAgreed.value = now;
     });
+    ref.listenManual<bool>(signInAssentProvider, (bool? before, bool now) {
+      _signInAssent.value = now;
+    });
+    // A new owner's store shown: his screens start afresh, and anything his
+    // file notes as owed is made.
+    ref.listenManual<LocalStore>(activeStoreProvider, (
+      LocalStore? before,
+      LocalStore now,
+    ) {
+      if (now.ownerId == _routerOwner) return;
+      final old = _router;
+      setState(() {
+        _routerOwner = now.ownerId;
+        _router = _newRouter();
+      });
+      WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
+      _settleOwedAgreement();
+    });
     // Whoever is signed in, his own file is the one shown; when nobody is,
-    // the signed-out profile's (FNS-005). A sign-in on the sign-in screen
-    // opens his file itself; this catches a session that ends, or one that
-    // Firebase changes without a screen asking.
+    // the signed-out profile's (FNS-005). This follows every change of
+    // session, from a screen or from Firebase, and the one the phone
+    // restored.
     ref.listenManual<SessionState>(currentSessionProvider, (
       SessionState? before,
       SessionState now,
@@ -91,26 +129,30 @@ class _ForgedSentAppState extends ConsumerState<ForgedSentApp> {
   void _syncRestAlerts() => ref.read(restAlertKeeperProvider).sync();
 
   Future<void> _followSession(SessionState session) async {
+    // The first call comes while the app is being built, when no provider
+    // may change: it waits one turn of the event loop.
+    await Future<void>.value();
+    if (!mounted) return;
     final stores = ref.read(activeStoreProvider.notifier);
     try {
       switch (session) {
         case SignedIn(:final uid):
           await stores.showAccount(uid);
-          await _settleOwedAgreement();
         case SignedOut():
           await stores.showProfile();
       }
+      await _settleOwedAgreement();
     } catch (_) {
-      // His file could not be opened. The store shown stays as it was; the
-      // next change of session tries again.
+      // His file could not be opened: the status says so, nothing of anyone
+      // is shown, and the app offers to try again.
     }
   }
 
-  /// Makes the record of the terms his file notes as owed, if any: at every
-  /// start and every return to the app (FNS-005, K16).
+  /// Makes the record of the terms his file notes as owed, if any (FNS-005,
+  /// K16).
   Future<void> _settleOwedAgreement() async {
     try {
-      await settleOwedAgreement(ref);
+      await ref.read(sessionActionsProvider).settleOwedAgreement();
     } catch (_) {
       // The note stays, and is tried again next time.
     }
@@ -121,11 +163,13 @@ class _ForgedSentAppState extends ConsumerState<ForgedSentApp> {
     _lifecycle.dispose();
     _router.dispose();
     _termsAgreed.dispose();
+    _signInAssent.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    final status = ref.watch(storeStatusProvider);
     return MaterialApp.router(
       title: 'Forged & Sent',
       // The corner ribbon would sit on top of the brand bar.
@@ -134,6 +178,65 @@ class _ForgedSentAppState extends ConsumerState<ForgedSentApp> {
       darkTheme: FsTheme.dark,
       themeMode: widget.themeMode,
       routerConfig: _router,
+      // While a new owner's file opens, or if it cannot be opened, nothing
+      // of anyone is shown: the terms page excepted, which holds nothing of
+      // an owner.
+      builder: (BuildContext context, Widget? child) {
+        if (status == StoreStatus.ready || !_termsAgreed.value) {
+          return child ?? const SizedBox.shrink();
+        }
+        return _StoreNotReady(
+          failed: status == StoreStatus.failed,
+          onRetry: () => _followSession(ref.read(currentSessionProvider)),
+        );
+      },
+    );
+  }
+}
+
+/// Shown in place of every screen while his file opens, or if it cannot.
+class _StoreNotReady extends StatelessWidget {
+  const _StoreNotReady({required this.failed, required this.onRetry});
+
+  final bool failed;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = FsColors.of(context);
+    return Scaffold(
+      backgroundColor: colors.background,
+      body: SafeArea(
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(FsSpacing.page),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    failed
+                        ? 'Your file on this phone could not be opened.'
+                        : 'Opening your file on this phone…',
+                    key: const ValueKey<String>('fs-store-not-ready'),
+                    textAlign: TextAlign.center,
+                    style: FsText.body.copyWith(color: colors.text),
+                  ),
+                ),
+                if (failed) ...<Widget>[
+                  const SizedBox(height: 16),
+                  FsButton(
+                    key: const ValueKey<String>('fs-store-retry'),
+                    label: 'Try again',
+                    onPressed: onRetry,
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

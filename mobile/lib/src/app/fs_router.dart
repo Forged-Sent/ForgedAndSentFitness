@@ -45,6 +45,7 @@ GoRouter buildFsRouter({
   required String? startupError,
   required bool storageFailed,
   required bool Function() termsAgreed,
+  required bool Function() signInAssented,
   required Listenable refresh,
 }) {
   final destinations = <FsShellDestination>[
@@ -61,7 +62,15 @@ GoRouter buildFsRouter({
     redirect: (BuildContext context, GoRouterState state) {
       final onTerms = state.matchedLocation == ShellDestinations.termsPath;
       if (!termsAgreed()) return onTerms ? null : ShellDestinations.termsPath;
-      return onTerms ? home : null;
+      if (onTerms) return home;
+      // The email screens are a way in, behind the 18+ terms box of the
+      // sign-in screen: without it ticked, they lead back there.
+      final location = state.matchedLocation;
+      final email =
+          location == ShellDestinations.emailSignInPath ||
+          location == ShellDestinations.createAccountPath;
+      if (email && !signInAssented()) return ShellDestinations.signInPath;
+      return null;
     },
     routes: <RouteBase>[
       GoRoute(

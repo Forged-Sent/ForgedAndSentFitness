@@ -3,11 +3,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:forged_and_sent/src/design/fs_button.dart';
 import 'package:forged_and_sent/src/core/local_date.dart';
 import 'package:forged_and_sent/src/features/session/application/session.dart';
-import 'package:forged_and_sent/src/features/session/application/sign_in_flow.dart';
+import 'package:forged_and_sent/src/features/session/application/session_actions.dart';
 import 'package:forged_and_sent/src/features/session/presentation/email_pages.dart';
 import 'package:forged_and_sent/src/features/session/presentation/sign_in_page.dart';
 import 'package:forged_and_sent/src/features/terms/domain/terms.dart';
 import 'package:forged_and_sent/src/features/today/presentation/today_page.dart';
+import 'package:forged_and_sent/src/features/journal/presentation/journal_entry_page.dart';
+import 'package:forged_and_sent/src/app/shell_destinations.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../support/fs_test_support.dart';
 
@@ -171,19 +174,23 @@ void main() {
       ]);
     });
 
-    testWidgets('"Forgot password" says the same for any address', (
-      tester,
-    ) async {
-      final sessions = FakeSessionRepository();
-      await openSignIn(tester, sessions: sessions);
-      await openEmail(tester);
+    // The fake answers every reset alike; that the adapter answers an
+    // address with no account as it answers one with, is read in its code
+    // and NOT VERIFIED in the Auth emulator.
+    testWidgets(
+      '"Forgot password" asks for the reset and says that a link is on its way, in words that do not tell whether an account has the address',
+      (tester) async {
+        final sessions = FakeSessionRepository();
+        await openSignIn(tester, sessions: sessions);
+        await openEmail(tester);
 
-      await typeInto(tester, byKey('fs-email'), 'nobody@example.invalid');
-      await tapVisible(tester, byKey('fs-forgot-password'));
+        await typeInto(tester, byKey('fs-email'), 'nobody@example.invalid');
+        await tapVisible(tester, byKey('fs-forgot-password'));
 
-      expect(sessions.resets, <String>['nobody@example.invalid']);
-      expect(find.text(resetSentNotice), findsOneWidget);
-    });
+        expect(sessions.resets, <String>['nobody@example.invalid']);
+        expect(find.text(resetSentNotice), findsOneWidget);
+      },
+    );
 
     testWidgets('create account refuses a short password and a common one, '
         'before anything is sent', (tester) async {
@@ -193,6 +200,7 @@ void main() {
       await tapVisible(tester, byKey('fs-open-create-account'));
       expect(find.byType(CreateAccountPage), findsOneWidget);
 
+      await typeInto(tester, byKey('fs-new-name'), 'Caleb');
       await typeInto(tester, byKey('fs-new-email'), 'new@example.invalid');
       await typeInto(tester, byKey('fs-new-password'), 'short1');
       await tapVisible(tester, byKey('fs-create-account'));
@@ -337,5 +345,39 @@ void main() {
     expect(find.bySemanticsLabel('Email'), findsOneWidget);
     expect(find.bySemanticsLabel('Password'), findsOneWidget);
     semantics.dispose();
+  });
+
+  testWidgets('the email screens lead back to the sign-in screen while the '
+      'box is not ticked', (tester) async {
+    final app = await openSignIn(tester);
+    final router = GoRouter.of(tester.element(find.byType(SignInPage)));
+    router.go(ShellDestinations.emailSignInPath);
+    await tester.pumpAndSettle();
+    expect(find.byType(EmailSignInPage), findsNothing);
+    expect(find.byType(SignInPage), findsOneWidget);
+    router.go(ShellDestinations.createAccountPath);
+    await tester.pumpAndSettle();
+    expect(find.byType(CreateAccountPage), findsNothing);
+    expect(app.sessions.attempts, isEmpty);
+  });
+
+  testWidgets('a page left open by one man is gone when his session ends: '
+      'its words are not carried to the next owner', (tester) async {
+    final sessions = FakeSessionRepository(
+      signedInAs: const SignedIn(uid: 'appleUid1', method: SignInMethod.apple),
+    );
+    await pumpApp(tester, sessions: sessions);
+    await openJournal(tester);
+    await tapVisible(
+      tester,
+      find.byKey(const ValueKey<String>('fs-journal-new')),
+    );
+    expect(find.byType(JournalEntryPage), findsOneWidget);
+
+    sessions.setCurrent(const SignedOut());
+    await tester.pumpAndSettle();
+
+    expect(find.byType(JournalEntryPage), findsNothing);
+    expect(find.byType(TodayPage), findsOneWidget);
   });
 }

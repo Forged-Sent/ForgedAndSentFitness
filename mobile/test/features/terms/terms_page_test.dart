@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forged_and_sent/src/design/fs_button.dart';
+import 'package:forged_and_sent/src/app/forged_sent_app.dart';
+import 'package:forged_and_sent/src/app/shell_destinations.dart';
 import 'package:forged_and_sent/src/design/fs_shell.dart';
+import 'package:go_router/go_router.dart';
 import 'package:forged_and_sent/src/features/session/application/session.dart';
 import 'package:forged_and_sent/src/features/terms/data/phone_agreement_store.dart';
 import 'package:forged_and_sent/src/features/terms/domain/terms.dart';
@@ -333,5 +336,46 @@ void main() {
         findsOneWidget,
       );
     });
+  });
+
+  testWidgets('the terms page stands before the status page of a failed '
+      'start, and before a location asked for directly', (tester) async {
+    await pumpApp(tester, termsAgreed: false, startupError: 'Emulator down.');
+    expect(find.byType(TermsPage), findsOneWidget);
+
+    final router = GoRouter.of(tester.element(find.byType(TermsPage)));
+    for (final location in <String>[
+      ShellDestinations.walkPath,
+      ShellDestinations.statusPath,
+      ShellDestinations.signInPath,
+    ]) {
+      router.go(location);
+      await tester.pumpAndSettle();
+      expect(find.byType(TermsPage), findsOneWidget, reason: location);
+    }
+    await agree(tester);
+    expect(find.byType(FoundationHomeScreen), findsOneWidget);
+  });
+
+  testWidgets('a record the server refuses for good is not taken as made: '
+      'the page says so, and the phone\'s copy is not kept', (tester) async {
+    final sessions = FakeSessionRepository(
+      signedInAs: const SignedIn(uid: 'refused1', method: SignInMethod.apple),
+    )..refuseRecords = true;
+    final app = await pumpApp(
+      tester,
+      agreements: MemoryPhoneAgreementStore(
+        PhoneAgreement(version: currentTermsVersion, agreedAt: DateTime(2026)),
+      ),
+      termsVersion: 'placeholder-2',
+      sessions: sessions,
+    );
+    await agree(tester);
+    expect(find.byType(TermsPage), findsOneWidget);
+    expect(
+      find.text('The server refused that. Try again later.'),
+      findsOneWidget,
+    );
+    expect(app.agreements.kept!.version, currentTermsVersion);
   });
 }

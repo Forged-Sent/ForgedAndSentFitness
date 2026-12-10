@@ -10,7 +10,7 @@ import '../../../design/fs_text_field.dart';
 import '../../../design/fs_tokens.dart';
 import '../../../design/fs_typography.dart';
 import '../application/session.dart';
-import '../application/sign_in_flow.dart';
+import '../application/session_actions.dart';
 import '../domain/password_rules.dart';
 
 /// What "Forgot password" says, whether or not an account has the address:
@@ -73,10 +73,11 @@ class _EmailSignInPageState extends ConsumerState<EmailSignInPage> {
   }
 
   Future<void> _signIn() => _run(() async {
-    await signIn(
-      ref,
-      (sessions) => sessions.signInWithEmail(_email.text, _password.text),
-    );
+    await ref
+        .read(sessionActionsProvider)
+        .signIn(
+          (sessions) => sessions.signInWithEmail(_email.text, _password.text),
+        );
     if (mounted) widget.onSignedIn();
   });
 
@@ -187,11 +188,12 @@ class _CreateAccountPageState extends ConsumerState<CreateAccountPage> {
     String? problem;
     var done = false;
     try {
-      await signIn(
-        ref,
-        (sessions) =>
-            sessions.createAccount(_email.text, _password.text, _name.text),
-      );
+      await ref
+          .read(sessionActionsProvider)
+          .signIn(
+            (sessions) =>
+                sessions.createAccount(_email.text, _password.text, _name.text),
+          );
       done = true;
     } on SessionFailure catch (failure) {
       problem = sessionProblemText(failure.problem);

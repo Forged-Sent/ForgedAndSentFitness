@@ -668,14 +668,23 @@ class FakeSessionRepository implements SessionRepository {
   Future<void> sendPasswordReset(String email) async => resets.add(email);
 
   @override
-  Future<AgreementRecord> recordAgreement(String version) async {
+  Future<AgreementRecord> recordAgreement(
+    String version, {
+    required String uid,
+  }) async {
     final state = _current;
-    if (state is! SignedIn || !reachable) return AgreementRecord.unreachable;
+    if (state is! SignedIn || state.uid != uid || !reachable) {
+      return AgreementRecord.unreachable;
+    }
+    if (refuseRecords) return AgreementRecord.refused;
     if (!agreements.contains((state.uid, version))) {
       agreements.add((state.uid, version));
     }
     return AgreementRecord.recorded;
   }
+
+  /// When true, the server answers every agreement record with a refusal.
+  bool refuseRecords = false;
 
   @override
   Future<void> signOut() async => setCurrent(const SignedOut());

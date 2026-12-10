@@ -12,7 +12,7 @@ import '../../../design/fs_typography.dart';
 import '../../terms/domain/terms.dart';
 import '../../terms/presentation/terms_page.dart';
 import '../application/session.dart';
-import '../application/sign_in_flow.dart';
+import '../application/session_actions.dart';
 
 /// The sign-in screen (the approved sign-in design): the 18+ terms box, and
 /// three ways in, Apple, Google, or email and password. None of the three
@@ -38,12 +38,12 @@ class SignInPage extends ConsumerStatefulWidget {
 }
 
 class _SignInPageState extends ConsumerState<SignInPage> {
-  bool _ticked = false;
   bool _busy = false;
   String? _problem;
 
   Future<void> _signIn(SignInAttempt attempt) async {
-    if (!_ticked || _busy) return;
+    if (!ref.read(signInAssentProvider) || _busy) return;
+    final actions = ref.read(sessionActionsProvider);
     setState(() {
       _busy = true;
       _problem = null;
@@ -51,7 +51,7 @@ class _SignInPageState extends ConsumerState<SignInPage> {
     String? problem;
     var done = false;
     try {
-      await signIn(ref, attempt);
+      await actions.signIn(attempt);
       done = true;
     } on SessionFailure catch (failure) {
       problem = sessionProblemText(failure.problem);
@@ -70,7 +70,8 @@ class _SignInPageState extends ConsumerState<SignInPage> {
   Widget build(BuildContext context) {
     final colors = FsColors.of(context);
     final note = FsText.bodySmall.copyWith(color: colors.textMuted);
-    final ready = _ticked && !_busy;
+    final ticked = ref.watch(signInAssentProvider);
+    final ready = ticked && !_busy;
 
     return ListView(
       padding: EdgeInsets.zero,
@@ -106,10 +107,11 @@ class _SignInPageState extends ConsumerState<SignInPage> {
                 const SizedBox(height: 12),
                 FsCheckboxRow(
                   key: const ValueKey<String>('fs-sign-in-terms-box'),
-                  value: _ticked,
+                  value: ticked,
                   enabled: !_busy,
                   label: termsBoxLabel,
-                  onChanged: (bool value) => setState(() => _ticked = value),
+                  onChanged: (bool value) =>
+                      ref.read(signInAssentProvider.notifier).set(value),
                 ),
                 const SizedBox(height: 12),
                 FsButton(
