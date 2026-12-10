@@ -1,7 +1,7 @@
 ---
 kind: decision
 decision_id: 2026-12-10-d9-fns-005-k45-a-and-open-records-for-k46-and-m3
-title: FNS-005's K45 is answered with choice A; K46 and M3 are written as open records
+title: FNS-005's K45 is answered with choice A; K46 and M3 are to be written as open records
 status: decided
 decided_on: 2026-12-10
 decided_by: maintainer

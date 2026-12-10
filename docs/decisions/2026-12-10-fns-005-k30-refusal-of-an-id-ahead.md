@@ -22,7 +22,7 @@ Under the maintainer's decision D8 of 2026-12-10 (record `2026-12-10-d8-fns-005-
 
 **Why A:** it stores nothing that a phone's chosen time can keep, it changes nothing for an honest phone, and the one id that could get two answers can only come from a faulty or altered phone of his, about his own account, which he could delete with a new id anyway.
 
-**A in full.** He sees the same as today: his phone's clock is ahead, he is told to check its date and time and ask again, and his file is untouched. To build: the Function answers that refusal before its transaction, writes nothing, and a test sends the id again in range. Makes harder later: nothing. No privacy, scoring or licence consequence.
+**A in full.** He sees the same as today: his phone's clock is ahead, he is told to check its date and time and ask again, and his file is untouched. To build: in step 0, after the decision held for the id is looked up (an id more than five minutes ahead never has one), the Function answers that refusal and writes nothing; a test sends the id again in range, and it is decided then as a new id. If the answer is lost, an honest phone sends the same id again and can have it decided then, which is the deletion he confirmed on that phone. Makes harder later: nothing. No privacy, scoring or licence consequence.
 
 **B in full.** He sees the same. To build: as the pages say now. Makes harder later: the sweep's documents are not bounded in time by the server. No privacy consequence; a storage cost on his own path only.
 
