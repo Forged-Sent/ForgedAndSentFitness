@@ -40,4 +40,4 @@ This record does not approve FNS-005: only the maintainer does that, on the requ
 
 ## Source
 
-The maintainer's comment of 2026-12-09 on pull request 168, branch `claude/s4a-known-problems`, which applies it; his instructions for the overnight run of that night name it D5. His merge of that pull request is the approval.
+The maintainer's comment of 2026-12-09 on pull request 168, branch `claude/s4a-known-problems`, which applies it; his instructions for the overnight run of that night name it D5. His merge of that pull request approves this record and the changes it makes to FNS-005's text; it does not approve FNS-005, whose `status` and `approved_by` only he changes.

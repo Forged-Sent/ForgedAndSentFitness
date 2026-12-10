@@ -9,6 +9,7 @@ recorded_from: the maintainer's comment of 2026-12-09 on pull request 171
 affects: FNS-005
 supersedes: none
 option: note
+updated: FNS-005
 ---
 
 ## Question
@@ -26,11 +27,11 @@ Slice 1 of S4a, the Firestore and Storage rules of a man's own data and their te
 ## Consequences
 
 - **K24** is an accepted limit, as the decision D5 of the same day (record `2026-12-09-d5-fns-005-k8-to-k28-fixed-k12-and-k24-accepted`) records it. A review finding that is K24, or the limit K23 names, or F20, does not stop the stack of S4a's slices. The tests that pin it stay.
-- **The Storage smoke path.** Slice 1's `storage.rules` lets a signed-in owner read only the one object the app's start-up health check asks for, with the same two conditions as every "Own" row (his session began after the last "Sign out everywhere", and his account is not being deleted). Every other object under his prefix is refused, with a test. Nobody stores, lists or deletes anything in Storage.
-- **Impossible dates.** Slice 1's rules refuse a `startDay` or a `localDate` that is not a day of the calendar, such as `2026-02-31`, or 29 February outside a leap year, with a test for each month length and for a leap year.
+- **The Storage smoke path** is the one path the app's start-up health check asks for, `developer_smoke/{uid}/__healthcheck_missing__.txt`. FNS-005's rules table gains a row for it in the pull request that adds this record, beside the Firestore smoke path's row; until then its "all of Storage" row denied it.
+- **Impossible dates** are refused. FNS-005's rules table already refuses "a start day that is not a date"; this answer says a date that does not exist is one.
 
-These are applied by pull request 171, not by the pull request that adds this record. FNS-005's text is not changed by this record: its rules table already refuses "a start day that is not a date", and its row for "all of Storage" is read with the emulator's Storage smoke path as the one exception slice 1 keeps, as the table already keeps one for Firestore's; both smoke paths are removed before any ruleset is used with a cloud project. This record does not approve FNS-005 or slice 1.
+How slice 1 applies them is not part of the answer. The maintainer's instructions for the overnight run of 2026-12-09 say how, for pull request 171: "the Storage smoke path allows only the one path the start-up health check asks, with the same two conditions as the rest; a test that another object under his prefix is refused. Impossible dates (such as 2026-02-31, and 29 February outside a leap year) are refused for startDay and localDate, with tests for each month length and a leap year." Pull request 171 applies them, and says so. This record does not approve FNS-005 or slice 1.
 
 ## Source
 
-The maintainer's comment of 2026-12-09 on pull request 171, branch `claude/s4a-slice-01-rules`; his instructions for the overnight run of that night name it D6. Recorded by the pull request that fixes FNS-005's known problems, branch `claude/s4a-known-problems`. His merge of that pull request is the approval.
+The maintainer's comment of 2026-12-09 on pull request 171, branch `claude/s4a-slice-01-rules`; his instructions for the overnight run of that night name it D6. Recorded by the pull request that fixes FNS-005's known problems, branch `claude/s4a-known-problems`. His merge of that pull request approves this record; it does not approve FNS-005 or slice 1.
