@@ -79,6 +79,23 @@ void main() {
       expect(standingOf([ev('a', 1, true), b], 'b'), EventStanding.confirmed);
     });
 
+    test('an event that replaces a held provisional one is rejected for a '
+        'wrong length or the same ask, before anything further up', () {
+      final b = ev('b', 2, false, replaces: 'a');
+      expect(
+        standingOf([b, ev('c', 5, true, replaces: 'b')], 'c'),
+        EventStanding.rejected,
+      );
+      expect(
+        standingOf([b, ev('c', 3, false, replaces: 'b')], 'c'),
+        EventStanding.rejected,
+      );
+      expect(
+        standingOf([b, ev('c', 3, true, replaces: 'b')], 'c'),
+        EventStanding.provisional,
+      );
+    });
+
     test('a rejected event rejects every event that replaces it', () {
       final events = [
         ev('a', 1, true),

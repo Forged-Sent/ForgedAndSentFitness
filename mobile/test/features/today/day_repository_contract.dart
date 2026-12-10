@@ -368,8 +368,8 @@ void dayRepositoryContract(Future<DayRepository> Function() create) {
       expect(record.items[devotional]!.latestEventId, uuid('b'));
     });
 
-    test('an event of another date or item that names a late arrival is '
-        'worked out again when it arrives, and rejected (H4)', () async {
+    test('an event of another date or item that names a late arrival changes '
+        'nothing of its box when that arrival comes (H4)', () async {
       // The workout box of Nov 13 names an event not held yet.
       await repository.storeArrived([
         arrived('c1', 2, false, replaces: 'a', on: nov13, item: 'workout'),
@@ -486,6 +486,9 @@ void dayRepositoryContract(Future<DayRepository> Function() create) {
 
       expect(await repository.storeArrived([arrived('a', 1, true)]), 1);
       expect((await day(nov12)).isDone(devotional), isTrue);
+      final fixed = arrived('b', 2, false, replaces: 'a');
+      expect(await repository.storeArrived([fixed]), 1);
+      expect((await day(nov12)).isDone(devotional), isFalse);
     });
 
     test('an event already held, sent again without its chain length, '
@@ -525,6 +528,63 @@ void dayRepositoryContract(Future<DayRepository> Function() create) {
       expect(here.items[devotional]!.latestEventId, uuid('d'));
       expect(there.items[devotional]!.latestEventId, uuid('d'));
       expect(there.isDone(devotional), isFalse);
+    });
+
+    test('two competing branches that arrive one event at a time end as when '
+        'they arrive whole on another phone', () async {
+      final other = await create();
+      final events = [
+        arrived('a', 1, true),
+        arrived('b', 2, false, replaces: 'a'),
+        arrived('c', 2, false, replaces: 'a'),
+        arrived('d', 3, true, replaces: 'c'),
+        arrived('e', 3, true, replaces: 'b'),
+      ];
+      for (final i in <int>[3, 1, 4, 0, 2]) {
+        await repository.storeArrived([events[i]]);
+      }
+      await other.storeArrived(events);
+      final here = (await day(nov12)).items[devotional]!;
+      final there =
+          (await other.watchDay(ownerA, nov12).first).items[devotional]!;
+      expect(here.latestEventId, there.latestEventId);
+      expect(here.latestEventId, uuid('e'));
+      expect(here.done, isTrue);
+    });
+
+    test('a very long chain that arrives tip first is judged whole', () async {
+      final events = <CompletionEvent>[
+        for (var i = 1; i <= 3000; i++)
+          arrived(
+            i.toRadixString(16),
+            i,
+            i.isOdd,
+            replaces: i == 1 ? null : (i - 1).toRadixString(16),
+          ),
+      ];
+      expect(await repository.storeArrived(events.reversed.toList()), 3000);
+      final record = await day(nov12);
+      expect(
+        record.items[devotional]!.latestEventId,
+        uuid(3000.toRadixString(16)),
+      );
+      expect(record.isDone(devotional), isFalse);
+    });
+
+    test('a tap whose id an event already held names as replaced is not '
+        'stored', () async {
+      await repository.storeArrived([
+        arrived('a', 1, true),
+        arrived('c', 3, true, replaces: 'b'),
+      ]);
+      final undo = await undoOf(
+        repository,
+        uuid('b'),
+        nov12,
+        DateTime(2026, 11, 12, 9),
+      );
+      expect(await repository.record(undo), RecordOutcome.duplicate);
+      expect((await day(nov12)).isDone(devotional), isTrue);
     });
 
     test('an event from elsewhere must carry its chain length', () async {

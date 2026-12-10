@@ -475,6 +475,7 @@ void main() {
     // A recheck stored before version 5 could name no event, or an older
     // one: the migration links it to the event before it in its box.
     await event('d3', 'devotional', 5, done: true);
+    await event('d4', 'devotional', 8, done: false, replaces: 'd2');
     // Another day starts again at 1.
     await event('n1', 'devotional', 6, done: true, day: '2026-12-11');
     // A link to an event of another item on the same day does not continue
@@ -504,6 +505,7 @@ void main() {
       ('d3', 3),
       ('n1', 1),
       ('x1', 1),
+      ('d4', 4),
     ]);
     expect(rows.map((r) => (r.id, r.replacesEventId)), <(String, String?)>[
       ('d1', null),
@@ -513,6 +515,8 @@ void main() {
       ('d3', 'd2'),
       ('n1', null),
       ('x1', null),
+      // It named d2, which skips d3: it is linked to d3.
+      ('d4', 'd3'),
     ]);
   });
 

@@ -48,6 +48,11 @@ class MemoryDayRepository implements DayRepository {
       current: current,
     );
     if (outcome != RecordOutcome.applied) return outcome;
+    // An id an event already held names as replaced is not new here (see
+    // the Drift store).
+    if (_events.any((held) => held.replacesEventId == event.id)) {
+      return RecordOutcome.duplicate;
+    }
 
     // The event that sets the box at the moment of the write, whatever the
     // tap was prepared against: a tap prepared against an older state

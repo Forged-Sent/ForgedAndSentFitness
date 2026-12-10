@@ -43,32 +43,53 @@ Map<String, EventStanding> standingsOf(
   CompletionEvent? Function(String id) held,
 ) {
   final standings = <String, EventStanding>{};
-  final visiting = <String>{};
-
-  EventStanding standing(CompletionEvent event) {
-    final known = standings[event.id];
-    if (known != null) return known;
-    // An event met again while its own chain is being followed is on a
-    // loop of links: every event on it is rejected.
-    if (!visiting.add(event.id)) return EventStanding.rejected;
-    final result = _standing(event, held, standing);
-    visiting.remove(event.id);
-    standings[event.id] = result;
-    return result;
-  }
-
-  for (final event in events) {
-    standing(event);
+  for (final start in events) {
+    if (standings.containsKey(start.id)) continue;
+    // Followed up its chain one link at a time, with no recursion, so a
+    // chain of any length is judged: each event's own checks against the
+    // event it replaces come first, then the standing of that event.
+    final path = <CompletionEvent>[];
+    final onPath = <String>{};
+    EventStanding? reached;
+    var event = start;
+    while (true) {
+      final known = standings[event.id];
+      if (known != null) {
+        reached = known;
+        break;
+      }
+      // An event met again while its chain is being followed is on a loop
+      // of links: every event on it is rejected.
+      if (!onPath.add(event.id)) {
+        reached = EventStanding.rejected;
+        break;
+      }
+      path.add(event);
+      final (own, previous) = _ownStanding(event, held);
+      if (own != null) {
+        reached = own;
+        // This event's own standing is final; the ones below it take it.
+        standings[event.id] = own;
+        path.removeLast();
+        break;
+      }
+      event = previous!;
+    }
+    for (final below in path.reversed) {
+      standings[below.id] = reached;
+    }
   }
   return <String, EventStanding>{
     for (final event in events) event.id: standings[event.id]!,
   };
 }
 
-EventStanding _standing(
+/// [event]'s standing where its own checks settle it, with null for the
+/// event it replaces; or null with that held event, whose standing [event]
+/// then takes.
+(EventStanding?, CompletionEvent?) _ownStanding(
   CompletionEvent event,
   CompletionEvent? Function(String id) held,
-  EventStanding Function(CompletionEvent) standing,
 ) {
   final chain = event.chainLength;
   if (chain == null) {
@@ -81,32 +102,31 @@ EventStanding _standing(
   final replaces = event.replacesEventId;
   if (replaces == null) {
     // A first event: chain length 1, and it asks for done.
-    return chain == 1 && event.done
-        ? EventStanding.confirmed
-        : EventStanding.rejected;
+    return (
+      chain == 1 && event.done
+          ? EventStanding.confirmed
+          : EventStanding.rejected,
+      null,
+    );
   }
-  if (replaces == event.id) return EventStanding.rejected;
+  if (replaces == event.id) return (EventStanding.rejected, null);
   final previous = held(replaces);
   // Waiting, not wrong: the event it replaces has not arrived.
-  if (previous == null) return EventStanding.provisional;
+  if (previous == null) return (EventStanding.provisional, null);
   // It names a held event of another owner, date or item (H4: that event
   // may arrive after it, which is why the check waits for it).
   if (previous.ownerId != event.ownerId ||
       previous.day != event.day ||
       previous.item != event.item) {
-    return EventStanding.rejected;
+    return (EventStanding.rejected, null);
   }
   // The checks between two held events come before anything further up.
   if (previous.chainLength == null ||
       chain != previous.chainLength! + 1 ||
       event.done == previous.done) {
-    return EventStanding.rejected;
+    return (EventStanding.rejected, null);
   }
-  return switch (standing(previous)) {
-    EventStanding.confirmed => EventStanding.confirmed,
-    EventStanding.provisional => EventStanding.provisional,
-    EventStanding.rejected => EventStanding.rejected,
-  };
+  return (null, previous);
 }
 
 /// The event that sets one box: among the box's confirmed events that no

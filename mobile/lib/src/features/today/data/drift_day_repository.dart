@@ -60,6 +60,15 @@ class DriftDayRepository implements DayRepository {
         current: current == null ? null : _state(current),
       );
       if (outcome != RecordOutcome.applied) return outcome;
+      // An id an event already held names as replaced is not new here: a
+      // tap with it could be superseded at once and not take effect. The
+      // phone makes each id afresh, so this is never a tap of its own.
+      final named =
+          await (_db.select(_db.completionEvents)
+                ..where((t) => t.replacesEventId.equals(event.id))
+                ..limit(1))
+              .getSingleOrNull();
+      if (named != null) return RecordOutcome.duplicate;
 
       // The tap replaces the event that sets the box at the moment of this
       // write, whatever it was prepared against, and its chain is one
@@ -140,13 +149,17 @@ class DriftDayRepository implements DayRepository {
   /// give. Then its day state row is written, or removed if no event of it
   /// counts.
   Future<void> _settle(Set<String> arrived) async {
-    final ids = arrived.toList();
-    final touched = await (_db.select(
-      _db.completionEvents,
-    )..where((t) => t.id.isIn(ids) | t.replacesEventId.isIn(ids))).get();
-    final boxes = <(String, String, String)>{
-      for (final row in touched) (row.ownerId, row.day, row.item),
-    };
+    final boxes = <(String, String, String)>{};
+    // In parts, so that no query binds more values than SQLite allows,
+    // however many events arrive at once.
+    for (final ids in _parts(arrived.toList())) {
+      final touched = await (_db.select(
+        _db.completionEvents,
+      )..where((t) => t.id.isIn(ids) | t.replacesEventId.isIn(ids))).get();
+      for (final row in touched) {
+        boxes.add((row.ownerId, row.day, row.item));
+      }
+    }
     for (final (ownerId, day, item) in boxes) {
       final rows =
           await (_db.select(_db.completionEvents)..where(
@@ -167,10 +180,10 @@ class DriftDayRepository implements DayRepository {
               !held.containsKey(row.replacesEventId))
             row.replacesEventId!,
       }.toList();
-      if (outside.isNotEmpty) {
+      for (final ids in _parts(outside)) {
         for (final row in await (_db.select(
           _db.completionEvents,
-        )..where((t) => t.id.isIn(outside))).get()) {
+        )..where((t) => t.id.isIn(ids))).get()) {
           held[row.id] = row;
         }
       }
@@ -203,6 +216,14 @@ class DriftDayRepository implements DayRepository {
               ),
             );
       }
+    }
+  }
+
+  /// [ids] in parts of at most 400: each part bound twice in one query stays
+  /// well under SQLite's limit on bound values.
+  static Iterable<List<String>> _parts(List<String> ids) sync* {
+    for (var i = 0; i < ids.length; i += 400) {
+      yield ids.sublist(i, i + 400 > ids.length ? ids.length : i + 400);
     }
   }
 
