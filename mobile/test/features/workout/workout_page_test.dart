@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:forged_and_sent/src/core/clock.dart' show clockCheckInterval;
 import 'package:forged_and_sent/src/core/local_date.dart';
 import 'package:forged_and_sent/src/design/fs_box_row.dart';
 import 'package:forged_and_sent/src/design/fs_button.dart';
@@ -2484,6 +2485,82 @@ void main() {
       );
       // Monday's page no longer offers Start: Monday is over.
       expect(startWorkoutButton, findsNothing);
+    });
+  });
+
+  group('midnight passes while the page is open, before Start '
+      '(FNS-004: "Midnight passes between opening the page and Amen")', () {
+    final Finder newDayNotice = find.byKey(
+      const ValueKey<String>('fs-workout-new-day'),
+    );
+
+    testWidgets('the page says it is a new day, and nothing is started', (
+      tester,
+    ) async {
+      final clock = TestClock(DateTime(2026, 11, 9, 23, 59));
+      final app = await pumpApp(tester, clock: clock);
+      await openTodaysWorkout(tester);
+      expect(startWorkoutButton, findsOneWidget);
+      expect(newDayNotice, findsNothing);
+
+      // He has not tapped "Pray, then train" when the day ends.
+      clock.time = DateTime(2026, 11, 10, 0, 0, 5);
+      await tester.pump(clockCheckInterval);
+      await tester.pumpAndSettle();
+
+      expect(newDayNotice, findsOneWidget);
+      expect(
+        find.descendant(
+          of: newDayNotice,
+          matching: find.text(workoutNewDayNotice),
+        ),
+        findsOneWidget,
+      );
+      expect(startWorkoutButton, findsNothing);
+      expect(await app.savedSession(tester, _monday), isNull);
+      expect(
+        await app.savedSession(tester, const LocalDate(2026, 11, 10)),
+        isNull,
+      );
+    });
+
+    testWidgets('a workout already started does not say it is a new day', (
+      tester,
+    ) async {
+      final clock = TestClock(DateTime(2026, 11, 9, 23, 59));
+      final app = await pumpApp(tester, clock: clock);
+      await openTodaysWorkout(tester);
+      await startWorkout(tester);
+
+      clock.time = DateTime(2026, 11, 10, 0, 0, 5);
+      await tester.pump(clockCheckInterval);
+      await tester.pumpAndSettle();
+
+      // It stays open past midnight (review finding U2), and is not
+      // called over.
+      expect(newDayNotice, findsNothing);
+      expect(repsField(0, 0), findsOneWidget);
+      expect(await app.savedSession(tester, _monday), isNotNull);
+    });
+
+    testWidgets('the clock set back to the day offers Start again, and the '
+        'notice goes', (tester) async {
+      final clock = TestClock(DateTime(2026, 11, 9, 23, 59));
+      await pumpApp(tester, clock: clock);
+      await openTodaysWorkout(tester);
+
+      clock.time = DateTime(2026, 11, 10, 0, 0, 5);
+      await tester.pump(clockCheckInterval);
+      await tester.pumpAndSettle();
+      expect(newDayNotice, findsOneWidget);
+
+      // As after a change of time zone: no midnight timer fires on the way
+      // back; the app's own clock check re-reads the clock.
+      clock.time = DateTime(2026, 11, 9, 23, 30);
+      await tester.pump(clockCheckInterval);
+      await tester.pumpAndSettle();
+      expect(newDayNotice, findsNothing);
+      expect(startWorkoutButton, findsOneWidget);
     });
   });
 
