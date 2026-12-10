@@ -60,7 +60,8 @@ void main() {
       ];
       expect(callers, isEmpty);
       expect(
-        File('lib/main.dart').readAsStringSync(),
+        // A checkout on Windows may have CRLF line endings.
+        File('lib/main.dart').readAsStringSync().replaceAll('\r\n', '\n'),
         contains(
           'final agreeFirst = termsAgreedForStart(\n'
           '    testTermsAgreed,\n'
