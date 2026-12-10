@@ -49,7 +49,10 @@ class MemoryDayRepository implements DayRepository {
     );
     if (outcome != RecordOutcome.applied) return outcome;
 
-    final replaces = event.replacesEventId ?? current?.latestEventId;
+    // The event that sets the box at the moment of the write, whatever the
+    // tap was prepared against: a tap prepared against an older state
+    // still replaces the winner, and so always takes effect.
+    final replaces = current?.latestEventId;
     final previous = replaces == null ? null : _held(replaces);
     _store(
       event.withChain(
@@ -65,16 +68,24 @@ class MemoryDayRepository implements DayRepository {
   @override
   Future<int> storeArrived(List<CompletionEvent> events) async {
     final stored = <String>{};
+    final toStore = <CompletionEvent>[];
     for (final event in events) {
+      // An id already held, or of any other form than a lowercase UUID,
+      // changes nothing (R2).
+      if (!isEventId(event.id) ||
+          _held(event.id) != null ||
+          stored.contains(event.id)) {
+        continue;
+      }
+      // Checked for the whole batch before anything is stored, so a batch
+      // is stored whole or not at all, as in the Drift store.
       if (event.chainLength == null) {
         throw ArgumentError.value(event.id, 'events', 'has no chain length');
       }
-      // An id of any other form counts for nothing on any phone (R2).
-      if (!isEventId(event.id)) continue;
-      if (_held(event.id) != null || stored.contains(event.id)) continue;
-      _store(event);
       stored.add(event.id);
+      toStore.add(event);
     }
+    toStore.forEach(_store);
     if (stored.isNotEmpty) {
       _settle(stored);
       _changes.add(null);

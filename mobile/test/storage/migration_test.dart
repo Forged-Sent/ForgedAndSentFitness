@@ -472,17 +472,20 @@ void main() {
     await event('w1', 'workout', 2, done: true);
     await event('d2', 'devotional', 3, done: false, replaces: 'd1');
     await event('w2', 'workout', 4, done: false, replaces: 'w1');
-    await event('d3', 'devotional', 5, done: true, replaces: 'd2');
+    // A recheck stored before version 5 could name no event, or an older
+    // one: the migration links it to the event before it in its box.
+    await event('d3', 'devotional', 5, done: true);
     // Another day starts again at 1.
     await event('n1', 'devotional', 6, done: true, day: '2026-12-11');
-    // A link to an event of another box does not continue that box's chain.
+    // A link to an event of another item on the same day does not continue
+    // that box's chain.
     await event(
       'x1',
       'workout',
       7,
       done: true,
       day: '2026-12-11',
-      replaces: 'd3',
+      replaces: 'n1',
     );
     await old.close();
 
@@ -502,5 +505,69 @@ void main() {
       ('n1', 1),
       ('x1', 1),
     ]);
+    expect(rows.map((r) => (r.id, r.replacesEventId)), <(String, String?)>[
+      ('d1', null),
+      ('w1', null),
+      ('d2', 'd1'),
+      ('w2', 'w1'),
+      ('d3', 'd2'),
+      ('n1', null),
+      ('x1', null),
+    ]);
+  });
+
+  test('a version 5 file whose update was cut off before its number was '
+      'recorded opens again with the same chain lengths and links', () async {
+    final folder = await Directory.systemTemp.createTemp('fs-v5-cutoff-');
+    addTearDown(() => folder.delete(recursive: true));
+    final file = File('${folder.path}${Platform.pathSeparator}db.sqlite');
+    var database = AppDatabase(NativeDatabase(file));
+    await database
+        .into(database.completionEvents)
+        .insert(
+          CompletionEventsCompanion.insert(
+            id: 'a1',
+            ownerId: 'local-a',
+            day: '2026-12-10',
+            item: 'devotional',
+            done: true,
+            counter: 1,
+            tappedAtUtcMs: 1794560000000,
+            utcOffsetMinutes: -420,
+          ),
+        );
+    await database
+        .into(database.completionEvents)
+        .insert(
+          CompletionEventsCompanion.insert(
+            id: 'a2',
+            ownerId: 'local-a',
+            day: '2026-12-10',
+            item: 'devotional',
+            done: false,
+            counter: 2,
+            tappedAtUtcMs: 1794560000001,
+            utcOffsetMinutes: -420,
+            replacesEventId: const Value('a1'),
+            chainLength: const Value(2),
+          ),
+        );
+    // The step ran, but the new number was not recorded.
+    await database.customStatement('PRAGMA user_version = 4');
+    await database.close();
+
+    database = AppDatabase(NativeDatabase(file));
+    addTearDown(database.close);
+    final rows = await (database.select(
+      database.completionEvents,
+    )..orderBy([(t) => OrderingTerm.asc(t.counter)])).get();
+    expect(rows.map((r) => (r.id, r.chainLength, r.replacesEventId)), [
+      ('a1', 1, null),
+      ('a2', 2, 'a1'),
+    ]);
+    final version = await database
+        .customSelect('PRAGMA user_version')
+        .getSingle();
+    expect(version.read<int>('user_version'), 5);
   });
 }

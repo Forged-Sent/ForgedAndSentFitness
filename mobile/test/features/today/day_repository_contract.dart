@@ -442,6 +442,91 @@ void dayRepositoryContract(Future<DayRepository> Function() create) {
       expect((await day(nov12)).items, isEmpty);
     });
 
+    test('an undo prepared against an older state still takes effect: it '
+        'replaces the event that sets the box when it is written', () async {
+      await repository.record(amen('e1', DateTime(2026, 11, 12, 6)));
+      // Prepared now, against e1.
+      final staleUndo = await undoOf(
+        repository,
+        'e9',
+        nov12,
+        DateTime(2026, 11, 12, 9),
+      );
+      await repository.record(
+        await undoOf(repository, 'e2', nov12, DateTime(2026, 11, 12, 7)),
+      );
+      await repository.record(amen('e3', DateTime(2026, 11, 12, 8)));
+      expect((await day(nov12)).isDone(devotional), isTrue);
+
+      expect(await repository.record(staleUndo), RecordOutcome.applied);
+      expect((await day(nov12)).isDone(devotional), isFalse);
+      final events = await repository.eventsFor(ownerA, nov12, devotional);
+      expect(events.last.replacesEventId, 'e3');
+      expect(events.last.chainLength, 4);
+    });
+
+    test('a batch with an event missing its chain length stores nothing; the '
+        'same batch sent right stores all of it', () async {
+      final missing = CompletionEvent(
+        id: uuid('b'),
+        ownerId: ownerA,
+        day: nov12,
+        item: devotional,
+        done: false,
+        tappedAtUtc: DateTime.utc(2026, 11, 12, 13),
+        utcOffset: Duration.zero,
+        replacesEventId: uuid('a'),
+      );
+      await expectLater(
+        repository.storeArrived([arrived('a', 1, true), missing]),
+        throwsArgumentError,
+      );
+      expect(await repository.eventsFor(ownerA, nov12, devotional), isEmpty);
+      expect((await day(nov12)).items, isEmpty);
+
+      expect(await repository.storeArrived([arrived('a', 1, true)]), 1);
+      expect((await day(nov12)).isDone(devotional), isTrue);
+    });
+
+    test('an event already held, sent again without its chain length, '
+        'changes nothing', () async {
+      await repository.storeArrived([arrived('a', 1, true)]);
+      final again = CompletionEvent(
+        id: uuid('a'),
+        ownerId: ownerA,
+        day: nov12,
+        item: devotional,
+        done: true,
+        tappedAtUtc: DateTime.utc(2026, 11, 12, 13),
+        utcOffset: Duration.zero,
+      );
+      expect(await repository.storeArrived([again]), 0);
+    });
+
+    test('a chain that arrives one event at a time, last first, ends as it '
+        'does when it arrives whole on another phone', () async {
+      final other = await create();
+      final events = [
+        arrived('a', 1, true),
+        arrived('b', 2, false, replaces: 'a'),
+        arrived('c', 3, true, replaces: 'b'),
+        arrived('d', 4, false, replaces: 'c'),
+      ];
+      for (final event in events.reversed) {
+        await repository.storeArrived([event]);
+        if (event.id != uuid('a')) {
+          expect((await day(nov12)).items, isEmpty, reason: event.id);
+        }
+      }
+      await other.storeArrived(events);
+      final here = await day(nov12);
+      final there = await other.watchDay(ownerA, nov12).first;
+      expect(here.isDone(devotional), isFalse);
+      expect(here.items[devotional]!.latestEventId, uuid('d'));
+      expect(there.items[devotional]!.latestEventId, uuid('d'));
+      expect(there.isDone(devotional), isFalse);
+    });
+
     test('an event from elsewhere must carry its chain length', () async {
       await expectLater(
         repository.storeArrived([amen(uuid('a'), DateTime(2026, 11, 12, 6))]),

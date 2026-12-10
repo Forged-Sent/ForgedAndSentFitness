@@ -61,9 +61,10 @@ class DriftDayRepository implements DayRepository {
       );
       if (outcome != RecordOutcome.applied) return outcome;
 
-      // The tap replaces the event that sets the box now, and its chain is
-      // one longer (rule R2), so it is the box's winner.
-      final replaces = event.replacesEventId ?? current?.latestEventId;
+      // The tap replaces the event that sets the box at the moment of this
+      // write, whatever it was prepared against, and its chain is one
+      // longer (rule R2), so it is the box's winner and always takes effect.
+      final replaces = current?.latestEventId;
       final previous = replaces == null ? null : await _row(replaces);
       await _insert(
         event.withChain(
@@ -81,14 +82,17 @@ class DriftDayRepository implements DayRepository {
     return _db.transaction(() async {
       final stored = <String>{};
       for (final event in events) {
-        if (event.chainLength == null) {
-          throw ArgumentError.value(event.id, 'events', 'has no chain length');
-        }
-        // An id of any other form counts for nothing on any phone (R2).
+        // An id already held, or of any other form than a lowercase UUID,
+        // changes nothing (R2).
         if (!isEventId(event.id) ||
             stored.contains(event.id) ||
             await _row(event.id) != null) {
           continue;
+        }
+        // The transaction is rolled back: the batch is stored whole or not
+        // at all.
+        if (event.chainLength == null) {
+          throw ArgumentError.value(event.id, 'events', 'has no chain length');
         }
         await _insert(event);
         stored.add(event.id);

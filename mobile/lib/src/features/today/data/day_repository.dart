@@ -23,10 +23,11 @@ abstract interface class DayRepository {
   /// transaction.
   ///
   /// An event whose id is already stored changes nothing. An event whose
-  /// target is the state the box already has is not stored. The tap names
-  /// the event that sets the box now as the one it replaces, if it names
-  /// none itself, and its chain length is one more than that event's, or 1
-  /// (rule R2), so it is the box's winner.
+  /// target is the state the box already has is not stored. The tap is
+  /// stored as replacing the event that sets the box at the moment of the
+  /// write, whatever [CompletionEvent.replacesEventId] it was prepared with,
+  /// and its chain length is one more than that event's, or 1 (rule R2),
+  /// so it is the box's winner and takes effect.
   Future<RecordOutcome> record(CompletionEvent event);
 
   /// Stores [events] that came from elsewhere (his other phones, through

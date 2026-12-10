@@ -451,13 +451,18 @@ final _upgradeSteps = migrationSteps(
       await m.addColumn(sessions, sessions.supersetPlaces);
     }
   },
-  // Every event already in the file gets its chain length from the links
-  // between the events of its own box (S4a slice 3). Within one owner, date
-  // and item, in the order of the file's counter, an event that replaces
-  // nothing, or names an event the box does not hold, is 1; any other is one
-  // more than the event it names. The counter itself is not copied: it
-  // counts every event in the file, across all boxes. Filling it again
-  // after a step that was cut off gives the same numbers.
+  // Every event already in the file gets its chain length from the events
+  // of its own box (S4a slice 3). Before this version every event was a
+  // tap on this phone, and a tap was stored only when it changed its box,
+  // so within one owner, date and item, in the order of the file's counter,
+  // each event replaced the one before it. The links stored before this
+  // version were not always set to that one (a completion could name none,
+  // or a state shown before the last change): each event is linked to the
+  // event before it in its box, and its chain length is one more than that
+  // one's, so R2 gives every box the state the file already shows. The
+  // file-wide counter is not copied: it counts every event, across all
+  // boxes. Filling it again after a step that was cut off gives the same
+  // numbers and links.
   from4To5: (Migrator m, Schema5 schema) async {
     final events = schema.completionEvents;
     if (!await _hasColumn(
@@ -473,26 +478,27 @@ final _upgradeSteps = migrationSteps(
           'FROM completion_events ORDER BY counter',
         )
         .get();
-    final chains = <String, int>{};
-    final boxOf = <String, String>{};
+    // For each box, the last event seen and its chain length.
+    final lastInBox = <String, (String, int)>{};
+    final updates = <(String, int, String?)>[];
     for (final row in rows) {
       final id = row.read<String>('id');
       final box =
           '${row.read<String>('owner_id')}\u0000${row.read<String>('day')}'
           '\u0000${row.read<String>('item')}';
-      final replaces = row.readNullable<String>('replaces_event_id');
-      final previous = replaces == null || boxOf[replaces] != box
-          ? null
-          : chains[replaces];
-      chains[id] = (previous ?? 0) + 1;
-      boxOf[id] = box;
+      final before = lastInBox[box];
+      final chain = (before?.$2 ?? 0) + 1;
+      updates.add((id, chain, before?.$1));
+      lastInBox[box] = (id, chain);
     }
-    for (final entry in chains.entries) {
+    for (final (id, chain, replaces) in updates) {
       await m.database.customUpdate(
-        'UPDATE completion_events SET chain_length = ? WHERE id = ?',
+        'UPDATE completion_events SET chain_length = ?, replaces_event_id = ? '
+        'WHERE id = ?',
         variables: <Variable<Object>>[
-          Variable<int>(entry.value),
-          Variable<String>(entry.key),
+          Variable<int>(chain),
+          Variable<String>(replaces),
+          Variable<String>(id),
         ],
       );
     }
