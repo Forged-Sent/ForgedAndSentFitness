@@ -91,7 +91,10 @@ void main() {
       '${hasEsv ? 'has' : 'has no'} ESV text bundled',
     );
     if (hasEsv) {
-      expect(content.esvText, isNot(content.bsbText));
+      // Not "the verse changed": on four days of the bundled year (January
+      // 22, March 31, August 10, December 31) the ESV and BSB texts are the
+      // same words. The tab selected, the ESV text and Crossway's notice
+      // show the tab's work on every day.
       expect(verseShown(), content.esvText);
       expect(tester.widget<Text>(notice).data, ScriptureNotices.esv);
       expect(limit, findsNothing);
