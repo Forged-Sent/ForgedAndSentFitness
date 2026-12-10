@@ -1,7 +1,6 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:forged_and_sent/main.dart' as app;
 import 'package:forged_and_sent/src/app/forged_sent_app.dart';
 import 'package:forged_and_sent/src/features/devotional/presentation/devotional_page.dart';
 import 'package:forged_and_sent/src/features/today/presentation/today_page.dart';
@@ -14,6 +13,7 @@ import 'restart_support.dart'
         amenButton,
         devotionalBox,
         devotionalChecked,
+        launchApp,
         readToTheEnd,
         showDevotionalBox;
 
@@ -52,8 +52,9 @@ void main() {
     await file.writeAsString('this is not a database. ' * 170, flush: true);
     final before = await file.readAsBytes();
 
-    await app.main();
-    await tester.pumpAndSettle();
+    // As the launcher starts it, on the phone's own clock. Not startApp:
+    // that waits for Today, and this start opens on the status page.
+    await launchApp(tester);
 
     // It starts, on the status page, and says why and what to do.
     expect(find.byType(FoundationHomeScreen), findsOneWidget);

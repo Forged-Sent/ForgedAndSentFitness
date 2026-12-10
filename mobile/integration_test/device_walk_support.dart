@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:forged_and_sent/main.dart' as app;
 import 'package:forged_and_sent/src/app/local_store.dart';
 import 'package:forged_and_sent/src/core/clock.dart';
 import 'package:forged_and_sent/src/core/local_date.dart';
@@ -16,12 +15,13 @@ import 'package:forged_and_sent/src/features/today/presentation/today_page.dart'
 import 'package:forged_and_sent/src/features/today/presentation/today_view_model.dart';
 import 'package:forged_and_sent/src/features/workout/domain/workout_session.dart';
 
-import 'restart_support.dart' show goBack;
+import 'restart_support.dart' show goBack, launchApp;
 
 /// Shared by the device tests that walk the built screens of S0 to S3 the
 /// way a man uses them (added 2026-12-09, for a run on an iPhone
-/// simulator). Each test starts the real app: its own `startApp`, the real
-/// SQLite file in the app's own folder.
+/// simulator). Each test starts the real app: its own `startApp`, through
+/// `launchApp` in `restart_support.dart`, and the real SQLite file in the
+/// app's own folder.
 ///
 /// **One test per file, one process per file.** A test that checks what is
 /// kept is two files, run one after the other with the app's process
@@ -128,9 +128,11 @@ class OnWeekdayClock implements Clock {
 }
 
 /// Starts the app on [clock] and waits for Today to have its day.
+///
+/// The app itself is started by `launchApp` in `restart_support.dart`,
+/// where every device test starts it (see there).
 Future<void> startAppOn(WidgetTester tester, Clock clock) async {
-  await app.startApp(testClock: clock);
-  await tester.pumpAndSettle();
+  await launchApp(tester, clock: clock);
   await waitForToday(tester);
 }
 

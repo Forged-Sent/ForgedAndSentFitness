@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forged_and_sent/main.dart' as app;
+import 'package:forged_and_sent/src/core/clock.dart';
 import 'package:forged_and_sent/src/design/fs_box_row.dart';
 import 'package:forged_and_sent/src/design/fs_button.dart';
 import 'package:forged_and_sent/src/features/devotional/presentation/devotional_page.dart';
@@ -35,6 +36,26 @@ final Finder amenButton = find.byKey(const ValueKey<String>('fs-amen'));
 Finder scrollableOf(Type page) =>
     find.descendant(of: find.byType(page), matching: find.byType(Scrollable));
 
+/// Starts the app as the launcher does, on [clock] if one is given, and
+/// lets its first frames settle. It does not wait for any page.
+///
+/// With no [clock] it is `main()`, which is `startApp()` with the phone's
+/// own clock. A test clock is refused by a release build (`clockForStart`
+/// in `main.dart`); these tests run in debug mode.
+///
+/// **Every device test starts the app here,** or in
+/// `startAppOnLiftingDay` (`workout_restart_support.dart`), or, for the
+/// older build of the upgrade test, in `startOlderAppOnLiftingDay`
+/// (`upgrade_support.dart`). [startApp] here and `startAppOn` in
+/// `device_walk_support.dart` call this. So whatever must happen before
+/// the app starts in every device test is written once in each of those
+/// three, and `test/device_walk/app_start_test.dart` fails if a test
+/// starts the app anywhere else.
+Future<void> launchApp(WidgetTester tester, {Clock? clock}) async {
+  await app.startApp(testClock: clock);
+  await tester.pumpAndSettle();
+}
+
 /// Starts the app as the launcher does and waits for Today to have its
 /// day.
 ///
@@ -44,8 +65,7 @@ Finder scrollableOf(Type page) =>
 /// page has not built them yet, and "a box is on screen" never came true
 /// (seen on 2026-12-09 on an iPhone simulator at its largest text size).
 Future<void> startApp(WidgetTester tester) async {
-  await app.main();
-  await tester.pumpAndSettle();
+  await launchApp(tester);
   bool loaded() {
     final app = find.byType(MaterialApp);
     if (app.evaluate().isEmpty) return false;
