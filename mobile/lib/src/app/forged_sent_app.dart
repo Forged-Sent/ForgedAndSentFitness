@@ -4,11 +4,16 @@ import 'package:go_router/go_router.dart';
 
 import '../core/clock.dart';
 import '../design/fs_theme.dart';
+import '../features/session/application/session.dart';
+import '../features/terms/application/terms_agreement.dart';
+import '../features/terms/application/terms_gate.dart';
 import '../features/workout/application/rest_alert_keeper.dart';
+import 'active_store.dart';
 import 'fs_router.dart';
 
-/// The app. It must sit under a `ProviderScope` that supplies
-/// `localStoreProvider`; `main` and the tests each do that.
+/// The app. It must sit under a `ProviderScope` that supplies the store it
+/// starts with, the session repository and the agreement kept on the phone;
+/// `main` and the tests each do that.
 class ForgedSentApp extends ConsumerStatefulWidget {
   const ForgedSentApp({
     super.key,
@@ -33,10 +38,18 @@ class ForgedSentApp extends ConsumerStatefulWidget {
 }
 
 class _ForgedSentAppState extends ConsumerState<ForgedSentApp> {
+  /// Whether the phone holds an agreement to the current terms, for the
+  /// router, which reads it on every navigation and when it changes.
+  late final ValueNotifier<bool> _termsAgreed = ValueNotifier<bool>(
+    ref.read(termsAgreedProvider),
+  );
+
   late final GoRouter _router = buildFsRouter(
     mode: widget.mode,
     startupError: widget.startupError,
     storageFailed: widget.storageFailed,
+    termsAgreed: () => _termsAgreed.value,
+    refresh: _termsAgreed,
   );
 
   /// Coming back to the app after midnight: Today must not still show
@@ -48,6 +61,7 @@ class _ForgedSentAppState extends ConsumerState<ForgedSentApp> {
     onResume: () {
       ref.read(todayDateProvider.notifier).refresh();
       _syncRestAlerts();
+      _settleOwedAgreement();
     },
   );
 
@@ -59,14 +73,54 @@ class _ForgedSentAppState extends ConsumerState<ForgedSentApp> {
     // put in line with the stored rest timers: one alert for each that is
     // still running, none for any other. This asks him nothing.
     _syncRestAlerts();
+    ref.listenManual<bool>(termsAgreedProvider, (bool? before, bool now) {
+      _termsAgreed.value = now;
+    });
+    // Whoever is signed in, his own file is the one shown; when nobody is,
+    // the signed-out profile's (FNS-005). A sign-in on the sign-in screen
+    // opens his file itself; this catches a session that ends, or one that
+    // Firebase changes without a screen asking.
+    ref.listenManual<SessionState>(currentSessionProvider, (
+      SessionState? before,
+      SessionState now,
+    ) {
+      _followSession(now);
+    }, fireImmediately: true);
   }
 
   void _syncRestAlerts() => ref.read(restAlertKeeperProvider).sync();
+
+  Future<void> _followSession(SessionState session) async {
+    final stores = ref.read(activeStoreProvider.notifier);
+    try {
+      switch (session) {
+        case SignedIn(:final uid):
+          await stores.showAccount(uid);
+          await _settleOwedAgreement();
+        case SignedOut():
+          await stores.showProfile();
+      }
+    } catch (_) {
+      // His file could not be opened. The store shown stays as it was; the
+      // next change of session tries again.
+    }
+  }
+
+  /// Makes the record of the terms his file notes as owed, if any: at every
+  /// start and every return to the app (FNS-005, K16).
+  Future<void> _settleOwedAgreement() async {
+    try {
+      await settleOwedAgreement(ref);
+    } catch (_) {
+      // The note stays, and is tried again next time.
+    }
+  }
 
   @override
   void dispose() {
     _lifecycle.dispose();
     _router.dispose();
+    _termsAgreed.dispose();
     super.dispose();
   }
 

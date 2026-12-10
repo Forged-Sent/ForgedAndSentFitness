@@ -1,0 +1,133 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../design/fs_button.dart';
+import '../../../design/fs_card.dart';
+import '../../../design/fs_checkbox_row.dart';
+import '../../../design/fs_colors.dart';
+import '../../../design/fs_hero_header.dart';
+import '../../../design/fs_section_head.dart';
+import '../../../design/fs_tokens.dart';
+import '../../../design/fs_typography.dart';
+import '../application/terms_agreement.dart';
+import '../application/terms_gate.dart';
+import '../domain/terms.dart';
+
+/// What the box beside "I agree" says, here and on the sign-in screen.
+const String termsBoxLabel = "I'm 18 or older and I agree to the terms";
+
+/// The first-launch terms page (FNS-005; S4a-Q1, choice A): before Today and
+/// before every other screen, he ticks that he is 18 or older and agrees to
+/// the terms. The app does not go past it until he does. The same page asks
+/// again at the first start after a new version, signed in or not.
+class TermsPage extends ConsumerStatefulWidget {
+  const TermsPage({super.key, required this.onAgreed});
+
+  /// Called once his agreement is kept: the app opens.
+  final VoidCallback onAgreed;
+
+  @override
+  ConsumerState<TermsPage> createState() => _TermsPageState();
+}
+
+class _TermsPageState extends ConsumerState<TermsPage> {
+  bool _ticked = false;
+  bool _saving = false;
+  bool _failed = false;
+
+  Future<void> _agree() async {
+    if (!_ticked || _saving) return;
+    setState(() {
+      _saving = true;
+      _failed = false;
+    });
+    var kept = true;
+    try {
+      await agreeToCurrentTerms(ref);
+    } catch (_) {
+      kept = false;
+    }
+    if (!mounted) return;
+    setState(() {
+      _saving = false;
+      _failed = !kept;
+    });
+    if (kept) widget.onAgreed();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = FsColors.of(context);
+    final updated = ref.watch(phoneAgreementProvider) != null;
+    final body = FsText.body.copyWith(color: colors.text);
+    final note = FsText.bodySmall.copyWith(color: colors.textMuted);
+
+    return Scaffold(
+      backgroundColor: colors.background,
+      body: SafeArea(
+        child: ListView(
+          padding: EdgeInsets.zero,
+          children: <Widget>[
+            FsHeroHeader(
+              kicker: 'Forged & Sent',
+              title: updated ? 'We updated our terms' : 'Before you begin',
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                FsSpacing.page,
+                FsSpacing.block,
+                FsSpacing.page,
+                FsSpacing.pageBottom,
+              ),
+              child: FsCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    Text(
+                      updated
+                          ? 'Read what changed, then agree once to keep going.'
+                          : 'Agree once, and the app opens. You are asked '
+                                'again only when the terms change.',
+                      style: body,
+                    ),
+                    const SizedBox(height: FsSpacing.block),
+                    const FsSectionHead(title: 'The terms'),
+                    const SizedBox(height: 4),
+                    Text(termsPlaceholder, style: note),
+                    const SizedBox(height: FsSpacing.block),
+                    FsCheckboxRow(
+                      key: const ValueKey<String>('fs-terms-box'),
+                      value: _ticked,
+                      enabled: !_saving,
+                      label: termsBoxLabel,
+                      onChanged: (bool value) =>
+                          setState(() => _ticked = value),
+                    ),
+                    const SizedBox(height: 12),
+                    FsButton(
+                      key: const ValueKey<String>('fs-terms-agree'),
+                      label: 'I agree',
+                      onPressed: _ticked && !_saving ? _agree : null,
+                    ),
+                    if (_failed) ...<Widget>[
+                      const SizedBox(height: 8),
+                      Semantics(
+                        liveRegion: true,
+                        child: Text(
+                          'That did not save. Try again.',
+                          style: FsText.bodySmall.copyWith(
+                            color: colors.danger,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

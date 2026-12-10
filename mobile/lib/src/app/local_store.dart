@@ -7,6 +7,7 @@ import '../features/today/data/day_repository.dart';
 import '../features/today/data/memory_day_repository.dart';
 import '../features/workout/data/memory_workout_repository.dart';
 import '../features/workout/data/workout_repository.dart';
+import 'active_store.dart';
 
 /// Everything the app keeps on the device for one member: who he is here,
 /// and the repositories that hold his data.
@@ -52,9 +53,12 @@ class LocalStore {
   final Future<void> Function() close;
 }
 
-/// App-scoped. `main` opens the store before the first frame and supplies it
-/// here; tests supply their own. There is no default, so a build that forgot
-/// to open the store fails loudly instead of quietly saving nothing.
+/// The store of whoever the phone shows now: the signed-out profile's, or a
+/// signed-in man's own (FNS-005). Every repository the screens use comes
+/// from here. It follows [activeStoreProvider], whose first store `main`
+/// opens before the first frame; a test may supply a store here directly.
+/// There is no store by default, so a build that forgot to open one fails
+/// loudly instead of quietly saving nothing.
 final localStoreProvider = Provider<LocalStore>(
-  (ref) => throw StateError('localStoreProvider was not given a store.'),
+  (ref) => ref.watch(activeStoreProvider),
 );

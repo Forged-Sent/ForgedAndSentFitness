@@ -4,10 +4,26 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/foundation.dart';
 
+import 'firebase_session_repository.dart';
+import 'session_contract.dart';
+
 /// Explicitly local-only developer configuration. It never reads real
 /// google-services.json, GoogleService-Info.plist, or cloud Firebase options.
 class ForgedFirebaseRuntime {
   static const projectId = 'demo-forgedandsent';
+
+  /// The name of the second Firebase app the start-up health check signs in
+  /// on, so that its anonymous session never takes the place of a man's own
+  /// session on the default app.
+  static const healthCheckAppName = 'forged-health-check';
+
+  static const FirebaseOptions _demoOptions = FirebaseOptions(
+    apiKey: 'demo-api-key',
+    appId: '1:1234567890:web:forgedandsentdemo',
+    messagingSenderId: '1234567890',
+    projectId: projectId,
+    storageBucket: 'demo-forgedandsent.appspot.com',
+  );
 
   static bool get emulatorRequested =>
       const String.fromEnvironment('FS_ENV', defaultValue: 'preview') ==
@@ -21,7 +37,15 @@ class ForgedFirebaseRuntime {
     return '127.0.0.1';
   }
 
-  static Future<void> connectEmulators() async {
+  /// Connects to the local emulator suite, checks that each of its three
+  /// emulators answers, and returns the session repository on it.
+  ///
+  /// Firestore's own offline cache is turned off before the first Firestore
+  /// call (FNS-005: the outbox is in his own file, and nothing of his is
+  /// kept on the phone outside it). A session the phone kept from before is
+  /// restored, not replaced: the health check signs in anonymously on a
+  /// second app of its own, which is deleted when the check is done.
+  static Future<SessionRepository> connectEmulators() async {
     const configuredProject = String.fromEnvironment(
       'FNS_FIREBASE_PROJECT',
       defaultValue: projectId,
@@ -33,42 +57,58 @@ class ForgedFirebaseRuntime {
       );
     }
 
-    final app = await Firebase.initializeApp(
-      options: const FirebaseOptions(
-        apiKey: 'demo-api-key',
-        appId: '1:1234567890:web:forgedandsentdemo',
-        messagingSenderId: '1234567890',
-        projectId: projectId,
-        storageBucket: 'demo-forgedandsent.appspot.com',
-      ),
-    );
+    final app = await Firebase.initializeApp(options: _demoOptions);
     final auth = FirebaseAuth.instanceFor(app: app);
     final firestore = FirebaseFirestore.instanceFor(app: app);
-    final storage = FirebaseStorage.instanceFor(app: app);
+    firestore.settings = const Settings(persistenceEnabled: false);
     await auth.useAuthEmulator(emulatorHost, 9099);
     firestore.useFirestoreEmulator(emulatorHost, 8080);
-    await storage.useStorageEmulator(emulatorHost, 9199);
+    // The session the phone kept, if any, is known once Auth has read it.
+    await auth.authStateChanges().first.timeout(const Duration(seconds: 15));
 
-    // Real round-trips against all three emulators, not only configuration.
-    final credential = await auth.signInAnonymously().timeout(
-      const Duration(seconds: 15),
+    await _checkEmulators();
+    return FirebaseSessionRepository(auth: auth, firestore: firestore);
+  }
+
+  /// Real round-trips against all three emulators, not only configuration,
+  /// on an app of its own, signed in anonymously and deleted afterwards.
+  static Future<void> _checkEmulators() async {
+    final check = await Firebase.initializeApp(
+      name: healthCheckAppName,
+      options: _demoOptions,
     );
-    final user = credential.user;
-    if (user == null) {
-      throw StateError('Anonymous emulator sign-in returned no user.');
-    }
-    await firestore
-        .collection('developer_smoke')
-        .doc(user.uid)
-        .get(const GetOptions(source: Source.server))
-        .timeout(const Duration(seconds: 15));
     try {
-      await storage
-          .ref('developer_smoke/${user.uid}/__healthcheck_missing__.txt')
-          .getMetadata()
+      final auth = FirebaseAuth.instanceFor(app: check);
+      final firestore = FirebaseFirestore.instanceFor(app: check);
+      final storage = FirebaseStorage.instanceFor(app: check);
+      firestore.settings = const Settings(persistenceEnabled: false);
+      await auth.useAuthEmulator(emulatorHost, 9099);
+      firestore.useFirestoreEmulator(emulatorHost, 8080);
+      await storage.useStorageEmulator(emulatorHost, 9199);
+
+      final credential = await auth.signInAnonymously().timeout(
+        const Duration(seconds: 15),
+      );
+      final user = credential.user;
+      if (user == null) {
+        throw StateError('Anonymous emulator sign-in returned no user.');
+      }
+      await firestore
+          .collection('developer_smoke')
+          .doc(user.uid)
+          .get(const GetOptions(source: Source.server))
           .timeout(const Duration(seconds: 15));
-    } on FirebaseException catch (error) {
-      if (error.code != 'object-not-found') rethrow;
+      try {
+        await storage
+            .ref('developer_smoke/${user.uid}/__healthcheck_missing__.txt')
+            .getMetadata()
+            .timeout(const Duration(seconds: 15));
+      } on FirebaseException catch (error) {
+        if (error.code != 'object-not-found') rethrow;
+      }
+      await auth.signOut();
+    } finally {
+      await check.delete();
     }
   }
 }

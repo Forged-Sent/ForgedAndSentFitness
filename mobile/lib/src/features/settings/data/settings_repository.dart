@@ -2,7 +2,8 @@ import 'dart:async';
 
 import '../../../storage/app_database.dart';
 
-/// Device-only settings: one switch, and one thing the app remembers.
+/// Device-only settings: one switch, and what the app remembers. They are
+/// kept in each owner's own file and never sent.
 abstract interface class SettingsRepository {
   /// Decision Q5: point values are hidden until the server scores them.
   /// This switch, off by default, shows the prototype's values, labelled
@@ -18,6 +19,18 @@ abstract interface class SettingsRepository {
 
   /// Remembers that he has been asked. It is never set back.
   Future<void> markRestAlertAsked();
+
+  /// The version of the terms whose record on his account is owed: he
+  /// agreed to it while signed in and the server could not be reached
+  /// (FNS-005, K16). Null when nothing is owed. It holds the version and
+  /// nothing else, in his own file.
+  Future<String?> owedAgreement();
+
+  /// Notes that the record of [version] is owed, in place of any other.
+  Future<void> setOwedAgreement(String version);
+
+  /// Takes the note away, if it names [version].
+  Future<void> clearOwedAgreement(String version);
 }
 
 class DriftSettingsRepository implements SettingsRepository {
@@ -25,6 +38,7 @@ class DriftSettingsRepository implements SettingsRepository {
 
   static const String _showPreviewPoints = 'show_preview_points';
   static const String _restAlertAsked = 'rest_alert_asked';
+  static const String _owedAgreement = 'agreement_owed';
 
   final AppDatabase _db;
 
@@ -58,6 +72,27 @@ class DriftSettingsRepository implements SettingsRepository {
       .insertOnConflictUpdate(
         AppSettingsCompanion.insert(key: _restAlertAsked, value: 'true'),
       );
+
+  @override
+  Future<String?> owedAgreement() async {
+    final query = _db.select(_db.appSettings)
+      ..where((t) => t.key.equals(_owedAgreement));
+    return (await query.getSingleOrNull())?.value;
+  }
+
+  @override
+  Future<void> setOwedAgreement(String version) => _db
+      .into(_db.appSettings)
+      .insertOnConflictUpdate(
+        AppSettingsCompanion.insert(key: _owedAgreement, value: version),
+      );
+
+  @override
+  Future<void> clearOwedAgreement(String version) =>
+      (_db.delete(_db.appSettings)
+            ..where((t) => t.key.equals(_owedAgreement))
+            ..where((t) => t.value.equals(version)))
+          .go();
 }
 
 /// Settings held in memory only: the web preview and widget tests.
@@ -92,4 +127,17 @@ class MemorySettingsRepository implements SettingsRepository {
 
   @override
   Future<void> markRestAlertAsked() async => _asked = true;
+
+  String? _owed;
+
+  @override
+  Future<String?> owedAgreement() async => _owed;
+
+  @override
+  Future<void> setOwedAgreement(String version) async => _owed = version;
+
+  @override
+  Future<void> clearOwedAgreement(String version) async {
+    if (_owed == version) _owed = null;
+  }
 }
