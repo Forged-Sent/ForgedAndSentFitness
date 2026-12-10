@@ -2,12 +2,13 @@
 kind: decision
 decision_id: 2026-12-10-fns-005-k30-refusal-of-an-id-ahead
 title: How long the server keeps its refusal of a deletion request id whose time is ahead of the server's
-status: open
-decided_on:
+status: decided
+decided_on: 2026-12-10
 decided_by: maintainer
 recorded_from: the fresh review of the change that fixed FNS-005's K29 to K43, 2026-12-10
 affects: FNS-005
 supersedes: none
+option: A
 ---
 
 ## Question
@@ -31,12 +32,14 @@ Under the maintainer's decision D8 of 2026-12-10 (record `2026-12-10-d8-fns-005-
 
 ## Answer
 
-Not answered yet.
+> K45: A, refuse an id more than five minutes ahead without storing a decision. K46 and M3: write each as an open record in this pull request. This comment is the decision, recorded as D9.
 
 ## Consequences
 
-Waits on it: how long the server keeps its refusal of an id ahead of the server's, in FNS-005's design (step 0 and how long a decision is kept), its tests on the tasks page and P19's slice 10 tests. Until it is answered, the pages say B, and K45 is listed under Known problems. Nothing else of S4a waits on it: slice 10, account deletion, is the last of the ten.
+Choice A: an id more than five minutes ahead of the server's time is refused, with the reason that the phone's clock is ahead, and no decision is stored for it. FNS-005's design (step 0 and how long a decision is kept), its tests on the tasks page and P19's slice 10 tests say so, in the pull request that answers this record. Nothing else of S4a waits on it.
 
 ## Source
 
 Found by the fresh review of the change that fixed K29 to K43, on 2026-12-10, branch `claude/s4a-known-problems` (pull request 168).
+
+Answered in the maintainer's comment of 2026-12-10 on pull request 168, quoted whole above, which he names D9 (record `2026-12-10-d9-fns-005-k45-a-and-open-records-for-k46-and-m3`). His merge of that pull request approves this record; it does not approve FNS-005.
