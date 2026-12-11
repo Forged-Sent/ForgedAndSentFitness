@@ -74,10 +74,17 @@ void main() {
     // At larger text sizes the page is many screens long.
     final maxDrags = largerText(tester) ? 400 : 50;
     for (var i = 0; withRir.evaluate().isEmpty && i < maxDrags; i++) {
+      final before = tester.state<ScrollableState>(page).position.pixels;
       await tester.drag(page, const Offset(0, -200));
       await tester.pump();
+      // At the end of the list a drag moves nothing: no row is left to build.
+      if (tester.state<ScrollableState>(page).position.pixels == before) break;
     }
-    expect(withRir, findsWidgets);
+    expect(
+      withRir,
+      findsWidgets,
+      reason: 'no row with "(RIR 2, rest 60 sec)" in the whole plan',
+    );
     await tester.ensureVisible(withRir.first);
     await tester.pumpAndSettle();
     await dragToTop(tester, scrollableOf(WorkoutPage));
@@ -114,8 +121,7 @@ void main() {
       find.byKey(const ValueKey<String>('fs-finish-anyway')),
       findsNothing,
     );
-    await tester.tap(fix);
-    await tester.pumpAndSettle();
+    await showAndTap(tester, fix);
     expect(find.byType(FsDialog), findsNothing);
     expect(lockedSummary, findsNothing);
     expect((await sessionOn(tester, day))!.finished, isFalse);
