@@ -167,7 +167,13 @@ class WorkoutView {
     required this.lastTimes,
     required this.durable,
     this.supersetLabels = const <String?>[],
+    this.notFound = false,
   });
+
+  /// The page was asked for one workout by its id, and this phone holds no
+  /// workout of this owner with that id on [day]. Nothing else is shown in
+  /// its place, and no start is offered.
+  final bool notFound;
 
   /// The day the page is for.
   final LocalDate day;
@@ -330,13 +336,24 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
         ? null
         : await ref.watch(sessionByIdProvider(id).future);
     // A workout asked for by its id is shown only if it is this owner's and
-    // of this page's day; otherwise the page shows what the day shows, and
-    // never offers a start on a day that has a workout.
-    if (session == null ||
-        session.day != day ||
-        session.ownerId != store.ownerId) {
-      session = await ref.watch(sessionForDayProvider(day).future);
+    // of this page's day. Otherwise the page says it is not on this phone,
+    // and shows no other workout under that link (F39's fix, D12).
+    if (id != null &&
+        (session == null ||
+            session.day != day ||
+            session.ownerId != store.ownerId)) {
+      return WorkoutView(
+        day: day,
+        today: today,
+        planDay: null,
+        planned: const <PlannedLine>[],
+        session: null,
+        lastTimes: const <String, LastTime>{},
+        durable: store.workouts.durable,
+        notFound: true,
+      );
     }
+    session ??= await ref.watch(sessionForDayProvider(day).future);
     if (session != null) {
       if (session.id != _lastTimesSession) {
         // Looked up once per session, by movement id.
@@ -396,10 +413,12 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
   Future<void> retry() async {
     ref.invalidate(workoutLibraryProvider);
     ref.invalidate(workoutPlanProvider);
-    // Both: a page asked for by an id can fall back to its day's workout.
-    ref.invalidate(sessionForDayProvider(day));
     final id = key.sessionId;
-    if (id != null) ref.invalidate(sessionByIdProvider(id));
+    if (id == null) {
+      ref.invalidate(sessionForDayProvider(day));
+    } else {
+      ref.invalidate(sessionByIdProvider(id));
+    }
     ref.invalidateSelf();
     await future.then<void>((_) {}, onError: (Object _) {});
   }

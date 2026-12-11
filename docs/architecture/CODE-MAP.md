@@ -1099,6 +1099,7 @@ flowchart LR
 
 - class TrainDay
 - fn opens()
+- fn listsWorkouts()
 - fn dim()
 - class TrainView
 - class TrainViewModel

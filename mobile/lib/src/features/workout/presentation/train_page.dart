@@ -29,7 +29,8 @@ class TrainPage extends ConsumerWidget {
   /// Opens the workout page of one day.
   final ValueChanged<LocalDate> onOpenWorkout;
 
-  /// Opens one workout of today by its id, when today has more than one.
+  /// Opens one workout of a day by its id, when Train lists that day's
+  /// workouts one by one ([TrainDay.listsWorkouts]).
   final void Function(LocalDate day, String sessionId)? onOpenSession;
 
   @override
@@ -84,7 +85,11 @@ class TrainPage extends ConsumerWidget {
                           onOpenSession?.call(view.today.date, id),
                     ),
                     const SizedBox(height: FsSpacing.block),
-                    _WeekCard(view: view, onOpenWorkout: onOpenWorkout),
+                    _WeekCard(
+                      view: view,
+                      onOpenWorkout: onOpenWorkout,
+                      onOpenSession: onOpenSession,
+                    ),
                   ],
                 ),
         ),
@@ -188,10 +193,13 @@ class _TodayCard extends StatelessWidget {
             ),
           ],
           const SizedBox(height: 12),
-          if (view.todaySessions.length > 1) ...<Widget>[
-            // A day with more than one workout (W1): each opens by its id.
+          if (today.listsWorkouts) ...<Widget>[
+            // A day with more than one workout (W1), or one on a day the
+            // plan does not train: each opens by its id.
             Text(
-              'This day has ${view.todaySessions.length} workouts.',
+              view.todaySessions.length == 1
+                  ? 'This day has 1 workout.'
+                  : 'This day has ${view.todaySessions.length} workouts.',
               key: const ValueKey<String>('fs-train-more-than-one'),
               style: FsText.bodySmall.copyWith(color: colors.textMuted),
             ),
@@ -230,10 +238,15 @@ class _TodayCard extends StatelessWidget {
 /// "Your week": one row per day, Monday to Sunday. The prototype's
 /// `drawWeek`.
 class _WeekCard extends StatelessWidget {
-  const _WeekCard({required this.view, required this.onOpenWorkout});
+  const _WeekCard({
+    required this.view,
+    required this.onOpenWorkout,
+    required this.onOpenSession,
+  });
 
   final TrainView view;
   final ValueChanged<LocalDate> onOpenWorkout;
+  final void Function(LocalDate day, String sessionId)? onOpenSession;
 
   @override
   Widget build(BuildContext context) {
@@ -243,7 +256,7 @@ class _WeekCard extends StatelessWidget {
         children: <Widget>[
           const FsSectionHead(title: 'Your week'),
           const SizedBox(height: FsSectionSpacing.headToMeter),
-          for (final day in view.week)
+          for (final day in view.week) ...<Widget>[
             FsChevronRow(
               key: ValueKey<String>('fs-week-${day.date.iso}'),
               emphasis: day.isToday
@@ -258,7 +271,7 @@ class _WeekCard extends StatelessWidget {
               dim: day.dim,
               mark: day.done
                   ? FsRowMark.check
-                  : day.opens
+                  : day.opens && !day.listsWorkouts
                   ? FsRowMark.chevron
                   : FsRowMark.none,
               semanticLabel: <String>[
@@ -266,8 +279,29 @@ class _WeekCard extends StatelessWidget {
                 if (day.detail.isNotEmpty) day.detail,
                 if (day.done) 'Workout complete',
               ].join('. '),
-              onTap: day.opens ? () => onOpenWorkout(day.date) : null,
+              onTap: day.opens && !day.listsWorkouts
+                  ? () => onOpenWorkout(day.date)
+                  : null,
             ),
+            // Every workout of a past or later day, each by its id (F39,
+            // D12). Today's are on today's card.
+            if (day.listsWorkouts && !day.isToday && onOpenSession != null)
+              for (final session in day.sessions)
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(start: 52),
+                  child: FsChevronRow(
+                    key: ValueKey<String>('fs-week-workout-${session.id}'),
+                    title: session.title,
+                    subtitle:
+                        'Started ${clockTime(session.startedAtWallClock)} · '
+                        '${session.finished ? 'Finished · Tap to view' : 'In progress · Tap to continue'}',
+                    mark: session.finished
+                        ? FsRowMark.check
+                        : FsRowMark.chevron,
+                    onTap: () => onOpenSession!(day.date, session.id),
+                  ),
+                ),
+          ],
         ],
       ),
     );

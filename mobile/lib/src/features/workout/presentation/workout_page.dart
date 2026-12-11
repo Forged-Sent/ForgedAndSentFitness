@@ -436,6 +436,23 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
       );
     }
 
+    if (view.notFound) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          bar,
+          Padding(
+            padding: const EdgeInsets.all(FsSpacing.page),
+            child: Text(
+              'This workout is not on this phone.',
+              key: const ValueKey<String>('fs-workout-not-found'),
+              style: FsText.body.copyWith(color: colors.text),
+            ),
+          ),
+        ],
+      );
+    }
+
     final session = view.session;
     final planDay = view.planDay;
     final workout = planDay?.workout;

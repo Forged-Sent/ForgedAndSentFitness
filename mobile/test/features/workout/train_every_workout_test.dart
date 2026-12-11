@@ -1,0 +1,273 @@
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:forged_and_sent/src/app/local_store.dart';
+import 'package:forged_and_sent/src/core/local_date.dart';
+import 'package:forged_and_sent/src/features/workout/domain/workout_plan.dart';
+import 'package:forged_and_sent/src/features/workout/domain/workout_session.dart';
+import 'package:forged_and_sent/src/features/workout/presentation/train_page.dart';
+import 'package:forged_and_sent/src/features/workout/presentation/workout_page.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../support/fs_test_support.dart';
+import 'workout_repository_contract.dart' show newSession;
+
+/// S4a slice 4, F39 (the maintainer's decision D12 of 2026-12-10): from
+/// Train, every workout of any day, past days included, is listed and opens
+/// by its id. Two workouts on one day come only from his other phone or the
+/// signed-out profile (W1), so the tests put them in the store.
+///
+/// The plan starts Monday, November 9: Monday to Friday train, Saturday is
+/// the optional fourth day (off), and Sunday is the Sabbath, a rest day.
+/// The clock is Sunday, November 15, in the evening, so the whole week is
+/// on Train and every day before Sunday is past.
+final DateTime _sundayEvening = DateTime(2026, 11, 15, 19);
+
+WorkoutSession _workout(
+  String id,
+  String title,
+  DateTime start, {
+  DateTime? finish,
+}) {
+  final made = newSession(id, start, owner: 'local-test');
+  return WorkoutSession(
+    id: id,
+    ownerId: 'local-test',
+    day: LocalDate.of(start),
+    program: made.program,
+    planDay: made.planDay,
+    planWeek: made.planWeek,
+    title: title,
+    sessionType: made.sessionType,
+    minutes: made.minutes,
+    startedAtUtc: start.toUtc(),
+    startUtcOffset: start.timeZoneOffset,
+    finishedAtUtc: finish?.toUtc(),
+    finishUtcOffset: finish?.timeZoneOffset,
+    finishEventId: '$id-finish',
+    exercises: made.exercises,
+  );
+}
+
+Future<LocalStore> _store(
+  WidgetTester tester,
+  List<WorkoutSession> workouts,
+) async {
+  final store = testStore();
+  await tester.runAsync(() async {
+    await store.workouts.ensurePlan(
+      'local-test',
+      () => WorkoutPlan.startingFor(const LocalDate(2026, 11, 9)),
+    );
+    for (final workout in workouts) {
+      await store.workouts.storeOtherWorkout(workout);
+    }
+  });
+  return store;
+}
+
+Finder _weekWorkout(String id) =>
+    find.byKey(ValueKey<String>('fs-week-workout-$id'));
+
+Future<void> _open(WidgetTester tester, Finder row) async {
+  await tapVisible(tester, row);
+  expect(find.byType(WorkoutPage), findsOneWidget);
+}
+
+String? _openedId(WidgetTester tester) =>
+    tester.widget<WorkoutPage>(find.byType(WorkoutPage)).sessionId;
+
+Future<void> _backToTrain(WidgetTester tester) async {
+  await openTab(tester, 'Train');
+  await openTab(tester, 'Train');
+}
+
+/// A past lifting day with two finished workouts.
+List<WorkoutSession> _pastDayTwoFinished() => <WorkoutSession>[
+  _workout(
+    'mon-early',
+    'From your other phone',
+    DateTime(2026, 11, 9, 6),
+    finish: DateTime(2026, 11, 9, 6, 50),
+  ),
+  _workout(
+    'mon-late',
+    'Full Body A: Back Squat',
+    DateTime(2026, 11, 9, 17),
+    finish: DateTime(2026, 11, 9, 17, 55),
+  ),
+];
+
+void main() {
+  setUpAll(loadAppFonts);
+
+  testWidgets('a past day with two finished workouts lists both on Train, '
+      'and each opens by its id on its own summary', (tester) async {
+    final store = await _store(tester, _pastDayTwoFinished());
+    await pumpApp(tester, store: store, clock: TestClock(_sundayEvening));
+    await openTab(tester, 'Train');
+
+    expect(_weekWorkout('mon-early'), findsOneWidget);
+    expect(_weekWorkout('mon-late'), findsOneWidget);
+    // The day's own row does not open one of them for him.
+    await tapVisible(
+      tester,
+      find.byKey(const ValueKey<String>('fs-week-2026-11-09')),
+    );
+    expect(find.byType(WorkoutPage), findsNothing);
+
+    await _open(tester, _weekWorkout('mon-early'));
+    expect(_openedId(tester), 'mon-early');
+    expect(find.text('From your other phone'.toUpperCase()), findsWidgets);
+    expect(lockedSummary, findsOneWidget);
+
+    await _backToTrain(tester);
+    await _open(tester, _weekWorkout('mon-late'));
+    expect(_openedId(tester), 'mon-late');
+    expect(find.text('Full Body A: Back Squat'.toUpperCase()), findsWidgets);
+    expect(lockedSummary, findsOneWidget);
+  });
+
+  testWidgets('a past day with one workout in progress and one finished '
+      'lists both: the one in progress opens to be finished, the finished one '
+      'on its summary', (tester) async {
+    final store = await _store(tester, <WorkoutSession>[
+      _workout(
+        'wed-done',
+        'Finished on the other phone',
+        DateTime(2026, 11, 11, 6),
+        finish: DateTime(2026, 11, 11, 6, 45),
+      ),
+      _workout('wed-open', 'Still going', DateTime(2026, 11, 11, 18)),
+    ]);
+    await pumpApp(tester, store: store, clock: TestClock(_sundayEvening));
+    await openTab(tester, 'Train');
+
+    expect(_weekWorkout('wed-done'), findsOneWidget);
+    expect(_weekWorkout('wed-open'), findsOneWidget);
+
+    await _open(tester, _weekWorkout('wed-open'));
+    expect(_openedId(tester), 'wed-open');
+    expect(lockedSummary, findsNothing);
+    await showOnWorkoutPage(tester, finishWorkoutButton);
+    expect(finishWorkoutButton, findsOneWidget);
+
+    await _backToTrain(tester);
+    await _open(tester, _weekWorkout('wed-done'));
+    expect(_openedId(tester), 'wed-done');
+    expect(lockedSummary, findsOneWidget);
+  });
+
+  testWidgets(
+    'a single stored workout on a past day the plan does not train '
+    '(Saturday, the fourth day, off) is listed on Train and opens by its id',
+    (tester) async {
+      final store = await _store(tester, <WorkoutSession>[
+        _workout(
+          'sat-extra',
+          'An extra from the other phone',
+          DateTime(2026, 11, 14, 7),
+          finish: DateTime(2026, 11, 14, 7, 40),
+        ),
+      ]);
+      await pumpApp(tester, store: store, clock: TestClock(_sundayEvening));
+      await openTab(tester, 'Train');
+
+      expect(_weekWorkout('sat-extra'), findsOneWidget);
+      await _open(tester, _weekWorkout('sat-extra'));
+      expect(_openedId(tester), 'sat-extra');
+      expect(lockedSummary, findsOneWidget);
+    },
+  );
+
+  testWidgets('a single stored workout on today, a Sabbath, is offered on '
+      "today's card and opens by its id", (tester) async {
+    final store = await _store(tester, <WorkoutSession>[
+      _workout(
+        'sun-extra',
+        'A walk he logged elsewhere',
+        DateTime(2026, 11, 15, 8),
+        finish: DateTime(2026, 11, 15, 8, 30),
+      ),
+    ]);
+    await pumpApp(tester, store: store, clock: TestClock(_sundayEvening));
+    await openTab(tester, 'Train');
+
+    final row = find.byKey(
+      const ValueKey<String>('fs-train-workout-sun-extra'),
+    );
+    expect(row, findsOneWidget);
+    await _open(tester, row);
+    expect(_openedId(tester), 'sun-extra');
+    expect(lockedSummary, findsOneWidget);
+  });
+
+  testWidgets('a day with one stored workout on a lifting day is not listed '
+      'apart: its row opens the day as before', (tester) async {
+    final store = await _store(tester, <WorkoutSession>[
+      _workout(
+        'fri-one',
+        'Full Body C',
+        DateTime(2026, 11, 13, 18),
+        finish: DateTime(2026, 11, 13, 18, 50),
+      ),
+    ]);
+    await pumpApp(tester, store: store, clock: TestClock(_sundayEvening));
+    await openTab(tester, 'Train');
+    expect(_weekWorkout('fri-one'), findsNothing);
+    await _open(
+      tester,
+      find.byKey(const ValueKey<String>('fs-week-2026-11-13')),
+    );
+    expect(_openedId(tester), isNull);
+    expect(lockedSummary, findsOneWidget);
+  });
+
+  testWidgets('a link with an id that is not stored, or that names a workout '
+      'of another day, says the workout is not on this phone, and offers no '
+      "start and no other workout", (tester) async {
+    final store = await _store(tester, _pastDayTwoFinished());
+    await pumpApp(tester, store: store, clock: TestClock(_sundayEvening));
+    await openTab(tester, 'Train');
+    final router = GoRouter.of(tester.element(find.byType(TrainPage)));
+    final notFound = find.byKey(const ValueKey<String>('fs-workout-not-found'));
+
+    router.go('/train/workout/2026-11-09?session=nope');
+    await tester.pumpAndSettle();
+    expect(notFound, findsOneWidget);
+    expect(find.text('This workout is not on this phone.'), findsOneWidget);
+    expect(lockedSummary, findsNothing);
+    expect(startWorkoutButton, findsNothing);
+
+    // mon-late is Monday's: asked for under Wednesday, it is not shown.
+    router.go('/train/workout/2026-11-11?session=mon-late');
+    await tester.pumpAndSettle();
+    expect(notFound, findsOneWidget);
+    expect(find.text('Full Body A: Back Squat'.toUpperCase()), findsNothing);
+    expect(startWorkoutButton, findsNothing);
+  });
+
+  for (final (name, themeMode) in <(String, ThemeMode)>[
+    ('dark', ThemeMode.dark),
+    ('light', ThemeMode.light),
+  ]) {
+    testWidgets('Train with a past day of two workouts, $name', (tester) async {
+      final store = await _store(tester, _pastDayTwoFinished());
+      await pumpApp(
+        tester,
+        store: store,
+        themeMode: themeMode,
+        clock: TestClock(_sundayEvening),
+      );
+      await openTab(tester, 'Train');
+      await tester.ensureVisible(_weekWorkout('mon-late'));
+      await tester.pumpAndSettle();
+      await loadHeroPhoto(tester);
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('goldens/train_past_day_two_workouts_$name.png'),
+      );
+    }, skip: !Platform.isWindows);
+  }
+}

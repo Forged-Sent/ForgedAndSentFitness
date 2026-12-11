@@ -21,6 +21,7 @@ class TrainDay {
     required this.detail,
     required this.done,
     required this.isToday,
+    this.sessions = const <WorkoutSession>[],
   });
 
   final LocalDate date;
@@ -38,8 +39,19 @@ class TrainDay {
 
   final bool isToday;
 
+  /// Every workout stored on this day, in the order they were started.
+  final List<WorkoutSession> sessions;
+
   /// A day with a session opens the workout page.
   bool get opens => planDay.isTrain;
+
+  /// Whether Train lists this day's workouts one by one, each opened by
+  /// its id (F39, the maintainer's decision D12): a day with more than one,
+  /// past days included, and a day the plan does not train that holds one.
+  /// Two on one day come only from his other phone or the signed-out
+  /// profile (W1).
+  bool get listsWorkouts =>
+      sessions.length > 1 || (sessions.length == 1 && !planDay.isTrain);
 
   /// Nothing to do on this day: drawn muted.
   bool get dim => !planDay.isTrain;
@@ -105,6 +117,14 @@ class TrainViewModel extends AsyncNotifier<TrainView> {
     final todaySession = await ref.watch(sessionForDayProvider(date).future);
     final todaySessions = await ref.watch(sessionsOnDayProvider(date).future);
     final carriedOver = await ref.watch(earlierOpenSessionProvider.future);
+    final monday = date.addDays(1 - date.weekday);
+    final weekDays = <LocalDate>[for (var i = 0; i < 7; i++) monday.addDays(i)];
+    final sessionsByDay = <LocalDate, List<WorkoutSession>>{
+      for (final day in weekDays)
+        day: day == date
+            ? todaySessions
+            : await ref.watch(sessionsOnDayProvider(day).future),
+    };
 
     TrainDay dayOf(LocalDate day) {
       final planDay = library.dayFor(plan, day);
@@ -116,11 +136,11 @@ class TrainViewModel extends AsyncNotifier<TrainView> {
         detail: label.detail,
         done: doneByDay[day]?.contains(DayItems.workout) ?? false,
         isToday: day == date,
+        sessions: sessionsByDay[day] ?? const <WorkoutSession>[],
       );
     }
 
     final today = dayOf(date);
-    final monday = date.addDays(1 - date.weekday);
 
     final String status;
     if (today.done) {
@@ -157,7 +177,7 @@ class TrainViewModel extends AsyncNotifier<TrainView> {
       today: today,
       status: status,
       message: message,
-      week: <TrainDay>[for (var i = 0; i < 7; i++) dayOf(monday.addDays(i))],
+      week: <TrainDay>[for (final day in weekDays) dayOf(day)],
       todaySession: todaySession,
       todaySessions: todaySessions,
       carriedOver: carriedOver,
@@ -173,7 +193,12 @@ class TrainViewModel extends AsyncNotifier<TrainView> {
     ref.invalidate(workoutPlanProvider);
     ref.invalidate(doneByDayProvider);
     ref.invalidate(sessionForDayProvider(ref.read(todayDateProvider)));
-    ref.invalidate(sessionsOnDayProvider(ref.read(todayDateProvider)));
+    final today = ref.read(todayDateProvider);
+    for (var i = 0; i < 7; i++) {
+      ref.invalidate(
+        sessionsOnDayProvider(today.addDays(1 - today.weekday + i)),
+      );
+    }
     ref.invalidate(earlierOpenSessionProvider);
     ref.invalidateSelf();
     await future.then<void>((_) {}, onError: (Object _) {});
