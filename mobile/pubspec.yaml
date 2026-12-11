@@ -14,11 +14,11 @@ dependencies:
   firebase_auth: 7.1.0
   cloud_firestore: 7.2.0
   firebase_storage: 14.1.0
-  go_router: 18.1.4
+  go_router: 18.2.0
   flutter_riverpod: 3.5.0
   drift: 2.35.4
   path_provider: 2.1.6
-  sqlite3: 3.9.2
+  sqlite3: 3.9.3
   # The rest timer's alert at zero, behind the RestAlerts capability
   # (lib/src/alerts/). Nothing else in the app imports either of the two.
   # timezone is already brought in by flutter_local_notifications at this
