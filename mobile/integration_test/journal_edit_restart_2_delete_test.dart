@@ -5,6 +5,7 @@ import 'package:integration_test/integration_test.dart';
 import 'journal_edit_restart_support.dart';
 import 'journal_restart_support.dart';
 import 'restart_support.dart';
+import 'workout_restart_support.dart' show bringIntoView;
 
 /// Part 2 of the journal's edit and delete test on a device: a new process,
 /// after part 1 changed an entry and the app was killed. See
@@ -26,7 +27,9 @@ void main() {
     expect(rowsWith(editEntryBefore), findsNothing);
     expect(rowsWith(editEntryThatStays), findsOneWidget);
 
-    // Opened, it holds every word of the change, and nothing else.
+    // Opened, it holds every word of the change, and nothing else. At the
+    // largest text sizes the row reaches below the screen.
+    await bringIntoView(tester, rowsWith(editEntryAfter).first);
     await tester.tap(rowsWith(editEntryAfter).first);
     await tester.pumpAndSettle();
     expect(openEntryWords(tester), editEntryAfter);
