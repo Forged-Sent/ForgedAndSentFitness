@@ -82,22 +82,14 @@ class CompletionEvents extends Table
     requiredDuringInsert: false,
     $customConstraints: 'NULL',
   );
-  late final GeneratedColumn<String> sendState = GeneratedColumn<String>(
-    'send_state',
+  late final GeneratedColumn<int> chainLength = GeneratedColumn<int>(
+    'chain_length',
     aliasedName,
     false,
-    type: DriftSqlType.string,
+    type: DriftSqlType.int,
     requiredDuringInsert: false,
-    $customConstraints: 'NOT NULL DEFAULT \'pending\'',
-    defaultValue: const CustomExpression('\'pending\''),
-  );
-  late final GeneratedColumn<String> refusalReason = GeneratedColumn<String>(
-    'refusal_reason',
-    aliasedName,
-    true,
-    type: DriftSqlType.string,
-    requiredDuringInsert: false,
-    $customConstraints: 'NULL',
+    $customConstraints: 'NOT NULL DEFAULT 1',
+    defaultValue: const CustomExpression('1'),
   );
   @override
   List<GeneratedColumn> get $columns => [
@@ -110,8 +102,7 @@ class CompletionEvents extends Table
     tappedAtUtcMs,
     utcOffsetMinutes,
     replacesEventId,
-    sendState,
-    refusalReason,
+    chainLength,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -160,14 +151,10 @@ class CompletionEvents extends Table
         DriftSqlType.string,
         data['${effectivePrefix}replaces_event_id'],
       ),
-      sendState: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}send_state'],
+      chainLength: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}chain_length'],
       )!,
-      refusalReason: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}refusal_reason'],
-      ),
     );
   }
 
@@ -193,8 +180,7 @@ class CompletionEventsData extends DataClass
   final int tappedAtUtcMs;
   final int utcOffsetMinutes;
   final String? replacesEventId;
-  final String sendState;
-  final String? refusalReason;
+  final int chainLength;
   const CompletionEventsData({
     required this.id,
     required this.ownerId,
@@ -205,8 +191,7 @@ class CompletionEventsData extends DataClass
     required this.tappedAtUtcMs,
     required this.utcOffsetMinutes,
     this.replacesEventId,
-    required this.sendState,
-    this.refusalReason,
+    required this.chainLength,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -222,10 +207,7 @@ class CompletionEventsData extends DataClass
     if (!nullToAbsent || replacesEventId != null) {
       map['replaces_event_id'] = Variable<String>(replacesEventId);
     }
-    map['send_state'] = Variable<String>(sendState);
-    if (!nullToAbsent || refusalReason != null) {
-      map['refusal_reason'] = Variable<String>(refusalReason);
-    }
+    map['chain_length'] = Variable<int>(chainLength);
     return map;
   }
 
@@ -242,10 +224,7 @@ class CompletionEventsData extends DataClass
       replacesEventId: replacesEventId == null && nullToAbsent
           ? const Value.absent()
           : Value(replacesEventId),
-      sendState: Value(sendState),
-      refusalReason: refusalReason == null && nullToAbsent
-          ? const Value.absent()
-          : Value(refusalReason),
+      chainLength: Value(chainLength),
     );
   }
 
@@ -264,8 +243,7 @@ class CompletionEventsData extends DataClass
       tappedAtUtcMs: serializer.fromJson<int>(json['tappedAtUtcMs']),
       utcOffsetMinutes: serializer.fromJson<int>(json['utcOffsetMinutes']),
       replacesEventId: serializer.fromJson<String?>(json['replacesEventId']),
-      sendState: serializer.fromJson<String>(json['sendState']),
-      refusalReason: serializer.fromJson<String?>(json['refusalReason']),
+      chainLength: serializer.fromJson<int>(json['chainLength']),
     );
   }
   @override
@@ -281,8 +259,7 @@ class CompletionEventsData extends DataClass
       'tappedAtUtcMs': serializer.toJson<int>(tappedAtUtcMs),
       'utcOffsetMinutes': serializer.toJson<int>(utcOffsetMinutes),
       'replacesEventId': serializer.toJson<String?>(replacesEventId),
-      'sendState': serializer.toJson<String>(sendState),
-      'refusalReason': serializer.toJson<String?>(refusalReason),
+      'chainLength': serializer.toJson<int>(chainLength),
     };
   }
 
@@ -296,8 +273,7 @@ class CompletionEventsData extends DataClass
     int? tappedAtUtcMs,
     int? utcOffsetMinutes,
     Value<String?> replacesEventId = const Value.absent(),
-    String? sendState,
-    Value<String?> refusalReason = const Value.absent(),
+    int? chainLength,
   }) => CompletionEventsData(
     id: id ?? this.id,
     ownerId: ownerId ?? this.ownerId,
@@ -310,10 +286,7 @@ class CompletionEventsData extends DataClass
     replacesEventId: replacesEventId.present
         ? replacesEventId.value
         : this.replacesEventId,
-    sendState: sendState ?? this.sendState,
-    refusalReason: refusalReason.present
-        ? refusalReason.value
-        : this.refusalReason,
+    chainLength: chainLength ?? this.chainLength,
   );
   CompletionEventsData copyWithCompanion(CompletionEventsCompanion data) {
     return CompletionEventsData(
@@ -332,10 +305,9 @@ class CompletionEventsData extends DataClass
       replacesEventId: data.replacesEventId.present
           ? data.replacesEventId.value
           : this.replacesEventId,
-      sendState: data.sendState.present ? data.sendState.value : this.sendState,
-      refusalReason: data.refusalReason.present
-          ? data.refusalReason.value
-          : this.refusalReason,
+      chainLength: data.chainLength.present
+          ? data.chainLength.value
+          : this.chainLength,
     );
   }
 
@@ -351,8 +323,7 @@ class CompletionEventsData extends DataClass
           ..write('tappedAtUtcMs: $tappedAtUtcMs, ')
           ..write('utcOffsetMinutes: $utcOffsetMinutes, ')
           ..write('replacesEventId: $replacesEventId, ')
-          ..write('sendState: $sendState, ')
-          ..write('refusalReason: $refusalReason')
+          ..write('chainLength: $chainLength')
           ..write(')'))
         .toString();
   }
@@ -368,8 +339,7 @@ class CompletionEventsData extends DataClass
     tappedAtUtcMs,
     utcOffsetMinutes,
     replacesEventId,
-    sendState,
-    refusalReason,
+    chainLength,
   );
   @override
   bool operator ==(Object other) =>
@@ -384,8 +354,7 @@ class CompletionEventsData extends DataClass
           other.tappedAtUtcMs == this.tappedAtUtcMs &&
           other.utcOffsetMinutes == this.utcOffsetMinutes &&
           other.replacesEventId == this.replacesEventId &&
-          other.sendState == this.sendState &&
-          other.refusalReason == this.refusalReason);
+          other.chainLength == this.chainLength);
 }
 
 class CompletionEventsCompanion extends UpdateCompanion<CompletionEventsData> {
@@ -398,8 +367,7 @@ class CompletionEventsCompanion extends UpdateCompanion<CompletionEventsData> {
   final Value<int> tappedAtUtcMs;
   final Value<int> utcOffsetMinutes;
   final Value<String?> replacesEventId;
-  final Value<String> sendState;
-  final Value<String?> refusalReason;
+  final Value<int> chainLength;
   final Value<int> rowid;
   const CompletionEventsCompanion({
     this.id = const Value.absent(),
@@ -411,8 +379,7 @@ class CompletionEventsCompanion extends UpdateCompanion<CompletionEventsData> {
     this.tappedAtUtcMs = const Value.absent(),
     this.utcOffsetMinutes = const Value.absent(),
     this.replacesEventId = const Value.absent(),
-    this.sendState = const Value.absent(),
-    this.refusalReason = const Value.absent(),
+    this.chainLength = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   CompletionEventsCompanion.insert({
@@ -425,8 +392,7 @@ class CompletionEventsCompanion extends UpdateCompanion<CompletionEventsData> {
     required int tappedAtUtcMs,
     required int utcOffsetMinutes,
     this.replacesEventId = const Value.absent(),
-    this.sendState = const Value.absent(),
-    this.refusalReason = const Value.absent(),
+    this.chainLength = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        ownerId = Value(ownerId),
@@ -446,8 +412,7 @@ class CompletionEventsCompanion extends UpdateCompanion<CompletionEventsData> {
     Expression<int>? tappedAtUtcMs,
     Expression<int>? utcOffsetMinutes,
     Expression<String>? replacesEventId,
-    Expression<String>? sendState,
-    Expression<String>? refusalReason,
+    Expression<int>? chainLength,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -460,8 +425,7 @@ class CompletionEventsCompanion extends UpdateCompanion<CompletionEventsData> {
       if (tappedAtUtcMs != null) 'tapped_at_utc_ms': tappedAtUtcMs,
       if (utcOffsetMinutes != null) 'utc_offset_minutes': utcOffsetMinutes,
       if (replacesEventId != null) 'replaces_event_id': replacesEventId,
-      if (sendState != null) 'send_state': sendState,
-      if (refusalReason != null) 'refusal_reason': refusalReason,
+      if (chainLength != null) 'chain_length': chainLength,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -476,8 +440,7 @@ class CompletionEventsCompanion extends UpdateCompanion<CompletionEventsData> {
     Value<int>? tappedAtUtcMs,
     Value<int>? utcOffsetMinutes,
     Value<String?>? replacesEventId,
-    Value<String>? sendState,
-    Value<String?>? refusalReason,
+    Value<int>? chainLength,
     Value<int>? rowid,
   }) {
     return CompletionEventsCompanion(
@@ -490,8 +453,7 @@ class CompletionEventsCompanion extends UpdateCompanion<CompletionEventsData> {
       tappedAtUtcMs: tappedAtUtcMs ?? this.tappedAtUtcMs,
       utcOffsetMinutes: utcOffsetMinutes ?? this.utcOffsetMinutes,
       replacesEventId: replacesEventId ?? this.replacesEventId,
-      sendState: sendState ?? this.sendState,
-      refusalReason: refusalReason ?? this.refusalReason,
+      chainLength: chainLength ?? this.chainLength,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -526,11 +488,8 @@ class CompletionEventsCompanion extends UpdateCompanion<CompletionEventsData> {
     if (replacesEventId.present) {
       map['replaces_event_id'] = Variable<String>(replacesEventId.value);
     }
-    if (sendState.present) {
-      map['send_state'] = Variable<String>(sendState.value);
-    }
-    if (refusalReason.present) {
-      map['refusal_reason'] = Variable<String>(refusalReason.value);
+    if (chainLength.present) {
+      map['chain_length'] = Variable<int>(chainLength.value);
     }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
@@ -550,8 +509,7 @@ class CompletionEventsCompanion extends UpdateCompanion<CompletionEventsData> {
           ..write('tappedAtUtcMs: $tappedAtUtcMs, ')
           ..write('utcOffsetMinutes: $utcOffsetMinutes, ')
           ..write('replacesEventId: $replacesEventId, ')
-          ..write('sendState: $sendState, ')
-          ..write('refusalReason: $refusalReason, ')
+          ..write('chainLength: $chainLength, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -2173,40 +2131,6 @@ class WorkoutPlans extends Table
     requiredDuringInsert: true,
     $customConstraints: 'NOT NULL',
   );
-  late final GeneratedColumn<int> madeByApp = GeneratedColumn<int>(
-    'made_by_app',
-    aliasedName,
-    false,
-    type: DriftSqlType.int,
-    requiredDuringInsert: false,
-    $customConstraints: 'NOT NULL DEFAULT 1 CHECK (made_by_app IN (0, 1))',
-    defaultValue: const CustomExpression('1'),
-  );
-  late final GeneratedColumn<String> sendState = GeneratedColumn<String>(
-    'send_state',
-    aliasedName,
-    false,
-    type: DriftSqlType.string,
-    requiredDuringInsert: false,
-    $customConstraints: 'NOT NULL DEFAULT \'none\'',
-    defaultValue: const CustomExpression('\'none\''),
-  );
-  late final GeneratedColumn<String> refusalReason = GeneratedColumn<String>(
-    'refusal_reason',
-    aliasedName,
-    true,
-    type: DriftSqlType.string,
-    requiredDuringInsert: false,
-    $customConstraints: 'NULL',
-  );
-  late final GeneratedColumn<String> latestChangeId = GeneratedColumn<String>(
-    'latest_change_id',
-    aliasedName,
-    true,
-    type: DriftSqlType.string,
-    requiredDuringInsert: false,
-    $customConstraints: 'NULL',
-  );
   @override
   List<GeneratedColumn> get $columns => [
     ownerId,
@@ -2216,10 +2140,6 @@ class WorkoutPlans extends Table
     liftWeekdays,
     fourthDay,
     startDay,
-    madeByApp,
-    sendState,
-    refusalReason,
-    latestChangeId,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -2260,22 +2180,6 @@ class WorkoutPlans extends Table
         DriftSqlType.string,
         data['${effectivePrefix}start_day'],
       )!,
-      madeByApp: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
-        data['${effectivePrefix}made_by_app'],
-      )!,
-      sendState: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}send_state'],
-      )!,
-      refusalReason: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}refusal_reason'],
-      ),
-      latestChangeId: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}latest_change_id'],
-      ),
     );
   }
 
@@ -2299,10 +2203,6 @@ class WorkoutPlansData extends DataClass
   final String liftWeekdays;
   final int fourthDay;
   final String startDay;
-  final int madeByApp;
-  final String sendState;
-  final String? refusalReason;
-  final String? latestChangeId;
   const WorkoutPlansData({
     required this.ownerId,
     required this.program,
@@ -2311,10 +2211,6 @@ class WorkoutPlansData extends DataClass
     required this.liftWeekdays,
     required this.fourthDay,
     required this.startDay,
-    required this.madeByApp,
-    required this.sendState,
-    this.refusalReason,
-    this.latestChangeId,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -2326,14 +2222,6 @@ class WorkoutPlansData extends DataClass
     map['lift_weekdays'] = Variable<String>(liftWeekdays);
     map['fourth_day'] = Variable<int>(fourthDay);
     map['start_day'] = Variable<String>(startDay);
-    map['made_by_app'] = Variable<int>(madeByApp);
-    map['send_state'] = Variable<String>(sendState);
-    if (!nullToAbsent || refusalReason != null) {
-      map['refusal_reason'] = Variable<String>(refusalReason);
-    }
-    if (!nullToAbsent || latestChangeId != null) {
-      map['latest_change_id'] = Variable<String>(latestChangeId);
-    }
     return map;
   }
 
@@ -2346,14 +2234,6 @@ class WorkoutPlansData extends DataClass
       liftWeekdays: Value(liftWeekdays),
       fourthDay: Value(fourthDay),
       startDay: Value(startDay),
-      madeByApp: Value(madeByApp),
-      sendState: Value(sendState),
-      refusalReason: refusalReason == null && nullToAbsent
-          ? const Value.absent()
-          : Value(refusalReason),
-      latestChangeId: latestChangeId == null && nullToAbsent
-          ? const Value.absent()
-          : Value(latestChangeId),
     );
   }
 
@@ -2370,10 +2250,6 @@ class WorkoutPlansData extends DataClass
       liftWeekdays: serializer.fromJson<String>(json['liftWeekdays']),
       fourthDay: serializer.fromJson<int>(json['fourthDay']),
       startDay: serializer.fromJson<String>(json['startDay']),
-      madeByApp: serializer.fromJson<int>(json['madeByApp']),
-      sendState: serializer.fromJson<String>(json['sendState']),
-      refusalReason: serializer.fromJson<String?>(json['refusalReason']),
-      latestChangeId: serializer.fromJson<String?>(json['latestChangeId']),
     );
   }
   @override
@@ -2387,10 +2263,6 @@ class WorkoutPlansData extends DataClass
       'liftWeekdays': serializer.toJson<String>(liftWeekdays),
       'fourthDay': serializer.toJson<int>(fourthDay),
       'startDay': serializer.toJson<String>(startDay),
-      'madeByApp': serializer.toJson<int>(madeByApp),
-      'sendState': serializer.toJson<String>(sendState),
-      'refusalReason': serializer.toJson<String?>(refusalReason),
-      'latestChangeId': serializer.toJson<String?>(latestChangeId),
     };
   }
 
@@ -2402,10 +2274,6 @@ class WorkoutPlansData extends DataClass
     String? liftWeekdays,
     int? fourthDay,
     String? startDay,
-    int? madeByApp,
-    String? sendState,
-    Value<String?> refusalReason = const Value.absent(),
-    Value<String?> latestChangeId = const Value.absent(),
   }) => WorkoutPlansData(
     ownerId: ownerId ?? this.ownerId,
     program: program ?? this.program,
@@ -2414,14 +2282,6 @@ class WorkoutPlansData extends DataClass
     liftWeekdays: liftWeekdays ?? this.liftWeekdays,
     fourthDay: fourthDay ?? this.fourthDay,
     startDay: startDay ?? this.startDay,
-    madeByApp: madeByApp ?? this.madeByApp,
-    sendState: sendState ?? this.sendState,
-    refusalReason: refusalReason.present
-        ? refusalReason.value
-        : this.refusalReason,
-    latestChangeId: latestChangeId.present
-        ? latestChangeId.value
-        : this.latestChangeId,
   );
   WorkoutPlansData copyWithCompanion(WorkoutPlansCompanion data) {
     return WorkoutPlansData(
@@ -2436,14 +2296,6 @@ class WorkoutPlansData extends DataClass
           : this.liftWeekdays,
       fourthDay: data.fourthDay.present ? data.fourthDay.value : this.fourthDay,
       startDay: data.startDay.present ? data.startDay.value : this.startDay,
-      madeByApp: data.madeByApp.present ? data.madeByApp.value : this.madeByApp,
-      sendState: data.sendState.present ? data.sendState.value : this.sendState,
-      refusalReason: data.refusalReason.present
-          ? data.refusalReason.value
-          : this.refusalReason,
-      latestChangeId: data.latestChangeId.present
-          ? data.latestChangeId.value
-          : this.latestChangeId,
     );
   }
 
@@ -2456,11 +2308,7 @@ class WorkoutPlansData extends DataClass
           ..write('restWeekday: $restWeekday, ')
           ..write('liftWeekdays: $liftWeekdays, ')
           ..write('fourthDay: $fourthDay, ')
-          ..write('startDay: $startDay, ')
-          ..write('madeByApp: $madeByApp, ')
-          ..write('sendState: $sendState, ')
-          ..write('refusalReason: $refusalReason, ')
-          ..write('latestChangeId: $latestChangeId')
+          ..write('startDay: $startDay')
           ..write(')'))
         .toString();
   }
@@ -2474,10 +2322,6 @@ class WorkoutPlansData extends DataClass
     liftWeekdays,
     fourthDay,
     startDay,
-    madeByApp,
-    sendState,
-    refusalReason,
-    latestChangeId,
   );
   @override
   bool operator ==(Object other) =>
@@ -2489,11 +2333,7 @@ class WorkoutPlansData extends DataClass
           other.restWeekday == this.restWeekday &&
           other.liftWeekdays == this.liftWeekdays &&
           other.fourthDay == this.fourthDay &&
-          other.startDay == this.startDay &&
-          other.madeByApp == this.madeByApp &&
-          other.sendState == this.sendState &&
-          other.refusalReason == this.refusalReason &&
-          other.latestChangeId == this.latestChangeId);
+          other.startDay == this.startDay);
 }
 
 class WorkoutPlansCompanion extends UpdateCompanion<WorkoutPlansData> {
@@ -2504,10 +2344,6 @@ class WorkoutPlansCompanion extends UpdateCompanion<WorkoutPlansData> {
   final Value<String> liftWeekdays;
   final Value<int> fourthDay;
   final Value<String> startDay;
-  final Value<int> madeByApp;
-  final Value<String> sendState;
-  final Value<String?> refusalReason;
-  final Value<String?> latestChangeId;
   final Value<int> rowid;
   const WorkoutPlansCompanion({
     this.ownerId = const Value.absent(),
@@ -2517,10 +2353,6 @@ class WorkoutPlansCompanion extends UpdateCompanion<WorkoutPlansData> {
     this.liftWeekdays = const Value.absent(),
     this.fourthDay = const Value.absent(),
     this.startDay = const Value.absent(),
-    this.madeByApp = const Value.absent(),
-    this.sendState = const Value.absent(),
-    this.refusalReason = const Value.absent(),
-    this.latestChangeId = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   WorkoutPlansCompanion.insert({
@@ -2531,10 +2363,6 @@ class WorkoutPlansCompanion extends UpdateCompanion<WorkoutPlansData> {
     required String liftWeekdays,
     required int fourthDay,
     required String startDay,
-    this.madeByApp = const Value.absent(),
-    this.sendState = const Value.absent(),
-    this.refusalReason = const Value.absent(),
-    this.latestChangeId = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : ownerId = Value(ownerId),
        program = Value(program),
@@ -2551,10 +2379,6 @@ class WorkoutPlansCompanion extends UpdateCompanion<WorkoutPlansData> {
     Expression<String>? liftWeekdays,
     Expression<int>? fourthDay,
     Expression<String>? startDay,
-    Expression<int>? madeByApp,
-    Expression<String>? sendState,
-    Expression<String>? refusalReason,
-    Expression<String>? latestChangeId,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -2565,10 +2389,6 @@ class WorkoutPlansCompanion extends UpdateCompanion<WorkoutPlansData> {
       if (liftWeekdays != null) 'lift_weekdays': liftWeekdays,
       if (fourthDay != null) 'fourth_day': fourthDay,
       if (startDay != null) 'start_day': startDay,
-      if (madeByApp != null) 'made_by_app': madeByApp,
-      if (sendState != null) 'send_state': sendState,
-      if (refusalReason != null) 'refusal_reason': refusalReason,
-      if (latestChangeId != null) 'latest_change_id': latestChangeId,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -2581,10 +2401,6 @@ class WorkoutPlansCompanion extends UpdateCompanion<WorkoutPlansData> {
     Value<String>? liftWeekdays,
     Value<int>? fourthDay,
     Value<String>? startDay,
-    Value<int>? madeByApp,
-    Value<String>? sendState,
-    Value<String?>? refusalReason,
-    Value<String?>? latestChangeId,
     Value<int>? rowid,
   }) {
     return WorkoutPlansCompanion(
@@ -2595,10 +2411,6 @@ class WorkoutPlansCompanion extends UpdateCompanion<WorkoutPlansData> {
       liftWeekdays: liftWeekdays ?? this.liftWeekdays,
       fourthDay: fourthDay ?? this.fourthDay,
       startDay: startDay ?? this.startDay,
-      madeByApp: madeByApp ?? this.madeByApp,
-      sendState: sendState ?? this.sendState,
-      refusalReason: refusalReason ?? this.refusalReason,
-      latestChangeId: latestChangeId ?? this.latestChangeId,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -2627,18 +2439,6 @@ class WorkoutPlansCompanion extends UpdateCompanion<WorkoutPlansData> {
     if (startDay.present) {
       map['start_day'] = Variable<String>(startDay.value);
     }
-    if (madeByApp.present) {
-      map['made_by_app'] = Variable<int>(madeByApp.value);
-    }
-    if (sendState.present) {
-      map['send_state'] = Variable<String>(sendState.value);
-    }
-    if (refusalReason.present) {
-      map['refusal_reason'] = Variable<String>(refusalReason.value);
-    }
-    if (latestChangeId.present) {
-      map['latest_change_id'] = Variable<String>(latestChangeId.value);
-    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -2655,10 +2455,6 @@ class WorkoutPlansCompanion extends UpdateCompanion<WorkoutPlansData> {
           ..write('liftWeekdays: $liftWeekdays, ')
           ..write('fourthDay: $fourthDay, ')
           ..write('startDay: $startDay, ')
-          ..write('madeByApp: $madeByApp, ')
-          ..write('sendState: $sendState, ')
-          ..write('refusalReason: $refusalReason, ')
-          ..write('latestChangeId: $latestChangeId, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -2791,22 +2587,6 @@ class WorkoutSessions extends Table
     requiredDuringInsert: false,
     $customConstraints: 'NULL',
   );
-  late final GeneratedColumn<String> sendState = GeneratedColumn<String>(
-    'send_state',
-    aliasedName,
-    true,
-    type: DriftSqlType.string,
-    requiredDuringInsert: false,
-    $customConstraints: 'NULL',
-  );
-  late final GeneratedColumn<String> refusalReason = GeneratedColumn<String>(
-    'refusal_reason',
-    aliasedName,
-    true,
-    type: DriftSqlType.string,
-    requiredDuringInsert: false,
-    $customConstraints: 'NULL',
-  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -2824,8 +2604,6 @@ class WorkoutSessions extends Table
     finishUtcOffsetMinutes,
     finishEventId,
     supersetPlaces,
-    sendState,
-    refusalReason,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -2834,6 +2612,10 @@ class WorkoutSessions extends Table
   static const String $name = 'workout_sessions';
   @override
   Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  List<Set<GeneratedColumn>> get uniqueKeys => [
+    {ownerId, day},
+  ];
   @override
   WorkoutSessionsData map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
@@ -2898,14 +2680,6 @@ class WorkoutSessions extends Table
         DriftSqlType.string,
         data['${effectivePrefix}superset_places'],
       ),
-      sendState: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}send_state'],
-      ),
-      refusalReason: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}refusal_reason'],
-      ),
     );
   }
 
@@ -2915,7 +2689,10 @@ class WorkoutSessions extends Table
   }
 
   @override
-  List<String> get customConstraints => const ['PRIMARY KEY(id)'];
+  List<String> get customConstraints => const [
+    'PRIMARY KEY(id)',
+    'UNIQUE(owner_id, day)',
+  ];
   @override
   bool get dontWriteConstraints => true;
 }
@@ -2937,8 +2714,6 @@ class WorkoutSessionsData extends DataClass
   final int? finishUtcOffsetMinutes;
   final String finishEventId;
   final String? supersetPlaces;
-  final String? sendState;
-  final String? refusalReason;
   const WorkoutSessionsData({
     required this.id,
     required this.ownerId,
@@ -2955,8 +2730,6 @@ class WorkoutSessionsData extends DataClass
     this.finishUtcOffsetMinutes,
     required this.finishEventId,
     this.supersetPlaces,
-    this.sendState,
-    this.refusalReason,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -2981,12 +2754,6 @@ class WorkoutSessionsData extends DataClass
     map['finish_event_id'] = Variable<String>(finishEventId);
     if (!nullToAbsent || supersetPlaces != null) {
       map['superset_places'] = Variable<String>(supersetPlaces);
-    }
-    if (!nullToAbsent || sendState != null) {
-      map['send_state'] = Variable<String>(sendState);
-    }
-    if (!nullToAbsent || refusalReason != null) {
-      map['refusal_reason'] = Variable<String>(refusalReason);
     }
     return map;
   }
@@ -3014,12 +2781,6 @@ class WorkoutSessionsData extends DataClass
       supersetPlaces: supersetPlaces == null && nullToAbsent
           ? const Value.absent()
           : Value(supersetPlaces),
-      sendState: sendState == null && nullToAbsent
-          ? const Value.absent()
-          : Value(sendState),
-      refusalReason: refusalReason == null && nullToAbsent
-          ? const Value.absent()
-          : Value(refusalReason),
     );
   }
 
@@ -3048,8 +2809,6 @@ class WorkoutSessionsData extends DataClass
       ),
       finishEventId: serializer.fromJson<String>(json['finishEventId']),
       supersetPlaces: serializer.fromJson<String?>(json['supersetPlaces']),
-      sendState: serializer.fromJson<String?>(json['sendState']),
-      refusalReason: serializer.fromJson<String?>(json['refusalReason']),
     );
   }
   @override
@@ -3071,8 +2830,6 @@ class WorkoutSessionsData extends DataClass
       'finishUtcOffsetMinutes': serializer.toJson<int?>(finishUtcOffsetMinutes),
       'finishEventId': serializer.toJson<String>(finishEventId),
       'supersetPlaces': serializer.toJson<String?>(supersetPlaces),
-      'sendState': serializer.toJson<String?>(sendState),
-      'refusalReason': serializer.toJson<String?>(refusalReason),
     };
   }
 
@@ -3092,8 +2849,6 @@ class WorkoutSessionsData extends DataClass
     Value<int?> finishUtcOffsetMinutes = const Value.absent(),
     String? finishEventId,
     Value<String?> supersetPlaces = const Value.absent(),
-    Value<String?> sendState = const Value.absent(),
-    Value<String?> refusalReason = const Value.absent(),
   }) => WorkoutSessionsData(
     id: id ?? this.id,
     ownerId: ownerId ?? this.ownerId,
@@ -3116,10 +2871,6 @@ class WorkoutSessionsData extends DataClass
     supersetPlaces: supersetPlaces.present
         ? supersetPlaces.value
         : this.supersetPlaces,
-    sendState: sendState.present ? sendState.value : this.sendState,
-    refusalReason: refusalReason.present
-        ? refusalReason.value
-        : this.refusalReason,
   );
   WorkoutSessionsData copyWithCompanion(WorkoutSessionsCompanion data) {
     return WorkoutSessionsData(
@@ -3152,10 +2903,6 @@ class WorkoutSessionsData extends DataClass
       supersetPlaces: data.supersetPlaces.present
           ? data.supersetPlaces.value
           : this.supersetPlaces,
-      sendState: data.sendState.present ? data.sendState.value : this.sendState,
-      refusalReason: data.refusalReason.present
-          ? data.refusalReason.value
-          : this.refusalReason,
     );
   }
 
@@ -3176,9 +2923,7 @@ class WorkoutSessionsData extends DataClass
           ..write('finishedAtUtcMs: $finishedAtUtcMs, ')
           ..write('finishUtcOffsetMinutes: $finishUtcOffsetMinutes, ')
           ..write('finishEventId: $finishEventId, ')
-          ..write('supersetPlaces: $supersetPlaces, ')
-          ..write('sendState: $sendState, ')
-          ..write('refusalReason: $refusalReason')
+          ..write('supersetPlaces: $supersetPlaces')
           ..write(')'))
         .toString();
   }
@@ -3200,8 +2945,6 @@ class WorkoutSessionsData extends DataClass
     finishUtcOffsetMinutes,
     finishEventId,
     supersetPlaces,
-    sendState,
-    refusalReason,
   );
   @override
   bool operator ==(Object other) =>
@@ -3221,9 +2964,7 @@ class WorkoutSessionsData extends DataClass
           other.finishedAtUtcMs == this.finishedAtUtcMs &&
           other.finishUtcOffsetMinutes == this.finishUtcOffsetMinutes &&
           other.finishEventId == this.finishEventId &&
-          other.supersetPlaces == this.supersetPlaces &&
-          other.sendState == this.sendState &&
-          other.refusalReason == this.refusalReason);
+          other.supersetPlaces == this.supersetPlaces);
 }
 
 class WorkoutSessionsCompanion extends UpdateCompanion<WorkoutSessionsData> {
@@ -3242,8 +2983,6 @@ class WorkoutSessionsCompanion extends UpdateCompanion<WorkoutSessionsData> {
   final Value<int?> finishUtcOffsetMinutes;
   final Value<String> finishEventId;
   final Value<String?> supersetPlaces;
-  final Value<String?> sendState;
-  final Value<String?> refusalReason;
   final Value<int> rowid;
   const WorkoutSessionsCompanion({
     this.id = const Value.absent(),
@@ -3261,8 +3000,6 @@ class WorkoutSessionsCompanion extends UpdateCompanion<WorkoutSessionsData> {
     this.finishUtcOffsetMinutes = const Value.absent(),
     this.finishEventId = const Value.absent(),
     this.supersetPlaces = const Value.absent(),
-    this.sendState = const Value.absent(),
-    this.refusalReason = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   WorkoutSessionsCompanion.insert({
@@ -3281,8 +3018,6 @@ class WorkoutSessionsCompanion extends UpdateCompanion<WorkoutSessionsData> {
     this.finishUtcOffsetMinutes = const Value.absent(),
     required String finishEventId,
     this.supersetPlaces = const Value.absent(),
-    this.sendState = const Value.absent(),
-    this.refusalReason = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        ownerId = Value(ownerId),
@@ -3312,8 +3047,6 @@ class WorkoutSessionsCompanion extends UpdateCompanion<WorkoutSessionsData> {
     Expression<int>? finishUtcOffsetMinutes,
     Expression<String>? finishEventId,
     Expression<String>? supersetPlaces,
-    Expression<String>? sendState,
-    Expression<String>? refusalReason,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -3334,8 +3067,6 @@ class WorkoutSessionsCompanion extends UpdateCompanion<WorkoutSessionsData> {
         'finish_utc_offset_minutes': finishUtcOffsetMinutes,
       if (finishEventId != null) 'finish_event_id': finishEventId,
       if (supersetPlaces != null) 'superset_places': supersetPlaces,
-      if (sendState != null) 'send_state': sendState,
-      if (refusalReason != null) 'refusal_reason': refusalReason,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -3356,8 +3087,6 @@ class WorkoutSessionsCompanion extends UpdateCompanion<WorkoutSessionsData> {
     Value<int?>? finishUtcOffsetMinutes,
     Value<String>? finishEventId,
     Value<String?>? supersetPlaces,
-    Value<String?>? sendState,
-    Value<String?>? refusalReason,
     Value<int>? rowid,
   }) {
     return WorkoutSessionsCompanion(
@@ -3378,8 +3107,6 @@ class WorkoutSessionsCompanion extends UpdateCompanion<WorkoutSessionsData> {
           finishUtcOffsetMinutes ?? this.finishUtcOffsetMinutes,
       finishEventId: finishEventId ?? this.finishEventId,
       supersetPlaces: supersetPlaces ?? this.supersetPlaces,
-      sendState: sendState ?? this.sendState,
-      refusalReason: refusalReason ?? this.refusalReason,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -3436,12 +3163,6 @@ class WorkoutSessionsCompanion extends UpdateCompanion<WorkoutSessionsData> {
     if (supersetPlaces.present) {
       map['superset_places'] = Variable<String>(supersetPlaces.value);
     }
-    if (sendState.present) {
-      map['send_state'] = Variable<String>(sendState.value);
-    }
-    if (refusalReason.present) {
-      map['refusal_reason'] = Variable<String>(refusalReason.value);
-    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -3466,8 +3187,6 @@ class WorkoutSessionsCompanion extends UpdateCompanion<WorkoutSessionsData> {
           ..write('finishUtcOffsetMinutes: $finishUtcOffsetMinutes, ')
           ..write('finishEventId: $finishEventId, ')
           ..write('supersetPlaces: $supersetPlaces, ')
-          ..write('sendState: $sendState, ')
-          ..write('refusalReason: $refusalReason, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();

@@ -116,22 +116,12 @@
             "dsl_features": []
           },
           {
-            "name": "send_state",
-            "getter_name": "sendState",
-            "moor_type": "string",
+            "name": "chain_length",
+            "getter_name": "chainLength",
+            "moor_type": "int",
             "nullable": false,
             "customConstraints": null,
-            "default_dart": "const CustomExpression('\\'pending\\'')",
-            "default_client_dart": null,
-            "dsl_features": []
-          },
-          {
-            "name": "refusal_reason",
-            "getter_name": "refusalReason",
-            "moor_type": "string",
-            "nullable": true,
-            "customConstraints": null,
-            "default_dart": null,
+            "default_dart": "const CustomExpression('1')",
             "default_client_dart": null,
             "dsl_features": []
           }
@@ -585,50 +575,6 @@
             "default_dart": null,
             "default_client_dart": null,
             "dsl_features": []
-          },
-          {
-            "name": "made_by_app",
-            "getter_name": "madeByApp",
-            "moor_type": "bool",
-            "nullable": false,
-            "customConstraints": null,
-            "defaultConstraints": "CHECK (\"made_by_app\" IN (0, 1))",
-            "dialectAwareDefaultConstraints": {
-              "sqlite": "CHECK (\"made_by_app\" IN (0, 1))"
-            },
-            "default_dart": "const CustomExpression('1')",
-            "default_client_dart": null,
-            "dsl_features": []
-          },
-          {
-            "name": "send_state",
-            "getter_name": "sendState",
-            "moor_type": "string",
-            "nullable": false,
-            "customConstraints": null,
-            "default_dart": "const CustomExpression('\\'none\\'')",
-            "default_client_dart": null,
-            "dsl_features": []
-          },
-          {
-            "name": "refusal_reason",
-            "getter_name": "refusalReason",
-            "moor_type": "string",
-            "nullable": true,
-            "customConstraints": null,
-            "default_dart": null,
-            "default_client_dart": null,
-            "dsl_features": []
-          },
-          {
-            "name": "latest_change_id",
-            "getter_name": "latestChangeId",
-            "moor_type": "string",
-            "nullable": true,
-            "customConstraints": null,
-            "default_dart": null,
-            "default_client_dart": null,
-            "dsl_features": []
           }
         ],
         "is_virtual": false,
@@ -796,26 +742,6 @@
             "default_dart": null,
             "default_client_dart": null,
             "dsl_features": []
-          },
-          {
-            "name": "send_state",
-            "getter_name": "sendState",
-            "moor_type": "string",
-            "nullable": true,
-            "customConstraints": null,
-            "default_dart": null,
-            "default_client_dart": null,
-            "dsl_features": []
-          },
-          {
-            "name": "refusal_reason",
-            "getter_name": "refusalReason",
-            "moor_type": "string",
-            "nullable": true,
-            "customConstraints": null,
-            "default_dart": null,
-            "default_client_dart": null,
-            "dsl_features": []
           }
         ],
         "is_virtual": false,
@@ -823,6 +749,12 @@
         "constraints": [],
         "explicit_pk": [
           "id"
+        ],
+        "unique_keys": [
+          [
+            "owner_id",
+            "day"
+          ]
         ]
       }
     },
@@ -1144,7 +1076,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"completion_events\" (\"id\" TEXT NOT NULL, \"owner_id\" TEXT NOT NULL, \"day\" TEXT NOT NULL, \"item\" TEXT NOT NULL, \"done\" INTEGER NOT NULL CHECK (\"done\" IN (0, 1)), \"counter\" INTEGER NOT NULL UNIQUE, \"tapped_at_utc_ms\" INTEGER NOT NULL, \"utc_offset_minutes\" INTEGER NOT NULL, \"replaces_event_id\" TEXT NULL, \"send_state\" TEXT NOT NULL DEFAULT 'pending', \"refusal_reason\" TEXT NULL, PRIMARY KEY (\"id\"));"
+          "sql": "CREATE TABLE IF NOT EXISTS \"completion_events\" (\"id\" TEXT NOT NULL, \"owner_id\" TEXT NOT NULL, \"day\" TEXT NOT NULL, \"item\" TEXT NOT NULL, \"done\" INTEGER NOT NULL CHECK (\"done\" IN (0, 1)), \"counter\" INTEGER NOT NULL UNIQUE, \"tapped_at_utc_ms\" INTEGER NOT NULL, \"utc_offset_minutes\" INTEGER NOT NULL, \"replaces_event_id\" TEXT NULL, \"chain_length\" INTEGER NOT NULL DEFAULT 1, PRIMARY KEY (\"id\"));"
         }
       ]
     },
@@ -1189,7 +1121,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"workout_plans\" (\"owner_id\" TEXT NOT NULL, \"program\" TEXT NOT NULL, \"equipment\" TEXT NOT NULL, \"rest_weekday\" INTEGER NOT NULL, \"lift_weekdays\" TEXT NOT NULL, \"fourth_day\" INTEGER NOT NULL CHECK (\"fourth_day\" IN (0, 1)), \"start_day\" TEXT NOT NULL, \"made_by_app\" INTEGER NOT NULL DEFAULT 1 CHECK (\"made_by_app\" IN (0, 1)), \"send_state\" TEXT NOT NULL DEFAULT 'none', \"refusal_reason\" TEXT NULL, \"latest_change_id\" TEXT NULL, PRIMARY KEY (\"owner_id\"));"
+          "sql": "CREATE TABLE IF NOT EXISTS \"workout_plans\" (\"owner_id\" TEXT NOT NULL, \"program\" TEXT NOT NULL, \"equipment\" TEXT NOT NULL, \"rest_weekday\" INTEGER NOT NULL, \"lift_weekdays\" TEXT NOT NULL, \"fourth_day\" INTEGER NOT NULL CHECK (\"fourth_day\" IN (0, 1)), \"start_day\" TEXT NOT NULL, PRIMARY KEY (\"owner_id\"));"
         }
       ]
     },
@@ -1198,7 +1130,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"workout_sessions\" (\"id\" TEXT NOT NULL, \"owner_id\" TEXT NOT NULL, \"day\" TEXT NOT NULL, \"program\" TEXT NOT NULL, \"plan_day\" INTEGER NOT NULL, \"plan_week\" INTEGER NOT NULL, \"title\" TEXT NOT NULL, \"session_type\" TEXT NOT NULL, \"minutes\" INTEGER NOT NULL, \"started_at_utc_ms\" INTEGER NOT NULL, \"start_utc_offset_minutes\" INTEGER NOT NULL, \"finished_at_utc_ms\" INTEGER NULL, \"finish_utc_offset_minutes\" INTEGER NULL, \"finish_event_id\" TEXT NOT NULL, \"superset_places\" TEXT NULL, \"send_state\" TEXT NULL, \"refusal_reason\" TEXT NULL, PRIMARY KEY (\"id\"));"
+          "sql": "CREATE TABLE IF NOT EXISTS \"workout_sessions\" (\"id\" TEXT NOT NULL, \"owner_id\" TEXT NOT NULL, \"day\" TEXT NOT NULL, \"program\" TEXT NOT NULL, \"plan_day\" INTEGER NOT NULL, \"plan_week\" INTEGER NOT NULL, \"title\" TEXT NOT NULL, \"session_type\" TEXT NOT NULL, \"minutes\" INTEGER NOT NULL, \"started_at_utc_ms\" INTEGER NOT NULL, \"start_utc_offset_minutes\" INTEGER NOT NULL, \"finished_at_utc_ms\" INTEGER NULL, \"finish_utc_offset_minutes\" INTEGER NULL, \"finish_event_id\" TEXT NOT NULL, \"superset_places\" TEXT NULL, PRIMARY KEY (\"id\"), UNIQUE (\"owner_id\", \"day\"));"
         }
       ]
     },

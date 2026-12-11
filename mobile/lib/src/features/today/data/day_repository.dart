@@ -19,11 +19,28 @@ abstract interface class DayRepository {
   /// worked out from this.
   Stream<Map<LocalDate, Set<String>>> watchDoneByDay(String ownerId);
 
-  /// Stores [event] and updates its day's state in one transaction.
+  /// Stores [event], a tap on this phone, and updates its day's state in one
+  /// transaction.
   ///
   /// An event whose id is already stored changes nothing. An event whose
-  /// target is the state the box already has is not stored.
+  /// target is the state the box already has is not stored. The tap is
+  /// stored as replacing the event that sets the box at the moment of the
+  /// write, whatever [CompletionEvent.replacesEventId] it was prepared with,
+  /// and its chain length is one more than that event's, or 1 (rule R2),
+  /// so it is the box's winner and takes effect.
   Future<RecordOutcome> record(CompletionEvent event);
+
+  /// Stores [events] that came from elsewhere (his other phones, through
+  /// the download S4a slice 8 builds), each with the chain length it
+  /// carries, and in the same transaction works out under rule R2 the state
+  /// of every event that could have changed: each one stored now, every
+  /// held event that names one of them as replaced, whatever its owner,
+  /// date or item (H4), and every event whose chain leads back to those;
+  /// then writes the day state of each box whose events changed. An event
+  /// whose id is already stored is left as it is, and one whose id is not a
+  /// lowercase UUID is not stored: R2 lets it count for nothing. Returns how
+  /// many were stored. Nothing calls this yet but the tests.
+  Future<int> storeArrived(List<CompletionEvent> events);
 
   /// Every stored event for one box on one day, oldest first. For tests and
   /// for later sync; no screen reads it.

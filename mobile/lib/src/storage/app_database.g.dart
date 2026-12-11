@@ -104,6 +104,18 @@ class $CompletionEventsTable extends CompletionEvents
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _chainLengthMeta = const VerificationMeta(
+    'chainLength',
+  );
+  @override
+  late final GeneratedColumn<int> chainLength = GeneratedColumn<int>(
+    'chain_length',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(1),
+  );
   static const VerificationMeta _sendStateMeta = const VerificationMeta(
     'sendState',
   );
@@ -138,6 +150,7 @@ class $CompletionEventsTable extends CompletionEvents
     tappedAtUtcMs,
     utcOffsetMinutes,
     replacesEventId,
+    chainLength,
     sendState,
     refusalReason,
   ];
@@ -229,6 +242,15 @@ class $CompletionEventsTable extends CompletionEvents
         ),
       );
     }
+    if (data.containsKey('chain_length')) {
+      context.handle(
+        _chainLengthMeta,
+        chainLength.isAcceptableOrUnknown(
+          data['chain_length']!,
+          _chainLengthMeta,
+        ),
+      );
+    }
     if (data.containsKey('send_state')) {
       context.handle(
         _sendStateMeta,
@@ -289,6 +311,10 @@ class $CompletionEventsTable extends CompletionEvents
         DriftSqlType.string,
         data['${effectivePrefix}replaces_event_id'],
       ),
+      chainLength: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}chain_length'],
+      )!,
       sendState: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}send_state'],
@@ -332,7 +358,13 @@ class CompletionEventRow extends DataClass
   /// The event that set the box when the tap was made, if any.
   final String? replacesEventId;
 
-  /// Where the event stands in the outbox (schema version 5, S4a slice 4):
+  /// Rule R2's chain length (schema version 5, S4a slice 3): 1 when the
+  /// event replaces nothing, otherwise one more than that of the event it
+  /// replaces. A file from before version 5 has it filled by the migration
+  /// from the replacement links within each owner, date and item.
+  final int chainLength;
+
+  /// Where the event stands in the outbox (schema version 6, S4a slice 4):
   /// `pending`, `uploaded`, `refused` or `blocked`. Written with the event.
   /// Nothing is sent yet; every event is pending until the sync worker
   /// (slice 6) sends it.
@@ -350,6 +382,7 @@ class CompletionEventRow extends DataClass
     required this.tappedAtUtcMs,
     required this.utcOffsetMinutes,
     this.replacesEventId,
+    required this.chainLength,
     required this.sendState,
     this.refusalReason,
   });
@@ -367,6 +400,7 @@ class CompletionEventRow extends DataClass
     if (!nullToAbsent || replacesEventId != null) {
       map['replaces_event_id'] = Variable<String>(replacesEventId);
     }
+    map['chain_length'] = Variable<int>(chainLength);
     map['send_state'] = Variable<String>(sendState);
     if (!nullToAbsent || refusalReason != null) {
       map['refusal_reason'] = Variable<String>(refusalReason);
@@ -387,6 +421,7 @@ class CompletionEventRow extends DataClass
       replacesEventId: replacesEventId == null && nullToAbsent
           ? const Value.absent()
           : Value(replacesEventId),
+      chainLength: Value(chainLength),
       sendState: Value(sendState),
       refusalReason: refusalReason == null && nullToAbsent
           ? const Value.absent()
@@ -409,6 +444,7 @@ class CompletionEventRow extends DataClass
       tappedAtUtcMs: serializer.fromJson<int>(json['tappedAtUtcMs']),
       utcOffsetMinutes: serializer.fromJson<int>(json['utcOffsetMinutes']),
       replacesEventId: serializer.fromJson<String?>(json['replacesEventId']),
+      chainLength: serializer.fromJson<int>(json['chainLength']),
       sendState: serializer.fromJson<String>(json['sendState']),
       refusalReason: serializer.fromJson<String?>(json['refusalReason']),
     );
@@ -426,6 +462,7 @@ class CompletionEventRow extends DataClass
       'tappedAtUtcMs': serializer.toJson<int>(tappedAtUtcMs),
       'utcOffsetMinutes': serializer.toJson<int>(utcOffsetMinutes),
       'replacesEventId': serializer.toJson<String?>(replacesEventId),
+      'chainLength': serializer.toJson<int>(chainLength),
       'sendState': serializer.toJson<String>(sendState),
       'refusalReason': serializer.toJson<String?>(refusalReason),
     };
@@ -441,6 +478,7 @@ class CompletionEventRow extends DataClass
     int? tappedAtUtcMs,
     int? utcOffsetMinutes,
     Value<String?> replacesEventId = const Value.absent(),
+    int? chainLength,
     String? sendState,
     Value<String?> refusalReason = const Value.absent(),
   }) => CompletionEventRow(
@@ -455,6 +493,7 @@ class CompletionEventRow extends DataClass
     replacesEventId: replacesEventId.present
         ? replacesEventId.value
         : this.replacesEventId,
+    chainLength: chainLength ?? this.chainLength,
     sendState: sendState ?? this.sendState,
     refusalReason: refusalReason.present
         ? refusalReason.value
@@ -477,6 +516,9 @@ class CompletionEventRow extends DataClass
       replacesEventId: data.replacesEventId.present
           ? data.replacesEventId.value
           : this.replacesEventId,
+      chainLength: data.chainLength.present
+          ? data.chainLength.value
+          : this.chainLength,
       sendState: data.sendState.present ? data.sendState.value : this.sendState,
       refusalReason: data.refusalReason.present
           ? data.refusalReason.value
@@ -496,6 +538,7 @@ class CompletionEventRow extends DataClass
           ..write('tappedAtUtcMs: $tappedAtUtcMs, ')
           ..write('utcOffsetMinutes: $utcOffsetMinutes, ')
           ..write('replacesEventId: $replacesEventId, ')
+          ..write('chainLength: $chainLength, ')
           ..write('sendState: $sendState, ')
           ..write('refusalReason: $refusalReason')
           ..write(')'))
@@ -513,6 +556,7 @@ class CompletionEventRow extends DataClass
     tappedAtUtcMs,
     utcOffsetMinutes,
     replacesEventId,
+    chainLength,
     sendState,
     refusalReason,
   );
@@ -529,6 +573,7 @@ class CompletionEventRow extends DataClass
           other.tappedAtUtcMs == this.tappedAtUtcMs &&
           other.utcOffsetMinutes == this.utcOffsetMinutes &&
           other.replacesEventId == this.replacesEventId &&
+          other.chainLength == this.chainLength &&
           other.sendState == this.sendState &&
           other.refusalReason == this.refusalReason);
 }
@@ -543,6 +588,7 @@ class CompletionEventsCompanion extends UpdateCompanion<CompletionEventRow> {
   final Value<int> tappedAtUtcMs;
   final Value<int> utcOffsetMinutes;
   final Value<String?> replacesEventId;
+  final Value<int> chainLength;
   final Value<String> sendState;
   final Value<String?> refusalReason;
   final Value<int> rowid;
@@ -556,6 +602,7 @@ class CompletionEventsCompanion extends UpdateCompanion<CompletionEventRow> {
     this.tappedAtUtcMs = const Value.absent(),
     this.utcOffsetMinutes = const Value.absent(),
     this.replacesEventId = const Value.absent(),
+    this.chainLength = const Value.absent(),
     this.sendState = const Value.absent(),
     this.refusalReason = const Value.absent(),
     this.rowid = const Value.absent(),
@@ -570,6 +617,7 @@ class CompletionEventsCompanion extends UpdateCompanion<CompletionEventRow> {
     required int tappedAtUtcMs,
     required int utcOffsetMinutes,
     this.replacesEventId = const Value.absent(),
+    this.chainLength = const Value.absent(),
     this.sendState = const Value.absent(),
     this.refusalReason = const Value.absent(),
     this.rowid = const Value.absent(),
@@ -591,6 +639,7 @@ class CompletionEventsCompanion extends UpdateCompanion<CompletionEventRow> {
     Expression<int>? tappedAtUtcMs,
     Expression<int>? utcOffsetMinutes,
     Expression<String>? replacesEventId,
+    Expression<int>? chainLength,
     Expression<String>? sendState,
     Expression<String>? refusalReason,
     Expression<int>? rowid,
@@ -605,6 +654,7 @@ class CompletionEventsCompanion extends UpdateCompanion<CompletionEventRow> {
       if (tappedAtUtcMs != null) 'tapped_at_utc_ms': tappedAtUtcMs,
       if (utcOffsetMinutes != null) 'utc_offset_minutes': utcOffsetMinutes,
       if (replacesEventId != null) 'replaces_event_id': replacesEventId,
+      if (chainLength != null) 'chain_length': chainLength,
       if (sendState != null) 'send_state': sendState,
       if (refusalReason != null) 'refusal_reason': refusalReason,
       if (rowid != null) 'rowid': rowid,
@@ -621,6 +671,7 @@ class CompletionEventsCompanion extends UpdateCompanion<CompletionEventRow> {
     Value<int>? tappedAtUtcMs,
     Value<int>? utcOffsetMinutes,
     Value<String?>? replacesEventId,
+    Value<int>? chainLength,
     Value<String>? sendState,
     Value<String?>? refusalReason,
     Value<int>? rowid,
@@ -635,6 +686,7 @@ class CompletionEventsCompanion extends UpdateCompanion<CompletionEventRow> {
       tappedAtUtcMs: tappedAtUtcMs ?? this.tappedAtUtcMs,
       utcOffsetMinutes: utcOffsetMinutes ?? this.utcOffsetMinutes,
       replacesEventId: replacesEventId ?? this.replacesEventId,
+      chainLength: chainLength ?? this.chainLength,
       sendState: sendState ?? this.sendState,
       refusalReason: refusalReason ?? this.refusalReason,
       rowid: rowid ?? this.rowid,
@@ -671,6 +723,9 @@ class CompletionEventsCompanion extends UpdateCompanion<CompletionEventRow> {
     if (replacesEventId.present) {
       map['replaces_event_id'] = Variable<String>(replacesEventId.value);
     }
+    if (chainLength.present) {
+      map['chain_length'] = Variable<int>(chainLength.value);
+    }
     if (sendState.present) {
       map['send_state'] = Variable<String>(sendState.value);
     }
@@ -695,6 +750,7 @@ class CompletionEventsCompanion extends UpdateCompanion<CompletionEventRow> {
           ..write('tappedAtUtcMs: $tappedAtUtcMs, ')
           ..write('utcOffsetMinutes: $utcOffsetMinutes, ')
           ..write('replacesEventId: $replacesEventId, ')
+          ..write('chainLength: $chainLength, ')
           ..write('sendState: $sendState, ')
           ..write('refusalReason: $refusalReason, ')
           ..write('rowid: $rowid')
@@ -5346,6 +5402,7 @@ typedef $$CompletionEventsTableCreateCompanionBuilder =
       required int tappedAtUtcMs,
       required int utcOffsetMinutes,
       Value<String?> replacesEventId,
+      Value<int> chainLength,
       Value<String> sendState,
       Value<String?> refusalReason,
       Value<int> rowid,
@@ -5361,6 +5418,7 @@ typedef $$CompletionEventsTableUpdateCompanionBuilder =
       Value<int> tappedAtUtcMs,
       Value<int> utcOffsetMinutes,
       Value<String?> replacesEventId,
+      Value<int> chainLength,
       Value<String> sendState,
       Value<String?> refusalReason,
       Value<int> rowid,
@@ -5417,6 +5475,11 @@ class $$CompletionEventsTableFilterComposer
 
   ColumnFilters<String> get replacesEventId => $composableBuilder(
     column: $table.replacesEventId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get chainLength => $composableBuilder(
+    column: $table.chainLength,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -5485,6 +5548,11 @@ class $$CompletionEventsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get chainLength => $composableBuilder(
+    column: $table.chainLength,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get sendState => $composableBuilder(
     column: $table.sendState,
     builder: (column) => ColumnOrderings(column),
@@ -5535,6 +5603,11 @@ class $$CompletionEventsTableAnnotationComposer
 
   GeneratedColumn<String> get replacesEventId => $composableBuilder(
     column: $table.replacesEventId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get chainLength => $composableBuilder(
+    column: $table.chainLength,
     builder: (column) => column,
   );
 
@@ -5593,6 +5666,7 @@ class $$CompletionEventsTableTableManager
                 Value<int> tappedAtUtcMs = const Value.absent(),
                 Value<int> utcOffsetMinutes = const Value.absent(),
                 Value<String?> replacesEventId = const Value.absent(),
+                Value<int> chainLength = const Value.absent(),
                 Value<String> sendState = const Value.absent(),
                 Value<String?> refusalReason = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
@@ -5606,6 +5680,7 @@ class $$CompletionEventsTableTableManager
                 tappedAtUtcMs: tappedAtUtcMs,
                 utcOffsetMinutes: utcOffsetMinutes,
                 replacesEventId: replacesEventId,
+                chainLength: chainLength,
                 sendState: sendState,
                 refusalReason: refusalReason,
                 rowid: rowid,
@@ -5621,6 +5696,7 @@ class $$CompletionEventsTableTableManager
                 required int tappedAtUtcMs,
                 required int utcOffsetMinutes,
                 Value<String?> replacesEventId = const Value.absent(),
+                Value<int> chainLength = const Value.absent(),
                 Value<String> sendState = const Value.absent(),
                 Value<String?> refusalReason = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
@@ -5634,6 +5710,7 @@ class $$CompletionEventsTableTableManager
                 tappedAtUtcMs: tappedAtUtcMs,
                 utcOffsetMinutes: utcOffsetMinutes,
                 replacesEventId: replacesEventId,
+                chainLength: chainLength,
                 sendState: sendState,
                 refusalReason: refusalReason,
                 rowid: rowid,

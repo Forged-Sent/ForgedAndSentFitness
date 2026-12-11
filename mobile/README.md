@@ -33,7 +33,7 @@ dart run build_runner build
 
 ### Changing a table means a new schema version
 
-The database is at schema version 5. A member's file may be at any earlier version, so every change to a table is a migration, and it is tested. The schema of each version is frozen in `drift_schemas/`. After changing a table:
+The database is at schema version 6. A member's file may be at any earlier version, so every change to a table is a migration, and it is tested. The schema of each version is frozen in `drift_schemas/`. After changing a table:
 
 1. Raise `schemaVersion` in `lib/src/storage/app_database.dart` and add a step to `_upgradeSteps` there.
 2. Regenerate, in this order:
@@ -126,7 +126,7 @@ It passed on 2026-11-22 on `FS_S1_Restart_API_36`, a Sunday, with the clock move
 
 ## The upgrade test
 
-Three files prove that this build can be installed over the one before it: a database at schema version 2 (the day's boxes and the journal) becomes this build's version, 4 (the workout tables, and the superset mark a session keeps), with nothing lost. Part 1 runs from a checkout of the older build, so it is copied there first; it uses only what both builds have.
+Three files prove that this build can be installed over the one before it: a database at schema version 2 (the day's boxes and the journal) becomes this build's version, 6 (the workout tables, the superset mark a session keeps, each event's chain length for rule R2, and the send states sync needs), with nothing lost. The device run of this test was recorded before version 5; it has not been run on a device at version 6 (NOT VERIFIED). Part 1 runs from a checkout of the older build, so it is copied there first; it uses only what both builds have.
 
 ```sh
 # in a checkout of the older build (main before S3), after copying
