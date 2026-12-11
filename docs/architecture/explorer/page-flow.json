@@ -2090,7 +2090,8 @@
       ],
       "work": [
         "S0 Design foundation",
-        "The phone's status bar can be read on the brand bar"
+        "The phone's status bar can be read on the brand bar",
+        "Words fit at the largest text sizes"
       ],
       "prompts": [
         "p04",
@@ -2451,7 +2452,8 @@
         }
       ],
       "work": [
-        "S1 Today and Devotional"
+        "S1 Today and Devotional",
+        "Words fit at the largest text sizes"
       ],
       "prompts": [
         "p05",
@@ -2745,7 +2747,8 @@
         "S1 Today and Devotional",
         "S1b v254 readings",
         "The reading's labels without slashes; Crossway's current notice",
-        "\"Save to my journal\" stays in view while he writes"
+        "\"Save to my journal\" stays in view while he writes",
+        "Words fit at the largest text sizes"
       ],
       "prompts": [
         "p05",
@@ -4163,7 +4166,8 @@
         "S3 Workout logging",
         "Finish closes the set boxes",
         "A started workout opens without the program",
-        "Midnight before Start says it is a new day"
+        "Midnight before Start says it is a new day",
+        "Words fit at the largest text sizes"
       ],
       "prompts": [
         "p07",

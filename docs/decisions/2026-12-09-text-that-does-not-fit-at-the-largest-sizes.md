@@ -2,13 +2,15 @@
 kind: decision
 decision_id: 2026-12-09-text-that-does-not-fit-at-the-largest-sizes
 title: What should a built screen do where its words do not fit at the largest text sizes?
-status: open
-decided_on:
+status: decided
+decided_on: 2026-12-10
 decided_by: maintainer
 recorded_from: the overnight run of 2026-12-09 on the Mac (device tests of S0 to S3 on iPhone simulators)
 affects: FNS-004, FNS-003, FNS-002
 supersedes: none
 code: Workout-Q21
+option: A
+updated: FNS-004, FNS-003, FNS-002, docs/design/DESIGN-SYSTEM.md, docs/knowledge/WORK.md
 ---
 
 ## Question
@@ -77,12 +79,29 @@ The device tests of S0 to S3 walked every built screen on iPhone simulators at t
 
 ## Answer
 
-Not answered yet.
+> Workout-Q21: A, fix all six.
+
+The maintainer's comment of 2026-12-10 on pull request #173, quoted whole. A is "Fix all six": choices 1a, 2a, 3a, 4a, 5a and 6a above.
 
 ## Consequences
 
-Until this is answered nothing changes: the six stay as they are and are listed as findings of the device tests of S0 to S3 (pull request #170). Whichever is chosen, a fix is a pull request of its own on the built screen, with a widget test that fails first, the contract and the design system page updated in the same pull request, and a device run on the iPhone simulators; a golden image that changes is compared and approved on Windows. No feature contract covers the tab bar, so 5a and 5b update only the design system page. Choice 1c and every "write it into the contract" choice (1b, 2c, 3c, 4c, 6c if it is written into FNS-002, and C) change the words of an approved contract and need the maintainer's approval of that change; 3b changes how the workout page scrolls against the prototype. This record does not decide what the app does at sizes the phone does not offer, or on Android, where none of this was run.
+The six are fixed in the pull request that records this answer (#173), each with a widget test at the large size that failed before its fix, in `mobile/test/app/largest_text_sizes_test.dart`:
+
+1. **The journal hint** takes the lines it needs, as many as the box may grow to (`mobile/lib/src/design/fs_text_area.dart`).
+2. **"+ added"**, and any other grey word of an empty number box, is drawn smaller, by just enough to fit, where it is wider than its box (`mobile/lib/src/design/fs_number_field.dart`).
+3. **The workout page's top**, the "‹ Back" row and the clock, scrolls with the list where the list would otherwise have less room than one number box is tall, and the box he is typing in is brought into view (`mobile/lib/src/features/workout/presentation/workout_page.dart`). On the phones and sizes tested that is the smallest iPhone at 3.12 times with the keyboard open; a window short enough does the same at the default size.
+4. **The set label** is drawn smaller, by just enough for "SET" to fit its column, where that word is wider than the column (a new shared widget, `mobile/lib/src/design/fs_whole_words.dart`).
+5. **The tab labels** each keep 4 points at each side inside their tab (`mobile/lib/src/design/fs_shell.dart`).
+6. **Today's streak line** takes a row of its own above the round buttons where one of its words is wider than the room the buttons leave (`mobile/lib/src/design/fs_hero_header.dart`). That depends on the screen's width as well as the text size: on a screen narrower than 327 points it does so at the default size too, where "YESTERDAY." was broken in two before.
+
+Each fix changes only what did not fit. At the default text size, on the 390 by 844 screen the golden images are drawn on, on an iPhone 17 (402 by 874) and on an iPhone SE (375 by 667), every one of the six is laid out as before, which a test for each shows. The golden images are compared on Windows only, and no image file is changed by that pull request.
+
+FNS-002, FNS-003 and FNS-004 each gain a section that says what was built for this answer, and the design system page says what each shared widget now does; none of the approved words of the three contracts is changed. No feature contract covers the tab bar.
+
+This record does not decide what the app does at sizes the phone does not offer, or on Android, where none of this was run. It does not cover other words that may break at the largest sizes: the walk does not look for a word broken across lines, and last time's value under the set label stands in the same narrow column.
 
 ## Source
 
 Found by the device tests that walk every built screen (`mobile/integration_test/screens_audit_test.dart`, pull request #170, branch `claude/verify-s0-s3-ios`), run on iPhone simulators (iOS 27.2) on 2026-12-09: the iPhone 17, an iPhone SE (3rd generation) and the iPhone 18 Pro Max, at the default size, 1.94 times and 3.12 times. Written up in the report of that run as findings, not contract defects. The maintainer's instructions for the overnight run of 2026-12-09 asked for findings 1 to 3 as one open record, and for any further layout question found that night to be added to it: finding 4 was seen in the pictures taken for this record that evening, with a device test made only for the pictures and not in the repository, on the same simulators (iOS 27.2). Findings 5 and 6 were seen in the pictures of the same walk, run again on the SE at 3.12 times in the early hours of 2026-12-10 for pull request #170's device tests, and compared with the walk's pictures of the night before on the iPhone 18 Pro Max. The pictures and logs are on the Mac where the tests ran, not in the repository. A simulator is not a phone; nothing here was seen on a real iPhone or on Android.
+
+Answered in the maintainer's comment of 2026-12-10 on pull request #173, branch `claude/open-layout-questions`, which also carries the six fixes. It is decided only once he merges that pull request.
