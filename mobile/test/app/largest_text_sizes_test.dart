@@ -423,6 +423,60 @@ void main() {
       expect(hasKeyboard(tester), isTrue);
     });
 
+    // The page decides from the height its top had when it was last laid
+    // out. For a new text size it does not know that height until it has
+    // laid the top out once, so there it is right one frame late.
+    testWidgets('when the text size is turned up under an open keyboard, the '
+        'top scrolls with the list from the second frame on', (tester) async {
+      await tapTheFirstBox(tester, size: _iphoneSe, statusBar: seStatusBar);
+      await openKeyboard(tester, seKeyboard);
+      expect(topScrolls(tester), isFalse);
+
+      tester.platformDispatcher.textScaleFactorTestValue = 2.6;
+      await tester.pump();
+      // The first frame: the top still fixed, and the list squeezed under
+      // it to less than a box.
+      expect(topScrolls(tester), isFalse);
+      expect(
+        list(tester).height,
+        lessThan(
+          FsNumberField.heightOf(tester.element(find.byType(WorkoutPage))),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+
+      await tester.pump();
+      expect(topScrolls(tester), isTrue);
+      await tester.pumpAndSettle();
+      expect(hasKeyboard(tester), isTrue);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('where that first frame has a top taller than the page, the '
+        'page overflows for that one frame, as it did before, and is right '
+        'in the next', (tester) async {
+      await tapTheFirstBox(tester, size: _iphoneSe, statusBar: seStatusBar);
+      // A keyboard taller than the iPhone SE's.
+      await openKeyboard(tester, 260);
+      expect(topScrolls(tester), isFalse);
+      expect(tester.takeException(), isNull);
+
+      tester.platformDispatcher.textScaleFactorTestValue = _largest;
+      await tester.pump();
+      final first = tester.takeException();
+      expect(first, isA<FlutterError>());
+      expect(first.toString(), contains('overflowed'));
+
+      await tester.pump();
+      expect(topScrolls(tester), isTrue);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      // The box has kept the keyboard. Where the list shows it is another
+      // matter: every row changed its height with the text size, as it
+      // does on any page, so he may have to scroll to it.
+      expect(hasKeyboard(tester), isTrue);
+    });
+
     for (final scale in <double>[1, 2, _largest]) {
       testWidgets('the room the page keeps for a box is the height of a box '
           'at $scale times the text size', (tester) async {

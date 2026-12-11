@@ -410,7 +410,8 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
   /// a frame late only when the top's height was not known for this width
   /// and text size while the page was already too short: when the page is
   /// opened into such a window, or the text size changes under an open
-  /// keyboard.
+  /// keyboard. In that frame the list is squeezed under the fixed top,
+  /// and a top taller than the page overflows, as it always did.
   void _noteFixedTop(
     (double, TextScaler, bool, bool) measuredFor,
     double pageHeight,
@@ -428,7 +429,10 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
 
   /// After the top has begun to scroll with the list: brings the box he
   /// is typing in into view. The box does this itself when the keyboard
-  /// comes up; this is for a top that moved a frame after it.
+  /// comes up; this is for a top that moved a frame after it. It can do
+  /// nothing for a box the list no longer lays out, as after a change of
+  /// text size, when every row has a new height: that box keeps the
+  /// keyboard, and he scrolls to it.
   void _showTheBoxHeTypesIn() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
