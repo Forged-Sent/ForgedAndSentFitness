@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderProxyBox;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/clock.dart';
@@ -17,6 +18,7 @@ import '../../../design/fs_page_bar.dart';
 import '../../../design/fs_tokens.dart';
 import '../../../design/fs_typography.dart';
 import '../../../design/fs_typography_workout.dart';
+import '../../../design/fs_whole_words.dart';
 import '../../today/presentation/today_page.dart' show notSavedNotice;
 import '../application/rest_alert_keeper.dart';
 import '../data/workout_library.dart';
@@ -136,6 +138,25 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
   bool _finishing = false;
 
   final ScrollController _scroll = ScrollController();
+
+  /// How tall the page's top was when it was last laid out: the "‹ Back"
+  /// row and, in a workout, the clock. It is the same height whether it
+  /// stands fixed above the list or scrolls with it. Null until it has
+  /// been laid out once. See [_topMeasuredFor] and the page's `build`.
+  double? _topHeight;
+
+  /// What [_topHeight] was measured for: the page's width, the text size
+  /// and bold text. For anything else it says nothing. Whether the clock is
+  /// there is left out: the clock comes when he starts the workout, with
+  /// no keyboard open, and the top's new height is measured in that frame
+  /// and acted on from the next. Were the height forgotten there, the top
+  /// would be drawn in the list for that frame, and on a page scrolled a
+  /// little "‹ Back" would jump at the default text size.
+  (double, TextScaler, bool)? _topMeasuredFor;
+
+  /// Whether the top scrolls with the list in the frame last built, in
+  /// place of standing fixed above it.
+  bool _topScrolls = false;
 
   /// When the phone puts the app in the background it may stop it at any
   /// moment. Every change is already on its way to the store; this waits
@@ -388,6 +409,53 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
     if (_scroll.hasClients) _scroll.jumpTo(0);
   }
 
+  /// Records how tall the top is, each time it is laid out, wherever it
+  /// stands. If the page should then be arranged the other way, it is
+  /// from the next frame on.
+  ///
+  /// `build` arranges the page from the height it knows. Where it knows
+  /// none for this width and text size, as in the page's first frame or
+  /// after the text size changed, it puts the top in the list: drawn there
+  /// at the list's start it is where it would stand fixed, and it can
+  /// never be squeezed or overflow. The next frame stands it fixed again
+  /// wherever the list then has room for a box. The top's height is the
+  /// same both ways, so the page cannot go back and forth.
+  void _noteTopHeight(
+    (double, TextScaler, bool) measuredFor,
+    double height,
+    double pageHeight,
+    double boxHeight,
+  ) {
+    if (measuredFor == _topMeasuredFor && height == _topHeight) return;
+    _topHeight = height;
+    _topMeasuredFor = measuredFor;
+    if ((pageHeight - height < boxHeight) != _topScrolls) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) setState(() {});
+      });
+    }
+  }
+
+  /// After a top that stood fixed has begun to scroll with the list:
+  /// brings the box he is typing in into view. The box does this itself
+  /// when the keyboard comes up; this is for a top that moved a frame
+  /// after it. It can do nothing for a box the list no longer lays out,
+  /// as after a change of text size, when every row has a new height:
+  /// that box keeps the keyboard and what he typed, and he scrolls to it.
+  void _showTheBoxHeTypesIn() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final focused = FocusManager.instance.primaryFocus?.context;
+      if (focused == null ||
+          focused.findAncestorStateOfType<_WorkoutPageState>() != this) {
+        return;
+      }
+      final box = focused.findRenderObject();
+      // The same margin a text field keeps around its own cursor.
+      box?.showOnScreen(rect: box.paintBounds.inflate(20));
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(workoutViewModelProvider(widget.day));
@@ -450,212 +518,299 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
       title = 'No workout on this day.';
     }
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: <Widget>[
-        bar,
-        if (session != null)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              FsSpacing.page,
-              8,
-              FsSpacing.page,
-              4,
-            ),
-            child: _ClockBar(session: session),
+    // Every row of the list has a key of its own. A line that comes or
+    // goes above the set rows ("That did not save", "It is a new day")
+    // then moves the rows under it, and they keep their boxes: the box he
+    // is typing in keeps the keyboard and what he typed. Without keys the
+    // list matches rows by place, and each row under the line would be
+    // built again from what is stored.
+    final rows = <Widget>[
+      if (meta != null) ...<Widget>[
+        FsLabelCaps(
+          meta,
+          key: const ValueKey<String>('fs-workout-row-meta'),
+          style: FsWorkoutText.meta,
+          color: colors.textMuted,
+        ),
+        const SizedBox(
+          key: ValueKey<String>('fs-workout-row-meta-gap'),
+          height: 2,
+        ),
+      ],
+      Semantics(
+        key: const ValueKey<String>('fs-workout-row-title'),
+        header: true,
+        child: Text(
+          meta == null ? title : title.toUpperCase(),
+          semanticsLabel: title,
+          style: meta == null
+              ? FsText.body.copyWith(color: colors.text)
+              : FsWorkoutText.pageTitle.copyWith(color: colors.text),
+        ),
+      ),
+      if (!view.durable)
+        _Notice(
+          notSavedNotice,
+          key: const ValueKey<String>('fs-workout-row-not-durable'),
+          color: colors.danger,
+        ),
+      if (_isNewDay(view))
+        _Notice(
+          workoutNewDayNotice,
+          key: const ValueKey<String>('fs-workout-new-day'),
+          color: colors.highlight,
+          live: true,
+        ),
+      if (_unsaved.isNotEmpty)
+        _Notice(
+          workoutSaveFailedNotice,
+          key: const ValueKey<String>('fs-workout-save-failed'),
+          color: colors.danger,
+          live: true,
+        ),
+      if (view.canStart) ...<Widget>[
+        const SizedBox(
+          key: ValueKey<String>('fs-workout-row-start-gap'),
+          height: 14,
+        ),
+        ConstrainedBox(
+          key: const ValueKey<String>('fs-workout-row-start'),
+          constraints: const BoxConstraints(minHeight: 60),
+          child: FsButton(
+            key: const ValueKey<String>('fs-start-workout'),
+            // v254's words for it (decision Q1). The prototype on
+            // `main` says "Start workout".
+            label: 'Pray, then train',
+            onPressed: _busy ? null : _start,
           ),
-        Expanded(
-          child: ListView(
-            controller: _scroll,
-            padding: const EdgeInsets.fromLTRB(
-              FsSpacing.page,
-              10,
-              FsSpacing.page,
-              FsSpacing.pageBottom,
+        ),
+      ] else if (session == null &&
+          (planDay?.isTrain ?? false) &&
+          // The new-day line says this already, and what to do.
+          !_isNewDay(view))
+        _Notice(
+          view.day.compareTo(view.today) < 0
+              ? 'No workout was logged on this day.'
+              : 'You can start this workout on its day.',
+          key: const ValueKey<String>('fs-workout-row-not-started'),
+          color: colors.textMuted,
+        ),
+      if (view.live)
+        _Notice(
+          'Started ${clockTime(session!.startedAtWallClock)}. '
+          'Log each set, then rest.',
+          key: const ValueKey<String>('fs-workout-row-started'),
+          color: colors.textMuted,
+        ),
+      if (view.live && alertsOff)
+        _Notice(
+          restAlertsOffNotice,
+          key: const ValueKey<String>('fs-rest-alerts-off'),
+          color: colors.textMuted,
+        ),
+      if (view.live && alertsLate) ...<Widget>[
+        _Notice(
+          restAlertsLateNotice,
+          key: const ValueKey<String>('fs-rest-alerts-late'),
+          color: colors.textMuted,
+        ),
+        const SizedBox(
+          key: ValueKey<String>('fs-workout-row-on-time-gap'),
+          height: 8,
+        ),
+        Align(
+          key: const ValueKey<String>('fs-workout-row-on-time'),
+          alignment: AlignmentDirectional.centerStart,
+          child: FsButton.mini(
+            key: const ValueKey<String>('fs-rest-alerts-on-time'),
+            label: restAlertsOnTimeSetting,
+            semanticLabel: 'Open the phone\u2019s Alarms and reminders setting',
+            onPressed: () => unawaited(
+              ref.read(restAlertKeeperProvider).openOnTimeSetting(),
             ),
-            // Every row of this list has a key of its own. A line that comes
-            // or goes above the set rows ("That did not save", "It is a new
-            // day") then moves the rows under it, and they keep their
-            // boxes: the box he is typing in keeps the keyboard and what he
-            // typed. Without keys the list matches rows by place, and each
-            // row under the line would be built again from what is stored.
-            children: <Widget>[
-              if (meta != null) ...<Widget>[
-                FsLabelCaps(
-                  meta,
-                  key: const ValueKey<String>('fs-workout-row-meta'),
-                  style: FsWorkoutText.meta,
-                  color: colors.textMuted,
-                ),
-                const SizedBox(
-                  key: ValueKey<String>('fs-workout-row-meta-gap'),
-                  height: 2,
-                ),
-              ],
-              Semantics(
-                key: const ValueKey<String>('fs-workout-row-title'),
-                header: true,
-                child: Text(
-                  meta == null ? title : title.toUpperCase(),
-                  semanticsLabel: title,
-                  style: meta == null
-                      ? FsText.body.copyWith(color: colors.text)
-                      : FsWorkoutText.pageTitle.copyWith(color: colors.text),
-                ),
-              ),
-              if (!view.durable)
-                _Notice(
-                  notSavedNotice,
-                  key: const ValueKey<String>('fs-workout-row-not-durable'),
-                  color: colors.danger,
-                ),
-              if (_isNewDay(view))
-                _Notice(
-                  workoutNewDayNotice,
-                  key: const ValueKey<String>('fs-workout-new-day'),
-                  color: colors.highlight,
-                  live: true,
-                ),
-              if (_unsaved.isNotEmpty)
-                _Notice(
-                  workoutSaveFailedNotice,
-                  key: const ValueKey<String>('fs-workout-save-failed'),
-                  color: colors.danger,
-                  live: true,
-                ),
-              if (view.canStart) ...<Widget>[
-                const SizedBox(
-                  key: ValueKey<String>('fs-workout-row-start-gap'),
-                  height: 14,
-                ),
-                ConstrainedBox(
-                  key: const ValueKey<String>('fs-workout-row-start'),
-                  constraints: const BoxConstraints(minHeight: 60),
-                  child: FsButton(
-                    key: const ValueKey<String>('fs-start-workout'),
-                    // v254's words for it (decision Q1). The prototype on
-                    // `main` says "Start workout".
-                    label: 'Pray, then train',
-                    onPressed: _busy ? null : _start,
-                  ),
-                ),
-              ] else if (session == null &&
-                  (planDay?.isTrain ?? false) &&
-                  // The new-day line says this already, and what to do.
-                  !_isNewDay(view))
-                _Notice(
-                  view.day.compareTo(view.today) < 0
-                      ? 'No workout was logged on this day.'
-                      : 'You can start this workout on its day.',
-                  key: const ValueKey<String>('fs-workout-row-not-started'),
-                  color: colors.textMuted,
-                ),
-              if (view.live)
-                _Notice(
-                  'Started ${clockTime(session!.startedAtWallClock)}. '
-                  'Log each set, then rest.',
-                  key: const ValueKey<String>('fs-workout-row-started'),
-                  color: colors.textMuted,
-                ),
-              if (view.live && alertsOff)
-                _Notice(
-                  restAlertsOffNotice,
-                  key: const ValueKey<String>('fs-rest-alerts-off'),
-                  color: colors.textMuted,
-                ),
-              if (view.live && alertsLate) ...<Widget>[
-                _Notice(
-                  restAlertsLateNotice,
-                  key: const ValueKey<String>('fs-rest-alerts-late'),
-                  color: colors.textMuted,
-                ),
-                const SizedBox(
-                  key: ValueKey<String>('fs-workout-row-on-time-gap'),
-                  height: 8,
-                ),
-                Align(
-                  key: const ValueKey<String>('fs-workout-row-on-time'),
-                  alignment: AlignmentDirectional.centerStart,
-                  child: FsButton.mini(
-                    key: const ValueKey<String>('fs-rest-alerts-on-time'),
-                    label: restAlertsOnTimeSetting,
-                    semanticLabel:
-                        'Open the phone\u2019s Alarms and reminders setting',
-                    onPressed: () => unawaited(
-                      ref.read(restAlertKeeperProvider).openOnTimeSetting(),
-                    ),
-                  ),
-                ),
-              ],
-              const SizedBox(
-                key: ValueKey<String>('fs-workout-row-exercises-gap'),
-                height: 12,
-              ),
-              if (session == null)
-                ..._withSupersets(
-                  <Widget>[
-                    for (var i = 0; i < view.planned.length; i++)
-                      _ExerciseFrame(
-                        key: ValueKey<String>('fs-workout-row-planned-$i'),
-                        name: view.planned[i].name,
-                        prescription: view.planned[i].prescription,
-                        supersetLabel: view.planned[i].supersetLabel,
-                      ),
-                  ],
-                  <String?>[
-                    for (final line in view.planned) line.supersetLabel,
-                  ],
-                )
-              else if (session.finished)
-                _LockedSummary(
-                  key: const ValueKey<String>('fs-workout-row-summary'),
-                  session: session,
-                )
-              else ...<Widget>[
-                ..._withSupersets(<Widget>[
-                  for (var i = 0; i < session.exercises.length; i++)
-                    _LiveExercise(
-                      key: ValueKey<String>(
-                        'fs-workout-row-exercise-${session.exercises[i].id}',
-                      ),
-                      index: i,
-                      exercise: session.exercises[i],
-                      supersetLabel: i < view.supersetLabels.length
-                          ? view.supersetLabels[i]
-                          : null,
-                      lastTime: view.lastTimes[session.exercises[i].movementId],
-                      needsFixing: _needsFixing,
-                      removing: _removing,
-                      unsaved: _unsaved,
-                      onRemove: _removeSet,
-                      closed: _boxesClosed(session),
-                      model: _model,
-                      track: _track,
-                    ),
-                ], view.supersetLabels),
-                const SizedBox(
-                  key: ValueKey<String>('fs-workout-row-finish-gap'),
-                  height: 18,
-                ),
-                ConstrainedBox(
-                  key: const ValueKey<String>('fs-workout-row-finish'),
-                  constraints: const BoxConstraints(minHeight: 56),
-                  child: FsButton(
-                    key: const ValueKey<String>('fs-finish-workout'),
-                    label: 'Finish workout',
-                    onPressed: _busy ? null : _finish,
-                  ),
-                ),
-              ],
-            ],
           ),
         ),
       ],
+      const SizedBox(
+        key: ValueKey<String>('fs-workout-row-exercises-gap'),
+        height: 12,
+      ),
+      if (session == null)
+        ..._withSupersets(
+          <Widget>[
+            for (var i = 0; i < view.planned.length; i++)
+              _ExerciseFrame(
+                key: ValueKey<String>('fs-workout-row-planned-$i'),
+                name: view.planned[i].name,
+                prescription: view.planned[i].prescription,
+                supersetLabel: view.planned[i].supersetLabel,
+              ),
+          ],
+          <String?>[for (final line in view.planned) line.supersetLabel],
+        )
+      else if (session.finished)
+        _LockedSummary(
+          key: const ValueKey<String>('fs-workout-row-summary'),
+          session: session,
+        )
+      else ...<Widget>[
+        ..._withSupersets(<Widget>[
+          for (var i = 0; i < session.exercises.length; i++)
+            _LiveExercise(
+              key: ValueKey<String>(
+                'fs-workout-row-exercise-${session.exercises[i].id}',
+              ),
+              index: i,
+              exercise: session.exercises[i],
+              supersetLabel: i < view.supersetLabels.length
+                  ? view.supersetLabels[i]
+                  : null,
+              lastTime: view.lastTimes[session.exercises[i].movementId],
+              needsFixing: _needsFixing,
+              removing: _removing,
+              unsaved: _unsaved,
+              onRemove: _removeSet,
+              closed: _boxesClosed(session),
+              model: _model,
+              track: _track,
+            ),
+        ], view.supersetLabels),
+        const SizedBox(
+          key: ValueKey<String>('fs-workout-row-finish-gap'),
+          height: 18,
+        ),
+        ConstrainedBox(
+          key: const ValueKey<String>('fs-workout-row-finish'),
+          constraints: const BoxConstraints(minHeight: 56),
+          child: FsButton(
+            key: const ValueKey<String>('fs-finish-workout'),
+            label: 'Finish workout',
+            onPressed: _busy ? null : _finish,
+          ),
+        ),
+      ],
+    ];
+
+    // The "‹ Back" row and the clock stand fixed above the list wherever
+    // the list then has room for one number box. Where it would not, as
+    // on the smallest iPhone at the largest text size with the keyboard
+    // open, they become the first part of what scrolls, so the box he is
+    // typing in can be in view (decision Workout-Q21).
+    //
+    // The rows keep their place on the screen when the top moves: it
+    // takes as much room at the head of the scroll view as it gave up
+    // above it. The scroll view and its list of rows stay the same widgets
+    // in the same place, so every row keeps its boxes, and the box he is
+    // in its keyboard.
+    final top = <Widget>[
+      bar,
+      if (session != null)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            FsSpacing.page,
+            8,
+            FsSpacing.page,
+            4,
+          ),
+          child: _ClockBar(session: session),
+        ),
+    ];
+
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints page) {
+        final boxHeight = FsNumberField.heightOf(context);
+        final measuredFor = (
+          page.maxWidth,
+          MediaQuery.textScalerOf(context),
+          MediaQuery.boldTextOf(context),
+        );
+        final known = _topMeasuredFor == measuredFor && _topHeight != null;
+        final topScrolls = !known || page.maxHeight - _topHeight! < boxHeight;
+        // Only a page that had its top fixed and now has too little room,
+        // not one that does not know its top's height yet.
+        if (known && topScrolls && !_topScrolls) _showTheBoxHeTypesIn();
+        _topScrolls = topScrolls;
+
+        final measuredTop = _ReportsHeight(
+          key: const ValueKey<String>('fs-workout-top'),
+          onHeight: (double height) =>
+              _noteTopHeight(measuredFor, height, page.maxHeight, boxHeight),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: top,
+          ),
+        );
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            if (!topScrolls) measuredTop,
+            Expanded(
+              key: const ValueKey<String>('fs-workout-list'),
+              // With the rows alone this is what a `ListView` of them with
+              // this padding builds, and tells a screen reader.
+              child: CustomScrollView(
+                controller: _scroll,
+                semanticChildCount: rows.length,
+                slivers: <Widget>[
+                  if (topScrolls) SliverToBoxAdapter(child: measuredTop),
+                  SliverPadding(
+                    key: const ValueKey<String>('fs-workout-rows'),
+                    padding: const EdgeInsets.fromLTRB(
+                      FsSpacing.page,
+                      10,
+                      FsSpacing.page,
+                      FsSpacing.pageBottom,
+                    ),
+                    sliver: SliverList(delegate: SliverChildListDelegate(rows)),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 
   static String _meta(int week, int day, int minutes) =>
       'Week $week · Day $day${minutes > 0 ? ' · $minutes min' : ''}';
+}
+
+/// Tells [onHeight] how tall [child] is each time it is laid out. It
+/// draws [child] as it is and adds nothing a screen reader hears.
+///
+/// [onHeight] is called during layout: it may record the height, and must
+/// leave any rebuild to a later frame.
+class _ReportsHeight extends SingleChildRenderObjectWidget {
+  const _ReportsHeight({super.key, required this.onHeight, super.child});
+
+  final ValueChanged<double> onHeight;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderReportsHeight(onHeight);
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    _RenderReportsHeight renderObject,
+  ) {
+    renderObject.onHeight = onHeight;
+  }
+}
+
+class _RenderReportsHeight extends RenderProxyBox {
+  _RenderReportsHeight(this.onHeight);
+
+  ValueChanged<double> onHeight;
+
+  @override
+  void performLayout() {
+    super.performLayout();
+    onHeight(size.height);
+  }
 }
 
 /// A small line under the title that says where things stand.
@@ -1299,7 +1454,7 @@ class _SetRow extends StatelessWidget {
       child: Row(
         children: <Widget>[
           SizedBox(
-            width: 52,
+            width: _labelWidth,
             // The set's number and last time's value are one stop for a
             // screen reader; the two boxes after it name the set again.
             child: Semantics(
@@ -1308,12 +1463,15 @@ class _SetRow extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
-                  Text(
+                  // "SET" stays whole in this narrow column at the largest
+                  // text sizes, in smaller letters (decision Workout-Q21).
+                  FsWholeWords(
                     label.toUpperCase(),
                     semanticsLabel: label,
                     style: FsWorkoutText.setLabel.copyWith(
                       color: colors.textMuted,
                     ),
+                    width: _labelWidth,
                   ),
                   if (before != null)
                     Text(
@@ -1394,6 +1552,9 @@ class _SetRow extends StatelessWidget {
       ),
     );
   }
+
+  /// The width of the column the set's label stands in.
+  static const double _labelWidth = 52;
 
   /// Ramp sets each have their own target, shown in the empty box.
   bool get _ramp =>

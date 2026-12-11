@@ -40,6 +40,24 @@ class FsNumberField extends StatefulWidget {
   /// Draws the box outlined in the danger color: this number is missing.
   final bool invalid;
 
+  /// The space inside the box above what is typed, and below it.
+  static const double _padding = 13;
+
+  /// How tall the box is at the text size of [context]: one line of what
+  /// is typed, with the box's own space above and below it. A page uses it
+  /// to know how much room a box needs before it is built.
+  static double heightOf(BuildContext context) {
+    final line = TextPainter(
+      text: TextSpan(text: '0', style: FsWorkoutText.fieldValue),
+      textDirection: TextDirection.ltr,
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    )..layout();
+    final height = line.height + 2 * _padding;
+    line.dispose();
+    return height;
+  }
+
   /// "135" for 135, "132.5" for 132.5.
   static String format(double? value) {
     if (value == null) return '';
@@ -146,7 +164,7 @@ class _FsNumberFieldState extends State<FsNumberField> {
               fillColor: colors.surfaceRaised,
               contentPadding: const EdgeInsets.symmetric(
                 horizontal: 10,
-                vertical: 13,
+                vertical: FsNumberField._padding,
               ),
               border: resting,
               enabledBorder: resting,
@@ -168,14 +186,21 @@ class _FsNumberFieldState extends State<FsNumberField> {
               child: ExcludeSemantics(
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 6),
-                  child: Text(
-                    widget.hint,
-                    maxLines: 1,
-                    overflow: TextOverflow.fade,
-                    softWrap: false,
-                    style: FsWorkoutText.fieldValue.copyWith(
-                      color: colors.textMuted,
-                      fontWeight: FontWeight.w400,
+                  // Where the word is wider than the box, as "+ added" is
+                  // at the large text sizes, it is drawn smaller, by just
+                  // enough to fit, and never cut. Where it fits it is
+                  // drawn at its own size (decision Workout-Q21).
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      widget.hint,
+                      maxLines: 1,
+                      overflow: TextOverflow.fade,
+                      softWrap: false,
+                      style: FsWorkoutText.fieldValue.copyWith(
+                        color: colors.textMuted,
+                        fontWeight: FontWeight.w400,
+                      ),
                     ),
                   ),
                 ),

@@ -2086,11 +2086,17 @@
           "path": "docs/knowledge/PROTOTYPE-PARITY.md",
           "contains": "| App shell: brand bar, hero header, six-tab bar |",
           "label": "Parity row"
+        },
+        {
+          "path": "mobile/test/app/largest_text_sizes_test.dart",
+          "contains": "5. the six tab labels",
+          "label": "Tab labels at the largest text sizes"
         }
       ],
       "work": [
         "S0 Design foundation",
-        "The phone's status bar can be read on the brand bar"
+        "The phone's status bar can be read on the brand bar",
+        "Words fit at the largest text sizes"
       ],
       "prompts": [
         "p04",
@@ -2380,7 +2386,8 @@
         "mobile/test/features/today/streak_test.dart",
         "mobile/test/features/today/drift_day_repository_test.dart",
         "mobile/integration_test/restart_1_complete_test.dart",
-        "mobile/integration_test/restart_2_verify_test.dart"
+        "mobile/integration_test/restart_2_verify_test.dart",
+        "mobile/test/app/largest_text_sizes_test.dart"
       ],
       "routes": [
         {
@@ -2451,7 +2458,8 @@
         }
       ],
       "work": [
-        "S1 Today and Devotional"
+        "S1 Today and Devotional",
+        "Words fit at the largest text sizes"
       ],
       "prompts": [
         "p05",
@@ -2686,7 +2694,8 @@
       ],
       "tests": [
         "mobile/test/features/devotional/devotional_page_test.dart",
-        "mobile/test/features/devotional/bundled_content_test.dart"
+        "mobile/test/features/devotional/bundled_content_test.dart",
+        "mobile/test/app/largest_text_sizes_test.dart"
       ],
       "routes": [
         {
@@ -2745,7 +2754,8 @@
         "S1 Today and Devotional",
         "S1b v254 readings",
         "The reading's labels without slashes; Crossway's current notice",
-        "\"Save to my journal\" stays in view while he writes"
+        "\"Save to my journal\" stays in view while he writes",
+        "Words fit at the largest text sizes"
       ],
       "prompts": [
         "p05",
@@ -4066,7 +4076,8 @@
         "mobile/test/features/workout/rest_alert_test.dart",
         "mobile/test/features/workout/rest_alert_keeper_test.dart",
         "mobile/integration_test/workout_restart_1_start_test.dart",
-        "mobile/integration_test/workout_restart_2_finish_test.dart"
+        "mobile/integration_test/workout_restart_2_finish_test.dart",
+        "mobile/test/app/largest_text_sizes_test.dart"
       ],
       "routes": [
         {
@@ -4163,7 +4174,8 @@
         "S3 Workout logging",
         "Finish closes the set boxes",
         "A started workout opens without the program",
-        "Midnight before Start says it is a new day"
+        "Midnight before Start says it is a new day",
+        "Words fit at the largest text sizes"
       ],
       "prompts": [
         "p07",

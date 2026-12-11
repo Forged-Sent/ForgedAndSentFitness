@@ -192,6 +192,9 @@ class _Tab extends StatelessWidget {
   final bool current;
   final VoidCallback onTap;
 
+  /// The least space between a label and each side of its tab.
+  static const double _labelGap = 4;
+
   @override
   Widget build(BuildContext context) {
     final color = current ? FsColors.tabActive : FsColors.tabInactive;
@@ -224,14 +227,21 @@ class _Tab extends StatelessWidget {
               FsIcon(destination.icon, color: color),
               const SizedBox(height: 3),
               // Six tabs share the width, so a label shrinks before it
-              // spills when the text size is turned up.
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  destination.label.toUpperCase(),
-                  maxLines: 1,
-                  softWrap: false,
-                  style: FsText.tabLabel.copyWith(color: color),
+              // spills when the text size is turned up. It keeps a gap at
+              // each side inside its tab, so that at the largest sizes
+              // two labels never touch and read as one word (decision
+              // Workout-Q21). A label that fits with the gap is drawn at
+              // its own size, in the middle of its tab.
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: _labelGap),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    destination.label.toUpperCase(),
+                    maxLines: 1,
+                    softWrap: false,
+                    style: FsText.tabLabel.copyWith(color: color),
+                  ),
                 ),
               ),
             ],
