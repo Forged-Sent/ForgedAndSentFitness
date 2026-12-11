@@ -98,7 +98,7 @@ Each fix acts only where the words do not fit. At the default text size, on the 
 
 FNS-002, FNS-003 and FNS-004 each gain a section that says what was built for this answer, and the design system page says what each shared widget now does; none of the approved words of the three contracts is changed. No feature contract covers the tab bar.
 
-This record does not decide what the app does at sizes the phone does not offer, or on Android, where none of this was run. It does not cover other words that may break at the largest sizes: the walk does not look for a word broken across lines, and last time's value under the set label stands in the same narrow column. Page titles that break inside a word (Today's, Board's and Settings') are asked in the open record `2026-12-11-page-titles-that-break-inside-a-word`.
+This record does not decide what the app does at sizes the phone does not offer, or on Android, where none of this was run. It does not cover other words that may break at the largest sizes: the walk does not look for a word broken across lines, and last time's value under the set label stands in the same narrow column. Page titles that break inside a word (Today's, Board's and Settings') are answered in the record `2026-12-11-page-titles-that-break-inside-a-word`.
 
 ## Source
 

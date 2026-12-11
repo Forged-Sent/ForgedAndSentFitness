@@ -1,13 +1,14 @@
 ---
 kind: decision
 decision_id: 2026-12-11-page-titles-that-break-inside-a-word
-title: At the largest text sizes, may a page title break inside a word?
-status: open
-decided_on:
+title: At the largest text sizes, a page title stays in whole words and is drawn smaller where a word would break
+status: decided
+decided_on: 2026-12-11
 decided_by: maintainer
-recorded_from: pull request 173, while its pictures were taken on 2026-12-11
+recorded_from: conversation of 2026-12-11
 affects: FNS-002, FNS-015, FNS-006
 supersedes: none
+option: A
 ---
 
 ## Question
@@ -29,12 +30,16 @@ Already decided around it: Workout-Q21 (record `2026-12-09-text-that-does-not-fi
 
 ## Answer
 
-Not answered yet.
+> Yea record A
+
+The maintainer's message of 2026-12-11 in the project conversation, quoted as far as it answers this record; the rest of that message was about other work. A is "Every page title stays in whole words": where one of its words is wider than the room for the title, the whole title is drawn smaller, just enough for that word to fit, as the set label is.
 
 ## Consequences
 
-Waits on it: the page titles of Today, Board and Settings (the page header shared by every tab, `fs_hero_header.dart`), and the design system's lines on the largest text sizes. Nothing else is held for it. It does not decide other words that may break at the largest sizes, such as a button or a line in a card, nor whether the device walk looks for words broken across lines. Board (FNS-006) and Settings (FNS-015) are proposed, not approved; only their page titles are asked about here.
+Not built yet: what A in full says to build is still to do, in a later change. Waits on it: the page titles of Today, Board and Settings (the page header shared by every tab, `fs_hero_header.dart`), and the design system's lines on the largest text sizes. Nothing else is held for it. It does not decide other words that may break at the largest sizes, such as a button or a line in a card, nor whether the device walk looks for words broken across lines. Board (FNS-006) and Settings (FNS-015) are proposed, not approved; only their page titles are asked about here.
 
 ## Source
 
 Found on 2026-12-11 in the pictures taken for Workout-Q21 on pull request 173 (branch `claude/open-layout-questions`), on an iPhone SE (3rd generation) simulator, iOS 27.2, at 3.12 times. The other titles were measured on the Mac by a test that was not committed, with the app's fonts, at 1.94, 2.35, 2.76 and 3.12 times, against the width the page header gives a title on each of the three iPhones. Neither was run on a phone.
+
+Answered in the maintainer's message of 2026-12-11 in the project conversation, recorded on pull request 173. It is decided only once he merges that pull request.
