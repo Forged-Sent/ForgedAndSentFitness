@@ -23,9 +23,21 @@ Item 6 of [FNS-007](../features/plan-setup-and-screening/requirements.md): Found
 
 **A in full.** For his four weeks of Foundation, where his program has a push-up, a pull-up or a plank, he sees the easier form with its own how-to; from week 5 the full movements return. The band-assisted pull-up needs a pull-up bar and a band, so under the matching rule it is offered only when he ticked both; the build has to say what he gets without them. In the programs the plank is on recovery days only (`seed/workouts.json`), so the knee plank changes a recovery day, not a lifting day. It costs three movement entries in the library, each with a how-to, the swap rule with a test for each, and the case with no band. Later, which push-up forms the easier one replaces has to be written down (the programs also have diamond and pike push-ups), and what he logged on the easier form is not his last time for the full movement in week 5. Safety: in his first four weeks a beginner meets a form of each he can do, in line with the rule that the app takes the easier option. No privacy, scoring or licence consequence: the Workout box is checked by finishing, whatever the movement (FNS-004).
 
+**Pros of A:** A beginner can still do the day's work · The candidates are already named.
+
+**Cons of A:** The band pull-up needs a bar and a band; the build must say what he gets without them.
+
 **B in full.** The push-up and the plank as in A. Where his program has a pull-up, he gets the pull-up his equipment gives him, with Foundation's fewer sets and lower effort. It costs two movement entries instead of three, and no rule for a band. Later, an easier pull-up added after the pilot starts is a question of its own. Safety: a beginner may meet a pull-up he cannot yet do; he can leave its sets empty and still finish (FNS-004). No privacy, scoring or licence consequence.
 
+**Pros of B:** Two entries, no band rule.
+
+**Cons of B:** A beginner may meet a pull-up he cannot yet do.
+
 **C in full.** Foundation is its level modifiers only. He sees the movements his program and equipment give him, with one fewer set, effort 5 to 7, low impact and no heavy single, as the prototype v256 builds it. It costs nothing beyond the modifiers. Later, easier movements can be added once the library's coaching files land (FNS-007 says they land on another branch), as a change to Foundation with its own question. Safety: a beginner meets full push-ups, pull-ups and planks from his first week, at fewer sets and lower effort. No privacy, scoring or licence consequence.
+
+**Pros of C:** Costs nothing beyond the modifiers; as the prototype.
+
+**Cons of C:** No easier forms for beginners.
 
 ## Answer
 

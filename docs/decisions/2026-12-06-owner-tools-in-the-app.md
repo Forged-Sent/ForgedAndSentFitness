@@ -24,9 +24,21 @@ In prototype v254 a Settings row "Owner tools", shown only when a hidden flag on
 
 **A in full.** An owner sees "Owner tools" in Settings; nobody else sees it, and a man who reaches its address is refused by the server. It costs a role the server grants and checks (with S4b's B5), the page, an action for each owner task once it is decided, and rules tests for every action, refused and allowed. Later, each new owner task is a screen and a rule in the app, and owner pages ship in every release of the app. No privacy consequence beyond what an owner may see, which B5 decides. No safety, scoring or licence consequence.
 
+**Pros of A:** Every owner action goes through the same server rules as the men · Only marked accounts see it; others are refused by the server.
+
+**Cons of A:** Each new owner task is a new screen and rule in the app · Owner pages ship in every app release.
+
 **B in full.** An owner task, such as removing a post or setting a campaign date, is a script in the repository, reviewed like any change and run by someone who runs the project; the men see nothing new in the app. It costs the least to build: scripts limited to the tasks B5 allows, with tests, and steps written down. Later, a script runs with the project's own credentials, so the server rules that check an owner in the app do not apply to it, and keeping to what B5 allows rests on review alone; a script run against the wrong project can change any data. Privacy: the people who run the scripts hold credentials that reach every field the server keeps, whatever B5 lets an owner see in the app. No safety, scoring or licence consequence.
 
+**Pros of B:** Cheapest to build · Nothing new in the app for the men.
+
+**Cons of B:** Scripts run with project credentials, bypassing the owner rules · Keeping to the allowed tasks rests on review alone · Whoever runs scripts can reach every field the server keeps.
+
 **C in full.** An owner signs in on a web page made for owner work; the app has nothing for owners. It costs a second client, its hosting, its sign-in and its own tests, on top of the server rules A needs. Later, two clients to keep in step with every rule. No privacy consequence beyond what an owner may see, which B5 decides. No safety, scoring or licence consequence.
+
+**Pros of C:** Owner work is kept out of the app.
+
+**Cons of C:** A second client to build, host, sign in to and test · Two clients to keep in step with every rule.
 
 ## Answer
 

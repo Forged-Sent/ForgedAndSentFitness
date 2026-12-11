@@ -21,7 +21,15 @@ When he agrees to a version of the terms while signed in and the server cannot b
 
 **A in full.** What he sees: after such a refusal, the terms page again at every start until he agrees; his days and workouts wait on the phone meanwhile. Cost: the mark, the held gate and their tests in slice 2, and the gate in slices 6 and 7. Harder later: nothing. Privacy: nothing is sent without his account's agreement on record.
 
+**Pros of A:** Nothing reaches his account without his recorded agreement · Matches what the pages say now.
+
+**Cons of A:** His days and workouts wait on the phone until he agrees again · More to build: the mark, the held gate and their tests.
+
 **B in full.** What he sees: the terms page asks again, but his days and workouts are sent meanwhile. Cost: less: no mark. Harder later: the server can hold his data with no agreement on record for his account. Privacy: data sent before his account's agreement is recorded.
+
+**Pros of B:** Less to build: no mark · His data keeps syncing.
+
+**Cons of B:** The server can hold his data with no agreement on record.
 
 ## Answer
 

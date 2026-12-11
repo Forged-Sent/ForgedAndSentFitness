@@ -24,9 +24,21 @@ In the prototype a man can remove a submission while the week is open, and keeps
 
 **A in full.** He sees his attempts and the best one marked. It costs nothing more than attempts. Later, a mistyped result stays in his list, and a mistyped result higher than his real one stays his best, with nobody able to correct it. Privacy: his results and their proof stay visible to his group as long as the keeping records allow. No safety or licence consequence. Scoring: facts are never removed, which suits the ledger of ADR-0007.
 
+**Pros of A:** Costs nothing more · A scored result is never taken back; a better attempt replaces it.
+
+**Cons of A:** A mistyped higher result stays his best.
+
 **B in full.** He sees a Remove button until the close. It costs a withdrawal the server accepts, standings and scores worked out again, and tests. Later, standings can move backwards during the week. Privacy: a withdrawn result and its proof leave the group's view. No safety or licence consequence. Scoring: a fact can be withdrawn, which the ledger has to allow.
 
+**Pros of B:** He can remove a mistake all week.
+
+**Cons of B:** Standings can move backward during the week · The ledger must allow withdrawn facts.
+
 **C in full.** He sees "Undo" for a short time after sending. It costs B with a timer. Later, the same as B within its window; a mistake noticed later stays. Privacy: as B within the window, as A after it. No safety or licence consequence.
+
+**Pros of C:** Undoes a quick mistake.
+
+**Cons of C:** Costs B plus a timer · A mistake noticed later stays.
 
 ## Answer
 

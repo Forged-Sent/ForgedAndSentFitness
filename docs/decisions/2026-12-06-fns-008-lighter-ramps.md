@@ -23,9 +23,21 @@ The lighter session of FNS-008 (check-in and pain, proposed in pull request #109
 
 **A in full.** On a lighter day he sees the ramp as its first two sets, each with a note to leave three or more reps, and no heavy single. It costs a rule that keeps a ramp's first sets, in the pure functions the design names, and a test for each ramp in the seed. Later, a ramp written lightest last would need the rule to keep the lightest sets instead. Safety: the heaviest set, the one a man in poor shape is most likely to grind, is not offered that day. No privacy, scoring or licence consequence.
 
+**Pros of A:** Takes off the heaviest load of the session.
+
+**Cons of A:** A ramp written lightest-last would need a new rule.
+
 **B in full.** He sees the ramp's last two sets, a heavier set and the heaviest single, each with three or more reps left, which at a single means a weight well under his best. It costs the same as A with the other end kept. Later, reps left on a single is hard to judge, and "three or more left" on one rep may read oddly to him. Safety: he still meets the heaviest set of the session on a day his answers said he was worn. No privacy, scoring or licence consequence.
 
+**Pros of B:** Keeps the heavier work.
+
+**Cons of B:** He still meets the heaviest set · Reps left on a single is hard to judge.
+
 **C in full.** He sees two sets of the ramp's first target, as if the lift were written "2 x 5". It costs a rule that rewrites a ramp as plain sets, and its tests. Later, the lighter day no longer looks like the written day, so "what changes on each lift" has more to explain. Safety: the lightest form of the three. No privacy, scoring or licence consequence.
+
+**Pros of C:** The lightest of the three.
+
+**Cons of C:** The day no longer looks like the written day.
 
 ## Answer
 

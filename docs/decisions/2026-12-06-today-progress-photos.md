@@ -23,7 +23,15 @@ The app stores nothing about his body (FNS-004, approved), and body data is kept
 
 **A in full.** He sees no Photos box. It costs nothing. Later, once the Profile contract decides whether progress photos exist and where, the box can be added with them. No privacy, safety, scoring or licence consequence.
 
+**Pros of A:** Costs nothing · Nothing is built before the place that keeps photos.
+
+**Cons of A:** No photo reminder in the first release.
+
 **B in full.** He sees, on the weekly rest day of his stored plan (on Sunday if he has no stored plan), a photos card above Today's boxes that shows done once the day's photos are taken, read from where the Profile contract keeps them on the phone; it never counts toward his ring or a full day. It costs a small slice on Today, with a test that the card is right after a restart, and it waits for the Profile contract to answer whether photos exist and to keep them on the phone. It amends FNS-004's rule that the app stores nothing about his body, after the answer with prompt P18. Later, any change to where photos are kept is a change to Q8. Privacy: the photos, their file names, when they were taken and the card's state are never sent to the project: not with his days (FNS-005), not in a group read, a log line or a score. Where the photos live, and whether the phone's own backup copies them, is the Profile contract's to say. Safety: a weekly look at his body, with no comparison and no advice. No scoring or licence consequence.
+
+**Pros of B:** A Sabbath reminder that does not count toward the ring.
+
+**Cons of B:** Waits on the Profile contract · Amends FNS-004's rule that nothing about his body is stored.
 
 ## Answer
 

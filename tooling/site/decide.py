@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+import re
 import sys
 
 from content import REPO_URL, cell
@@ -23,6 +24,7 @@ import glossary  # noqa: E402
 import people as people_rules  # noqa: E402
 import priority  # noqa: E402
 import questions as question_source  # noqa: E402
+import records as record_reader  # noqa: E402
 import unrecorded  # noqa: E402
 
 TITLE = "Decisions we need to make"
@@ -31,6 +33,10 @@ SIGN_IN = ("The first time you post, you are asked to sign in to GitHub. "
            "Your GitHub name shows beside your answer on this public page.")
 P18 = "docs/reviews/2026-11-10-prototype-to-flutter/prompts/P18-apply-a-decision.md"
 AREA_NOTE = ("This is an area note, not a question yet. Don't answer here; its questions come with its contract.")
+PENDING_NOTE = ("Still being written: Chad has not accepted its wording yet, so it cannot be answered here. "
+                "It gets a card of its own, with a way to post, once he does.")
+CONTRACTS_NOTE = ("Only Chad approves a contract. There is nothing to post for these here: each is "
+                  "listed so the one that holds up the next build is seen first.")
 TIER_NOTES = {
     "now": "Their answers hold up the build that comes next.",
     "next": "Their answers hold up the build after it, the way to the Board, or an approved contract.",
@@ -75,7 +81,7 @@ def view(root: Path, snapshot: dict) -> dict:
         # A question from an Atlas built before tiers and codes reads as Later, with no code.
         question = {"code": "", "codeStored": False, "codeProblem": "", "unblocksAlone": 0, **question,
                     "tier": question.get("tier") or ("" if question.get("practice") else "later")}
-        cards.append({**question, "answers": mine, "tally": tally, "unread": unread,
+        cards.append({**question, "detail": full_detail(root, question), "answers": mine, "tally": tally, "unread": unread,
                       # A people file that cannot be read asks nobody, as the notice does.
                       "asked": [] if people_error else people_rules.asked(config, question),
                       "peopleError": bool(people_error)})
@@ -94,7 +100,94 @@ def view(root: Path, snapshot: dict) -> dict:
                         if c["answers"] and not priority.placeholder(c)],
             "needs": [d for d in data["decided"] if d["needsUpdate"]],
             "unmentioned": unmentioned(config, people_error, cards, snapshot.get("people")),
-            "unrecorded": unrecorded_in_pulls(root, snapshot)}
+            "unrecorded": unrecorded_in_pulls(root, snapshot),
+            "pending": pending_questions(root, snapshot, data),
+            "contracts": contracts_waiting(data)}
+
+
+def full_detail(root: Path, question: dict) -> str:
+    """The record's whole Question section. The Atlas shortens it for its panels; this page shows every word."""
+    path = question.get("path") or ""
+    if question.get("kind") != "record" or not path.startswith("docs/decisions/") or ".." in path:
+        return question.get("detail", "")
+    try:
+        record = record_reader.read((root / path).read_text(encoding="utf-8"), path)
+    except OSError:
+        record = None
+    return "\n".join(record["context"]) if record and record["context"] else question.get("detail", "")
+
+
+def _main_ids(root: Path, data: dict) -> set[str]:
+    """Every decision id main already has, open or decided, with the ids questions had before."""
+    found = {name for question in data["questions"] for name in [question["id"], *question.get("aliases", [])]}
+    found |= question_source.decided_ids(data)
+    folder = root / "docs/decisions"
+    for path in sorted(folder.glob("*.md")) if folder.is_dir() else []:
+        record = record_reader.read(path.read_text(encoding="utf-8"), path.name)
+        if record and record["id"]:
+            found.add(record["id"])
+    return found
+
+
+def _tier_by_contract(names: list[str], data: dict) -> tuple[str, str]:
+    """The tier of a question or contract the Atlas cannot place yet, from the contracts it names."""
+    rules = data.get("priority") or {}
+    next_build, after_build = rules.get("next") or {}, rules.get("after") or {}
+    contracts = data.get("contracts") or {}
+    # Its first contract, as the Atlas tiers a question: one named later only touches it.
+    first = next((name for name in names if name in contracts), names[0] if names else "")
+    if first and next_build.get("contract") == first:
+        return "now", f"It is about {next_build['contract']}, which the next build, {next_build['label']}, waits on."
+    if first and after_build.get("contract") == first:
+        return "next", f"It is about {after_build['contract']}, which the build after, {after_build['label']}, waits on."
+    approved = sorted(n for n in names if (contracts.get(n) or {}).get("status") == "approved")
+    if approved:
+        return "next", f"It is about an approved contract, {approved[0]}."
+    return "later", "Nothing sooner waits on it."
+
+
+def pending_questions(root: Path, snapshot: dict, data: dict) -> list[dict]:
+    """Open records that are only in open pull requests: shown, in their tier, and never answerable.
+
+    An id main already has is left out: main's record is the one that counts. The same record in
+    several pull requests is one entry, with the words of the newest of them.
+    """
+    known = _main_ids(root, data)
+    found: dict[str, dict] = {}
+    for pr in sorted(snapshot.get("pull_requests") or [], key=lambda p: int(p.get("number", 0))):
+        if pr.get("proposal_error") or type(pr.get("number")) is not int:
+            continue
+        for path, text in sorted((pr.get("documents") or {}).items()):
+            name = Path(path).name
+            if (Path(path).parent.as_posix() != "docs/decisions" or name in ("README.md", "TEMPLATE.md")
+                    or not name.endswith(".md") or not isinstance(text, str)):
+                continue
+            record = record_reader.read(text, path)
+            if (not record or record["status"] != "open" or record["practice"]
+                    or not record_reader.DECISION_ID.fullmatch(record["id"]) or record["id"] in known):
+                continue
+            numbers = (found.get(record["id"]) or {}).get("numbers", []) + [pr["number"]]
+            tier, why = _tier_by_contract(record["affects"], data)
+            found[record["id"]] = {"id": record["id"], "path": path, "title": record["title"],
+                                   "code": record["code"], "options": record["options"],
+                                   "detail": "\n".join(record["context"]), "affects": record["affects"],
+                                   "tier": tier, "tierReason": why, "numbers": numbers}
+    rank = {tier: n for n, tier in enumerate(priority.TIERS)}
+    return sorted(found.values(), key=lambda q: (rank[q["tier"]], -len(q["numbers"]), q["id"]))
+
+
+def contracts_waiting(data: dict) -> list[dict]:
+    """Contracts still proposed, the one the next build waits on first."""
+    rank = {tier: n for n, tier in enumerate(priority.TIERS)}
+    found = []
+    for ident, contract in (data.get("contracts") or {}).items():
+        if contract.get("status") != "proposed":
+            continue
+        tier, why = _tier_by_contract([ident], data)
+        found.append({"id": ident, "title": contract.get("title") or ident, "path": contract.get("path") or "",
+                      "tier": tier, "tierReason": why})
+    number = lambda c: int(re.sub(r"\D", "", c["id"]) or 0)  # noqa: E731
+    return sorted(found, key=lambda c: (rank[c["tier"]], number(c), c["id"]))
 
 
 def unmentioned(config: dict, error: str, cards: list[dict], checked: dict | None) -> dict:
@@ -229,12 +322,12 @@ def card_html(card: dict, terms: list[dict] | None = None) -> str:
         out.extend(changes(card))
         out.append("</details></section>")
         return "\n".join(out)
-    paragraphs = "".join(f"<p>{cell(plain(line))}</p>" for line in card["detail"].split("\n") if line.strip())
-    if paragraphs and card["options"]:
-        # The title is the question in one sentence. The record's own explanation stays one tap away.
-        out.append(f'<details id="more-{ident}"><summary>More about this question</summary>{paragraphs}</details>')
-    elif paragraphs:
-        out.append(paragraphs)
+    sides: dict = {}
+    about, full, why = explained(card["detail"], [o["key"] for o in card["options"]], sides)
+    if about:
+        # The question in full, open: a man should not have to look for what he is deciding.
+        out.append(f'<div id="about-{ident}"><p><strong>What this is about</strong></p>'
+                   + "".join(f"<p>{cell(plain(line))}</p>" for line in about) + "</div>")
     out.append(f'<p id="waits-{ident}"><strong>What waits on it.</strong> {cell(holds_text(card["holds"]))}</p>')
     asked = (", ".join(cell(name) for name in card.get("asked", [])) or "nobody is named for it") if not card.get(
         "peopleError") else "not known: the list of who is asked could not be read when this page was built"
@@ -253,6 +346,7 @@ def card_html(card: dict, terms: list[dict] | None = None) -> str:
             out.append(f'<li id="opt-{ident}--{option["key"]}"><strong>{option["key"]}.</strong> {cell(option["text"])}{mark}</li>')
         out.append("</ul>")
         out.append("<p>You can also answer &quot;None of these&quot; or &quot;I need more information&quot;.</p>")
+        out.extend(explanation_html(ident, card["options"], full, why, plain, sides))
     else:
         out.append(f'<p id="unwritten-{ident}">The choices for this one are not written yet. '
                    "Say what you think in your own words.</p>")
@@ -282,6 +376,106 @@ def card_html(card: dict, terms: list[dict] | None = None) -> str:
     return "\n".join(out)
 
 
+_IN_FULL = re.compile(r"([A-Z]) in full[.:]?\s+(.+)\Z", re.S)
+_WHY = re.compile(r"Why ([A-Z])[.:]?\s+(.+)\Z", re.S)
+_SIDE = re.compile(r"(Pros|Cons) of ([A-Z]):\s+(.+)\Z", re.S)
+
+
+def explained(detail: str, keys: list[str], sides: dict | None = None) -> tuple[list[str], dict[str, str], dict[str, str]]:
+    """The record's own words, split: what the question is about, what each choice means, and why the pick.
+
+    A record says each choice in full in a paragraph that starts "A in full." and gives the pick's
+    reason in one that starts "Why A". Nothing is reworded here; a paragraph that is neither stays
+    with the question.
+    """
+    about, full, why = [], {}, {}
+    for line in (detail or "").split("\n"):
+        line = line.strip()
+        if not line:
+            continue
+        match, reason, side = _IN_FULL.match(line), _WHY.match(line), _SIDE.match(line)
+        if side and side[2] in keys and sides is not None:
+            # "Pros of A: one · two." A list in the record's own words, one item per " · ".
+            items = [item.strip().rstrip(".").strip() for item in side[3].split(" · ")]
+            sides.setdefault(side[2], {}).setdefault(side[1].lower(), []).extend(i for i in items if i)
+        elif side and side[2] in keys:
+            continue
+        elif match and match[1] in keys and match[1] not in full:
+            full[match[1]] = match[2].strip()
+        elif reason and reason[1] in keys and reason[1] not in why:
+            why[reason[1]] = reason[2].strip()
+        else:
+            about.append(line)
+    return about, full, why
+
+
+def explanation_html(ident: str, options: list[dict], full: dict[str, str], why: dict[str, str],
+                     plain=lambda text: text, sides: dict | None = None) -> list[str]:
+    """Each choice with what it means for him, its pros and cons, then the pick's reason."""
+    sides = sides or {}
+    if not options or not (full or why or sides):
+        return []
+    out = [f'<div id="explain-{ident}">', "<p><strong>What each choice means</strong></p>"]
+    for option in options:
+        key = option["key"]
+        mark = " &#40;Claude&#39;s recommendation&#41;" if option["recommended"] else ""
+        words = full.get(key) or ("" if sides.get(key) else
+                                  "The record says nothing more about this choice than its words above.")
+        out.append(f'<p id="means-{ident}--{key}"><strong>{key}.</strong>{mark} {cell(plain(words))}</p>')
+        for name, label in (("pros", "Pros"), ("cons", "Cons")):
+            items = (sides.get(key) or {}).get(name) or []
+            if items:
+                out.append(f'<p id="{name}-{ident}--{key}"><em>{label}</em></p><ul id="{name}-list-{ident}--{key}">'
+                           + "".join(f"<li>{cell(plain(item))}</li>" for item in items) + "</ul>")
+    for key, reason in why.items():
+        out.append(f'<p id="why-pick-{ident}--{key}"><strong>Why Claude recommends {key}.</strong> {cell(plain(reason))}</p>')
+    out.append("</div>")
+    return out
+
+
+def pending_html(question: dict) -> str:
+    """A question only in an open pull request: its words and choices, with nothing to post."""
+    ident = question["id"]
+    tier = cell(priority.LABELS[question["tier"]])
+    parts = [f"<strong>{tier}</strong>"]
+    if question.get("code"):
+        parts.append(cell(question["code"]))
+    out = [f'<section id="{ident}">', f'<p id="tier-{ident}">{" · ".join(parts)}</p>',
+           f"<h3>{cell(question['title'])}</h3>",
+           f'<p id="pending-{ident}"><strong>Not open for answers yet.</strong> Where it is written: '
+           + ", ".join(f'<a href="{REPO_URL}/pull/{n}">#{n}</a>' for n in question["numbers"]) + ".</p>",
+           f'<p id="why-{ident}"><strong>Why this tier.</strong> {cell(question["tierReason"])}</p>']
+    sides: dict = {}
+    about, full, why = explained(question["detail"], [o["key"] for o in question["options"]], sides)
+    if about:
+        out.append(f'<div id="about-{ident}"><p><strong>What this is about</strong></p>'
+                   + "".join(f"<p>{cell(line)}</p>" for line in about) + "</div>")
+    if question["options"]:
+        out.append("<p><strong>The choices</strong></p>")
+        out.append(f'<ul id="choices-{ident}">')
+        for option in question["options"]:
+            mark = " <em>Claude&#39;s recommendation</em>" if option["recommended"] else ""
+            out.append(f'<li><strong>{option["key"]}.</strong> {cell(option["text"])}{mark}</li>')
+        out.append("</ul>")
+        out.extend(explanation_html(ident, question["options"], full, why, sides=sides))
+    out.append("</section>")
+    return "\n".join(out)
+
+
+def contracts_html(contracts: list[dict]) -> list[str]:
+    if not contracts:
+        return []
+    lines = [f"## Contracts waiting for approval · {len(contracts)}", "", f"<p>{cell(CONTRACTS_NOTE)}</p>",
+             '<ol id="decide-contracts">']
+    for contract in contracts:
+        link = f'<a href="{REPO_URL}/blob/main/{contract["path"]}">{cell(contract["id"])}</a>' if contract["path"] \
+            else cell(contract["id"])
+        tier = cell(priority.LABELS[contract["tier"]])
+        lines.append(f'<li id="contract-{contract["id"]}">{link} · <strong>{tier}</strong>'
+                     f' · {cell(contract["title"])}. {cell(contract["tierReason"])}</li>')
+    return lines + ["</ol>", ""]
+
+
 def apply_brief(record: dict) -> str:
     """What P18 is given for one decided record: the same words the Atlas's copy button gives."""
     return decision_effects.apply_brief(record)
@@ -309,9 +503,12 @@ def page(data: dict, fixtures: bool = False) -> str:
     rule = (data.get("priority") or {}).get("rule", "")
     lines += [f'<p id="decide-rule"><strong>Which come first.</strong> {cell(rule)}</p>' if rule else "",
               f"<p>{HOW}</p>", f"<p>{SIGN_IN}</p>",
-              f'<p id="decide-count">{plural(data["open"], "question is", "questions are")} open. {answered}</p>']
+              f'<p id="decide-count">{plural(data["open"], "question is", "questions are")} open. {answered}'
+              + (f' {plural(len(data.get("pending") or []), "more is", "more are")} still being written.'
+                 if data.get("pending") else "") + "</p>"]
     # "Only the questions nobody has answered" cannot be offered when that is not known.
     lines += ([] if data.get("unread") else ['<div id="decide-filter"></div>']) + [""]
+    lines += contracts_html(data.get("contracts") or [])
     start = data.get("start") or []
     if start:
         lines += ["## Start here", "",
@@ -332,7 +529,11 @@ def page(data: dict, fixtures: bool = False) -> str:
         group.sort(key=priority.placeholder)
         for card in group:
             lines += [card_html(card, data.get("terms")), ""]
-        if not group:
+        pending = [q for q in data.get("pending") or [] if q["tier"] == tier]
+        if pending:
+            lines += [f"### Still being written · {len(pending)}", "", f"<p>{cell(PENDING_NOTE)}</p>", ""]
+            lines += [part for question in pending for part in (pending_html(question), "")]
+        if not group and not pending:
             lines += [f"<p>No question is {priority.LABELS[tier].lower()} right now.</p>", ""]
     if not real:
         lines += ["<p>No question is open right now.</p>", ""]

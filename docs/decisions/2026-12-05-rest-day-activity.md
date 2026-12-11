@@ -24,9 +24,21 @@ The maintainer asked on 2026-11-21 that on a rest day a man can do and log somet
 
 **A in full.** On the fourth day while it is off he sees a quiet way to start that day's workout; on any rest day, including the weekly one, a quiet way to write a few words of his own. Today's box still reads "Rest day". It costs a medium change: an activity note stored with its day, a workout on a day the plan marks as rest (the plan has no other session that day, so the store's one session a day holds), and tests. The cost assumes the note stays on the phone, since whether it ever syncs is S4a's question (FNS-005). Privacy: on that assumption only he sees the note, on his phone. Scoring: Today's box is unchanged; points are S4b's and nothing here decides them.
 
+**Pros of A:** Gives him both things he asked for · Keeps his rule that a rest day is not a to-do.
+
+**Cons of A:** Medium change · Whether the note syncs waits on S4a.
+
 **B in full.** He sees the same, and doing either checks the Workout box, which on a rest day is otherwise left out of the day's count. It costs what A costs and a change to Today's rules and their tests. Later, if the boxes are ever shared with the group, which S4b decides, a checked box on a rest day becomes something a man can be seen to have or not have, which pulls against his rule of 2026-11-21. This choice changes Today's box only; the prototype's bonus point for the optional workout is not part of it, and points stay S4b's. Privacy as A.
 
+**Pros of B:** Doing something on a rest day shows on Today.
+
+**Cons of B:** Costs A plus changes to Today's rules · If boxes are ever shared, a rest-day box pulls against his rule of 2026-11-21.
+
 **C in full.** He sees nothing new until plan setup (FNS-007, proposed in pull request #109) lets him turn the fourth day on; then that day's Workout box is a to-do and checks when he finishes, as on any workout day. It costs nothing beyond FNS-007. Later, a man with the fourth day off, and everyone on the weekly rest day, still has nothing to log, which is what he asked to change. Points are S4b's. No privacy, safety or licence consequence.
+
+**Pros of C:** Costs nothing beyond FNS-007.
+
+**Cons of C:** Nothing to log on the weekly rest day, which is what he asked to change · Waits on plan setup being built.
 
 ## Answer
 

@@ -24,9 +24,21 @@ The clock at the top of the workout page is the time since Amen, and the summary
 
 **A in full.** He sees the clock as today. It costs nothing. Later, if a man is called away mid-workout the summary shows the whole time, which he can live with because nothing scores it. No privacy, safety, scoring or licence consequence.
 
+**Pros of A:** Costs nothing · Nothing depends on the clock.
+
+**Cons of A:** The summary shows the whole time if he was called away.
+
 **B in full.** He sees "Pause" and "Resume" beside the clock and "Paused" while it stops. It costs a small slice: the pause and resume instants stored with the session, so the clock is right after the app is killed, and tests. Later, the time since Amen and "Finished in" are no longer the same number, which the approved clock rule has to say. No privacy, safety, scoring or licence consequence.
 
+**Pros of B:** The summary leaves out paused time · He can still log sets.
+
+**Cons of B:** Small slice · Two times that no longer match; the approved clock rule must say so.
+
 **C in full.** He sees B, and a page he cannot use while paused. It costs B and the closed page, with what a screen reader says. Later, a rest that ends while the page is closed still alerts (ADR-0011, proposed), and he cannot log until he resumes. No privacy, safety, scoring or licence consequence.
+
+**Pros of C:** As the prototype.
+
+**Cons of C:** Costs B and more · He cannot log while paused.
 
 ## Answer
 

@@ -23,9 +23,21 @@ Item 7 of [FNS-007](../features/plan-setup-and-screening/requirements.md): step 
 
 **A in full.** He sees each session's planned time, 45 minutes or less, and the arm superset at the end of a strength day marked optional. He can finish without it. It costs a check that every session he is given, after swaps for his equipment, a body area or Foundation, is planned at 45 minutes or less, with a test for each program, and the optional mark on the superset. Later, every program, swap and routine added has to stay under the ceiling or the promise breaks; and what 30 minutes commits the app to is a question of its own. No privacy, safety, scoring or licence consequence: the Workout box is checked by finishing, and he may finish with sets left empty (FNS-004).
 
+**Pros of A:** The maintainer's lean · A man who runs long has a part he can leave off.
+
+**Cons of A:** Every program must be checked to fit.
+
 **B in full.** He sees each session's planned time, 45 minutes or less, with the arm superset as part of it. It costs the same check as A, without the optional mark. Later, a session that runs long has nothing marked to leave off, though he can still finish with sets left empty (FNS-004); marking the superset optional later is a change to the screen only. No privacy, safety, scoring or licence consequence.
 
+**Pros of B:** Every session fits as written.
+
+**Cons of B:** Nothing marked to leave off when a session runs long.
+
 **C in full.** In step 2 he picks a time, the step tells him sessions are written for about 45 minutes, and his answer is saved with his plan; no session changes for 30 minutes, 45 minutes or longer, as in the prototype v256. It costs nothing beyond storing the answer. Later, the question returns when sessions are fitted to the time he picks, and a man who picked 30 minutes meanwhile is given sessions planned for 45. No privacy, safety, scoring or licence consequence.
+
+**Pros of C:** Costs nothing beyond storing the answer.
+
+**Cons of C:** A man who picked 30 minutes still gets longer sessions · The question returns.
 
 ## Answer
 

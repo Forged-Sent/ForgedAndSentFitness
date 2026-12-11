@@ -25,11 +25,27 @@ code: Exercise-Q3
 
 **A in full.** He sees "Watch how to do it, opens YouTube" with the channel name; a tap leaves the app. It costs a small slice: the button, opening the address, and a test that every address in the bundle is a YouTube address. Later, a video taken down shows YouTube's own notice, and the seed is fixed by hand. Privacy: the app sends nothing about him; the tap opens YouTube, which sees his phone's request as for any link he opens. Licence: linking to a public video is not copying it. No safety or scoring consequence; the movement's own cue and how-to stay on the page.
 
+**Pros of A:** Gives the demonstration the program chose and credits the channel · Nothing played or stored without a licence · Small slice.
+
+**Cons of A:** The tap leaves the app · Removed videos must be fixed in seed by hand.
+
 **B in full.** He sees the video on the page. It costs a medium slice: the player, its terms of use for other apps, what shows with no network, and tests. Later, the app depends on YouTube's player and its terms. Privacy: the player loads YouTube's code inside the app and YouTube can tell what he watches; the app's privacy page has to say so. Licence: embedding is governed by YouTube's terms and each channel's choice to allow it. No safety or scoring consequence.
+
+**Pros of B:** Plays on the page.
+
+**Cons of B:** Medium slice tied to YouTube's player and terms · YouTube can tell what he watches inside the app.
 
 **C in full.** He sees the text only. It costs nothing more than the page. Later, a video can be added by A, B or D. No privacy, safety, scoring or licence consequence.
 
+**Pros of C:** Costs nothing more.
+
+**Cons of C:** Text only.
+
 **D in full.** He sees a video made for the app, also with no network if it is kept with the app. It costs much more: filming or licensing 218 movements, storage, and a large app or a server. Later, the videos the project films are its own, and licensed ones are used on the licence's terms, which can end; bundled videos make the app larger with every movement, and served ones need a server and its upkeep. Privacy: none if kept with the app; served from the project, the phone asks the project's server for each video, which then sees his phone's address and what he watched, and the privacy page says so. Licence: as filmed or as licensed. No scoring consequence.
+
+**Pros of D:** Videos the project controls; can work offline.
+
+**Cons of D:** Costs much more: 218 movements filmed or licensed · A large app or a server to run.
 
 ## Answer
 

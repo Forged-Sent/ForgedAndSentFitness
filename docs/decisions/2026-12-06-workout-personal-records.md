@@ -24,9 +24,21 @@ The finished workout's summary counts pounds moved and sets logged and names no 
 
 **A in full.** He sees "PR" beside a lift in the summary, with the old and new weight. It costs a small slice: a rule over his finished workouts by movement (warm-up sets, timed sets and sets not counted left out), the summary line and tests. Later, if S4b gives PRs points or shows them to his group, that is decided there, on the server, from the same rule or another. Privacy: it reads only his own workouts on his phone. Scoring: none; Q5 holds. No safety or licence consequence.
 
+**Pros of A:** Shows his real progress with no scoring decision · Cannot be made by adding sets · Small slice.
+
+**Cons of A:** No volume mark.
+
 **B in full.** He sees A, and "Volume PR" beside a lift. It costs A and a second rule. Later, a volume PR rewards more sets and more reps, which a man can add on any day; if it ever earns points, R5 has to be answered first. Privacy as A. Scoring: none now. Safety: a mark for more total work can push a man to add sets he was not given. No licence consequence.
 
+**Pros of B:** Also marks volume, as the prototype does.
+
+**Cons of B:** Rewards adding sets and reps · Can push a man to do sets he was not given.
+
 **C in full.** He sees the summary as it is today. It costs nothing. Later, PRs come with S4b's scoring and the Profile's lift records, which are other contracts. No privacy, safety, scoring or licence consequence.
+
+**Pros of C:** Costs nothing.
+
+**Cons of C:** No PRs until S4b.
 
 ## Answer
 

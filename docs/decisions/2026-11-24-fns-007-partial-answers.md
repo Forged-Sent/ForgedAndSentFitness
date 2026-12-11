@@ -24,11 +24,27 @@ From the failure section of [FNS-007](../features/plan-setup-and-screening/requi
 
 **A in full.** He opens setup and lands on the step he left, with his answers in place, the health check included. It costs the partial answers stored in his file and read back, with a restart test on a real file. Later, health answers stored for a plan never made have to be cleared at some point. Safety: a health check he answered weeks ago may build today's plan without being asked again. Privacy: red-flag answers and body areas are stored for a plan he never confirmed, on the phone only, never in a group read, a board, a log line or a sync. No scoring or licence consequence.
 
+**Pros of A:** He picks up where he left off.
+
+**Cons of A:** An old health check may build today's plan without being asked again · Health answers stored for plans never made.
+
 **B in full.** If he closes setup and opens it again while the app is open, his answers are filled in; once the app is closed, or the phone closes it, they are gone, as in the prototype v256. It costs nothing stored: the answers are held in memory only. Later, phones close apps in the background often, so a man who steps away may find his answers gone, and keeping them after all is a storage change. No privacy, safety, scoring or licence consequence: nothing is stored until he confirms.
+
+**Pros of B:** Nothing stored; as the prototype.
+
+**Cons of B:** Phones close apps often, so answers vanish.
 
 **C in full.** Leaving setup clears what he gave, and next time he starts at step 1. It costs nothing stored. Later, a man who leaves at step 5 answers all five steps again. No privacy, safety, scoring or licence consequence: nothing is stored until he confirms.
 
+**Pros of C:** Nothing stored.
+
+**Cons of C:** Leaving at step 5 means answering all five again.
+
 **D in full.** He opens setup with steps 1 to 3 filled in as he left them, and step 4, the four questions and the body areas, empty. It costs steps 1 to 3 stored as a draft in his file, apart from the screening record, with a restart test. Later, two kinds of answer are handled two ways, and every change to setup has to keep them apart. Privacy: only plan settings are stored partway; no health answer is kept for a plan never made. Safety: the health check is always answered when the plan is built. No scoring or licence consequence.
+
+**Pros of D:** Saves re-entering his week and equipment · The health check is always answered fresh; no health answer stored partway.
+
+**Cons of D:** Two kinds of answer handled two ways.
 
 ## Answer
 

@@ -23,9 +23,21 @@ From the failure section of [FNS-007](../features/plan-setup-and-screening/requi
 
 **A in full.** Before his next workout a screen asks the four red-flag questions and the body areas to work around. If he answers none, his plan goes on as it was, with swaps for a body area he names. A red flag puts his plan on hold with "Talk with your clinician first". A workout he has already started is not interrupted. It costs the health-check step of setup shown on its own, and a check before Start with its tests. Later, his goal, level and equipment are still the defaults he was given, so the plan is fitted to him only when he runs setup himself. Safety: every man training on a plan has answered the four questions; but his level is not asked, so a beginner on the default plan keeps Forged's heavy singles and gets no Foundation. Privacy: his answers are kept on the phone only, as every screening answer is (FNS-007). Scoring: none of its own; as for any red flag, a plan on hold has no workout to finish, and only a finished workout checks the Workout box (FNS-004). No licence consequence.
 
+**Pros of A:** Asks the red-flag questions before his next workout · His plan stays as it is.
+
+**Cons of A:** A beginner on the default plan keeps its heavy singles.
+
 **B in full.** Before his next workout he goes through the five steps. His program, rest day, lifting days and fourth day are filled in from his plan; he answers his goal, level, equipment and the health check. A beginner starts Foundation for four weeks and gets no heavy single; a red flag puts his plan on hold. A workout he has already started is not interrupted. It costs setup itself, which FNS-007 builds anyway, plus the same check before Start as A. Later, if he picks another program, whether his day count starts again is record `2026-11-24-fns-007-program-change-and-day-count`; and a man in the pilot meets five steps before a workout he expected to start. Safety: every man training on a plan has answered the four questions, and the beginner rules reach men who were given the default plan. Privacy and scoring: as A. No licence consequence.
 
+**Pros of B:** The only choice that learns whether he is a beginner · Meets the maintainer's acceptance for the default plan's heavy singles.
+
+**Cons of B:** He must go through all five setup steps · Costs setup itself first.
+
 **C in full.** Nothing stops him. Train shows a way into plan setup and the health check, and he goes through it when he chooses, as in the prototype v256. It costs nothing beyond setup. Later, a check added after men have trained for weeks raises this question again. Safety: a man may go on training without ever answering the four questions, and a beginner on the default plan keeps Forged's heavy singles until he runs setup. No privacy, scoring or licence consequence: nothing is asked until he chooses.
+
+**Pros of C:** Nothing stops him; as the prototype.
+
+**Cons of C:** He may train without ever answering the four questions · The question returns later.
 
 ## Answer
 

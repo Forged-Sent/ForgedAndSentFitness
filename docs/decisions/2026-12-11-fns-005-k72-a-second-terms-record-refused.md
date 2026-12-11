@@ -22,9 +22,21 @@ When the server refuses his account's terms record for good, his file gets a mar
 
 **A in full.** What he sees: the page, the line and "Sign out of this phone". Cost: a button the page has already (slice 2). Harder later: nothing. Privacy: nothing of his is opened or sent.
 
+**Pros of A:** He can still use the phone, signed out · Nothing of his is opened or sent · The button already exists on the page.
+
+**Cons of A:** He cannot use his account until the refusal is cleared.
+
 **B in full.** What he sees: "Try again" until it works; if the server keeps refusing, the app cannot be used. Cost: little. Harder later: a man shut out of the app. Privacy: as A.
 
+**Pros of B:** Cheap to build · Nothing of his is opened or sent.
+
+**Cons of B:** If the server keeps refusing, he is shut out of the app entirely.
+
 **C in full.** What he sees: both. Cost: A's and B's. Harder later: nothing. Privacy: as A.
+
+**Pros of C:** He can retry or sign out, whichever fits · Nothing of his is opened or sent.
+
+**Cons of C:** Costs both A and B · Retrying rarely helps a refusal that repeats.
 
 ## Answer
 

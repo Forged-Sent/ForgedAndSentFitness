@@ -23,9 +23,21 @@ The lighter session of FNS-008 (check-in and pain, proposed in pull request #109
 
 **A in full.** On a lighter day he sees his three-to-six-set lifts cut by the table, and his two-set exercises with the same sets and a note to leave three or more reps; a timed hold, a ride or a circuit is as written. It costs one more rule in the pure functions the design names, and its tests. Later, if the lighter day is felt as too heavy, the table can grow to name two sets. Safety: a man who reported poor signals still does every exercise, each a little easier; pain is handled apart (rule 3) and never reaches a lighter session. No privacy, scoring or licence consequence.
 
+**Pros of A:** Changes the fewest prescriptions · Every set still gets easier through reps left.
+
+**Cons of A:** Two-set lifts keep their sets.
+
 **B in full.** He sees a two-set exercise cut to one set, with three or more reps left; anything with no set count is as written. It costs the same rule as A with a different number, and its tests. Later, a two-set exercise cut in half is a deeper cut than the table makes anywhere else (three to two, six to four). Safety: the lighter day is lighter for more exercises. No privacy, scoring or licence consequence.
 
+**Pros of B:** Lighter for more exercises.
+
+**Cons of B:** A deeper cut than the table makes anywhere else.
+
 **C in full.** He sees only the lifts the table names, and the rest marked as skipped for today. It costs a skipped state on an exercise in a lighter session, which FNS-004 does not have, and its tests. Later, whether a skipped exercise counts against a finished workout has to be answered, and the workout summary has to say what was skipped. Safety: the shortest session. Scoring: a skipped exercise may touch what a finished workout means for anything scored, which is a parked S4b question (B2). No privacy or licence consequence.
+
+**Pros of C:** The shortest session.
+
+**Cons of C:** Needs a skipped state FNS-004 does not have · Raises whether skipped exercises count.
 
 ## Answer
 

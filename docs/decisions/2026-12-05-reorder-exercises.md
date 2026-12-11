@@ -24,9 +24,21 @@ The maintainer asked on 2026-11-21 that a man can drag the exercises of a workou
 
 **A in full.** He drags an exercise, or a superset as one block, to another place in today's workout; next week the plan's order comes back. It costs a medium change: storing the new order in the session, a drag that works with large text and a screen reader, and tests including close and reopen. "Last time" is found by the exercise, not by its place, so it is not affected. Later, nothing to undo in his plan. If the superset grouping is not approved, the pair still moves as one, without the drawn group. No privacy, safety, scoring or licence consequence.
 
+**Pros of A:** He gets today's order without touching his plan · "Last time" is unaffected · The superset rest-timer rule stays as it is.
+
+**Cons of A:** Medium change, including an accessible drag.
+
 **B in full.** He can split a superset by moving one of its lifts away. Putting the two back side by side makes them one superset again in that session. It costs what A costs and more: the superset mark is worked out again each time the pair is moved apart or back, and the rest timer needs a rule for a lift that was the first of a pair. Later, every feature that reads a session's supersets has to allow for a pair that came and went. No privacy, safety, scoring or licence consequence.
 
+**Pros of B:** He can split a superset if he wants.
+
+**Cons of B:** Costs more than A · The rest timer needs a new rule · Every feature that reads supersets must handle pairs that come and go.
+
 **C in full.** He moves the exercises once and the plan remembers, with each superset kept together. It costs much more: a plan that stores its own order per day, which needs the plan setup still proposed in FNS-007 (pull request #109), and it touches whether his plan syncs (S4a's open record W3, FNS-005). Later, the program's own order and his diverge for good. No privacy, safety, scoring or licence consequence.
+
+**Pros of C:** He reorders once and the plan remembers.
+
+**Cons of C:** Costs much more and waits on plan setup (FNS-007) · Touches whether his plan syncs (S4a) · His order and the program's split for good.
 
 ## Answer
 

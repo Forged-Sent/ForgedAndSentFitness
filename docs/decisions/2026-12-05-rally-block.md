@@ -24,9 +24,21 @@ In the prototype a blocked man's posts and replies would be hidden from the man 
 
 **A in full.** He sees a quieter room; the other man sees nothing different. It costs a block list on his account and filtering in his reads. Later, the blocked man can still read and answer the blocker's posts. Privacy: nobody else knows. Safety: protects his view, not his words. No scoring or licence consequence.
 
+**Pros of A:** Nobody else knows · Cheaper.
+
+**Cons of A:** The blocked man can still read and answer his posts.
+
 **B in full.** Neither sees the other in Rally. It costs a block list the rules or queries read, tests that each side sees nothing of the other, and care for replies in a thread they share. Later, a group can split in two rooms without anyone knowing, and the owner may need to know (choice C). Privacy: nobody else is told. Safety: the strongest protection of the three. No scoring or licence consequence.
 
+**Pros of B:** The strongest protection; kept by the server · Works on every phone.
+
+**Cons of B:** Shared threads need care · A group can quietly split into two rooms.
+
 **C in full.** As B, and the owner gets a note. It costs B and the note. Later, a man may not block for fear the owner will ask why. Privacy: the owner learns something between two men. Safety: the owner can step in. No scoring or licence consequence.
+
+**Pros of C:** The owner can step in.
+
+**Cons of C:** A man may not block for fear of being asked why · The owner learns something between two men.
 
 ## Answer
 

@@ -24,9 +24,21 @@ In the prototype a man searches for a food and gets up to six results with calor
 
 **A in full.** He types "chicken and rice, 650, 45 g protein". It costs the entry form and its tests. Later, a search can be added on top without changing what is stored. Privacy: nothing leaves the phone. No safety, scoring or licence consequence; the numbers are as good as his.
 
+**Pros of A:** Nothing he eats leaves his phone · No licence or service needed.
+
+**Cons of A:** He has to know the numbers himself.
+
 **B in full.** He types "chicken breast" and picks from the database's entries with servings. It costs a service and its licence or fee, a network adapter, what to do offline, and tests; the development rules keep the app off cloud services until decided (ADR-0002). Later, the app depends on that service's terms and price. Privacy: what he searches for leaves the phone. Safety: a database's numbers are usually close, and still estimates for a home-cooked meal. Scoring: none. Licence: the database's terms decide what may be stored and shown.
 
+**Pros of B:** Searchable foods with servings.
+
+**Cons of B:** A licence or fee, network and offline work · His searches leave the phone · The app depends on the service's terms and price.
+
 **C in full.** He types anything and gets an estimate. It costs an outside AI service, its cost per search, text that tells him the numbers are estimates and his words leave the phone, and tests. Later, the app depends on the service and its answers can change. Privacy: what he types leaves the phone. Safety: wrong numbers can mislead a man who is counting carefully. Scoring: none. Licence: the service's terms decide what may be sent, stored and shown, and have to be read before it is chosen.
+
+**Pros of C:** He types anything and gets an estimate.
+
+**Cons of C:** A cost per search · His words leave the phone · Wrong numbers can mislead a careful counter.
 
 ## Answer
 

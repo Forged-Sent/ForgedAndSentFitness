@@ -23,9 +23,21 @@ From the failure section of [FNS-007](../features/plan-setup-and-screening/requi
 
 **A in full.** When he confirms a new program, his plan starts again at day 1 on the day after his rest day, and Train shows the new start date. His finished workouts stay in his history. If he takes Foundation, its four weeks start with the new program. It costs a new start day written with the plan, and a test that a changed program restarts and an unchanged one keeps its start. Later, a man who changes programs often never reaches the later blocks of any; the prototype also restarts when only the rest day changes, which this record does not ask. Safety: he starts every new program at its first block. No privacy, scoring or licence consequence: the day count is not a score.
 
+**Pros of A:** He never meets later blocks without the weeks that lead to them · As the prototype.
+
+**Cons of A:** He restarts from day 1.
+
 **B in full.** When he confirms a new program, the day number carries on from where he was. His finished workouts stay in his history. It costs keeping the start day, and a test that the day number carries over. Later, a Foundation already under way keeps its own dates, and switching back and forth lands him at any week of any program. Safety: he meets the new program at its week 9 without the eight weeks that build up to it. No privacy, scoring or licence consequence.
 
+**Pros of B:** Keeps his place in the calendar.
+
+**Cons of B:** He meets week 9 of a new program without its build-up · Switching back and forth lands him anywhere.
+
 **C in full.** When he changes program, the plan step asks whether to start at day 1 or carry on at the day he had reached; day 1 is chosen unless he changes it. It costs one more question on the plan step, and both of A's and B's paths with their tests. Later, two paths to keep working in every change to the plan. Safety: as A, unless he chooses to carry on, then as B. No privacy, scoring or licence consequence.
+
+**Pros of C:** He chooses, with day 1 as the safe default.
+
+**Cons of C:** One more question; both paths to maintain.
 
 ## Answer
 

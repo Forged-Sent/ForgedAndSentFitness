@@ -24,9 +24,21 @@ In the prototype Train has a card "Ready to protect": five physical standards a 
 
 **A in full.** He sees a card on Train with how many of five he has met and his rank, and a sheet with the five standards, the four that have one with their scaled form, and "Met", "Met scaled" where there is a scaled form, and "Not yet". It costs a small slice: one row per standard with the date he marked it, kept on the phone, the card, the sheet and tests; it waits for FNS-007's health check, and until that is built the card is not shown. Later, putting a rank anywhere others can see it (a profile, a board) is a question of its own. Privacy: "met scaled" can hint at age or injury, so the marks and the rank stay on the phone: never sent (FNS-005), never in a group read, never scored. Storing that mark is something about his body, which FNS-004 as approved does not store, so A and B amend that rule for this one mark, after the answer, with prompt P18. Safety: a sprint and a loaded ruck tested with nobody watching; the doctor line stays. No scoring. Licence: the standards and the ranks are the prototype's own words, and the rank names a passage without quoting it; the prototype's sheet also quotes Joshua 1:9, which, if kept, follows Q7 as a whole: bundled in BSB, which is the default, with ESV only as the alternate within Q7's limits and conditions.
 
+**Pros of A:** A goal he trains toward on his own terms · Stays private; hidden from a man with a red flag.
+
+**Cons of A:** Waits on FNS-007's health check · Putting a rank where others see it later needs care.
+
 **B in full.** He sees A without a rank. It costs the same as A. Later, ranks can be added. Privacy, safety and scoring as A. No licence consequence.
 
+**Pros of B:** Same goal without ranks.
+
+**Cons of B:** Same cost as A for less.
+
 **C in full.** He sees no card. It costs nothing. Later, the card is added on its own. No privacy, safety, scoring or licence consequence.
+
+**Pros of C:** Costs nothing.
+
+**Cons of C:** No standards card.
 
 ## Answer
 
