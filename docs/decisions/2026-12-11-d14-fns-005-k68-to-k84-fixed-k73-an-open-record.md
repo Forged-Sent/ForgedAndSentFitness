@@ -22,7 +22,7 @@ The fresh review of the change that applied the maintainer's decision D13 (recor
 
 ## Consequences
 
-- Each of K68 to K84 apart from K73 is fixed as its pick says, in FNS-005's three pages, P19 and the records the picks name, in the pull request that adds this record, and moves to the review history. No other pick needed a product choice it does not name.
+- Each of K68 to K84 apart from K73 is fixed as its pick says, in FNS-005's three pages, P19 and the records the picks name, in the pull request that adds this record, and moves to the review history. K72's pick left open what the terms page offers after a second refusal for good; that is the open record `2026-12-11-fns-005-k72-a-second-terms-record-refused`. No other pick needed a product choice it does not name.
 - K73 is the open record `2026-12-11-fns-005-k73-sync-after-a-terms-record-refused-for-good`, with both ways; until it is answered the pages describe the first, marked proposed, and K73 stays listed.
 - K12, K24 and K46 stay accepted limits. Nothing here approves FNS-005.
 
