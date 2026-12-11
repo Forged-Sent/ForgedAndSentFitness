@@ -17,6 +17,7 @@ import '../../../design/fs_page_bar.dart';
 import '../../../design/fs_tokens.dart';
 import '../../../design/fs_typography.dart';
 import '../../../design/fs_typography_workout.dart';
+import '../../../design/fs_whole_words.dart';
 import '../../today/presentation/today_page.dart' show notSavedNotice;
 import '../application/rest_alert_keeper.dart';
 import '../data/workout_library.dart';
@@ -1418,7 +1419,7 @@ class _SetRow extends StatelessWidget {
       child: Row(
         children: <Widget>[
           SizedBox(
-            width: 52,
+            width: _labelWidth,
             // The set's number and last time's value are one stop for a
             // screen reader; the two boxes after it name the set again.
             child: Semantics(
@@ -1427,12 +1428,15 @@ class _SetRow extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
-                  Text(
+                  // "SET" stays whole in this narrow column at the largest
+                  // text sizes, in smaller letters (decision Workout-Q21).
+                  FsWholeWords(
                     label.toUpperCase(),
                     semanticsLabel: label,
                     style: FsWorkoutText.setLabel.copyWith(
                       color: colors.textMuted,
                     ),
+                    width: _labelWidth,
                   ),
                   if (before != null)
                     Text(
@@ -1513,6 +1517,9 @@ class _SetRow extends StatelessWidget {
       ),
     );
   }
+
+  /// The width of the column the set's label stands in.
+  static const double _labelWidth = 52;
 
   /// Ramp sets each have their own target, shown in the empty box.
   bool get _ramp =>

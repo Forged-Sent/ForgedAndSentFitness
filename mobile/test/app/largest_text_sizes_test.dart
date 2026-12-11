@@ -42,6 +42,42 @@ bool _within(Rect inner, Rect outer) =>
     inner.right <= outer.right + 0.01 &&
     inner.bottom <= outer.bottom + 0.01;
 
+/// A workout under way whose one lift may take added weight, with its
+/// first set row in view.
+Future<void> _openBodyweightLift(
+  WidgetTester tester, {
+  required Size size,
+  double textScale = 1,
+}) async {
+  final app = await pumpApp(
+    tester,
+    size: size,
+    textScale: textScale,
+    clock: TestClock(liftingEvening),
+  );
+  await tester.runAsync(
+    () => app.store.workouts.startSession(
+      newSession(
+        'fit',
+        liftingEvening,
+        owner: app.ownerId,
+        exercises: <SessionExercise>[
+          exercise(
+            'pull',
+            position: 0,
+            movementId: 'Pull-Up',
+            prescription: '3 x 8',
+            weightMode: WeightMode.optional,
+          ),
+        ],
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+  await openTodaysWorkout(tester);
+  await showOnWorkoutPage(tester, weightField(0, 0));
+}
+
 void main() {
   setUpAll(loadAppFonts);
 
@@ -102,50 +138,14 @@ void main() {
       matching: find.text('+ added'),
     );
 
-    /// A workout under way whose one lift may take added weight, with its
-    /// first set row in view.
-    Future<void> openBodyweightLift(
-      WidgetTester tester, {
-      required Size size,
-      double textScale = 1,
-    }) async {
-      final app = await pumpApp(
-        tester,
-        size: size,
-        textScale: textScale,
-        clock: TestClock(liftingEvening),
-      );
-      await tester.runAsync(
-        () => app.store.workouts.startSession(
-          newSession(
-            'fit',
-            liftingEvening,
-            owner: app.ownerId,
-            exercises: <SessionExercise>[
-              exercise(
-                'pull',
-                position: 0,
-                movementId: 'Pull-Up',
-                prescription: '3 x 8',
-                weightMode: WeightMode.optional,
-              ),
-            ],
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-      await openTodaysWorkout(tester);
-      await showOnWorkoutPage(tester, weightField(0, 0));
-      expect(hint, findsOneWidget);
-    }
-
     for (final (name, size, scale) in <(String, Size, double)>[
       ('2.0 times the text size on an iPhone SE', _iphoneSe, 2.0),
       ('3.12 times the text size on an iPhone SE', _iphoneSe, _largest),
       ('3.12 times the text size on an iPhone 17', _iphone17, _largest),
     ]) {
       testWidgets('is whole, in smaller letters, at $name', (tester) async {
-        await openBodyweightLift(tester, size: size, textScale: scale);
+        await _openBodyweightLift(tester, size: size, textScale: scale);
+        expect(hint, findsOneWidget);
 
         // Every letter is laid out: the line is as wide as its words, and
         // nothing of it fades away at the box's edge.
@@ -173,7 +173,8 @@ void main() {
     for (final (name, size) in _atDefault) {
       testWidgets('at the default size on $name it is drawn at its own size, '
           'in the middle of the box', (tester) async {
-        await openBodyweightLift(tester, size: size);
+        await _openBodyweightLift(tester, size: size);
+        expect(hint, findsOneWidget);
 
         final line = paragraphOf(tester, hint);
         final drawn = tester.getRect(hint);
@@ -428,6 +429,63 @@ void main() {
           FsNumberField.heightOf(tester.element(box)),
           moreOrLessEquals(tester.getRect(box).height, epsilon: 0.5),
         );
+      });
+    }
+  });
+
+  group('4. the label of a set row', () {
+    // The column the label stands in, in points.
+    const double column = 52;
+    final label = find.text('SET 1');
+
+    /// Each word the label draws, line by line.
+    List<String> drawnWords(WidgetTester tester) => <String>[
+      for (final line in linesOf(tester, label)) ...line.split(' '),
+    ];
+
+    testWidgets('keeps its word whole, in smaller letters, at 3.12 times the '
+        'text size on an iPhone 17', (tester) async {
+      await _openBodyweightLift(tester, size: _iphone17, textScale: _largest);
+      expect(label, findsOneWidget);
+
+      // "SET" is not broken into "SE" and "T".
+      expect(drawnWords(tester), <String>['SET', '1']);
+      // It is drawn inside its column, smaller than its own size.
+      final drawn = tester.getRect(label);
+      final row = tester.getRect(repsField(0, 0));
+      expect(drawn.width, lessThanOrEqualTo(column + 0.01));
+      expect(drawn.right, lessThanOrEqualTo(row.left));
+      expect(drawn.width, lessThan(paragraphOf(tester, label).size.width));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('where its word fits and only the number goes to the next '
+        'line, at 2.5 times on an iPhone SE, it is left at its own size', (
+      tester,
+    ) async {
+      await _openBodyweightLift(tester, size: _iphoneSe, textScale: 2.5);
+
+      expect(linesOf(tester, label), <String>['SET', '1']);
+      final drawn = tester.getRect(label);
+      final line = paragraphOf(tester, label);
+      expect(drawn.width, moreOrLessEquals(line.size.width));
+      expect(drawn.height, moreOrLessEquals(line.size.height));
+    });
+
+    for (final (name, size) in _atDefault) {
+      testWidgets('at the default size on $name it is one line at its own '
+          'size', (tester) async {
+        await _openBodyweightLift(tester, size: size);
+
+        expect(linesOf(tester, label), <String>['SET 1']);
+        final drawn = tester.getRect(label);
+        final line = paragraphOf(tester, label);
+        expect(
+          drawn.width,
+          moreOrLessEquals(line.getMaxIntrinsicWidth(double.infinity)),
+        );
+        expect(drawn.height, moreOrLessEquals(line.size.height));
+        expect(drawn.left, tester.getRect(repsField(0, 0)).left - 6 - column);
       });
     }
   });
