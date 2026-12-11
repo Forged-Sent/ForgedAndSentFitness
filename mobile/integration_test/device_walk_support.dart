@@ -238,8 +238,30 @@ Future<int> ringDone(WidgetTester tester) async {
 
 /// "1 of 2": the count beside [label] ("Spirit", "Body", "Brotherhood")
 /// in the dark panel under Today's header. Brings Today to its top first.
+/// At larger text sizes the header can be taller than the screen and the
+/// panel below it is not built there, so Today is then scrolled down until
+/// the line is; at the default size it is not scrolled.
 Future<String> panelCount(WidgetTester tester, String label) async {
   await topOfToday(tester);
+  final line = find.byWidgetPredicate(
+    (Widget widget) => widget is FsLabelCaps && widget.text == label,
+  );
+  for (
+    var i = 0;
+    i < 20 && largerText(tester) && line.evaluate().isEmpty;
+    i++
+  ) {
+    await tester.drag(
+      find
+          .descendant(
+            of: find.byType(TodayPage),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+      const Offset(0, -200),
+    );
+    await tester.pumpAndSettle();
+  }
   final lines = tester
       .widgetList<FsLabelCaps>(find.byType(FsLabelCaps))
       .map((FsLabelCaps line) => line.text)

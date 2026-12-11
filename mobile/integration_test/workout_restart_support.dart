@@ -278,6 +278,28 @@ Future<void> openTodaysWorkout(WidgetTester tester) async {
     await tester.pump(const Duration(milliseconds: 100));
   }
   expect(find.byType(WorkoutPage), findsOneWidget);
+  await reachStartAtLargerText(tester);
+}
+
+/// At larger text sizes the workout page's top can be taller than the
+/// screen, so the list has not built the start button below it. Only then,
+/// the page is scrolled until the button is built and brought into view,
+/// or until what stands in its place once the day is started or finished
+/// (the clock, the locked summary) is built, for at most 30 steps. At the
+/// default size it does nothing at all.
+Future<void> reachStartAtLargerText(WidgetTester tester) async {
+  if (!largerText(tester)) return;
+  bool reached() =>
+      startWorkoutButton.evaluate().isNotEmpty ||
+      workoutClock.evaluate().isNotEmpty ||
+      lockedSummary.evaluate().isNotEmpty;
+  for (var i = 0; i < 30 && !reached(); i++) {
+    await tester.drag(scrollableOf(WorkoutPage).first, const Offset(0, -200));
+    await tester.pumpAndSettle();
+  }
+  if (startWorkoutButton.evaluate().isNotEmpty) {
+    await bringIntoView(tester, startWorkoutButton);
+  }
 }
 
 String trainTodaySubtitle(WidgetTester tester) =>
