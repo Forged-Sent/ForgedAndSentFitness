@@ -5,7 +5,7 @@ title: A built screen fits its words at the largest text sizes; all six findings
 status: decided
 decided_on: 2026-12-10
 decided_by: maintainer
-recorded_from: the maintainer's comment of 2026-12-10 on pull request #173
+recorded_from: the maintainer's comment of 2026-12-10 on pull request 173
 affects: FNS-004, FNS-003, FNS-002
 supersedes: none
 code: Workout-Q21
