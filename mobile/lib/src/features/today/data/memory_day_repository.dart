@@ -71,7 +71,13 @@ class MemoryDayRepository implements DayRepository {
   }
 
   @override
-  Future<int> storeArrived(String ownerId, List<CompletionEvent> events) async {
+  Future<int> storeArrived(
+    String ownerId,
+    List<CompletionEvent> arrived,
+  ) async {
+    // One copy of the batch is checked and stored: a change the caller
+    // makes to its own list meanwhile reaches neither.
+    final events = List<CompletionEvent>.unmodifiable(arrived);
     // Checked before anything is stored: a batch of another owner's events
     // never reaches this owner's store.
     for (final event in events) {

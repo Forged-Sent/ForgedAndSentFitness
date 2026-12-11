@@ -502,6 +502,24 @@ void dayRepositoryContract(Future<DayRepository> Function() create) {
       );
     });
 
+    test('an entry of the caller\'s list swapped after the call is not '
+        'stored: the batch checked is the batch stored', () async {
+      final batch = <CompletionEvent>[arrived('a', 1, true)];
+      final storing = repository.storeArrived(ownerA, batch);
+      // The caller changes its own list while the store is at work.
+      batch[0] = arrived('x', 1, true, owner: ownerB);
+      expect(await storing, 1);
+      expect(
+        (await repository.eventsFor(
+          ownerA,
+          nov12,
+          devotional,
+        )).map((e) => e.id),
+        <String>[uuid('a')],
+      );
+      expect(await repository.eventsFor(ownerB, nov12, devotional), isEmpty);
+    });
+
     test('a batch that holds an event of another owner is refused whole, and '
         'nothing of it is stored for either owner', () async {
       await expectLater(
