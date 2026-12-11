@@ -23,7 +23,7 @@ After the maintainer's decision D10 of 2026-12-10 (record `2026-12-10-d10-fns-00
 ## Consequences
 
 - Each of K44, K47 to K57, K59 and K60 to K67 is fixed as its pick says, in FNS-005's three pages, P19 and the records the picks name, in the pull request that adds this record, and moves to the review history. K54's pick named two ways; its first, keep K45's choice A and say so in its record, was taken, since it needs no choice beyond D9's. What the reviews of that change still find is listed on the requirements page with the next K numbers.
-- No pick needed a product choice it does not name, so no open record was written for them.
+- No pick needed a product choice it does not name, so no open record was written for them. K59's fix went beyond its pick (the sync held until he agrees again); that is K73, an open record by the maintainer's decision D14 (`2026-12-11-fns-005-k73-sync-after-a-terms-record-refused-for-good`).
 - K12, K24 and K46 stay accepted limits. Nothing here approves FNS-005: its `status` and `approved_by` are unchanged.
 
 ## Source

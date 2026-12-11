@@ -34,7 +34,7 @@ When he confirms "Delete my account" on a phone, it writes an erase record marke
 
 ## Consequences
 
-Choice A (D10, record `2026-12-10-d10-fns-005-k46-a-accepted-limit-and-m3-a`): at a start with a waiting erase record and no answer, his file stays closed and the sync worker does not run; before every other screen, the terms page included, the app shows "Your account is being deleted. This phone is waiting for the server's answer." with "Try again"; "recorded" naming the id runs the erase; a definite refusal removes the record and the app opens as usual. FNS-005's design (the start's steps, "The page" and the sync worker's start), its tests on the tasks page and P19's slice 10 say so in the pull request that answers this record, and K58 moves to the review history as fixed. Nothing before slice 10 waits on it. This record does not approve FNS-005.
+Choice A (D10, record `2026-12-10-d10-fns-005-k46-a-accepted-limit-and-m3-a`): at a start with a waiting erase record and no answer, his file stays closed and the sync worker does not run; before every other screen, the terms page included, the app shows "Your account is being deleted. This phone is waiting for the server's answer." with "Try again"; "recorded" naming the id runs the erase; a definite refusal removes the record and the app opens as usual, unless its answer says a deletion is under way (K46, K63, K84). FNS-005's design (the start's steps, "The page" and the sync worker's start), its tests on the tasks page and P19's slice 10 say so in the pull request that answers this record, and K58 moves to the review history as fixed. Nothing before slice 10 waits on it. This record does not approve FNS-005.
 
 ## Source
 
