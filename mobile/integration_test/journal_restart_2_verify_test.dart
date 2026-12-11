@@ -1,10 +1,10 @@
-import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forged_and_sent/src/features/journal/presentation/journal_view_model.dart';
 import 'package:integration_test/integration_test.dart';
 
 import 'journal_restart_support.dart';
 import 'restart_support.dart';
+import 'workout_restart_support.dart' show bringIntoView;
 
 /// Second half of the journal's restart test. Run it after
 /// `journal_restart_1_write_test` has written the entry and the app's
@@ -25,12 +25,7 @@ void main() {
 
       // Opened, it holds every word that was written. At the largest text
       // sizes the row reaches below the screen.
-      await Scrollable.ensureVisible(
-        tester.element(restartEntryRows.first),
-        // Only if it reaches below the screen; the list stays put otherwise.
-        alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
-      );
-      await tester.pumpAndSettle();
+      await bringIntoView(tester, restartEntryRows.first);
       await tester.tap(restartEntryRows.first);
       await tester.pumpAndSettle();
       expect(openEntryWords(tester), restartEntryWords);
