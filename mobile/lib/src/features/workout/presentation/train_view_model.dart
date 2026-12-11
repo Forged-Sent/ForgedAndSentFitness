@@ -53,6 +53,7 @@ class TrainView {
     required this.message,
     required this.week,
     required this.todaySession,
+    this.todaySessions = const <WorkoutSession>[],
     required this.carriedOver,
     required this.durable,
   });
@@ -71,8 +72,13 @@ class TrainView {
   /// Monday to Sunday of the week that holds today.
   final List<TrainDay> week;
 
-  /// The session started today, or null.
+  /// The workout today shows, or null.
   final WorkoutSession? todaySession;
+
+  /// Every workout of today, in the order they were started. More than one
+  /// only when one came from his other phone, or from the signed-out
+  /// profile (W1; S4a slice 4).
+  final List<WorkoutSession> todaySessions;
 
   /// A session started on an earlier day and not finished: the workout
   /// begun before midnight, still open. Null if there is none.
@@ -97,6 +103,7 @@ class TrainViewModel extends AsyncNotifier<TrainView> {
     final plan = await ref.watch(workoutPlanProvider.future);
     final doneByDay = await ref.watch(doneByDayProvider.future);
     final todaySession = await ref.watch(sessionForDayProvider(date).future);
+    final todaySessions = await ref.watch(sessionsOnDayProvider(date).future);
     final carriedOver = await ref.watch(earlierOpenSessionProvider.future);
 
     TrainDay dayOf(LocalDate day) {
@@ -152,6 +159,7 @@ class TrainViewModel extends AsyncNotifier<TrainView> {
       message: message,
       week: <TrainDay>[for (var i = 0; i < 7; i++) dayOf(monday.addDays(i))],
       todaySession: todaySession,
+      todaySessions: todaySessions,
       carriedOver: carriedOver,
       durable: store.workouts.durable,
     );
@@ -165,6 +173,7 @@ class TrainViewModel extends AsyncNotifier<TrainView> {
     ref.invalidate(workoutPlanProvider);
     ref.invalidate(doneByDayProvider);
     ref.invalidate(sessionForDayProvider(ref.read(todayDateProvider)));
+    ref.invalidate(sessionsOnDayProvider(ref.read(todayDateProvider)));
     ref.invalidate(earlierOpenSessionProvider);
     ref.invalidateSelf();
     await future.then<void>((_) {}, onError: (Object _) {});

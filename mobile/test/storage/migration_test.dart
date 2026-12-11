@@ -16,6 +16,7 @@ import 'generated_migrations/schema.dart';
 import 'generated_migrations/schema_v1.dart' as v1;
 import 'generated_migrations/schema_v2.dart' as v2;
 import 'generated_migrations/schema_v3.dart' as v3;
+import 'generated_migrations/schema_v4.dart' as v4;
 
 /// Schema migrations, tested against the frozen schema of every version
 /// in `drift_schemas/`.
@@ -87,26 +88,26 @@ void main() {
   }
 
   test(
-    'version 1 migrates to version 4 with exactly the frozen schema',
+    'version 1 migrates to version 5 with exactly the frozen schema',
     () async {
       final connection = await verifier.startAt(1);
       final database = AppDatabase(connection);
       addTearDown(database.close);
 
-      await verifier.migrateAndValidate(database, 4);
+      await verifier.migrateAndValidate(database, 5);
     },
   );
 
-  test('a new install is created at version 4 with the same schema', () async {
+  test('a new install is created at version 5 with the same schema', () async {
     final database = AppDatabase(NativeDatabase.memory());
     addTearDown(database.close);
 
-    await verifier.migrateAndValidate(database, 4);
+    await verifier.migrateAndValidate(database, 5);
 
     final version = await database
         .customSelect('PRAGMA user_version')
         .getSingle();
-    expect(version.read<int>('user_version'), 4);
+    expect(version.read<int>('user_version'), 5);
   });
 
   test(
@@ -119,7 +120,7 @@ void main() {
 
       final database = AppDatabase(schema.newConnection());
       addTearDown(database.close);
-      await verifier.migrateAndValidate(database, 4);
+      await verifier.migrateAndValidate(database, 5);
 
       final events = await (database.select(
         database.completionEvents,
@@ -158,7 +159,7 @@ void main() {
     },
   );
 
-  test('version 2 migrates to version 4 with exactly the frozen schema, and '
+  test('version 2 migrates to version 5 with exactly the frozen schema, and '
       'the journal and the rows of version 1 are all still there', () async {
     final schema = await verifier.schemaAt(2);
     final old = v2.DatabaseAtV2(schema.newConnection());
@@ -190,7 +191,7 @@ void main() {
 
     final database = AppDatabase(schema.newConnection());
     addTearDown(database.close);
-    await verifier.migrateAndValidate(database, 4);
+    await verifier.migrateAndValidate(database, 5);
 
     final entry = (await database.select(database.journalEntries).get()).single;
     expect(
@@ -252,7 +253,7 @@ void main() {
     );
   }
 
-  test('version 3 migrates to version 4 with exactly the frozen schema: a '
+  test('version 3 migrates to version 5 with exactly the frozen schema: a '
       'workout already in the file is as it was, and its new column is '
       'empty', () async {
     final schema = await verifier.schemaAt(3);
@@ -262,7 +263,7 @@ void main() {
 
     final database = AppDatabase(schema.newConnection());
     addTearDown(database.close);
-    await verifier.migrateAndValidate(database, 4);
+    await verifier.migrateAndValidate(database, 5);
 
     final session =
         (await database.select(database.workoutSessions).get()).single;
@@ -437,5 +438,79 @@ void main() {
       await second.days.eventsFor(owner, nov12, DayItems.devotional),
       hasLength(2),
     );
+  });
+  test('version 4 migrates to version 5 with exactly the frozen schema: '
+      'every event and every finished workout is pending, a workout in '
+      'progress has no send state, a plan is marked as made by the app with '
+      'nothing to send, and a day can then hold a second workout (S4a slice '
+      '4)', () async {
+    final schema = await verifier.schemaAt(4);
+    final old = v4.DatabaseAtV4(schema.newConnection());
+    await old.customStatement(
+      "INSERT INTO completion_events (id, owner_id, day, item, done, counter, "
+      "tapped_at_utc_ms, utc_offset_minutes, replaces_event_id) VALUES "
+      "('e1', 'local-a', '2026-11-12', 'devotional', 1, 1, 1794560000000, "
+      "-420, NULL)",
+    );
+    await old.customStatement(
+      "INSERT INTO workout_plans (owner_id, program, equipment, rest_weekday, "
+      "lift_weekdays, fourth_day, start_day) VALUES ('local-a', 'Forged', "
+      "'Full gym', 7, '1,3,5', 0, '2026-11-09')",
+    );
+    for (final (id, day, finished) in <(String, String, bool)>[
+      ('s1', '2026-11-11', true),
+      ('s2', '2026-11-12', false),
+    ]) {
+      await old.customStatement(
+        "INSERT INTO workout_sessions (id, owner_id, day, program, plan_day, "
+        "plan_week, title, session_type, minutes, started_at_utc_ms, "
+        "start_utc_offset_minutes, finished_at_utc_ms, "
+        "finish_utc_offset_minutes, finish_event_id) VALUES ('$id', "
+        "'local-a', '$day', 'Forged', 1, 1, 'Full Body A', 'Core', 45, "
+        "1794500000000, -420, ${finished ? '1794503000000' : 'NULL'}, "
+        "${finished ? '-420' : 'NULL'}, '$id-finish')",
+      );
+      await old.customStatement(
+        "INSERT INTO workout_exercises (id, session_id, position, "
+        "movement_id, name, prescription, measure, weight_mode, "
+        "rest_base_seconds) VALUES ('$id-e0', '$id', 0, 'Back Squat', "
+        "'Back Squat', '3 x 5', 'reps', 'required', 120)",
+      );
+    }
+    await old.close();
+
+    final database = AppDatabase(schema.newConnection());
+    addTearDown(database.close);
+    await verifier.migrateAndValidate(database, 5);
+
+    final event = await database.select(database.completionEvents).getSingle();
+    expect(event.sendState, 'pending');
+    final plan = await database.select(database.workoutPlans).getSingle();
+    expect(
+      (plan.madeByApp, plan.sendState, plan.latestChangeId),
+      (true, 'none', null),
+    );
+    final sessions = await (database.select(
+      database.workoutSessions,
+    )..orderBy([(t) => OrderingTerm.asc(t.id)])).get();
+    expect(sessions.map((s) => (s.id, s.sendState)), [
+      ('s1', 'pending'),
+      ('s2', null),
+    ]);
+    // The exercises still name their sessions.
+    expect(
+      await database.select(database.workoutExercises).get(),
+      hasLength(2),
+    );
+
+    // No key of one workout per day is left.
+    await database.customStatement(
+      "INSERT INTO workout_sessions (id, owner_id, day, program, plan_day, "
+      "plan_week, title, session_type, minutes, started_at_utc_ms, "
+      "start_utc_offset_minutes, finish_event_id) VALUES ('s3', 'local-a', "
+      "'2026-11-12', 'Forged', 1, 1, 'Second', 'Core', 45, 1794560000000, "
+      "-420, 's3-finish')",
+    );
+    expect(await database.select(database.workoutSessions).get(), hasLength(3));
   });
 }

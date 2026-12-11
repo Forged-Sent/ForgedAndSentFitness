@@ -87,13 +87,50 @@ final dayWithoutWorkoutProvider = FutureProvider<String?>((ref) async {
   }
 });
 
-/// The session started on one local day, straight from the store.
+/// The workout one local day shows, straight from the store: see
+/// `WorkoutRepository.watchSession` for which, when a day has more than one.
 final sessionForDayProvider = StreamProvider.family<WorkoutSession?, LocalDate>(
   (ref, day) {
     final store = ref.watch(localStoreProvider);
     return store.workouts.watchSession(store.ownerId, day);
   },
 );
+
+/// One workout by its id, straight from the store (S4a slice 4: a day can
+/// hold more than one, and Train opens each).
+final sessionByIdProvider = StreamProvider.family<WorkoutSession?, String>((
+  ref,
+  sessionId,
+) {
+  final store = ref.watch(localStoreProvider);
+  return store.workouts.watchSessionById(sessionId);
+});
+
+/// Every workout of one local day, in the order they were started.
+final sessionsOnDayProvider =
+    StreamProvider.family<List<WorkoutSession>, LocalDate>((ref, day) {
+      final store = ref.watch(localStoreProvider);
+      return store.workouts.watchSessionsOn(store.ownerId, day);
+    });
+
+/// Which workout page: a day's, showing the workout that day shows, or one
+/// workout of that day by its id.
+@immutable
+class WorkoutKey {
+  const WorkoutKey(this.day, [this.sessionId]);
+
+  final LocalDate day;
+
+  /// Null for the workout the day shows.
+  final String? sessionId;
+
+  @override
+  bool operator ==(Object other) =>
+      other is WorkoutKey && other.day == day && other.sessionId == sessionId;
+
+  @override
+  int get hashCode => Object.hash(day, sessionId);
+}
 
 /// The most recently started session of a day before today that is not
 /// finished. Today's own session is not it: Train shows that one on
@@ -252,15 +289,17 @@ enum StartOutcome {
 /// (architecture review 5.7): every change is written at once, and the
 /// page is redrawn from what the store then holds.
 final workoutViewModelProvider = AsyncNotifierProvider.family
-    .autoDispose<WorkoutViewModel, WorkoutView, LocalDate>(
+    .autoDispose<WorkoutViewModel, WorkoutView, WorkoutKey>(
       WorkoutViewModel.new,
       retry: (retryCount, error) => null,
     );
 
 class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
-  WorkoutViewModel(this.day);
+  WorkoutViewModel(this.key);
 
-  final LocalDate day;
+  final WorkoutKey key;
+
+  LocalDate get day => key.day;
 
   /// The queue of the changes still on their way to the store. It is the
   /// session's, not this page's: see [WorkoutWrites]. Set at the start of
@@ -286,7 +325,10 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
     // The stored session comes first. A started workout holds its own copy
     // of what the plan prescribed, so it is drawn from that copy alone and
     // opens even when the plan or the program cannot be read.
-    final session = await ref.watch(sessionForDayProvider(day).future);
+    final id = key.sessionId;
+    final session = id == null
+        ? await ref.watch(sessionForDayProvider(day).future)
+        : await ref.watch(sessionByIdProvider(id).future);
     if (session != null) {
       if (session.id != _lastTimesSession) {
         // Looked up once per session, by movement id.
@@ -346,7 +388,12 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
   Future<void> retry() async {
     ref.invalidate(workoutLibraryProvider);
     ref.invalidate(workoutPlanProvider);
-    ref.invalidate(sessionForDayProvider(day));
+    final id = key.sessionId;
+    if (id == null) {
+      ref.invalidate(sessionForDayProvider(day));
+    } else {
+      ref.invalidate(sessionByIdProvider(id));
+    }
     ref.invalidateSelf();
     await future.then<void>((_) {}, onError: (Object _) {});
   }
@@ -469,7 +516,10 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
   Future<WorkoutSession?> storedSession() async {
     final store = ref.read(localStoreProvider);
     await _writes.settled(day);
-    return store.workouts.readSession(store.ownerId, day);
+    final id = key.sessionId;
+    return id == null
+        ? store.workouts.readSession(store.ownerId, day)
+        : store.workouts.readSessionById(id);
   }
 
   /// The store, read now. See [_write].

@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forged_and_sent/src/core/local_date.dart';
+import 'package:forged_and_sent/src/core/send_state.dart';
 import 'package:forged_and_sent/src/features/today/data/day_repository.dart';
 import 'package:forged_and_sent/src/features/today/domain/completion_event.dart';
 import 'package:forged_and_sent/src/features/workout/data/workout_repository.dart';
@@ -1073,6 +1074,173 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
       );
 
       expect(last, isEmpty);
+    });
+  });
+  group('a day with more than one workout (S4a slice 4, W1)', () {
+    /// A workout of [day] from elsewhere, as adoption or download will hand
+    /// it over: started at [start], finished at [finish] if given.
+    WorkoutSession other(
+      String id,
+      DateTime start, {
+      DateTime? finish,
+      SendState? sendState,
+    }) {
+      final made = newSession(id, start);
+      return WorkoutSession(
+        id: id,
+        ownerId: ownerA,
+        day: LocalDate.of(start),
+        program: made.program,
+        planDay: made.planDay,
+        planWeek: made.planWeek,
+        title: 'Other $id',
+        sessionType: made.sessionType,
+        minutes: made.minutes,
+        startedAtUtc: start.toUtc(),
+        startUtcOffset: start.timeZoneOffset,
+        finishedAtUtc: finish?.toUtc(),
+        finishUtcOffset: finish?.timeZoneOffset,
+        finishEventId: '$id-finish',
+        exercises: <SessionExercise>[
+          for (final e in made.exercises)
+            SessionExercise(
+              id: e.id,
+              position: e.position,
+              movementId: e.movementId,
+              name: e.name,
+              prescription: e.prescription,
+              measure: e.measure,
+              weightMode: e.weightMode,
+              restBaseSeconds: e.restBaseSeconds,
+              sets: <SessionSet>[
+                for (final s in e.sets)
+                  SessionSet(
+                    id: s.id,
+                    position: s.position,
+                    target: s.target,
+                    reps: 5,
+                    weightLb: 135,
+                  ),
+              ],
+            ),
+        ],
+        sendState: sendState,
+      );
+    }
+
+    test('two workouts of one day are both kept, each opens by its id, in '
+        'the order they were started', () async {
+      await workouts.startSession(newSession('s1', DateTime(2026, 11, 12, 6)));
+      await workouts.storeOtherWorkout(
+        other(
+          'o1',
+          DateTime(2026, 11, 12, 5),
+          finish: DateTime(2026, 11, 12, 5, 50),
+        ),
+      );
+      final all = await workouts.watchSessionsOn(ownerA, nov12).first;
+      expect(all.map((s) => s.id), <String>['o1', 's1']);
+      expect((await workouts.readSessionById('o1'))!.title, 'Other o1');
+      expect(
+        (await workouts.watchSessionById('o1').first)!
+            .exercises
+            .first
+            .sets
+            .first
+            .reps,
+        5,
+      );
+      expect(await workouts.readSessionById('nope'), isNull);
+    });
+
+    test('the day shows the one in progress, the one started last if more '
+        'than one is; or else the one finished last', () async {
+      await workouts.storeOtherWorkout(
+        other(
+          'a',
+          DateTime(2026, 11, 12, 6),
+          finish: DateTime(2026, 11, 12, 9),
+        ),
+      );
+      await workouts.storeOtherWorkout(
+        other(
+          'b',
+          DateTime(2026, 11, 12, 7),
+          finish: DateTime(2026, 11, 12, 8),
+        ),
+      );
+      expect((await session(nov12))!.id, 'a');
+
+      await workouts.storeOtherWorkout(other('c', DateTime(2026, 11, 12, 5)));
+      expect((await session(nov12))!.id, 'c');
+      await workouts.storeOtherWorkout(other('d', DateTime(2026, 11, 12, 4)));
+      expect((await session(nov12))!.id, 'c');
+      expect((await workouts.readSession(ownerA, nov12))!.id, 'c');
+    });
+
+    test('a second start that day is still refused: the one the day shows is '
+        'returned and nothing is stored', () async {
+      await workouts.storeOtherWorkout(
+        other(
+          'o1',
+          DateTime(2026, 11, 12, 5),
+          finish: DateTime(2026, 11, 12, 6),
+        ),
+      );
+      final started = await workouts.startSession(
+        newSession('s1', DateTime(2026, 11, 12, 7)),
+      );
+      expect(started.id, 'o1');
+      expect(await workouts.watchSessionsOn(ownerA, nov12).first, hasLength(1));
+    });
+
+    test('storing the same workout again stores nothing', () async {
+      final o = other('o1', DateTime(2026, 11, 12, 5));
+      await workouts.storeOtherWorkout(o);
+      await workouts.storeOtherWorkout(o);
+      expect(await workouts.watchSessionsOn(ownerA, nov12).first, hasLength(1));
+    });
+
+    test('a workout in progress has no send state; its finish puts it in '
+        'the outbox, pending, with the finish', () async {
+      final s = await workouts.startSession(
+        newSession('s1', DateTime(2026, 11, 12, 6)),
+      );
+      expect(s.sendState, isNull);
+      await workouts.finishSession('s1', DateTime(2026, 11, 12, 7));
+      expect(
+        (await workouts.readSessionById('s1'))!.sendState,
+        SendState.pending,
+      );
+    });
+
+    test('a finished workout from elsewhere keeps the send state it carries, '
+        'or is pending; one in progress has none', () async {
+      await workouts.storeOtherWorkout(
+        other(
+          'u1',
+          DateTime(2026, 11, 12, 5),
+          finish: DateTime(2026, 11, 12, 6),
+          sendState: SendState.uploaded,
+        ),
+      );
+      await workouts.storeOtherWorkout(
+        other(
+          'p1',
+          DateTime(2026, 11, 13, 5),
+          finish: DateTime(2026, 11, 13, 6),
+        ),
+      );
+      await workouts.storeOtherWorkout(other('i1', DateTime(2026, 11, 11, 5)));
+      expect(
+        (await workouts.readSessionById('u1'))!.sendState,
+        SendState.uploaded,
+      );
+      expect(
+        (await workouts.readSessionById('p1'))!.sendState,
+        SendState.pending,
+      );
+      expect((await workouts.readSessionById('i1'))!.sendState, isNull);
     });
   });
 }

@@ -21,14 +21,38 @@ abstract interface class WorkoutRepository {
   /// stored; a plan that already exists is never replaced.
   Future<WorkoutPlan> ensurePlan(String ownerId, WorkoutPlan Function() create);
 
-  /// Replaces the owner's plan. Sessions already started are not touched:
-  /// each carries its own copy of what it was started with.
+  /// Replaces the owner's plan with one he set. Sessions already started
+  /// are not touched: each carries its own copy of what it was started
+  /// with. In the Drift store the plan is no longer marked as made by the
+  /// app, its send state is pending, and it gets a new change id, in the
+  /// same transaction (W3; nothing is sent yet).
   Future<void> savePlan(String ownerId, WorkoutPlan plan);
 
-  /// The session the owner started on [day], with its exercises and sets:
-  /// the current value at once, then again after every change. Null if he
-  /// started none that day.
+  /// The workout of [day] the phone shows for that day, with its exercises
+  /// and sets: the current value at once, then again after every change.
+  /// Null if the day has none. A day can hold more than one (W1: one
+  /// downloaded from his other phone, or moved after "Are these yours?"):
+  /// then it is the one in progress, the one started last if more than one
+  /// is, or else the one finished last (S4a slice 4).
   Stream<WorkoutSession?> watchSession(String ownerId, LocalDate day);
+
+  /// Every workout of [day], in the order they were started.
+  Stream<List<WorkoutSession>> watchSessionsOn(String ownerId, LocalDate day);
+
+  /// The workout with this id: the current value at once, then again after
+  /// every change. Null if there is none.
+  Stream<WorkoutSession?> watchSessionById(String sessionId);
+
+  /// The workout with this id as it is stored at this moment, or null.
+  Future<WorkoutSession?> readSessionById(String sessionId);
+
+  /// Stores [session], finished or in progress, with every exercise and
+  /// set as it holds them, in one transaction, also on a day that already
+  /// has a workout: one from his other phone, or moved from the signed-out
+  /// profile (slices 5 and 8 call it; nothing does yet but the tests). A
+  /// finished one keeps the [WorkoutSession.sendState] it carries, or is
+  /// pending. An id already stored stores nothing.
+  Future<void> storeOtherWorkout(WorkoutSession session);
 
   /// The session the owner started on [day] as it is stored at this
   /// moment, or null: one read.
@@ -49,9 +73,11 @@ abstract interface class WorkoutRepository {
 
   /// Stores [session] with every exercise and set, in one transaction.
   ///
-  /// One session per owner per day: if the owner already has a session on
-  /// that day, nothing is stored and the existing session is returned, so a
-  /// double tap on Amen starts one workout.
+  /// One start per owner per day: if the owner already has a workout on
+  /// that day, nothing is stored and the one shown for that day is
+  /// returned, so a double tap on Amen starts one workout. The check and
+  /// the insert are one transaction; no key of the database keeps it since
+  /// schema version 5 (S4a slice 4).
   Future<WorkoutSession> startSession(NewSession session);
 
   /// Sets what was entered for one set. Null clears a value.

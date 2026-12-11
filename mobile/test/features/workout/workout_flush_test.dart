@@ -111,7 +111,7 @@ void main() {
       return container;
     }
 
-    final provider = workoutViewModelProvider(_monday);
+    final provider = workoutViewModelProvider(const WorkoutKey(_monday));
 
     // He starts Monday's workout while everything can be read.
     final first = open(programReadable: true);
@@ -181,7 +181,7 @@ void main() {
       ],
     );
     addTearDown(container.dispose);
-    final provider = workoutViewModelProvider(_monday);
+    final provider = workoutViewModelProvider(const WorkoutKey(_monday));
     container.listen(provider, (_, _) {});
     final model = container.read(provider.notifier);
 
@@ -227,7 +227,7 @@ void main() {
         ],
       );
       addTearDown(container.dispose);
-      final provider = workoutViewModelProvider(_monday);
+      final provider = workoutViewModelProvider(const WorkoutKey(_monday));
       // Keeps the view model alive for the test.
       watching = container.listen(provider, (_, _) {});
       await container.read(provider.future);
@@ -311,7 +311,12 @@ void main() {
       watching.close();
       await container.pump();
       await pumpEventQueue();
-      expect(container.read(workoutViewModelProvider(_monday).exists), isFalse);
+      expect(
+        container.read(
+          workoutViewModelProvider(const WorkoutKey(_monday)).exists,
+        ),
+        isFalse,
+      );
 
       // The disk catches up.
       workouts.gate!.complete();
@@ -341,7 +346,12 @@ void main() {
       watching.close();
       await container.pump();
       await pumpEventQueue();
-      expect(container.read(workoutViewModelProvider(_monday).exists), isFalse);
+      expect(
+        container.read(
+          workoutViewModelProvider(const WorkoutKey(_monday)).exists,
+        ),
+        isFalse,
+      );
       workouts.gate!.complete();
 
       expect(await typed, isTrue);
@@ -357,7 +367,7 @@ void main() {
     // He leaves the workout page, so its view model is disposed, and opens
     // it again: a new view model for the same session.
     Future<WorkoutViewModel> leaveAndReopen() async {
-      final provider = workoutViewModelProvider(_monday);
+      final provider = workoutViewModelProvider(const WorkoutKey(_monday));
       watching.close();
       await container.pump();
       await pumpEventQueue();
@@ -475,7 +485,7 @@ void main() {
     await typeNumber(tester, repsField(0, 0), '5');
     final model = ProviderScope.containerOf(
       tester.element(find.byType(WorkoutPage)),
-    ).read(workoutViewModelProvider(_monday).notifier);
+    ).read(workoutViewModelProvider(const WorkoutKey(_monday)).notifier);
     expect(model.flushes, 0);
 
     // What Android sends when he presses Home or the screen locks.

@@ -24,10 +24,13 @@ import 'train_view_model.dart';
 /// challenge buttons, calendar strip, charts and plan form belong to later
 /// build steps and are not here.
 class TrainPage extends ConsumerWidget {
-  const TrainPage({super.key, required this.onOpenWorkout});
+  const TrainPage({super.key, required this.onOpenWorkout, this.onOpenSession});
 
   /// Opens the workout page of one day.
   final ValueChanged<LocalDate> onOpenWorkout;
+
+  /// Opens one workout of today by its id, when today has more than one.
+  final void Function(LocalDate day, String sessionId)? onOpenSession;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -71,6 +74,8 @@ class TrainPage extends ConsumerWidget {
                     _TodayCard(
                       view: view,
                       onOpen: () => onOpenWorkout(view.today.date),
+                      onOpenSession: (String id) =>
+                          onOpenSession?.call(view.today.date, id),
                     ),
                     const SizedBox(height: FsSpacing.block),
                     _WeekCard(view: view, onOpenWorkout: onOpenWorkout),
@@ -125,10 +130,15 @@ class _CarriedOverCard extends StatelessWidget {
 /// Today: the date, where the day stands, and the session to open. The
 /// prototype's `.day-panel`.
 class _TodayCard extends StatelessWidget {
-  const _TodayCard({required this.view, required this.onOpen});
+  const _TodayCard({
+    required this.view,
+    required this.onOpen,
+    required this.onOpenSession,
+  });
 
   final TrainView view;
   final VoidCallback onOpen;
+  final ValueChanged<String> onOpenSession;
 
   @override
   Widget build(BuildContext context) {
@@ -172,7 +182,26 @@ class _TodayCard extends StatelessWidget {
             ),
           ],
           const SizedBox(height: 12),
-          if (today.opens)
+          if (view.todaySessions.length > 1) ...<Widget>[
+            // A day with more than one workout (W1): each opens by its id.
+            Text(
+              'This day has ${view.todaySessions.length} workouts.',
+              key: const ValueKey<String>('fs-train-more-than-one'),
+              style: FsText.bodySmall.copyWith(color: colors.textMuted),
+            ),
+            for (final session in view.todaySessions) ...<Widget>[
+              const SizedBox(height: 8),
+              FsChevronRow(
+                key: ValueKey<String>('fs-train-workout-${session.id}'),
+                title: session.title,
+                subtitle:
+                    'Started ${clockTime(session.startedAtWallClock)} · '
+                    '${session.finished ? 'Finished · Tap to view' : 'In progress · Tap to continue'}',
+                mark: session.finished ? FsRowMark.check : FsRowMark.chevron,
+                onTap: () => onOpenSession(session.id),
+              ),
+            ],
+          ] else if (today.opens)
             FsChevronRow(
               key: const ValueKey<String>('fs-train-today'),
               title: today.title,

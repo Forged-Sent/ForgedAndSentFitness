@@ -33,7 +33,7 @@ dart run build_runner build
 
 ### Changing a table means a new schema version
 
-The database is at schema version 4. A member's file may be at any earlier version, so every change to a table is a migration, and it is tested. The schema of each version is frozen in `drift_schemas/`. After changing a table:
+The database is at schema version 5. A member's file may be at any earlier version, so every change to a table is a migration, and it is tested. The schema of each version is frozen in `drift_schemas/`. After changing a table:
 
 1. Raise `schemaVersion` in `lib/src/storage/app_database.dart` and add a step to `_upgradeSteps` there.
 2. Regenerate, in this order:

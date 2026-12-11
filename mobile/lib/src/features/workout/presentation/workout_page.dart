@@ -89,7 +89,16 @@ const double _maxAddedWeightLb = 400;
 /// is in progress, and a locked summary once it is finished. The
 /// prototype's `drawWorkoutPageNow`.
 class WorkoutPage extends ConsumerStatefulWidget {
-  const WorkoutPage({super.key, required this.day, required this.onBack});
+  const WorkoutPage({
+    super.key,
+    required this.day,
+    required this.onBack,
+    this.sessionId,
+  });
+
+  /// One workout of [day] by its id, when the day has more than one; null
+  /// for the workout the day shows.
+  final String? sessionId;
 
   /// The local day the page is for. A session belongs to the day it was
   /// started on.
@@ -103,6 +112,8 @@ class WorkoutPage extends ConsumerStatefulWidget {
 }
 
 class _WorkoutPageState extends ConsumerState<WorkoutPage> {
+  WorkoutKey get _key => WorkoutKey(widget.day, widget.sessionId);
+
   bool _busy = false;
   bool _newDay = false;
 
@@ -145,7 +156,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
   );
 
   WorkoutViewModel get _model =>
-      ref.read(workoutViewModelProvider(widget.day).notifier);
+      ref.read(workoutViewModelProvider(_key).notifier);
 
   @override
   void initState() {
@@ -374,7 +385,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
 
   @override
   Widget build(BuildContext context) {
-    final state = ref.watch(workoutViewModelProvider(widget.day));
+    final state = ref.watch(workoutViewModelProvider(_key));
     final view = state.value;
     final alertsOff = ref.watch(restAlertsOffProvider).value ?? false;
     final alertsLate = ref.watch(restAlertsLateProvider).value ?? false;
