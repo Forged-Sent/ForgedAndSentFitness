@@ -31,7 +31,7 @@ He asks to delete his account on one phone, and then on a second. Under the main
 
 ## Consequences
 
-Choice A, kept as an accepted limit (D10, record `2026-12-10-d10-fns-005-k46-a-accepted-limit-and-m3-a`): step 0 runs the time checks before the join. A second phone whose id is two hours old or more, or more than five minutes ahead, is refused even while a deletion of his account is under way; it tells him to check the phone's date and time, erases nothing and keeps his file closed. FNS-005's requirements (K46 moved from Known problems to Accepted limits, and K12's entry there naming it), its design (step 0 and the phone's step 3) and task 10's join test at the boundary say so, as P19's slice 10 does, in the pull request that answers this record. Slice 10 is the last of S4a's ten. This record does not approve FNS-005.
+Choice A, kept as an accepted limit (D10, record `2026-12-10-d10-fns-005-k46-a-accepted-limit-and-m3-a`): step 0 runs the time checks before the join. A second phone whose id holds no decision and is two hours old or more, or more than five minutes ahead, is refused even while a deletion of his account is under way (K64); it tells him to check the phone's date and time, erases nothing and keeps his file closed. FNS-005's requirements (K46 moved from Known problems to Accepted limits, and K12's entry there naming it), its design (step 0 and the phone's step 3) and task 10's join test at the boundary say so, as P19's slice 10 does, in the pull request that answers this record. Slice 10 is the last of S4a's ten. This record does not approve FNS-005.
 
 ## Source
 

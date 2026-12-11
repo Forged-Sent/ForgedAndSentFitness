@@ -20,7 +20,7 @@ Under the maintainer's decision D8 of 2026-12-10 (record `2026-12-10-d8-fns-005-
 - **C.** As B, but the server also refuses, without storing anything, an id more than one day ahead, so no refusal is kept longer than a day and two hours.
 - **D.** As the pick said: the refusal is kept for two hours after it was given; an id that comes into range later may then be decided again.
 
-**Why A:** it stores nothing that a phone's chosen time can keep, it changes nothing for an honest phone, and the one id that can get two answers (a clock-ahead refusal, then a decision once in range, K54) is about his own account, which he asked to delete on that phone.
+**Why A:** it stores nothing that a phone's chosen time can keep, it changes nothing for an honest phone that receives the clock-ahead refusal, and the one id that can get two answers (a clock-ahead refusal, then a decision once in range, K54) is about his own account, which he asked to delete on that phone.
 
 **A in full.** He sees the same as today: his phone's clock is ahead, he is told to check its date and time and ask again, and his file is untouched. To build: in step 0, after the decision held for the id is looked up (an id more than five minutes ahead never has one), the Function answers that refusal and writes nothing; a test sends the id again in range, and it is decided then as a new id. If the answer is lost, an honest phone sends the same id again and can have it decided then, which is the deletion he confirmed on that phone. Makes harder later: nothing. No privacy, scoring or licence consequence.
 
