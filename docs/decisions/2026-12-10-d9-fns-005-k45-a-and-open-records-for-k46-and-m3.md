@@ -23,7 +23,7 @@ The fresh review of the change that fixed K29 to K43 of [FNS-005](../features/si
 ## Consequences
 
 - **K45**: choice A of its record. An id more than five minutes ahead is refused without storing a decision. FNS-005's design, tasks and P19 say so in the pull request that adds this record; K45 moves to the review history.
-- **K46 and M3** are each written as an open record in that pull request, for the maintainer to answer: K46's is `2026-12-10-fns-005-k46-time-checks-before-a-join`. M3's is `2026-12-10-fns-005-m3-a-deletion-waiting-at-the-start`.
+- **K46 and M3** are each to be written as an open record in that pull request, for the maintainer to answer (M3's in a later commit than K46's, K57): K46's is `2026-12-10-fns-005-k46-time-checks-before-a-join`. M3's is `2026-12-10-fns-005-m3-a-deletion-waiting-at-the-start`.
 - Nothing here approves FNS-005: its `status` and `approved_by` are unchanged.
 
 ## Source

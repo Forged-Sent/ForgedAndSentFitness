@@ -22,7 +22,7 @@ When he confirms "Delete my account" on a phone, it writes an erase record marke
 
 **Why A:** he confirmed that this phone's copy is to be erased, so nothing of it is shown or sent while the answer is outstanding, and the screen tells him why the app is not opening.
 
-**A in full.** What he sees: one screen with that line and "Try again", at every start until an answer names the id; nothing of his file. Cost: one screen and its state at the start, tests of a start with no answer, with "recorded" and with a refusal, before the terms page. Harder later: nothing much. Privacy: his file is never opened after he confirmed its erase.
+**A in full.** What he sees: one screen with that line and "Try again", at every start until an answer names the id; nothing of his file. Cost: one screen and its state at the start, tests of a start with no answer, with "recorded" and with a refusal, before the terms page. Harder later: nothing much. Privacy: his file is never opened while the deletion he confirmed waits for a definite answer (K61).
 
 **B in full.** What he sees: the app as usual, with a line about the deletion. Cost: a line on Today and a hold on the worker. Harder later: the app works on a file he asked to erase, and what he records meanwhile is erased with it. Privacy: his file is read after he confirmed its erase.
 
