@@ -39,10 +39,11 @@ abstract interface class WorkoutRepository {
   /// Every workout of [day], in the order they were started.
   Stream<List<WorkoutSession>> watchSessionsOn(String ownerId, LocalDate day);
 
-  /// Every workout of [ownerId] on a day before [day], oldest day first and,
+  /// A summary of every workout of [ownerId] on a day before [day], with
+  /// no exercise or set, oldest day first and,
   /// within a day, in the order they were started. Train lists them under
   /// "Earlier days" (F39, the maintainer's decision D12).
-  Stream<List<WorkoutSession>> watchSessionsBefore(
+  Stream<List<WorkoutSummary>> watchSummariesBefore(
     String ownerId,
     LocalDate day,
   );
@@ -50,7 +51,7 @@ abstract interface class WorkoutRepository {
   /// Every workout of [ownerId] on a day after [day], in the same order.
   /// Only a phone whose clock is ahead can make one; Train lists them under
   /// "Later days" (D12).
-  Stream<List<WorkoutSession>> watchSessionsAfter(
+  Stream<List<WorkoutSummary>> watchSummariesAfter(
     String ownerId,
     LocalDate day,
   );

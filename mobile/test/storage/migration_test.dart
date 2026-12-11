@@ -525,6 +525,13 @@ void main() {
         "rest_base_seconds) VALUES ('$id-e0', '$id', 0, 'Back Squat', "
         "'Back Squat', '3 x 5', 'reps', 'required', 120)",
       );
+      // A rest running on the workout in progress.
+      if (!finished) {
+        await old.customStatement(
+          'UPDATE workout_exercises SET rest_ends_at_utc_ms = 1794560100000 '
+          "WHERE id = '$id-e0'",
+        );
+      }
       await old.customStatement(
         'INSERT INTO workout_sets (id, exercise_id, position, target, reps, '
         "weight_lb, ticked) VALUES ('$id-e0-s0', '$id-e0', 0, '5', 5, 135.0, 0)",
@@ -618,9 +625,9 @@ void main() {
     final exercises = await (database.select(
       database.workoutExercises,
     )..orderBy([(t) => OrderingTerm.asc(t.id)])).get();
-    expect(exercises.map((e) => (e.id, e.sessionId)), [
-      ('s1-e0', 's1'),
-      ('s2-e0', 's2'),
+    expect(exercises.map((e) => (e.id, e.sessionId, e.restEndsAtUtcMs)), [
+      ('s1-e0', 's1', null),
+      ('s2-e0', 's2', 1794560100000),
     ]);
     final sets = await (database.select(
       database.workoutSets,

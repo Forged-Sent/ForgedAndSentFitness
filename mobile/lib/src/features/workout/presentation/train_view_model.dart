@@ -21,7 +21,7 @@ class TrainDay {
     required this.detail,
     required this.done,
     required this.isToday,
-    this.sessions = const <WorkoutSession>[],
+    this.sessions = const <WorkoutSummary>[],
   });
 
   final LocalDate date;
@@ -40,7 +40,7 @@ class TrainDay {
   final bool isToday;
 
   /// Every workout stored on this day, in the order they were started.
-  final List<WorkoutSession> sessions;
+  final List<WorkoutSummary> sessions;
 
   /// A day with a session opens the workout page.
   bool get opens => planDay.isTrain;
@@ -150,17 +150,20 @@ class TrainViewModel extends AsyncNotifier<TrainView> {
         detail: label.detail,
         done: doneByDay[day]?.contains(DayItems.workout) ?? false,
         isToday: day == date,
-        sessions: sessionsByDay[day] ?? const <WorkoutSession>[],
+        sessions: <WorkoutSummary>[
+          for (final s in sessionsByDay[day] ?? const <WorkoutSession>[])
+            s.summary,
+        ],
       );
     }
 
     final today = dayOf(date);
     // Every day outside this week that holds a workout, each workout listed
     // by its id: nothing he stored is out of Train's reach (F39, D12).
-    List<TrainDay> daysOf(List<WorkoutSession> sessions) {
-      final byDay = <LocalDate, List<WorkoutSession>>{};
+    List<TrainDay> daysOf(List<WorkoutSummary> sessions) {
+      final byDay = <LocalDate, List<WorkoutSummary>>{};
       for (final session in sessions) {
-        (byDay[session.day] ??= <WorkoutSession>[]).add(session);
+        (byDay[session.day] ??= <WorkoutSummary>[]).add(session);
       }
       return <TrainDay>[
         for (final entry in byDay.entries)

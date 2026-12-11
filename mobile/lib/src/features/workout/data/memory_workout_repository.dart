@@ -365,7 +365,15 @@ class MemoryWorkoutRepository implements WorkoutRepository {
         _sessions
             .where((s) => s.ownerId == ownerId && s.day.compareTo(before) < 0)
             .toList()
-          ..sort((a, b) => b.day.compareTo(a.day));
+          // Newest day first, and within a day the workout started last
+          // first, as the Drift store reads them: "last time" is one
+          // workout's sets, never a mix.
+          ..sort((a, b) {
+            final byDay = b.day.compareTo(a.day);
+            if (byDay != 0) return byDay;
+            final byStart = b.startedAtUtc.compareTo(a.startedAtUtc);
+            return byStart != 0 ? byStart : a.id.compareTo(b.id);
+          });
     final found = <String, LastTime>{};
     for (final session in earlier) {
       final onThisDay = <String, List<LastSet>>{};
@@ -432,35 +440,45 @@ class MemoryWorkoutRepository implements WorkoutRepository {
       _watch(() => _on(ownerId, day));
 
   @override
-  Stream<List<WorkoutSession>> watchSessionsAfter(
+  Stream<List<WorkoutSummary>> watchSummariesAfter(
     String ownerId,
     LocalDate day,
   ) => _watch(
     () =>
-        <WorkoutSession>[
-          for (final session in _sessions)
-            if (session.ownerId == ownerId && session.day.compareTo(day) > 0)
-              session,
-        ]..sort((a, b) {
-          final byDay = a.day.compareTo(b.day);
-          return byDay != 0 ? byDay : a.startedAtUtc.compareTo(b.startedAtUtc);
-        }),
+        (<WorkoutSession>[
+              for (final session in _sessions)
+                if (session.ownerId == ownerId &&
+                    session.day.compareTo(day) > 0)
+                  session,
+            ]..sort((a, b) {
+              final byDay = a.day.compareTo(b.day);
+              return byDay != 0
+                  ? byDay
+                  : a.startedAtUtc.compareTo(b.startedAtUtc);
+            }))
+            .map((s) => s.summary)
+            .toList(),
   );
 
   @override
-  Stream<List<WorkoutSession>> watchSessionsBefore(
+  Stream<List<WorkoutSummary>> watchSummariesBefore(
     String ownerId,
     LocalDate day,
   ) => _watch(
     () =>
-        <WorkoutSession>[
-          for (final session in _sessions)
-            if (session.ownerId == ownerId && session.day.compareTo(day) < 0)
-              session,
-        ]..sort((a, b) {
-          final byDay = a.day.compareTo(b.day);
-          return byDay != 0 ? byDay : a.startedAtUtc.compareTo(b.startedAtUtc);
-        }),
+        (<WorkoutSession>[
+              for (final session in _sessions)
+                if (session.ownerId == ownerId &&
+                    session.day.compareTo(day) < 0)
+                  session,
+            ]..sort((a, b) {
+              final byDay = a.day.compareTo(b.day);
+              return byDay != 0
+                  ? byDay
+                  : a.startedAtUtc.compareTo(b.startedAtUtc);
+            }))
+            .map((s) => s.summary)
+            .toList(),
   );
 
   @override
@@ -474,19 +492,26 @@ class MemoryWorkoutRepository implements WorkoutRepository {
   @override
   Future<void> storeOtherWorkout(WorkoutSession session) => _inTurn(() async {
     if (_byId(session.id) != null) return;
-    // An exercise or set id already held is refused, as SQLite's keys
-    // refuse it in the Drift store: an edit by that id must reach one row.
-    final held = <String>{
+    // An exercise id already held, or a set id already held, is refused,
+    // also twice within this workout, as SQLite's keys refuse it in the
+    // Drift store: an edit by that id must reach one row. Exercises and
+    // sets are two tables there, so an exercise may share an id with a set.
+    final exerciseIds = <String>{
       for (final s in _sessions)
-        for (final e in s.exercises) ...<String>[
-          e.id,
+        for (final e in s.exercises) e.id,
+    };
+    final setIds = <String>{
+      for (final s in _sessions)
+        for (final e in s.exercises)
           for (final x in e.sets) x.id,
-        ],
     };
     for (final e in session.exercises) {
-      for (final id in <String>[e.id, for (final x in e.sets) x.id]) {
-        if (held.contains(id)) {
-          throw StateError('An exercise or set with the id $id is held.');
+      if (!exerciseIds.add(e.id)) {
+        throw StateError('An exercise with the id ${e.id} is held.');
+      }
+      for (final x in e.sets) {
+        if (!setIds.add(x.id)) {
+          throw StateError('A set with the id ${x.id} is held.');
         }
       }
     }
@@ -511,6 +536,7 @@ class MemoryWorkoutRepository implements WorkoutRepository {
         sendState: session.finished
             ? (session.sendState ?? SendState.pending)
             : null,
+        refusalReason: session.finished ? session.refusalReason : null,
       ),
     );
     _changes.add(null);

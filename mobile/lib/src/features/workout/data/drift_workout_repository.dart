@@ -116,48 +116,48 @@ class DriftWorkoutRepository implements WorkoutRepository {
       );
 
   @override
-  Stream<List<WorkoutSession>> watchSessionsAfter(
+  Stream<List<WorkoutSummary>> watchSummariesAfter(
     String ownerId,
     LocalDate day,
-  ) => _watch(
-    () => _db.transaction(() async {
-      final rows =
-          await (_db.select(_db.workoutSessions)
-                ..where(
-                  (t) =>
-                      t.ownerId.equals(ownerId) &
-                      t.day.isBiggerThanValue(day.iso),
-                )
-                ..orderBy([
-                  (t) => OrderingTerm.asc(t.day),
-                  (t) => OrderingTerm.asc(t.startedAtUtcMs),
-                ]))
-              .get();
-      return <WorkoutSession>[for (final row in rows) await _session(row)];
-    }),
-  );
+  ) => _watch(() async {
+    // The sessions table alone: no exercise and no set is read (F39's
+    // lists grow with his history).
+    final rows =
+        await (_db.select(_db.workoutSessions)
+              ..where(
+                (t) =>
+                    t.ownerId.equals(ownerId) &
+                    t.day.isBiggerThanValue(day.iso),
+              )
+              ..orderBy([
+                (t) => OrderingTerm.asc(t.day),
+                (t) => OrderingTerm.asc(t.startedAtUtcMs),
+              ]))
+            .get();
+    return <WorkoutSummary>[for (final row in rows) _summary(row)];
+  });
 
   @override
-  Stream<List<WorkoutSession>> watchSessionsBefore(
+  Stream<List<WorkoutSummary>> watchSummariesBefore(
     String ownerId,
     LocalDate day,
-  ) => _watch(
-    () => _db.transaction(() async {
-      final rows =
-          await (_db.select(_db.workoutSessions)
-                ..where(
-                  (t) =>
-                      t.ownerId.equals(ownerId) &
-                      t.day.isSmallerThanValue(day.iso),
-                )
-                ..orderBy([
-                  (t) => OrderingTerm.asc(t.day),
-                  (t) => OrderingTerm.asc(t.startedAtUtcMs),
-                ]))
-              .get();
-      return <WorkoutSession>[for (final row in rows) await _session(row)];
-    }),
-  );
+  ) => _watch(() async {
+    // The sessions table alone: no exercise and no set is read (F39's
+    // lists grow with his history).
+    final rows =
+        await (_db.select(_db.workoutSessions)
+              ..where(
+                (t) =>
+                    t.ownerId.equals(ownerId) &
+                    t.day.isSmallerThanValue(day.iso),
+              )
+              ..orderBy([
+                (t) => OrderingTerm.asc(t.day),
+                (t) => OrderingTerm.asc(t.startedAtUtcMs),
+              ]))
+            .get();
+    return <WorkoutSummary>[for (final row in rows) _summary(row)];
+  });
 
   @override
   Stream<WorkoutSession?> watchSessionById(String sessionId) =>
@@ -207,6 +207,9 @@ class DriftWorkoutRepository implements WorkoutRepository {
                 session.finished
                     ? (session.sendState ?? SendState.pending).name
                     : null,
+              ),
+              refusalReason: Value(
+                session.finished ? session.refusalReason : null,
               ),
             ),
           );
@@ -568,17 +571,26 @@ class DriftWorkoutRepository implements WorkoutRepository {
           )
           ..orderBy(<OrderingTerm>[
             OrderingTerm.desc(sessions.day),
+            OrderingTerm.desc(sessions.startedAtUtcMs),
+            OrderingTerm.asc(sessions.id),
             OrderingTerm.asc(exercises.position),
             OrderingTerm.asc(sets.position),
           ]);
 
     final latestDay = <String, String>{};
+    final latestSession = <String, String>{};
     final found = <String, List<LastSet>>{};
     for (final row in await query.get()) {
       final movement = row.readTable(exercises).movementId;
       final day = row.readTable(sessions).day;
-      // Rows come newest day first; only that day's sets are "last time".
+      final sessionId = row.readTable(sessions).id;
+      // Rows come newest day first, and within a day the workout started
+      // last first; only that one workout's sets are "last time", never a
+      // mix of two workouts of one day.
       if (latestDay.putIfAbsent(movement, () => day) != day) continue;
+      if (latestSession.putIfAbsent(movement, () => sessionId) != sessionId) {
+        continue;
+      }
       final set = row.readTable(sets);
       found
           .putIfAbsent(movement, () => <LastSet>[])
@@ -598,6 +610,24 @@ class DriftWorkoutRepository implements WorkoutRepository {
         ),
     };
   }
+
+  static WorkoutSummary _summary(WorkoutSessionRow row) => WorkoutSummary(
+    id: row.id,
+    ownerId: row.ownerId,
+    day: LocalDate.parse(row.day),
+    title: row.title,
+    startedAtUtc: DateTime.fromMillisecondsSinceEpoch(
+      row.startedAtUtcMs,
+      isUtc: true,
+    ),
+    startUtcOffset: Duration(minutes: row.startUtcOffsetMinutes),
+    finishedAtUtc: row.finishedAtUtcMs == null
+        ? null
+        : DateTime.fromMillisecondsSinceEpoch(
+            row.finishedAtUtcMs!,
+            isUtc: true,
+          ),
+  );
 
   /// The value of [read] at once, then again after every change to a
   /// workout table. Reads run one after another, so an older read can
@@ -660,6 +690,7 @@ class DriftWorkoutRepository implements WorkoutRepository {
           );
     }
     return WorkoutSession(
+      refusalReason: row.refusalReason,
       id: row.id,
       ownerId: row.ownerId,
       day: LocalDate.parse(row.day),

@@ -215,6 +215,7 @@ class WorkoutSession {
     this.finishUtcOffset,
     this.superset = const <int>[],
     this.sendState,
+    this.refusalReason,
   }) : assert(startedAtUtc.isUtc, 'startedAtUtc must be a UTC DateTime'),
        assert(
          finishedAtUtc == null || finishedAtUtc.isUtc,
@@ -278,6 +279,20 @@ class WorkoutSession {
   /// finish (S4a slice 4). Null while it is in progress: nothing of a
   /// workout in progress is ever sent (W1).
   final SendState? sendState;
+
+  /// Why the server refused it, when [sendState] is refused.
+  final String? refusalReason;
+
+  /// What Train lists of this workout.
+  WorkoutSummary get summary => WorkoutSummary(
+    id: id,
+    ownerId: ownerId,
+    day: day,
+    title: title,
+    startedAtUtc: startedAtUtc,
+    startUtcOffset: startUtcOffset,
+    finishedAtUtc: finishedAtUtc,
+  );
 
   /// The time on the phone's clock when the session started.
   DateTime get startedAtWallClock => startedAtUtc.add(startUtcOffset);
@@ -472,4 +487,32 @@ enum FinishOutcome {
 
   /// The session was already finished. Nothing changed.
   alreadyFinished,
+}
+
+/// What Train lists of one workout: no exercise and no set (S4a slice 4).
+/// Train lists every workout outside its week, so it reads these, never
+/// whole workouts; the workout page reads the whole one by its id.
+class WorkoutSummary {
+  const WorkoutSummary({
+    required this.id,
+    required this.ownerId,
+    required this.day,
+    required this.title,
+    required this.startedAtUtc,
+    required this.startUtcOffset,
+    this.finishedAtUtc,
+  });
+
+  final String id;
+  final String ownerId;
+  final LocalDate day;
+  final String title;
+  final DateTime startedAtUtc;
+  final Duration startUtcOffset;
+  final DateTime? finishedAtUtc;
+
+  bool get finished => finishedAtUtc != null;
+
+  /// The time on the phone's clock when the workout started.
+  DateTime get startedAtWallClock => startedAtUtc.add(startUtcOffset);
 }

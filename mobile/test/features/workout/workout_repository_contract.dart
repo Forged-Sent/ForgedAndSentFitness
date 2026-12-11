@@ -1084,6 +1084,7 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
       DateTime start, {
       DateTime? finish,
       SendState? sendState,
+      String? refusalReason,
     }) {
       final made = newSession(id, start);
       return WorkoutSession(
@@ -1125,6 +1126,7 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
             ),
         ],
         sendState: sendState,
+        refusalReason: refusalReason,
       );
     }
 
@@ -1161,13 +1163,27 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
         await workouts.startSession(
           newSession('x1', DateTime(2026, 11, 9, 7), owner: ownerB),
         );
-        final before = await workouts.watchSessionsBefore(ownerA, nov12).first;
+        final before = await workouts.watchSummariesBefore(ownerA, nov12).first;
         expect(before.map((s) => s.id), <String>['a1', 'b1', 'b2']);
-        // With its exercises and sets, as a day's list has them.
-        expect(before.first.exercises.first.sets.first.reps, 5);
+        // What Train lists, and nothing of the exercises and sets.
+        expect(
+          before.map((s) => (s.title, s.day, s.finished)),
+          <(String, LocalDate, bool)>[
+            ('Other a1', const LocalDate(2026, 11, 9), true),
+            ('Other b1', const LocalDate(2026, 11, 10), true),
+            ('Other b2', const LocalDate(2026, 11, 10), true),
+          ],
+        );
+        expect(
+          (
+            before.first.startedAtWallClock.hour,
+            before.first.startedAtWallClock.minute,
+          ),
+          (6, 0),
+        );
         expect(
           await workouts
-              .watchSessionsBefore(ownerA, const LocalDate(2026, 11, 9))
+              .watchSummariesBefore(ownerA, const LocalDate(2026, 11, 9))
               .first,
           isEmpty,
         );
@@ -1189,14 +1205,189 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
       await workouts.startSession(
         newSession('x1', DateTime(2026, 11, 20, 7), owner: ownerB),
       );
-      final after = await workouts.watchSessionsAfter(ownerA, nov12).first;
+      final after = await workouts.watchSummariesAfter(ownerA, nov12).first;
       expect(after.map((s) => s.id), <String>['k1', 'l1', 'l2']);
+      expect(after.map((s) => s.finished), <bool>[false, true, false]);
       expect(
         await workouts
-            .watchSessionsAfter(ownerA, const LocalDate(2026, 11, 20))
+            .watchSummariesAfter(ownerA, const LocalDate(2026, 11, 20))
             .first,
         isEmpty,
       );
+    });
+
+    test('"last time" on a date with two workouts of the same movement '
+        'takes the sets of the one started last, never a mix', () async {
+      // The earlier workout of that day lifted 95 lb, the later one 135.
+      final early = other(
+        'm1',
+        DateTime(2026, 11, 10, 6),
+        finish: DateTime(2026, 11, 10, 6, 40),
+      );
+      await workouts.storeOtherWorkout(
+        WorkoutSession(
+          id: early.id,
+          ownerId: early.ownerId,
+          day: early.day,
+          program: early.program,
+          planDay: early.planDay,
+          planWeek: early.planWeek,
+          title: early.title,
+          sessionType: early.sessionType,
+          minutes: early.minutes,
+          startedAtUtc: early.startedAtUtc,
+          startUtcOffset: early.startUtcOffset,
+          finishedAtUtc: early.finishedAtUtc,
+          finishUtcOffset: early.finishUtcOffset,
+          finishEventId: early.finishEventId,
+          exercises: <SessionExercise>[
+            for (final e in early.exercises)
+              SessionExercise(
+                id: e.id,
+                position: e.position,
+                movementId: e.movementId,
+                name: e.name,
+                prescription: e.prescription,
+                measure: e.measure,
+                weightMode: e.weightMode,
+                restBaseSeconds: e.restBaseSeconds,
+                sets: <SessionSet>[
+                  for (final s in e.sets)
+                    SessionSet(
+                      id: s.id,
+                      position: s.position,
+                      target: s.target,
+                      reps: s.reps,
+                      weightLb: 95,
+                    ),
+                ],
+              ),
+          ],
+        ),
+      );
+      await workouts.storeOtherWorkout(
+        other(
+          'm2',
+          DateTime(2026, 11, 10, 17),
+          finish: DateTime(2026, 11, 10, 17, 40),
+        ),
+      );
+      final m2 = (await workouts.readSessionById('m2'))!;
+      final movement = m2.exercises.first.movementId;
+      final last = await workouts.lastTimes(
+        ownerA,
+        before: nov12,
+        movementIds: <String>[movement],
+      );
+      expect(last[movement]!.day, const LocalDate(2026, 11, 10));
+      expect(last[movement]!.sets.map((s) => s.weightLb), everyElement(135.0));
+      expect(last[movement]!.sets.map((s) => s.position).toList(), <int>[
+        for (final s in m2.exercises.first.sets) s.position,
+      ]);
+    });
+
+    test('a refused workout from elsewhere is kept with its reason', () async {
+      await workouts.storeOtherWorkout(
+        other(
+          'r9',
+          DateTime(2026, 11, 10, 6),
+          finish: DateTime(2026, 11, 10, 6, 40),
+          sendState: SendState.refused,
+          refusalReason: 'too-large',
+        ),
+      );
+      final stored = (await workouts.readSessionById('r9'))!;
+      expect(
+        (stored.sendState, stored.refusalReason),
+        (SendState.refused, 'too-large'),
+      );
+    });
+
+    test('a workout from elsewhere with an exercise id twice, or a set id '
+        'twice, is refused whole; an exercise id that a set already has is '
+        'not a clash', () async {
+      final base = other(
+        'd1',
+        DateTime(2026, 11, 10, 6),
+        finish: DateTime(2026, 11, 10, 6, 40),
+      );
+      WorkoutSession withExercises(String id, List<SessionExercise> list) =>
+          WorkoutSession(
+            id: id,
+            ownerId: base.ownerId,
+            day: base.day,
+            program: base.program,
+            planDay: base.planDay,
+            planWeek: base.planWeek,
+            title: base.title,
+            sessionType: base.sessionType,
+            minutes: base.minutes,
+            startedAtUtc: base.startedAtUtc,
+            startUtcOffset: base.startUtcOffset,
+            finishedAtUtc: base.finishedAtUtc,
+            finishUtcOffset: base.finishUtcOffset,
+            finishEventId: '$id-finish',
+            exercises: list,
+          );
+      SessionExercise renamed(
+        SessionExercise e,
+        String id, {
+        int? position,
+        String? setPrefix,
+      }) => SessionExercise(
+        id: id,
+        position: position ?? e.position,
+        movementId: e.movementId,
+        name: e.name,
+        prescription: e.prescription,
+        measure: e.measure,
+        weightMode: e.weightMode,
+        restBaseSeconds: e.restBaseSeconds,
+        sets: <SessionSet>[
+          for (final s in e.sets)
+            SessionSet(
+              id: '${setPrefix ?? id}-${s.position}',
+              position: s.position,
+              target: s.target,
+              reps: s.reps,
+              weightLb: s.weightLb,
+            ),
+        ],
+      );
+      final e0 = base.exercises[0];
+      // The same exercise id twice in one workout.
+      await expectLater(
+        workouts.storeOtherWorkout(
+          withExercises('dup-e', <SessionExercise>[
+            renamed(e0, 'x-a', position: 0, setPrefix: 'x-a0'),
+            renamed(e0, 'x-a', position: 1, setPrefix: 'x-a1'),
+          ]),
+        ),
+        throwsA(anything),
+      );
+      expect(await workouts.readSessionById('dup-e'), isNull);
+      // The same set id under two exercises of one workout.
+      await expectLater(
+        workouts.storeOtherWorkout(
+          withExercises('dup-s', <SessionExercise>[
+            renamed(e0, 'y-a', position: 0, setPrefix: 'same'),
+            renamed(e0, 'y-b', position: 1, setPrefix: 'same'),
+          ]),
+        ),
+        throwsA(anything),
+      );
+      expect(await workouts.readSessionById('dup-s'), isNull);
+      // An exercise whose id is a set id already stored: two tables, no
+      // clash, as SQLite's keys have it.
+      await workouts.storeOtherWorkout(
+        withExercises('ok-1', <SessionExercise>[renamed(e0, 'z-a')]),
+      );
+      await workouts.storeOtherWorkout(
+        withExercises('ok-2', <SessionExercise>[
+          renamed(e0, 'z-a-0', setPrefix: 'w'),
+        ]),
+      );
+      expect(await workouts.readSessionById('ok-2'), isNotNull);
     });
 
     test('two workouts of one day are both kept, each opens by its id, in '
@@ -1338,10 +1529,25 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
         startedAtUtc: clash.startedAtUtc,
         startUtcOffset: clash.startUtcOffset,
         finishEventId: clash.finishEventId,
-        exercises: newSession('s1', DateTime(2026, 11, 12, 6)).exercises,
+        // A fresh first exercise, then s1's own exercises: the clash comes
+        // after something new, which must not be left behind.
+        exercises: <SessionExercise>[
+          clash.exercises.first,
+          ...newSession('s1', DateTime(2026, 11, 12, 6)).exercises.skip(1),
+        ],
       );
+      final before = (await workouts.readSessionById('s1'))!;
       await expectLater(workouts.storeOtherWorkout(reused), throwsA(anything));
       expect(await workouts.readSessionById('o9'), isNull);
+      final after = (await workouts.readSessionById('s1'))!;
+      expect(
+        after.exercises.map((e) => (e.id, e.sets.length)),
+        before.exercises.map((e) => (e.id, e.sets.length)),
+      );
+      // The fresh exercise of the refused workout was not kept either:
+      // another workout may use its id.
+      await workouts.storeOtherWorkout(other('s1x', DateTime(2026, 11, 11, 6)));
+      expect(await workouts.readSessionById('s1x'), isNotNull);
     });
 
     test('storing the same workout again stores nothing', () async {

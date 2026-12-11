@@ -16,6 +16,7 @@ import '../../../design/fs_tokens.dart';
 import '../../../design/fs_typography.dart';
 import '../../../design/fs_typography_workout.dart';
 import '../../today/presentation/today_page.dart' show notSavedNotice;
+import '../domain/workout_session.dart';
 import 'train_view_model.dart';
 
 /// Train: today's session and this week, Monday to Sunday.
@@ -292,21 +293,26 @@ class _WeekCard extends StatelessWidget {
                   ? FsRowEmphasis.current
                   : FsRowEmphasis.plain,
               leading: _Weekday(date: day.date),
-              title: day.title,
+              // A day that holds one stored workout names that workout, not
+              // what the plan holds for the day, and is marked finished
+              // when it is, whatever the day's box says.
+              title: _single(day)?.title ?? day.title,
               subtitle: <String>[
                 if (day.isToday) 'Today',
                 if (day.detail.isNotEmpty) day.detail,
               ].join(' · '),
               dim: day.dim,
-              mark: day.done
+              mark: day.done || (_single(day)?.finished ?? false)
                   ? FsRowMark.check
                   : day.opens && !day.listsWorkouts
                   ? FsRowMark.chevron
                   : FsRowMark.none,
               semanticLabel: <String>[
-                '${heroDateLine(day.date)}: ${day.title}',
+                '${heroDateLine(day.date)}: ${_single(day)?.title ?? day.title}',
                 if (day.detail.isNotEmpty) day.detail,
-                if (day.done) 'Workout complete',
+                // A day whose workouts are listed one by one says nothing of
+                // the day's box here: each listed row says where it stands.
+                if (day.done && !day.listsWorkouts) 'Workout complete',
               ].join('. '),
               onTap: day.opens && !day.listsWorkouts
                   ? () => day.sessions.length == 1
@@ -388,6 +394,10 @@ class _OtherDaysCard extends StatelessWidget {
     );
   }
 }
+
+/// The one stored workout of [day] when its row opens it, or null.
+WorkoutSummary? _single(TrainDay day) =>
+    day.sessions.length == 1 && !day.listsWorkouts ? day.sessions.single : null;
 
 /// "THU" over "12" at the left of a week row.
 class _Weekday extends StatelessWidget {

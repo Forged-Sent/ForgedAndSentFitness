@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forged_and_sent/src/app/local_store.dart';
 import 'package:forged_and_sent/src/core/local_date.dart';
+import 'package:forged_and_sent/src/design/fs_chevron_row.dart';
 import 'package:forged_and_sent/src/features/workout/domain/workout_plan.dart';
 import 'package:forged_and_sent/src/features/workout/domain/workout_session.dart';
 import 'package:forged_and_sent/src/features/workout/presentation/train_page.dart';
@@ -216,6 +217,21 @@ void main() {
     await pumpApp(tester, store: store, clock: TestClock(_sundayEvening));
     await openTab(tester, 'Train');
     expect(_weekWorkout('fri-one'), findsNothing);
+    // The row names the stored workout, not what the plan holds for the
+    // day, and shows it finished though the day's box is not checked.
+    final friday = find.byKey(const ValueKey<String>('fs-week-2026-11-13'));
+    expect(
+      find.descendant(of: friday, matching: find.text('Full Body C')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: friday,
+        matching: find.text('Full Body C: Bench Press'),
+      ),
+      findsNothing,
+    );
+    expect(tester.widget<FsChevronRow>(friday).mark, FsRowMark.check);
     // Opened by its id, so another workout of that day arriving later can
     // never be the one this row opens.
     await _open(
@@ -328,6 +344,63 @@ void main() {
     expect(notFound, findsOneWidget);
     expect(find.text('Full Body A: Back Squat'.toUpperCase()), findsNothing);
     expect(startWorkoutButton, findsNothing);
+  });
+
+  testWidgets('a link whose id is another owner\'s workout on that very day, '
+      'or another day\'s workout asked for under a day with one of its own, '
+      'shows neither', (tester) async {
+    final store = await _store(tester, <WorkoutSession>[
+      _workout(
+        'wed-own',
+        'Wednesday\'s own',
+        DateTime(2026, 11, 11, 6),
+        finish: DateTime(2026, 11, 11, 6, 40),
+      ),
+      ..._pastDayTwoFinished(),
+    ]);
+    final made = _workout(
+      'not-his',
+      'Another man\'s',
+      DateTime(2026, 11, 11, 7),
+      finish: DateTime(2026, 11, 11, 7, 40),
+    );
+    await tester.runAsync(
+      () => store.workouts.storeOtherWorkout(
+        WorkoutSession(
+          id: made.id,
+          ownerId: 'local-someone-else',
+          day: made.day,
+          program: made.program,
+          planDay: made.planDay,
+          planWeek: made.planWeek,
+          title: made.title,
+          sessionType: made.sessionType,
+          minutes: made.minutes,
+          startedAtUtc: made.startedAtUtc,
+          startUtcOffset: made.startUtcOffset,
+          finishedAtUtc: made.finishedAtUtc,
+          finishUtcOffset: made.finishUtcOffset,
+          finishEventId: made.finishEventId,
+          exercises: const <SessionExercise>[],
+        ),
+      ),
+    );
+    await pumpApp(tester, store: store, clock: TestClock(_sundayEvening));
+    await openTab(tester, 'Train');
+    final router = GoRouter.of(tester.element(find.byType(TrainPage)));
+    final notFound = find.byKey(const ValueKey<String>('fs-workout-not-found'));
+
+    router.go('/train/workout/2026-11-11?session=not-his');
+    await tester.pumpAndSettle();
+    expect(notFound, findsOneWidget);
+    expect(find.text('Another man\'s'.toUpperCase()), findsNothing);
+    expect(find.text('Wednesday\'s own'.toUpperCase()), findsNothing);
+
+    router.go('/train/workout/2026-11-11?session=mon-late');
+    await tester.pumpAndSettle();
+    expect(notFound, findsOneWidget);
+    expect(find.text('Wednesday\'s own'.toUpperCase()), findsNothing);
+    expect(lockedSummary, findsNothing);
   });
 
   for (final (name, themeMode) in <(String, ThemeMode)>[

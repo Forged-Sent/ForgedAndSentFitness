@@ -379,6 +379,7 @@ flowchart LR
     N78 --> N42
     N78 --> N43
     N78 --> N44
+    N78 --> N77
     N78 --> N79
     N79 --> N8
     N79 --> N14
@@ -1083,6 +1084,7 @@ flowchart LR
 - class FinishCheck
 - fn onlyBlanks()
 - fn clear()
+- class WorkoutSummary
 
 ### mobile/lib/src/features/workout/presentation/train_page.dart
 
