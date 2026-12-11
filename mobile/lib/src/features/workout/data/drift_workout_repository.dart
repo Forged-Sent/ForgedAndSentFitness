@@ -179,6 +179,11 @@ class DriftWorkoutRepository implements WorkoutRepository {
               measure: exercise.measure.name,
               weightMode: exercise.weightMode.name,
               restBaseSeconds: exercise.restBaseSeconds,
+              // A workout in progress keeps its rest timer as it stands.
+              restEndsAtUtcMs: Value(
+                exercise.restEndsAtUtc?.millisecondsSinceEpoch,
+              ),
+              restPausedSeconds: Value(exercise.restPausedSeconds),
             ),
         ]);
         batch.insertAll(_db.workoutSets, <WorkoutSetsCompanion>[

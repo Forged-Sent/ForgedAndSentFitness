@@ -366,7 +366,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
       }
     }
     final finishing = session.id;
-    final saved = await _model.finish();
+    final saved = await _model.finish(finishing);
     if (!mounted) return;
     setState(() {
       _busy = false;

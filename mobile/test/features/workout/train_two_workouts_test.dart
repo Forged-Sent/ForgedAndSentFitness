@@ -5,7 +5,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:forged_and_sent/src/app/local_store.dart';
 import 'package:forged_and_sent/src/core/local_date.dart';
 import 'package:forged_and_sent/src/features/workout/domain/workout_session.dart';
+import 'package:forged_and_sent/src/features/workout/presentation/train_page.dart';
 import 'package:forged_and_sent/src/features/workout/presentation/workout_page.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../support/fs_test_support.dart';
 import 'workout_repository_contract.dart' show newSession;
@@ -101,6 +103,48 @@ void main() {
     expect(lockedSummary, findsNothing);
     await showOnWorkoutPage(tester, finishWorkoutButton);
     expect(finishWorkoutButton, findsOneWidget);
+  });
+
+  testWidgets('finishing on a page opened by its id finishes that workout '
+      'and no other', (tester) async {
+    final store = await _storeWithTwo(tester);
+    await pumpApp(tester, store: store, clock: TestClock(liftingEvening));
+    await openTab(tester, 'Train');
+    await tapVisible(
+      tester,
+      find.byKey(const ValueKey<String>('fs-train-workout-w-late')),
+    );
+    await showOnWorkoutPage(tester, finishWorkoutButton);
+    await tester.tap(finishWorkoutButton);
+    await tester.pumpAndSettle();
+    // Nothing is entered: he is asked whether to finish anyway.
+    final anyway = find.byKey(const ValueKey<String>('fs-finish-anyway'));
+    if (anyway.evaluate().isNotEmpty) {
+      await tester.tap(anyway);
+      await tester.pumpAndSettle();
+    }
+    final late = await tester.runAsync(
+      () => store.workouts.readSessionById('w-late'),
+    );
+    final early = await tester.runAsync(
+      () => store.workouts.readSessionById('w-early'),
+    );
+    expect(late!.finished, isTrue);
+    expect(early!.finishedAtUtc, DateTime(2026, 11, 9, 6, 50).toUtc());
+  });
+
+  testWidgets('a page asked for with an id of another day shows what its own '
+      'day shows, and never offers a start', (tester) async {
+    final store = await _storeWithTwo(tester);
+    await pumpApp(tester, store: store, clock: TestClock(liftingEvening));
+    await openTab(tester, 'Train');
+    final router = GoRouter.of(tester.element(find.byType(TrainPage)));
+    router.go('/train/workout/2026-11-10?session=w-late');
+    await tester.pumpAndSettle();
+    expect(find.text('Full Body A: Back Squat'.toUpperCase()), findsNothing);
+    router.go('/train/workout/2026-11-09?session=nope');
+    await tester.pumpAndSettle();
+    expect(startWorkoutButton, findsNothing);
   });
 
   testWidgets('starting a second workout that day is still refused: the day '

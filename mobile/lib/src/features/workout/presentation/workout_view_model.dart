@@ -326,9 +326,17 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
     // of what the plan prescribed, so it is drawn from that copy alone and
     // opens even when the plan or the program cannot be read.
     final id = key.sessionId;
-    final session = id == null
-        ? await ref.watch(sessionForDayProvider(day).future)
+    var session = id == null
+        ? null
         : await ref.watch(sessionByIdProvider(id).future);
+    // A workout asked for by its id is shown only if it is this owner's and
+    // of this page's day; otherwise the page shows what the day shows, and
+    // never offers a start on a day that has a workout.
+    if (session == null ||
+        session.day != day ||
+        session.ownerId != store.ownerId) {
+      session = await ref.watch(sessionForDayProvider(day).future);
+    }
     if (session != null) {
       if (session.id != _lastTimesSession) {
         // Looked up once per session, by movement id.
@@ -516,7 +524,9 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
   Future<WorkoutSession?> storedSession() async {
     final store = ref.read(localStoreProvider);
     await _writes.settled(day);
-    final id = key.sessionId;
+    // The workout this page shows, by its id, so a day that holds more
+    // than one never checks one and finishes another.
+    final id = state.value?.session?.id ?? key.sessionId;
     return id == null
         ? store.workouts.readSession(store.ownerId, day)
         : store.workouts.readSessionById(id);
@@ -691,15 +701,17 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
   /// `workout_page.dart`). The page is what knows which boxes he typed in,
   /// and it forgets them when he leaves, as the boxes then show what is
   /// stored.
-  Future<bool> finish() async {
-    final session = state.value?.session;
-    if (session == null) return false;
+  Future<bool> finish([String? sessionId]) async {
+    final shown = state.value?.session;
+    // The workout that was checked before the finish, by its id.
+    final id = sessionId ?? shown?.id;
+    if (id == null) return false;
     // The finish time is the moment of the tap, not the moment its turn
     // comes behind the writes still queued.
     final workouts = _workouts;
     final alerts = _alerts;
     final now = ref.read(clockProvider).now();
-    final saved = await _write(() => workouts.finishSession(session.id, now));
+    final saved = await _write(() => workouts.finishSession(id, now));
     // A rest left running stops with the workout, and its alert with it.
     unawaited(alerts.sync());
     if (saved && ref.mounted) {

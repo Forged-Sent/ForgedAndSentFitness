@@ -476,6 +476,10 @@ void main() {
         "rest_base_seconds) VALUES ('$id-e0', '$id', 0, 'Back Squat', "
         "'Back Squat', '3 x 5', 'reps', 'required', 120)",
       );
+      await old.customStatement(
+        "INSERT INTO workout_sets (id, exercise_id, position, target, reps, "
+        "weight_lb, ticked) VALUES ('$id-e0-s0', '$id-e0', 0, '5', 5, 135.0, 0)",
+      );
     }
     await old.close();
 
@@ -497,11 +501,21 @@ void main() {
       ('s1', 'pending'),
       ('s2', null),
     ]);
-    // The exercises still name their sessions.
-    expect(
-      await database.select(database.workoutExercises).get(),
-      hasLength(2),
-    );
+    // The exercises still name their sessions, and what he logged is there.
+    final exercises = await (database.select(
+      database.workoutExercises,
+    )..orderBy([(t) => OrderingTerm.asc(t.id)])).get();
+    expect(exercises.map((e) => (e.id, e.sessionId)), [
+      ('s1-e0', 's1'),
+      ('s2-e0', 's2'),
+    ]);
+    final sets = await (database.select(
+      database.workoutSets,
+    )..orderBy([(t) => OrderingTerm.asc(t.id)])).get();
+    expect(sets.map((x) => (x.exerciseId, x.reps, x.weightLb)), [
+      ('s1-e0', 5, 135.0),
+      ('s2-e0', 5, 135.0),
+    ]);
 
     // No key of one workout per day is left.
     await database.customStatement(

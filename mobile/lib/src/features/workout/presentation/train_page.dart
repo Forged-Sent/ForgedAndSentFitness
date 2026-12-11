@@ -67,7 +67,13 @@ class TrainPage extends ConsumerWidget {
                     if (view.carriedOver != null) ...<Widget>[
                       _CarriedOverCard(
                         view: view,
-                        onOpen: () => onOpenWorkout(view.carriedOver!.day),
+                        // By its id, so it is this workout that opens.
+                        onOpen: () => onOpenSession == null
+                            ? onOpenWorkout(view.carriedOver!.day)
+                            : onOpenSession!(
+                                view.carriedOver!.day,
+                                view.carriedOver!.id,
+                              ),
                       ),
                       const SizedBox(height: FsSpacing.block),
                     ],
