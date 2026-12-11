@@ -1902,7 +1902,16 @@
         {
           "label": "Opens on Today",
           "state": "built",
-          "source": "mobile/lib/src/app/fs_router.dart"
+          "source": "mobile/lib/src/app/fs_router.dart",
+          "tests": [
+            {
+              "path": "mobile/integration_test/shell_tabs_test.dart",
+              "contains": "App start: Today, under the brand bar, with the date of the app's"
+            }
+          ],
+          "requirements": [
+            "FNS-002"
+          ]
         },
         {
           "label": "Opens on Build status when start-up or storage failed",
@@ -2005,7 +2014,20 @@
         {
           "label": "Six-tab bar; each tab keeps its own stack",
           "state": "built",
-          "source": "mobile/lib/src/design/fs_shell.dart"
+          "source": "mobile/lib/src/design/fs_shell.dart",
+          "tests": [
+            {
+              "path": "mobile/integration_test/shell_tabs_test.dart",
+              "contains": "Each tab keeps its own pages. He opens the reading on Today and"
+            },
+            {
+              "path": "mobile/integration_test/shell_tabs_test.dart",
+              "contains": "Train keeps its own pages too. He opens today's workout, looks at"
+            }
+          ],
+          "requirements": [
+            "FNS-003"
+          ]
         },
         {
           "label": "Light and dark follow the phone",
@@ -2025,6 +2047,10 @@
             {
               "path": "mobile/test/features/journal/journal_page_test.dart",
               "contains": "on Today opens an empty entry and saves it"
+            },
+            {
+              "path": "mobile/integration_test/shell_tabs_test.dart",
+              "contains": "The pen on Today opens a new journal entry; Close leaves it for the"
             }
           ],
           "requirements": [
@@ -2147,6 +2173,14 @@
             {
               "path": "mobile/test/features/today/today_page_test.dart",
               "contains": "Today shows the date, the mission line, the ring and the boxes"
+            },
+            {
+              "path": "mobile/integration_test/next_day_restart_2_day_after_test.dart",
+              "contains": "Decision Q9: a new day, with its own date, and nothing checked."
+            },
+            {
+              "path": "mobile/integration_test/midnight_reading_test.dart",
+              "contains": "Today shows the new date, and its box is not checked."
             }
           ]
         },
@@ -2161,6 +2195,14 @@
             {
               "path": "mobile/test/features/today/today_page_test.dart",
               "contains": "a day missed in between ends the streak"
+            },
+            {
+              "path": "mobile/integration_test/next_day_restart_2_day_after_test.dart",
+              "contains": "Decision Q6: a day that is not over does not break the streak."
+            },
+            {
+              "path": "mobile/integration_test/devotional_undo_restart_1_undo_test.dart",
+              "contains": "Decision Q6: the streak counts today once today is done."
             }
           ]
         },
@@ -2189,7 +2231,26 @@
             {
               "path": "mobile/test/features/devotional/bundled_content_test.dart",
               "contains": "three groups as the prototype counts them"
+            },
+            {
+              "path": "mobile/integration_test/devotional_undo_restart_1_undo_test.dart",
+              "contains": "The ring counts the box, and so does the Spirit line beside it; the"
+            },
+            {
+              "path": "mobile/integration_test/next_day_restart_3_rest_day_test.dart",
+              "contains": "The ring leaves the Workout box out: six boxes, not seven."
+            },
+            {
+              "path": "mobile/integration_test/workout_finish_check_test.dart",
+              "contains": "The ring and the Body line count it; the other two lines do not."
+            },
+            {
+              "path": "mobile/integration_test/next_day_restart_3_rest_day_test.dart",
+              "contains": "And the Body line beside it counts three boxes, not four."
             }
+          ],
+          "requirements": [
+            "FNS-004"
           ]
         },
         {
@@ -2225,6 +2286,22 @@
             {
               "path": "mobile/test/features/workout/workout_page_test.dart",
               "contains": "locks the workout into a summary and checks the Workout "
+            },
+            {
+              "path": "mobile/integration_test/workout_finish_check_test.dart",
+              "contains": "The Workout box on Today has checked itself."
+            },
+            {
+              "path": "mobile/integration_test/next_day_restart_2_day_after_test.dart",
+              "contains": "Today's own Workout box is not checked by yesterday's workout."
+            },
+            {
+              "path": "mobile/integration_test/next_day_restart_3_rest_day_test.dart",
+              "contains": "The Workout box says what the day is, and is not a to-do."
+            },
+            {
+              "path": "mobile/integration_test/workout_finish_check_test.dart",
+              "contains": "A tap on the box does not uncheck it: it opens Train."
             }
           ],
           "requirements": [
@@ -2238,6 +2315,14 @@
             {
               "path": "mobile/test/features/today/today_page_test.dart",
               "contains": "point values are hidden unless the preview switch is on (Q5)"
+            },
+            {
+              "path": "mobile/integration_test/settings_restart_1_switch_test.dart",
+              "contains": "A new install: no point value on any box, and no line about points."
+            },
+            {
+              "path": "mobile/integration_test/settings_restart_2_verify_test.dart",
+              "contains": "after the app was killed and started again, the preview"
             }
           ]
         },
@@ -2542,6 +2627,10 @@
             {
               "path": "mobile/test/features/devotional/devotional_page_test.dart",
               "contains": "is reachable and usable with a screen reader"
+            },
+            {
+              "path": "mobile/integration_test/devotional_undo_restart_1_undo_test.dart",
+              "contains": "Amen is locked until he is within 12 points of the end of the"
             }
           ]
         },
@@ -2574,6 +2663,14 @@
             {
               "path": "mobile/test/features/devotional/devotional_page_test.dart",
               "contains": "undo after the clock has moved to another day (S1 board row)"
+            },
+            {
+              "path": "mobile/integration_test/devotional_undo_restart_1_undo_test.dart",
+              "contains": "He opens it again. The button undoes the Amen."
+            },
+            {
+              "path": "mobile/integration_test/devotional_undo_restart_2_verify_test.dart",
+              "contains": "after the app was killed and started again, the undone box"
             }
           ]
         },
@@ -2588,6 +2685,10 @@
             {
               "path": "mobile/test/features/devotional/devotional_page_test.dart",
               "contains": "opens in the BSB again every time"
+            },
+            {
+              "path": "mobile/integration_test/devotional_undo_restart_1_undo_test.dart",
+              "contains": "Decision Q7: BSB first, with the BSB's line under the verse."
             }
           ]
         },
@@ -2598,6 +2699,14 @@
             {
               "path": "mobile/test/features/devotional/devotional_page_test.dart",
               "contains": "The Crossway notice is shown where the ESV text is."
+            },
+            {
+              "path": "mobile/integration_test/settings_restart_1_switch_test.dart",
+              "contains": "The scripture credits: the BSB's, and Crossway's notice for the ESV."
+            },
+            {
+              "path": "mobile/integration_test/devotional_undo_restart_1_undo_test.dart",
+              "contains": "The ESV tab. Where an ESV text is bundled for the verse, the verse"
             }
           ]
         },
@@ -2634,6 +2743,10 @@
             {
               "path": "mobile/integration_test/journal_restart_1_write_test.dart",
               "contains": "\"Write it down\" saves an entry to the journal"
+            },
+            {
+              "path": "mobile/integration_test/keyboard_journal_test.dart",
+              "contains": "A few lines: the box and the button are both on the page, and a"
             }
           ],
           "requirements": [
@@ -2867,6 +2980,14 @@
             {
               "path": "mobile/test/features/settings/settings_page_test.dart",
               "contains": "is kept in the member"
+            },
+            {
+              "path": "mobile/integration_test/settings_restart_1_switch_test.dart",
+              "contains": "point values are hidden until he turns the preview switch on"
+            },
+            {
+              "path": "mobile/integration_test/settings_restart_2_verify_test.dart",
+              "contains": "The new process finds the setting in the database file, and Today"
             }
           ]
         },
@@ -2887,6 +3008,10 @@
             {
               "path": "mobile/test/features/journal/journal_page_test.dart",
               "contains": "is opened from Settings"
+            },
+            {
+              "path": "mobile/integration_test/settings_restart_1_switch_test.dart",
+              "contains": "The way into his journal, and what Settings says about it."
             }
           ],
           "requirements": [
@@ -2900,6 +3025,10 @@
             {
               "path": "mobile/test/features/settings/settings_page_test.dart",
               "contains": "Both credit lines, word for word."
+            },
+            {
+              "path": "mobile/integration_test/settings_restart_1_switch_test.dart",
+              "contains": "The scripture credits: the BSB's, and Crossway's notice for the ESV."
             }
           ]
         },
@@ -2910,6 +3039,10 @@
             {
               "path": "mobile/test/features/settings/settings_page_test.dart",
               "contains": "Build status is reached from Settings"
+            },
+            {
+              "path": "mobile/integration_test/settings_restart_1_switch_test.dart",
+              "contains": "The way to the build status page, which says how this build runs."
             }
           ]
         },
@@ -3108,13 +3241,22 @@
       "group": "today",
       "availability": "implemented",
       "outcome": "Explain a start-up or storage failure, and show a developer the practice-Firebase connection.",
-      "gap": "It says nothing is saved when the database file is corrupt and offers no way to recover. It is a diagnostic page and no test record names it.",
+      "gap": "It says nothing is saved when the database file is corrupt and offers no way to recover. It is a diagnostic page with no contract of its own; one device test, in FNS-002's record, shows what it says when the file cannot be read. The practice-Firebase check has no test record.",
       "nextAction": "Decide what recovery keeps and says.",
       "waitingOn": "maintainer-decision",
       "items": [
         {
           "label": "Explains a start-up or storage failure",
-          "state": "built"
+          "state": "built",
+          "tests": [
+            {
+              "path": "mobile/integration_test/storage_failure_test.dart",
+              "contains": "a database file that cannot be read: the app opens on the"
+            }
+          ],
+          "requirements": [
+            "FNS-002"
+          ]
         },
         {
           "label": "Shows the practice-Firebase (emulator) check",
@@ -3240,6 +3382,18 @@
             {
               "path": "mobile/test/features/workout/train_page_test.dart",
               "contains": "a rest day says so and offers no session"
+            },
+            {
+              "path": "mobile/integration_test/workout_finish_check_test.dart",
+              "contains": "Train, before anything is started: where the day stands, and the"
+            },
+            {
+              "path": "mobile/integration_test/workout_finish_check_test.dart",
+              "contains": "Train says the day is done, and opens the same locked summary."
+            },
+            {
+              "path": "mobile/integration_test/next_day_restart_3_rest_day_test.dart",
+              "contains": "Train says the same, and has no session to open today."
             }
           ]
         },
@@ -3254,6 +3408,14 @@
             {
               "path": "mobile/test/features/workout/train_page_test.dart",
               "contains": "week rows tell a screen reader the day and what it holds"
+            },
+            {
+              "path": "mobile/integration_test/last_time_restart_2_next_week_test.dart",
+              "contains": "Train: this week, Monday to Sunday, and today's session is the same"
+            },
+            {
+              "path": "mobile/integration_test/last_time_restart_2_next_week_test.dart",
+              "contains": "Seven rows, Monday first and Sunday last, each named for its day."
             }
           ]
         },
@@ -3264,6 +3426,10 @@
             {
               "path": "mobile/test/features/workout/workout_page_test.dart",
               "contains": "stays on Train after today"
+            },
+            {
+              "path": "mobile/integration_test/next_day_restart_2_day_after_test.dart",
+              "contains": "Train: yesterday's workout has its own card, with the day it was"
             }
           ]
         },
@@ -3543,6 +3709,18 @@
             {
               "path": "mobile/test/features/workout/workout_page_test.dart",
               "contains": "Not now returns without starting"
+            },
+            {
+              "path": "mobile/integration_test/next_day_restart_1_first_day_test.dart",
+              "contains": "Today's workout. Decision Q11: the prayer first, and \"Not now\""
+            },
+            {
+              "path": "mobile/integration_test/workout_finish_check_test.dart",
+              "contains": "Decision Q11: the prayer first. A tap outside its box does nothing."
+            },
+            {
+              "path": "mobile/integration_test/midnight_workout_test.dart",
+              "contains": "Nothing is started, for either day, and the page says why."
             }
           ]
         },
@@ -3553,6 +3731,14 @@
             {
               "path": "mobile/test/features/workout/workout_page_test.dart",
               "contains": "stand beside each set, found by movement, not by position"
+            },
+            {
+              "path": "mobile/integration_test/last_time_restart_2_next_week_test.dart",
+              "contains": "Last week's weight and reps under each set's number; nothing under"
+            },
+            {
+              "path": "mobile/integration_test/last_time_moved_restart_2_later_friday_test.dart",
+              "contains": "The first day's numbers for this lift, from the place it had: the"
             }
           ]
         },
@@ -3567,6 +3753,14 @@
             {
               "path": "mobile/test/features/workout/workout_page_test.dart",
               "contains": "counts down from the rest the prescription writes"
+            },
+            {
+              "path": "mobile/integration_test/workout_rest_timer_test.dart",
+              "contains": "the rest timer: 15 seconds more and less, Start, Pause,"
+            },
+            {
+              "path": "mobile/integration_test/rest_restart_2_verify_test.dart",
+              "contains": "after the app was killed and started again, the rest is"
             }
           ]
         },
@@ -3581,6 +3775,14 @@
             {
               "path": "mobile/test/features/workout/workout_page_test.dart",
               "contains": "Amen starts the session and the clock"
+            },
+            {
+              "path": "mobile/integration_test/next_day_restart_2_day_after_test.dart",
+              "contains": "The clock is the time since yesterday's Amen: about a day and more"
+            },
+            {
+              "path": "mobile/integration_test/next_day_restart_1_first_day_test.dart",
+              "contains": "Amen starts it, and the start that is stored is the moment of the"
             }
           ]
         },
@@ -3609,6 +3811,10 @@
             {
               "path": "mobile/test/features/workout/workout_page_test.dart",
               "contains": "a set with a weight and no reps does not hold Finish up, "
+            },
+            {
+              "path": "mobile/integration_test/workout_finish_check_test.dart",
+              "contains": "The summary: the set that counted, the one that did not and why,"
             }
           ]
         },
@@ -3633,6 +3839,10 @@
             {
               "path": "mobile/test/features/workout/workout_page_test.dart",
               "contains": "it stays open past midnight and checks the box of the day "
+            },
+            {
+              "path": "mobile/integration_test/next_day_restart_2_day_after_test.dart",
+              "contains": "It can still be logged, past midnight, with no time limit."
             }
           ]
         },
@@ -3647,6 +3857,10 @@
             {
               "path": "mobile/test/features/workout/prescription_test.dart",
               "contains": "every prescription of the bundled Forged program is read as the "
+            },
+            {
+              "path": "mobile/integration_test/workout_finish_check_test.dart",
+              "contains": "Before the start: the plan, with RPE or RIR in its prescriptions"
             }
           ]
         },
@@ -4864,6 +5078,10 @@
             {
               "path": "mobile/test/features/journal/drift_journal_repository_test.dart",
               "contains": "an edit and a delete both survive a restart (P06 acceptance 3)"
+            },
+            {
+              "path": "mobile/integration_test/journal_edit_restart_2_delete_test.dart",
+              "contains": "after the app was killed and started again, the change is"
             }
           ]
         },
@@ -6815,6 +7033,60 @@
           "contains": "installed on one iPhone 17 simulator (iOS 27.2) and opened on Today"
         }
       ]
+    },
+    {
+      "id": "s0-s3-ios-simulator",
+      "date": "2026-12-09",
+      "platform": "ios",
+      "kind": "simulator",
+      "device": "iPhone 17 simulator, iOS 27.2",
+      "result": "pass",
+      "what": "Every device test of S0 to S3 at the default text size: 34 files, with a kill and relaunch wherever something is kept",
+      "covers": [
+        "launch",
+        "shell",
+        "today",
+        "devotional",
+        "settings",
+        "build-status",
+        "train",
+        "workout",
+        "journal",
+        "journal-entry"
+      ],
+      "evidence": [
+        {
+          "path": "docs/knowledge/WORK.md",
+          "contains": "all 34 device test files of S0 to S3 passed at the default text size"
+        }
+      ]
+    },
+    {
+      "id": "s0-s3-ios-simulator-largest-text",
+      "date": "2026-12-09",
+      "platform": "ios",
+      "kind": "simulator",
+      "device": "iPhone 17 simulator, iOS 27.2, text 3.12 times the default",
+      "result": "fail",
+      "what": "The walk of every built screen at the largest text size: every screen opens; two hint texts are cut short",
+      "covers": [
+        "launch",
+        "shell",
+        "today",
+        "devotional",
+        "settings",
+        "build-status",
+        "train",
+        "workout",
+        "journal",
+        "journal-entry"
+      ],
+      "evidence": [
+        {
+          "path": "docs/knowledge/WORK.md",
+          "contains": "3.12 times the default, the same walk got through every screen and found two hint texts cut short"
+        }
+      ]
     }
   ],
   "release": [
@@ -7054,6 +7326,9 @@
           ],
           "prompts": [
             "p16"
+          ],
+          "work": [
+            "S0 to S3 run on an iPhone simulator"
           ]
         },
         {
@@ -7130,7 +7405,7 @@
           "scope": "pilot",
           "basis": "proposed",
           "waitingOn": "maintainer-device",
-          "nextAction": "Widget tests cover 1.3 and 2.0 times text size and screen-reader labels; nothing has been checked on a device.",
+          "nextAction": "Widget tests cover 1.3 and 2.0 times text size and screen-reader labels. On 2026-12-09 a walk of every built screen on an iPhone simulator found nothing at the default text size and two hint texts cut short at the largest (mobile/README.md). Nothing has been checked on a phone, and no screen reader has been listened to.",
           "prompts": [
             "p16"
           ]

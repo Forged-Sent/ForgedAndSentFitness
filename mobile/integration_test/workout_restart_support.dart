@@ -224,14 +224,49 @@ Future<void> pumpUntilGone(WidgetTester tester, Finder finder) async {
 }
 
 /// Opens the Train tab and waits for today's row.
+///
+/// At larger text sizes the row can start below the foot of the screen,
+/// where the page has not built it: after two seconds without it, Train is
+/// scrolled until the row is built, and the row is brought into view. At
+/// the default size Train is never scrolled: the test waits for the row as
+/// it always has.
 Future<void> openTrain(WidgetTester tester) async {
   await tester.tap(trainTab);
   await tester.pumpAndSettle();
   for (var i = 0; i < 100 && trainTodayRow.evaluate().isEmpty; i++) {
     await tester.pump(const Duration(milliseconds: 100));
+    final train = scrollableOf(TrainPage);
+    if (largerText(tester) &&
+        i >= 20 &&
+        trainTodayRow.evaluate().isEmpty &&
+        train.evaluate().isNotEmpty) {
+      await tester.drag(train.first, const Offset(0, -200));
+      await tester.pumpAndSettle();
+    }
   }
   expect(find.byType(TrainPage), findsOneWidget);
   expect(trainTodayRow, findsOneWidget);
+  await bringIntoView(tester, trainTodayRow);
+}
+
+/// Whether the phone's text is larger than its default size. Only then
+/// does a device test bring a row or a button into view, or look further
+/// for it: at the default size every test does just what it did before.
+bool largerText(WidgetTester tester) =>
+    tester.platformDispatcher.textScaleFactor > 1.0;
+
+/// At larger text sizes, where [finder]'s one widget reaches below the foot
+/// of the screen, scrolls its list until the widget's foot is on the
+/// screen (`keepVisibleAtEnd`); the list stays put otherwise. It does not
+/// move a widget that is above the screen. At the default size it does
+/// nothing at all.
+Future<void> bringIntoView(WidgetTester tester, Finder finder) async {
+  if (!largerText(tester)) return;
+  await Scrollable.ensureVisible(
+    tester.element(finder),
+    alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+  );
+  await tester.pumpAndSettle();
 }
 
 /// Opens today's workout page from Train.
