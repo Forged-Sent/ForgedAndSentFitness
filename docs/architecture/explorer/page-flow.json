@@ -521,7 +521,7 @@
       "type": "decision",
       "label": "What the Fuel tab holds in the first release",
       "waitingOn": "maintainer-decision",
-      "detail": "Four choices, from water only to the whole Fuel of the prototype. Decides the size of the first slice.",
+      "detail": "The merged note requests the food log, bars and chart, with recipes, correctable photo or spoken entry, health exchange and a conditional barcode scan. The first-release answer remains open.",
       "prompts": [
         "p17"
       ],
@@ -530,6 +530,22 @@
       "evidence": [
         {
           "path": "docs/decisions/2026-12-05-fuel-first-release.md"
+        },
+        {
+          "path": "docs/research/2026-12-ai-guide-and-fuel/fuel.md",
+          "contains": "## First-release options"
+        },
+        {
+          "path": "docs/decisions/2026-12-07-fuel-health-sync.md"
+        },
+        {
+          "path": "docs/decisions/2026-12-07-fuel-photo-entry.md"
+        },
+        {
+          "path": "docs/decisions/2026-12-07-fuel-barcode.md"
+        },
+        {
+          "path": "docs/decisions/2026-12-07-fuel-saved-meals-and-recipes.md"
         }
       ]
     },
@@ -547,6 +563,13 @@
       "evidence": [
         {
           "path": "docs/decisions/2026-12-05-fuel-today-boxes.md"
+        },
+        {
+          "path": "docs/research/2026-12-ai-guide-and-fuel/fuel.md",
+          "contains": "## What this means for each record"
+        },
+        {
+          "path": "docs/decisions/2026-12-07-fuel-health-sync.md"
         }
       ]
     },
@@ -555,7 +578,7 @@
       "type": "decision",
       "label": "If Fuel has a food log, where a food's numbers come from",
       "waitingOn": "maintainer-decision",
-      "detail": "Three choices: only what he types, a licensed food database, or an outside AI estimate. Matters only if the first release has a food log.",
+      "detail": "Options include manual values, database search, an outside estimate, or matching a description to a food with published values. The last option separates recognizing the meal from supplying its nutrients.",
       "prompts": [
         "p17"
       ],
@@ -564,6 +587,19 @@
       "evidence": [
         {
           "path": "docs/decisions/2026-12-05-fuel-food-source.md"
+        },
+        {
+          "path": "docs/research/2026-12-ai-guide-and-fuel/fuel.md",
+          "contains": "## 2. Where a food's numbers come from"
+        },
+        {
+          "path": "docs/decisions/2026-12-07-fuel-barcode.md"
+        },
+        {
+          "path": "docs/decisions/2026-12-07-fuel-photo-entry.md"
+        },
+        {
+          "path": "docs/decisions/2026-12-07-fuel-saved-meals-and-recipes.md"
         }
       ]
     },
@@ -581,6 +617,10 @@
       "evidence": [
         {
           "path": "docs/decisions/2026-12-05-fuel-calorie-targets.md"
+        },
+        {
+          "path": "docs/research/2026-12-ai-guide-and-fuel/fuel.md",
+          "contains": "## 3. Photo entry"
         }
       ]
     },
@@ -598,6 +638,13 @@
       "evidence": [
         {
           "path": "docs/decisions/2026-12-05-fuel-water-goal.md"
+        },
+        {
+          "path": "docs/research/2026-12-ai-guide-and-fuel/fuel.md",
+          "contains": "## 1. Health platforms"
+        },
+        {
+          "path": "docs/decisions/2026-12-07-fuel-health-sync.md"
         }
       ]
     },
@@ -606,7 +653,7 @@
       "type": "decision",
       "label": "If there is a food log, whether he may choose not to count calories",
       "waitingOn": "maintainer-decision",
-      "detail": "Three choices: no modes, the three modes of the prototype, or count or not. Matters only if there is a food log.",
+      "detail": "The choices include keeping a diary of foods and portions while hiding calorie totals and prompts. The answer would also govern what Today shows.",
       "prompts": [
         "p17"
       ],
@@ -615,6 +662,10 @@
       "evidence": [
         {
           "path": "docs/decisions/2026-12-05-fuel-food-mode.md"
+        },
+        {
+          "path": "docs/research/2026-12-ai-guide-and-fuel/fuel.md",
+          "contains": "## What this means for each record"
         }
       ]
     },

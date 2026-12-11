@@ -80,3 +80,13 @@ This record does not decide Today's boxes or whether a fast touches one (record 
 ## Source
 
 The Atlas screen `fuel` and its items; Q3, Q5 and Q8 on the Decisions page; `AGENTS.md`; the prototype v254 (`drawFuel`, `drawFast`, `openAdd`, `drawIdeas` in `versions/app-v254.html` on branch `app/v241-bold`), described here and not decided. Written as an open record by the overnight run of 2026-12-05 (decisions D1 and D4 of that day), branch `claude/contract-fuel`.
+
+### Research
+
+2026-12-07
+
+The merged note asks for D plus saved meals and recipes, correctable photos, typed or dictated food entry and health exchange. Barcode depends on its value in practice. It also asks for water and the private fast switch as an interim slice. The note left this record open and the Fuel contract proposed. [S001] [S002] [S003]
+
+The local option in the report can keep meal words on the phone, though it defers automatic photos. The hosted options can draft foods and portions for him to correct. In a study of standardized food images, even models that identified a dish could misjudge its portion. Neither a service price nor that study establishes pilot accuracy. Samsung documents sending food from its tracker to Health Connect. Display of a Fuel-authored meal in Samsung Health is NOT VERIFIED. These are separate acceptance questions for the requested scope. [S005] [S105] [S106] [S133]
+
+[Fuel report](../research/2026-12-ai-guide-and-fuel/fuel.md#first-release-options) · [T2 on photo accuracy](../research/2026-12-ai-guide-and-fuel/trade-studies/T2-photo.md) · [Source register](../research/2026-12-ai-guide-and-fuel/sources.csv)

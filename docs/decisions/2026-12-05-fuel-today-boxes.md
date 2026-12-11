@@ -41,3 +41,13 @@ This record does not decide whether boxes are ever shared with the group (S4b), 
 ## Source
 
 FNS-002 (`docs/features/today-devotional/feature.md`) for Today's boxes; Q3 and Q5 on the Decisions page; `AGENTS.md`; the prototype v254 (`derive` and `CAL_WINDOWS` in `versions/app-v254.html` on branch `app/v241-bold`), described here and not decided. Written as an open record by the overnight run of 2026-12-05 (decisions D1 and D4 of that day), branch `claude/contract-fuel`.
+
+### Research
+
+2026-12-07
+
+Apple deliberately makes a denied read indistinguishable from a lack of matching samples. On Android an imported entry can also change or be deleted by its source. An empty or stale total is therefore insufficient evidence for a Calories or Hydrate box to say he missed a goal. A manually checked box, a locally derived box and a hidden box would each need different behavior on a day with incomplete records. [S099] [S102] [S226]
+
+If he selects a numbers-hidden diary, this record still governs whether Today asks him about food. A box derived from a fast or a food total carries private information. The existing limits on fasting, group reads and scoring also apply to that derived signal. [S003] [S197] [S224] [S226]
+
+[Fuel report](../research/2026-12-ai-guide-and-fuel/fuel.md#1-health-platforms) · [T5 on incomplete and duplicate health data](../research/2026-12-ai-guide-and-fuel/trade-studies/T5-health-sync.md) · [Source register](../research/2026-12-ai-guide-and-fuel/sources.csv)

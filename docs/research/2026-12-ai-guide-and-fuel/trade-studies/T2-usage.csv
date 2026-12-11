@@ -1,0 +1,15 @@
+route,men,days,food_entries_per_man_day,photo_share,requests,input_tokens_per_photo,output_tokens_per_photo,billed_tokens_per_photo_passio,base_usd,included_passio_tokens,refill_usd_per_million,input_usd_per_million,output_usd_per_million,monthly_photo_usd,source_ids
+Local search,15,30,3,0.25,0,0,0,0,0,0,0,0,0,0,S005
+Gemini 3.5 Flash-Lite,15,30,3,0.25,338,1200,220,,0,,,0.3,2.5,0.307580,S071
+Passio Starter,15,30,3,0.25,338,,,5000,99,1000000,25,,,124,S019
+Passio Starter,15,30,3,0.25,338,,,20000,99,1000000,25,,,249,S019
+Passio Growth,15,30,3,0.25,338,,,5000,599,5000000,10,,,599,S019
+Passio Growth,15,30,3,0.25,338,,,20000,599,5000000,10,,,619,S019
+LogMeal depth,15,30,3,0.25,338,,,,,,,,,unknown,S139
+Local search,150,30,3,0.25,0,0,0,0,0,0,0,0,0,0,S005
+Gemini 3.5 Flash-Lite,150,30,3,0.25,3375,1200,220,,0,,,0.3,2.5,3.071250,S071
+Passio Starter,150,30,3,0.25,3375,,,5000,99,1000000,25,,,499,S019
+Passio Starter,150,30,3,0.25,3375,,,20000,99,1000000,25,,,1774,S019
+Passio Growth,150,30,3,0.25,3375,,,5000,599,5000000,10,,,719,S019
+Passio Growth,150,30,3,0.25,3375,,,20000,599,5000000,10,,,1229,S019
+LogMeal depth,150,30,3,0.25,3375,,,,,,,,,unknown,S139

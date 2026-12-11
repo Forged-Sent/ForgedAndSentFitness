@@ -41,3 +41,13 @@ This record does not decide whether there is a food log, the "I don't count calo
 ## Source
 
 The prototype v254 (`calcPlan`, the targets section of Settings, `FOOD_MODES` in `versions/app-v254.html` on branch `app/v241-bold`), described here and not decided; Q8 on the Decisions page. Written as an open record by the overnight run of 2026-12-05 (decisions D1 and D4 of that day), branch `claude/contract-fuel`.
+
+### Research
+
+2026-12-07
+
+A catalogue can supply energy for a selected portion, and a photo can help suggest that portion. In the weighed-food image study, portion and energy estimates varied by model and serving size. The study evaluated what was on the plate. It provides no evidence for how much a particular man should eat. A confirmed meal can therefore be useful under any of the existing target choices, including leaving a target blank. [S006] [S133] [S223]
+
+If a target is used for a bar or a guide response, the open choice determines who supplies or reviews the number. A low total, incomplete diary or estimated meal gives the guide no authority to prescribe a deficit. Nutrition stays private and eating less earns no points. [S003] [S223] [S226]
+
+[Fuel report](../research/2026-12-ai-guide-and-fuel/fuel.md#3-photo-entry) · [T2 on portion estimates](../research/2026-12-ai-guide-and-fuel/trade-studies/T2-photo.md) · [Source register](../research/2026-12-ai-guide-and-fuel/sources.csv)

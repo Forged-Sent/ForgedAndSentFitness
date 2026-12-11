@@ -39,3 +39,13 @@ What waits on it: the water bar of the proposed contract FNS-011 (`docs/features
 ## Source
 
 The prototype v254 (`WATER_GOAL_OZ` and the water section of `drawFuel` in `versions/app-v254.html` on branch `app/v241-bold`), described here and not decided. Written as an open record by the overnight run of 2026-12-05 (decisions D1 and D4 of that day), branch `claude/contract-fuel`.
+
+### Research
+
+2026-12-07
+
+Apple defines a dietary water quantity. Android records the volume and interval of a drink in a hydration record. Neither measurement supplies a daily goal. In the examined Flutter release, the standalone water route supports both stores, while the Android meal writer ignores its water argument. A proposed design could export each drink once as a separate event and leave the choice of daily goal to this record. No phone test established a round trip. [S109] [S115] [S125] [S225]
+
+For a man who has granted access to only some data, a partial total could still undercount his drinks. The display would need to distinguish his logged amount from whether he has set or met a goal. [S102] [S225]
+
+[Fuel report](../research/2026-12-ai-guide-and-fuel/fuel.md#1-health-platforms) · [T5 on health sync](../research/2026-12-ai-guide-and-fuel/trade-studies/T5-health-sync.md) · [Source register](../research/2026-12-ai-guide-and-fuel/sources.csv)
