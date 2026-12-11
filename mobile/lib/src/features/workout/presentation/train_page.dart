@@ -24,14 +24,18 @@ import 'train_view_model.dart';
 /// challenge buttons, calendar strip, charts and plan form belong to later
 /// build steps and are not here.
 class TrainPage extends ConsumerWidget {
-  const TrainPage({super.key, required this.onOpenWorkout, this.onOpenSession});
+  const TrainPage({
+    super.key,
+    required this.onOpenWorkout,
+    required this.onOpenSession,
+  });
 
   /// Opens the workout page of one day.
   final ValueChanged<LocalDate> onOpenWorkout;
 
   /// Opens one workout of a day by its id, when Train lists that day's
   /// workouts one by one ([TrainDay.listsWorkouts]).
-  final void Function(LocalDate day, String sessionId)? onOpenSession;
+  final void Function(LocalDate day, String sessionId) onOpenSession;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -69,20 +73,25 @@ class TrainPage extends ConsumerWidget {
                       _CarriedOverCard(
                         view: view,
                         // By its id, so it is this workout that opens.
-                        onOpen: () => onOpenSession == null
-                            ? onOpenWorkout(view.carriedOver!.day)
-                            : onOpenSession!(
-                                view.carriedOver!.day,
-                                view.carriedOver!.id,
-                              ),
+                        onOpen: () => onOpenSession(
+                          view.carriedOver!.day,
+                          view.carriedOver!.id,
+                        ),
                       ),
                       const SizedBox(height: FsSpacing.block),
                     ],
                     _TodayCard(
                       view: view,
-                      onOpen: () => onOpenWorkout(view.today.date),
+                      // A day that holds one workout opens it by its id, so
+                      // another arriving later is never the one opened.
+                      onOpen: () => view.todaySessions.length == 1
+                          ? onOpenSession(
+                              view.today.date,
+                              view.todaySessions.single.id,
+                            )
+                          : onOpenWorkout(view.today.date),
                       onOpenSession: (String id) =>
-                          onOpenSession?.call(view.today.date, id),
+                          onOpenSession(view.today.date, id),
                     ),
                     const SizedBox(height: FsSpacing.block),
                     _WeekCard(
@@ -90,6 +99,10 @@ class TrainPage extends ConsumerWidget {
                       onOpenWorkout: onOpenWorkout,
                       onOpenSession: onOpenSession,
                     ),
+                    if (view.earlier.isNotEmpty) ...<Widget>[
+                      const SizedBox(height: FsSpacing.block),
+                      _EarlierCard(view: view, onOpenSession: onOpenSession),
+                    ],
                   ],
                 ),
         ),
@@ -246,7 +259,7 @@ class _WeekCard extends StatelessWidget {
 
   final TrainView view;
   final ValueChanged<LocalDate> onOpenWorkout;
-  final void Function(LocalDate day, String sessionId)? onOpenSession;
+  final void Function(LocalDate day, String sessionId) onOpenSession;
 
   @override
   Widget build(BuildContext context) {
@@ -280,12 +293,14 @@ class _WeekCard extends StatelessWidget {
                 if (day.done) 'Workout complete',
               ].join('. '),
               onTap: day.opens && !day.listsWorkouts
-                  ? () => onOpenWorkout(day.date)
+                  ? () => day.sessions.length == 1
+                        ? onOpenSession(day.date, day.sessions.single.id)
+                        : onOpenWorkout(day.date)
                   : null,
             ),
             // Every workout of a past or later day, each by its id (F39,
             // D12). Today's are on today's card.
-            if (day.listsWorkouts && !day.isToday && onOpenSession != null)
+            if (day.listsWorkouts && !day.isToday)
               for (final session in day.sessions)
                 Padding(
                   padding: const EdgeInsetsDirectional.only(start: 52),
@@ -298,9 +313,52 @@ class _WeekCard extends StatelessWidget {
                     mark: session.finished
                         ? FsRowMark.check
                         : FsRowMark.chevron,
-                    onTap: () => onOpenSession!(day.date, session.id),
+                    onTap: () => onOpenSession(day.date, session.id),
                   ),
                 ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// "Earlier days": each day before this week whose workouts Train lists
+/// one by one, oldest first, and under it each of its workouts, opened by
+/// its id (F39, the maintainer's decision D12).
+class _EarlierCard extends StatelessWidget {
+  const _EarlierCard({required this.view, required this.onOpenSession});
+
+  final TrainView view;
+  final void Function(LocalDate day, String sessionId) onOpenSession;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = FsColors.of(context);
+    return FsCard(
+      key: const ValueKey<String>('fs-train-earlier'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          const FsSectionHead(title: 'Earlier days'),
+          for (final day in view.earlier) ...<Widget>[
+            const SizedBox(height: 12),
+            Text(
+              heroDateLine(day.date),
+              style: FsText.bodySmall.copyWith(color: colors.textMuted),
+            ),
+            for (final session in day.sessions) ...<Widget>[
+              const SizedBox(height: 8),
+              FsChevronRow(
+                key: ValueKey<String>('fs-earlier-workout-${session.id}'),
+                title: session.title,
+                subtitle:
+                    'Started ${clockTime(session.startedAtWallClock)} · '
+                    '${session.finished ? 'Finished · Tap to view' : 'In progress · Tap to continue'}',
+                mark: session.finished ? FsRowMark.check : FsRowMark.chevron,
+                onTap: () => onOpenSession(day.date, session.id),
+              ),
+            ],
           ],
         ],
       ),

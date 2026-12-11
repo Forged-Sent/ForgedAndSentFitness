@@ -170,9 +170,10 @@ GoRouter buildFsRouter({
                           return WorkoutPage(
                             // One page per day and workout: its state never
                             // carries over to another workout.
-                            key: ValueKey<String>(
-                              'workout-${day.iso}-${sessionId ?? ''}',
-                            ),
+                            key: ValueKey<(String, String?)>((
+                              day.iso,
+                              sessionId,
+                            )),
                             day: day,
                             sessionId: sessionId,
                             onBack: () =>

@@ -148,17 +148,24 @@ void main() {
     expect(b!.finished, isFalse);
   });
 
-  testWidgets('a page asked for with an id of another day shows what its own '
-      'day shows, and never offers a start', (tester) async {
+  testWidgets('a page asked for with an id of another day, or with an id '
+      'that is not stored, says the workout is not on this phone and never '
+      'offers a start', (tester) async {
     final store = await _storeWithTwo(tester);
     await pumpApp(tester, store: store, clock: TestClock(liftingEvening));
     await openTab(tester, 'Train');
     final router = GoRouter.of(tester.element(find.byType(TrainPage)));
+    final notFound = find.byKey(const ValueKey<String>('fs-workout-not-found'));
     router.go('/train/workout/2026-11-10?session=w-late');
     await tester.pumpAndSettle();
+    expect(notFound, findsOneWidget);
     expect(find.text('Full Body A: Back Squat'.toUpperCase()), findsNothing);
+    expect(lockedSummary, findsNothing);
+    expect(startWorkoutButton, findsNothing);
     router.go('/train/workout/2026-11-09?session=nope');
     await tester.pumpAndSettle();
+    expect(notFound, findsOneWidget);
+    expect(lockedSummary, findsNothing);
     expect(startWorkoutButton, findsNothing);
   });
 

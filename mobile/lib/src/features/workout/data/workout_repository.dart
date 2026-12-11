@@ -39,6 +39,15 @@ abstract interface class WorkoutRepository {
   /// Every workout of [day], in the order they were started.
   Stream<List<WorkoutSession>> watchSessionsOn(String ownerId, LocalDate day);
 
+  /// Every workout of [ownerId] on a day before [day], oldest day first and,
+  /// within a day, in the order they were started. Train lists from it the
+  /// days before its week whose workouts it shows one by one (F39, the
+  /// maintainer's decision D12).
+  Stream<List<WorkoutSession>> watchSessionsBefore(
+    String ownerId,
+    LocalDate day,
+  );
+
   /// The workout with this id: the current value at once, then again after
   /// every change. Null if there is none.
   Stream<WorkoutSession?> watchSessionById(String sessionId);
@@ -77,7 +86,7 @@ abstract interface class WorkoutRepository {
   /// that day, nothing is stored and the one shown for that day is
   /// returned, so a double tap on Amen starts one workout. The check and
   /// the insert are one transaction; no key of the database keeps it since
-  /// schema version 5 (S4a slice 4).
+  /// schema version 6 (S4a slice 4).
   Future<WorkoutSession> startSession(NewSession session);
 
   /// Sets what was entered for one set. Null clears a value.

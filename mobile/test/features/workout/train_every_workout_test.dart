@@ -204,7 +204,7 @@ void main() {
   });
 
   testWidgets('a day with one stored workout on a lifting day is not listed '
-      'apart: its row opens the day as before', (tester) async {
+      'apart: its row opens that workout by its id', (tester) async {
     final store = await _store(tester, <WorkoutSession>[
       _workout(
         'fri-one',
@@ -216,12 +216,67 @@ void main() {
     await pumpApp(tester, store: store, clock: TestClock(_sundayEvening));
     await openTab(tester, 'Train');
     expect(_weekWorkout('fri-one'), findsNothing);
+    // Opened by its id, so another workout of that day arriving later can
+    // never be the one this row opens.
     await _open(
       tester,
       find.byKey(const ValueKey<String>('fs-week-2026-11-13')),
     );
-    expect(_openedId(tester), isNull);
+    expect(_openedId(tester), 'fri-one');
     expect(lockedSummary, findsOneWidget);
+  });
+
+  testWidgets('today with one stored workout opens it by its id from '
+      "today's card", (tester) async {
+    final store = await _store(tester, <WorkoutSession>[
+      _workout('mon-one', 'Full Body A: Back Squat', DateTime(2026, 11, 9, 17)),
+    ]);
+    await pumpApp(tester, store: store, clock: TestClock(liftingEvening));
+    await openTab(tester, 'Train');
+    await _open(tester, trainTodayRow);
+    expect(_openedId(tester), 'mon-one');
+  });
+
+  testWidgets('a day before this week with two workouts, or with one on a day '
+      'the plan does not train, is listed under "Earlier days", and each '
+      'workout opens by its id; a single workout on an earlier lifting day is '
+      'not listed there', (tester) async {
+    final store = await _store(tester, <WorkoutSession>[
+      ..._pastDayTwoFinished(),
+      _workout(
+        'sat-extra',
+        'An extra from the other phone',
+        DateTime(2026, 11, 14, 7),
+        finish: DateTime(2026, 11, 14, 7, 40),
+      ),
+      _workout(
+        'fri-one',
+        'Full Body C',
+        DateTime(2026, 11, 13, 18),
+        finish: DateTime(2026, 11, 13, 18, 50),
+      ),
+    ]);
+    // Two weeks later: November 9 to 15 is no longer on "Your week".
+    await pumpApp(
+      tester,
+      store: store,
+      clock: TestClock(DateTime(2026, 11, 25, 19)),
+    );
+    await openTab(tester, 'Train');
+    Finder earlier(String id) =>
+        find.byKey(ValueKey<String>('fs-earlier-workout-$id'));
+    expect(_weekWorkout('mon-early'), findsNothing);
+    expect(earlier('mon-early'), findsOneWidget);
+    expect(earlier('mon-late'), findsOneWidget);
+    expect(earlier('sat-extra'), findsOneWidget);
+    expect(earlier('fri-one'), findsNothing);
+
+    await _open(tester, earlier('mon-late'));
+    expect(_openedId(tester), 'mon-late');
+    expect(lockedSummary, findsOneWidget);
+    await _backToTrain(tester);
+    await _open(tester, earlier('sat-extra'));
+    expect(_openedId(tester), 'sat-extra');
   });
 
   testWidgets('a link with an id that is not stored, or that names a workout '

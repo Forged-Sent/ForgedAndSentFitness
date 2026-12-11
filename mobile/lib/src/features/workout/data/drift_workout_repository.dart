@@ -116,6 +116,28 @@ class DriftWorkoutRepository implements WorkoutRepository {
       );
 
   @override
+  Stream<List<WorkoutSession>> watchSessionsBefore(
+    String ownerId,
+    LocalDate day,
+  ) => _watch(
+    () => _db.transaction(() async {
+      final rows =
+          await (_db.select(_db.workoutSessions)
+                ..where(
+                  (t) =>
+                      t.ownerId.equals(ownerId) &
+                      t.day.isSmallerThanValue(day.iso),
+                )
+                ..orderBy([
+                  (t) => OrderingTerm.asc(t.day),
+                  (t) => OrderingTerm.asc(t.startedAtUtcMs),
+                ]))
+              .get();
+      return <WorkoutSession>[for (final row in rows) await _session(row)];
+    }),
+  );
+
+  @override
   Stream<WorkoutSession?> watchSessionById(String sessionId) =>
       _watch(() => readSessionById(sessionId));
 
@@ -235,7 +257,7 @@ class DriftWorkoutRepository implements WorkoutRepository {
   Future<WorkoutSession> startSession(NewSession session) {
     return _db.transaction(() async {
       // The check that keeps one start per owner per day, with no key of
-      // the database behind it since schema version 5: SQLite runs one
+      // the database behind it since schema version 6: SQLite runs one
       // write transaction at a time, so two starts begun together store one.
       final existing = _shown(await _rowsOn(session.ownerId, session.day));
       if (existing != null) return _session(existing);

@@ -222,7 +222,7 @@ class WorkoutPlans extends Table {
   /// day after a rest day.
   TextColumn get startDay => text()();
 
-  /// Whether the app made this plan by itself (schema version 5, S4a slice
+  /// Whether the app made this plan by itself (schema version 6, S4a slice
   /// 4, W3). A plan the app made is never sent over a plan his account
   /// holds; a plan he set is.
   BoolColumn get madeByApp => boolean().withDefault(const Constant(true))();
@@ -290,7 +290,7 @@ class WorkoutSessions extends Table {
   /// existed (schema version 4): those are drawn with no group.
   TextColumn get supersetPlaces => text().nullable()();
 
-  /// Where a finished workout stands in the outbox (schema version 5, S4a
+  /// Where a finished workout stands in the outbox (schema version 6, S4a
   /// slice 4): `pending`, `uploaded`, `refused` or `blocked`, written in the
   /// same transaction as the finish. Null while the workout is in progress:
   /// nothing of a workout in progress is ever sent (W1).
@@ -299,7 +299,7 @@ class WorkoutSessions extends Table {
   /// Why the server refused it, when [sendState] is `refused`.
   TextColumn get refusalReason => text().nullable()();
 
-  /// No key of one session per owner per day since schema version 5: a day
+  /// No key of one session per owner per day since schema version 6: a day
   /// can hold a second workout, downloaded from his other phone or moved
   /// from the signed-out profile (W1). Starting a workout still refuses a
   /// second start that day; `startSession` checks, in one transaction with
@@ -391,7 +391,9 @@ class WorkoutSets extends Table {
 /// 3. Workout plans, sessions, exercises and sets (build step S3).
 /// 4. A session keeps its day's superset mark: one new column on the
 ///    sessions table. Sessions already there keep it empty.
-/// 5. What sync needs on the phone (S4a slice 4): the send state of each
+/// 5. Rule R2's chain length on each completion event (S4a slice 3),
+///    filled for the events already there from the links in each box.
+/// 6. What sync needs on the phone (S4a slice 4): the send state of each
 ///    event and of each finished workout, the plan's mark, send state and
 ///    latest change, and no key of one session per day.
 ///
@@ -539,8 +541,8 @@ final _upgradeSteps = migrationSteps(
       );
     }
   },
-  // S4a slice 4 (schema version 6, after slice 3's version 5). Every event already in the file is pending, and so is
-  // every workout already finished: they are sent at his first sign-in.
+  // S4a slice 4 (schema version 6, after slice 3's version 5). Every event
+  // already in the file is pending, and so is every workout already finished: they are sent at his first sign-in.
   // A workout in progress has no send state. Every plan already in the file
   // is marked as made by the app, since no screen changes a plan yet, with
   // nothing to send. The sessions table is made again without its key of

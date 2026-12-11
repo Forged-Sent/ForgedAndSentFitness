@@ -2754,7 +2754,7 @@ class WorkoutPlanRow extends DataClass implements Insertable<WorkoutPlanRow> {
   /// day after a rest day.
   final String startDay;
 
-  /// Whether the app made this plan by itself (schema version 5, S4a slice
+  /// Whether the app made this plan by itself (schema version 6, S4a slice
   /// 4, W3). A plan the app made is never sent over a plan his account
   /// holds; a plan he set is.
   final bool madeByApp;
@@ -3620,7 +3620,7 @@ class WorkoutSessionRow extends DataClass
   /// existed (schema version 4): those are drawn with no group.
   final String? supersetPlaces;
 
-  /// Where a finished workout stands in the outbox (schema version 5, S4a
+  /// Where a finished workout stands in the outbox (schema version 6, S4a
   /// slice 4): `pending`, `uploaded`, `refused` or `blocked`, written in the
   /// same transaction as the finish. Null while the workout is in progress:
   /// nothing of a workout in progress is ever sent (W1).

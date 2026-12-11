@@ -441,10 +441,10 @@ void main() {
     );
   });
 
-  /// Rows of a file at version 4: two boxes tapped in turn, a plan, a
-  /// finished workout and one in progress on the next day, each with an
-  /// exercise and a logged set. Written with SQL so that each version's
-  /// test can use the same rows.
+  /// Rows of a file at version 4: two boxes tapped in turn, their day
+  /// states, a plan, a finished workout and one in progress on the next
+  /// day, each with an exercise and a logged set. Written with SQL so that
+  /// each version's test can use the same rows.
   Future<void> writeV4Rows(GeneratedDatabase old) async {
     Future<void> event(
       String id,
@@ -482,6 +482,19 @@ void main() {
       day: '2026-12-11',
       replaces: 'n1',
     );
+    for (final (day, item, done, latest, counter)
+        in <(String, String, bool, String, int)>[
+          ('2026-12-10', 'devotional', false, 'd4', 8),
+          ('2026-12-10', 'workout', false, 'w2', 4),
+          ('2026-12-11', 'devotional', true, 'n1', 6),
+          ('2026-12-11', 'workout', true, 'x1', 7),
+        ]) {
+      await old.customStatement(
+        'INSERT INTO day_states (owner_id, day, item, done, latest_event_id, '
+        "latest_counter) VALUES ('local-a', '$day', '$item', ${done ? 1 : 0}, "
+        "'$latest', $counter)",
+      );
+    }
     await old.customStatement(
       'INSERT INTO workout_plans (owner_id, program, equipment, rest_weekday, '
       "lift_weekdays, fourth_day, start_day) VALUES ('local-a', 'Forged', "
@@ -513,38 +526,66 @@ void main() {
     }
   }
 
+  /// R2's chain lengths and links that slice 3's step from 4 to 5 gives the
+  /// events of [writeV4Rows], in the order of the counter.
+  const builtByStep5 = <(String, int, String?)>[
+    ('d1', 1, null),
+    ('w1', 1, null),
+    ('d2', 2, 'd1'),
+    ('w2', 2, 'w1'),
+    ('d3', 3, 'd2'),
+    ('n1', 1, null),
+    ('x1', 1, null),
+    // It named d2, which skips d3: it is linked to d3.
+    ('d4', 4, 'd3'),
+  ];
+
+  Future<void> setChains(
+    GeneratedDatabase database,
+    List<(String, int, String?)> chains,
+  ) async {
+    for (final (id, chain, replaces) in chains) {
+      await database.customStatement(
+        'UPDATE completion_events SET chain_length = $chain, '
+        "replaces_event_id = ${replaces == null ? 'NULL' : "'$replaces'"} "
+        "WHERE id = '$id'",
+      );
+    }
+  }
+
   /// What a file at version 6 must hold after [writeV4Rows], whichever way
-  /// it got there: every count, R2's chain lengths and links (slice 3),
-  /// and slice 4's send states, plan marks and kept workouts.
-  Future<void> expectV4RowsAtV6(AppDatabase database) async {
+  /// it got there: every count, the events' chain lengths and links as
+  /// [chains] says, the day states as they were, and slice 4's send states,
+  /// plan marks and kept workouts, with every exercise and set linked and
+  /// logged as before.
+  Future<void> expectV4RowsAtV6(
+    AppDatabase database, {
+    List<(String, int, String?)> chains = builtByStep5,
+    String eventSendState = 'pending',
+  }) async {
     final events = await (database.select(
       database.completionEvents,
     )..orderBy([(t) => OrderingTerm.asc(t.counter)])).get();
+    expect(events.map((r) => (r.id, r.chainLength, r.replacesEventId)), chains);
+    expect(events.map((r) => r.sendState).toSet(), {eventSendState});
+    final states = await (database.select(
+      database.dayStates,
+    )..orderBy([(t) => OrderingTerm.asc(t.latestCounter)])).get();
     expect(
-      events.map((r) => (r.id, r.chainLength, r.replacesEventId, r.sendState)),
-      <(String, int, String?, String)>[
-        ('d1', 1, null, 'pending'),
-        ('w1', 1, null, 'pending'),
-        ('d2', 2, 'd1', 'pending'),
-        ('w2', 2, 'w1', 'pending'),
-        ('d3', 3, 'd2', 'pending'),
-        ('n1', 1, null, 'pending'),
-        ('x1', 1, null, 'pending'),
-        // It named d2, which skips d3: it is linked to d3.
-        ('d4', 4, 'd3', 'pending'),
+      states.map((s) => (s.day, s.item, s.done, s.latestEventId)),
+      <(String, String, bool, String)>[
+        ('2026-12-10', 'workout', false, 'w2'),
+        ('2026-12-11', 'devotional', true, 'n1'),
+        ('2026-12-11', 'workout', true, 'x1'),
+        ('2026-12-10', 'devotional', false, 'd4'),
       ],
-    );
-    final plan = await database.select(database.workoutPlans).getSingle();
-    expect(
-      (plan.madeByApp, plan.sendState, plan.latestChangeId),
-      (true, 'none', null),
     );
     final sessions = await (database.select(
       database.workoutSessions,
     )..orderBy([(t) => OrderingTerm.asc(t.id)])).get();
-    expect(sessions.map((s) => (s.id, s.day, s.sendState)), [
-      ('s1', '2026-11-11', 'pending'),
-      ('s2', '2026-11-12', null),
+    expect(sessions.map((s) => (s.id, s.day)), [
+      ('s1', '2026-11-11'),
+      ('s2', '2026-11-12'),
     ]);
     // The exercises still name their sessions, and what he logged is there.
     final exercises = await (database.select(
@@ -557,11 +598,29 @@ void main() {
     final sets = await (database.select(
       database.workoutSets,
     )..orderBy([(t) => OrderingTerm.asc(t.id)])).get();
-    expect(sets.map((x) => (x.exerciseId, x.reps, x.weightLb)), [
-      ('s1-e0', 5, 135.0),
-      ('s2-e0', 5, 135.0),
+    expect(sets.map((x) => (x.id, x.exerciseId, x.reps, x.weightLb)), [
+      ('s1-e0-s0', 's1-e0', 5, 135.0),
+      ('s2-e0-s0', 's2-e0', 5, 135.0),
     ]);
-    // No key of one workout per day is left.
+  }
+
+  /// Slice 4's own outcome of its step from 5 to 6 on [writeV4Rows]: every
+  /// finished workout pending, one in progress with no send state, the plan
+  /// marked as made by the app with nothing to send, and no key of one
+  /// workout per day left.
+  Future<void> expectStep6Marks(AppDatabase database) async {
+    final plan = await database.select(database.workoutPlans).getSingle();
+    expect(
+      (plan.madeByApp, plan.sendState, plan.latestChangeId),
+      (true, 'none', null),
+    );
+    final sessions = await (database.select(
+      database.workoutSessions,
+    )..orderBy([(t) => OrderingTerm.asc(t.id)])).get();
+    expect(sessions.map((s) => (s.id, s.sendState)), [
+      ('s1', 'pending'),
+      ('s2', null),
+    ]);
     await database.customStatement(
       'INSERT INTO workout_sessions (id, owner_id, day, program, plan_day, '
       'plan_week, title, session_type, minutes, started_at_utc_ms, '
@@ -578,10 +637,10 @@ void main() {
 
   test('version 4 migrates to version 6 with exactly the frozen schema, '
       "through slice 3's step and then slice 4's: each event gets the chain "
-      'length its links imply, every event and every finished workout is '
-      'pending, a workout in progress has no send state, a plan is marked as '
-      'made by the app with nothing to send, and a day can then hold a second '
-      'workout', () async {
+      'length its links imply, the day states are kept, every event and every '
+      'finished workout is pending, a workout in progress has no send state, '
+      'a plan is marked as made by the app with nothing to send, and a day '
+      'can then hold a second workout', () async {
     final schema = await verifier.schemaAt(4);
     final old = v4.DatabaseAtV4(schema.newConnection());
     await writeV4Rows(old);
@@ -591,16 +650,20 @@ void main() {
     addTearDown(database.close);
     await verifier.migrateAndValidate(database, 6);
     await expectV4RowsAtV6(database);
+    await expectStep6Marks(database);
   });
 
   test("a version 5 file, as slice 3 leaves it, migrates to version 6 with "
-      'exactly the frozen schema: what he logged is kept, chain lengths and '
-      'links are left as they are, and the send states are added', () async {
+      'exactly the frozen schema: chain lengths and links stay as version 5 '
+      'had them, even a branch that the step from 4 to 5 would not build, '
+      'and the send states are added', () async {
     final schema = await verifier.schemaAt(5);
     final old = v5.DatabaseAtV5(schema.newConnection());
     await writeV4Rows(old);
-    // Slice 3's step would have set these; set them as it does.
-    for (final (id, chain, replaces) in <(String, int, String?)>[
+    // A valid version 5 history that differs from the counter's order: d3
+    // and d4 each replace d2 (an event that arrived from elsewhere, as R2
+    // allows), both with chain length 3.
+    final branched = <(String, int, String?)>[
       ('d1', 1, null),
       ('w1', 1, null),
       ('d2', 2, 'd1'),
@@ -608,95 +671,78 @@ void main() {
       ('d3', 3, 'd2'),
       ('n1', 1, null),
       ('x1', 1, null),
-      ('d4', 4, 'd3'),
-    ]) {
-      await old.customStatement(
-        'UPDATE completion_events SET chain_length = $chain, '
-        "replaces_event_id = ${replaces == null ? 'NULL' : "'$replaces'"} "
-        "WHERE id = '$id'",
-      );
-    }
+      ('d4', 3, 'd2'),
+    ];
+    await setChains(old, branched);
     await old.close();
 
     final database = AppDatabase(schema.newConnection());
     addTearDown(database.close);
     await verifier.migrateAndValidate(database, 6);
-    await expectV4RowsAtV6(database);
+    await expectV4RowsAtV6(database, chains: branched);
+    await expectStep6Marks(database);
   });
 
-  test('an update to version 5 that was cut off before its number was '
-      'recorded opens again with the same chain lengths and links, and goes '
-      'on to version 6', () async {
+  test('an update to version 5 that was cut off after its step and before '
+      'its number was recorded opens again with the same chain lengths, '
+      'links and day states, and goes on to version 6', () async {
     final schema = await verifier.schemaAt(5);
     final old = v5.DatabaseAtV5(schema.newConnection());
     await writeV4Rows(old);
-    // Slice 3's step ran for one event and was cut off: its other events
-    // still have the default chain length, and the new number was not
-    // recorded.
-    await old.customStatement(
-      "UPDATE completion_events SET chain_length = 2, replaces_event_id = 'd1' "
-      "WHERE id = 'd2'",
-    );
+    // Slice 3's step ran whole (it is one transaction), but the new number
+    // was not recorded.
+    await setChains(old, builtByStep5);
     await old.customStatement('PRAGMA user_version = 4');
     await old.close();
 
     final database = AppDatabase(schema.newConnection());
     addTearDown(database.close);
     await expectV4RowsAtV6(database);
+    await expectStep6Marks(database);
     expect(await userVersion(database), 6);
   });
 
-  test('an update to version 6 that was cut off before its number was '
-      'recorded opens again with everything kept, and no send state is put '
-      'back to pending', () async {
+  test('an update to version 6 that was cut off after its step and before '
+      'its number was recorded opens again with everything kept as it was, '
+      'and no send state, refusal or plan mark is put back', () async {
     final folder = await Directory.systemTemp.createTemp('fs-v6-cutoff-');
     addTearDown(() => folder.delete(recursive: true));
     final file = File('${folder.path}${Platform.pathSeparator}db.sqlite');
     var database = AppDatabase(NativeDatabase(file));
     await writeV4Rows(database);
-    // What the slice 4 step would have written, then a send state the sync
-    // worker could have changed since (an event and a workout uploaded).
+    // What both steps would have left, then what the sync worker could have
+    // changed since: every event uploaded, the finished workout refused with
+    // its reason, and the plan set by him and pending.
+    await setChains(database, builtByStep5);
     await database.customStatement(
-      "UPDATE workout_sessions SET send_state = 'uploaded' WHERE id = 's1'",
+      "UPDATE completion_events SET send_state = 'uploaded'",
     );
     await database.customStatement(
-      "UPDATE completion_events SET send_state = 'uploaded' WHERE id = 'd1'",
+      "UPDATE workout_sessions SET send_state = 'refused', "
+      "refusal_reason = 'too-large' WHERE id = 's1'",
     );
-    for (final (id, chain, replaces) in <(String, int, String?)>[
-      ('d2', 2, 'd1'),
-      ('w2', 2, 'w1'),
-      ('d3', 3, 'd2'),
-      ('d4', 4, 'd3'),
-    ]) {
-      await database.customStatement(
-        'UPDATE completion_events SET chain_length = $chain, '
-        "replaces_event_id = ${replaces == null ? 'NULL' : "'$replaces'"} "
-        "WHERE id = '$id'",
-      );
-    }
-    // The step ran, but the new number was not recorded.
+    await database.customStatement(
+      "UPDATE workout_plans SET made_by_app = 0, send_state = 'pending', "
+      "latest_change_id = 'c1'",
+    );
     await database.customStatement('PRAGMA user_version = 5');
     await database.close();
 
     database = AppDatabase(NativeDatabase(file));
     addTearDown(database.close);
     expect(await userVersion(database), 6);
+    await expectV4RowsAtV6(database, eventSendState: 'uploaded');
     final sessions = await (database.select(
       database.workoutSessions,
     )..orderBy([(t) => OrderingTerm.asc(t.id)])).get();
-    expect(sessions.map((s) => (s.id, s.sendState)), [
-      ('s1', 'uploaded'),
-      ('s2', null),
+    expect(sessions.map((s) => (s.id, s.sendState, s.refusalReason)), [
+      ('s1', 'refused', 'too-large'),
+      ('s2', null, null),
     ]);
-    final events = await (database.select(
-      database.completionEvents,
-    )..orderBy([(t) => OrderingTerm.asc(t.counter)])).get();
-    expect(events, hasLength(8));
-    expect(events.first.sendState, 'uploaded');
+    final plan = await database.select(database.workoutPlans).getSingle();
     expect(
-      await database.select(database.workoutExercises).get(),
-      hasLength(2),
+      (plan.madeByApp, plan.sendState, plan.latestChangeId),
+      (false, 'pending', 'c1'),
     );
-    expect(await database.select(database.workoutSets).get(), hasLength(2));
   });
 }
