@@ -40,7 +40,11 @@ abstract interface class DayRepository {
   /// whose id is already stored is left as it is, and one whose id is not a
   /// lowercase UUID is not stored: R2 lets it count for nothing. Returns how
   /// many were stored. Nothing calls this yet but the tests.
-  Future<int> storeArrived(List<CompletionEvent> events);
+  ///
+  /// [ownerId] is the owner whose events these are: a batch that holds an
+  /// event of any other owner is refused whole, with an [ArgumentError], and
+  /// nothing of it is stored.
+  Future<int> storeArrived(String ownerId, List<CompletionEvent> events);
 
   /// Every stored event for one box on one day, oldest first. For tests and
   /// for later sync; no screen reads it.

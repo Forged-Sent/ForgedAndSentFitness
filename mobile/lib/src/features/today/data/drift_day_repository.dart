@@ -87,7 +87,16 @@ class DriftDayRepository implements DayRepository {
   }
 
   @override
-  Future<int> storeArrived(List<CompletionEvent> events) {
+  Future<int> storeArrived(String ownerId, List<CompletionEvent> events) {
+    // Checked before anything is stored: a batch of another owner's events
+    // never reaches this owner's file.
+    for (final event in events) {
+      if (event.ownerId != ownerId) {
+        return Future<int>.error(
+          ArgumentError.value(event.id, 'events', 'is not $ownerId\'s'),
+        );
+      }
+    }
     return _db.transaction(() async {
       final stored = <String>{};
       for (final event in events) {

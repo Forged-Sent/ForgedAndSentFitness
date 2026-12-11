@@ -71,7 +71,14 @@ class MemoryDayRepository implements DayRepository {
   }
 
   @override
-  Future<int> storeArrived(List<CompletionEvent> events) async {
+  Future<int> storeArrived(String ownerId, List<CompletionEvent> events) async {
+    // Checked before anything is stored: a batch of another owner's events
+    // never reaches this owner's store.
+    for (final event in events) {
+      if (event.ownerId != ownerId) {
+        throw ArgumentError.value(event.id, 'events', 'is not $ownerId\'s');
+      }
+    }
     final stored = <String>{};
     final toStore = <CompletionEvent>[];
     for (final event in events) {

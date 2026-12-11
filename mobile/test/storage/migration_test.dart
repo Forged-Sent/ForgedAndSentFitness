@@ -415,6 +415,90 @@ void main() {
     expect(day.items[DayItems.workout]!.latestCounter, 4);
   });
 
+  test('an ordinary version 4 file on disk opens in this build as the app '
+      'opens it, and a tap after the update takes effect at once', () async {
+    final folder = await Directory.systemTemp.createTemp('fs-v4-start-');
+    addTearDown(() async {
+      if (await folder.exists()) await folder.delete(recursive: true);
+    });
+    const d1 = '11111111-1111-4111-8111-111111111111';
+    const d2 = '22222222-2222-4222-8222-222222222222';
+    const w1 = '33333333-3333-4333-8333-333333333333';
+    const tap = '44444444-4444-4444-8444-444444444444';
+    // What a build at version 4 left: the devotional checked and cleared,
+    // the workout box checked, each with its day state.
+    final owner = await loadOrCreateLocalProfileId(folder);
+    final old = v4.DatabaseAtV4(NativeDatabase(databaseFileFor(folder, owner)));
+    for (final (id, item, done, counter, replaces)
+        in <(String, String, bool, int, String?)>[
+          (d1, 'devotional', true, 1, null),
+          (d2, 'devotional', false, 2, d1),
+          (w1, 'workout', true, 3, null),
+        ]) {
+      await old.customStatement(
+        'INSERT INTO completion_events (id, owner_id, day, item, done, '
+        'counter, tapped_at_utc_ms, utc_offset_minutes, replaces_event_id) '
+        "VALUES ('$id', '$owner', '2026-11-12', '$item', ${done ? 1 : 0}, "
+        "$counter, ${1794560000000 + counter}, -420, "
+        "${replaces == null ? 'NULL' : "'$replaces'"})",
+      );
+    }
+    for (final (item, done, latest, counter) in <(String, bool, String, int)>[
+      ('devotional', false, d2, 2),
+      ('workout', true, w1, 3),
+    ]) {
+      await old.customStatement(
+        'INSERT INTO day_states (owner_id, day, item, done, latest_event_id, '
+        "latest_counter) VALUES ('$owner', '2026-11-12', '$item', "
+        "${done ? 1 : 0}, '$latest', $counter)",
+      );
+    }
+    await old.close();
+
+    // This build starts: the same call `main` makes.
+    final store = await openLocalStoreIn(folder, background: false);
+    addTearDown(store.close);
+    var shown = await store.days.watchDay(owner, nov12).first;
+    expect(shown.isDone(DayItems.devotional), isFalse);
+    expect(shown.isDone(DayItems.workout), isTrue);
+    expect(
+      (await store.days.eventsFor(
+        owner,
+        nov12,
+        DayItems.devotional,
+      )).map((e) => (e.id, e.chainLength)),
+      <(String, int?)>[(d1, 1), (d2, 2)],
+    );
+
+    // He checks the devotional again: the tap replaces d2, one longer, and
+    // the box shows it at once.
+    await store.days.record(
+      CompletionEvent(
+        id: tap,
+        ownerId: owner,
+        day: nov12,
+        item: DayItems.devotional,
+        done: true,
+        tappedAtUtc: DateTime.utc(2026, 11, 12, 15),
+        utcOffset: const Duration(hours: -7),
+      ),
+    );
+    shown = await store.days.watchDay(owner, nov12).first;
+    expect(shown.isDone(DayItems.devotional), isTrue);
+    expect(shown.items[DayItems.devotional]!.latestEventId, tap);
+    final events = await store.days.eventsFor(
+      owner,
+      nov12,
+      DayItems.devotional,
+    );
+    expect(events.map((e) => (e.id, e.chainLength, e.replacesEventId)).last, (
+      tap,
+      3,
+      d2,
+    ));
+    expect(shown.isDone(DayItems.workout), isTrue);
+  });
+
   test('a migrated file opens again without migrating twice', () async {
     final folder = await Directory.systemTemp.createTemp('fs-s3-migrate-');
     addTearDown(() async {
