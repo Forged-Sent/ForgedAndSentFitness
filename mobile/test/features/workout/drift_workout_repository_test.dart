@@ -263,6 +263,8 @@ void main() {
 
       final session = (await workouts.watchSession(ownerA, nov12).first)!;
       expect(session.finished, isFalse);
+      // Nothing went into the workout outbox either.
+      expect(session.sendState, isNull);
       expect(await database.select(database.completionEvents).get(), isEmpty);
       expect(await database.select(database.dayStates).get(), isEmpty);
     });

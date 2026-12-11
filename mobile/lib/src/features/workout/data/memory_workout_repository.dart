@@ -442,6 +442,22 @@ class MemoryWorkoutRepository implements WorkoutRepository {
   @override
   Future<void> storeOtherWorkout(WorkoutSession session) => _inTurn(() async {
     if (_byId(session.id) != null) return;
+    // An exercise or set id already held is refused, as SQLite's keys
+    // refuse it in the Drift store: an edit by that id must reach one row.
+    final held = <String>{
+      for (final s in _sessions)
+        for (final e in s.exercises) ...<String>[
+          e.id,
+          for (final x in e.sets) x.id,
+        ],
+    };
+    for (final e in session.exercises) {
+      for (final id in <String>[e.id, for (final x in e.sets) x.id]) {
+        if (held.contains(id)) {
+          throw StateError('An exercise or set with the id $id is held.');
+        }
+      }
+    }
     _sessions.add(
       WorkoutSession(
         id: session.id,

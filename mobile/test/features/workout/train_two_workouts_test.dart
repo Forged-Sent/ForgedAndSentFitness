@@ -106,31 +106,46 @@ void main() {
   });
 
   testWidgets('finishing on a page opened by its id finishes that workout '
-      'and no other', (tester) async {
-    final store = await _storeWithTwo(tester);
+      'and not the one the day shows', (tester) async {
+    final store = testStore();
+    await tester.runAsync(() async {
+      await store.workouts.storeOtherWorkout(
+        _workout('w-a', 'The earlier one', DateTime(2026, 11, 9, 6)),
+      );
+      await store.workouts.storeOtherWorkout(
+        _workout('w-b', 'The later one', DateTime(2026, 11, 9, 17)),
+      );
+    });
     await pumpApp(tester, store: store, clock: TestClock(liftingEvening));
     await openTab(tester, 'Train');
+    // The day shows w-b, started last; he opens w-a.
     await tapVisible(
       tester,
-      find.byKey(const ValueKey<String>('fs-train-workout-w-late')),
+      find.byKey(const ValueKey<String>('fs-train-workout-w-a')),
     );
     await showOnWorkoutPage(tester, finishWorkoutButton);
     await tester.tap(finishWorkoutButton);
     await tester.pumpAndSettle();
-    // Nothing is entered: he is asked whether to finish anyway.
+    // Nothing is entered: he is asked whether to finish anyway, and until he
+    // answers nothing is finished.
     final anyway = find.byKey(const ValueKey<String>('fs-finish-anyway'));
-    if (anyway.evaluate().isNotEmpty) {
-      await tester.tap(anyway);
-      await tester.pumpAndSettle();
-    }
-    final late = await tester.runAsync(
-      () => store.workouts.readSessionById('w-late'),
+    expect(anyway, findsOneWidget);
+    expect(
+      (await tester.runAsync(
+        () => store.workouts.readSessionById('w-a'),
+      ))!.finished,
+      isFalse,
     );
-    final early = await tester.runAsync(
-      () => store.workouts.readSessionById('w-early'),
+    await tester.tap(anyway);
+    await tester.pumpAndSettle();
+    final a = await tester.runAsync(
+      () => store.workouts.readSessionById('w-a'),
     );
-    expect(late!.finished, isTrue);
-    expect(early!.finishedAtUtc, DateTime(2026, 11, 9, 6, 50).toUtc());
+    final b = await tester.runAsync(
+      () => store.workouts.readSessionById('w-b'),
+    );
+    expect(a!.finished, isTrue);
+    expect(b!.finished, isFalse);
   });
 
   testWidgets('a page asked for with an id of another day shows what its own '

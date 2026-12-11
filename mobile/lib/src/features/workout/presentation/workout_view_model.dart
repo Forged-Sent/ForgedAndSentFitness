@@ -396,12 +396,10 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
   Future<void> retry() async {
     ref.invalidate(workoutLibraryProvider);
     ref.invalidate(workoutPlanProvider);
+    // Both: a page asked for by an id can fall back to its day's workout.
+    ref.invalidate(sessionForDayProvider(day));
     final id = key.sessionId;
-    if (id == null) {
-      ref.invalidate(sessionForDayProvider(day));
-    } else {
-      ref.invalidate(sessionByIdProvider(id));
-    }
+    if (id != null) ref.invalidate(sessionByIdProvider(id));
     ref.invalidateSelf();
     await future.then<void>((_) {}, onError: (Object _) {});
   }
@@ -521,15 +519,21 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
   /// The view the page draws from is rebuilt a moment after a write, so it
   /// can be a change behind. What is checked before a workout is locked
   /// must not be.
-  Future<WorkoutSession?> storedSession() async {
+  Future<WorkoutSession?> storedSession([String? sessionId]) async {
     final store = ref.read(localStoreProvider);
     await _writes.settled(day);
-    // The workout this page shows, by its id, so a day that holds more
-    // than one never checks one and finishes another.
-    final id = state.value?.session?.id ?? key.sessionId;
-    return id == null
-        ? store.workouts.readSession(store.ownerId, day)
-        : store.workouts.readSessionById(id);
+    // The workout the page showed when he tapped, by its id, so a day that
+    // holds more than one never checks one and finishes another.
+    final id = sessionId ?? state.value?.session?.id ?? key.sessionId;
+    if (id == null) return store.workouts.readSession(store.ownerId, day);
+    final session = await store.workouts.readSessionById(id);
+    // Only this owner's workout of this page's day.
+    if (session == null ||
+        session.day != day ||
+        session.ownerId != store.ownerId) {
+      return null;
+    }
+    return session;
   }
 
   /// The store, read now. See [_write].

@@ -1249,6 +1249,30 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
       );
     });
 
+    test('a workout from elsewhere whose exercise ids are already held is '
+        'refused, and nothing of it is stored', () async {
+      await workouts.startSession(newSession('s1', DateTime(2026, 11, 12, 6)));
+      // The same exercise and set ids as s1's.
+      final clash = other('s1x', DateTime(2026, 11, 12, 5));
+      final reused = WorkoutSession(
+        id: 'o9',
+        ownerId: clash.ownerId,
+        day: clash.day,
+        program: clash.program,
+        planDay: clash.planDay,
+        planWeek: clash.planWeek,
+        title: clash.title,
+        sessionType: clash.sessionType,
+        minutes: clash.minutes,
+        startedAtUtc: clash.startedAtUtc,
+        startUtcOffset: clash.startUtcOffset,
+        finishEventId: clash.finishEventId,
+        exercises: newSession('s1', DateTime(2026, 11, 12, 6)).exercises,
+      );
+      await expectLater(workouts.storeOtherWorkout(reused), throwsA(anything));
+      expect(await workouts.readSessionById('o9'), isNull);
+    });
+
     test('storing the same workout again stores nothing', () async {
       final o = other('o1', DateTime(2026, 11, 12, 5));
       await workouts.storeOtherWorkout(o);

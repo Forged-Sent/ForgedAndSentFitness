@@ -276,6 +276,13 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
   }
 
   Future<void> _finish() async {
+    // The workout on screen when he tapped: it is the one checked and
+    // finished, whatever the day shows by the time the saves are done.
+    final tappedOn = ref
+        .read(workoutViewModelProvider(_key))
+        .value
+        ?.session
+        ?.id;
     if (_busy) return;
     // The keyboard closes with the boxes: what the box he was in shows
     // from here on is what is stored.
@@ -285,7 +292,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
       _finishing = true;
     });
     try {
-      await _finishNow();
+      await _finishNow(tappedOn);
     } finally {
       // Whichever way it ended. After a finish that was stored the boxes
       // stay closed until the page is redrawn with the summary: see
@@ -302,7 +309,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
   bool _boxesClosed(WorkoutSession session) =>
       _finishing || _finished == session.id;
 
-  Future<void> _finishNow() async {
+  Future<void> _finishNow(String? tappedOn) async {
     // A workout is locked as the store holds it, so two things come first.
     // Every set he entered has to be stored: one the store does not hold
     // would be lost for good. And the check below is made on the session
@@ -323,7 +330,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
       }
       answered = _answered;
       try {
-        session = await _model.storedSession();
+        session = await _model.storedSession(tappedOn);
       } catch (_) {
         // What would be locked could not be read, so nothing is finished.
         if (!mounted) return;
