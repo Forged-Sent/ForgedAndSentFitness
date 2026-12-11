@@ -237,10 +237,9 @@ void main() {
     expect(_openedId(tester), 'mon-one');
   });
 
-  testWidgets('a day before this week with two workouts, or with one on a day '
-      'the plan does not train, is listed under "Earlier days", and each '
-      'workout opens by its id; a single workout on an earlier lifting day is '
-      'not listed there', (tester) async {
+  testWidgets('every workout of a day before this week is listed under '
+      '"Earlier days", a single one on a lifting day included, and each '
+      'opens by its id', (tester) async {
     final store = await _store(tester, <WorkoutSession>[
       ..._pastDayTwoFinished(),
       _workout(
@@ -269,7 +268,7 @@ void main() {
     expect(earlier('mon-early'), findsOneWidget);
     expect(earlier('mon-late'), findsOneWidget);
     expect(earlier('sat-extra'), findsOneWidget);
-    expect(earlier('fri-one'), findsNothing);
+    expect(earlier('fri-one'), findsOneWidget);
 
     await _open(tester, earlier('mon-late'));
     expect(_openedId(tester), 'mon-late');
@@ -277,6 +276,34 @@ void main() {
     await _backToTrain(tester);
     await _open(tester, earlier('sat-extra'));
     expect(_openedId(tester), 'sat-extra');
+    await _backToTrain(tester);
+    await _open(tester, earlier('fri-one'));
+    expect(_openedId(tester), 'fri-one');
+    expect(lockedSummary, findsOneWidget);
+  });
+
+  testWidgets('every workout of a day after this week (from a phone whose '
+      'clock is ahead) is listed under "Later days" and opens by its id', (
+    tester,
+  ) async {
+    final store = await _store(tester, <WorkoutSession>[
+      _workout('next-a', 'Ahead one', DateTime(2026, 11, 18, 6)),
+      _workout(
+        'next-b',
+        'Ahead two',
+        DateTime(2026, 11, 18, 18),
+        finish: DateTime(2026, 11, 18, 18, 40),
+      ),
+    ]);
+    await pumpApp(tester, store: store, clock: TestClock(liftingEvening));
+    await openTab(tester, 'Train');
+    Finder later(String id) =>
+        find.byKey(ValueKey<String>('fs-later-workout-$id'));
+    expect(later('next-a'), findsOneWidget);
+    expect(later('next-b'), findsOneWidget);
+    await _open(tester, later('next-b'));
+    expect(_openedId(tester), 'next-b');
+    expect(lockedSummary, findsOneWidget);
   });
 
   testWidgets('a link with an id that is not stored, or that names a workout '

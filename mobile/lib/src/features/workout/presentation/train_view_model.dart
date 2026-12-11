@@ -67,6 +67,7 @@ class TrainView {
     required this.todaySession,
     this.todaySessions = const <WorkoutSession>[],
     this.earlier = const <TrainDay>[],
+    this.later = const <TrainDay>[],
     required this.carriedOver,
     required this.durable,
   });
@@ -93,9 +94,13 @@ class TrainView {
   /// profile (W1; S4a slice 4).
   final List<WorkoutSession> todaySessions;
 
-  /// The days before this week whose workouts Train lists one by one
-  /// ([TrainDay.listsWorkouts]), oldest first (F39, D12).
+  /// Every day before this week that holds a workout, oldest first, with
+  /// its workouts (F39, D12).
   final List<TrainDay> earlier;
+
+  /// Every day after this week that holds a workout, with its workouts
+  /// (D12). Only a phone whose clock is ahead can make one.
+  final List<TrainDay> later;
 
   /// A session started on an earlier day and not finished: the workout
   /// begun before midnight, still open. Null if there is none.
@@ -125,6 +130,9 @@ class TrainViewModel extends AsyncNotifier<TrainView> {
     final monday = date.addDays(1 - date.weekday);
     final weekDays = <LocalDate>[for (var i = 0; i < 7; i++) monday.addDays(i)];
     final before = await ref.watch(sessionsBeforeProvider(monday).future);
+    final after = await ref.watch(
+      sessionsAfterProvider(monday.addDays(6)).future,
+    );
     final sessionsByDay = <LocalDate, List<WorkoutSession>>{
       for (final day in weekDays)
         day: day == date
@@ -147,22 +155,29 @@ class TrainViewModel extends AsyncNotifier<TrainView> {
     }
 
     final today = dayOf(date);
-    final earlierByDay = <LocalDate, List<WorkoutSession>>{};
-    for (final session in before) {
-      (earlierByDay[session.day] ??= <WorkoutSession>[]).add(session);
+    // Every day outside this week that holds a workout, each workout listed
+    // by its id: nothing he stored is out of Train's reach (F39, D12).
+    List<TrainDay> daysOf(List<WorkoutSession> sessions) {
+      final byDay = <LocalDate, List<WorkoutSession>>{};
+      for (final session in sessions) {
+        (byDay[session.day] ??= <WorkoutSession>[]).add(session);
+      }
+      return <TrainDay>[
+        for (final entry in byDay.entries)
+          TrainDay(
+            date: entry.key,
+            planDay: library.dayFor(plan, entry.key),
+            title: '',
+            detail: '',
+            done: false,
+            isToday: false,
+            sessions: entry.value,
+          ),
+      ];
     }
-    final earlier = <TrainDay>[
-      for (final entry in earlierByDay.entries)
-        TrainDay(
-          date: entry.key,
-          planDay: library.dayFor(plan, entry.key),
-          title: '',
-          detail: '',
-          done: false,
-          isToday: false,
-          sessions: entry.value,
-        ),
-    ].where((day) => day.listsWorkouts).toList();
+
+    final earlier = daysOf(before);
+    final later = daysOf(after);
 
     final String status;
     if (today.done) {
@@ -203,6 +218,7 @@ class TrainViewModel extends AsyncNotifier<TrainView> {
       todaySession: todaySession,
       todaySessions: todaySessions,
       earlier: earlier,
+      later: later,
       carriedOver: carriedOver,
       durable: store.workouts.durable,
     );
@@ -218,6 +234,7 @@ class TrainViewModel extends AsyncNotifier<TrainView> {
     ref.invalidate(sessionForDayProvider(ref.read(todayDateProvider)));
     final today = ref.read(todayDateProvider);
     ref.invalidate(sessionsBeforeProvider(today.addDays(1 - today.weekday)));
+    ref.invalidate(sessionsAfterProvider(today.addDays(7 - today.weekday)));
     for (var i = 0; i < 7; i++) {
       ref.invalidate(
         sessionsOnDayProvider(today.addDays(1 - today.weekday + i)),

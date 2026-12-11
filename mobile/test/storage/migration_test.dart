@@ -513,6 +513,12 @@ void main() {
         "1794500000000, -420, ${finished ? '1794503000000' : 'NULL'}, "
         "${finished ? '-420' : 'NULL'}, '$id-finish')",
       );
+      // A superset mark saved at version 4 on the finished one.
+      if (finished) {
+        await old.customStatement(
+          "UPDATE workout_sessions SET superset_places = '0,1' WHERE id = '$id'",
+        );
+      }
       await old.customStatement(
         'INSERT INTO workout_exercises (id, session_id, position, '
         'movement_id, name, prescription, measure, weight_mode, '
@@ -583,10 +589,31 @@ void main() {
     final sessions = await (database.select(
       database.workoutSessions,
     )..orderBy([(t) => OrderingTerm.asc(t.id)])).get();
-    expect(sessions.map((s) => (s.id, s.day)), [
-      ('s1', '2026-11-11'),
-      ('s2', '2026-11-12'),
-    ]);
+    expect(
+      sessions.map(
+        (s) => (
+          s.id,
+          s.day,
+          s.startedAtUtcMs,
+          s.finishedAtUtcMs,
+          s.finishUtcOffsetMinutes,
+          s.finishEventId,
+          s.supersetPlaces,
+        ),
+      ),
+      [
+        (
+          's1',
+          '2026-11-11',
+          1794500000000,
+          1794503000000,
+          -420,
+          's1-finish',
+          '0,1',
+        ),
+        ('s2', '2026-11-12', 1794500000000, null, null, 's2-finish', null),
+      ],
+    );
     // The exercises still name their sessions, and what he logged is there.
     final exercises = await (database.select(
       database.workoutExercises,

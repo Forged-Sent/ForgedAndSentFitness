@@ -113,12 +113,20 @@ final sessionsOnDayProvider =
       return store.workouts.watchSessionsOn(store.ownerId, day);
     });
 
-/// Every workout of the owner before a day (F39, D12): Train lists from it
-/// the days before its week whose workouts it shows one by one.
+/// Every workout of the owner before a day (F39, D12): Train lists them
+/// under "Earlier days".
 final sessionsBeforeProvider =
     StreamProvider.family<List<WorkoutSession>, LocalDate>((ref, day) {
       final store = ref.watch(localStoreProvider);
       return store.workouts.watchSessionsBefore(store.ownerId, day);
+    });
+
+/// Every workout of the owner after a day (D12): Train lists them under
+/// "Later days".
+final sessionsAfterProvider =
+    StreamProvider.family<List<WorkoutSession>, LocalDate>((ref, day) {
+      final store = ref.watch(localStoreProvider);
+      return store.workouts.watchSessionsAfter(store.ownerId, day);
     });
 
 /// Which workout page: a day's, showing the workout that day shows, or one

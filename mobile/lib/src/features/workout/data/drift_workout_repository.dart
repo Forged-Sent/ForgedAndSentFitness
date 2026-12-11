@@ -116,6 +116,28 @@ class DriftWorkoutRepository implements WorkoutRepository {
       );
 
   @override
+  Stream<List<WorkoutSession>> watchSessionsAfter(
+    String ownerId,
+    LocalDate day,
+  ) => _watch(
+    () => _db.transaction(() async {
+      final rows =
+          await (_db.select(_db.workoutSessions)
+                ..where(
+                  (t) =>
+                      t.ownerId.equals(ownerId) &
+                      t.day.isBiggerThanValue(day.iso),
+                )
+                ..orderBy([
+                  (t) => OrderingTerm.asc(t.day),
+                  (t) => OrderingTerm.asc(t.startedAtUtcMs),
+                ]))
+              .get();
+      return <WorkoutSession>[for (final row in rows) await _session(row)];
+    }),
+  );
+
+  @override
   Stream<List<WorkoutSession>> watchSessionsBefore(
     String ownerId,
     LocalDate day,

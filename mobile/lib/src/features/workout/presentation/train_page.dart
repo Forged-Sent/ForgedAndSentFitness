@@ -101,7 +101,23 @@ class TrainPage extends ConsumerWidget {
                     ),
                     if (view.earlier.isNotEmpty) ...<Widget>[
                       const SizedBox(height: FsSpacing.block),
-                      _EarlierCard(view: view, onOpenSession: onOpenSession),
+                      _OtherDaysCard(
+                        key: const ValueKey<String>('fs-train-earlier'),
+                        title: 'Earlier days',
+                        days: view.earlier,
+                        rowKey: 'fs-earlier-workout',
+                        onOpenSession: onOpenSession,
+                      ),
+                    ],
+                    if (view.later.isNotEmpty) ...<Widget>[
+                      const SizedBox(height: FsSpacing.block),
+                      _OtherDaysCard(
+                        key: const ValueKey<String>('fs-train-later'),
+                        title: 'Later days',
+                        days: view.later,
+                        rowKey: 'fs-later-workout',
+                        onOpenSession: onOpenSession,
+                      ),
                     ],
                   ],
                 ),
@@ -323,25 +339,32 @@ class _WeekCard extends StatelessWidget {
   }
 }
 
-/// "Earlier days": each day before this week whose workouts Train lists
-/// one by one, oldest first, and under it each of its workouts, opened by
-/// its id (F39, the maintainer's decision D12).
-class _EarlierCard extends StatelessWidget {
-  const _EarlierCard({required this.view, required this.onOpenSession});
+/// "Earlier days" or "Later days": each day outside this week that holds a
+/// workout, oldest first, and under it each of its workouts, opened by its
+/// id (F39, the maintainer's decision D12).
+class _OtherDaysCard extends StatelessWidget {
+  const _OtherDaysCard({
+    super.key,
+    required this.title,
+    required this.days,
+    required this.rowKey,
+    required this.onOpenSession,
+  });
 
-  final TrainView view;
+  final String title;
+  final List<TrainDay> days;
+  final String rowKey;
   final void Function(LocalDate day, String sessionId) onOpenSession;
 
   @override
   Widget build(BuildContext context) {
     final colors = FsColors.of(context);
     return FsCard(
-      key: const ValueKey<String>('fs-train-earlier'),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          const FsSectionHead(title: 'Earlier days'),
-          for (final day in view.earlier) ...<Widget>[
+          FsSectionHead(title: title),
+          for (final day in days) ...<Widget>[
             const SizedBox(height: 12),
             Text(
               heroDateLine(day.date),
@@ -350,7 +373,7 @@ class _EarlierCard extends StatelessWidget {
             for (final session in day.sessions) ...<Widget>[
               const SizedBox(height: 8),
               FsChevronRow(
-                key: ValueKey<String>('fs-earlier-workout-${session.id}'),
+                key: ValueKey<String>('$rowKey-${session.id}'),
                 title: session.title,
                 subtitle:
                     'Started ${clockTime(session.startedAtWallClock)} · '

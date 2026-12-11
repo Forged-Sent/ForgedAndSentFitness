@@ -1174,6 +1174,31 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
       },
     );
 
+    test('every workout after a day, oldest day first and in the order '
+        'they were started, his own only and not that day\'s (D12)', () async {
+      await workouts.storeOtherWorkout(other('l2', DateTime(2026, 11, 20, 18)));
+      await workouts.storeOtherWorkout(
+        other(
+          'l1',
+          DateTime(2026, 11, 20, 6),
+          finish: DateTime(2026, 11, 20, 6, 40),
+        ),
+      );
+      await workouts.storeOtherWorkout(other('k1', DateTime(2026, 11, 13, 6)));
+      await workouts.storeOtherWorkout(other('c1', DateTime(2026, 11, 12, 6)));
+      await workouts.startSession(
+        newSession('x1', DateTime(2026, 11, 20, 7), owner: ownerB),
+      );
+      final after = await workouts.watchSessionsAfter(ownerA, nov12).first;
+      expect(after.map((s) => s.id), <String>['k1', 'l1', 'l2']);
+      expect(
+        await workouts
+            .watchSessionsAfter(ownerA, const LocalDate(2026, 11, 20))
+            .first,
+        isEmpty,
+      );
+    });
+
     test('two workouts of one day are both kept, each opens by its id, in '
         'the order they were started', () async {
       await workouts.startSession(newSession('s1', DateTime(2026, 11, 12, 6)));

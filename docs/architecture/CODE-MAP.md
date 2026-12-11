@@ -1091,7 +1091,7 @@ flowchart LR
 - class _CarriedOverCard
 - class _TodayCard
 - class _WeekCard
-- class _EarlierCard
+- class _OtherDaysCard
 - class _Weekday
 - class _LoadingCard
 - class _LoadFailedCard
