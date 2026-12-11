@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:forged_and_sent/src/design/fs_number_field.dart';
+import 'package:forged_and_sent/src/design/fs_page_bar.dart';
 import 'package:forged_and_sent/src/features/journal/presentation/write_it_down.dart';
 import 'package:forged_and_sent/src/features/workout/domain/prescription.dart';
 import 'package:forged_and_sent/src/features/workout/domain/workout_session.dart';
+import 'package:forged_and_sent/src/features/workout/presentation/workout_page.dart';
 
 import '../features/workout/workout_repository_contract.dart'
     show exercise, newSession;
@@ -187,6 +190,243 @@ void main() {
         expect(
           drawn.center.dy,
           moreOrLessEquals(tester.getRect(weightField(0, 0)).center.dy),
+        );
+      });
+    }
+  });
+
+  group('3. the set box he types in, with the keyboard open', () {
+    // The number keyboard of an iPhone SE, and its status bar, in points,
+    // as measured on the simulator. With them, at 3.12 times the text
+    // size, the "‹ Back" row and the workout clock are taller than what
+    // is left of the page.
+    const double seKeyboard = 235;
+    const double seStatusBar = 20;
+
+    final back = find.text('‹ BACK');
+    final box = repsField(0, 0);
+
+    Rect page(WidgetTester tester) => tester.getRect(find.byType(WorkoutPage));
+    Rect list(WidgetTester tester) => tester.getRect(workoutScrollable);
+    ScrollPosition position(WidgetTester tester) =>
+        tester.state<ScrollableState>(workoutScrollable).position;
+    bool hasKeyboard(WidgetTester tester) => tester
+        .widget<EditableText>(
+          find.descendant(of: box, matching: find.byType(EditableText)),
+        )
+        .focusNode
+        .hasFocus;
+    String typed(WidgetTester tester) => tester
+        .widget<EditableText>(
+          find.descendant(of: box, matching: find.byType(EditableText)),
+        )
+        .controller
+        .text;
+
+    /// Whether the "‹ Back" row and the clock scroll with the list, which
+    /// then begins at the top of the page, or stand fixed above it.
+    bool topScrolls(WidgetTester tester) =>
+        list(tester).top == page(tester).top;
+
+    /// A workout under way, with the first set's reps box tapped.
+    Future<void> tapTheFirstBox(
+      WidgetTester tester, {
+      required Size size,
+      double textScale = 1,
+      double statusBar = 0,
+    }) async {
+      tester.view.padding = FakeViewPadding(top: statusBar);
+      addTearDown(tester.view.resetPadding);
+      addTearDown(tester.view.resetViewInsets);
+      await pumpApp(
+        tester,
+        size: size,
+        textScale: textScale,
+        clock: TestClock(liftingEvening),
+      );
+      await openTodaysWorkout(tester);
+      // On a small screen at a large text size the start button is below
+      // what the list has built.
+      await showOnWorkoutPage(tester, startWorkoutButton);
+      await startWorkout(tester);
+      await showOnWorkoutPage(tester, box);
+      await tester.tap(box);
+      await tester.pumpAndSettle();
+      expect(hasKeyboard(tester), isTrue);
+    }
+
+    /// The phone's keyboard comes up, [height] points tall.
+    Future<void> openKeyboard(WidgetTester tester, double height) async {
+      tester.view.viewInsets = FakeViewPadding(bottom: height);
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> closeKeyboard(WidgetTester tester) async {
+      tester.view.viewInsets = FakeViewPadding.zero;
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('on an iPhone SE at 3.12 times the text size the whole box '
+        'is in view above the keyboard, and the "‹ Back" row and the clock '
+        'scroll with the list', (tester) async {
+      await tapTheFirstBox(
+        tester,
+        size: _iphoneSe,
+        textScale: _largest,
+        statusBar: seStatusBar,
+      );
+      expect(topScrolls(tester), isFalse, reason: 'before the keyboard');
+
+      await openKeyboard(tester, seKeyboard);
+
+      // Nothing overflows, and the box he tapped is whole on the page,
+      // which ends where the tab bar begins, above the keyboard.
+      expect(tester.takeException(), isNull);
+      expect(
+        _within(tester.getRect(box), page(tester)),
+        isTrue,
+        reason: 'box ${tester.getRect(box)} on page ${page(tester)}',
+      );
+      expect(
+        page(tester).bottom,
+        lessThanOrEqualTo(_iphoneSe.height - seKeyboard),
+      );
+      // It kept the keyboard, and takes what he types.
+      expect(hasKeyboard(tester), isTrue);
+      tester.testTextInput.enterText('8');
+      await tester.pumpAndSettle();
+      expect(typed(tester), '8');
+      expect(
+        _within(tester.getRect(box), page(tester)),
+        isTrue,
+        reason: 'after typing',
+      );
+
+      // The top now scrolls with the list: at the start "‹ Back" is at
+      // the top of the page, with the space above it that it always
+      // has, and it moves when the list is scrolled.
+      expect(topScrolls(tester), isTrue);
+      position(tester).jumpTo(0);
+      await tester.pumpAndSettle();
+      expect(position(tester).pixels, 0);
+      expect(tester.getRect(find.byType(FsPageBar)).top, page(tester).top + 20);
+      final backAtStart = tester.getRect(back).top;
+      position(tester).jumpTo(60);
+      await tester.pumpAndSettle();
+      expect(tester.getRect(back).top, moreOrLessEquals(backAtStart - 60));
+      expect(tester.takeException(), isNull);
+
+      // With the keyboard closed the top stands fixed again, and the box
+      // has kept what he typed and its place in the list.
+      await showOnWorkoutPage(tester, box);
+      await closeKeyboard(tester);
+      expect(topScrolls(tester), isFalse);
+      expect(tester.getRect(back).top, greaterThan(page(tester).top));
+      expect(list(tester).top, greaterThan(tester.getRect(back).bottom));
+      expect(typed(tester), '8');
+      expect(hasKeyboard(tester), isTrue);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('the rows keep their place on the screen when the top begins '
+        'to scroll with the list, and when it stands fixed again', (
+      tester,
+    ) async {
+      await tapTheFirstBox(
+        tester,
+        size: _iphoneSe,
+        textScale: _largest,
+        statusBar: seStatusBar,
+      );
+      // No box has the keyboard, so nothing brings a box into view: what
+      // moves a row now could only be the top changing its place.
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pumpAndSettle();
+      final label = find.text('SET 1').first;
+      final before = (tester.getRect(box), tester.getRect(label));
+      final scrolledTo = position(tester).pixels;
+      expect(scrolledTo, greaterThan(0));
+
+      // The page loses just enough height for the list to have less room
+      // than one box.
+      await openKeyboard(
+        tester,
+        list(tester).height - tester.getRect(box).height + 1,
+      );
+      expect(topScrolls(tester), isTrue);
+      expect((tester.getRect(box), tester.getRect(label)), before);
+      expect(position(tester).pixels, scrolledTo);
+
+      await closeKeyboard(tester);
+      expect(topScrolls(tester), isFalse);
+      expect((tester.getRect(box), tester.getRect(label)), before);
+      expect(position(tester).pixels, scrolledTo);
+      expect(tester.takeException(), isNull);
+    });
+
+    for (final (name, size, scale, keyboard)
+        in <(String, Size, double, double)>[
+          // An iPhone 17's number keyboard with the bar under it, in points.
+          (
+            'an iPhone 17 at 3.12 times the text size',
+            _iphone17,
+            _largest,
+            291.0,
+          ),
+          (
+            'an iPhone SE at 2.0 times the text size',
+            _iphoneSe,
+            2.0,
+            seKeyboard,
+          ),
+          for (final (name, size) in _atDefault)
+            ('$name at the default size', size, 1.0, 291.0),
+        ]) {
+      testWidgets('where the list has room for the box nothing changes: '
+          '$name', (tester) async {
+        await tapTheFirstBox(tester, size: size, textScale: scale);
+        final backBefore = tester.getRect(back);
+
+        await openKeyboard(tester, keyboard);
+
+        // The top stands fixed above the list, where it was.
+        expect(topScrolls(tester), isFalse);
+        expect(tester.getRect(back), backBefore);
+        expect(list(tester).top, greaterThan(backBefore.bottom));
+        expect(
+          list(tester).height,
+          greaterThanOrEqualTo(tester.getRect(box).height),
+        );
+        // And the box is in view above the keyboard, as it was before.
+        expect(_within(tester.getRect(box), list(tester)), isTrue);
+        position(tester).jumpTo(position(tester).pixels + 40);
+        await tester.pumpAndSettle();
+        expect(tester.getRect(back), backBefore, reason: 'after a scroll');
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    testWidgets('a window too short for the top and one box sends the top '
+        'into the list at the default size too', (tester) async {
+      await tapTheFirstBox(tester, size: phone);
+      final room = list(tester).height;
+
+      // What is left for the list is half a box.
+      await openKeyboard(tester, room - tester.getRect(box).height / 2);
+
+      expect(tester.takeException(), isNull);
+      expect(topScrolls(tester), isTrue);
+      expect(_within(tester.getRect(box), page(tester)), isTrue);
+      expect(hasKeyboard(tester), isTrue);
+    });
+
+    for (final scale in <double>[1, 2, _largest]) {
+      testWidgets('the room the page keeps for a box is the height of a box '
+          'at $scale times the text size', (tester) async {
+        await tapTheFirstBox(tester, size: _iphone17, textScale: scale);
+        expect(
+          FsNumberField.heightOf(tester.element(box)),
+          moreOrLessEquals(tester.getRect(box).height, epsilon: 0.5),
         );
       });
     }
