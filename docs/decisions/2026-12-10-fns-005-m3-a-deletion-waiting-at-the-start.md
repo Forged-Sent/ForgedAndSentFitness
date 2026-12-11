@@ -2,12 +2,14 @@
 kind: decision
 decision_id: 2026-12-10-fns-005-m3-a-deletion-waiting-at-the-start
 title: What the phone does at a start while its account deletion is still waiting for the server's answer
-status: open
-decided_on:
+status: decided
+decided_on: 2026-12-10
 decided_by: maintainer
 recorded_from: the Mac session's review of FNS-005 on 2026-12-10 (its finding M3), asked for as an open record by the maintainer's decision D9
 affects: FNS-005
 supersedes: none
+option: A
+updated: FNS-005, P19
 ---
 
 ## Question
@@ -28,12 +30,14 @@ When he confirms "Delete my account" on a phone, it writes an erase record marke
 
 ## Answer
 
-Not answered yet.
+> K46: A, kept as an accepted limit. The time checks come first, and a second phone that is refused tells him to check the phone's date and time and keeps his file closed. M3: A, as the record says. This comment is the decision, recorded as D10.
 
 ## Consequences
 
-Waits on it: the start's step for a waiting erase record in FNS-005's design (with "The page" and the sync worker's start), its tests, and P19's slice 10. Until it is answered, M3 is listed under Known problems as K58. Nothing before slice 10 waits on it.
+Choice A (D10, record `2026-12-10-d10-fns-005-k46-a-accepted-limit-and-m3-a`): at a start with a waiting erase record and no answer, his file stays closed and the sync worker does not run; before every other screen, the terms page included, the app shows "Your account is being deleted. This phone is waiting for the server's answer." with "Try again"; "recorded" naming the id runs the erase; a definite refusal removes the record and the app opens as usual. FNS-005's design (the start's steps, "The page" and the sync worker's start), its tests on the tasks page and P19's slice 10 say so in the pull request that answers this record, and K58 moves to the review history as fixed. Nothing before slice 10 waits on it. This record does not approve FNS-005.
 
 ## Source
 
 Finding M3 of the Mac session's review of FNS-005 (pull request 168), 2026-12-10, still standing at `52c9e12`; asked for as an open record by the maintainer's decision D9 of 2026-12-10.
+
+Answered in the maintainer's comment of 2026-12-10 on pull request 168, quoted whole above, which he names D10. His merge of that pull request approves this record; it does not approve FNS-005.
