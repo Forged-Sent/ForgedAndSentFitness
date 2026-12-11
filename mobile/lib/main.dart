@@ -7,6 +7,7 @@ import 'src/alerts/rest_alerts.dart';
 import 'src/app/active_store.dart';
 import 'src/app/forged_sent_app.dart';
 import 'src/app/open_local_store.dart';
+import 'src/app/startup_session.dart';
 import 'src/core/clock.dart';
 import 'src/features/session/application/session.dart';
 import 'src/features/terms/application/terms_gate.dart';
@@ -185,17 +186,11 @@ Future<void> _connectAndStart(
   // check failed. The session is read again once the file is open: if it
   // changed meanwhile, that file is closed and the right one opened, so the
   // app never starts on the previous owner's file.
-  var startup = await openStartupStore(sessions.current);
-  for (var tries = 0; tries < 3; tries++) {
-    if (startup.storageFailed ||
-        ownerOfSession(sessions.current) == startup.store.ownerId ||
-        (sessions.current is SignedOut &&
-            !ActiveStore.isAccountOwner(startup.store.ownerId))) {
-      break;
-    }
-    await startup.store.close();
-    startup = await openStartupStore(sessions.current);
-  }
+  // Every open is checked again, the last one too (H3).
+  final startup = await openStartupForSession(
+    () => sessions.current,
+    openStartupStore,
+  );
   start('emulator', startup, sessions, startupError: healthError);
 }
 
@@ -207,8 +202,3 @@ Future<StartupStore> openStartupStore(SessionState session) =>
           ? () => openAccountStore(session.uid)
           : openLocalStore,
     );
-
-/// The owner whose file [session] asks for: his uid, or null when signed
-/// out.
-String? ownerOfSession(SessionState session) =>
-    session is SignedIn ? session.uid : null;

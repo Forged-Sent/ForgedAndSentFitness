@@ -59,7 +59,12 @@ final storeStatusProvider = NotifierProvider<StoreStatusNotifier, StoreStatus>(
 
 class StoreStatusNotifier extends Notifier<StoreStatus> {
   @override
-  StoreStatus build() => StoreStatus.ready;
+  StoreStatus build() =>
+      // A start on a store of nobody (H3): nobody's file is shown until the
+      // session's own is opened.
+      ref.watch(startupStoreProvider).ownerId == ActiveStore.nobodyOwner
+      ? StoreStatus.opening
+      : StoreStatus.ready;
 
   void set(StoreStatus status) => state = status;
 }
@@ -101,7 +106,10 @@ class ActiveStore extends Notifier<LocalStore> {
   @override
   LocalStore build() {
     final start = ref.watch(startupStoreProvider);
-    if (!isAccountOwner(start.ownerId)) _profile = start;
+    // A store of nobody is never taken for the signed-out profile.
+    if (!isAccountOwner(start.ownerId) && start.ownerId != nobodyOwner) {
+      _profile = start;
+    }
     _wanted = isAccountOwner(start.ownerId) ? start.ownerId : null;
     return start;
   }
@@ -151,10 +159,24 @@ class ActiveStore extends Notifier<LocalStore> {
       return Future<void>.value();
     }
     _takeAway();
-    return _opening[uid] ??= _openAndShow(uid);
+    final pending = _opening[uid];
+    if (pending != null) return pending;
+    final done = Completer<void>();
+    _opening[uid] = done.future;
+    unawaited(_openAndShow(uid, done));
+    return done.future;
   }
 
-  Future<void> _openAndShow(String uid) async {
+  /// Opens [uid]'s file and shows it if he is still the owner wanted, then
+  /// completes [done], the future every ask for him shares meanwhile.
+  Future<void> _openAndShow(String uid, Completer<void> done) async {
+    // Each ask for him is answered by the open it shares only while that
+    // open can still show his file: once it is found to be unwanted, it is
+    // no longer shared, and the next ask opens his file afresh (H1).
+    void unshare() {
+      if (identical(_opening[uid], done.future)) _opening.remove(uid);
+    }
+
     try {
       // His file, taken away before, is closed before it is opened again.
       await _closing[uid];
@@ -169,13 +191,25 @@ class ActiveStore extends Notifier<LocalStore> {
       }
       if (_wanted != uid) {
         // The session moved on while this file opened: it is never shown.
-        await _close(opened);
+        // Its close is recorded as a close of his file, so an ask for him
+        // that comes before it ends opens his file again only after it.
+        unshare();
+        late final Future<void> closing;
+        closing = _close(opened).whenComplete(() {
+          if (identical(_closing[uid], closing)) _closing.remove(uid);
+        });
+        _closing[uid] = closing;
+        await closing;
+        done.complete();
         return;
       }
       state = opened;
       ref.read(storeStatusProvider.notifier).set(StoreStatus.ready);
+      done.complete();
+    } catch (error, stack) {
+      done.completeError(error, stack);
     } finally {
-      _opening.remove(uid);
+      unshare();
     }
   }
 
@@ -224,7 +258,12 @@ class ActiveStore extends Notifier<LocalStore> {
     _closing[uid] = closing;
   }
 
-  static const String _placeholderOwner = 'local-nobody';
+  static const String _placeholderOwner = nobodyOwner;
+
+  /// The owner of the store shown while nobody's file may be shown: while
+  /// a new owner's file opens, and at a start whose session kept moving
+  /// (H3). It starts with `local-`, so it is never an account.
+  static const String nobodyOwner = 'local-nobody';
 
   /// Closes [store] once nothing holds it.
   Future<void> _close(LocalStore store) async {

@@ -293,6 +293,55 @@ void main() {
       },
     );
 
+    test('A, then B, then A again while A\'s discarded handle is still '
+        'closing: A is opened again once that close ends and is shown, never '
+        'left on "Opening" (H1)', () async {
+      final closeA = Completer<void>();
+      LocalStore slowClosing(String uid) {
+        final store = testStore(ownerId: uid);
+        return LocalStore(
+          ownerId: store.ownerId,
+          days: store.days,
+          journal: store.journal,
+          settings: store.settings,
+          workouts: store.workouts,
+          close: () async {
+            await closeA.future;
+            closed.add(uid);
+          },
+        );
+      }
+
+      final a1 = stores().showAccount('man1');
+      await turn();
+      final firstA = pending['man1']!;
+      final b = stores().showAccount('man2');
+      // A's open finishes after the session moved to B: it is discarded,
+      // and its close is held up.
+      firstA.complete(slowClosing('man1'));
+      await turn();
+      // Back to A while that close still runs.
+      final a2 = stores().showAccount('man1');
+      await turn();
+      pending['man2']!.complete(closing('man2'));
+      await b;
+      expect(status(), StoreStatus.opening);
+
+      closeA.complete();
+      await a1;
+      await turn();
+      await turn();
+      // A's file is opened again after the discarded handle closed.
+      expect(opened, <String>['man1', 'man2', 'man1']);
+      expect(identical(pending['man1'], firstA), isFalse);
+      pending['man1']!.complete(closing('man1'));
+      await a2;
+      expect(shown(), 'man1');
+      expect(status(), StoreStatus.ready);
+      // B's, discarded at once; then A's old handle, once its close ended.
+      expect(closed, <String>['man2', 'man1']);
+    });
+
     test('a profile that cannot be opened: the status says failed, so the '
         'app offers Try again, and Try again shows it', () async {
       var profileFails = true;

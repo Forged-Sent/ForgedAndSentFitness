@@ -5,6 +5,8 @@ import 'package:firebase_auth/firebase_auth.dart';
 
 import 'session_contract.dart';
 
+import 'shared_writes.dart';
+
 /// Where an Apple or Google ID token comes from.
 ///
 /// A real one comes from the provider's own sheet on the phone, which needs
@@ -67,6 +69,9 @@ class FirebaseSessionRepository implements SessionRepository {
 
   /// How long a write or a read of the agreement record is waited for.
   static const Duration _wait = Duration(seconds: 10);
+
+  /// The record writes on their way, one per account and version (H2).
+  final SharedWrites _recordWrites = SharedWrites();
 
   final FirebaseAuth _auth;
   final FirebaseFirestore _firestore;
@@ -255,12 +260,17 @@ class FirebaseSessionRepository implements SessionRepository {
         .collection('agreements')
         .doc(version);
     try {
-      await record
-          .set(<String, Object>{
-            'version': version,
-            'owner': state.uid,
-            'receivedAt': FieldValue.serverTimestamp(),
-          })
+      // A write of this record still on its way, after a wait that timed
+      // out, is waited for again rather than made a second time (H2).
+      await _recordWrites
+          .run(
+            '${state.uid}/$version',
+            () => record.set(<String, Object>{
+              'version': version,
+              'owner': state.uid,
+              'receivedAt': FieldValue.serverTimestamp(),
+            }),
+          )
           .timeout(_wait);
       return AgreementRecord.recorded;
     } on TimeoutException {

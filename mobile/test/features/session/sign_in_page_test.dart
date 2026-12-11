@@ -528,6 +528,32 @@ void main() {
       expect(app.accountStores, isEmpty);
     });
 
+    testWidgets('no file could be opened at start, his session restored and '
+        'no agreement to the current terms on the phone: the terms page '
+        'offers to sign out of this phone, and then agreeing for the phone '
+        'opens the status page, his file never opened (H4)', (tester) async {
+      final sessions = FakeSessionRepository(
+        signedInAs: const SignedIn(uid: 'man4', method: SignInMethod.apple),
+      );
+      final app = await pumpApp(
+        tester,
+        sessions: sessions,
+        store: LocalStore.inMemory(),
+        storageFailed: true,
+        termsAgreed: false,
+      );
+      expect(find.byType(TermsPage), findsOneWidget);
+      await tapVisible(tester, byKey('fs-terms-sign-out'));
+      expect(sessions.current, const SignedOut());
+      expect(find.byType(TermsPage), findsOneWidget);
+
+      await tapVisible(tester, byKey('fs-terms-box'));
+      await tapVisible(tester, byKey('fs-terms-agree'));
+      expect(find.byType(TermsPage), findsNothing);
+      expect(find.byType(FoundationHomeScreen), findsOneWidget);
+      expect(app.accountStores, isEmpty);
+    });
+
     testWidgets('refused for good, he can sign out from the terms page and '
         'use the phone signed out', (tester) async {
       final sessions = FakeSessionRepository()..refuseRecords = true;

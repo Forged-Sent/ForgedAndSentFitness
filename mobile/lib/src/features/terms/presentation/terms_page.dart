@@ -9,6 +9,7 @@ import '../../../design/fs_hero_header.dart';
 import '../../../design/fs_section_head.dart';
 import '../../../design/fs_tokens.dart';
 import '../../../design/fs_typography.dart';
+import '../../../app/active_store.dart';
 import '../../session/application/session.dart';
 import '../../session/application/session_actions.dart';
 import '../application/terms_gate.dart';
@@ -86,6 +87,15 @@ class _TermsPageState extends ConsumerState<TermsPage> {
         phone.covers(ref.watch(termsVersionProvider));
     final updated = phone != null && !forAccount;
     final refused = account.state == AccountAgreementState.refused && !_failed;
+    // Signed in, with his own file not open and ready (no file could be
+    // opened at start, or his would not open): agreeing would need that
+    // file, so he can always leave his account here and agree for the phone
+    // signed out. Nothing of his file is shown or opened for it (H4).
+    final session = ref.watch(currentSessionProvider);
+    final ownFileOut =
+        session is SignedIn &&
+        !(ref.watch(activeStoreProvider).ownerId == session.uid &&
+            ref.watch(storeStatusProvider) == StoreStatus.ready);
     final body = FsText.body.copyWith(color: colors.text);
     final note = FsText.bodySmall.copyWith(color: colors.textMuted);
 
@@ -143,7 +153,7 @@ class _TermsPageState extends ConsumerState<TermsPage> {
                       label: 'I agree',
                       onPressed: _ticked && !_saving ? _agree : null,
                     ),
-                    if (account.asksForTerms) ...<Widget>[
+                    if (account.asksForTerms || ownFileOut) ...<Widget>[
                       // His account's record is asked for here; if the
                       // server will not take it, he can still leave his
                       // account and use the phone signed out.
