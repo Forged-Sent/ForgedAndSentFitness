@@ -279,12 +279,16 @@ void main() {
         statusBar: seStatusBar,
       );
       expect(topScrolls(tester), isFalse, reason: 'before the keyboard');
+      // What he has typed already must stay when the top moves.
+      tester.testTextInput.enterText('1');
+      await tester.pumpAndSettle();
 
       await openKeyboard(tester, seKeyboard);
 
       // Nothing overflows, and the box he tapped is whole on the page,
       // which ends where the tab bar begins, above the keyboard.
       expect(tester.takeException(), isNull);
+      expect(typed(tester), '1');
       expect(
         _within(tester.getRect(box), page(tester)),
         isTrue,
@@ -423,59 +427,74 @@ void main() {
       expect(hasKeyboard(tester), isTrue);
     });
 
-    // The page decides from the height its top had when it was last laid
-    // out. For a new text size it does not know that height until it has
-    // laid the top out once, so there it is right one frame late.
-    testWidgets('when the text size is turned up under an open keyboard, the '
-        'top scrolls with the list from the second frame on', (tester) async {
-      await tapTheFirstBox(tester, size: _iphoneSe, statusBar: seStatusBar);
-      await openKeyboard(tester, seKeyboard);
-      expect(topScrolls(tester), isFalse);
+    // The page knows how tall its top is only once it has laid it out at
+    // this width and text size. Until then it draws the top as the start
+    // of the list, which never overflows; where the list then has room,
+    // the next frame stands the top fixed again.
+    for (final keyboard in <double>[seKeyboard, 260]) {
+      testWidgets('when the text size is turned up to 3.12 times under an '
+          'open keyboard of $keyboard points, no frame overflows and the top '
+          'scrolls with the list', (tester) async {
+        await tapTheFirstBox(tester, size: _iphoneSe, statusBar: seStatusBar);
+        await openKeyboard(tester, keyboard);
+        expect(topScrolls(tester), isFalse);
 
-      tester.platformDispatcher.textScaleFactorTestValue = 2.6;
-      await tester.pump();
-      // The first frame: the top still fixed, and the list squeezed under
-      // it to less than a box.
-      expect(topScrolls(tester), isFalse);
-      expect(
-        list(tester).height,
-        lessThan(
-          FsNumberField.heightOf(tester.element(find.byType(WorkoutPage))),
-        ),
-      );
-      expect(tester.takeException(), isNull);
+        tester.platformDispatcher.textScaleFactorTestValue = _largest;
+        for (var frame = 1; frame <= 6; frame++) {
+          await tester.pump();
+          expect(tester.takeException(), isNull, reason: 'frame $frame');
+          // In every frame the list is the whole page or has room for a box.
+          expect(
+            topScrolls(tester) ||
+                list(tester).height >=
+                    FsNumberField.heightOf(
+                      tester.element(find.byType(WorkoutPage)),
+                    ),
+            isTrue,
+            reason: 'frame $frame: list ${list(tester)}',
+          );
+        }
+        await tester.pumpAndSettle();
+        expect(topScrolls(tester), isTrue);
+        expect(tester.takeException(), isNull);
+        // The box keeps the keyboard. Every row now has a new height, so
+        // where the list shows it is another matter: he may scroll to it.
+        expect(hasKeyboard(tester), isTrue);
+      });
+    }
 
-      await tester.pump();
-      expect(topScrolls(tester), isTrue);
-      await tester.pumpAndSettle();
-      expect(hasKeyboard(tester), isTrue);
-      expect(tester.takeException(), isNull);
-    });
+    for (final (name, size) in _atDefault) {
+      testWidgets('at the default size on $name the page is drawn in its '
+          'first frame where it settles', (tester) async {
+        await pumpApp(tester, size: size, clock: TestClock(liftingEvening));
+        await openTab(tester, 'Train');
+        await tester.ensureVisible(trainTodayRow);
+        await tester.pumpAndSettle();
+        await tester.tap(trainTodayRow);
 
-    testWidgets('where that first frame has a top taller than the page, the '
-        'page overflows for that one frame, as it did before, and is right '
-        'in the next', (tester) async {
-      await tapTheFirstBox(tester, size: _iphoneSe, statusBar: seStatusBar);
-      // A keyboard taller than the iPhone SE's.
-      await openKeyboard(tester, 260);
-      expect(topScrolls(tester), isFalse);
-      expect(tester.takeException(), isNull);
-
-      tester.platformDispatcher.textScaleFactorTestValue = _largest;
-      await tester.pump();
-      final first = tester.takeException();
-      expect(first, isA<FlutterError>());
-      expect(first.toString(), contains('overflowed'));
-
-      await tester.pump();
-      expect(topScrolls(tester), isTrue);
-      await tester.pumpAndSettle();
-      expect(tester.takeException(), isNull);
-      // The box has kept the keyboard. Where the list shows it is another
-      // matter: every row changed its height with the text size, as it
-      // does on any page, so he may have to scroll to it.
-      expect(hasKeyboard(tester), isTrue);
-    });
+        // Every frame from the tap on: where "‹ Back" and the title are.
+        final title = find.text('FULL BODY A: BACK SQUAT');
+        final frames = <(Rect, Rect)>[];
+        for (var i = 0; i < 40; i++) {
+          await tester.pump(const Duration(milliseconds: 16));
+          if (title.evaluate().isNotEmpty && back.evaluate().isNotEmpty) {
+            frames.add((tester.getRect(back), tester.getRect(title)));
+          }
+        }
+        await tester.pumpAndSettle();
+        final settled = (tester.getRect(back), tester.getRect(title));
+        expect(topScrolls(tester), isFalse);
+        expect(frames, isNotEmpty);
+        // The page slides in from the side as the route opens; what may
+        // differ from frame to frame is where it is across, never the
+        // height of anything on it.
+        for (final (backAt, titleAt) in frames) {
+          expect(backAt.top, settled.$1.top);
+          expect(titleAt.top, settled.$2.top);
+        }
+        expect(tester.takeException(), isNull);
+      });
+    }
 
     for (final scale in <double>[1, 2, _largest]) {
       testWidgets('the room the page keeps for a box is the height of a box '

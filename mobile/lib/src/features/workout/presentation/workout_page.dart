@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderProxyBox;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/clock.dart';
@@ -138,17 +139,19 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
 
   final ScrollController _scroll = ScrollController();
 
-  /// How tall the page's top was when it last stood fixed above the list:
-  /// the "‹ Back" row and, in a workout, the clock. Null until it has been
-  /// laid out once. See [_topMeasuredFor] and the page's `build`.
+  /// How tall the page's top was when it was last laid out: the "‹ Back"
+  /// row and, in a workout, the clock. It is the same height whether it
+  /// stands fixed above the list or scrolls with it. Null until it has
+  /// been laid out once. See [_topMeasuredFor] and the page's `build`.
   double? _topHeight;
 
-  /// What [_topHeight] was measured for: the page's width, the text size
-  /// and whether the clock was there. For anything else it says nothing.
+  /// What [_topHeight] was measured for: the page's width, the text size,
+  /// bold text and whether the clock was there. For anything else it says
+  /// nothing.
   (double, TextScaler, bool, bool)? _topMeasuredFor;
 
-  /// Whether the top scrolls with the list, because the list would
-  /// otherwise have no room for a box, in place of standing fixed above it.
+  /// Whether the top scrolls with the list in the frame last built, in
+  /// place of standing fixed above it.
   bool _topScrolls = false;
 
   /// When the phone puts the app in the background it may stop it at any
@@ -402,37 +405,39 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
     if (_scroll.hasClients) _scroll.jumpTo(0);
   }
 
-  /// Records how tall the fixed top is, from the room the list was given
-  /// under it. If that room is less than [boxHeight], the top scrolls
-  /// with the list from the next frame on.
+  /// Records how tall the top is, each time it is laid out, wherever it
+  /// stands. If the page should then be arranged the other way, it is
+  /// from the next frame on.
   ///
-  /// `build` decides from the height it knew before this frame, so it is
-  /// a frame late only when the top's height was not known for this width
-  /// and text size while the page was already too short: when the page is
-  /// opened into such a window, or the text size changes under an open
-  /// keyboard. In that frame the list is squeezed under the fixed top,
-  /// and a top taller than the page overflows, as it always did.
-  void _noteFixedTop(
+  /// `build` arranges the page from the height it knows. Where it knows
+  /// none for this width and text size, as in the page's first frame or
+  /// after the text size changed, it puts the top in the list: drawn there
+  /// at the list's start it is where it would stand fixed, and it can
+  /// never be squeezed or overflow. The next frame stands it fixed again
+  /// wherever the list then has room for a box. The top's height is the
+  /// same both ways, so the page cannot go back and forth.
+  void _noteTopHeight(
     (double, TextScaler, bool, bool) measuredFor,
+    double height,
     double pageHeight,
-    double listHeight,
     double boxHeight,
   ) {
-    _topHeight = pageHeight - listHeight;
+    if (measuredFor == _topMeasuredFor && height == _topHeight) return;
+    _topHeight = height;
     _topMeasuredFor = measuredFor;
-    if (listHeight < boxHeight) {
+    if ((pageHeight - height < boxHeight) != _topScrolls) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) setState(() {});
       });
     }
   }
 
-  /// After the top has begun to scroll with the list: brings the box he
-  /// is typing in into view. The box does this itself when the keyboard
-  /// comes up; this is for a top that moved a frame after it. It can do
-  /// nothing for a box the list no longer lays out, as after a change of
-  /// text size, when every row has a new height: that box keeps the
-  /// keyboard, and he scrolls to it.
+  /// After a top that stood fixed has begun to scroll with the list:
+  /// brings the box he is typing in into view. The box does this itself
+  /// when the keyboard comes up; this is for a top that moved a frame
+  /// after it. It can do nothing for a box the list no longer lays out,
+  /// as after a change of text size, when every row has a new height:
+  /// that box keeps the keyboard and what he typed, and he scrolls to it.
   void _showTheBoxHeTypesIn() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -716,60 +721,48 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
           MediaQuery.boldTextOf(context),
           session != null,
         );
-        final topScrolls =
-            _topMeasuredFor == measuredFor &&
-            page.maxHeight - _topHeight! < boxHeight;
-        if (topScrolls != _topScrolls) {
-          _topScrolls = topScrolls;
-          if (topScrolls) _showTheBoxHeTypesIn();
-        }
+        final known = _topMeasuredFor == measuredFor && _topHeight != null;
+        final topScrolls = !known || page.maxHeight - _topHeight! < boxHeight;
+        // Only a page that had its top fixed and now has too little room,
+        // not one that does not know its top's height yet.
+        if (known && topScrolls && !_topScrolls) _showTheBoxHeTypesIn();
+        _topScrolls = topScrolls;
+
+        final measuredTop = _ReportsHeight(
+          key: const ValueKey<String>('fs-workout-top'),
+          onHeight: (double height) =>
+              _noteTopHeight(measuredFor, height, page.maxHeight, boxHeight),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: top,
+          ),
+        );
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
-            if (!topScrolls) ...top,
+            if (!topScrolls) measuredTop,
             Expanded(
               key: const ValueKey<String>('fs-workout-list'),
-              child: LayoutBuilder(
-                builder: (BuildContext context, BoxConstraints list) {
-                  if (!topScrolls) {
-                    _noteFixedTop(
-                      measuredFor,
-                      page.maxHeight,
-                      list.maxHeight,
-                      boxHeight,
-                    );
-                  }
-                  // With the rows alone this is what a `ListView` of them
-                  // with this padding builds, and tells a screen reader.
-                  return CustomScrollView(
-                    controller: _scroll,
-                    semanticChildCount: rows.length,
-                    slivers: <Widget>[
-                      if (topScrolls)
-                        SliverToBoxAdapter(
-                          key: const ValueKey<String>('fs-workout-top'),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            mainAxisSize: MainAxisSize.min,
-                            children: top,
-                          ),
-                        ),
-                      SliverPadding(
-                        key: const ValueKey<String>('fs-workout-rows'),
-                        padding: const EdgeInsets.fromLTRB(
-                          FsSpacing.page,
-                          10,
-                          FsSpacing.page,
-                          FsSpacing.pageBottom,
-                        ),
-                        sliver: SliverList(
-                          delegate: SliverChildListDelegate(rows),
-                        ),
-                      ),
-                    ],
-                  );
-                },
+              // With the rows alone this is what a `ListView` of them with
+              // this padding builds, and tells a screen reader.
+              child: CustomScrollView(
+                controller: _scroll,
+                semanticChildCount: rows.length,
+                slivers: <Widget>[
+                  if (topScrolls) SliverToBoxAdapter(child: measuredTop),
+                  SliverPadding(
+                    key: const ValueKey<String>('fs-workout-rows'),
+                    padding: const EdgeInsets.fromLTRB(
+                      FsSpacing.page,
+                      10,
+                      FsSpacing.page,
+                      FsSpacing.pageBottom,
+                    ),
+                    sliver: SliverList(delegate: SliverChildListDelegate(rows)),
+                  ),
+                ],
               ),
             ),
           ],
@@ -780,6 +773,41 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
 
   static String _meta(int week, int day, int minutes) =>
       'Week $week · Day $day${minutes > 0 ? ' · $minutes min' : ''}';
+}
+
+/// Tells [onHeight] how tall [child] is each time it is laid out. It
+/// draws [child] as it is and adds nothing a screen reader hears.
+///
+/// [onHeight] is called during layout: it may record the height, and must
+/// leave any rebuild to a later frame.
+class _ReportsHeight extends SingleChildRenderObjectWidget {
+  const _ReportsHeight({super.key, required this.onHeight, super.child});
+
+  final ValueChanged<double> onHeight;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderReportsHeight(onHeight);
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    _RenderReportsHeight renderObject,
+  ) {
+    renderObject.onHeight = onHeight;
+  }
+}
+
+class _RenderReportsHeight extends RenderProxyBox {
+  _RenderReportsHeight(this.onHeight);
+
+  ValueChanged<double> onHeight;
+
+  @override
+  void performLayout() {
+    super.performLayout();
+    onHeight(size.height);
+  }
 }
 
 /// A small line under the title that says where things stand.

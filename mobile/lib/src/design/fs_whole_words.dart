@@ -30,7 +30,9 @@ class FsWholeWords extends StatelessWidget {
   final String? semanticsLabel;
 
   /// How wide the widest word of [text] is drawn in [style] at the text
-  /// size of [context], as a [Text] there would draw it.
+  /// size of [context], as a [Text] there would draw it: with the same
+  /// inherited style, bold text, letter spacing, text size and locale.
+  /// Each word is measured on its own.
   static double widestWord(BuildContext context, String text, TextStyle style) {
     var effective = style.inherit
         ? DefaultTextStyle.of(context).style.merge(style)
@@ -38,9 +40,15 @@ class FsWholeWords extends StatelessWidget {
     if (MediaQuery.boldTextOf(context)) {
       effective = effective.merge(const TextStyle(fontWeight: FontWeight.bold));
     }
+    // The phone's own letter spacing, where it sets one, as `Text` takes it.
+    final letterSpacing = MediaQuery.maybeLetterSpacingOverrideOf(context);
+    if (letterSpacing != null) {
+      effective = effective.copyWith(letterSpacing: letterSpacing);
+    }
     final painter = TextPainter(
       textDirection: Directionality.of(context),
       textScaler: MediaQuery.textScalerOf(context),
+      locale: Localizations.maybeLocaleOf(context),
       maxLines: 1,
     );
     var widest = 0.0;

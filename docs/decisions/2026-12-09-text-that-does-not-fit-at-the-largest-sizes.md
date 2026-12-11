@@ -1,11 +1,11 @@
 ---
 kind: decision
 decision_id: 2026-12-09-text-that-does-not-fit-at-the-largest-sizes
-title: What should a built screen do where its words do not fit at the largest text sizes?
+title: A built screen fits its words at the largest text sizes; all six findings are fixed
 status: decided
 decided_on: 2026-12-10
 decided_by: maintainer
-recorded_from: the overnight run of 2026-12-09 on the Mac (device tests of S0 to S3 on iPhone simulators)
+recorded_from: the maintainer's comment of 2026-12-10 on pull request #173
 affects: FNS-004, FNS-003, FNS-002
 supersedes: none
 code: Workout-Q21
@@ -89,12 +89,12 @@ The six are fixed in the pull request that records this answer (#173), each with
 
 1. **The journal hint** takes the lines it needs, as many as the box may grow to (`mobile/lib/src/design/fs_text_area.dart`).
 2. **"+ added"**, and any other grey word of an empty number box, is drawn smaller, by just enough to fit, where it is wider than its box (`mobile/lib/src/design/fs_number_field.dart`).
-3. **The workout page's top**, the "‹ Back" row and the clock, scrolls with the list where the list would otherwise have less room than one number box is tall, and the box he is typing in is brought into view (`mobile/lib/src/features/workout/presentation/workout_page.dart`). On the phones and sizes tested that is the smallest iPhone at 3.12 times with the keyboard open; a window short enough does the same at the default size.
+3. **The workout page's top**, the "‹ Back" row and the clock, scrolls with the list where the list would otherwise have less room than one number box is tall, and the box he is typing in is brought into view (`mobile/lib/src/features/workout/presentation/workout_page.dart`). On the phones and sizes tested that is the smallest iPhone at 3.12 times with the keyboard open; a window short enough does the same at the default size. In a frame where the page does not yet know its top's height (its first frame, or after the text size changed), it draws the top at the start of the list, where it would stand fixed, so no frame overflows.
 4. **The set label** is drawn smaller, by just enough for "SET" to fit its column, where that word is wider than the column (a new shared widget, `mobile/lib/src/design/fs_whole_words.dart`).
 5. **The tab labels** each keep 4 points at each side inside their tab (`mobile/lib/src/design/fs_shell.dart`).
 6. **Today's streak line** takes a row of its own above the round buttons where one of its words is wider than the room the buttons leave (`mobile/lib/src/design/fs_hero_header.dart`). That depends on the screen's width as well as the text size: on a screen narrower than 327 points it does so at the default size too, where "YESTERDAY." was broken in two before.
 
-Each fix changes only what did not fit. At the default text size, on the 390 by 844 screen the golden images are drawn on, on an iPhone 17 (402 by 874) and on an iPhone SE (375 by 667), every one of the six is laid out as before, which a test for each shows. The golden images are compared on Windows only, and no image file is changed by that pull request.
+Each fix acts only where the words do not fit. At the default text size, on the 390 by 844 screen the golden images are drawn on, on an iPhone 17 (402 by 874) and on an iPhone SE (375 by 667), the tests check that what each fix could move is where it was: the hint's three lines, the grey word and the label at their own size and place, the tab labels at their own size in the middle of their tabs, the streak line beside the buttons on their middle line, and the workout page's top fixed, from its first frame on. Those tests check positions and sizes, not every pixel. On the Mac where the fixes were made, the 36 golden scenes were drawn before the fixes and compared after them, and are the same pixel for pixel; that is the Mac's drawing, not the golden images, which are compared on Windows only. No image file is changed by that pull request.
 
 FNS-002, FNS-003 and FNS-004 each gain a section that says what was built for this answer, and the design system page says what each shared widget now does; none of the approved words of the three contracts is changed. No feature contract covers the tab bar.
 

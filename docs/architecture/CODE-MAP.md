@@ -1109,10 +1109,14 @@ flowchart LR
 - fn _boxesClosed()
 - fn _finishNow()
 - fn _toTop()
-- fn _noteFixedTop()
+- fn _noteTopHeight()
 - fn _showTheBoxHeTypesIn()
 - fn build()
 - fn _meta()
+- class _ReportsHeight
+- fn updateRenderObject()
+- class _RenderReportsHeight
+- fn performLayout()
 - class _Notice
 - class _EverySecond
 - class _EverySecondState
