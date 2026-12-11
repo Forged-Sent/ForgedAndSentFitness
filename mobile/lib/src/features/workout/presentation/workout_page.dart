@@ -145,10 +145,14 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
   /// been laid out once. See [_topMeasuredFor] and the page's `build`.
   double? _topHeight;
 
-  /// What [_topHeight] was measured for: the page's width, the text size,
-  /// bold text and whether the clock was there. For anything else it says
-  /// nothing.
-  (double, TextScaler, bool, bool)? _topMeasuredFor;
+  /// What [_topHeight] was measured for: the page's width, the text size
+  /// and bold text. For anything else it says nothing. Whether the clock is
+  /// there is left out: the clock comes when he starts the workout, with
+  /// no keyboard open, and the top's new height is measured in that frame
+  /// and acted on from the next. Were the height forgotten there, the top
+  /// would be drawn in the list for that frame, and on a page scrolled a
+  /// little "‹ Back" would jump at the default text size.
+  (double, TextScaler, bool)? _topMeasuredFor;
 
   /// Whether the top scrolls with the list in the frame last built, in
   /// place of standing fixed above it.
@@ -417,7 +421,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
   /// wherever the list then has room for a box. The top's height is the
   /// same both ways, so the page cannot go back and forth.
   void _noteTopHeight(
-    (double, TextScaler, bool, bool) measuredFor,
+    (double, TextScaler, bool) measuredFor,
     double height,
     double pageHeight,
     double boxHeight,
@@ -719,7 +723,6 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
           page.maxWidth,
           MediaQuery.textScalerOf(context),
           MediaQuery.boldTextOf(context),
-          session != null,
         );
         final known = _topMeasuredFor == measuredFor && _topHeight != null;
         final topScrolls = !known || page.maxHeight - _topHeight! < boxHeight;

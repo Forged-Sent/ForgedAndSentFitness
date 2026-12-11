@@ -496,6 +496,34 @@ void main() {
       });
     }
 
+    for (final (name, size) in _atDefault) {
+      testWidgets('at the default size on $name, starting the workout with '
+          'the page scrolled a little leaves "‹ Back" where it is in every '
+          'frame', (tester) async {
+        await pumpApp(tester, size: size, clock: TestClock(liftingEvening));
+        await openTodaysWorkout(tester);
+        await showOnWorkoutPage(tester, startWorkoutButton);
+        position(tester).jumpTo(30);
+        await tester.pumpAndSettle();
+        final before = tester.getRect(back);
+
+        await tester.tap(startWorkoutButton);
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(prayerAmenButton);
+        await tester.pumpAndSettle();
+        await tester.tap(prayerAmenButton);
+        for (var frame = 1; frame <= 30; frame++) {
+          await tester.pump(const Duration(milliseconds: 16));
+          expect(back, findsOneWidget, reason: 'frame $frame');
+          expect(tester.getRect(back), before, reason: 'frame $frame');
+        }
+        await tester.pumpAndSettle();
+        expect(workoutClock, findsOneWidget);
+        expect(tester.getRect(back), before);
+        expect(topScrolls(tester), isFalse);
+      });
+    }
+
     for (final scale in <double>[1, 2, _largest]) {
       testWidgets('the room the page keeps for a box is the height of a box '
           'at $scale times the text size', (tester) async {
