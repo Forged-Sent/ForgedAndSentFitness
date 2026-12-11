@@ -24,9 +24,21 @@ Today shows the program's seven boxes and nothing of his own (FNS-002, approved)
 
 **A in full.** He sees "Your two" under Today's boxes, two empty slots with an example, a box for each habit he names, and a way to rename or remove one. It costs a small to medium slice: two names kept on the phone like settings, a check per habit per day stored like Today's other boxes, the ring and its count, and tests including close and reopen. Later, if S4a sends his days to his account (FNS-005), the habit names and checks are never part of it. Privacy: never in a group read, a sync, a log line or a score. The phone's own backup copies his database file, as it copies the journal (kept on for the journal by the maintainer on 2026-11-17); whether body data should be kept out of that backup is not decided here. Scoring: none; his ring counts them for him alone, and whether they count toward a full day is the mission-complete record. No safety or licence consequence.
 
+**Pros of A:** He can name the sin he is fighting because no one else can read it · Never synced, shared or scored.
+
+**Cons of A:** Small to medium slice.
+
 **B in full.** He sees A, and under his habits "Ask your brothers to stand with you", which opens an empty ordinary Rally post. It costs A, and once Rally exists (FNS-012, S4b) a way into its post box that passes nothing: no habit name, check, count or source. Later, the post is Rally's, under its rules. Privacy: his habits never leave the phone; only what he writes and sends does. Scoring: none; nothing here proposes points for habits. No safety or licence consequence.
 
+**Pros of B:** As A, plus a way to ask his brothers for support in his own words.
+
+**Cons of B:** Costs A plus a way into Rally · Waits on Rally.
+
 **C in full.** He sees no habits. It costs nothing. Later, they can be added. No privacy, safety, scoring or licence consequence.
+
+**Pros of C:** Costs nothing.
+
+**Cons of C:** No place for his own daily habits.
 
 ## Answer
 

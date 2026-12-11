@@ -19,6 +19,18 @@ Whether a set needs a weight is now a field in `seed/movements.json`, `weightByE
 - **B.** Change only the one a pilot man can reach, Band Pull-Apart, to `none` on its three setups, and leave the other 27 as the rule gave them. What a man sees: the same as A for every pilot man; men on other setups are not in the pilot. Cost: three one-line changes and three entries in the list of changed values in the test. Harder later: the other 27 stay doubtful until the setups and warm-ups that show them are built, and need a decision then. Privacy, safety, scoring, licence: none. Why: it removes the one wrong question a pilot man meets, and settles the rest when there is a screen that shows them, with less guessing now. Recommended.
 - **C.** Change none for now. What a man sees: from plan day 57 a pilot man is asked for a weight for a band, and cannot finish a set he did until he types a number (0 is accepted). Cost: none now. Harder later: every pilot man who reaches week 9 meets it, and the workout records of the pilot hold made-up band weights. Privacy, safety, scoring, licence: no score reads the weight; a made-up number counts in the pounds moved on the summary.
 
+**Pros of A:** Fixes all 28 at once.
+
+**Cons of A:** 35 lines to change, some by judgment · More review work now.
+
+**Pros of B:** Removes the one wrong question a pilot man meets · Three one-line changes.
+
+**Cons of B:** The other 27 stay doubtful until their screens exist.
+
+**Pros of C:** Costs nothing now.
+
+**Cons of C:** From week 9 every pilot man is asked for a band's weight · Made-up band weights end up in pilot records.
+
 ## Answer
 
 Not answered yet.

@@ -24,9 +24,21 @@ A new man opens the app on Today with nothing to guide him but the boxes (FNS-00
 
 **A in full.** He sees "First orders" above Today's boxes with two steps, "Read today's devotional" and "Log your first workout", each opening its place and checking itself. The workout step follows the same rule as Today's Workout box and Train: it is shown only when he could start a workout today, so it is left off on a rest day, while plan setup's health check has stopped his plan (FNS-007, if built) and on a day he marked as rest for pain (FNS-008, if built), with no reason shown in any of these. The list goes when every step it shows is done, or when he closes it. It costs a small slice: the list, its rules, one mark on the phone that it is done or closed, and tests. Later, a step for Rally, steps or a weigh-in joins only by a record of its own. Privacy: nothing kept but the mark; nothing sent. No safety, scoring or licence consequence.
 
+**Pros of A:** Points a new man to what the app can do today · Never asks him to share or weigh himself.
+
+**Cons of A:** Shorter than the prototype's list.
+
 **B in full.** He sees A, with the workout step done by a first workout or a first day of steps, as in the prototype; a step to introduce himself in Rally; and on his first Sabbath a step done by a weigh-in or by photos, either one, as the prototype has it (the prototype also counts photos taken earlier). Each step appears once its part exists. It costs A and a rule per step, each waiting on its own part. Later, the list asks a new man to post to his group and to record his body in his first week. Privacy: the Rally step asks him to share; the weigh-in and photos steps ask for body data, which stays on the phone under Q8. Safety: a body measurement asked of every new man. No scoring or licence consequence.
 
+**Pros of B:** The full prototype welcome.
+
+**Cons of B:** Asks a new man to post to his group and record his body in week one · A rule per step, each waiting on its own part.
+
 **C in full.** He sees what he sees today. It costs nothing. Later, a list added after the first men have joined helps only those who join after it. No privacy, safety, scoring or licence consequence.
+
+**Pros of C:** Costs nothing.
+
+**Cons of C:** A list added later only helps men who join after it.
 
 ## Answer
 

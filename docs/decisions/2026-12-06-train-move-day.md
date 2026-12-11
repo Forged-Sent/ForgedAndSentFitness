@@ -24,9 +24,21 @@ Train shows this week of his plan: each lifting, recovery and rest day falls whe
 
 **A in full.** He sees "Move" on a day of this week, a list of the days he can trade with, and "Reset week". It costs a medium slice: a stored list of this week's trades read by the plan schedule, Train, the workout page and Today's Workout box, and tests including close and reopen and the turn of the week. "Reset week" puts back only trades whose two days are both still to come with nothing started on them; a day that is past, started or finished stays as it is, and a change of plan in plan setup clears the trades not yet started, with tests for each. Later, when a trade makes today a rest day, Today's box reads "Rest day" by the rule approved on 2026-11-21, and the day his workout moves to becomes a workout day; FNS-007's plan changes have to clear or keep a trade. Privacy: none; a trade is plan data and follows W3. No scoring or licence consequence; points are S4b's.
 
+**Pros of A:** A missed day can still be trained this week without touching his plan · His rest day stays put.
+
+**Cons of A:** Medium slice read by four places in the app.
+
 **B in full.** He sees no "Move"; a change of days is a change of plan. It costs nothing here. Later, a man who misses one day has no way to make it up that week except to change his plan and change it back. No privacy, safety, scoring or licence consequence.
 
+**Pros of B:** Costs nothing here.
+
+**Cons of B:** A missed day can only be made up by changing the plan and back.
+
 **C in full.** He sees A, and next week's days in the list. It costs A and more: a trade across a week means one week has two sessions of one plan day and the other none, which the plan schedule, the program's week numbers and the week strip all have to show. Later, the plan's week can drift from the calendar's. No privacy, safety, scoring or licence consequence.
+
+**Pros of C:** Most flexible.
+
+**Cons of C:** Costs more · The plan's week can drift from the calendar.
 
 ## Answer
 

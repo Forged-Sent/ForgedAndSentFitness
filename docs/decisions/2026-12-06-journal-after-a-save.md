@@ -23,7 +23,15 @@ As FNS-003 was approved, a new entry saved from the pen or from "New entry" take
 
 **A in full.** He sees the card after a save from the pen or from "New entry"; "Done" takes him back to the page he came from. When the entry is a prayer that is not yet answered, under record `2026-12-06-journal-tags-and-prayers`, one more line says it waits under Praying for, and nothing is said for an answered one. It costs a small slice: the card, its three buttons, and widget tests, including Back and a screen reader. It changes an approved step of FNS-003 (the landing after a save), made after the answer with prompt P18. Later, nothing more. No privacy, safety, scoring or licence consequence; the card shows only his own words on his own phone.
 
+**Pros of A:** Tells him in words that it is saved and private · Lets him go back to what he was doing.
+
+**Cons of A:** Small slice · Changes an approved step of FNS-003.
+
 **B in full.** He sees what he sees today. It costs nothing. Later, once the pen is on every page (FNS-010, proposed), a save from another tab leaves him on the Journal page of the Walk tab or of Today, away from where he was. No privacy, safety, scoring or licence consequence.
+
+**Pros of B:** Costs nothing; as approved.
+
+**Cons of B:** Once the pen is on every page, a save takes him away from where he was.
 
 ## Answer
 

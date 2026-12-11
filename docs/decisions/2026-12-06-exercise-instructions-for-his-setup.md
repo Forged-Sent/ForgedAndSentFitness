@@ -24,9 +24,21 @@ code: Exercise-Q1
 
 **A in full.** He sees the steps where they fit his version, and for another version its name, its muscles and one line that the steps are not written yet. It costs a small slice in the app and some content work: a field per setup in `seed/movements.json` that marks whether his version is the same exercise (872 pairs to mark by hand, kept as the seed is, L11), and a test that every pair is marked. Later, steps for each version can be added to the seed one by one, and the page shows them as they come. The video follows the same field: shown only where it fits, or with its own line, as record `2026-12-06-exercise-video` decides. Safety: no wrong instructions. No privacy, scoring or licence consequence.
 
+**Pros of A:** He never gets steps for a lift he is not doing · The page can ship now where steps fit.
+
+**Cons of A:** 872 setup pairs to mark by hand · Some versions show no steps yet.
+
 **B in full.** He sees steps on every page, sometimes for a different lift, with a line saying so. It costs the least: the line and a comparison of names. Later, the line is easy to miss, and a man doing a dumbbell pullover reads how to do a pull-up. Safety: instructions for a different movement, for example where to put a bar he does not have. No privacy, scoring or licence consequence.
 
+**Pros of B:** Costs the least; steps on every page.
+
+**Cons of B:** Steps may describe a different lift, and the warning line is easy to miss · Unsafe instructions for equipment he does not have.
+
 **C in full.** He sees steps for his own version on every page, once they exist. It costs the most: steps and cues written for about 438 different names, then checked, before the page ships. Later, every new version needs its own steps. Safety: the best fit. No privacy, scoring or licence consequence; the content is the project's own.
+
+**Pros of C:** The best fit: steps for his own version.
+
+**Cons of C:** Costs the most: about 438 names written and checked first · The page waits until all exist.
 
 ## Answer
 

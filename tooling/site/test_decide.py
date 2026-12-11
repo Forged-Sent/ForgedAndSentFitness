@@ -200,6 +200,26 @@ class ViewTests(unittest.TestCase):
         self.assertIn(f'<p id="why-pick-{W1}--A"><strong>Why Claude recommends A.</strong> the one that', shown)
         self.assertNotIn("Why A:", shown)
 
+    def test_pros_and_cons_of_each_choice_are_lists_under_it(self):
+        detail = ("Two phones can hold the same workout.\n"
+                  "A in full. What he sees: nothing. Cost: a small slice.\n"
+                  "Pros of A: Nothing to learn · A small slice.\nCons of A: The other phone's sets are lost.\n"
+                  "Pros of B: He chooses.\nCons of B: A question at every sync · More to build.")
+        sides = {}
+        about, full, _ = decide.explained(detail, ["A", "B", "C"], sides)
+        self.assertEqual(about, ["Two phones can hold the same workout."])
+        self.assertEqual(sides, {"A": {"pros": ["Nothing to learn", "A small slice"], "cons": ["The other phone's sets are lost"]},
+                                 "B": {"pros": ["He chooses"], "cons": ["A question at every sync", "More to build"]}})
+        data = copy.deepcopy(QUESTIONS)
+        data["questions"][0]["detail"] = detail
+        with patch.object(decide.question_source, "load", side_effect=lambda root: copy.deepcopy(data)):
+            page = decide.page(decide.view(ROOT, {"answers": []}))
+        shown = card(page, W1).replace(JOINER, "")
+        self.assertIn(f'<ul id="cons-list-{W1}--B"><li>A question at every sync</li><li>More to build</li></ul>', shown)
+        self.assertLess(shown.index(f'id="means-{W1}--A"'), shown.index(f'id="pros-{W1}--A"'))
+        self.assertLess(shown.index(f'id="cons-{W1}--A"'), shown.index(f'id="means-{W1}--B"'))
+        self.assertNotIn("Pros of", shown)
+
     def test_a_question_without_options_still_gets_a_card(self):
         text = card(self.page, FUEL)
         self.assertIn("The choices for this one are not written yet.", text)
@@ -580,6 +600,18 @@ class RepositoryTests(unittest.TestCase):
                 self.assertIn(f'<div id="post-{item["id"]}">', card(page, item["id"]))
         self.assertEqual(view["open"], sum(not c["practice"] and not (c["kind"] == "atlas" and not c["options"])
                                            for c in view["cards"]))
+
+    def test_every_choice_of_every_open_record_has_its_pros_and_cons(self):
+        view = decide.view(ROOT, {})
+        for item in view["cards"]:
+            if item["kind"] != "record" or item["practice"] or not item["options"]:
+                continue
+            sides = {}
+            decide.explained(item["detail"], [o["key"] for o in item["options"]], sides)
+            for option in item["options"]:
+                with self.subTest(record=item["id"], choice=option["key"]):
+                    self.assertTrue((sides.get(option["key"]) or {}).get("pros"))
+                    self.assertTrue((sides.get(option["key"]) or {}).get("cons"))
 
     def test_the_made_up_answers_for_a_local_look_are_well_formed(self):
         made_up = json.loads((HERE / "answer-fixtures.json").read_text(encoding="utf-8"))

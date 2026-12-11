@@ -24,9 +24,21 @@ In prototype v254 the Walk tab has three buttons: Brothers, Journal and Prayers.
 
 **A in full.** He sees his journal on the Walk tab, as he does today, and no Brothers button; a Prayers button appears beside it only if Prayers is approved and built, which this record does not decide. It costs nothing to build: the Atlas drops the planned screen Brothers, and FNS-003's "until they exist" no longer waits on a Brothers part. Later, if mentoring comes back (D3a archives it "or for later"), Brothers comes back with it, in the contract that brings it. No privacy, safety, scoring or licence consequence: nothing about another man is shown.
 
+**Pros of A:** Nothing to build · Nothing sits behind an empty button.
+
+**Cons of A:** Brothers comes back only if mentoring does.
+
 **B in full.** He taps Brothers on the Walk tab and sees the men of his group, and each opens the part of that man's profile a brother may see. In v254 nothing like this exists outside the mentoring page, so it is new, written from the contracts and not from the prototype. It costs a contract of its own, a screen, and a list of his group's members that the server allows him to read: it waits on S4b's groups and their rules on the server (FNS-006), and on what a brother may see of a profile, which no contract on `main` says yet (the Atlas item `c-profile`). Later, it is one more place that shows who is in his group, beside the team and the board, and it has to agree with them when a man leaves. Privacy: it may show nothing private (prayers, the journal, nutrition, injuries, body measurements), and who may read the list is checked on the server. Scoring: none; the prototype's points for recruiting brothers are not part of it. No safety or licence consequence.
 
+**Pros of B:** A page of his group's men.
+
+**Cons of B:** Brand-new feature, not in the prototype · Needs its own contract and waits on S4b's groups.
+
 **C in full.** He sees his journal on the Walk tab, as today. Nothing is built for Brothers, and the Atlas keeps it as a planned screen until the S4b contract asks this again with groups in view. It costs nothing now. Later, the question returns, and the Atlas carries a planned screen that may be dropped. No privacy, safety, scoring or licence consequence.
+
+**Pros of C:** Costs nothing now; asked with groups in view.
+
+**Cons of C:** The question comes back · The Atlas carries a screen that may be dropped.
 
 ## Answer
 

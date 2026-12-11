@@ -24,9 +24,21 @@ A session holds the plan's exercises and nothing else, and there is one session 
 
 **A in full.** He sees "Add exercise" under the last exercise, a searchable list of the library, three boxes for sets, reps and rest, and the added exercise marked "Added by you" with "Remove exercise". It costs a medium slice: the picker, one more row in the session's exercise table for each added one, the rule that removes it (only while nothing in it is entered, as for an added set), and tests with close and reopen. Later, "last time" and a PR find an added lift by its movement like any other. Privacy: nothing new; a set holds weight and reps only. Safety: an added exercise is not checked against the restrictions of his plan setup (FNS-007, proposed, leaves applying them to added and custom exercises to a feature of its own, with no contract), so the picker says so until that feature exists. No scoring or licence consequence.
 
+**Pros of A:** He can log the extra lift he came to do · Every exercise stays tied to the library, so history holds.
+
+**Cons of A:** Medium slice · An added exercise is not checked against his plan's restrictions yet.
+
 **B in full.** He sees A, and on Train "Add your own workout" with a name, a list of his own workouts for the day and a way to delete one. It costs A and much more: a second session on a day, against the rule of one session a day that FNS-004 was approved with, so the store, Train, the Workout box and the summary all change; and an exercise typed by name has no movement in the library, so its history keys on a name (the board row "Movements have stable ids"). Later, B needs two answers this record does not give: whether an own workout checks Today's Workout box (as approved, only finishing a workout of his plan does; on a rest day this is the open record `2026-12-05-rest-day-activity`), and whether a finished own workout can be deleted (as approved, a finished workout cannot be changed). Until both are answered, B keeps the approved rules: an own workout checks no box, and once finished it cannot be deleted. What S4a sends of it is FNS-005's. Privacy: the name he types is his own words; it stays on the phone and is never in a shared image or post (record `2026-12-06-workout-share` uses "My own workout"). Safety: as A, and a typed exercise has no instructions or restrictions at all. No licence consequence.
 
+**Pros of B:** Also lets him log whole workouts of his own.
+
+**Cons of B:** Much more: breaks the approved one-session-a-day rule · Typed exercises have no library movement, instructions or restrictions · Leaves two questions unanswered.
+
 **C in full.** He sees what he sees today. It costs nothing. Later, a man who does an extra lift has nowhere to log it. No privacy, safety, scoring or licence consequence.
+
+**Pros of C:** Costs nothing.
+
+**Cons of C:** An extra lift has nowhere to be logged.
 
 ## Answer
 

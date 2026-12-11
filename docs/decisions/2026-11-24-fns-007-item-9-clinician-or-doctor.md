@@ -23,9 +23,21 @@ Item 9 of [FNS-007](../features/plan-setup-and-screening/requirements.md): the s
 
 **A in full.** Setup's stop screen reads "Talk with your doctor first", any button of item 8 says doctor too (record `2026-11-24-fns-007-item-8-back-after-a-red-flag`), and FNS-008's rest and Stop · Pain screens stay as written. It costs one word changed in FNS-007's screens, before any is built. Later, every new health screen uses the same word. Safety: the word is plain, but a man whose care is with a nurse practitioner or a physical therapist may wonder whether that counts. No privacy, scoring or licence consequence.
 
+**Pros of A:** The maintainer's word and the library's · One word for the same advice everywhere.
+
+**Cons of A:** A man whose care is not from a doctor may feel left out.
+
 **B in full.** Every screen that sends him to someone says "clinician", FNS-008's included, which changes the word the maintainer used there. It costs one word changed in FNS-008's screens, before any is built. Later, the workout library's coaching notes still say "doctor" unless they change too. Safety: the word covers whoever cares for him, but some men may not know it. No privacy, scoring or licence consequence.
 
+**Pros of B:** Covers whoever cares for him.
+
+**Cons of B:** Some men may not know the word · Library notes still say doctor.
+
 **C in full.** Setup says "clinician"; FNS-008's rest and Stop · Pain screens say "doctor". It costs nothing. Later, each new health screen has to pick one of the two. Safety: a man may wonder whether a clinician and a doctor are different people to see. No privacy, scoring or licence consequence.
+
+**Pros of C:** Costs nothing.
+
+**Cons of C:** A man may wonder if they are different people · Each new screen must pick one.
 
 ## Answer
 

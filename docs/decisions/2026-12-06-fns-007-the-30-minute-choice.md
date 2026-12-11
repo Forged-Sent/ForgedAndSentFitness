@@ -23,9 +23,21 @@ Step 2 of plan setup in FNS-007 (proposed in pull request #109) asks for time pe
 
 **A in full.** A man who chose 30 minutes sees a shorter training day, with a line saying which exercises were left off for time; recovery days are unchanged. It costs a rule over the seed's time model (about 35 seconds a working set, 30 seconds between exercises, the rest written in each prescription), the order in which exercises are left off, and tests over every training day of every program. Later, a change to a program has to keep its days trimmable, and a man may miss main lifts on the longest days. Safety: the warm-up and cool-down are kept in the 30 minutes. No privacy, scoring or licence consequence.
 
+**Pros of A:** Keeps the promise the step makes · Uses the programs' own time model.
+
+**Cons of A:** A rule and tests over every training day.
+
 **B in full.** He chooses 30 minutes and gets the 45-minute day, with the step telling him so. It costs the sentence. Later, the answer has to be acted on, or the choice removed. No privacy, safety, scoring or licence consequence.
 
+**Pros of B:** Costs only a sentence.
+
+**Cons of B:** He picks 30 minutes and gets 45.
+
 **C in full.** He sees 45 minutes and "longer is fine" in step 2. It costs a change to the drafted step. Later, offering 30 minutes again needs A's rule then. No privacy, safety, scoring or licence consequence.
+
+**Pros of C:** No promise the app does not keep.
+
+**Cons of C:** A man with 30 minutes has no option · Offering it later needs A's rule then.
 
 ## Answer
 

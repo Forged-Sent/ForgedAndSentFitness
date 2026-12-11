@@ -19,6 +19,18 @@ The Flutter app now reads whether a set needs a weight from `seed/movements.json
 - **B.** The prototype reads the field too: `needsWeight` and `canAddWeight` answer from the embedded copy of `seed/movements.json`, and the name rule leaves the prototype. What a man sees: nothing in the app; in the prototype, the same weight boxes as the app, for every name, also after a value is changed. Cost: a change of a few lines to `index.html`, a new `versions/` file if it is recorded as a milestone, and a prototype review; the prototype has no test that would show the change is faithful, so it is checked in the preview by hand. Harder later: nothing; one source for both, as decision L11 already has for the rest of the workout content. Privacy, safety, scoring, licence: none. Why: it keeps the one source that L11 chose, at the cost of a small prototype change, so the prototype stays a true picture of the app for the colleagues who use it. Recommended.
 - **C.** Read the field in the prototype only once a value is changed. What a man sees: the same as A until a value changes, then the same as B. Cost: the same as B, later, and someone has to remember it. Harder later: a value changed without this step leaves the two apart. Privacy, safety, scoring, licence: none.
 
+**Pros of A:** Costs nothing.
+
+**Cons of A:** Each changed seed value shows differently in the prototype · The parity page has to list every difference.
+
+**Pros of B:** One source for both, as decision L11 already has · The prototype stays a true picture of the app.
+
+**Cons of B:** A small prototype change, checked by hand in the preview.
+
+**Pros of C:** No change until it matters.
+
+**Cons of C:** The same cost as B, later · Someone has to remember it.
+
 ## Answer
 
 Not answered yet.

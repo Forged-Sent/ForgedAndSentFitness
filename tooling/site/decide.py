@@ -322,7 +322,8 @@ def card_html(card: dict, terms: list[dict] | None = None) -> str:
         out.extend(changes(card))
         out.append("</details></section>")
         return "\n".join(out)
-    about, full, why = explained(card["detail"], [o["key"] for o in card["options"]])
+    sides: dict = {}
+    about, full, why = explained(card["detail"], [o["key"] for o in card["options"]], sides)
     if about:
         # The question in full, open: a man should not have to look for what he is deciding.
         out.append(f'<div id="about-{ident}"><p><strong>What this is about</strong></p>'
@@ -345,7 +346,7 @@ def card_html(card: dict, terms: list[dict] | None = None) -> str:
             out.append(f'<li id="opt-{ident}--{option["key"]}"><strong>{option["key"]}.</strong> {cell(option["text"])}{mark}</li>')
         out.append("</ul>")
         out.append("<p>You can also answer &quot;None of these&quot; or &quot;I need more information&quot;.</p>")
-        out.extend(explanation_html(ident, card["options"], full, why, plain))
+        out.extend(explanation_html(ident, card["options"], full, why, plain, sides))
     else:
         out.append(f'<p id="unwritten-{ident}">The choices for this one are not written yet. '
                    "Say what you think in your own words.</p>")
@@ -377,9 +378,10 @@ def card_html(card: dict, terms: list[dict] | None = None) -> str:
 
 _IN_FULL = re.compile(r"([A-Z]) in full[.:]?\s+(.+)\Z", re.S)
 _WHY = re.compile(r"Why ([A-Z])[.:]?\s+(.+)\Z", re.S)
+_SIDE = re.compile(r"(Pros|Cons) of ([A-Z]):\s+(.+)\Z", re.S)
 
 
-def explained(detail: str, keys: list[str]) -> tuple[list[str], dict[str, str], dict[str, str]]:
+def explained(detail: str, keys: list[str], sides: dict | None = None) -> tuple[list[str], dict[str, str], dict[str, str]]:
     """The record's own words, split: what the question is about, what each choice means, and why the pick.
 
     A record says each choice in full in a paragraph that starts "A in full." and gives the pick's
@@ -391,8 +393,14 @@ def explained(detail: str, keys: list[str]) -> tuple[list[str], dict[str, str], 
         line = line.strip()
         if not line:
             continue
-        match, reason = _IN_FULL.match(line), _WHY.match(line)
-        if match and match[1] in keys and match[1] not in full:
+        match, reason, side = _IN_FULL.match(line), _WHY.match(line), _SIDE.match(line)
+        if side and side[2] in keys and sides is not None:
+            # "Pros of A: one · two." A list in the record's own words, one item per " · ".
+            items = [item.strip().rstrip(".").strip() for item in side[3].split(" · ")]
+            sides.setdefault(side[2], {}).setdefault(side[1].lower(), []).extend(i for i in items if i)
+        elif side and side[2] in keys:
+            continue
+        elif match and match[1] in keys and match[1] not in full:
             full[match[1]] = match[2].strip()
         elif reason and reason[1] in keys and reason[1] not in why:
             why[reason[1]] = reason[2].strip()
@@ -402,16 +410,23 @@ def explained(detail: str, keys: list[str]) -> tuple[list[str], dict[str, str], 
 
 
 def explanation_html(ident: str, options: list[dict], full: dict[str, str], why: dict[str, str],
-                     plain=lambda text: text) -> list[str]:
-    """Each choice with what it means for him, what it costs and what it makes harder, then the pick's reason."""
-    if not options or not (full or why):
+                     plain=lambda text: text, sides: dict | None = None) -> list[str]:
+    """Each choice with what it means for him, its pros and cons, then the pick's reason."""
+    sides = sides or {}
+    if not options or not (full or why or sides):
         return []
     out = [f'<div id="explain-{ident}">', "<p><strong>What each choice means</strong></p>"]
     for option in options:
         key = option["key"]
-        words = full.get(key) or "The record says nothing more about this choice than its words above."
         mark = " &#40;Claude&#39;s recommendation&#41;" if option["recommended"] else ""
+        words = full.get(key) or ("" if sides.get(key) else
+                                  "The record says nothing more about this choice than its words above.")
         out.append(f'<p id="means-{ident}--{key}"><strong>{key}.</strong>{mark} {cell(plain(words))}</p>')
+        for name, label in (("pros", "Pros"), ("cons", "Cons")):
+            items = (sides.get(key) or {}).get(name) or []
+            if items:
+                out.append(f'<p id="{name}-{ident}--{key}"><em>{label}</em></p><ul id="{name}-list-{ident}--{key}">'
+                           + "".join(f"<li>{cell(plain(item))}</li>" for item in items) + "</ul>")
     for key, reason in why.items():
         out.append(f'<p id="why-pick-{ident}--{key}"><strong>Why Claude recommends {key}.</strong> {cell(plain(reason))}</p>')
     out.append("</div>")
@@ -430,7 +445,8 @@ def pending_html(question: dict) -> str:
            f'<p id="pending-{ident}"><strong>Not open for answers yet.</strong> Where it is written: '
            + ", ".join(f'<a href="{REPO_URL}/pull/{n}">#{n}</a>' for n in question["numbers"]) + ".</p>",
            f'<p id="why-{ident}"><strong>Why this tier.</strong> {cell(question["tierReason"])}</p>']
-    about, full, why = explained(question["detail"], [o["key"] for o in question["options"]])
+    sides: dict = {}
+    about, full, why = explained(question["detail"], [o["key"] for o in question["options"]], sides)
     if about:
         out.append(f'<div id="about-{ident}"><p><strong>What this is about</strong></p>'
                    + "".join(f"<p>{cell(line)}</p>" for line in about) + "</div>")
@@ -441,7 +457,7 @@ def pending_html(question: dict) -> str:
             mark = " <em>Claude&#39;s recommendation</em>" if option["recommended"] else ""
             out.append(f'<li><strong>{option["key"]}.</strong> {cell(option["text"])}{mark}</li>')
         out.append("</ul>")
-        out.extend(explanation_html(ident, question["options"], full, why))
+        out.extend(explanation_html(ident, question["options"], full, why, sides=sides))
     out.append("</section>")
     return "\n".join(out)
 

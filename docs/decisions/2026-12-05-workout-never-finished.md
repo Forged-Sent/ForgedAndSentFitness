@@ -24,9 +24,21 @@ A workout he starts belongs to the day he started it and stays open past midnigh
 
 **A in full.** He sees the same card with two buttons, and a confirmation before anything is deleted. If he taps neither, the card stays, as today. It costs a small to medium change: a delete in the store, the buttons, and tests for both, including close and reopen. Later, a discarded workout and its sets are gone from the phone. Whether an unfinished workout could ever have left the phone depends on how S4a is decided (open record `2026-11-30-s4a-w1-two-phones-change-one-workout`; its pick sends a workout only once it is finished). Scoring: "Finish now" checks a past day's box, as finishing late does today. Privacy: Discard deletes his own data at his request. No safety or licence consequence.
 
+**Pros of A:** He can clear the card himself · He decides what happens to his own sets · Nothing he did not finish is counted.
+
+**Cons of A:** Small to medium change · A discarded workout is gone from the phone.
+
 **B in full.** He sees the card go by itself, and his history shows the sets of a workout he did not finish, marked so. It costs more: a "not finished" state in the database (a schema change and its migration), what the history and the summary show for it, and tests. Later, every feature that reads workouts has to know a third state, and so does S4a if it ever sends them. Scoring: nothing is checked for an unfinished workout, as today. No privacy, safety or licence consequence.
 
+**Pros of B:** The card clears itself; his sets are kept.
+
+**Cons of B:** Database change and migration · Every feature must handle a third, unfinished state.
+
 **C in full.** He sees what he sees today. It costs nothing. Later, a card he never wants to finish never goes, and a workout finished days later checks the box of the day it was started. No privacy, safety or licence consequence.
+
+**Pros of C:** Costs nothing.
+
+**Cons of C:** A card he never finishes never goes · A workout finished days later checks the day it started.
 
 ## Answer
 

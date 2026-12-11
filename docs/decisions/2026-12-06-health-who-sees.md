@@ -24,9 +24,21 @@ Nothing on Today is seen by anyone else yet; what a group can see of a man's box
 
 **A in full.** He sees his box and his chart; nobody else sees either. It costs nothing more: tests that nothing from FNS-021 is in any group read. Later, S4b decides what of Today a group sees; the Steps box needs its own answer then. Privacy: nothing leaves him. No safety, scoring or licence consequence.
 
+**Pros of A:** Nothing about his body reaches his brothers by default.
+
+**Cons of A:** Brothers cannot cheer his walking.
+
 **B in full.** He sees what A shows; his brothers see a checked Steps box beside his name. It costs server rules in S4b that carry the check and never the count, a consent he gives first, and tests. Later, a check says he walked his goal, which says a little about his health on a day he did not. Privacy: a box derived from health data is seen by his group; the check leaves the phone only for that, and nothing else does (not the goal, the source or the permission state). Licence and store review: a check made from a count read from the health store may be shown to other people only if the store's rules allow it, which the pull request that builds it checks; a check from a typed count needs only his consent. No safety consequence; scoring is the scoring record's.
 
+**Pros of B:** Brothers see the box, never the number · Only after he consents.
+
+**Cons of B:** A missed box says a little about his health that day.
+
 **C in full.** He sees what A shows; his brothers see his number. It costs server rules, a consent he gives first, and the count in a group document. Later, every day's number is group data to keep and delete. Privacy: health data, a number a day, read by his group; a man who is ill or injured shows it. Safety: comparison of numbers between men with different bodies. Licence and store review: as B, and stricter, since a count read from the health store is the store's data itself. Scoring is the scoring record's.
+
+**Pros of C:** Brothers see his number.
+
+**Cons of C:** Health data read by his group every day · Invites comparison between different bodies.
 
 ## Answer
 

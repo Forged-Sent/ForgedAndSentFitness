@@ -24,9 +24,21 @@ In the prototype a man's profile shows any member his banner, mission, streak, w
 
 **A in full.** He sees a short card for each brother; whether it carries the mission line, and when, follows record `2026-12-05-profile-mission-line`, for A, B and C alike. It costs one server document per member with those fields, and rules tests. Later, more can be shown by choice. Privacy: the least shared. No safety or licence consequence. Scoring: none shown.
 
+**Pros of A:** The least shared · The profile does not become a scoreboard or a record of his devotions.
+
+**Cons of A:** Less for brothers to see.
+
 **B in full.** He also sees a brother's week total and shared PRs. The total shown for one man leaves out faith points, as Q2 says. It costs a server projection of that total and the shared PRs, and B11 (hiding his total) applies. Later, a team total includes faith points and the totals shown for each man do not, so on a small team the two side by side can let others work a man's faith points out (B12). The total for one man is therefore shown only once the parked question B12 is answered in a way that stops that, with a test on the smallest team S4b allows. Privacy: more shared, with no breakdown. Scoring: server totals only. No safety or licence consequence.
 
+**Pros of B:** Brothers see his week total and the PRs he chose.
+
+**Cons of B:** On a small team, others can work out his faith points · More server work.
+
 **C in full.** He also sees a brother's streak. It costs B and the streak in the projection. Later, a streak shows on which days a man did his devotional, which Q2 and ADR-0009 keep from being shown per man, so choosing C changes those two decisions: a record that supersedes them is written first, and the contract names it before anything is built. Privacy: faith participation shown per man. No safety or licence consequence.
+
+**Pros of C:** Brothers also see his streak.
+
+**Cons of C:** Shows faith participation per man · Needs Q2 and ADR-0009 changed first.
 
 ## Answer
 

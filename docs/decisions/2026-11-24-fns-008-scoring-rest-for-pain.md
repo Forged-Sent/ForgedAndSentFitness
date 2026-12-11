@@ -23,9 +23,21 @@ From the privacy section of [FNS-008](../features/session-check-in-and-pain/requ
 
 **A in full.** After "End the workout here" he sees the summary and the Workout box checked, as after any finish; the lifts he did not do are not counted, as empty sets are not counted today. After "Mark today as rest" Today's box reads "Rest day", drawn faded and left out of the day's count, as on a day his plan gives to rest. No points are shown (Q5). It costs nothing for the end, which is FNS-004's finish, and a small to medium change for the rest day: Today reads a rest marked on the phone for that date, with tests, and FNS-004's rule that only a finished workout settles the box on a workout day is amended. Later, for the official rule set (B2): the server is never told why a day was rest, so a rest he marks himself would count as a rest day whatever its cause, and B2 would have to say whether, or how often, a man may mark a workout day as rest; a workout ended through Stop Pain is a finished workout like any other. Safety: no path in the app rewards starting or carrying on a workout in pain. Privacy: to anyone else the day looks like any rest day and the workout like any finished one; nothing about pain leaves the phone. No licence consequence.
 
+**Pros of A:** Stopping or resting for pain never costs him the day · Nothing rewards training on pain.
+
+**Cons of A:** A day ended early looks complete.
+
 **B in full.** After "End the workout here" he sees what A gives him. After "Mark today as rest" the screen says today is marked as rest, and Today's Workout box stays an open, unchecked to-do, so the day is not complete. This is the prototype's behaviour (v256: "Today is marked as rest on this phone. Nothing is logged."). It costs the least: no change to Today or to FNS-004. Later, for B2: a rest day for pain is a workout day with no workout, the same as a day he skipped. Safety: a man in pain keeps the box only by training: he can change his answer, start the workout and end it through Stop Pain to have the box checked, so the app rewards starting on pain, which the rest screen tells him not to do. Privacy as A. No licence consequence.
 
+**Pros of B:** Costs the least; as the prototype.
+
+**Cons of B:** Resting for pain leaves his day incomplete, a quiet push to train.
+
 **C in full.** After "End the workout here" the workout closes and is kept, but the box stays unchecked; after "Mark today as rest" it stays unchecked too. It costs more: an end that is not a finish, which FNS-004 does not have (its finish checks the box in the same step), and what Train, the summary and the history show for it. Later, for B2: both are days not trained; and a workout ended this way must still carry no mark of pain if workouts are ever sent (FNS-005), so it would be held back or sent as unfinished, like any unfinished workout. Safety: stopping for pain costs him the day, which rewards pushing through pain, against the Stop screen's own words. Privacy as A, provided no mark is sent. No licence consequence.
+
+**Pros of C:** Both are plainly days not trained.
+
+**Cons of C:** Costs more: an end that is not a finish · Penalizes stopping for pain.
 
 ## Answer
 

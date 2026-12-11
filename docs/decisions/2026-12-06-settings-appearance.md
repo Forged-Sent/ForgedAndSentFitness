@@ -24,9 +24,21 @@ The app follows the phone's light or dark setting today (`ThemeMode.system` in `
 
 **A in full.** He sets light or dark for his whole phone, and the app follows. It costs nothing. Later, nothing to keep in step. No privacy, safety, scoring or licence consequence.
 
+**Pros of A:** Costs nothing · Nothing to keep in step.
+
+**Cons of A:** He cannot pick light or dark for the app alone.
+
 **B in full.** In Settings he picks Dark, Light or follow the phone; the app changes at once and remembers it on this phone. It costs a setting kept on the phone, the switch of theme, and a test for each of the three. Later, a second phone starts at follow the phone. No privacy, safety, scoring or licence consequence.
 
+**Pros of B:** Puts light or dark in his hands at little cost · Asks nothing about what travels with his account.
+
+**Cons of B:** A second phone starts at follow the phone.
+
 **C in full.** As B, and the choice is kept with his account, so a new phone signed in to it starts with it. It costs B plus a field on his account that S4a sends and reads, which its contract (FNS-005) does not list, so it is amended for it. Later, every setting that travels raises the same question, which is asked nowhere yet. No privacy, safety, scoring or licence consequence: a theme says nothing about him.
+
+**Pros of C:** A new phone starts with his choice.
+
+**Cons of C:** Needs FNS-005 amended for a new account field · Opens the question of which settings travel.
 
 ## Answer
 

@@ -24,9 +24,21 @@ The workout page has no place for words. In the prototype each lift has "+ Add a
 
 **A in full.** He sees "Add a note for next time" under a lift, a small box, and his note under "Last time" the next time. It costs a small to medium slice: a note table by movement apart from the workout tables (so a later sync of workouts cannot carry it), the box, the line and tests, including that no note reaches a log line. Later, whether a note is in any export is decided with the export of his data (Q8), not here; until then it is in none, and it is erased with his data. Privacy: what he writes stays on the phone and is never sent with a workout (FNS-005), shared or scored; the hint does not invite health details, though he may write them. No scoring or licence consequence.
 
+**Pros of A:** He gets the reminder he wrote · Free text about his body stays on the phone, apart from anything sent.
+
+**Cons of A:** Small to medium slice with its own table.
+
 **B in full.** He sees "Note for next time" under a lift, which opens a journal entry that names the lift, and his newest such entry under "Last time". It costs a small slice: a way into the journal with the lift's name, and a lookup of his newest entry for that lift, with no table of its own. Later, the notes follow every journal rule (FNS-003): on the phone only, the journal's export and erase, and its encryption when that comes. Privacy: as the journal; never sent, shared or scored. No safety, scoring or licence consequence.
 
+**Pros of B:** Small slice · Notes follow every journal rule.
+
+**Cons of B:** Lift notes mix into his journal.
+
 **C in full.** He sees no note. It costs nothing. Later, the note can be added on its own. No privacy, safety, scoring or licence consequence.
+
+**Pros of C:** Costs nothing.
+
+**Cons of C:** No note for next time.
 
 ## Answer
 

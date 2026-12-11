@@ -24,9 +24,21 @@ The prototype has two unrelated things called a PR: lifts a man types in for the
 
 **A in full.** He sees "Back squat, 275 for 5, 12 November" from his own logs. It costs a comparison over the sets FNS-004 stores, a rule for a first-ever lift, and tests. Later, the Board's lift boards need a share action per PR (ADR-0009). Privacy: private until he shares one. Scoring: whether a PR earns points is S4b's; nothing here scores. No safety or licence consequence.
 
+**Pros of A:** One meaning of PR, from what he really lifted · Nothing leaves the phone unless he shares.
+
+**Cons of A:** The lift boards need a share action per PR.
+
 **B in full.** He types his best squat, bench and deadlift; his group sees them on a board. It costs entry fields, a shared document and its rules. Later, the numbers are unchecked, so any score from them would need proof. Privacy: shared by choice when he types. Scoring as A. No safety or licence consequence.
 
+**Pros of B:** Quick to fill the lift boards.
+
+**Cons of B:** Typed numbers are unchecked · Any score from them would need proof.
+
 **C in full.** He sees his own worked-out PRs and, apart, the lifts he chose to share. It costs A and B and the share act. Later, two things to keep apart and explain. Privacy: the clearest, since sharing is explicit. Scoring as A. No safety or licence consequence.
+
+**Pros of C:** The clearest sharing.
+
+**Cons of C:** Costs A and B · Two kinds of PR to explain.
 
 ## Answer
 
