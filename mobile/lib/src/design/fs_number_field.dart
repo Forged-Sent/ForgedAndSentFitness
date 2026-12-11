@@ -168,14 +168,21 @@ class _FsNumberFieldState extends State<FsNumberField> {
               child: ExcludeSemantics(
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 6),
-                  child: Text(
-                    widget.hint,
-                    maxLines: 1,
-                    overflow: TextOverflow.fade,
-                    softWrap: false,
-                    style: FsWorkoutText.fieldValue.copyWith(
-                      color: colors.textMuted,
-                      fontWeight: FontWeight.w400,
+                  // Where the word is wider than the box, as "+ added" is
+                  // at the large text sizes, it is drawn smaller, by just
+                  // enough to fit, and never cut. Where it fits it is
+                  // drawn at its own size (decision Workout-Q21).
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      widget.hint,
+                      maxLines: 1,
+                      overflow: TextOverflow.fade,
+                      softWrap: false,
+                      style: FsWorkoutText.fieldValue.copyWith(
+                        color: colors.textMuted,
+                        fontWeight: FontWeight.w400,
+                      ),
                     ),
                   ),
                 ),
