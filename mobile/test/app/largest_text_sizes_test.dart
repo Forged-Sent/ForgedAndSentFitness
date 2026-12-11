@@ -23,6 +23,7 @@ import '../support/fs_test_support.dart';
 /// The phones the findings were seen on, in points.
 const Size _iphone17 = Size(402, 874);
 const Size _iphoneSe = Size(375, 667);
+const Size _iphoneProMax = Size(440, 956);
 
 /// The largest size under Larger Text on an iPhone.
 const double _largest = 3.12;
@@ -486,6 +487,77 @@ void main() {
         );
         expect(drawn.height, moreOrLessEquals(line.size.height));
         expect(drawn.left, tester.getRect(repsField(0, 0)).left - 6 - column);
+      });
+    }
+  });
+
+  group('5. the six tab labels', () {
+    const labels = <String>['TODAY', 'FUEL', 'TRAIN', 'WALK', 'BOARD', 'RALLY'];
+
+    for (final (name, size) in <(String, Size)>[
+      ('an iPhone SE', _iphoneSe),
+      ('an iPhone 17', _iphone17),
+      ('an iPhone 18 Pro Max', _iphoneProMax),
+    ]) {
+      testWidgets('stand apart at 3.12 times the text size on $name', (
+        tester,
+      ) async {
+        await pumpApp(tester, size: size, textScale: _largest);
+        expect(tester.takeException(), isNull);
+
+        for (var i = 0; i < labels.length; i++) {
+          final drawn = tester.getRect(find.text(labels[i]));
+          final ownTab = tester.getRect(tab(labels[i]));
+          // A gap at each side, inside its own tab.
+          expect(
+            drawn.left - ownTab.left,
+            greaterThanOrEqualTo(3.99),
+            reason: '${labels[i]} $drawn in $ownTab',
+          );
+          expect(
+            ownTab.right - drawn.right,
+            greaterThanOrEqualTo(3.99),
+            reason: '${labels[i]} $drawn in $ownTab',
+          );
+          // So two labels never touch.
+          if (i > 0) {
+            final before = tester.getRect(find.text(labels[i - 1]));
+            expect(
+              drawn.left - before.right,
+              greaterThanOrEqualTo(7.99),
+              reason: '${labels[i - 1]} $before, ${labels[i]} $drawn',
+            );
+          }
+        }
+      });
+    }
+
+    for (final (name, size, scale) in <(String, Size, double)>[
+      for (final (name, size) in _atDefault)
+        ('at the default size on $name', size, 1.0),
+      ('at the default size on a 320 by 568 screen', const Size(320, 568), 1.0),
+      ('at 1.3 times on a 320 by 568 screen', const Size(320, 568), 1.3),
+      ('at 2.0 times on the screen of the golden images', phone, 2.0),
+    ]) {
+      testWidgets('$name each is drawn at its own size, in the middle of its '
+          'tab', (tester) async {
+        await pumpApp(tester, size: size, textScale: scale);
+
+        for (final label in labels) {
+          final drawn = tester.getRect(find.text(label));
+          final line = paragraphOf(tester, find.text(label));
+          expect(
+            drawn.width,
+            moreOrLessEquals(line.getMaxIntrinsicWidth(double.infinity)),
+            reason: label,
+          );
+          expect(drawn.height, moreOrLessEquals(line.size.height));
+          expect(
+            drawn.center.dx,
+            moreOrLessEquals(tester.getRect(tab(label)).center.dx),
+            reason: label,
+          );
+        }
       });
     }
   });
