@@ -74,7 +74,10 @@ class FsTextArea extends StatelessWidget {
         decoration: InputDecoration(
           hintText: hint,
           hintStyle: FsText.body.copyWith(color: colors.textMuted),
-          hintMaxLines: 3,
+          // The hint is never cut short at a large text size: it takes
+          // the lines it needs, as many as the box itself may grow to,
+          // and the empty box grows with it (decision Workout-Q21).
+          hintMaxLines: maxLines,
           filled: true,
           fillColor: colors.background,
           contentPadding: const EdgeInsets.all(FsSpacing.card),
