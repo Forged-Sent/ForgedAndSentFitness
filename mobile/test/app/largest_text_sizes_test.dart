@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:forged_and_sent/src/design/fs_hero_header.dart';
 import 'package:forged_and_sent/src/design/fs_number_field.dart';
 import 'package:forged_and_sent/src/design/fs_page_bar.dart';
 import 'package:forged_and_sent/src/features/journal/presentation/write_it_down.dart';
@@ -558,6 +559,68 @@ void main() {
             reason: label,
           );
         }
+      });
+    }
+  });
+
+  group('6. the streak line on Today', () {
+    // With no streak yet. Its longest word is "YESTERDAY.".
+    final line = find.text('START TODAY. GRACE FOR YESTERDAY.');
+    final profile = heroButton(FsHeroActionKind.profile);
+    const words = <String>['START', 'TODAY.', 'GRACE', 'FOR', 'YESTERDAY.'];
+
+    /// Each word the line draws, line by line.
+    List<String> drawnWords(WidgetTester tester) => <String>[
+      for (final drawn in linesOf(tester, line)) ...drawn.split(' '),
+    ];
+
+    for (final (name, size) in <(String, Size)>[
+      ('an iPhone SE', _iphoneSe),
+      ('an iPhone 17', _iphone17),
+    ]) {
+      testWidgets('takes its own row above the round buttons, with every '
+          'word whole, at 3.12 times the text size on $name', (tester) async {
+        await pumpApp(tester, size: size, textScale: _largest);
+        expect(line, findsOneWidget);
+
+        // No word is broken: not "YE" and "STERDAY.".
+        expect(drawnWords(tester), words);
+        // The line is above the buttons, from the page's left margin, and
+        // may use the whole width; the buttons are still at the right.
+        final drawn = tester.getRect(line);
+        final button = tester.getRect(profile);
+        expect(drawn.bottom, lessThanOrEqualTo(button.top));
+        expect(drawn.left, 16);
+        expect(drawn.right, lessThanOrEqualTo(size.width - 16));
+        expect(drawn.right, greaterThan(button.left));
+        expect(button.right, size.width - 16);
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    testWidgets('stays beside the buttons where its words fit there at 3.12 '
+        'times the text size, on an iPhone 18 Pro Max', (tester) async {
+      await pumpApp(tester, size: _iphoneProMax, textScale: _largest);
+
+      expect(drawnWords(tester), words);
+      final drawn = tester.getRect(line);
+      final button = tester.getRect(profile);
+      expect(drawn.center.dy, moreOrLessEquals(button.center.dy));
+      expect(drawn.right, lessThan(button.left));
+    });
+
+    for (final (name, size) in _atDefault) {
+      testWidgets('at the default size on $name it is beside the buttons, on '
+          'their middle line', (tester) async {
+        await pumpApp(tester, size: size);
+
+        expect(drawnWords(tester), words);
+        final drawn = tester.getRect(line);
+        final button = tester.getRect(profile);
+        expect(drawn.left, 16);
+        expect(drawn.center.dy, moreOrLessEquals(button.center.dy));
+        expect(drawn.right, lessThan(button.left));
+        expect(button.right, size.width - 16);
       });
     }
   });
