@@ -1,0 +1,149 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:forged_and_sent/src/design/fs_hero_header.dart';
+import 'package:forged_and_sent/src/design/fs_theme.dart';
+
+import '../support/fs_test_support.dart';
+
+/// The page titles at the largest text sizes (record
+/// `2026-12-11-page-titles-that-break-inside-a-word`, choice A): every title
+/// stays in whole words; where one word is wider than the room, the whole
+/// title is drawn smaller, just enough for that word to fit. At the default
+/// size nothing changes.
+///
+/// Each title is the one its tab or page shows; Today's is drawn in the
+/// header's large layout.
+const _titles = <(String, bool)>[
+  ('Today’s Mission', true),
+  ('Train', false),
+  ('Fuel', false),
+  ('Walk', false),
+  ('Standings', false),
+  ('Rally', false),
+  ('Settings', false),
+  ('My journal', false),
+];
+
+/// The three iPhones the record names, in logical pixels.
+const _phones = <(String, Size)>[
+  ('iPhone SE (3rd generation)', Size(375, 667)),
+  ('iPhone 17', Size(402, 874)),
+  ('iPhone 18 Pro Max', Size(440, 956)),
+];
+
+Future<void> _pumpHeader(
+  WidgetTester tester, {
+  required String title,
+  required bool large,
+  required Size size,
+  required double scale,
+}) async {
+  tester.view.physicalSize = size;
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  await tester.pumpWidget(
+    MaterialApp(
+      theme: FsTheme.dark,
+      home: Builder(
+        builder: (context) => MediaQuery(
+          data: MediaQuery.of(
+            context,
+          ).copyWith(textScaler: TextScaler.linear(scale)),
+          child: Scaffold(
+            body: SingleChildScrollView(
+              child: FsHeroHeader(kicker: 'Kicker', title: title, large: large),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
+/// The title's own paragraph in the header.
+RenderParagraph _titleParagraph(WidgetTester tester, String title) {
+  final finder = find.descendant(
+    of: find.byType(FsHeroHeader),
+    matching: find.text(title.toUpperCase()),
+  );
+  expect(finder, findsOneWidget);
+  return tester.renderObject<RenderParagraph>(
+    find.descendant(of: finder, matching: find.byType(RichText)),
+  );
+}
+
+/// No word of [text] is broken across two lines in [paragraph]: each
+/// word's boxes all sit on one line.
+void _expectWholeWords(RenderParagraph paragraph, String text) {
+  for (final match in RegExp(r'\S+').allMatches(text)) {
+    final boxes = paragraph.getBoxesForSelection(
+      TextSelection(baseOffset: match.start, extentOffset: match.end),
+    );
+    final lines = boxes.map((b) => b.top.round()).toSet();
+    expect(
+      lines,
+      hasLength(1),
+      reason: '"${match.group(0)}" is broken across ${lines.length} lines',
+    );
+  }
+}
+
+void main() {
+  setUpAll(loadAppFonts);
+
+  for (final (phone, size) in _phones) {
+    for (final (title, large) in _titles) {
+      testWidgets('"$title" stays in whole words at 3.12 times on $phone', (
+        tester,
+      ) async {
+        await _pumpHeader(
+          tester,
+          title: title,
+          large: large,
+          size: size,
+          scale: 3.12,
+        );
+        _expectWholeWords(_titleParagraph(tester, title), title.toUpperCase());
+        expect(tester.takeException(), isNull);
+      });
+    }
+  }
+
+  for (final (title, large) in _titles) {
+    testWidgets('"$title" is drawn as before at the default size: a plain '
+        'title, nothing made smaller', (tester) async {
+      await _pumpHeader(
+        tester,
+        title: title,
+        large: large,
+        size: const Size(390, 844),
+        scale: 1,
+      );
+      final paragraph = find.text(title.toUpperCase());
+      expect(
+        find.ancestor(of: paragraph, matching: find.byType(FittedBox)),
+        findsNothing,
+      );
+      _expectWholeWords(_titleParagraph(tester, title), title.toUpperCase());
+    });
+  }
+
+  testWidgets('a screen reader still hears the title as a heading, in its '
+      'own words', (tester) async {
+    await _pumpHeader(
+      tester,
+      title: 'Standings',
+      large: false,
+      size: const Size(375, 667),
+      scale: 3.12,
+    );
+    final handle = tester.ensureSemantics();
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('Standings')),
+      matchesSemantics(label: 'Standings', isHeader: true),
+    );
+    handle.dispose();
+  });
+}

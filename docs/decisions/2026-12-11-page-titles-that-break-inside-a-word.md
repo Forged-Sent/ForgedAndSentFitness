@@ -36,7 +36,7 @@ The maintainer's message of 2026-12-11 in the project conversation, quoted as fa
 
 ## Consequences
 
-Not built yet: what A in full says to build is still to do, in a later change. Waits on it: the page titles of Today, Board and Settings (the page header shared by every tab, `fs_hero_header.dart`), and the design system's lines on the largest text sizes. Nothing else is held for it. It does not decide other words that may break at the largest sizes, such as a button or a line in a card, nor whether the device walk looks for words broken across lines. Board (FNS-006) and Settings (FNS-015) are proposed, not approved; only their page titles are asked about here.
+Built on branch `claude/s0-s3-follow-ups` (overnight 20, 2026-12-11): `FsHeroHeader` draws its title with `FsWholeWords`, with a test for each tab's title at 3.12 times on the three iPhones' widths and at the default size, and a line in the design system; the golden images are unchanged. Not seen on a phone. Waits on it: the page titles of Today, Board and Settings (the page header shared by every tab, `fs_hero_header.dart`), and the design system's lines on the largest text sizes. Nothing else is held for it. It does not decide other words that may break at the largest sizes, such as a button or a line in a card, nor whether the device walk looks for words broken across lines. Board (FNS-006) and Settings (FNS-015) are proposed, not approved; only their page titles are asked about here.
 
 ## Source
 

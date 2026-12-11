@@ -141,11 +141,20 @@ class FsHeroHeader extends StatelessWidget {
           if (lines.isNotEmpty) const SizedBox(height: FsSpacing.heroGap),
           Semantics(
             header: true,
-            child: Text(
-              title.toUpperCase(),
-              semanticsLabel: title,
-              style: (large ? FsText.heroTitleLarge : FsText.heroTitle)
-                  .copyWith(color: FsColors.heroInk),
+            // Every word of the title stays whole: where one is wider than
+            // the room at the largest text sizes, the whole title is drawn
+            // smaller, just enough for it to fit (record
+            // `2026-12-11-page-titles-that-break-inside-a-word`, A). Where
+            // every word fits, as at the default size, it is a plain Text.
+            child: LayoutBuilder(
+              builder: (BuildContext context, BoxConstraints constraints) =>
+                  FsWholeWords(
+                    title.toUpperCase(),
+                    semanticsLabel: title,
+                    width: constraints.maxWidth,
+                    style: (large ? FsText.heroTitleLarge : FsText.heroTitle)
+                        .copyWith(color: FsColors.heroInk),
+                  ),
             ),
           ),
           if (subtitle != null) ...<Widget>[
