@@ -87,7 +87,10 @@ class DriftDayRepository implements DayRepository {
   }
 
   @override
-  Future<int> storeArrived(String ownerId, List<CompletionEvent> events) {
+  Future<int> storeArrived(String ownerId, List<CompletionEvent> arrived) {
+    // One copy of the batch is checked and stored: a change the caller
+    // makes to its own list meanwhile reaches neither.
+    final events = List<CompletionEvent>.unmodifiable(arrived);
     // Checked before anything is stored: a batch of another owner's events
     // never reaches this owner's file.
     for (final event in events) {
