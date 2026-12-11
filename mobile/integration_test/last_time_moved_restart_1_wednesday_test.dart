@@ -79,6 +79,8 @@ void main() {
     final anyway = find.byKey(const ValueKey<String>('fs-finish-anyway'));
     for (var i = 0; i < 30; i++) {
       if (anyway.evaluate().isNotEmpty) {
+        // At the largest text sizes it is below the foot of the dialog.
+        await bringIntoView(tester, anyway);
         await tester.tap(anyway);
         await tester.pumpAndSettle();
         break;

@@ -58,6 +58,8 @@ void main() {
     await tester.pumpAndSettle();
     final anyway = find.byKey(const ValueKey<String>('fs-finish-anyway'));
     await pumpUntilFound(tester, anyway);
+    // At the largest text sizes it is below the foot of the dialog.
+    await bringIntoView(tester, anyway);
     await tester.tap(anyway);
     await tester.pumpAndSettle();
     await pumpUntilFound(tester, lockedSummary);

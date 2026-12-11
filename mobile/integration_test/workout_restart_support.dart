@@ -224,14 +224,38 @@ Future<void> pumpUntilGone(WidgetTester tester, Finder finder) async {
 }
 
 /// Opens the Train tab and waits for today's row.
+///
+/// At the largest text sizes the row starts below the foot of the screen,
+/// where the page has not built it: Train is then scrolled until the row
+/// is built and wholly on the screen. Where it is already on the screen,
+/// as at the default size, Train is not scrolled.
 Future<void> openTrain(WidgetTester tester) async {
   await tester.tap(trainTab);
   await tester.pumpAndSettle();
-  for (var i = 0; i < 100 && trainTodayRow.evaluate().isEmpty; i++) {
+  for (var i = 0; i < 100 && find.byType(TrainPage).evaluate().isEmpty; i++) {
     await tester.pump(const Duration(milliseconds: 100));
   }
   expect(find.byType(TrainPage), findsOneWidget);
+  for (var i = 0; i < 100 && trainTodayRow.evaluate().isEmpty; i++) {
+    await tester.pump(const Duration(milliseconds: 100));
+    if (i >= 20 && trainTodayRow.evaluate().isEmpty) {
+      await tester.drag(scrollableOf(TrainPage).first, const Offset(0, -200));
+      await tester.pumpAndSettle();
+    }
+  }
   expect(trainTodayRow, findsOneWidget);
+  await bringIntoView(tester, trainTodayRow);
+}
+
+/// Scrolls [finder]'s widget wholly onto the screen if any of it is below
+/// the screen's foot, and leaves the page as it is otherwise. Unlike
+/// `ensureVisible`, which always scrolls a widget to the top.
+Future<void> bringIntoView(WidgetTester tester, Finder finder) async {
+  await Scrollable.ensureVisible(
+    tester.element(finder),
+    alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+  );
+  await tester.pumpAndSettle();
 }
 
 /// Opens today's workout page from Train.

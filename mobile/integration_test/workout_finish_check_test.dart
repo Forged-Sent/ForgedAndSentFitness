@@ -71,6 +71,8 @@ void main() {
       withRir.first,
       200,
       scrollable: scrollableOf(WorkoutPage).first,
+      // At the largest text sizes the page is many screens long.
+      maxScrolls: 400,
     );
     await tester.pumpAndSettle();
     expect(withRir, findsWidgets);

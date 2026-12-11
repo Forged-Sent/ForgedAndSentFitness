@@ -210,10 +210,25 @@ Future<void> topOfToday(WidgetTester tester) => dragToTop(
 );
 
 /// How many of today's boxes the ring on Today counts as done. Brings
-/// Today to its top first.
+/// Today to its top first. At the largest text sizes the header is taller
+/// than the screen and the ring below it is not built there, so Today is
+/// then scrolled down until it is.
 Future<int> ringDone(WidgetTester tester) async {
   await topOfToday(tester);
-  return tester.widget<FsProgressRing>(find.byType(FsProgressRing)).done;
+  final ring = find.byType(FsProgressRing);
+  for (var i = 0; i < 20 && ring.evaluate().isEmpty; i++) {
+    await tester.drag(
+      find
+          .descendant(
+            of: find.byType(TodayPage),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+      const Offset(0, -200),
+    );
+    await tester.pumpAndSettle();
+  }
+  return tester.widget<FsProgressRing>(ring).done;
 }
 
 /// "1 of 2": the count beside [label] ("Spirit", "Body", "Brotherhood")

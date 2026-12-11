@@ -1,3 +1,4 @@
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forged_and_sent/src/features/journal/presentation/journal_view_model.dart';
 import 'package:integration_test/integration_test.dart';
@@ -22,7 +23,14 @@ void main() {
       expect(restartEntryRows, findsOneWidget);
       expect(find.text(journalNotSavedNotice), findsNothing);
 
-      // Opened, it holds every word that was written.
+      // Opened, it holds every word that was written. At the largest text
+      // sizes the row reaches below the screen.
+      await Scrollable.ensureVisible(
+        tester.element(restartEntryRows.first),
+        // Only if it reaches below the screen; the list stays put otherwise.
+        alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+      );
+      await tester.pumpAndSettle();
       await tester.tap(restartEntryRows.first);
       await tester.pumpAndSettle();
       expect(openEntryWords(tester), restartEntryWords);

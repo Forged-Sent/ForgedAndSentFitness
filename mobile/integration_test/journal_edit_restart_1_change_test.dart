@@ -1,3 +1,4 @@
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forged_and_sent/src/features/journal/presentation/journal_entry_page.dart';
 import 'package:forged_and_sent/src/features/journal/presentation/journal_view_model.dart';
@@ -38,7 +39,14 @@ void main() {
     await saveOpenEntryAs(tester, editEntryBefore);
     expect(rowsWith(editEntryBefore), findsOneWidget);
 
-    // Opened, it holds those words; they are changed and saved.
+    // Opened, it holds those words; they are changed and saved. At the
+    // largest text sizes the row reaches below the screen.
+    await Scrollable.ensureVisible(
+      tester.element(rowsWith(editEntryBefore).first),
+      // Only if it reaches below the screen; the list stays put otherwise.
+      alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+    );
+    await tester.pumpAndSettle();
     await tester.tap(rowsWith(editEntryBefore).first);
     await tester.pumpAndSettle();
     expect(find.byType(JournalEntryPage), findsOneWidget);
