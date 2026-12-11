@@ -104,7 +104,9 @@ class WorkoutPage extends ConsumerStatefulWidget {
 
 class _WorkoutPageState extends ConsumerState<WorkoutPage> {
   bool _busy = false;
-  bool _newDay = false;
+
+  /// The day it was when the page was opened.
+  late final LocalDate _openedOn;
 
   /// What could not be stored and has not been stored since, by what was
   /// being changed: one set's reps, one exercise's rest timer, the start,
@@ -150,6 +152,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
   @override
   void initState() {
     super.initState();
+    _openedOn = ref.read(todayDateProvider);
     _lifecycle;
   }
 
@@ -260,9 +263,22 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
     setState(() {
       _busy = false;
       _mark(_startChange, saved: outcome != StartOutcome.failed);
-      _newDay = outcome == StartOutcome.newDay;
     });
   }
+
+  /// Midnight passed between opening the page and Amen (FNS-004): the page
+  /// was opened on its own day, a lifting day, that day is over, and
+  /// nothing was started. Whether midnight came before he tapped Start,
+  /// while the prayer was open, or while the page was still loading, the
+  /// page says it is a new day. Read from what is true now, not kept: if
+  /// the clock is set back to the day, as after a change of time zone,
+  /// Start is offered again and the line goes; a clock set back to an
+  /// earlier day does not make it a new day.
+  bool _isNewDay(WorkoutView view) =>
+      _openedOn == widget.day &&
+      view.today.compareTo(widget.day) > 0 &&
+      view.session == null &&
+      (view.planDay?.isTrain ?? false);
 
   Future<void> _finish() async {
     if (_busy) return;
@@ -493,7 +509,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
                   key: const ValueKey<String>('fs-workout-row-not-durable'),
                   color: colors.danger,
                 ),
-              if (_newDay)
+              if (_isNewDay(view))
                 _Notice(
                   workoutNewDayNotice,
                   key: const ValueKey<String>('fs-workout-new-day'),
@@ -523,7 +539,10 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
                     onPressed: _busy ? null : _start,
                   ),
                 ),
-              ] else if (session == null && (planDay?.isTrain ?? false))
+              ] else if (session == null &&
+                  (planDay?.isTrain ?? false) &&
+                  // The new-day line says this already, and what to do.
+                  !_isNewDay(view))
                 _Notice(
                   view.day.compareTo(view.today) < 0
                       ? 'No workout was logged on this day.'

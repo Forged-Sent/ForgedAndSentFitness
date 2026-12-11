@@ -4162,7 +4162,8 @@
       "work": [
         "S3 Workout logging",
         "Finish closes the set boxes",
-        "A started workout opens without the program"
+        "A started workout opens without the program",
+        "Midnight before Start says it is a new day"
       ],
       "prompts": [
         "p07",
