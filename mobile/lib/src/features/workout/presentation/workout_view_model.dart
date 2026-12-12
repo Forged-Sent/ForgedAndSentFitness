@@ -746,23 +746,29 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
     // The finish time is the moment of the tap, not the moment its turn
     // comes behind the writes still queued.
     final now = tappedAt ?? ref.read(clockProvider).now();
+    // Everything is taken now, before any wait: he may leave the page and
+    // this view model be let go while the finish waits its turn. One store
+    // is checked and written.
+    final store = ref.read(localStoreProvider);
+    final workouts = store.workouts;
+    final alerts = _alerts;
     final shown = state.value?.session;
     // The workout that was checked before the finish, by its id.
     final id = sessionId ?? shown?.id;
     if (id == null) return false;
     if (key.sessionId != null && key.sessionId != id) return false;
-    if (sessionId != null) {
-      final WorkoutSession? target;
-      try {
-        target = await storedSession(sessionId);
-      } catch (_) {
-        return false;
+    final saved = await _write(() async {
+      if (sessionId != null) {
+        // Only this owner's workout of this page's day.
+        final target = await workouts.readSessionById(sessionId);
+        if (target == null ||
+            target.day != day ||
+            target.ownerId != store.ownerId) {
+          throw StateError('Not a workout of this page.');
+        }
       }
-      if (target == null) return false;
-    }
-    final workouts = _workouts;
-    final alerts = _alerts;
-    final saved = await _write(() => workouts.finishSession(id, now));
+      await workouts.finishSession(id, now);
+    });
     // A rest left running stops with the workout, and its alert with it.
     unawaited(alerts.sync());
     if (saved && ref.mounted) {

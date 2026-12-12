@@ -536,7 +536,7 @@ void main() {
 
     setUp(() async {
       final days = MemoryDayRepository();
-      workouts = MemoryWorkoutRepository(days);
+      workouts = _SlowWorkouts(days);
       final store = LocalStore(
         ownerId: 'local-test',
         days: days,
@@ -591,6 +591,31 @@ void main() {
         isFalse,
       );
       expect((await workouts.readSessionById('his-later'))!.finished, isFalse);
+    });
+
+    test('a finish by id still locks the workout if he leaves the page '
+        'while the sets before it are being stored', () async {
+      final slow = workouts as _SlowWorkouts;
+      const key = WorkoutKey(_monday, 'his');
+      final provider = workoutViewModelProvider(key);
+      final watching = container.listen(provider, (_, _) {});
+      await container.read(provider.future);
+      final model = container.read(provider.notifier);
+      final setId = (await workouts.readSessionById(
+        'his',
+      ))!.exercises.first.sets.first.id;
+
+      // A slow disk holds a set; he taps Finish, then leaves the page.
+      slow.gate = Completer<void>();
+      unawaited(model.setReps(setId, 5));
+      final finishing = model.finish('his');
+      watching.close();
+      await container.pump();
+      expect(container.read(provider.exists), isFalse);
+
+      slow.gate!.complete();
+      expect(await finishing, isTrue);
+      expect((await workouts.readSessionById('his'))!.finished, isTrue);
     });
 
     test('his own workout of the page\'s day is finished', () async {
