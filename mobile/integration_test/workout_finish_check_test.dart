@@ -66,17 +66,27 @@ void main() {
     expect(find.byType(FsNumberField), findsNothing);
     final withRir = find.textContaining('(RIR 2, rest 60 sec)');
     // More than one lift of the day is prescribed this way: the first
-    // one that comes into view is enough.
-    await tester.scrollUntilVisible(
-      withRir.first,
-      200,
-      scrollable: scrollableOf(WorkoutPage).first,
-      // At larger text sizes the page is many screens long; 50 is the
-      // default.
-      maxScrolls: largerText(tester) ? 400 : 50,
+    // one that comes into view is enough. The page builds only what is near
+    // the screen, so it is dragged until one such row is built: `.first`
+    // of a finder that finds nothing yet would throw, as it did at the
+    // largest text sizes.
+    final page = scrollableOf(WorkoutPage).first;
+    // At larger text sizes the page is many screens long.
+    final maxDrags = largerText(tester) ? 400 : 50;
+    for (var i = 0; withRir.evaluate().isEmpty && i < maxDrags; i++) {
+      final before = tester.state<ScrollableState>(page).position.pixels;
+      await tester.drag(page, const Offset(0, -200));
+      await tester.pump();
+      // At the end of the list a drag moves nothing: no row is left to build.
+      if (tester.state<ScrollableState>(page).position.pixels == before) break;
+    }
+    expect(
+      withRir,
+      findsWidgets,
+      reason: 'no row with "(RIR 2, rest 60 sec)" in the whole plan',
     );
+    await tester.ensureVisible(withRir.first);
     await tester.pumpAndSettle();
-    expect(withRir, findsWidgets);
     await dragToTop(tester, scrollableOf(WorkoutPage));
 
     // Decision Q11: the prayer first. A tap outside its box does nothing.
@@ -111,8 +121,7 @@ void main() {
       find.byKey(const ValueKey<String>('fs-finish-anyway')),
       findsNothing,
     );
-    await tester.tap(fix);
-    await tester.pumpAndSettle();
+    await showAndTap(tester, fix);
     expect(find.byType(FsDialog), findsNothing);
     expect(lockedSummary, findsNothing);
     expect((await sessionOn(tester, day))!.finished, isFalse);
@@ -134,8 +143,8 @@ void main() {
     await pumpUntilFound(tester, anyway);
     expect(dialogTitle(tester), 'Some sets will not be counted');
     expect(find.textContaining('a weight but no reps'), findsWidgets);
-    await tester.tap(back);
-    await tester.pumpAndSettle();
+    // At larger text sizes the dialog's buttons can be below its fold.
+    await showAndTap(tester, back);
     expect(find.byType(FsDialog), findsNothing);
     expect(lockedSummary, findsNothing);
     expect((await sessionOn(tester, day))!.finished, isFalse);
@@ -145,7 +154,7 @@ void main() {
     await tester.tap(finishWorkoutButton);
     await tester.pumpAndSettle();
     await pumpUntilFound(tester, anyway);
-    await tester.tap(anyway);
+    await showAndTap(tester, anyway);
     await tester.pumpAndSettle();
     await pumpUntilFound(tester, lockedSummary);
 
