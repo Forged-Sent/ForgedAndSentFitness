@@ -1557,6 +1557,26 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
       expect(await workouts.watchSessionsOn(ownerA, nov12).first, hasLength(1));
     });
 
+    test('a workout stored again under its id with other contents changes '
+        'nothing: the first one stands as it was', () async {
+      final start = DateTime(2026, 11, 12, 5);
+      await workouts.storeOtherWorkout(other('o2', start));
+      await workouts.storeOtherWorkout(
+        other(
+          'o2',
+          start,
+          finish: DateTime(2026, 11, 12, 6),
+          sendState: SendState.refused,
+          refusalReason: 'replayed',
+        ),
+      );
+      final stored = (await workouts.readSessionById('o2'))!;
+      expect(stored.finished, isFalse);
+      expect(stored.sendState, isNull);
+      expect(stored.refusalReason, isNull);
+      expect(await workouts.watchSessionsOn(ownerA, nov12).first, hasLength(1));
+    });
+
     test('a workout in progress has no send state; its finish puts it in '
         'the outbox, pending, with the finish', () async {
       final s = await workouts.startSession(

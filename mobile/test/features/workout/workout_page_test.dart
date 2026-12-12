@@ -2235,6 +2235,65 @@ void main() {
       expect(find.text('5 reps × 135 lb'), findsOneWidget);
     });
 
+    testWidgets('the workout on screen when Finish is tapped is the one '
+        'checked and locked, even if a later one becomes the day\'s while '
+        'its sets are being stored (S4a slice 4, W1)', (tester) async {
+      final app = await pumpApp(tester, clock: TestClock(liftingEvening));
+      await openTodaysWorkout(tester);
+      await startWorkout(tester);
+      final workouts = app.store.workouts as TestWorkoutRepository;
+      final tapped = (await app.savedSession(tester, _monday))!;
+
+      // Set 1 is whole once its reps are stored, and a slow disk holds them.
+      await typeNumber(tester, weightField(0, 0), '135');
+      workouts.hold();
+      await typeNumber(tester, repsField(0, 0), '5');
+      await _tapOnPage(tester, finishWorkoutButton);
+
+      // Meanwhile a workout started later the same day arrives, from his
+      // other phone: in progress, so it is now the one the day shows.
+      final later = liftingEvening.add(const Duration(minutes: 1));
+      final made = newSession('w-later', later, owner: tapped.ownerId);
+      await tester.runAsync(
+        () => workouts.storeOtherWorkout(
+          WorkoutSession(
+            id: made.id,
+            ownerId: made.ownerId,
+            day: _monday,
+            program: made.program,
+            planDay: made.planDay,
+            planWeek: made.planWeek,
+            title: made.title,
+            sessionType: made.sessionType,
+            minutes: made.minutes,
+            startedAtUtc: later.toUtc(),
+            startUtcOffset: later.timeZoneOffset,
+            finishEventId: '${made.id}-finish',
+            exercises: made.exercises,
+          ),
+        ),
+      );
+      // The page hears of it before the held save is let through.
+      await tester.pump();
+      workouts.release();
+      await tester.pumpAndSettle();
+      final anyway = find.byKey(const ValueKey<String>('fs-finish-anyway'));
+      if (anyway.evaluate().isNotEmpty) {
+        await tester.tap(anyway);
+        await tester.pumpAndSettle();
+      }
+
+      final stored = await tester.runAsync(
+        () async => (
+          await workouts.readSessionById(tapped.id),
+          await workouts.readSessionById('w-later'),
+        ),
+      );
+      expect(stored!.$1!.finished, isTrue);
+      expect(stored.$1!.exercises.first.sets.first.reps, 5);
+      expect(stored.$2!.finished, isFalse);
+    });
+
     testWidgets('if the workout cannot be read back before it is locked, '
         'nothing is finished and the page says so', (tester) async {
       final app = await pumpApp(tester, clock: TestClock(liftingEvening));
