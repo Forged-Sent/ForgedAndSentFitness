@@ -7328,7 +7328,8 @@
             "p16"
           ],
           "work": [
-            "S0 to S3 run on an iPhone simulator"
+            "S0 to S3 run on an iPhone simulator",
+            "Device tests at larger text sizes"
           ]
         },
         {
