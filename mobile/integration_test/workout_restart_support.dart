@@ -255,18 +255,79 @@ Future<void> openTrain(WidgetTester tester) async {
 bool largerText(WidgetTester tester) =>
     tester.platformDispatcher.textScaleFactor > 1.0;
 
-/// At larger text sizes, where [finder]'s one widget reaches below the foot
-/// of the screen, scrolls its list until the widget's foot is on the
-/// screen (`keepVisibleAtEnd`); the list stays put otherwise. It does not
-/// move a widget that is above the screen. At the default size it does
-/// nothing at all.
+/// At larger text sizes, where [finder]'s one widget reaches above the top
+/// or below the foot of the screen, scrolls its list just until the widget
+/// is whole on the screen: its top to the top of the list's window
+/// (`keepVisibleAtStart`), then its foot to the window's foot
+/// (`keepVisibleAtEnd`). The list stays put where the widget is whole on
+/// the screen already. At the default size it does nothing at all.
 Future<void> bringIntoView(WidgetTester tester, Finder finder) async {
   if (!largerText(tester)) return;
+  await Scrollable.ensureVisible(
+    tester.element(finder),
+    alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+  );
+  await tester.pump();
   await Scrollable.ensureVisible(
     tester.element(finder),
     alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
   );
   await tester.pumpAndSettle();
+}
+
+/// At larger text sizes only, brings [finder] onto the screen on [page]'s
+/// list before a test reads or taps it.
+///
+/// At a larger text size a page can be taller than the screen, and its
+/// list builds only what is on the screen, so a row or a button the test
+/// needs may not be built at all. The list is dragged 200 points at a
+/// time toward its end, or first toward its top with [fromTop], until
+/// [finder] is on the screen, for at most [steps] drags; where the list
+/// reaches an end first, the drags turn back. The widget is then brought
+/// whole into view, unless [bring] is false. The list is waited for
+/// first, since a page still loading its data has none. If the list never
+/// comes or the drags run out, the test fails here, naming [what]. At the
+/// default size it does nothing at all.
+Future<void> reachAtLargerText(
+  WidgetTester tester,
+  Finder finder, {
+  required Type page,
+  required String what,
+  bool fromTop = false,
+  bool bring = true,
+  int steps = 40,
+}) async {
+  if (!largerText(tester)) return;
+  final list = scrollableOf(page);
+  for (var i = 0; i < 100 && list.evaluate().isEmpty; i++) {
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+  expect(
+    list,
+    findsWidgets,
+    reason:
+        'At a larger text size, looking for $what: the page has no list '
+        'after ten seconds.',
+  );
+  var up = fromTop;
+  for (var i = 0; i < steps && finder.evaluate().isEmpty; i++) {
+    final position = tester.state<ScrollableState>(list.first).position;
+    if (up && position.pixels <= position.minScrollExtent + 0.5) {
+      up = false;
+    } else if (!up && position.pixels >= position.maxScrollExtent - 0.5) {
+      up = true;
+    }
+    await tester.drag(list.first, Offset(0, up ? 200 : -200));
+    await tester.pumpAndSettle();
+  }
+  expect(
+    finder,
+    findsWidgets,
+    reason:
+        'At a larger text size, $what was not on the screen after $steps '
+        'drags of the list.',
+  );
+  if (bring) await bringIntoView(tester, finder.first);
 }
 
 /// Opens today's workout page from Train.
@@ -283,24 +344,37 @@ Future<void> openTodaysWorkout(WidgetTester tester) async {
 
 /// At larger text sizes the workout page's top can be taller than the
 /// screen, so the list has not built the start button below it. Only then,
-/// the page is scrolled until the button is built and brought into view,
-/// or until what stands in its place once the day is started or finished
-/// (the clock, the locked summary) is built, for at most 30 steps. At the
-/// default size it does nothing at all.
+/// the page's list is waited for and dragged until the button is built,
+/// or what stands in its place once the day is started or finished (the
+/// clock, the locked summary), for at most 30 drags; the start button is
+/// then brought into view. Which of the three the page shows is for the
+/// test to check, as at the default size: a test that needs the button and
+/// finds the clock fails at its own next step. If none of the three is
+/// built after the drags, the test fails here. At the default size it does
+/// nothing at all.
 Future<void> reachStartAtLargerText(WidgetTester tester) async {
   if (!largerText(tester)) return;
-  bool reached() =>
-      startWorkoutButton.evaluate().isNotEmpty ||
-      workoutClock.evaluate().isNotEmpty ||
-      lockedSummary.evaluate().isNotEmpty;
-  for (var i = 0; i < 30 && !reached(); i++) {
-    await tester.drag(scrollableOf(WorkoutPage).first, const Offset(0, -200));
-    await tester.pumpAndSettle();
-  }
+  await reachAtLargerText(
+    tester,
+    find.byWidgetPredicate(
+      (Widget widget) => _startClockOrSummary.contains(widget.key),
+    ),
+    page: WorkoutPage,
+    what: 'the start button, the clock or the locked summary',
+    bring: false,
+    steps: 30,
+  );
   if (startWorkoutButton.evaluate().isNotEmpty) {
     await bringIntoView(tester, startWorkoutButton);
   }
 }
+
+/// The keys of [startWorkoutButton], [workoutClock] and [lockedSummary].
+final Set<Key> _startClockOrSummary = <Key>{
+  const ValueKey<String>('fs-start-workout'),
+  const ValueKey<String>('fs-workout-clock'),
+  const ValueKey<String>('fs-workout-locked'),
+};
 
 String trainTodaySubtitle(WidgetTester tester) =>
     tester.widget<FsChevronRow>(trainTodayRow).subtitle;
