@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import '../../../core/local_date.dart';
+import '../../../core/send_state.dart';
 import '../../today/data/day_repository.dart';
 import '../../today/domain/completion_event.dart';
 import '../domain/prescription.dart';
@@ -336,6 +337,8 @@ class MemoryWorkoutRepository implements WorkoutRepository {
           finishUtcOffset: now.timeZoneOffset,
           finishEventId: session.finishEventId,
           superset: List<int>.unmodifiable(session.superset),
+          // Into the workout outbox, with the finish.
+          sendState: SendState.pending,
           exercises: List<SessionExercise>.unmodifiable(<SessionExercise>[
             // A rest timer left running stops with the workout.
             for (final exercise in session.exercises)
@@ -362,7 +365,15 @@ class MemoryWorkoutRepository implements WorkoutRepository {
         _sessions
             .where((s) => s.ownerId == ownerId && s.day.compareTo(before) < 0)
             .toList()
-          ..sort((a, b) => b.day.compareTo(a.day));
+          // Newest day first, and within a day the workout started last
+          // first, as the Drift store reads them: "last time" is one
+          // workout's sets, never a mix.
+          ..sort((a, b) {
+            final byDay = b.day.compareTo(a.day);
+            if (byDay != 0) return byDay;
+            final byStart = b.startedAtUtc.compareTo(a.startedAtUtc);
+            return byStart != 0 ? byStart : a.id.compareTo(b.id);
+          });
     final found = <String, LastTime>{};
     for (final session in earlier) {
       final onThisDay = <String, List<LastSet>>{};
@@ -393,12 +404,143 @@ class MemoryWorkoutRepository implements WorkoutRepository {
     return found;
   }
 
+  /// The workout a day shows: the one in progress, the one started last
+  /// if more than one is; or else the one finished last.
   WorkoutSession? _find(String ownerId, LocalDate day) {
+    WorkoutSession? open;
+    WorkoutSession? finished;
+    for (final session in _on(ownerId, day)) {
+      if (!session.finished) {
+        if (open == null || !session.startedAtUtc.isBefore(open.startedAtUtc)) {
+          open = session;
+        }
+      } else if (finished == null ||
+          !session.finishedAtUtc!.isBefore(finished.finishedAtUtc!)) {
+        finished = session;
+      }
+    }
+    return open ?? finished;
+  }
+
+  /// Every workout of [day], in the order they were started.
+  List<WorkoutSession> _on(String ownerId, LocalDate day) => <WorkoutSession>[
+    for (final session in _sessions)
+      if (session.ownerId == ownerId && session.day == day) session,
+  ]..sort((a, b) => a.startedAtUtc.compareTo(b.startedAtUtc));
+
+  WorkoutSession? _byId(String sessionId) {
     for (final session in _sessions) {
-      if (session.ownerId == ownerId && session.day == day) return session;
+      if (session.id == sessionId) return session;
     }
     return null;
   }
+
+  @override
+  Stream<List<WorkoutSession>> watchSessionsOn(String ownerId, LocalDate day) =>
+      _watch(() => _on(ownerId, day));
+
+  @override
+  Stream<List<WorkoutSummary>> watchSummariesAfter(
+    String ownerId,
+    LocalDate day,
+  ) => _watch(
+    () =>
+        (<WorkoutSession>[
+              for (final session in _sessions)
+                if (session.ownerId == ownerId &&
+                    session.day.compareTo(day) > 0)
+                  session,
+            ]..sort((a, b) {
+              final byDay = a.day.compareTo(b.day);
+              return byDay != 0
+                  ? byDay
+                  : a.startedAtUtc.compareTo(b.startedAtUtc);
+            }))
+            .map((s) => s.summary)
+            .toList(),
+  );
+
+  @override
+  Stream<List<WorkoutSummary>> watchSummariesBefore(
+    String ownerId,
+    LocalDate day,
+  ) => _watch(
+    () =>
+        (<WorkoutSession>[
+              for (final session in _sessions)
+                if (session.ownerId == ownerId &&
+                    session.day.compareTo(day) < 0)
+                  session,
+            ]..sort((a, b) {
+              final byDay = a.day.compareTo(b.day);
+              return byDay != 0
+                  ? byDay
+                  : a.startedAtUtc.compareTo(b.startedAtUtc);
+            }))
+            .map((s) => s.summary)
+            .toList(),
+  );
+
+  @override
+  Stream<WorkoutSession?> watchSessionById(String sessionId) =>
+      _watch(() => _byId(sessionId));
+
+  @override
+  Future<WorkoutSession?> readSessionById(String sessionId) =>
+      _inTurn(() async => _byId(sessionId));
+
+  @override
+  Future<void> storeOtherWorkout(WorkoutSession session) => _inTurn(() async {
+    if (_byId(session.id) != null) return;
+    // An exercise id already held, or a set id already held, is refused,
+    // also twice within this workout, as SQLite's keys refuse it in the
+    // Drift store: an edit by that id must reach one row. Exercises and
+    // sets are two tables there, so an exercise may share an id with a set.
+    final exerciseIds = <String>{
+      for (final s in _sessions)
+        for (final e in s.exercises) e.id,
+    };
+    final setIds = <String>{
+      for (final s in _sessions)
+        for (final e in s.exercises)
+          for (final x in e.sets) x.id,
+    };
+    for (final e in session.exercises) {
+      if (!exerciseIds.add(e.id)) {
+        throw StateError('An exercise with the id ${e.id} is held.');
+      }
+      for (final x in e.sets) {
+        if (!setIds.add(x.id)) {
+          throw StateError('A set with the id ${x.id} is held.');
+        }
+      }
+    }
+    _sessions.add(
+      WorkoutSession(
+        id: session.id,
+        ownerId: session.ownerId,
+        day: session.day,
+        program: session.program,
+        planDay: session.planDay,
+        planWeek: session.planWeek,
+        title: session.title,
+        sessionType: session.sessionType,
+        minutes: session.minutes,
+        startedAtUtc: session.startedAtUtc,
+        startUtcOffset: session.startUtcOffset,
+        finishedAtUtc: session.finishedAtUtc,
+        finishUtcOffset: session.finishUtcOffset,
+        finishEventId: session.finishEventId,
+        superset: List<int>.unmodifiable(session.superset),
+        exercises: List<SessionExercise>.unmodifiable(session.exercises),
+        sendState: session.finished
+            ? (session.sendState ?? SendState.pending)
+            : null,
+        refusalReason: session.finished ? session.refusalReason : null,
+      ),
+    );
+    _changes.add(null);
+  });
 
   void _changeSet(String setId, SessionSet Function(SessionSet) change) {
     for (var i = 0; i < _sessions.length; i++) {
@@ -447,6 +589,7 @@ class MemoryWorkoutRepository implements WorkoutRepository {
     finishEventId: session.finishEventId,
     superset: List<int>.unmodifiable(session.superset),
     exercises: List<SessionExercise>.unmodifiable(exercises),
+    sendState: session.sendState,
   );
 
   static SessionExercise _copyExercise(

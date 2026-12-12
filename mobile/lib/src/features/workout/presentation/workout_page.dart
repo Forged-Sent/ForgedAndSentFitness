@@ -91,7 +91,16 @@ const double _maxAddedWeightLb = 400;
 /// is in progress, and a locked summary once it is finished. The
 /// prototype's `drawWorkoutPageNow`.
 class WorkoutPage extends ConsumerStatefulWidget {
-  const WorkoutPage({super.key, required this.day, required this.onBack});
+  const WorkoutPage({
+    super.key,
+    required this.day,
+    required this.onBack,
+    this.sessionId,
+  });
+
+  /// One workout of [day] by its id, when the day has more than one; null
+  /// for the workout the day shows.
+  final String? sessionId;
 
   /// The local day the page is for. A session belongs to the day it was
   /// started on.
@@ -105,6 +114,8 @@ class WorkoutPage extends ConsumerStatefulWidget {
 }
 
 class _WorkoutPageState extends ConsumerState<WorkoutPage> {
+  WorkoutKey get _key => WorkoutKey(widget.day, widget.sessionId);
+
   bool _busy = false;
 
   /// The day it was when the page was opened.
@@ -168,7 +179,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
   );
 
   WorkoutViewModel get _model =>
-      ref.read(workoutViewModelProvider(widget.day).notifier);
+      ref.read(workoutViewModelProvider(_key).notifier);
 
   @override
   void initState() {
@@ -302,6 +313,16 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
       (view.planDay?.isTrain ?? false);
 
   Future<void> _finish() async {
+    // The workout on screen when he tapped: it is the one checked and
+    // finished, whatever the day shows by the time the saves are done.
+    final tappedOn = ref
+        .read(workoutViewModelProvider(_key))
+        .value
+        ?.session
+        ?.id;
+    // When he tapped: the time the workout is finished at, however long
+    // the saves and the check before it take.
+    final tappedAt = ref.read(clockProvider).now();
     if (_busy) return;
     // The keyboard closes with the boxes: what the box he was in shows
     // from here on is what is stored.
@@ -311,7 +332,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
       _finishing = true;
     });
     try {
-      await _finishNow();
+      await _finishNow(tappedOn, tappedAt);
     } finally {
       // Whichever way it ended. After a finish that was stored the boxes
       // stay closed until the page is redrawn with the summary: see
@@ -328,7 +349,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
   bool _boxesClosed(WorkoutSession session) =>
       _finishing || _finished == session.id;
 
-  Future<void> _finishNow() async {
+  Future<void> _finishNow(String? tappedOn, DateTime tappedAt) async {
     // A workout is locked as the store holds it, so two things come first.
     // Every set he entered has to be stored: one the store does not hold
     // would be lost for good. And the check below is made on the session
@@ -349,7 +370,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
       }
       answered = _answered;
       try {
-        session = await _model.storedSession();
+        session = await _model.storedSession(tappedOn);
       } catch (_) {
         // What would be locked could not be read, so nothing is finished.
         if (!mounted) return;
@@ -392,7 +413,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
       }
     }
     final finishing = session.id;
-    final saved = await _model.finish();
+    final saved = await _model.finish(finishing, tappedAt);
     if (!mounted) return;
     setState(() {
       _busy = false;
@@ -458,7 +479,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
 
   @override
   Widget build(BuildContext context) {
-    final state = ref.watch(workoutViewModelProvider(widget.day));
+    final state = ref.watch(workoutViewModelProvider(_key));
     final view = state.value;
     final alertsOff = ref.watch(restAlertsOffProvider).value ?? false;
     final alertsLate = ref.watch(restAlertsLateProvider).value ?? false;
@@ -472,33 +493,56 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
       ),
     );
 
+    // Loading, a failed load and a workout not on this phone scroll, as the
+    // rest of the page does, so the largest text never cuts them off.
     if (view == null) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          bar,
-          Padding(
-            padding: const EdgeInsets.all(FsSpacing.page),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(
-                  state.hasError
-                      ? 'This workout could not be loaded.'
-                      : 'Loading the workout…',
-                  style: FsText.body.copyWith(color: colors.text),
-                ),
-                if (state.hasError) ...<Widget>[
-                  const SizedBox(height: 14),
-                  FsButton.ghost(
-                    label: 'Try again',
-                    onPressed: () => _model.retry(),
+      return SingleChildScrollView(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            bar,
+            Padding(
+              padding: const EdgeInsets.all(FsSpacing.page),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    state.hasError
+                        ? 'This workout could not be loaded.'
+                        : 'Loading the workout…',
+                    style: FsText.body.copyWith(color: colors.text),
                   ),
+                  if (state.hasError) ...<Widget>[
+                    const SizedBox(height: 14),
+                    FsButton.ghost(
+                      label: 'Try again',
+                      onPressed: () => _model.retry(),
+                    ),
+                  ],
                 ],
-              ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
+      );
+    }
+
+    if (view.notFound) {
+      return SingleChildScrollView(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            bar,
+            Padding(
+              padding: const EdgeInsets.all(FsSpacing.page),
+              child: Text(
+                'This workout is not on this phone.',
+                key: const ValueKey<String>('fs-workout-not-found'),
+                style: FsText.body.copyWith(color: colors.text),
+              ),
+            ),
+          ],
+        ),
       );
     }
 

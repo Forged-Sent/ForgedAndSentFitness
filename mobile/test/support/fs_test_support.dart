@@ -198,6 +198,12 @@ class TestWorkoutRepository extends MemoryWorkoutRepository {
   }
 
   @override
+  Future<WorkoutSession?> readSessionById(String sessionId) async {
+    if (failSessionReads) throw StateError('The test refused this read.');
+    return super.readSessionById(sessionId);
+  }
+
+  @override
   Future<WorkoutSession> startSession(NewSession session) async {
     _refuse();
     return super.startSession(session);
