@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:forged_and_sent/main.dart' as app;
 import 'package:forged_and_sent/src/design/fs_button.dart';
 import 'package:forged_and_sent/src/features/terms/presentation/terms_page.dart';
 import 'package:forged_and_sent/src/features/today/presentation/today_page.dart';
 import 'package:integration_test/integration_test.dart';
+
+import 'restart_support.dart' show launchApp;
 
 /// The first-launch terms page on a device (FNS-005, S4a-Q1; S4a slice 2).
 ///
@@ -33,7 +34,8 @@ void main() {
 
   testWidgets('a fresh install opens on the terms page, and Today only once '
       'he agrees', (tester) async {
-    await app.main();
+    // As the launcher starts it, with no agreement kept on the phone.
+    await launchApp(tester, termsAgreed: false);
     await tester.pumpAndSettle();
     await pumpUntilFound(tester, find.byType(TermsPage));
 

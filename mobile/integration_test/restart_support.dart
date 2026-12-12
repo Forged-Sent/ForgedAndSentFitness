@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forged_and_sent/main.dart' as app;
+import 'package:forged_and_sent/src/core/clock.dart';
 import 'package:forged_and_sent/src/design/fs_box_row.dart';
 import 'package:forged_and_sent/src/design/fs_button.dart';
 import 'package:forged_and_sent/src/features/devotional/presentation/devotional_page.dart';
 import 'package:forged_and_sent/src/features/today/presentation/today_page.dart';
+import 'package:forged_and_sent/src/features/today/presentation/today_view_model.dart';
 
 /// Shared by the two halves of the restart test (P05 acceptance 6:
 /// complete, kill, relaunch, on the Android emulator).
@@ -33,15 +36,57 @@ final Finder amenButton = find.byKey(const ValueKey<String>('fs-amen'));
 Finder scrollableOf(Type page) =>
     find.descendant(of: find.byType(page), matching: find.byType(Scrollable));
 
-/// Starts the app as the launcher does and waits for Today's boxes.
-Future<void> startApp(WidgetTester tester) async {
-  await app.startApp(testTermsAgreed: true);
+/// Starts the app as the launcher does, on [clock] if one is given, and
+/// lets its first frames settle. It does not wait for any page.
+///
+/// With no [clock] it is `main()`, which is `startApp()` with the phone's
+/// own clock, and with an agreement to the current terms kept on the
+/// phone first (`termsAgreedForStart` in `main.dart`). A test clock is refused by a release build (`clockForStart`
+/// in `main.dart`); these tests run in debug mode.
+///
+/// **Every device test starts the app here,** or in
+/// `startAppOnLiftingDay` (`workout_restart_support.dart`), or, for the
+/// older build of the upgrade test, in `startOlderAppOnLiftingDay`
+/// (`upgrade_support.dart`). [startApp] here and `startAppOn` in
+/// `device_walk_support.dart` call this. So whatever must happen before
+/// the app starts in every device test is written once in each of those
+/// three, and `test/device_walk/app_start_test.dart` fails if a test
+/// starts the app anywhere else.
+Future<void> launchApp(
+  WidgetTester tester, {
+  Clock? clock,
+  bool termsAgreed = true,
+}) async {
+  // Unless [termsAgreed] is false, as in the terms tests, the phone holds
+  // an agreement to the current terms (S4a slice 2's seam), so the
+  // first-launch terms page does not stand before Today.
+  await app.startApp(testClock: clock, testTermsAgreed: termsAgreed);
   await tester.pumpAndSettle();
-  for (var i = 0; i < 100 && find.byType(FsBoxRow).evaluate().isEmpty; i++) {
+}
+
+/// Starts the app as the launcher does and waits for Today to have its
+/// day.
+///
+/// It asks the page's own state, not the screen. At the phone's default
+/// text size the boxes are on screen as soon as the day is loaded. At a
+/// large text size they start below the foot of the screen, where the
+/// page has not built them yet, and "a box is on screen" never came true
+/// (seen on 2026-12-09 on an iPhone simulator at its largest text size).
+Future<void> startApp(WidgetTester tester) async {
+  await launchApp(tester);
+  bool loaded() {
+    final app = find.byType(MaterialApp);
+    if (app.evaluate().isEmpty) return false;
+    return ProviderScope.containerOf(
+      tester.element(app),
+    ).read(todayViewModelProvider).hasValue;
+  }
+
+  for (var i = 0; i < 100 && !loaded(); i++) {
     await tester.pump(const Duration(milliseconds: 100));
   }
   expect(find.byType(TodayPage), findsOneWidget);
-  expect(find.byType(FsBoxRow), findsWidgets);
+  expect(loaded(), isTrue, reason: 'Today did not load its day.');
 }
 
 /// Waits, for up to ten seconds, until [reached] is true, and fails saying

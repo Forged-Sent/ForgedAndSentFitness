@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'fs_colors.dart';
 import 'fs_icons.dart';
@@ -21,6 +22,13 @@ class FsShellDestination {
 /// `.tabbar`). The bar holds six tabs, more than Material's
 /// `NavigationBar` is meant for, so it is drawn here.
 ///
+/// The phone draws its own status bar (the clock, the signal, the battery)
+/// over the brand bar. Because that bar is dark in both themes, the shell
+/// asks the phone for light figures in both. Left to itself `MaterialApp`
+/// asks for dark figures whenever the theme is light, and an iPhone in
+/// light appearance then draws them black on the bar, where they cannot be
+/// read.
+///
 /// This widget knows nothing about routing. The router passes the current
 /// index, the page and what to do when a tab is tapped.
 class FsShell extends StatelessWidget {
@@ -37,31 +45,46 @@ class FsShell extends StatelessWidget {
   final ValueChanged<int> onSelect;
   final Widget child;
 
+  /// What the shell asks of the phone for its status bar: what is behind
+  /// it is dark (an iPhone reads that), so its figures are light (an
+  /// Android phone reads that). The framework reads this from whatever is
+  /// drawn at the top of the screen, on every frame, after `MaterialApp`
+  /// has asked for its own default.
+  ///
+  /// It is the very request `MaterialApp` makes by itself in the dark
+  /// theme, and differs from its request in the light theme in the status
+  /// bar alone. So what is asked for the phone's own bar at the foot of
+  /// an Android screen is what was asked before, in both themes.
+  static const SystemUiOverlayStyle statusBar = SystemUiOverlayStyle.light;
+
   @override
   Widget build(BuildContext context) {
     final inset = MediaQuery.paddingOf(context);
-    return Scaffold(
-      backgroundColor: FsColors.of(context).background,
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          _BrandBar(topInset: inset.top),
-          Expanded(
-            // The bars already cover the status bar and the home indicator.
-            child: MediaQuery.removePadding(
-              context: context,
-              removeTop: true,
-              removeBottom: true,
-              child: child,
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: statusBar,
+      child: Scaffold(
+        backgroundColor: FsColors.of(context).background,
+        body: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            _BrandBar(topInset: inset.top),
+            Expanded(
+              // The bars already cover the status bar and the home indicator.
+              child: MediaQuery.removePadding(
+                context: context,
+                removeTop: true,
+                removeBottom: true,
+                child: child,
+              ),
             ),
-          ),
-          _TabBar(
-            destinations: destinations,
-            currentIndex: currentIndex,
-            onSelect: onSelect,
-            inset: inset,
-          ),
-        ],
+            _TabBar(
+              destinations: destinations,
+              currentIndex: currentIndex,
+              onSelect: onSelect,
+              inset: inset,
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -169,6 +192,9 @@ class _Tab extends StatelessWidget {
   final bool current;
   final VoidCallback onTap;
 
+  /// The least space between a label and each side of its tab.
+  static const double _labelGap = 4;
+
   @override
   Widget build(BuildContext context) {
     final color = current ? FsColors.tabActive : FsColors.tabInactive;
@@ -201,14 +227,21 @@ class _Tab extends StatelessWidget {
               FsIcon(destination.icon, color: color),
               const SizedBox(height: 3),
               // Six tabs share the width, so a label shrinks before it
-              // spills when the text size is turned up.
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  destination.label.toUpperCase(),
-                  maxLines: 1,
-                  softWrap: false,
-                  style: FsText.tabLabel.copyWith(color: color),
+              // spills when the text size is turned up. It keeps a gap at
+              // each side inside its tab, so that at the largest sizes
+              // two labels never touch and read as one word (decision
+              // Workout-Q21). A label that fits with the gap is drawn at
+              // its own size, in the middle of its tab.
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: _labelGap),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    destination.label.toUpperCase(),
+                    maxLines: 1,
+                    softWrap: false,
+                    style: FsText.tabLabel.copyWith(color: color),
+                  ),
                 ),
               ),
             ],
