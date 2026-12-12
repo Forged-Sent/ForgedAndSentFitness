@@ -472,7 +472,18 @@ void main() {
     );
 
     // He checks the devotional again: the tap replaces d2, one longer, and
-    // the box shows it at once.
+    // the box shows it at once, also on a screen already watching the day.
+    final heard = expectLater(
+      store.days.watchDay(owner, nov12),
+      emitsThrough(
+        predicate<DayRecord>(
+          (d) =>
+              d.isDone(DayItems.devotional) &&
+              d.items[DayItems.devotional]!.latestEventId == tap,
+          'the devotional checked by the tap',
+        ),
+      ),
+    );
     await store.days.record(
       CompletionEvent(
         id: tap,
@@ -484,6 +495,7 @@ void main() {
         utcOffset: const Duration(hours: -7),
       ),
     );
+    await heard;
     shown = await store.days.watchDay(owner, nov12).first;
     expect(shown.isDone(DayItems.devotional), isTrue);
     expect(shown.items[DayItems.devotional]!.latestEventId, tap);
