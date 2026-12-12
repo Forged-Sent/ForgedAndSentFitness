@@ -910,7 +910,6 @@ flowchart LR
 
 ### mobile/lib/src/features/today/domain/completion_event.dart
 
-- class CompletionEvent
 - class ItemState
 - fn hashCode()
 - class DayRecord
