@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forged_and_sent/src/alerts/rest_alerts.dart';
+import 'package:forged_and_sent/src/app/active_store.dart';
 import 'package:forged_and_sent/src/app/forged_sent_app.dart';
 import 'package:forged_and_sent/src/app/local_store.dart';
 import 'package:forged_and_sent/src/core/clock.dart';
@@ -18,7 +19,11 @@ import 'package:forged_and_sent/src/features/devotional/data/devotional_library.
 import 'package:forged_and_sent/src/features/devotional/presentation/devotional_page.dart';
 import 'package:forged_and_sent/src/features/journal/data/memory_journal_repository.dart';
 import 'package:forged_and_sent/src/features/journal/domain/journal_entry.dart';
+import 'package:forged_and_sent/src/features/session/application/session.dart';
 import 'package:forged_and_sent/src/features/settings/data/settings_repository.dart';
+import 'package:forged_and_sent/src/features/terms/application/terms_gate.dart';
+import 'package:forged_and_sent/src/features/terms/data/phone_agreement_store.dart';
+import 'package:forged_and_sent/src/features/terms/domain/terms.dart';
 import 'package:forged_and_sent/src/features/today/data/memory_day_repository.dart';
 import 'package:forged_and_sent/src/features/today/data/today_content.dart';
 import 'package:forged_and_sent/src/features/today/domain/completion_event.dart';
@@ -327,14 +332,16 @@ Future<void> writeItDown(WidgetTester tester, String text) async {
   await tapVisible(tester, journalSave);
 }
 
-/// A store for a widget test. Its owner is `local-test`.
+/// A store for a widget test. Its owner is `local-test`, the signed-out
+/// profile, unless the test names another, such as an account's uid.
 LocalStore testStore({
   TestDayRepository? days,
   TestJournalRepository? journal,
+  String ownerId = 'local-test',
 }) {
   final dayStore = days ?? TestDayRepository();
   return LocalStore(
-    ownerId: 'local-test',
+    ownerId: ownerId,
     days: dayStore,
     journal: journal ?? TestJournalRepository(),
     settings: MemorySettingsRepository(),
@@ -551,12 +558,191 @@ class FakeRestAlerts implements RestAlerts {
   }
 }
 
+/// An account's own store whose file marks the current terms as recorded on
+/// his account, as it is after his first sign-in on this phone. A test that
+/// starts the app with his session restored gives it, so the app opens
+/// past the terms page. [onClose] is told when the app closes the file.
+Future<LocalStore> agreedAccountStore(
+  String uid, {
+  void Function()? onClose,
+}) async {
+  final store = testStore(ownerId: uid);
+  await store.settings.setRecordedAgreement(currentTermsVersion);
+  if (onClose == null) return store;
+  return LocalStore(
+    ownerId: store.ownerId,
+    days: store.days,
+    journal: store.journal,
+    settings: store.settings,
+    workouts: store.workouts,
+    close: () async {
+      onClose();
+      await store.close();
+    },
+  );
+}
+
+/// A session repository for widget tests: nobody signed in until a test
+/// signs someone in, and every way in answers as the test sets it.
+class FakeSessionRepository implements SessionRepository {
+  FakeSessionRepository({SessionState? signedInAs})
+    : _current = signedInAs ?? const SignedOut();
+
+  SessionState _current;
+  final StreamController<SessionState> _changes =
+      StreamController<SessionState>.broadcast();
+
+  /// When set, the next sign-in or account throws it, and it is cleared.
+  SessionFailure? failNext;
+
+  /// When false, the server cannot be reached for an agreement record.
+  bool reachable = true;
+
+  /// Every agreement record made on the server: uid and version.
+  final List<(String, String)> agreements = <(String, String)>[];
+
+  /// Every way in that was tried, by name.
+  final List<String> attempts = <String>[];
+
+  /// The password resets asked for.
+  final List<String> resets = <String>[];
+
+  /// The accounts made with an email address, by address: the password.
+  final Map<String, String> passwords = <String, String>{};
+
+  @override
+  SessionState get current => _current;
+
+  @override
+  Stream<SessionState> get changes => _changes.stream;
+
+  /// Signs [state] in, or out, as Firebase would on its own.
+  void setCurrent(SessionState state) {
+    _current = state;
+    _changes.add(state);
+  }
+
+  Future<SignedIn> _in(String attempt, SignedIn state) async {
+    attempts.add(attempt);
+    final failure = failNext;
+    if (failure != null) {
+      failNext = null;
+      throw failure;
+    }
+    setCurrent(state);
+    return state;
+  }
+
+  static String uidOf(String email) =>
+      'uid${email.toLowerCase().codeUnits.fold<int>(7, (a, b) => (a * 31 + b) & 0x7fffffff)}';
+
+  @override
+  Future<SignedIn> signInWithApple() => _in(
+    'apple',
+    const SignedIn(uid: 'appleUid1', method: SignInMethod.apple),
+  );
+
+  @override
+  Future<SignedIn> signInWithGoogle() => _in(
+    'google',
+    const SignedIn(uid: 'googleUid1', method: SignInMethod.google),
+  );
+
+  @override
+  Future<SignedIn> signInWithEmail(String email, String password) async {
+    if (failNext == null && passwords[email.trim()] != password) {
+      failNext = const SessionFailure(SessionProblem.wrongCredentials);
+    }
+    return _in(
+      'email',
+      SignedIn(
+        uid: uidOf(email.trim()),
+        method: SignInMethod.password,
+        email: email.trim(),
+      ),
+    );
+  }
+
+  /// The names given when an account was made, by uid.
+  final Map<String, String> names = <String, String>{};
+
+  @override
+  Future<SignedIn> createAccount(
+    String email,
+    String password,
+    String name,
+  ) async {
+    if (failNext == null && passwords.containsKey(email.trim())) {
+      failNext = const SessionFailure(SessionProblem.emailInUse);
+    }
+    final state = await _in(
+      'create',
+      SignedIn(
+        uid: uidOf(email.trim()),
+        method: SignInMethod.password,
+        email: email.trim(),
+      ),
+    );
+    passwords[email.trim()] = password;
+    names[state.uid] = name;
+    return state;
+  }
+
+  @override
+  Future<void> sendPasswordReset(String email) async => resets.add(email);
+
+  @override
+  Future<AgreementRecord> recordAgreement(
+    String version, {
+    required String uid,
+  }) async {
+    recordCalls++;
+    final state = _current;
+    if (state is! SignedIn || state.uid != uid || !reachable) {
+      return AgreementRecord.unreachable;
+    }
+    if (refuseRecords) return AgreementRecord.refused;
+    if (!agreements.contains((state.uid, version))) {
+      agreements.add((state.uid, version));
+    }
+    return AgreementRecord.recorded;
+  }
+
+  /// How many times an agreement record was asked for, made or not.
+  int recordCalls = 0;
+
+  /// When true, the server answers every agreement record with a refusal.
+  bool refuseRecords = false;
+
+  @override
+  Future<void> signOut() async => setCurrent(const SignedOut());
+}
+
 /// What a test holds on to after starting the app.
 class AppHarness {
-  AppHarness({required this.store, required this.clock, this.restAlerts});
+  AppHarness({
+    required this.store,
+    required this.clock,
+    required this.sessions,
+    required this.agreements,
+    Map<String, LocalStore>? accountStores,
+    this.restAlerts,
+  }) : accountStores = accountStores ?? <String, LocalStore>{};
 
+  /// The store the app started with: the signed-out profile's, unless the
+  /// test started it with another.
   final LocalStore store;
   final TestClock clock;
+
+  /// Who is signed in, and every way in.
+  final FakeSessionRepository sessions;
+
+  /// The agreement kept on the phone.
+  final MemoryPhoneAgreementStore agreements;
+
+  /// The stores of the accounts that signed in, by uid, as the app opened
+  /// them.
+  final Map<String, LocalStore> accountStores;
 
   /// The phone's rest alerts, if the test gave the app any.
   final RestAlerts? restAlerts;
@@ -603,6 +789,7 @@ Future<AppHarness> relaunchApp(
   WidgetTester tester,
   AppHarness app, {
   ThemeMode themeMode = ThemeMode.dark,
+  String? termsVersion,
 }) async {
   await tester.pumpWidget(const SizedBox.shrink());
   await tester.pump();
@@ -612,6 +799,10 @@ Future<AppHarness> relaunchApp(
     clock: app.clock,
     themeMode: themeMode,
     restAlerts: app.restAlerts,
+    sessions: app.sessions,
+    agreements: app.agreements,
+    accountStores: app.accountStores,
+    termsVersion: termsVersion,
   );
 }
 
@@ -620,6 +811,13 @@ Future<AppHarness> relaunchApp(
 /// The app gets a [testStore], a clock fixed at [referenceTime] and event
 /// ids `e1`, `e2`, ... unless the test passes its own. It has no rest
 /// alerts, as in the web preview, unless the test passes [restAlerts].
+///
+/// The terms seam: unless [termsAgreed] is false, the phone already holds
+/// an agreement to the current terms, made at the clock's time, so the app
+/// opens past the first-launch terms page as it does after his first
+/// launch. A test of the page itself passes false. [agreements] carries
+/// the phone's agreement over a relaunch. Nobody is signed in unless
+/// [sessions] says so.
 Future<AppHarness> pumpApp(
   WidgetTester tester, {
   Size size = phone,
@@ -632,6 +830,11 @@ Future<AppHarness> pumpApp(
   TestClock? clock,
   DevotionalLibrary? library,
   RestAlerts? restAlerts,
+  bool termsAgreed = true,
+  MemoryPhoneAgreementStore? agreements,
+  FakeSessionRepository? sessions,
+  Map<String, LocalStore>? accountStores,
+  String? termsVersion,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -639,16 +842,50 @@ Future<AppHarness> pumpApp(
   tester.platformDispatcher.textScaleFactorTestValue = textScale;
   addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
 
+  final theClock = clock ?? TestClock();
   final harness = AppHarness(
     store: store ?? testStore(),
-    clock: clock ?? TestClock(),
+    clock: theClock,
     restAlerts: restAlerts,
+    sessions: sessions ?? FakeSessionRepository(),
+    accountStores: accountStores,
+    agreements:
+        agreements ??
+        MemoryPhoneAgreementStore(
+          termsAgreed
+              ? PhoneAgreement(
+                  version: currentTermsVersion,
+                  agreedAt: theClock.now(),
+                )
+              : null,
+        ),
   );
   var issued = 0;
+  LocalStore? signedOutProfile;
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
-        localStoreProvider.overrideWithValue(harness.store),
+        startupStoreProvider.overrideWithValue(harness.store),
+        accountStoreOpenerProvider.overrideWithValue(
+          (String uid) async => harness.accountStores.putIfAbsent(
+            uid,
+            () => testStore(ownerId: uid),
+          ),
+        ),
+        // The signed-out profile's own store: the one the app started with,
+        // unless that is an account's, which is never the profile's.
+        profileStoreOpenerProvider.overrideWithValue(
+          () async => ActiveStore.isAccountOwner(harness.store.ownerId)
+              ? (signedOutProfile ??= testStore())
+              : harness.store,
+        ),
+        sessionRepositoryProvider.overrideWithValue(harness.sessions),
+        phoneAgreementStoreProvider.overrideWithValue(harness.agreements),
+        startupPhoneAgreementProvider.overrideWithValue(
+          harness.agreements.kept,
+        ),
+        if (termsVersion != null)
+          termsVersionProvider.overrideWithValue(termsVersion),
         clockProvider.overrideWithValue(harness.clock),
         if (restAlerts != null)
           restAlertsProvider.overrideWithValue(restAlerts),

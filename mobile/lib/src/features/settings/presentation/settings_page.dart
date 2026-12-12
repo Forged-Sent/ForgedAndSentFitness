@@ -10,25 +10,33 @@ import '../../../design/fs_section_head.dart';
 import '../../../design/fs_tokens.dart';
 import '../../../design/fs_typography.dart';
 import '../../devotional/domain/devotional.dart';
+import '../../session/application/session.dart';
+import '../../terms/application/terms_gate.dart';
+import '../../terms/domain/terms.dart';
 import '../../today/presentation/today_view_model.dart';
 
 /// What Settings says when a change to a setting could not be saved. The
 /// reading says the same when Amen could not be saved.
 const String settingNotSavedNotice = 'That did not save. Try again.';
 
-/// Settings, as far as build step S1 needs them: the switch that shows
-/// preview point values (decision Q5), the scripture credits, and the way
-/// to the developer's build status page.
+/// Settings: the switch that shows preview point values (decision Q5), his
+/// account (S4a: the way to sign in, or who is signed in), the terms he
+/// agreed to, the scripture credits, and the way to the developer's build
+/// status page.
 class SettingsPage extends ConsumerStatefulWidget {
   const SettingsPage({
     super.key,
     required this.onBack,
     required this.onOpenStatus,
     required this.onOpenJournal,
+    this.onSignIn,
   });
 
   final VoidCallback onBack;
   final VoidCallback onOpenStatus;
+
+  /// Opens the sign-in screen. Without it, no way to sign in is shown.
+  final VoidCallback? onSignIn;
 
   /// Opens his private journal.
   final VoidCallback onOpenJournal;
@@ -72,6 +80,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     final colors = FsColors.of(context);
     final showPoints = ref.watch(showPreviewPointsProvider).value ?? false;
     final note = FsText.bodySmall.copyWith(color: colors.textMuted);
+    final session = ref.watch(currentSessionProvider);
+    final agreement = ref.watch(phoneAgreementProvider);
 
     return ListView(
       padding: EdgeInsets.zero,
@@ -172,6 +182,69 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               ),
               const SizedBox(height: FsSpacing.block),
               FsCard(
+                key: const ValueKey<String>('fs-settings-account'),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    const FsSectionHead(title: 'Account'),
+                    const SizedBox(height: 6),
+                    if (session case SignedIn(
+                      :final email,
+                      :final method,
+                    )) ...<Widget>[
+                      Text(
+                        'Signed in with ${_methodName(method)}'
+                        '${email == null ? '' : ' as $email'}.',
+                        style: FsText.body.copyWith(color: colors.text),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        '${ref.watch(accountAgreementProvider).state == AccountAgreementState.owed ? 'Your agreement to the terms is sent to your account when the server can be reached.' : 'Your agreement to the terms is recorded on your account on the server.'} '
+                        'Everything else you record is kept in your own file '
+                        'on this phone and is not sent yet.',
+                        key: const ValueKey<String>('fs-settings-account-note'),
+                        style: note,
+                      ),
+                    ] else ...<Widget>[
+                      Text(
+                        'Not signed in. Everything is kept on this phone only.',
+                        style: note,
+                      ),
+                      if (widget.onSignIn != null) ...<Widget>[
+                        const SizedBox(height: 10),
+                        FsButton.ghost(
+                          key: const ValueKey<String>('fs-settings-sign-in'),
+                          label: 'Sign in',
+                          onPressed: widget.onSignIn,
+                        ),
+                      ],
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(height: FsSpacing.block),
+              FsCard(
+                key: const ValueKey<String>('fs-settings-legal'),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    const FsSectionHead(title: 'Legal'),
+                    const SizedBox(height: 6),
+                    Text(termsPlaceholder, style: note),
+                    const SizedBox(height: 6),
+                    Text(
+                      agreement == null
+                          ? 'Not agreed on this phone yet.'
+                          : 'Version ${agreement.version}. You agreed on '
+                                '${_dayText(agreement.agreedAt)}.',
+                      key: const ValueKey<String>('fs-settings-agreed'),
+                      style: FsText.body.copyWith(color: colors.text),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: FsSpacing.block),
+              FsCard(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: <Widget>[
@@ -204,3 +277,28 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     );
   }
 }
+
+String _methodName(SignInMethod method) => switch (method) {
+  SignInMethod.apple => 'Apple',
+  SignInMethod.google => 'Google',
+  SignInMethod.password => 'email',
+};
+
+const List<String> _months = <String>[
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
+
+/// "9 December 2026": the day he agreed, by the phone's clock.
+String _dayText(DateTime time) =>
+    '${time.day} ${_months[time.month - 1]} ${time.year}';

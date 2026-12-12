@@ -4,10 +4,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'src/alerts/open_rest_alerts.dart';
 import 'src/alerts/rest_alerts.dart';
+import 'src/app/active_store.dart';
 import 'src/app/forged_sent_app.dart';
-import 'src/app/local_store.dart';
 import 'src/app/open_local_store.dart';
+import 'src/app/startup_session.dart';
 import 'src/core/clock.dart';
+import 'src/features/session/application/session.dart';
+import 'src/features/terms/application/terms_gate.dart';
+import 'src/features/terms/data/phone_agreement_store.dart';
+import 'src/features/terms/domain/terms.dart';
 import 'src/features/workout/application/rest_alert_keeper.dart';
 import 'src/firebase/forged_firebase_runtime.dart';
 
@@ -32,30 +37,77 @@ Clock? clockForStart(Clock? requested, {required bool releaseMode}) {
   return requested;
 }
 
+/// Whether the app starts with an agreement to the current terms already
+/// on the phone: the terms seam for the device tests.
+///
+/// The first-launch terms page (FNS-005, S4a-Q1) comes before every other
+/// screen, so a device test that starts the app and goes to Today asks for
+/// this. It is asked for only by Dart code that calls [startApp] with it:
+/// the support files of the device tests under `integration_test/`, which
+/// are not part of an app build. A release build refuses it outright, as
+/// it refuses a requested clock.
+bool termsAgreedForStart(bool requested, {required bool releaseMode}) {
+  if (requested && releaseMode) {
+    throw StateError('A release build asks for the terms on the page only.');
+  }
+  return requested;
+}
+
 /// Starts the app. [testClock] is for the restart test on the emulator,
 /// which has to run on a lifting day whatever day it really is; see
 /// [clockForStart] for why a release build can never be given one.
-Future<void> startApp({Clock? testClock}) async {
+/// [testTermsAgreed] keeps an agreement to the current terms on the phone
+/// before the first frame, at the start's own time; see
+/// [termsAgreedForStart].
+Future<void> startApp({Clock? testClock, bool testTermsAgreed = false}) async {
   WidgetsFlutterBinding.ensureInitialized();
   final clock = clockForStart(testClock, releaseMode: kReleaseMode);
+  final agreeFirst = termsAgreedForStart(
+    testTermsAgreed,
+    releaseMode: kReleaseMode,
+  );
   const mode = String.fromEnvironment('FS_ENV', defaultValue: 'preview');
 
-  // The member's local storage is opened, and read from once, before the
-  // first frame, so a box he checked yesterday is checked when Today first
-  // appears. If it cannot be opened or read the app still starts, saves
-  // nothing, and says so.
-  final (:store, :storageFailed) = await openLocalStoreOrFallback();
+  // The agreement kept on the phone is read before the first frame, so the
+  // first screen is the terms page when it should be, and only then.
+  // If its folder cannot be reached, the page is still shown, and what he
+  // agrees to is kept for as long as the app runs.
+  PhoneAgreementStore agreements;
+  try {
+    agreements = await openPhoneAgreementStore();
+  } catch (_) {
+    agreements = MemoryPhoneAgreementStore();
+  }
+  if (agreeFirst) {
+    await agreements.save(
+      PhoneAgreement(
+        version: currentTermsVersion,
+        agreedAt: (clock ?? const SystemClock()).now(),
+      ),
+    );
+  }
+  final agreement = await agreements.read();
 
   // The rest timer's alert: local notifications on Android and iOS, none
   // in the web preview. Nothing is asked of him here. He is asked, once,
   // when he first starts a rest timer.
   final restAlerts = openRestAlerts();
 
-  void start(String mode, {String? startupError}) {
+  void start(
+    String mode,
+    StartupStore startup,
+    SessionRepository sessions, {
+    String? startupError,
+  }) {
     runApp(
       ProviderScope(
         overrides: [
-          localStoreProvider.overrideWithValue(store),
+          startupStoreProvider.overrideWithValue(startup.store),
+          accountStoreOpenerProvider.overrideWithValue(openAccountStore),
+          profileStoreOpenerProvider.overrideWithValue(openLocalStore),
+          sessionRepositoryProvider.overrideWithValue(sessions),
+          phoneAgreementStoreProvider.overrideWithValue(agreements),
+          startupPhoneAgreementProvider.overrideWithValue(agreement),
           restAlertsProvider.overrideWithValue(restAlerts),
           if (clock != null) ...[
             clockProvider.overrideWithValue(clock),
@@ -71,14 +123,22 @@ Future<void> startApp({Clock? testClock}) async {
         child: ForgedSentApp(
           mode: mode,
           startupError: startupError,
-          storageFailed: storageFailed,
+          storageFailed: startup.storageFailed,
         ),
       ),
     );
   }
 
+  // The member's local storage is opened, and read from once, before the
+  // first frame, so a box he checked yesterday is checked when Today first
+  // appears. If it cannot be opened or read the app still starts, saves
+  // nothing, and says so.
   if (mode == 'preview') {
-    start('preview');
+    start(
+      'preview',
+      await openLocalStoreOrFallback(),
+      const PreviewSessionRepository(),
+    );
     return;
   }
   if (mode != 'emulator') {
@@ -86,15 +146,59 @@ Future<void> startApp({Clock? testClock}) async {
     // unavailable. Never silently fall back from emulator to cloud.
     start(
       'unsupported',
+      await openLocalStoreOrFallback(),
+      const PreviewSessionRepository(),
       startupError: 'Cloud Firebase modes are disabled in this build.',
     );
     return;
   }
 
-  try {
-    await ForgedFirebaseRuntime.connectEmulators();
-    start('emulator');
-  } catch (error) {
-    start('emulator', startupError: 'Emulator startup check failed.');
-  }
+  await _connectAndStart(start);
 }
+
+/// Connects to the emulators and starts the app on the session Auth
+/// restored.
+///
+/// If Auth cannot start, nobody's file is opened: the phone may hold a
+/// session Auth could not read, and his file must not be shown as the
+/// signed-out profile's, nor the profile's in place of his. The app shows
+/// only that sign-in could not start, with Try again, which runs this
+/// again.
+Future<void> _connectAndStart(
+  void Function(
+    String mode,
+    StartupStore startup,
+    SessionRepository sessions, {
+    String? startupError,
+  })
+  start,
+) async {
+  final SessionRepository sessions;
+  final String? healthError;
+  try {
+    (:sessions, :healthError) = await ForgedFirebaseRuntime.connectEmulators();
+  } catch (error) {
+    runApp(SessionStartFailedApp(onRetry: () => _connectAndStart(start)));
+    return;
+  }
+  // A session the phone kept opens his own file, never the signed-out
+  // profile's (FNS-005: "locked to his account"), also when the emulators'
+  // check failed. The session is read again once the file is open: if it
+  // changed meanwhile, that file is closed and the right one opened, so the
+  // app never starts on the previous owner's file.
+  // Every open is checked again, the last one too (H3).
+  final startup = await openStartupForSession(
+    () => sessions.current,
+    openStartupStore,
+  );
+  start('emulator', startup, sessions, startupError: healthError);
+}
+
+/// The store the app starts with for [session]: his own file, or the
+/// signed-out profile's; a store that keeps nothing if neither opens.
+Future<StartupStore> openStartupStore(SessionState session) =>
+    openLocalStoreOrFallback(
+      session is SignedIn
+          ? () => openAccountStore(session.uid)
+          : openLocalStore,
+    );

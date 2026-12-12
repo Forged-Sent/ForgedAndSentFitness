@@ -3,12 +3,22 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/clock.dart';
+import '../design/fs_button.dart';
+import '../design/fs_colors.dart';
 import '../design/fs_theme.dart';
+import '../design/fs_tokens.dart';
+import '../design/fs_typography.dart';
+import '../features/session/application/session.dart';
+import '../features/session/application/session_actions.dart';
+import '../features/terms/application/terms_gate.dart';
 import '../features/workout/application/rest_alert_keeper.dart';
+import 'active_store.dart';
 import 'fs_router.dart';
+import 'local_store.dart';
 
-/// The app. It must sit under a `ProviderScope` that supplies
-/// `localStoreProvider`; `main` and the tests each do that.
+/// The app. It must sit under a `ProviderScope` that supplies the store it
+/// starts with, the session repository and the agreement kept on the phone;
+/// `main` and the tests each do that.
 class ForgedSentApp extends ConsumerStatefulWidget {
   const ForgedSentApp({
     super.key,
@@ -33,10 +43,33 @@ class ForgedSentApp extends ConsumerStatefulWidget {
 }
 
 class _ForgedSentAppState extends ConsumerState<ForgedSentApp> {
-  late final GoRouter _router = buildFsRouter(
+  /// Whether the phone holds an agreement to the current terms, and whether
+  /// the box on the sign-in screen is ticked, for the router, which reads
+  /// both on every navigation and when they change.
+  late final ValueNotifier<bool> _termsAgreed = ValueNotifier<bool>(
+    ref.read(termsAgreedProvider),
+  );
+  late final ValueNotifier<bool> _signInAssent = ValueNotifier<bool>(
+    ref.read(signInAssentProvider),
+  );
+  late final Listenable _routerRefresh = Listenable.merge(<Listenable>[
+    _termsAgreed,
+    _signInAssent,
+  ]);
+
+  /// The router, and the owner whose screens it holds. A new owner gets a
+  /// new router: every tab's stack, and every page's state in it (a journal
+  /// entry being written, a set being typed), goes with the old owner.
+  late GoRouter _router = _newRouter();
+  late String _routerOwner = ref.read(activeStoreProvider).ownerId;
+
+  GoRouter _newRouter() => buildFsRouter(
     mode: widget.mode,
     startupError: widget.startupError,
     storageFailed: widget.storageFailed,
+    termsAgreed: () => _termsAgreed.value,
+    signInAssented: () => _signInAssent.value,
+    refresh: _routerRefresh,
   );
 
   /// Coming back to the app after midnight: Today must not still show
@@ -48,6 +81,7 @@ class _ForgedSentAppState extends ConsumerState<ForgedSentApp> {
     onResume: () {
       ref.read(todayDateProvider.notifier).refresh();
       _syncRestAlerts();
+      _followSession(ref.read(currentSessionProvider));
     },
   );
 
@@ -59,19 +93,104 @@ class _ForgedSentAppState extends ConsumerState<ForgedSentApp> {
     // put in line with the stored rest timers: one alert for each that is
     // still running, none for any other. This asks him nothing.
     _syncRestAlerts();
+    ref.listenManual<bool>(termsAgreedProvider, (bool? before, bool now) {
+      _termsAgreed.value = now;
+    });
+    ref.listenManual<bool>(signInAssentProvider, (bool? before, bool now) {
+      _signInAssent.value = now;
+    });
+    // A new owner's store shown: his screens start afresh, and anything his
+    // file notes as owed is made.
+    ref.listenManual<LocalStore>(activeStoreProvider, (
+      LocalStore? before,
+      LocalStore now,
+    ) {
+      if (now.ownerId == _routerOwner) return;
+      // What was known of the last owner's agreement, and the box he may
+      // have ticked on the sign-in screen, are not the next owner's.
+      ref
+          .read(accountAgreementProvider.notifier)
+          .set(AccountAgreement.notKnown);
+      ref.read(signInAssentProvider.notifier).set(false);
+      final old = _router;
+      setState(() {
+        _routerOwner = now.ownerId;
+        _router = _newRouter();
+      });
+      WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
+      _settleOwedAgreement();
+    });
+    // Whoever is signed in, his own file is the one shown; when nobody is,
+    // the signed-out profile's (FNS-005). This follows every change of
+    // session, from a screen or from Firebase, and the one the phone
+    // restored.
+    ref.listenManual<SessionState>(currentSessionProvider, (
+      SessionState? before,
+      SessionState now,
+    ) {
+      _followSession(now);
+    }, fireImmediately: true);
   }
 
   void _syncRestAlerts() => ref.read(restAlertKeeperProvider).sync();
+
+  Future<void> _followSession(SessionState session) async {
+    // The first call comes while the app is being built, when no provider
+    // may change: it waits one turn of the event loop.
+    await Future<void>.value();
+    if (!mounted) return;
+    // No file could be opened at start: the app runs on a store that keeps
+    // nothing and shows the status page (FNS-002). Whoever the session
+    // names, no file is opened again behind it.
+    if (widget.storageFailed) return;
+    final stores = ref.read(activeStoreProvider.notifier);
+    try {
+      switch (session) {
+        case SignedIn(:final uid):
+          await stores.showAccount(uid);
+        case SignedOut():
+          await stores.showProfile();
+      }
+      await _settleOwedAgreement();
+    } catch (_) {
+      // His file could not be opened: the status says so, nothing of anyone
+      // is shown, and the app offers to try again.
+    }
+  }
+
+  /// Makes the record of the terms his file notes as owed, if any (FNS-005,
+  /// K16).
+  Future<void> _settleOwedAgreement() async {
+    try {
+      await ref.read(sessionActionsProvider).settleOwedAgreement();
+    } catch (_) {
+      // The note stays, and is tried again next time.
+    }
+  }
 
   @override
   void dispose() {
     _lifecycle.dispose();
     _router.dispose();
+    _termsAgreed.dispose();
+    _signInAssent.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    final status = ref.watch(storeStatusProvider);
+    final session = ref.watch(currentSessionProvider);
+    final account = ref.watch(accountAgreementProvider);
+    // Signed in, his file is shown only once it is known to hold his own
+    // agreement: until it has been read, nothing of his is shown, and if it
+    // cannot be read the app offers to try again. The terms page is the
+    // router's when his file holds none.
+    final accountUnsettled =
+        !widget.storageFailed &&
+        session is SignedIn &&
+        !account.asksForTerms &&
+        !account.settledFor(session.uid);
     return MaterialApp.router(
       title: 'Forged & Sent',
       // The corner ribbon would sit on top of the brand bar.
@@ -80,6 +199,157 @@ class _ForgedSentAppState extends ConsumerState<ForgedSentApp> {
       darkTheme: FsTheme.dark,
       themeMode: widget.themeMode,
       routerConfig: _router,
+      // While a new owner's file opens, nothing of anyone is shown: the
+      // terms page excepted, which holds nothing of an owner. If it cannot
+      // be opened, the app says so and offers to try again, on the terms
+      // page too, where agreeing needs his file.
+      builder: (BuildContext context, Widget? child) {
+        if (widget.storageFailed) return child ?? const SizedBox.shrink();
+        if (status == StoreStatus.ready && accountUnsettled) {
+          return _StoreNotReady(
+            failed:
+                account.state == AccountAgreementState.unreadable &&
+                account.uid == session.uid,
+            onRetry: _settleOwedAgreement,
+          );
+        }
+        if (status == StoreStatus.ready ||
+            (status == StoreStatus.opening && !_termsAgreed.value)) {
+          return child ?? const SizedBox.shrink();
+        }
+        return _StoreNotReady(
+          failed: status == StoreStatus.failed,
+          onRetry: () => _followSession(ref.read(currentSessionProvider)),
+        );
+      },
+    );
+  }
+}
+
+/// Shown in place of every screen while his file opens, or if it cannot.
+class _StoreNotReady extends StatelessWidget {
+  const _StoreNotReady({required this.failed, required this.onRetry});
+
+  final bool failed;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = FsColors.of(context);
+    return Scaffold(
+      backgroundColor: colors.background,
+      body: SafeArea(
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(FsSpacing.page),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    failed
+                        ? 'Your file on this phone could not be opened.'
+                        : 'Opening your file on this phone…',
+                    key: const ValueKey<String>('fs-store-not-ready'),
+                    textAlign: TextAlign.center,
+                    style: FsText.body.copyWith(color: colors.text),
+                  ),
+                ),
+                if (failed) ...<Widget>[
+                  const SizedBox(height: 16),
+                  FsButton(
+                    key: const ValueKey<String>('fs-store-retry'),
+                    label: 'Try again',
+                    onPressed: onRetry,
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The whole app when Firebase Authentication could not start in emulator
+/// mode: no file of anyone is opened or shown, since whether the phone
+/// holds a session is not known. Try again starts it again.
+class SessionStartFailedApp extends StatefulWidget {
+  const SessionStartFailedApp({
+    super.key,
+    required this.onRetry,
+    this.themeMode = ThemeMode.system,
+  });
+
+  final Future<void> Function() onRetry;
+  final ThemeMode themeMode;
+
+  @override
+  State<SessionStartFailedApp> createState() => _SessionStartFailedAppState();
+}
+
+class _SessionStartFailedAppState extends State<SessionStartFailedApp> {
+  bool _trying = false;
+
+  Future<void> _retry() async {
+    if (_trying) return;
+    setState(() => _trying = true);
+    try {
+      await widget.onRetry();
+    } finally {
+      if (mounted) setState(() => _trying = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'Forged & Sent',
+      debugShowCheckedModeBanner: false,
+      theme: FsTheme.light,
+      darkTheme: FsTheme.dark,
+      themeMode: widget.themeMode,
+      home: Builder(
+        builder: (BuildContext context) {
+          final colors = FsColors.of(context);
+          return Scaffold(
+            backgroundColor: colors.background,
+            body: SafeArea(
+              child: Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(FsSpacing.page),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      Semantics(
+                        liveRegion: true,
+                        child: Text(
+                          'Sign-in could not start on this phone, so nothing '
+                          'of yours is shown. Start the Firebase emulators, '
+                          'then try again.',
+                          key: const ValueKey<String>(
+                            'fs-session-start-failed',
+                          ),
+                          textAlign: TextAlign.center,
+                          style: FsText.body.copyWith(color: colors.text),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      FsButton(
+                        key: const ValueKey<String>('fs-session-start-retry'),
+                        label: 'Try again',
+                        onPressed: _trying ? null : _retry,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
+      ),
     );
   }
 }

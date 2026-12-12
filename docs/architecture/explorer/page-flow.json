@@ -1955,7 +1955,7 @@
       "evidence": [
         {
           "path": "mobile/lib/src/app/fs_router.dart",
-          "contains": "initialLocation: startupError == null && !storageFailed"
+          "contains": "final home = startupError == null && !storageFailed"
         }
       ],
       "work": [
@@ -1975,7 +1975,7 @@
           "evidence": [
             {
               "path": "mobile/lib/src/app/fs_router.dart",
-              "contains": "initialLocation: startupError == null && !storageFailed"
+              "contains": "final home = startupError == null && !storageFailed"
             }
           ]
         },
@@ -1985,7 +1985,7 @@
           "evidence": [
             {
               "path": "mobile/lib/src/app/fs_router.dart",
-              "contains": "initialLocation: startupError == null && !storageFailed"
+              "contains": "final home = startupError == null && !storageFailed"
             }
           ]
         }
@@ -5772,8 +5772,8 @@
       "group": "account",
       "availability": "planned",
       "outcome": "Agree to the terms once, and again when they change.",
-      "gap": "Not started. The prototype stores the agreement in private settings and does not enforce it on writes. S4a builds the 18+ box on the sign-in screen with placeholder text and, by the answer of 2026-12-08 (S4a-Q1, A), a terms page at first launch, before anything else, whose agreement is kept on the phone.",
-      "nextAction": "Approve S4a (FNS-005); slice 2 of prompt P19 then builds the first-launch page and the sign-in box. The terms text waits on S4b (B16).",
+      "gap": "Built in a draft, not on main: S4a slice 2 (branch claude/s4a-slice-02-session, built before FNS-005 is approved) has the first-launch terms page before every screen, the agreement kept on the phone, a new version asking again, the 18+ box on the sign-in screen, the account's own agreement record, and Settings' Legal section, with O5's marked placeholder in place of the terms text. The prototype stores the agreement in private settings and does not enforce it on writes.",
+      "nextAction": "Approve S4a (FNS-005), then merge its slices in order; slice 2 holds this screen. The terms text waits on S4b (B16).",
       "waitingOn": "maintainer-approval",
       "items": [
         {
@@ -5864,8 +5864,8 @@
       "group": "account",
       "availability": "planned",
       "outcome": "Sign in, and keep the days he logged before he had an account.",
-      "gap": "Not started. The design is approved (Apple, Google, or email and password; no app lock). The contract is proposed.",
-      "nextAction": "Approve the S4a contract (FNS-005) or change it; then run prompt P19, which builds it.",
+      "gap": "Built in a draft, not on main: S4a slice 2 (branch claude/s4a-slice-02-session, built before FNS-005 is approved) has the sign-in screen behind the 18+ terms box, email sign-in with Forgot password, create account with its confirmation email, and his own file opened after sign-in. Apple and Google use the Auth emulator's mock tokens; their real sheets wait on a cloud project; Apple will use Firebase's own flow, with no package (record 2026-12-09-s4a-apple-sign-in-package, answered A on 2026-12-10). Adoption ('Are these yours?') is slice 5. The design is approved; the contract is proposed.",
+      "nextAction": "Approve the S4a contract (FNS-005) or change it; then merge its slices in order.",
       "waitingOn": "maintainer-approval",
       "items": [
         {
@@ -6456,7 +6456,7 @@
       "evidence": [
         {
           "path": "mobile/lib/src/app/fs_router.dart",
-          "contains": "initialLocation: startupError == null && !storageFailed"
+          "contains": "final home = startupError == null && !storageFailed"
         }
       ]
     },
@@ -6585,8 +6585,14 @@
       "from": "shell",
       "to": "sign-in",
       "label": "Where sign-in is offered",
-      "state": "undecided",
-      "note": "A man may use the app before signing in (Q10). No record says where the signed-out app offers sign-in."
+      "state": "planned",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-09-s4a-where-sign-in-is-offered.md",
+          "contains": "Where sign-in is offered: choice A"
+        }
+      ],
+      "note": "A man may use the app before signing in (Q10). Answered on 2026-12-10, choice A of record 2026-12-09-s4a-where-sign-in-is-offered: \"Sign in\" in Settings under Account; nothing asks him at first launch or on Today. Built in S4a slice 2, a draft, not on main; the record counts once its pull request is merged."
     },
     {
       "from": "today",
