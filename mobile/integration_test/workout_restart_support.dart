@@ -342,6 +342,20 @@ Future<void> openTodaysWorkout(WidgetTester tester) async {
   await reachStartAtLargerText(tester);
 }
 
+/// [reachAtLargerText] on the workout page's list.
+Future<void> reachOnWorkoutPage(
+  WidgetTester tester,
+  Finder finder, {
+  required String what,
+  bool fromTop = false,
+}) => reachAtLargerText(
+  tester,
+  finder,
+  page: WorkoutPage,
+  what: what,
+  fromTop: fromTop,
+);
+
 /// At larger text sizes the workout page's top can be taller than the
 /// screen, so the list has not built the start button below it. Only then,
 /// the page's list is waited for and dragged until the button is built,
