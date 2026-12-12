@@ -51,6 +51,69 @@ class ClassificationTests(unittest.TestCase):
         self.assertTrue(mac["mac"])
         self.assertFalse(mac["windows"] or mac["mobile"] or mac["prototype"])
 
+    NO_PLATFORM_JOB = {"windows": False, "mobile": False, "mac": False, "prototype": False}
+
+    def test_decision_record_and_atlas_page_flow_run_no_platform_job(self):
+        # The shape of #135: one record and the Atlas's page-flow.json.
+        self.assertEqual(classify([
+            "docs/decisions/2026-12-05-brothers-and-the-archived-mentoring.md",
+            "docs/architecture/explorer/page-flow.json",
+        ]), self.NO_PLATFORM_JOB)
+
+    def test_every_atlas_source_file_is_documentation(self):
+        for path in ("docs/architecture/explorer/page-flow.json",
+                     "docs/architecture/explorer/model.json",
+                     "docs/architecture/explorer/prototype-recipes.json",
+                     "docs/architecture/explorer/page-flow.js",
+                     "docs/architecture/explorer/site.js",
+                     "docs/architecture/explorer/site.css",
+                     "docs/architecture/explorer/index.html",
+                     "docs/architecture/explorer/README.md"):
+            with self.subTest(path=path):
+                self.assertEqual(classify([path]), self.NO_PLATFORM_JOB)
+
+    def test_a_new_file_in_the_atlas_folder_is_documentation_too(self):
+        # Deliberate: the whole folder is the Atlas's, and the
+        # architecture-atlas job, which always runs, builds from it.
+        for path in ("docs/architecture/explorer/new-view.js",
+                     "docs/architecture/explorer/data/screens.json"):
+            with self.subTest(path=path):
+                self.assertEqual(classify([path]), self.NO_PLATFORM_JOB)
+
+    def test_atlas_files_with_an_unknown_file_still_run_everything(self):
+        self.assertTrue(all(classify([
+            "docs/decisions/2026-12-05-brothers-and-the-archived-mentoring.md",
+            "docs/architecture/explorer/page-flow.json",
+            "backend/new-service.py",
+        ]).values()))
+
+    def test_atlas_files_with_mobile_still_run_mobile_and_mac(self):
+        v = classify(["docs/architecture/explorer/page-flow.json",
+                      "mobile/lib/main.dart"])
+        self.assertTrue(v["mobile"] and v["mac"])
+
+    def test_json_elsewhere_under_docs_architecture_still_fails_safe(self):
+        # Only the Atlas's own folder is known; a JSON file beside it is not.
+        for path in ("docs/architecture/model.json",
+                     "docs/architecture/explorer-new/page-flow.json",
+                     "docs/architecture/explorerx.json"):
+            with self.subTest(path=path):
+                self.assertTrue(all(classify([path]).values()))
+
+    def test_files_a_contract_or_record_pull_request_touches_are_documentation(self):
+        for path in ("docs/knowledge/WORK.md",
+                     "docs/knowledge/WORK-BOARD-VIEW.md",
+                     "docs/knowledge/PROTOTYPE-PARITY.md",
+                     "docs/decisions/2026-11-30-s4a-w1-two-phones-change-one-workout.md",
+                     "docs/decisions/README.md",
+                     "docs/features/profile/requirements.md",
+                     "docs/features/sign-in-own-data-sync/design/sections/terms.md",
+                     "docs/HOME.md",
+                     "docs/design/reference/atlas-screens/v254-board-dark.png",
+                     "docs/design/reference/s1-today/today.jpg"):
+            with self.subTest(path=path):
+                self.assertEqual(classify([path]), self.NO_PLATFORM_JOB)
+
     def test_agent_instructions_do_not_require_platform_builds(self):
         v = classify(["AGENTS.md", "CLAUDE.md", ".claude/rules/prototype.md", ".github/pull_request_template.md"])
         self.assertFalse(any(v.values()))

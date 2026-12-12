@@ -1,10 +1,10 @@
 # Prototype captures for step S3 (Train and workout logging)
 
-These twelve pictures show the HTML prototype at 390×844, the size of the Flutter golden images in `mobile/test/features/workout/goldens/`. They are for comparing Train and the workout page with the prototype by eye.
+These fourteen pictures show the HTML prototype at 390×844, the size of the Flutter golden images in `mobile/test/features/workout/goldens/`. They are for comparing Train and the workout page with the prototype by eye.
 
 **The Flutter golden images they are compared with are not approved.** They were drawn on 2026-11-13, after S1b was merged, for the maintainer to look at. The side-by-side sheets made from these pictures and the goldens are linked from the pull request; they are not in the repository, so no picture is stored twice.
 
-**They are not part of the 2026-11-10 review.** They were captured by Claude on 2026-11-13.
+**They are not part of the 2026-11-10 review.** Twelve were captured by Claude on 2026-11-13. The two of the finish check were captured by Claude on 2026-12-02, for the Architecture Atlas.
 
 | File | What it shows | Flutter golden |
 |---|---|---|
@@ -13,16 +13,18 @@ These twelve pictures show the HTML prototype at 390×844, the size of the Flutt
 | `v254-before-dark.png`, `v254-before-light.png` | The workout page before it is started | `workout_before_dark.png`, `workout_before_light.png` |
 | `v254-prayer-dark.png`, `v254-prayer-light.png` | The workout prayer | `workout_prayer_dark.png`, `workout_prayer_light.png` |
 | `v254-live-dark.png`, `v254-live-light.png` | Logging sets, scrolled to the first lift | `workout_live_dark.png`, `workout_live_light.png` |
+| `v254-finish-check-dark.png`, `v254-finish-check-light.png` | Finish with sets still blank: the check | none |
 | `v254-locked-dark.png`, `v254-locked-light.png` | The finished workout, locked | `workout_locked_dark.png`, `workout_locked_light.png` |
 
 ## What they are a picture of
 
-- **Prototype file:** `versions/app-v254.html` on branch `app/v241-bold` at commit `3ff4a6f`. That is the layout and navigation baseline of decision Q1.
+- **Prototype file:** `versions/app-v254.html` on branch `app/v241-bold` at commit `3ff4a6f`. That is the layout and navigation baseline of decision Q1. The two finish-check pictures were read at commit `04002c7`, the commit pinned in `docs/architecture/explorer/prototype-recipes.json`; the file is the same at both (blob `a0405de`).
 - **Runtime:** the repository's local stand-in, `dev/mock-claude.js`, with no saved data: a first-run member called "Dev User".
-- **Browser:** headless Google Chrome on Windows 11, one device pixel per point.
+- **Browser:** headless Google Chrome on Windows 11, one device pixel per point (Chrome 158 for the finish check).
 - **Date:** the page's clock was set to **Monday, November 9, 2026, 6:00 PM**, the moment the Flutter goldens are drawn for. The prototype starts a new plan on the first day after the next rest day, so on a Monday the default plan starts that day and both show "Full Body A: Back Squat".
 - **Plan:** the prototype's defaults, started by pressing "Start plan": Forged, Full Gym, Sabbath on Sunday, lifting Monday, Wednesday and Friday.
-- **Sets:** the same numbers as in the goldens were typed into the same boxes: 5 × 135 and 5 reps for the live picture; 5 × 135, 5 × 140, 5 × 145 and 8 × 50 for the locked one.
+- **Sets:** the same numbers as in the goldens were typed into the same boxes: 5 × 135 and 5 reps for the live picture; 5 × 135, 5 × 140, 5 × 145 and 8 × 50 for the locked one; 5 × 135 for the finish check.
+- **The finish check is different in two ways.** It reached that Monday with the prototype's own test date, so it shows the orange "Test mode" strip where the brand bar is, and its clock shows the time of day the capture ran. The twelve older pictures have neither.
 
 ## Where the two differ, and why
 
@@ -40,7 +42,15 @@ The layout is what is being compared. These differ on purpose:
 
 ## How to make them again
 
-The repository's `dev/capture_prototype_reference.py` opens a tab and takes a picture. These pictures need more than that: the page's clock set to a Monday, the default plan started, the workout opened, the prayer answered, numbers typed and the workout finished. Prompt P07 allows no new tooling, so the script that did it is not in the repository. It reuses `dev/capture_prototype_reference.py` for finding the browser, reading the prototype out of git and framing it, and adds a script that runs inside the page and only presses buttons a person would press. Adding that to `dev/capture_prototype_reference.py` belongs with the next change to that file.
+Each picture has a recipe in `docs/architecture/explorer/prototype-recipes.json`: the tab, what to press and type, where to scroll. `dev/capture_prototype_reference.py` runs them:
+
+```
+python3 dev/capture_prototype_reference.py --list
+python3 dev/capture_prototype_reference.py --recipes workout-finish
+python3 dev/capture_prototype_reference.py --recipes all --out build/prototype-check
+```
+
+The recipes for the twelve older pictures open the same screens, and were checked against them on 2026-12-02: the only differences were the "Test mode" strip and the clock. **The twelve were not taken again.** They were made on 2026-11-13 by a script that set the page's clock to 6:00 PM on that Monday; that script is not in the repository, and a recipe does not set a clock. It uses the prototype's test date instead. Taking one of the twelve again with its recipe would add the strip and change the time shown; say so here if you do.
 
 ## What they do not show
 

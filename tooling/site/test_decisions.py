@@ -189,6 +189,16 @@ class DecisionTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "bad.md: " + field):
                     parse_record(self.text.replace("supersedes:", line + "\nsupersedes:"), "bad.md")
 
+    def test_ask_names_people_and_teams_and_nothing_else(self):
+        for value in ("Chadillac12", "Forged-Sent/app-reviewers, anders", "a,b"):
+            with self.subTest(value=value):
+                record = parse_record(self.text.replace("supersedes:", f"ask: {value}\nsupersedes:"), "ask.md")
+                self.assertEqual(record.values["ask"], value)
+        for value in ("", "@anders", "anders,", "anders, , bjorn", "-anders", "anders-", "a--b x", "org/team/extra",
+                      "anders; bjorn", "https://example.invalid", "a" * 40):
+            with self.subTest(value=value), self.assertRaisesRegex(ValueError, "bad.md: ask"):
+                parse_record(self.text.replace("supersedes:", f"ask: {value}\nsupersedes:"), "bad.md")
+
     def test_every_record_in_this_repository_is_valid(self):
         docs = Path(__file__).resolve().parents[2] / "docs"
         records = load_records(docs, [])

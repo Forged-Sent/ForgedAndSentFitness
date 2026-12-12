@@ -6,6 +6,7 @@ import 'package:integration_test/integration_test.dart';
 import 'journal_edit_restart_support.dart';
 import 'journal_restart_support.dart';
 import 'restart_support.dart';
+import 'workout_restart_support.dart' show bringIntoView;
 
 /// Part 1 of the journal's edit and delete test on a device. See
 /// `journal_edit_restart_support.dart` for how the three parts are run.
@@ -38,7 +39,9 @@ void main() {
     await saveOpenEntryAs(tester, editEntryBefore);
     expect(rowsWith(editEntryBefore), findsOneWidget);
 
-    // Opened, it holds those words; they are changed and saved.
+    // Opened, it holds those words; they are changed and saved. At the
+    // largest text sizes the row reaches below the screen.
+    await bringIntoView(tester, rowsWith(editEntryBefore).first);
     await tester.tap(rowsWith(editEntryBefore).first);
     await tester.pumpAndSettle();
     expect(find.byType(JournalEntryPage), findsOneWidget);

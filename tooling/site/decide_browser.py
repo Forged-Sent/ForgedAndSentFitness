@@ -24,7 +24,7 @@ import sys
 import tempfile
 import threading
 from http.server import ThreadingHTTPServer
-from urllib.parse import parse_qs, unquote, urlsplit
+from urllib.parse import parse_qs, unquote, unquote_to_bytes, urlsplit
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
@@ -84,7 +84,11 @@ DRIVER = """
       card.pressed = heard;
       out.push(card);
     });
-    report({cards: out, slug: document.body.getAttribute('data-slug'), from: document.referrer});
+    // Sections with no Post button at all: an area note, which must never offer one.
+    var quiet = Array.prototype.filter.call(document.querySelectorAll('article section[id^="user-content-"]'), function (section) {
+      return !section.querySelector('a.decide-post');
+    }).map(function (section) { return section.id; });
+    report({cards: out, quiet: quiet, slug: document.body.getAttribute('data-slug'), from: document.referrer});
   }
   function wait() {
     if (ready()) return collect();
@@ -179,8 +183,46 @@ def read_address(url: str) -> dict:
     return fields
 
 
-def problems(result: dict, questions: list[dict]) -> list[str]:
-    """What is wrong with what the browser reported, for these questions. Empty when nothing is."""
+_RAW = re.compile(r"[\x00-\x20\x7f]")
+
+
+def _as_said(url: str) -> tuple:
+    """An address as what it says. Only the form's fields are decoded, each on its own.
+
+    The scheme, host, path and fragment are kept as written: a server may route "%6Eew" apart
+    from "new". The query is split at "&" and "=" before anything is decoded, so "%26" never
+    becomes a second field; a "+" is a space, as a form reads it, so "+" and "%2B" stay different.
+    """
+    def plain(text: str) -> bytes:
+        return unquote_to_bytes(text.replace("+", " "))
+    rest, hashed, fragment = url.partition("#")
+    where, asked, query = rest.partition("?")
+    fields = tuple((plain(name), plain(value) if equals else None)
+                   for name, equals, value in (pair.partition("=") for pair in query.split("&")))
+    return where, asked, fields, hashed, fragment
+
+
+def same_address(first: str, second: str) -> bool:
+    """Whether two addresses differ only in how their characters are written.
+
+    A link's href attribute keeps the address as the page typed it; the href property is the
+    browser's own writing of it, and Chrome writes an apostrophe in the query as %27. Both are
+    compared as said, so that difference passes and any other one fails. A raw space or control
+    character is never written two ways: a browser drops a tab or a line break, and trims the
+    ends, so two addresses that differ and hold one are not the same.
+    """
+    if first == second:
+        return True
+    if _RAW.search(first) or _RAW.search(second):
+        return False
+    return _as_said(first) == _as_said(second)
+
+
+def problems(result: dict, questions: list[dict], notes: list[str] = ()) -> list[str]:
+    """What is wrong with what the browser reported, for these questions. Empty when nothing is.
+
+    `notes` are the area notes: Atlas items with no record and no choices, shown with no Post button.
+    """
     if "error" in result:
         return [result["error"]]
     slug = result.get("slug") or ""
@@ -192,6 +234,10 @@ def problems(result: dict, questions: list[dict]) -> list[str]:
     if len(cards) != len(result["cards"]):
         names = [card["id"] for card in result["cards"]]
         found.append(f"a card is on the page more than once: {sorted({name for name in names if names.count(name) > 1})[:5]}")
+    quiet = {name.removeprefix("user-content-") for name in result.get("quiet") or []}
+    for note in notes:
+        if note not in quiet:
+            found.append(f"{note}: an area note offers a Post button")
     if set(cards) != {q["id"] for q in questions}:
         found.append(f"the cards are not the open questions: {sorted(set(cards) ^ {q['id'] for q in questions})[:5]}")
     for question in questions:
@@ -218,7 +264,9 @@ def problems(result: dict, questions: list[dict]) -> list[str]:
             found.append(f"{question['id']}: choices {keys}, expected {expected}")
         shown = card.get("noted") if question["options"] else (card["urls"][-1] if card["urls"] else None)
         pressed = card.get("pressed")
-        if not isinstance(pressed, dict) or pressed.get("cancelled") is not False or not shown or pressed.get("href") != shown:
+        # The attribute is the address as typed and "shown" the browser's writing of it: compared as said.
+        if (not isinstance(pressed, dict) or pressed.get("cancelled") is not False or not shown
+                or not isinstance(pressed.get("href"), str) or not same_address(pressed["href"], shown)):
             found.append(f"{question['id']}: pressing Post did not go to the address the card showed")
         if question["options"]:
             # A note typed on a card with choices travels with the choice, whole.
@@ -257,7 +305,9 @@ class Handler(serve.Handler):
 
 def check_built(site: Path, executable: str) -> tuple[list[str], str]:
     """Drive the built Decide page. Returns (problems, a line saying what was checked)."""
-    questions = decide.question_source.load(ROOT)["questions"]
+    loaded = decide.question_source.load(ROOT)["questions"]
+    questions = [q for q in loaded if not decide.priority.placeholder(q)]
+    notes = [q["id"] for q in loaded if decide.priority.placeholder(q)]
     Handler.scripts = {serve.PREFIX + "decide/": DRIVER, serve.PREFIX: FOLLOW}
     previous, serve.ROOT = serve.ROOT, site
     server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
@@ -267,7 +317,7 @@ def check_built(site: Path, executable: str) -> tuple[list[str], str]:
     try:
         for name, address in (("loaded directly", base + "decide/"), ("reached from the home page", base)):
             result = run(executable, address)
-            found += [f"{name}: {problem}" for problem in problems(result, questions)]
+            found += [f"{name}: {problem}" for problem in problems(result, questions, notes)]
             if name.startswith("reached") and "error" not in result and not (result.get("from") or "").startswith(base):
                 found.append(f"{name}: the page was not reached by the home page's link")
             addresses = max(addresses, sum(len(card["urls"]) for card in result.get("cards", [])))
@@ -275,7 +325,8 @@ def check_built(site: Path, executable: str) -> tuple[list[str], str]:
         server.shutdown()
         server.server_close()
         serve.ROOT = previous
-    return found, f"{len(questions)} cards, {addresses} addresses, loaded directly and reached from the home page"
+    return found, (f"{len(questions)} cards, {len(notes)} area notes with no Post button, {addresses} addresses, "
+                   "loaded directly and reached from the home page")
 
 
 def main() -> int:

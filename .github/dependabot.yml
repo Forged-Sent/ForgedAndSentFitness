@@ -6,9 +6,18 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    # One weekly pull request for every action update, so CI runs once.
+    groups:
+      github-actions:
+        patterns: ["*"]
   - package-ecosystem: pub
     directory: /mobile
     labels: ["dependencies", "authorship:automation"]
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    # One weekly pull request for minor and patch updates; a major version stays its own pull request.
+    groups:
+      pub-minor-and-patch:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]

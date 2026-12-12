@@ -8,9 +8,9 @@ source_ref: claude/s2-private-journal
 source_sha: 1c1339b25dad47a5760ea7b7eb4ab12fb260c4c4
 approved_by: Chad (GitHub Chadillac12), 2026-11-19, https://github.com/Forged-Sent/ForgedAndSentFitness/pull/77#issuecomment-7030503692
 test_plan: journal store rules against the Drift and in-memory stores, close and reopen on a real SQLite file, a forced save failure and its retry, schema migration from version 1, the box under the reading, the Journal page and the entry page as widget tests, a privacy test that records every platform message and every printed line, golden images at 390x844 in dark and light, one Android emulator run of write, kill, relaunch
-verified_tests: mobile/test/features/journal/journal_entry_test.dart, mobile/test/features/journal/drift_journal_repository_test.dart, mobile/test/features/journal/memory_journal_repository_test.dart, mobile/test/features/journal/write_it_down_test.dart, mobile/test/features/journal/journal_page_test.dart, mobile/test/features/journal/journal_privacy_test.dart, mobile/test/features/journal/journal_golden_test.dart, mobile/test/storage/schema_migration_test.dart, mobile/integration_test/journal_restart_1_write_test.dart, mobile/integration_test/journal_restart_2_verify_test.dart
+verified_tests: mobile/test/features/journal/journal_entry_test.dart, mobile/test/features/journal/drift_journal_repository_test.dart, mobile/test/features/journal/memory_journal_repository_test.dart, mobile/test/features/journal/write_it_down_test.dart, mobile/test/features/journal/journal_page_test.dart, mobile/test/features/journal/journal_privacy_test.dart, mobile/test/features/journal/journal_golden_test.dart, mobile/test/storage/schema_migration_test.dart, mobile/integration_test/journal_restart_1_write_test.dart, mobile/integration_test/journal_restart_2_verify_test.dart, mobile/integration_test/keyboard_journal_test.dart, mobile/integration_test/journal_edit_restart_1_change_test.dart, mobile/integration_test/journal_edit_restart_2_delete_test.dart, mobile/integration_test/journal_edit_restart_3_gone_test.dart, mobile/integration_test/shell_tabs_test.dart, mobile/integration_test/screens_audit_test.dart, mobile/test/app/largest_text_sizes_test.dart
 implementation_paths: mobile/lib/src/features/journal, mobile/lib/src/storage/app_database.dart, mobile/drift_schemas, mobile/lib/src/design/fs_text_area.dart, mobile/lib/src/app/local_store.dart, mobile/lib/src/app/fs_router.dart
-verification: see the pull request that adds this page for the commands and their output
+verification: see the pull request that adds this page for the commands and their output; for the device tests added on 2026-12-09, `mobile/README.md` under "The device tests that walk the built screens" says what each shows and where it ran
 ---
 
 # Private journal, kept on the device
@@ -84,3 +84,47 @@ The decision it rests on is the maintainer's Q8 answer on the [Decisions](../../
 
 - [design.md](design.md)
 - [tasks.md](tasks.md)
+
+## Built after the approval: the hint at the largest text sizes
+
+**This section is not part of what the maintainer approved on 2026-11-19.** It says what was built on his decision of 2026-12-10 (Workout-Q21, record [`2026-12-09-text-that-does-not-fit-at-the-largest-sizes`](../../decisions/2026-12-09-text-that-does-not-fit-at-the-largest-sizes.md), choice A), in the pull request that records that decision; the record is decided only once he merges it. None of this page's approved words is changed. Its promise that nothing overflows is for 1.3 and 2.0 times the text size on a 320 by 568 screen; an iPhone goes to 3.12 times.
+
+**What he sees.** Under the day's reading the empty box showed its hint cut at three lines at 3.12 times: "Answer it honestly. Only you can read …" on an iPhone 17 and "… Only you can rea…" on an iPhone SE, so the promise that only he can read it was cut. The hint now takes the lines it needs, as many as the box itself may grow to, and the empty box holds them. At the default size the hint never needed more than its three lines, so nothing changes there. The entry page uses the same box (`FsTextArea`), so its hint follows the same rule; no test of its own checks it there.
+
+**Tests** (`mobile/test/app/largest_text_sizes_test.dart`, group 1): every word of the hint drawn, inside the box, at 3.12 times on 402 by 874 and on 375 by 667, where before the fix the words drawn ended at "read" and at "rea"; at the default size on 390 by 844, 402 by 874 and 375 by 667 the hint is whole in no more than three lines.
+
+**Not verified:** a phone; Android; the golden images, compared on Windows only (no image file changed); a hint longer than the box's twelve lines, which no screen has.
+
+## Proposed addition, written after the approval: the rest of the journal
+
+**This section is not part of what the maintainer approved on 2026-11-19, and nothing in it is built.** It was drafted by Claude in the overnight run of 2026-12-06 with prompt P08's method, as his decision D4 of 2026-12-05 asks for the areas of the app that had no contract: a proposal whose open questions are decision records. It covers the Atlas item `c-journal`, the parts of the prototype's journal that S2 left out (prompt P06 put tags, prayer tabs, search, export, sync and sharing out of scope). It is **proposed** until he approves it, and each open question is decided only by its record. It changes nothing approved above; the [design](design.md) and [tasks](tasks.md) pages carry its proposed parts too.
+
+**Already decided, or proposed elsewhere, and not asked again here**
+
+- **Q8:** on the phone for the pilot, with a manual export, designed so that sync and encryption can come later. **Phone backups** stay on (answered 2026-11-17, item 1 above). **Sign-out** keeps his file and erasing is a separate action (record `2026-11-19-s4a-sign-out-keeps-file-and-separate-erase`, for the proposed S4a contract FNS-005).
+- **Private and never scored:** the journal, its tags and its prayers never appear in a group read, a score, a log line or an analytics event (`AGENTS.md`, above).
+- **Archived, and in no proposal here** (D3a of 2026-11-30): sharing an entry with a Paul, and the legacy log.
+- **The pen on the placeholder tabs and on Walk** is the help contract FNS-010 (proposed).
+- **Asking his brothers to pray** for something is Rally's and S4b's, not the journal's: a prayer in his journal is never sent anywhere.
+
+**What he sees, as proposed.** Each item is either proposed here, or waits on the open record named beside it.
+
+1. **Tags, and the prayer lists.** Tags on an entry, and "Praying for" and "Answered" views of the entries tagged as prayers, with "Mark answered" and "Undo": **BLOCKED** on record `2026-12-06-journal-tags-and-prayers`. Proposed whatever it decides: tags, an answered date and any prayer flag are part of the entry's content, as private as the words: they go through the same text codec as the body, so that encryption (Q8) covers them; a delete clears them with the words in the same transaction; and the change list holds none of them.
+2. **Search.** Proposed: a search box on the Journal page that finds his entries by their words and their question, and by their tags if record `2026-12-06-journal-tags-and-prayers` adds tags, newest first; it reads the entries the page already holds, on the phone, and keeps no index of words in the file, so a later encryption leaves nothing readable behind. The box asks the keyboard not to learn from what he types, as the journal's box does (iOS has no such setting). With nothing found it says so.
+3. **"On this day."** Whether the Journal page brings back an entry from one year or one month ago today, and whether it shows any of its words before he taps: **BLOCKED** on record `2026-12-06-journal-on-this-day`. Proposed whatever it decides: on the Journal page only, never on Today or in a notification, and never a deleted entry.
+4. **The saved card and its shortcuts.** Whether a save from the pen or "New entry" shows a saved card with "Write another", "My journal" and "Done" in place of the approved landing on the Journal page: **BLOCKED** on record `2026-12-06-journal-after-a-save`. The box under the reading keeps its own approved line in every choice.
+5. **Export.** Q8's manual export: **BLOCKED** on record `2026-12-06-journal-export` for where it is, what it holds and its form. Proposed whatever it decides: the app never sends an export itself, never makes one without his tap, and never includes a deleted entry.
+6. **Deleted words on disk.** Item 3 of the open list above, now a record: **BLOCKED** on record `2026-12-06-journal-deleted-words`.
+7. **The Sabbath self-check, "Be watchful".** **BLOCKED** on record `2026-12-06-journal-sabbath-self-check`.
+8. **"Write about this workout."** Whether the finished workout's summary (FNS-004) has a button that opens a new private entry about it: **BLOCKED** on record `2026-12-06-journal-write-about-a-workout`.
+
+**Authorization, privacy and data**
+
+- **Owner and place:** as above. Everything here is his, on his phone, in his own database file.
+- **What is new in the store**, each only if its item is built: tags, an answered date or a prayer flag on an entry (through the codec, cleared on delete, as item 1 says); nothing for search or "On this day", which read what is there. A schema change, with a migration tested from every earlier version, as S2's was.
+- **Where it can go:** the app sends nothing of the journal to any server. The phone's own backups, which stay on (item 1 above), copy his database file with the rest of the app's data, as approved. Beyond that, only what he sends himself: an export he makes (record `2026-12-06-journal-export`), or, under choice B of the self-check record, his answers through the phone's share sheet.
+- **Negative tests, proposed:** no tag, prayer, answered date, prayer flag or search term reaches a log line, a platform message other than the keyboard's, or anything outside the journal's tables (the S2 privacy test extended), except the one payload of an export or share he has just confirmed; after a cancelled or failed export, or a process killed during one, no copy of the file is left by the next launch; the search box and the self-check's boxes ask the keyboard not to learn, like the journal's box; a deleted entry, and its tags and answered date, are in no export, no search result and no "On this day"; a delete clears tags and the answered date with the words; the store refuses tags or an answered date for another owner's entry.
+
+**Failure and offline.** All local, as above. A tag or "Mark answered" that cannot be stored says "That did not save. Try again." and keeps the entry as it was; an export that cannot be written says so and leaves nothing half written behind.
+
+**Not verified:** nothing in this section is built or run.

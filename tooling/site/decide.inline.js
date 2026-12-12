@@ -133,6 +133,13 @@
     update();
   });
 
+  // Each card's tier and short code, drawn as a badge. Needed now stands out.
+  Array.prototype.forEach.call(article.querySelectorAll('p[id^="' + PREFIX + 'tier-"]'), function (line) {
+    line.classList.add('decide-badge');
+    var tier = line.querySelector('strong');
+    if (tier && tier.textContent === 'Needed now') line.classList.add('decide-badge-now');
+  });
+
   // "Not answered by anyone yet"
   var filterHost = byId('decide-filter'), real = cards.filter(function (c) { return !c.practice; });
   if (filterHost && real.length) {

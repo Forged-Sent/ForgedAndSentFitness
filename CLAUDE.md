@@ -7,4 +7,5 @@ The line above imports `AGENTS.md`, the shared rule set. Everything there applie
 - Skills are in `.claude/skills/` (a CI-checked mirror of `.agents/skills/`). Subagents are in `.claude/agents/`.
 - `mobile/CLAUDE.md` and `dev/CLAUDE.md` import the rules for those folders; they load when you read files there.
 - `.claude/settings.json` denies force-push, pushing to `main`, `gh pr merge` and `firebase deploy`, and asks before every commit and push. Do not work around a denied command.
+- A question only the maintainer can answer: write it as an open decision record with its choices, in the same pull request, as `AGENTS.md` says under "Architectural decisions". Do not ask it only in the chat, in the pull request description or with AskUserQuestion, and never mention a person.
 - When you write a functional Flutter or backend change, say so in the pull request description. You may not be the independent reviewer of your own change.

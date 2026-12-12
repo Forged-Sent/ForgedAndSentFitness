@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:forged_and_sent/src/core/clock.dart' show clockCheckInterval;
 import 'package:forged_and_sent/src/core/local_date.dart';
 import 'package:forged_and_sent/src/design/fs_box_row.dart';
 import 'package:forged_and_sent/src/design/fs_button.dart';
@@ -88,6 +89,31 @@ String _typed(WidgetTester tester, Finder field) => tester
     )
     .controller
     .text;
+
+/// Whether a number box has the keyboard: its text field has the focus.
+bool _hasKeyboard(WidgetTester tester, Finder field) => tester
+    .widget<EditableText>(
+      find.descendant(of: field, matching: find.byType(EditableText)),
+    )
+    .focusNode
+    .hasFocus;
+
+/// Types [text] into [field] with the page at its top, where the first set
+/// rows and the line that says a change did not save are both in view.
+/// With [failing], the store refuses what he types.
+Future<void> _typeAtTop(
+  WidgetTester tester,
+  Finder field,
+  String text, {
+  TestWorkoutRepository? failing,
+}) async {
+  tester.state<ScrollableState>(workoutScrollable).position.jumpTo(0);
+  await tester.pumpAndSettle();
+  expect(field, findsOneWidget, reason: 'the box is in view at the top');
+  if (failing != null) failing.failWrites = true;
+  await tester.enterText(field, text);
+  await tester.pumpAndSettle();
+}
 
 String _trainStatus(WidgetTester tester) => _text(
   tester,
@@ -520,9 +546,88 @@ void main() {
         135,
       );
 
-      // The reps are stored: both are.
+      // The box kept the keyboard and his "5" through all of that. He
+      // leaves it, and it shows what is stored: nothing.
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pumpAndSettle();
+      await showOnWorkoutPage(tester, repsField(0, 0));
+      expect(_typed(tester, repsField(0, 0)), '');
+
+      // He types the reps again. They are stored: both are.
       await typeNumber(tester, repsField(0, 0), '5');
       await expectNotice(findsNothing);
+    });
+
+    testWidgets('the box he is typing in keeps the keyboard and what he '
+        'typed when "That did not save" appears', (tester) async {
+      final app = await pumpApp(tester, clock: TestClock(liftingEvening));
+      await openTodaysWorkout(tester);
+      await startWorkout(tester);
+      final workouts = app.store.workouts as TestWorkoutRepository;
+      expect(_saveFailedNotice, findsNothing);
+
+      // The reps he types into set 1 cannot be stored, and the line comes
+      // in above the set rows while he is still in the box.
+      await _typeAtTop(tester, repsField(0, 0), '5', failing: workouts);
+      expect(_saveFailedNotice, findsOneWidget);
+
+      // The box is the one he was in: it has the keyboard and what he
+      // typed, not what is stored.
+      expect(_typed(tester, repsField(0, 0)), '5');
+      expect(_hasKeyboard(tester, repsField(0, 0)), isTrue);
+      expect(tester.testTextInput.hasAnyClients, isTrue);
+      expect(
+        (await app.savedSession(tester, _monday))!.exercises.first.sets[0].reps,
+        isNull,
+      );
+
+      // He types on in the same box, and that is what is stored.
+      workouts.failWrites = false;
+      tester.testTextInput.enterText('6');
+      await tester.pumpAndSettle();
+      expect(_typed(tester, repsField(0, 0)), '6');
+      expect(
+        (await app.savedSession(tester, _monday))!.exercises.first.sets[0].reps,
+        6,
+      );
+    });
+
+    testWidgets('the box he is typing in keeps the keyboard and what he '
+        'typed when "That did not save" goes away', (tester) async {
+      final app = await pumpApp(tester, clock: TestClock(liftingEvening));
+      await openTodaysWorkout(tester);
+      await startWorkout(tester);
+      final workouts = app.store.workouts as TestWorkoutRepository;
+
+      // The reps of set 1 could not be stored: the line is there.
+      await _typeAtTop(tester, repsField(0, 0), '5', failing: workouts);
+      workouts.failWrites = false;
+      expect(_saveFailedNotice, findsOneWidget);
+
+      // He is in that box and types the reps again. They are stored, so
+      // the line goes away above him.
+      await tester.tap(repsField(0, 0));
+      await tester.pump();
+      expect(_hasKeyboard(tester, repsField(0, 0)), isTrue);
+      tester.testTextInput.enterText('6');
+      await tester.pumpAndSettle();
+      expect(_saveFailedNotice, findsNothing);
+      expect(
+        (await app.savedSession(tester, _monday))!.exercises.first.sets[0].reps,
+        6,
+      );
+
+      // The box is still the one he is in, with what he typed, and he
+      // types on.
+      expect(_typed(tester, repsField(0, 0)), '6');
+      expect(_hasKeyboard(tester, repsField(0, 0)), isTrue);
+      expect(tester.testTextInput.hasAnyClients, isTrue);
+      tester.testTextInput.enterText('7');
+      await tester.pumpAndSettle();
+      expect(
+        (await app.savedSession(tester, _monday))!.exercises.first.sets[0].reps,
+        7,
+      );
     });
 
     testWidgets('leaving the page while a change is still being written '
@@ -2380,6 +2485,147 @@ void main() {
       );
       // Monday's page no longer offers Start: Monday is over.
       expect(startWorkoutButton, findsNothing);
+    });
+  });
+
+  group('midnight passes while the page is open, before Start '
+      '(FNS-004: "Midnight passes between opening the page and Amen")', () {
+    final Finder newDayNotice = find.byKey(
+      const ValueKey<String>('fs-workout-new-day'),
+    );
+
+    testWidgets('the page says it is a new day, and nothing is started', (
+      tester,
+    ) async {
+      final clock = TestClock(DateTime(2026, 11, 9, 23, 59));
+      final app = await pumpApp(tester, clock: clock);
+      await openTodaysWorkout(tester);
+      expect(startWorkoutButton, findsOneWidget);
+      expect(newDayNotice, findsNothing);
+
+      // He has not tapped "Pray, then train" when the day ends.
+      clock.time = DateTime(2026, 11, 10, 0, 0, 5);
+      await tester.pump(clockCheckInterval);
+      await tester.pumpAndSettle();
+
+      expect(newDayNotice, findsOneWidget);
+      expect(
+        find.descendant(
+          of: newDayNotice,
+          matching: find.text(workoutNewDayNotice),
+        ),
+        findsOneWidget,
+      );
+      expect(startWorkoutButton, findsNothing);
+      // The new-day line says what to do; the line for a day gone by,
+      // which would contradict it, is not shown with it.
+      expect(find.text('No workout was logged on this day.'), findsNothing);
+      expect(await app.savedSession(tester, _monday), isNull);
+      expect(
+        await app.savedSession(tester, const LocalDate(2026, 11, 10)),
+        isNull,
+      );
+    });
+
+    testWidgets('"Not now" after midnight starts nothing, and the page says '
+        'it is a new day', (tester) async {
+      final clock = TestClock(DateTime(2026, 11, 9, 23, 59));
+      final app = await pumpApp(tester, clock: clock);
+      await openTodaysWorkout(tester);
+      await tester.tap(startWorkoutButton);
+      await tester.pumpAndSettle();
+      expect(prayerNotNowButton, findsOneWidget);
+
+      // Midnight comes while the prayer is open; he closes it.
+      clock.time = DateTime(2026, 11, 10, 0, 0, 5);
+      await tester.pump(clockCheckInterval);
+      await tester.pumpAndSettle();
+      await tester.tap(prayerNotNowButton);
+      await tester.pumpAndSettle();
+
+      expect(prayerNotNowButton, findsNothing);
+      expect(newDayNotice, findsOneWidget);
+      expect(startWorkoutButton, findsNothing);
+      expect(await app.savedSession(tester, _monday), isNull);
+      expect(
+        await app.savedSession(tester, const LocalDate(2026, 11, 10)),
+        isNull,
+      );
+    });
+
+    testWidgets('a day gone by, opened after it ended, does not say it is a '
+        'new day', (tester) async {
+      // Tuesday morning; he opens Monday's page from the week.
+      await pumpApp(tester, clock: TestClock(DateTime(2026, 11, 10, 9)));
+      await openTab(tester, 'Train');
+      final monday = find.byKey(const ValueKey<String>('fs-week-2026-11-09'));
+      await tester.ensureVisible(monday);
+      await tester.pumpAndSettle();
+      await tester.tap(monday);
+      await tester.pumpAndSettle();
+
+      expect(find.text('MONDAY, NOVEMBER 9'), findsOneWidget);
+      expect(newDayNotice, findsNothing);
+      expect(find.text('No workout was logged on this day.'), findsOneWidget);
+    });
+
+    testWidgets('a clock set back to the day before does not make it a new '
+        'day', (tester) async {
+      final clock = TestClock(DateTime(2026, 11, 9, 23, 59));
+      await pumpApp(tester, clock: clock);
+      await openTodaysWorkout(tester);
+
+      // As after a change of time zone, to Sunday evening.
+      clock.time = DateTime(2026, 11, 8, 23, 30);
+      await tester.pump(clockCheckInterval);
+      await tester.pumpAndSettle();
+
+      expect(find.text('MONDAY, NOVEMBER 9'), findsOneWidget);
+      expect(newDayNotice, findsNothing);
+      expect(startWorkoutButton, findsNothing);
+      expect(
+        find.text('You can start this workout on its day.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('a workout already started does not say it is a new day', (
+      tester,
+    ) async {
+      final clock = TestClock(DateTime(2026, 11, 9, 23, 59));
+      final app = await pumpApp(tester, clock: clock);
+      await openTodaysWorkout(tester);
+      await startWorkout(tester);
+
+      clock.time = DateTime(2026, 11, 10, 0, 0, 5);
+      await tester.pump(clockCheckInterval);
+      await tester.pumpAndSettle();
+
+      // It stays open past midnight (review finding U2), and is not
+      // called over.
+      expect(newDayNotice, findsNothing);
+      expect(repsField(0, 0), findsOneWidget);
+      expect(await app.savedSession(tester, _monday), isNotNull);
+    });
+
+    testWidgets('the clock set back to the day offers Start again, and the '
+        'notice goes', (tester) async {
+      final clock = TestClock(DateTime(2026, 11, 9, 23, 59));
+      await pumpApp(tester, clock: clock);
+      await openTodaysWorkout(tester);
+
+      clock.time = DateTime(2026, 11, 10, 0, 0, 5);
+      await tester.pump(clockCheckInterval);
+      await tester.pumpAndSettle();
+      expect(newDayNotice, findsOneWidget);
+
+      // As after a change of time zone: no midnight timer fires on the way
+      // back; the app's own clock check re-reads the clock.
+      clock.time = DateTime(2026, 11, 9, 23, 30);
+      await tester.pump(clockCheckInterval);
+      await tester.pumpAndSettle();
+      expect(newDayNotice, findsNothing);
+      expect(startWorkoutButton, findsOneWidget);
     });
   });
 

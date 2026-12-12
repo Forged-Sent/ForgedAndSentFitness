@@ -495,5 +495,87 @@ class SiteWorkflowTests(unittest.TestCase):
         self.assertTrue((ROOT / ".github/workflows" / rebuild.SITE_WORKFLOW).is_file())
 
 
+NOTIFY = ROOT / ".github/workflows/decision-notify.yml"
+NOTIFY_CLONE = 'git clone --quiet --filter=blob:none --branch main "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" main'
+
+
+class NotifyWorkflowTests(unittest.TestCase):
+    """decision-notify.yml: one job that may write to issues and read contents, and nothing else."""
+
+    ON = ("  push:\n    branches: [main]\n    paths: ['docs/decisions/**']\n"
+          "  schedule:\n    # Arizona keeps UTC-7 all year, so 14:00 UTC is 07:00 there every Monday.\n"
+          "    - cron: '0 14 * * 1'\n  workflow_dispatch:\n\n")
+    ENV = ("          GH_TOKEN: ${{ github.token }}\n          EVENT_NAME: ${{ github.event_name }}\n"
+           "          BEFORE: ${{ github.event.before }}\n          AFTER: ${{ github.event.after }}\n"
+           "          RUN_ID: ${{ github.run_id }}\n")
+
+    def setUp(self):
+        self.workflow = NOTIFY.read_text(encoding="utf-8")
+
+    def check(self, workflow):
+        permissions(self, workflow, {"notify": {"contents": "read", "issues": "write"}})
+        self.assertIn("\nconcurrency:\n  group: decision-notify\n  cancel-in-progress: false\n", workflow)
+        self.assertEqual(re.findall(r"(?ms)^on:\n(.*?)(?=^\S|\Z)", workflow), [self.ON])
+        commands(self, workflow, [NOTIFY_CLONE, "python3 tooling/decide/notify.py"])
+        self.assertEqual(expressions(workflow), Counter({"github.token": 1, "github.event_name": 1, "github.event.before": 1,
+                                                         "github.event.after": 1, "github.run_id": 1}))
+        self.assertEqual(re.findall(r"(?m)^        env:[^\n]*\n((?:          [^\n]*\n)*)", workflow), [self.ENV])
+        self.assertEqual(len(re.findall(r"\benv\s*:", workflow)), 1)
+        keys = re.findall(r"(?m)^      (?:- |  )([A-Za-z_-]+):", workflow.split("    steps:\n")[1])
+        self.assertEqual(keys, ["name", "run", "name", "working-directory", "env", "run"])
+        self.assertEqual(re.findall(r"(?m)^    ([a-z-]+):", workflow.split("\njobs:\n")[1]),
+                         ["runs-on", "timeout-minutes", "permissions", "steps"])
+        self.assertEqual(re.findall(r"runs-on[ \t]*:[ \t]*(.*)", workflow), ["ubuntu-latest"])
+        self.assertNotRegex(workflow, r"\bif\s*:")
+        remainder = re.sub(r"\$\{\{.*?\}\}", "", workflow, flags=re.S)
+        self.assertNotRegex(remainder, r"\b(?:github|secrets|inputs|vars|needs|steps|matrix|env)\s*[.\[]")
+        for word in ("secrets.", "pull_request", "workflow_run", "issue_comment", "GITHUB_EVENT_PATH", "continue-on-error",
+                     "pull-requests:", "actions:", "id-token", "write-all", "read-all", "contents: write",
+                     "anthropic", "openai", "claude", "codex", "shell:", "defaults:", "container:", "services:",
+                     "BASH_ENV", "PATH:", "LD_PRELOAD", "PYTHONPATH", "github.event.head_commit", "github.event.commits"):
+            self.assertNotIn(word, workflow.lower() if word.islower() else workflow, word)
+
+    def test_it_may_write_to_issues_and_read_contents_and_nothing_else(self):
+        self.check(self.workflow)
+
+    def test_the_guard_refuses_more(self):
+        workflow = self.workflow
+        mutations = (
+            workflow.replace("      issues: write\n", "      issues: write\n      pull-requests: write\n"),
+            workflow.replace("      contents: read\n", "      contents: write\n"),
+            workflow.replace("permissions: {}\n", "permissions: write-all\n"),
+            workflow.replace("      - name: Read main without a credential\n",
+                             "      - uses: actions/checkout@v4\n      - name: Read main without a credential\n"),
+            workflow.replace("  workflow_dispatch:\n", "  workflow_dispatch:\n  issue_comment:\n    types: [created]\n"),
+            workflow.replace("  workflow_dispatch:\n", "  workflow_dispatch:\n  pull_request_target:\n"),
+            workflow.replace("branches: [main]", "branches: ['**']"),
+            workflow.replace("          RUN_ID: ${{ github.run_id }}\n",
+                             "          RUN_ID: ${{ github.run_id }}\n          MESSAGE: ${{ github.event.head_commit.message }}\n"),
+            workflow.replace("run: python3 tooling/decide/notify.py", 'run: python3 tooling/decide/notify.py "${{ github.event.after }}"'),
+            workflow.replace("run: python3 tooling/decide/notify.py", "run: python3 tooling/decide/notify.py && gh issue close 1"),
+            workflow.replace("--branch main", "--branch \"$GITHUB_REF_NAME\""),
+            workflow + "      - run: echo unexpected\n",
+            workflow.replace("    runs-on: ubuntu-latest\n", "    runs-on: self-hosted\n"),
+            workflow.replace("        working-directory: main\n", "        working-directory: main\n        shell: python {0}\n"),
+            workflow.replace("    steps:\n", "    if: github.actor == 'x'\n    steps:\n"),
+            workflow.replace("  cancel-in-progress: false\n", "  cancel-in-progress: true\n"),
+        )
+        for number, mutation in enumerate(mutations):
+            self.assertNotEqual(mutation, workflow, number)
+            with self.subTest(mutation=number), self.assertRaises(AssertionError):
+                self.check(mutation)
+
+    def test_it_adds_no_job_to_the_required_gate(self):
+        gate = (ROOT / ".github/workflows/ci-gate.yml").read_text(encoding="utf-8")
+        self.assertNotIn("decision-notify", gate)
+        self.assertNotIn("notify.py", gate)
+
+    def test_the_script_reads_from_the_event_only_what_the_workflow_gives_it(self):
+        script = (ROOT / "tooling/decide/notify.py").read_text(encoding="utf-8")
+        self.assertEqual(sorted(set(re.findall(r"os\.environ\.get\(\"([A-Z_]+)\"", script))),
+                         ["AFTER", "BEFORE", "EVENT_NAME", "RUN_ID"])
+        self.assertNotIn("GITHUB_EVENT_PATH", script)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -35,7 +35,7 @@ Read first, in this order:
 2. docs/reviews/2026-11-10-prototype-to-flutter/01-DECISIONS.md
    - The "Your answers" table holds my decisions. Use them exactly as written.
    - Any answer that still contains TODO is unanswered. If this task needs
-     it, stop and ask me. Do not choose for me.
+     it, write it as an open record (below). Do not choose for me.
    - The "Run settings" table holds the SDK version, branches and paths.
 3. docs/features/README.md and TEMPLATE-HIGH-RISK.md
 4. docs/design/sign-in.md (approved sign-in design)
@@ -61,7 +61,11 @@ design.md and tasks.md covering:
   client writing totals.
 - Sign-out and account switching: what stays on the device.
 
-Mark every item I have not decided as BLOCKED with the question. Status
+Write every item I have not decided as an open decision record under
+docs/decisions/ in this same PR, with two to four choices as
+docs/decisions/README.md says under "Writing an open question" (my
+decision D1 of 2026-12-05), and mark it BLOCKED in the contract with the
+record's id beside it. Then go on with the rest of the contract. Status
 stays "proposed" until I approve it.
 
 Out of scope: any code under mobile/, firebase/ or functions/.
@@ -84,6 +88,6 @@ Rules for this task:
 
 ## When it comes back, check
 
-- [ ] No code, only the three contract files
-- [ ] Every undecided item is marked BLOCKED, none guessed
+- [ ] No code: only the three contract files and their open decision records
+- [ ] No undecided item is guessed: each is an open decision record, named beside the item in the contract
 - [ ] The rules table and the negative-test list are both present

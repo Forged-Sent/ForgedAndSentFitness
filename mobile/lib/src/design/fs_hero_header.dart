@@ -7,6 +7,7 @@ import 'fs_label_caps.dart';
 import 'fs_tag.dart';
 import 'fs_tokens.dart';
 import 'fs_typography.dart';
+import 'fs_whole_words.dart';
 
 /// The round buttons a hero header can show, in the prototype's order.
 enum FsHeroActionKind { search, help, journal, tags, profile }
@@ -84,23 +85,7 @@ class FsHeroHeader extends StatelessWidget {
         if (kickerText != null && (buttons != null || note != null))
           const SizedBox(height: 12),
         if (buttons != null || note != null)
-          Row(
-            children: <Widget>[
-              Expanded(
-                child: note == null
-                    ? const SizedBox.shrink()
-                    : FsLabelCaps(
-                        note!,
-                        style: FsText.kicker,
-                        color: FsColors.heroKicker,
-                      ),
-              ),
-              if (buttons != null) ...<Widget>[
-                const SizedBox(width: 12),
-                buttons,
-              ],
-            ],
-          ),
+          _NoteAndActions(note: note, actions: actions, buttons: buttons),
       ];
     } else {
       // The prototype centers the small caps line against the buttons only on
@@ -196,6 +181,67 @@ class FsHeroHeader extends StatelessWidget {
           child: SizedBox(height: FsSizes.heroRule),
         ),
       ],
+    );
+  }
+}
+
+/// The second small caps line of the large layout with the round buttons:
+/// Today's streak line, to the left of the buttons.
+///
+/// Where a word of the line is wider than the room the buttons leave, as
+/// "YESTERDAY." is on a narrow screen at the largest text sizes, the line
+/// takes a row of its own above the buttons, the whole width, so no word
+/// is broken in two (decision Workout-Q21). Where every word fits beside
+/// the buttons, this is the one row it always was.
+class _NoteAndActions extends StatelessWidget {
+  const _NoteAndActions({
+    required this.note,
+    required this.actions,
+    required this.buttons,
+  });
+
+  final String? note;
+  final List<FsHeroAction> actions;
+
+  /// The buttons of [actions], or null if there are none.
+  final Widget? buttons;
+
+  /// The space between the line and the buttons, beside or above them.
+  static const double _gap = 12;
+
+  @override
+  Widget build(BuildContext context) {
+    final line = note == null
+        ? null
+        : FsLabelCaps(note!, style: FsText.kicker, color: FsColors.heroKicker);
+    final beside = Row(
+      children: <Widget>[
+        Expanded(child: line ?? const SizedBox.shrink()),
+        if (buttons != null) ...<Widget>[const SizedBox(width: _gap), buttons!],
+      ],
+    );
+    if (line == null || buttons == null) return beside;
+
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) {
+        final room =
+            constraints.maxWidth - _gap - _HeroActions.widthOf(actions);
+        final widest = FsWholeWords.widestWord(
+          context,
+          note!.toUpperCase(),
+          FsText.kicker,
+        );
+        if (widest <= room) return beside;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            line,
+            const SizedBox(height: _gap),
+            Align(alignment: AlignmentDirectional.centerEnd, child: buttons),
+          ],
+        );
+      },
     );
   }
 }
@@ -433,17 +479,28 @@ class _HeroActions extends StatelessWidget {
 
   final List<FsHeroAction> actions;
 
+  /// The space before a button that follows one of kind [previous]. The
+  /// journal button stands a little apart from what follows it.
+  static double _gapAfter(FsHeroActionKind previous) =>
+      previous == FsHeroActionKind.journal ? 16 : 10;
+
+  /// How wide the row of buttons for [actions] is.
+  static double widthOf(List<FsHeroAction> actions) {
+    var width = 0.0;
+    for (var i = 0; i < actions.length; i++) {
+      if (i > 0) width += _gapAfter(actions[i - 1].kind);
+      width += _HeroRoundButton.sizeOf(actions[i].kind);
+    }
+    return width;
+  }
+
   @override
   Widget build(BuildContext context) {
     final children = <Widget>[];
     for (var i = 0; i < actions.length; i++) {
       final action = actions[i];
       if (i > 0) {
-        // The journal button stands a little apart from what follows it.
-        final previous = actions[i - 1].kind;
-        children.add(
-          SizedBox(width: previous == FsHeroActionKind.journal ? 16 : 10),
-        );
+        children.add(SizedBox(width: _gapAfter(actions[i - 1].kind)));
       }
       children.add(_HeroRoundButton(action: action));
     }
@@ -456,17 +513,23 @@ class _HeroRoundButton extends StatelessWidget {
 
   final FsHeroAction action;
 
+  /// The width and height of the round button of [kind].
+  static double sizeOf(FsHeroActionKind kind) => switch (kind) {
+    FsHeroActionKind.search || FsHeroActionKind.help => 30,
+    FsHeroActionKind.journal || FsHeroActionKind.tags => 34,
+    FsHeroActionKind.profile => 40,
+  };
+
   @override
   Widget build(BuildContext context) {
     final colors = FsColors.of(context);
 
-    final double size;
+    final size = sizeOf(action.kind);
     final Color ring;
     final Color fill;
     final Widget glyph;
     switch (action.kind) {
       case FsHeroActionKind.search:
-        size = 30;
         ring = FsColors.heroButtonRing;
         fill = const Color(0x00000000);
         glyph = const FsIcon(
@@ -475,7 +538,6 @@ class _HeroRoundButton extends StatelessWidget {
           color: FsColors.heroButtonInk,
         );
       case FsHeroActionKind.help:
-        size = 30;
         ring = FsColors.heroButtonRing;
         fill = const Color(0x00000000);
         glyph = Text(
@@ -488,12 +550,10 @@ class _HeroRoundButton extends StatelessWidget {
           ),
         );
       case FsHeroActionKind.journal:
-        size = 34;
         ring = colors.highlight;
         fill = const Color(0x00000000);
         glyph = FsIcon(FsIcons.journal, size: 20, color: colors.accent);
       case FsHeroActionKind.tags:
-        size = 34;
         ring = FsColors.heroButtonRing;
         fill = const Color(0x00000000);
         glyph = const FsIcon(
@@ -502,7 +562,6 @@ class _HeroRoundButton extends StatelessWidget {
           color: FsColors.heroButtonInk,
         );
       case FsHeroActionKind.profile:
-        size = 40;
         ring = FsColors.gold;
         fill = colors.surfaceRaised;
         glyph = FsIcon(FsIcons.person, size: 20, color: colors.text);

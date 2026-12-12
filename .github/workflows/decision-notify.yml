@@ -1,0 +1,55 @@
+name: Tell the team a decision waits
+# When a decision question becomes open on main, this posts one comment on the issue
+# "Decisions waiting for the team" that names each question, links its card on the Decide
+# page, says what waits on it and mentions the people asked for it. Every Monday at 07:00
+# Arizona time, and when started by hand, it posts one comment listing every open question,
+# oldest first, with its age and its people; nothing when none is open. If the issue does
+# not exist it is opened first.
+#
+# Who is asked comes from .github/decision-people.yml and a record's own `ask` field. A
+# name is mentioned only when GitHub says it is a collaborator, or when it is a team of this
+# organisation; each person at most once in a comment. Everything taken from a record is
+# escaped before it goes into a comment, so it mentions nobody and links no issue.
+#
+# It decides nothing and changes no file, branch, pull request, label or setting. Its one
+# job may write to issues and read the repository's contents, and nothing else. No action
+# is used and no AI model runs here. It is not part of the required ci-gate.
+# See docs/development/DECIDE-FROM-THE-SITE.md.
+on:
+  push:
+    branches: [main]
+    paths: ['docs/decisions/**']
+  schedule:
+    # Arizona keeps UTC-7 all year, so 14:00 UTC is 07:00 there every Monday.
+    - cron: '0 14 * * 1'
+  workflow_dispatch:
+
+permissions: {}
+# One run at a time, so two runs cannot both open the issue. GitHub keeps one waiting run
+# and cancels an older waiting one; a notice lost that way is in the next Monday list.
+concurrency:
+  group: decision-notify
+  cancel-in-progress: false
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      # main, read as anyone may read a public repository: no token, no action, nothing kept.
+      # The whole history is fetched (without file contents until asked), so the push's two
+      # commits can be compared.
+      - name: Read main without a credential
+        run: git clone --quiet --filter=blob:none --branch main "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" main
+      - name: Say which questions opened, or list the open ones
+        working-directory: main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.event.after }}
+          RUN_ID: ${{ github.run_id }}
+        run: python3 tooling/decide/notify.py

@@ -1,4 +1,13 @@
 /* Architecture Atlas: offline viewer, no external packages or network calls. */
+// atlasRoute:start
+// Which view and which page-flow screen an address opens, or null to leave it alone. A bare
+// #flow is the page flow's first screen, as on first load, so Back to it shows that screen again.
+function atlasRoute(hash, hasFlow, entry) {
+  var parts = String(hash || '').replace('#', '').split('/');
+  if (['flow', 'map', 'files', 'agents', 'guide', 'docs'].indexOf(parts[0]) < 0 || (parts[0] === 'flow' && !hasFlow)) return null;
+  return {view: parts[0], screen: parts[0] === 'flow' ? (parts[1] || entry || '') : ''};
+}
+// atlasRoute:end
 (function () {
   'use strict';
   var DATA=window.FS_ATLAS_DATA;
@@ -289,6 +298,8 @@
   }
   function shortcuts(e){
     if(e.ctrlKey||e.metaKey||e.altKey||helpOpen&&e.key!=='Escape')return;
+    // A picture opened larger is a dialog of its own: it closes itself, and no shortcut reaches past it.
+    if(document.querySelector('dialog[open]'))return;
     if(e.key==='Escape'){if(helpOpen)help(false);else closeDrawer();return;}
     var tag=(e.target.tagName||'').toLowerCase();
     var typing=tag==='input'||tag==='textarea'||tag==='select'||e.target.isContentEditable;
@@ -297,6 +308,10 @@
     var views={'1':'map','2':'files','3':'agents','4':'guide','5':'docs','6':'flow',g:'map',f:'files',a:'agents',d:'docs'};
     if(views[e.key]){go(views[e.key]);return;}
     if(e.key==='?'){help(true);return;}
+    if(view==='flow'&&flowView&&!drawerOpen){
+      var way={ArrowLeft:-1,p:-1,ArrowRight:1,n:1}[e.key];
+      if(way){e.preventDefault();flowView.step(way);return;}
+    }
     if(view==='map'){
       if(e.key==='+'||e.key==='='){zoom+=.12;applyZoom();}
       if(e.key==='-'){zoom-=.12;applyZoom();}
@@ -484,6 +499,13 @@
     if(start==='flow'&&!flowView)start='map';
     if(['flow','map','files','agents','guide','docs'].includes(start)){go(start);if(start==='flow'&&fragment.includes('/')&&flowView)flowView.select(fragment.split('/')[1]);}
     else go(flowView?'flow':'map');
+    // An address typed, pasted or reached with Back opens its screen without a reload.
+    window.addEventListener('hashchange',function(){
+      var route=atlasRoute(location.hash,!!flowView,DATA.pageFlow&&DATA.pageFlow.summary&&DATA.pageFlow.summary.entry);
+      if(!route)return;
+      if(route.view!==view)go(route.view);
+      if(route.view==='flow'&&route.screen)flowView.select(route.screen);
+    });
   }
   init();
 })();

@@ -12,7 +12,9 @@ from pathlib import Path
 
 TOOLING = Path(__file__).resolve().parents[1]
 MODEL = "docs/architecture/explorer/model.json"
-EMPTY = {"questions": [], "decided": [], "needsUpdate": {}, "screens": [], "contracts": {}}
+EMPTY = {"questions": [], "decided": [], "needsUpdate": {}, "screens": [], "contracts": {},
+         # Needed now, Next or Later: the builds and the rule (tooling/decide/priority.py).
+         "priority": {"builds": [], "next": None, "after": None, "rule": ""}}
 
 
 def load(root: Path) -> dict:

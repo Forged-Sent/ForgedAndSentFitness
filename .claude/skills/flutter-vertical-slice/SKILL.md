@@ -4,7 +4,7 @@ description: Build or change one Flutter feature end to end, with view, view mod
 ---
 # Flutter vertical slice
 1. Read AGENTS.md, mobile/AGENTS.md, ADR-0005 (Riverpod, go_router, Drift), the task's prompt or feature contract, and your row in docs/knowledge/WORK.md. Check docs/architecture/CODE-MAP.md rather than assuming planned components exist.
-2. State the user-visible outcome, one failure state, and one privacy or offline boundary before coding. If a product decision the task needs has no decided record under `docs/decisions/` on `main`, and is not one of Q1 to A3 on the decisions page, stop and ask.
+2. State the user-visible outcome, one failure state, and one privacy or offline boundary before coding. If a product decision the task needs has no decided record under `docs/decisions/` on `main`, and is not one of Q1 to A3 on the decisions page, do not build that rule: write it as an open decision record with its choices in the same pull request, as `AGENTS.md` says (decision D1 of 2026-12-05), link the record from the pull request description, and go on with what does not depend on it.
 3. Use a view and a Riverpod view model for the UI layer and a repository for data. Add a domain use case only when logic spans repositories or is reused.
 4. Pass data through immutable state and one-way events. Widgets and view models never import Firebase SDK classes; keep SDK calls in data adapters.
 5. Persist a user action as a local event with a client-generated id, in the same Drift transaction as the state derived from it, before showing it as saved. Do not treat the Firebase cache as durable storage.

@@ -1,0 +1,214 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:forged_and_sent/src/core/local_date.dart';
+import 'package:forged_and_sent/src/design/fs_box_row.dart';
+import 'package:forged_and_sent/src/design/fs_button.dart';
+import 'package:forged_and_sent/src/design/fs_dialog.dart';
+import 'package:forged_and_sent/src/design/fs_label_caps.dart';
+import 'package:forged_and_sent/src/design/fs_number_field.dart';
+import 'package:forged_and_sent/src/features/today/domain/completion_event.dart';
+import 'package:forged_and_sent/src/features/today/presentation/today_page.dart';
+import 'package:forged_and_sent/src/features/workout/presentation/train_page.dart';
+import 'package:forged_and_sent/src/features/workout/presentation/workout_page.dart';
+import 'package:forged_and_sent/src/features/workout/presentation/workout_prayer_dialog.dart';
+import 'package:integration_test/integration_test.dart';
+
+import 'device_walk_support.dart';
+import 'workout_restart_support.dart';
+
+/// The check before a workout is finished, on a device, in one process:
+///
+///     flutter test integration_test/workout_finish_check_test.dart -d <device>
+///
+/// Start with the app not installed; it ends by uninstalling the app. The
+/// app starts on the next lifting day, like the workout restart test. See
+/// `device_walk_support.dart`.
+///
+/// Before the start the page shows the plan with its RPE or RIR and the
+/// button "Pray, then train". A tap outside the prayer does nothing. In
+/// progress: a set with reps and no weight, on a lift that needs one, must
+/// be fixed before he can finish; a set with a weight and no reps is
+/// listed, and he may finish without it (decision 6 of 2026-11-13). The
+/// summary says which set was not counted, nothing in it can be changed,
+/// and Train and Today both show the workout as done.
+void main() {
+  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+
+  testWidgets('a set with reps and no weight holds Finish up; a weight '
+      'with no reps is listed as not counted, in the dialog and in the '
+      'locked summary', (tester) async {
+    final clock = LaterDayClock(daysLater: 0);
+    await startAppOn(tester, clock);
+    final day = LocalDate.of(clock.now());
+    expect(
+      await sessionOn(tester, day),
+      isNull,
+      reason:
+          'A workout is already stored for this day. Uninstall the app '
+          'and run the test again.',
+    );
+
+    // Train, before anything is started: where the day stands, and the
+    // session to open.
+    await openTrain(tester);
+    final status = find.byKey(const ValueKey<String>('fs-train-status'));
+    expect(tester.widget<FsLabelCaps>(status).text, 'Ready to train');
+    expect(trainTodaySubtitle(tester), contains('Tap to open'));
+
+    // Before the start: the plan, with RPE or RIR in its prescriptions
+    // (decision 4), and the start button's words (decision 5).
+    await openTodaysWorkout(tester);
+    expect(
+      tester.widget<FsButton>(startWorkoutButton).label,
+      'Pray, then train',
+    );
+    expect(find.textContaining('(RPE 7, rest 2 min)'), findsOneWidget);
+    expect(find.byType(FsNumberField), findsNothing);
+    final withRir = find.textContaining('(RIR 2, rest 60 sec)');
+    // More than one lift of the day is prescribed this way: the first
+    // one that comes into view is enough.
+    await tester.scrollUntilVisible(
+      withRir.first,
+      200,
+      scrollable: scrollableOf(WorkoutPage).first,
+      // At larger text sizes the page is many screens long; 50 is the
+      // default.
+      maxScrolls: largerText(tester) ? 400 : 50,
+    );
+    await tester.pumpAndSettle();
+    expect(withRir, findsWidgets);
+    await dragToTop(tester, scrollableOf(WorkoutPage));
+
+    // Decision Q11: the prayer first. A tap outside its box does nothing.
+    await showAndTap(tester, startWorkoutButton);
+    expect(find.byType(WorkoutPrayerDialog), findsOneWidget);
+    await tester.tapAt(const Offset(6, 120));
+    await tester.pumpAndSettle();
+    expect(find.byType(WorkoutPrayerDialog), findsOneWidget);
+    expect(await sessionOn(tester, day), isNull);
+    await showAndTap(tester, prayerAmenButton);
+    await pumpUntilFound(tester, workoutClock);
+    await pumpUntilFound(tester, repsField(0, 0));
+
+    // Reps with no weight, on a lift that needs one: Finish is held up.
+    await typeNumber(tester, repsField(0, 0), '5');
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pumpAndSettle();
+    await showOnWorkoutPage(tester, finishWorkoutButton);
+    await tester.tap(finishWorkoutButton);
+    await tester.pumpAndSettle();
+    final fix = find.byKey(const ValueKey<String>('fs-finish-fix'));
+    await pumpUntilFound(tester, fix);
+    expect(dialogTitle(tester), 'Fix this set first');
+    expect(
+      find.text(
+        'A set with reps needs its weight before you finish. The sets to '
+        'fix are outlined in red.',
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey<String>('fs-finish-anyway')),
+      findsNothing,
+    );
+    await tester.tap(fix);
+    await tester.pumpAndSettle();
+    expect(find.byType(FsDialog), findsNothing);
+    expect(lockedSummary, findsNothing);
+    expect((await sessionOn(tester, day))!.finished, isFalse);
+
+    // He scrolls back up to the set, adds the weight, and on the second
+    // set types a weight and no reps.
+    await dragToTop(tester, scrollableOf(WorkoutPage));
+    await typeNumber(tester, weightField(0, 0), '135');
+    await typeNumber(tester, weightField(0, 1), '140');
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pumpAndSettle();
+
+    // Now he is told which sets will not be counted, and may go back.
+    await showOnWorkoutPage(tester, finishWorkoutButton);
+    await tester.tap(finishWorkoutButton);
+    await tester.pumpAndSettle();
+    final back = find.byKey(const ValueKey<String>('fs-finish-back'));
+    final anyway = find.byKey(const ValueKey<String>('fs-finish-anyway'));
+    await pumpUntilFound(tester, anyway);
+    expect(dialogTitle(tester), 'Some sets will not be counted');
+    expect(find.textContaining('a weight but no reps'), findsWidgets);
+    await tester.tap(back);
+    await tester.pumpAndSettle();
+    expect(find.byType(FsDialog), findsNothing);
+    expect(lockedSummary, findsNothing);
+    expect((await sessionOn(tester, day))!.finished, isFalse);
+
+    // Finish without them.
+    await showOnWorkoutPage(tester, finishWorkoutButton);
+    await tester.tap(finishWorkoutButton);
+    await tester.pumpAndSettle();
+    await pumpUntilFound(tester, anyway);
+    await tester.tap(anyway);
+    await tester.pumpAndSettle();
+    await pumpUntilFound(tester, lockedSummary);
+
+    // The summary: the set that counted, the one that did not and why,
+    // and nothing left to type in.
+    expect(find.byType(FsNumberField), findsNothing);
+    expect(find.text('5 reps × 135 lb'), findsOneWidget);
+    expect(find.text('Not counted: 140 lb, no reps'), findsOneWidget);
+    expect(finishWorkoutButton, findsNothing);
+    final finished = (await sessionOn(tester, day))!;
+    expect(finished.finished, isTrue);
+    expect(await itemStored(tester, day, DayItems.workout), isTrue);
+
+    // Train says the day is done, and opens the same locked summary.
+    await backFrom(tester, WorkoutPage);
+    expect(find.byType(TrainPage), findsOneWidget);
+    await pumpUntilFound(tester, status);
+    await waitFor(
+      tester,
+      () => tester.widget<FsLabelCaps>(status).text == 'Workout complete',
+      what: 'Train to say "Workout complete"',
+    );
+    expect(trainTodaySubtitle(tester), contains('Finished · Tap to view'));
+    await showAndTap(tester, trainTodayRow);
+    await pumpUntilFound(tester, lockedSummary);
+    expect(find.byType(WorkoutPage), findsOneWidget);
+    expect(find.byType(FsNumberField), findsNothing);
+    expect(startWorkoutButton, findsNothing);
+
+    // The Workout box on Today has checked itself.
+    await tester.tap(todayTab);
+    await tester.pumpAndSettle();
+    expect(find.byType(TodayPage), findsOneWidget);
+    await tester.scrollUntilVisible(
+      workoutBox,
+      120,
+      scrollable: scrollableOf(TodayPage).first,
+    );
+    await tester.pumpAndSettle();
+    final box = tester.widget<FsBoxRow>(workoutBox);
+    expect(box.checked, isTrue);
+    expect(box.subtitle, 'Finished in Train');
+    // The ring and the Body line count it; the other two lines do not.
+    expect(await ringDone(tester), 1);
+    expect(await panelCount(tester, 'Body'), '1 of 4');
+    expect(await panelCount(tester, 'Spirit'), '0 of 2');
+    expect(await panelCount(tester, 'Brotherhood'), '0 of 1');
+    await tester.scrollUntilVisible(
+      workoutBox,
+      120,
+      scrollable: scrollableOf(TodayPage).first,
+    );
+    await tester.pumpAndSettle();
+
+    // A tap on the box does not uncheck it: it opens Train.
+    await tester.tap(workoutBox);
+    await tester.pumpAndSettle();
+    expect(find.byType(TrainPage), findsOneWidget);
+    expect(find.byType(TodayPage), findsNothing);
+    expect(await itemStored(tester, day, DayItems.workout), isTrue);
+  });
+}
+
+/// The title of the dialog on screen.
+String dialogTitle(WidgetTester tester) =>
+    tester.widget<FsDialog>(find.byType(FsDialog)).title;

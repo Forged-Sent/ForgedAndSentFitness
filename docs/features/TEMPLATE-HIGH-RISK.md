@@ -29,7 +29,7 @@ Identify actor, resource, group boundary, read/write/delete policy, private fiel
 
 ## Failure, offline and migration behavior
 
-Define retry/idempotency, missing permission, conflict, deletion, accessibility and rollback. Mark undecided items BLOCKED rather than inventing answers.
+Define retry/idempotency, missing permission, conflict, deletion, accessibility and rollback. Mark undecided items BLOCKED rather than inventing answers, each with the id of its open decision record beside it (`docs/decisions/README.md`, "Writing an open question").
 
 ## Evidence and traceability
 

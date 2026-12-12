@@ -32,6 +32,8 @@ For a first lesson and the exact board/vault setup, use [Project 101](PROJECT-10
 - Actual prototype: http://127.0.0.1:43117/index.html
 - Generated Atlas: http://127.0.0.1:43117/build/architecture-explorer/Architecture-Atlas.html
 
+Through this server the Atlas's prototype pictures and golden images do not load: its allowlist serves the Atlas page, not the picture files. Each picture's place says so and links to the file on GitHub. To see the pictures, open `build/architecture-explorer/Architecture-Atlas.html` from that folder, or use the docs site.
+
 The server does **not** start Firebase, access production accounts, install plugins, or write to the prototype. The only generated files are under the already-ignored `build/architecture-explorer/` directory. Only one preview can own port 43117. A second launch stops with **"Port 43117 is already in use"** instead of sharing the port (on Windows the server requests exclusive ownership). Close the other preview window and retry; if you just closed one, wait about a minute. Never trust a page on this port unless a preview window says it is serving.
 
 ## What the prototype can and cannot do here
@@ -72,4 +74,4 @@ To click through those flows with in-memory fake data, use the existing mock pre
 
 ## Rollout history and rollback
 
-The preview server, launchers and feature metadata checks are present in this checkout. Earlier stacked-PR sequencing is historical and is not an instruction to merge old work. Use [WORK](../knowledge/WORK.md) for the current plan and [HISTORY](../knowledge/HISTORY.md) only for dated evidence. The [active handoff Base](../knowledge/ACTIVE-TASKS.base) exists; the [generated project board](../knowledge/WORK-BOARD-VIEW.md) and dashboard focus block derive from WORK. [Obsidian 101](OBSIDIAN-101.md) explains their refresh command. Embedded agent integrations remain optional proposals. For a preview fallback, use the offline Atlas or browser directly; no server or plugin is required to read Markdown.
+The preview server, launchers and feature metadata checks are present in this checkout. Earlier stacked-PR sequencing is historical and is not an instruction to merge old work. Use [WORK](../knowledge/WORK.md) for the current plan and [HISTORY](../knowledge/HISTORY.md) only for dated evidence. The [active handoff Base](../knowledge/ACTIVE-TASKS.base) exists; the [generated project board](../knowledge/WORK-BOARD-VIEW.md) and the dashboard's "Do this next" are made from WORK where they are read and never committed (decision D1 of 2026-12-06). [Obsidian 101](OBSIDIAN-101.md) explains their refresh command. Embedded agent integrations remain optional proposals. For a preview fallback, use the offline Atlas or browser directly; no server or plugin is required to read Markdown.

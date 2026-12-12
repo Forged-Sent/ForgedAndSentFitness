@@ -8,7 +8,7 @@ Use for a delegated development task or a request to start/resume a task from th
 
 ## Start and route
 
-1. Verify worktree, base/head SHA, dirty files, live task dependencies and relevant checks. Reuse one handoff per task; keep unrelated work intact. Identify acceptance conditions and decisions that block dependent work.
+1. Verify worktree, base/head SHA, dirty files, live task dependencies and relevant checks. Reuse one handoff per task; keep unrelated work intact. Identify acceptance conditions and decisions that block dependent work; each such decision that has no record is written as an open record with its choices in the pull request that finds it (`AGENTS.md`, decision D1 of 2026-12-05).
 2. Classify the task using the routing table. Discover actual models/tools in the current host or provider; distinguish listed model, authenticated account and successful invocation. Select within available authorized options. Log profile, actual coordinator/model/provider, selection reason, workers and review plan before dispatch. Family labels are not executable model IDs.
 3. Honor a specifically requested model; if unavailable, report that and ask only about the blocked substitution. For automatic routing use an available candidate without repeated permission questions. Do not change subscriptions, authenticate accounts or enable paid API routes merely to satisfy routing. "Open" stays ineligible until its exact model/provider is supplied and verified.
 4. One active lead owns this task. Multiple leads may handle independent tasks with separate worktrees and explicit file/interface boundaries. A lead change requires a handoff and retirement of the prior lead's task ownership; no competing instructions to the same writer.
@@ -23,7 +23,7 @@ Use for a delegated development task or a request to start/resume a task from th
 
 ## Close or transfer
 
-10. Update the handoff with actual models/providers, base/head and diff evidence, owned files, executed tests, review findings, remaining risks and one next action. Set lifecycle/stage honestly; a locally complete edit is not merged or released. Update the task's WORK.md row in the same pull request, written as it will be true after merge, then run `python3 tooling/knowledge/work_board.py --write` and commit the regenerated board view and dashboard block. Preserve historical audit snapshots.
+10. Update the handoff with actual models/providers, base/head and diff evidence, owned files, executed tests, review findings, remaining risks and one next action. Set lifecycle/stage honestly; a locally complete edit is not merged or released. Update the task's WORK.md row in the same pull request, written as it will be true after merge, then run `python3 tooling/knowledge/work_board.py --check`; the board view and dashboard block are made where they are read and are never committed. Preserve historical audit snapshots.
 11. If handing to another lead, checkpoint first, stop old dispatch, list remaining workers and their ownership, and have the new lead verify the checkpoint against the real checkout before resuming. Record the actual new model; a role instruction cannot change a session's model.
 
 Completion: the scoped outcome and evidence are inspectable, unresolved decisions/coverage are explicit, and a fresh agent can resume from the task note without chat history.

@@ -21,6 +21,8 @@ The site adds pinned Node dependencies and build-time font downloads, plus GitHu
 
 An invalid proposal remains visible as an error and a GitHub link, but none of its rendered pages enter the output. A failed main build leaves the last successful deployment in place. The maintainer can stop builds by disabling the workflow and remove hosted content through Pages settings; the Markdown remains usable independently.
 
+**Added by the maintainer's decision of 2026-12-02** (record `2026-12-02-docs-site-may-publish-the-prototype-preview`): the site may also publish the prototype preview, with made-up data, under `/prototype/`. This changes the rule that the site carries `docs/` and the Atlas only. The preview is built from the one prototype commit the Atlas pins, holds its storage in memory, and can be turned off in a pull request; how is in the [site guide](../development/DOCS-SITE.md#the-prototype-preview).
+
 ## References
 
 - [System architecture and permission boundary](SYSTEM.md#read-only-documentation-publishing)

@@ -1,5 +1,6 @@
 """The inventory must count only what the repository can show, and must not fail on drift."""
 import copy
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -500,6 +501,183 @@ class DerivedTests(Fixture):
         original = copy.deepcopy(self.raw)
         self.build()
         self.assertEqual(self.raw, original)
+
+
+RECIPES = "docs/architecture/explorer/prototype-recipes.json"
+PICTURE = "docs/design/reference/s1-today/v254-today-dark.png"
+LIGHT = "docs/design/reference/s1-today/v254-today-light.png"
+BOXES = "docs/design/reference/s1-today/v254-boxes-dark.png"
+GOLDEN = "mobile/test/features/today/goldens/today_dark.png"
+
+
+class PrototypeTests(Fixture):
+    """A recipe points at a screen, a state, a prototype picture and a golden image. Each can go wrong."""
+
+    def setUp(self):
+        super().setUp()
+        self.raw["prototypeRecipes"] = RECIPES
+        self.raw["screens"][1]["states"] = [{"id": "the-day", "label": "The day", "availability": "implemented"},
+                                            {"label": "Loading", "availability": "implemented"}]
+        for path in (PICTURE, LIGHT, BOXES, GOLDEN):
+            self.write(path, "png")
+        self.recipes = {
+            "schema": 1, "size": {"width": 390, "height": 844},
+            "source": {"version": "v254", "commit": "a" * 40, "blob": "b" * 40, "path": "versions/app-v254.html"},
+            "recipes": [
+                {"id": "today", "screen": "today", "label": "Today as it opens", "tab": "today", "expect": {"page": "today"},
+                 "shown": "2026-11-12", "pictures": {"dark": PICTURE, "light": LIGHT}, "golden": {"dark": GOLDEN}},
+                {"id": "today-boxes", "screen": "today", "state": "the-day", "label": "The boxes", "tab": "today",
+                 "scroll": "#tasks", "expect": {"see": "#tasks"}, "shown": "2026-11-12", "pictures": {"dark": BOXES}}],
+            "without": [{"screen": "sign-in", "why": "from-contract", "reason": "It comes from the sign-in contract."}],
+        }
+        self.save()
+
+    def save(self):
+        self.write(RECIPES, json.dumps(self.recipes))
+
+    def assert_fault(self, message, change):
+        change(self.recipes)
+        self.save()
+        for strict in (True, False):
+            with self.subTest(strict=strict), self.assertRaisesRegex(ValueError, message):
+                self.build(strict=strict)
+
+    def drift(self):
+        result = self.build(strict=False)
+        return result, [item["message"] for item in result["attention"]]
+
+    def test_a_recipe_gives_its_screen_a_picture_a_golden_image_and_an_address(self):
+        result = self.build()
+        today = self.screen(result, "today")
+        self.assertEqual([(v["id"], v["address"], v["pictures"], v["golden"]) for v in today["prototypeViews"]], [
+            ("today", "#screen=today", {"dark": PICTURE, "light": LIGHT}, {"dark": GOLDEN}),
+            ("today-boxes", "#screen=today&state=the-day", {"dark": BOXES}, {})])
+        self.assertEqual([s.get("prototypeView") for s in today["states"]], ["today-boxes", None])
+        self.assertEqual(result["prototypeSource"]["commit"], "a" * 40)
+        self.assertEqual(result["assets"], sorted([PICTURE, LIGHT, BOXES, GOLDEN]))
+        self.assertEqual(result["attention"], [])
+
+    def test_coverage_counts_pictures_and_lists_the_screens_without_one_by_reason(self):
+        cover = self.build()["prototypeCoverage"]
+        self.assertEqual((cover["pictured"], cover["total"]), (1, 3))
+        self.assertEqual(cover["without"], [{"id": "sign-in", "label": "Sign-in", "why": "from-contract",
+                                             "whyLabel": "Comes from a contract", "reason": "It comes from the sign-in contract."}])
+        # No recipe and no reason is reported, never failed.
+        self.assertEqual(cover["unexplained"], [{"id": "launch", "label": "App start"}])
+        self.assertIsNone(self.screen(self.build(), "launch")["prototypeWithout"])
+
+    def test_an_inventory_that_names_no_recipe_file_has_no_pictures_and_builds(self):
+        del self.raw["prototypeRecipes"]
+        result = self.build()
+        self.assertEqual((result["prototypeSource"], result["assets"], result["prototypeCoverage"]["pictured"]), (None, [], 0))
+        self.assertEqual(self.screen(result, "today")["prototypeViews"], [])
+
+    def test_a_recipe_for_an_unknown_screen_is_a_fault(self):
+        self.assert_fault("prototype recipe today: unknown screen todya", lambda r: r["recipes"][0].update(screen="todya"))
+
+    def test_a_recipe_for_an_unknown_state_is_a_fault(self):
+        self.assert_fault("prototype recipe today-boxes: unknown state the-night on today",
+                          lambda r: r["recipes"][1].update(state="the-night"))
+
+    def test_a_reason_for_an_unknown_screen_is_a_fault(self):
+        self.assert_fault("a reason is given for an unknown screen: sign-up", lambda r: r["without"][0].update(screen="sign-up"))
+
+    def test_a_malformed_recipe_file_is_a_fault(self):
+        self.assert_fault("Prototype recipes: source: commit", lambda r: r["source"].update(commit="origin/app/v241-bold"))
+
+    def test_a_picture_outside_the_picture_folders_is_a_fault(self):
+        self.assert_fault("pictures must be a PNG file", lambda r: r["recipes"][0]["pictures"].update(dark="mobile/app.dart"))
+        self.assert_fault("golden must be a PNG file", lambda r: r["recipes"][0].update(
+            pictures={"dark": PICTURE}, golden={"dark": "../outside/goldens/today_dark.png"}))
+
+    def test_a_recipe_file_that_is_not_tracked_is_a_fault(self):
+        self.known.discard(RECIPES)
+        for strict in (True, False):
+            with self.assertRaisesRegex(ValueError, "untracked source"):
+                self.build(strict=strict)
+
+    def test_a_state_id_is_unique_on_its_screen(self):
+        self.raw["screens"][1]["states"][1]["id"] = "the-day"
+        for strict in (True, False):
+            with self.assertRaisesRegex(ValueError, "invalid or duplicate state id: the-day"):
+                self.build(strict=strict)
+
+    def test_a_missing_prototype_picture_is_listed_and_fails_nothing(self):
+        (self.root / PICTURE).unlink()
+        (self.root / LIGHT).unlink()
+        result, messages = self.drift()
+        self.assertEqual(messages, [f"prototype picture is missing: {PICTURE}", f"prototype picture is missing: {LIGHT}"])
+        self.assertEqual(result["attention"][0]["where"], ["Today: prototype picture"])
+        view = self.screen(result, "today")["prototypeViews"][0]
+        self.assertEqual((view["pictures"], view["golden"], view["stale"]), ({}, {"dark": GOLDEN}, True))
+        # The other recipe still shows the screen, so it still counts.
+        self.assertEqual(result["prototypeCoverage"]["pictured"], 1)
+        self.assertNotIn(PICTURE, result["assets"])
+        with self.assertRaisesRegex(ValueError, "prototype picture is missing"):
+            self.build()
+
+    def test_a_renamed_picture_that_git_no_longer_tracks_is_listed(self):
+        self.known.discard(BOXES)
+        result, messages = self.drift()
+        self.assertEqual(messages, [f"prototype picture is missing: {BOXES}"])
+        self.assertNotIn(BOXES, result["assets"])
+
+    def test_a_missing_golden_image_is_listed_and_the_prototype_picture_stays(self):
+        (self.root / GOLDEN).unlink()
+        result, messages = self.drift()
+        self.assertEqual(messages, [f"golden image is missing: {GOLDEN}"])
+        self.assertEqual(result["attention"][0]["where"], ["Today: golden image"])
+        view = self.screen(result, "today")["prototypeViews"][0]
+        self.assertEqual((view["pictures"]["dark"], view["golden"]), (PICTURE, {}))
+        self.assertEqual(self.screen(result, "today")["attention"], 1)
+
+    def test_a_light_picture_that_outlives_its_dark_one_is_still_the_screens_picture(self):
+        (self.root / PICTURE).unlink()
+        (self.root / BOXES).unlink()
+        result, messages = self.drift()
+        self.assertEqual(messages, [f"prototype picture is missing: {PICTURE}", f"prototype picture is missing: {BOXES}"])
+        view = self.screen(result, "today")["prototypeViews"][0]
+        # The page shows the light picture first when there is no dark one (page-flow.js, face()).
+        self.assertEqual((view["pictures"], view["stale"]), ({"light": LIGHT}, True))
+        self.assertEqual(result["prototypeCoverage"]["pictured"], 1)
+        self.assertIn(LIGHT, result["assets"])
+
+    def test_a_picture_that_is_a_symbolic_link_is_listed_and_not_shown(self):
+        (self.root / BOXES).unlink()
+        try:
+            (self.root / BOXES).symlink_to(self.root / PICTURE)
+        except OSError:
+            self.skipTest("this machine does not let the test make symbolic links")
+        result, messages = self.drift()
+        self.assertEqual(messages, [f"prototype picture is missing: {BOXES}"])
+        self.assertNotIn(BOXES, result["assets"])
+
+    def test_a_picture_under_a_linked_folder_is_listed_and_not_shown(self):
+        # The file is real and its own name is no link, but the way to it is. Copying would follow that.
+        linked = "docs/design/reference/linked/v254-boxes-dark.png"
+        self.write("elsewhere/v254-boxes-dark.png", "png")
+        try:
+            (self.root / "docs/design/reference/linked").symlink_to(self.root / "elsewhere", target_is_directory=True)
+        except OSError:
+            self.skipTest("this machine does not let the test make symbolic links")
+        self.known.add(linked)
+        self.recipes["recipes"][1]["pictures"]["dark"] = linked
+        self.save()
+        result, messages = self.drift()
+        self.assertEqual(messages, [f"prototype picture is missing: {linked}"])
+        self.assertNotIn(linked, result["assets"])
+        self.assertEqual(self.screen(result, "today")["prototypeViews"][1]["pictures"], {})
+
+    def test_a_picture_path_that_leaves_the_repository_is_a_fault(self):
+        self.assert_fault("Prototype recipes|source outside repository",
+                          lambda d: d["recipes"][1]["pictures"].update(dark="docs/design/reference/../../../x.png"))
+
+    def test_a_screen_whose_every_picture_is_missing_is_not_counted_as_pictured(self):
+        for path in (PICTURE, LIGHT, BOXES):
+            (self.root / path).unlink()
+        result, _ = self.drift()
+        self.assertEqual(result["prototypeCoverage"]["pictured"], 0)
+        self.assertEqual([entry["id"] for entry in result["prototypeCoverage"]["unexplained"]], ["launch", "today"])
 
 
 FULL_RECORD = ("---\nkind: decision\ndecision_id: 2026-12-01-what-recovery-keeps\ntitle: What does recovery keep?\n"

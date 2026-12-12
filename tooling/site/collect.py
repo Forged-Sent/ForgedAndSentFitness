@@ -12,6 +12,8 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "decide"))
 import answers as answer_rules  # noqa: E402
+import people as people_rules  # noqa: E402
+import records as record_reader  # noqa: E402
 
 REPOSITORY = "Forged-Sent/ForgedAndSentFitness"
 FIELDS = ("number,title,author,isDraft,headRefName,headRefOid,isCrossRepository,"
@@ -115,6 +117,26 @@ def collect_answers(api=None) -> list[dict]:
     return kept
 
 
+def collect_people(root: Path | None = None, api=None) -> dict:
+    """Whether each name that may be asked is a collaborator, asked of GitHub at build time.
+
+    The names come from main's people file and the ``ask`` field of its open records. A team
+    is not asked about: the workflow's token cannot read an organisation's teams, so a team
+    is checked only for being one of this organisation. Nothing here mentions anyone.
+    """
+    root = root or Path(__file__).resolve().parents[2]
+    api = api or answer_rules.GitHub(REPOSITORY)
+    config = people_rules.load(root)
+    asked = []
+    for path in sorted((root / "docs/decisions").glob("*.md")):
+        record = record_reader.read(path.read_text(encoding="utf-8"), path.name)
+        if record and record["status"] == "open":
+            asked.append(record["ask"])
+    names = people_rules.everyone(config, asked)
+    return {"states": people_rules.check(names, REPOSITORY.split("/")[0], api.is_collaborator,
+                                         people_rules.teams_named(config))}
+
+
 def collect() -> dict:
     prs = gh("pr", "list", "--repo", REPOSITORY, "--state", "open",
              "--limit", "10000", "--json", FIELDS)
@@ -139,6 +161,11 @@ def collect() -> dict:
     except (subprocess.CalledProcessError, OSError, ValueError, KeyError, TypeError):
         # The site still builds. It shows no answers and says they could not be read.
         snapshot["answers"], snapshot["answers_error"] = [], True
+    try:
+        snapshot["people"] = collect_people()
+    except Exception:  # noqa: BLE001 - a report: whatever stops it, the site still builds and says so
+        # The site still builds. Needs your attention says the names could not be checked.
+        snapshot["people"] = {"error": True}
     return snapshot
 
 

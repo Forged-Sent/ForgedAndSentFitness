@@ -48,6 +48,43 @@ class KnowledgeValidationTest(unittest.TestCase):
         }}), encoding="utf-8")
         self.assertTrue(any("allowlist" in error for error in validate(self.root)))
 
+    def test_a_link_to_a_work_view_is_good_before_the_view_is_made(self):
+        # The views are made where they are read and are never in a checkout from Git.
+        (self.notes / "INDEX.md").write_text("[Board](WORK-BOARD-VIEW.md) [Focus](WORK-FOCUS.md)",
+                                             encoding="utf-8")
+        self.assertEqual(validate(self.root), [])
+
+    def test_home_must_embed_the_work_focus(self):
+        (self.notes / "WORK.md").write_text(
+            "| Step | State | Next action |\n|---|---|---|\n| A | **Done** | — |\n", encoding="utf-8")
+        home = self.root / "docs" / "HOME.md"
+        home.write_text("# Home\n\n## Do this next\n\nNothing here.\n", encoding="utf-8")
+        self.assertTrue(any("![[WORK-FOCUS]]" in error for error in validate(self.root)))
+        home.write_text("# Home\n\n## Do this next\n\n<!-- ![[WORK-FOCUS]] -->\n", encoding="utf-8")
+        self.assertTrue(any("![[WORK-FOCUS]]" in error for error in validate(self.root)))
+        home.write_text("# Home\n\n## Do this next\n\n![[WORK-FOCUS]]\n", encoding="utf-8")
+        self.assertEqual(validate(self.root), [])
+        home.unlink()
+        self.assertTrue(any("docs/HOME.md is missing" in error for error in validate(self.root)))
+
+    def test_home_that_shows_the_focus_needs_a_work_board(self):
+        (self.root / "docs" / "HOME.md").write_text("# Home\n\n## Do this next\n\n![[WORK-FOCUS]]\n",
+                                                    encoding="utf-8")
+        self.assertTrue(any("WORK.md is missing" in error for error in validate(self.root)))
+
+    def test_a_committed_or_staged_work_view_fails(self):
+        def git(*args):
+            subprocess.run(["git", "-c", "user.name=T", "-c", "user.email=t@example.invalid", *args],
+                           cwd=self.root, check=True, capture_output=True)
+        git("init", "-q")
+        (self.notes / "WORK-BOARD-VIEW.md").write_text("a board", encoding="utf-8")
+        self.assertEqual(validate(self.root), [])                # made here, not in Git: fine
+        git("add", "-f", "docs/knowledge/WORK-BOARD-VIEW.md")    # staged: caught before the commit
+        self.assertTrue(any("WORK-BOARD-VIEW.md is in Git" in e for e in validate(self.root)))
+        git("commit", "-qm", "board")
+        errors = validate(self.root)
+        self.assertTrue(any("git rm --cached docs/knowledge/WORK-BOARD-VIEW.md" in e for e in errors), errors)
+
     def test_archive_not_in_current_index(self):
         archive = self.notes / "archive"
         archive.mkdir()

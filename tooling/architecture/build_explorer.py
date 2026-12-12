@@ -319,11 +319,67 @@ def produce_data_js(catalog: dict) -> str:
     return "/* Generated from tracked repository sources. Do not edit. */\nwindow.FS_ATLAS_DATA = " + safe + ";\n"
 
 
+ASSET = re.compile(r"(?:docs/design/reference|mobile/test)/[A-Za-z0-9._/-]+\.png\Z")
+
+
+def whole_png(data: bytes) -> bool:
+    """Whether `data` is a whole PNG file: the signature, then chunks each with a correct checksum,
+    the header chunk first, at least one image data chunk, and an empty end chunk last, with nothing
+    after it. Pixels are not decoded."""
+    import struct
+    import zlib
+    if not data.startswith(b"\x89PNG\r\n\x1a\n"):
+        return False
+    at, first, image = 8, True, False
+    while at + 12 <= len(data):
+        length, kind = struct.unpack(">I4s", data[at:at + 8])
+        end = at + 12 + length
+        if end > len(data):
+            return False
+        body = data[at + 8:at + 8 + length]
+        if struct.unpack(">I", data[at + 8 + length:end])[0] != zlib.crc32(kind + body):
+            return False
+        if first and (kind != b"IHDR" or length != 13):
+            return False
+        first, at = False, end
+        image = image or kind == b"IDAT"
+        if kind == b"IEND":
+            return at == len(data) and length == 0 and image
+    return False
+
+
+def copy_assets(root: Path, output: Path, paths: list[str], known: set[str]) -> None:
+    """Copy the pictures the page flow names to <output>/assets/<path in the repository>.
+
+    Only tracked PNG files from the two picture folders are copied, and the
+    folder is rebuilt each time, so nothing a build no longer names stays behind.
+    """
+    target = output / "assets"
+    if target.exists():
+        shutil.rmtree(target)
+    import runpy
+    # The same rule the page flow uses to decide a picture can be shown. The
+    # page flow lists a file that fails it as drift, so this is the backstop.
+    plain_file = runpy.run_path(str(Path(__file__).with_name("page_flow.py")))["plain_file"]
+    for path in paths:
+        if not ASSET.fullmatch(path) or ".." in Path(path).parts or path not in known:
+            raise ValueError(f"Not a tracked picture the Atlas may copy: {path}")
+        # A tracked name can be a symbolic link, and copying follows links.
+        if not plain_file(root, path):
+            raise ValueError(f"Not a tracked picture the Atlas may copy: {path} (a symbolic link, or not a file in the repository)")
+        # A .png name is not a picture: the bytes must be one, whole, or the Atlas would publish any file.
+        if not whole_png((root / path).read_bytes()):
+            raise ValueError(f"Not a tracked picture the Atlas may copy: {path} (not a PNG: not a whole, unbroken one)")
+        (target / path).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(root / path, target / path)
+
+
 def write(root: Path, output: Path, catalog: dict) -> None:
     output.mkdir(parents=True,exist_ok=True)
     source = root / "docs/architecture/explorer"
     for name in ("index.html","site.css","site.js","page-flow.js"):
         shutil.copyfile(source/name,output/name)
+    copy_assets(root, output, (catalog.get("pageFlow") or {}).get("assets") or [], {f["path"] for f in catalog["files"]})
     catalog_js = produce_data_js(catalog)
     (output/"data.js").write_text(catalog_js,encoding="utf-8")
     html = (source/"index.html").read_text(encoding="utf-8")

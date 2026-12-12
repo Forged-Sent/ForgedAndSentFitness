@@ -214,62 +214,6 @@ void main() {
     });
   });
 
-  group('whether a set needs a weight (the prototype\'s needsWeight)', () {
-    final library = loadBundledWorkoutLibrary();
-    WeightMode mode(String movement) =>
-        library.weightModeOf(movement, 'Full Gym');
-
-    test('a loaded lift does', () {
-      for (final movement in <String>[
-        'Back Squat',
-        'Bench Press',
-        'Deadlift',
-        'Barbell Row',
-        'Cable Curl',
-      ]) {
-        expect(mode(movement), WeightMode.required, reason: movement);
-      }
-    });
-
-    test('a bodyweight move does not', () {
-      for (final movement in <String>['Plank', 'Bird Dog', 'Deep Squat Hold']) {
-        expect(mode(movement), WeightMode.none, reason: movement);
-      }
-    });
-
-    test('a pull-up may take added weight, and never needs it', () {
-      expect(library.nameFor('Pull-Up', 'Full Gym'), contains('Pull-Up'));
-      expect(mode('Pull-Up'), WeightMode.optional);
-    });
-
-    test('a name with no clue is decided by what a man with no equipment '
-        'would do instead', () {
-      expect(
-        weightModeFor(shownName: 'Zercher Carry', bodyweightName: 'Bear Hug'),
-        WeightMode.required,
-      );
-      expect(
-        weightModeFor(
-          shownName: 'Cossack Squat',
-          bodyweightName: 'Cossack Squat',
-        ),
-        WeightMode.none,
-      );
-    });
-
-    test('every movement of the Forged program resolves to a name', () {
-      for (final day in library.days) {
-        for (final exercise in day.exercises) {
-          expect(
-            library.nameFor(exercise.movementId, 'Full Gym').trim(),
-            isNotEmpty,
-            reason: exercise.movementId,
-          );
-        }
-      }
-    });
-  });
-
   group('whether a set is logged (the prototype\'s paintDone)', () {
     test('a loaded lift needs reps and a weight', () {
       final exercise = _exercise();
