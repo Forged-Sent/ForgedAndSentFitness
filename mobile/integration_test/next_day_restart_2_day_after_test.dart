@@ -136,6 +136,15 @@ void main() {
     // The clock is the time since yesterday's Amen: about a day and more
     // (a day is 23 hours where the clocks went forward in it).
     expect(found.day, yesterday);
+    // At larger text sizes the clock went up with the page's top when the
+    // first set's box was shown. It is brought back before the time is
+    // read, so the two are read together, as at the default size.
+    await reachOnWorkoutPage(
+      tester,
+      workoutClock,
+      what: 'the clock',
+      fromTop: true,
+    );
     final sinceStart = clock.now().toUtc().difference(found.startedAtUtc);
     final shown = clockSeconds(tester.widget<Text>(workoutClock).data!);
     expect(sinceStart.inHours, greaterThanOrEqualTo(23));
