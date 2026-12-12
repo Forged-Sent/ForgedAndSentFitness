@@ -1,9 +1,354 @@
 rules_version = '2';
+
+// Forged & Sent: what a signed-in man may read and write of his own data.
+//
+// Built from the rules table of FNS-005, which is proposed and not approved:
+// docs/features/sign-in-own-data-sync/design.md, "Firestore rules as a table".
+// These rules run in the Local Emulator Suite only. No cloud project uses them.
+//
+// Whatever no rule below allows is refused to every client: every path the
+// table does not name, every collection-group query, and every write the
+// Functions make for themselves (the Admin SDK is not governed by rules).
+//
+// The tests are tooling/firebase/tests/s4a-own-data.suite.mjs.
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /developer_smoke/{userId}/{document=**} {
-      allow read, write: if request.auth != null && request.auth.uid == userId;
+
+    // ---- Small checks ------------------------------------------------------
+
+    // Every id is a UUID in lowercase, as the app makes them.
+    function isUuid(value) {
+      return value is string
+        && value.matches('^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$');
     }
+
+    // A day of the calendar, written YYYY-MM-DD (the maintainer's decision D6
+    // of 2026-12-09: impossible dates are refused). Months of 31 days, months
+    // of 30, February of 28; and 29 February only in a leap year: a year
+    // divisible by 4 and not by 100, or divisible by 400.
+    function isDay(value) {
+      return value is string
+        && value.matches(
+          '^([0-9]{4}-((0[13578]|1[02])-(0[1-9]|[12][0-9]|3[01])|(0[469]|11)-(0[1-9]|[12][0-9]|30)|02-(0[1-9]|1[0-9]|2[0-8]))'
+          + '|([0-9]{2}(0[48]|[2468][048]|[13579][26])|([02468][048]|[13579][26])00)-02-29)$');
+    }
+
+    function isText(value, least, most) {
+      return value is string && value.size() >= least && value.size() <= most;
+    }
+
+    function isWhole(value, least, most) {
+      return value is int && value >= least && value <= most;
+    }
+
+    function isUtcOffset(value) {
+      return isWhole(value, -840, 840);
+    }
+
+    // The fields are exactly these: none missing, none added.
+    function hasExactly(data, fields) {
+      return data.keys().hasOnly(fields) && data.keys().hasAll(fields);
+    }
+
+    // Set by the server, not by the phone.
+    function isServerTime(value) {
+      return value == request.time;
+    }
+
+    // The one shape of each document these rules know.
+    function isKnownSchema(value) {
+      return value is int && value == 1;
+    }
+
+    // ---- Who is asking -----------------------------------------------------
+
+    function isSignedInAs(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    // A sign-in of S4a: Apple, Google, or email and password. A session with
+    // no account behind it, such as the one the app's emulator health check
+    // makes, is a signed-out phone to these rules. So is a token that does not
+    // say when its session began: it could not be held against a cutoff.
+    function isAccountSignIn() {
+      return request.auth.token.firebase.sign_in_provider in ['password', 'google.com', 'apple.com']
+        && request.auth.token.auth_time is number;
+    }
+
+    // The two conditions every "Own" row carries, from one document read.
+    // users/{uid}/account/state is written only by Functions:
+    //   signOutEverywhereAt  a time: the last "Sign out everywhere"
+    //   deletion             present while his account is being deleted
+    // No document, or a document without a field, means it never happened.
+    // A session passes the first only if it began (auth_time, whole seconds,
+    // unchanged by a token refresh) in a later second than the cutoff.
+    //
+    // Both Functions must change their own field only and leave the other in
+    // place. Once the marker is gone these rules cannot tell a token made
+    // before a deletion from any other, so the deletion worker removes it
+    // last, and only when no token of his can still be valid (design, account
+    // deletion, step 6).
+    function sessionStands(uid) {
+      let state = get(/databases/$(database)/documents/users/$(uid)/account/state);
+      return state == null
+        || (
+          !('deletion' in state.data)
+          && (
+            !('signOutEverywhereAt' in state.data)
+            || request.auth.token.auth_time * 1000 > state.data.signOutEverywhereAt.toMillis()
+          )
+        );
+    }
+
+    function isOwn(uid) {
+      return isSignedInAs(uid) && isAccountSignIn() && sessionStands(uid);
+    }
+
+    // ---- His events --------------------------------------------------------
+
+    function isEvent(data, uid, eventId) {
+      return hasExactly(data, [
+          'id', 'owner', 'localDate', 'item', 'done', 'tappedAtUtc', 'utcOffsetMinutes',
+          'replaces', 'chainLength', 'schema', 'receivedAt'
+        ])
+        && data.id == eventId
+        && isUuid(data.id)
+        && data.owner == uid
+        && isDay(data.localDate)
+        && data.item is string
+        && data.item.matches('^[a-z][a-z0-9_]{0,39}$')
+        && data.done is bool
+        && data.tappedAtUtc is timestamp
+        && isUtcOffset(data.utcOffsetMinutes)
+        && (data.replaces == null || isUuid(data.replaces))
+        && isWhole(data.chainLength, 1, 100000)
+        && isKnownSchema(data.schema)
+        && isServerTime(data.receivedAt);
+    }
+
+    match /users/{uid}/events/{eventId} {
+      allow read: if isOwn(uid);
+      allow create: if isOwn(uid) && isEvent(request.resource.data, uid, eventId);
+    }
+
+    // ---- His finished workouts ---------------------------------------------
+
+    // Only a finished workout is sent (W1): the finish time must be set. It is
+    // not compared with the start: the phone's clock can be moved between them.
+    function isFinishedSession(data, uid, sessionId) {
+      return hasExactly(data, [
+          'id', 'owner', 'localDate', 'program', 'planDay', 'planWeek', 'title', 'sessionType',
+          'minutes', 'startedAtUtc', 'startUtcOffsetMinutes', 'finishedAtUtc',
+          'finishUtcOffsetMinutes', 'finishEventId', 'supersetPlaces', 'exerciseCount',
+          'setCount', 'schema', 'receivedAt'
+        ])
+        && data.id == sessionId
+        && isUuid(data.id)
+        && data.owner == uid
+        && isDay(data.localDate)
+        && isText(data.program, 1, 40)
+        && isWhole(data.planDay, 1, 1000)
+        && isWhole(data.planWeek, 1, 200)
+        && isText(data.title, 1, 120)
+        && isText(data.sessionType, 1, 24)
+        && isWhole(data.minutes, 0, 600)
+        && data.startedAtUtc is timestamp
+        && isUtcOffset(data.startUtcOffsetMinutes)
+        && data.finishedAtUtc is timestamp
+        && isUtcOffset(data.finishUtcOffsetMinutes)
+        && isUuid(data.finishEventId)
+        && (
+          data.supersetPlaces == null
+          || (isText(data.supersetPlaces, 1, 120) && data.supersetPlaces.matches('^[0-9]{1,2}(,[0-9]{1,2})*$'))
+        )
+        && isWhole(data.exerciseCount, 1, 40)
+        && isWhole(data.setCount, 0, data.exerciseCount * 12)
+        && data.exerciseCount + data.setCount + 1 <= 250
+        && isKnownSchema(data.schema)
+        && isServerTime(data.receivedAt);
+    }
+
+    // No running rest end and no paused seconds (W2): they are not fields here.
+    function isExercise(data, uid, exerciseId) {
+      return hasExactly(data, [
+          'id', 'owner', 'sessionId', 'position', 'movementId', 'name', 'prescription',
+          'measure', 'weightMode', 'restBaseSeconds', 'schema', 'receivedAt'
+        ])
+        && data.id == exerciseId
+        && isUuid(data.id)
+        && data.owner == uid
+        && isUuid(data.sessionId)
+        && isWhole(data.position, 0, 63)
+        && isText(data.movementId, 1, 80)
+        && isText(data.name, 1, 120)
+        && isText(data.prescription, 1, 200)
+        && data.measure in ['reps', 'seconds', 'tick']
+        && data.weightMode in ['required', 'optional', 'none']
+        && isWhole(data.restBaseSeconds, 0, 3600)
+        && isKnownSchema(data.schema)
+        && isServerTime(data.receivedAt);
+    }
+
+    function isSet(data, uid, setId) {
+      return hasExactly(data, [
+          'id', 'owner', 'sessionId', 'exerciseId', 'position', 'target', 'reps', 'weightLb',
+          'ticked', 'schema', 'receivedAt'
+        ])
+        && data.id == setId
+        && isUuid(data.id)
+        && data.owner == uid
+        && isUuid(data.sessionId)
+        && isUuid(data.exerciseId)
+        && isWhole(data.position, 0, 63)
+        && isText(data.target, 0, 200)
+        && (data.reps == null || isWhole(data.reps, 0, 10000))
+        && (data.weightLb == null || (data.weightLb is number && data.weightLb >= 0 && data.weightLb <= 2000))
+        && data.ticked is bool
+        && isKnownSchema(data.schema)
+        && isServerTime(data.receivedAt);
+    }
+
+    // A piece is accepted only in the write that creates its session: the
+    // session document is absent before the write and there after it,
+    // finished, with his uid in owner. So no piece is ever on the server
+    // without its finished session. The rules cannot count the pieces of a
+    // write: the phone sends a workout whole, and a phone that downloads one
+    // stores none of a workout that does not fit. Nor can they check that a
+    // set's exercise is in the same write: that would be a read for each
+    // exercise, and a batched write may make 20.
+    //
+    // A session that is absent before the write and there after it was
+    // created by this write, so its own rule has already checked its owner
+    // and its finish time. The last two conditions repeat that, so that this
+    // rule stands on its own.
+    function isCreatedWithItsSession(uid, sessionId) {
+      let sessionAfter = getAfter(/databases/$(database)/documents/users/$(uid)/workoutSessions/$(sessionId));
+      return !exists(/databases/$(database)/documents/users/$(uid)/workoutSessions/$(sessionId))
+        && sessionAfter != null
+        && sessionAfter.data.owner == uid
+        && sessionAfter.data.finishedAtUtc is timestamp;
+    }
+
+    match /users/{uid}/workoutSessions/{sessionId} {
+      allow read: if isOwn(uid);
+      allow create: if isOwn(uid) && isFinishedSession(request.resource.data, uid, sessionId);
+    }
+
+    match /users/{uid}/workoutExercises/{exerciseId} {
+      allow read: if isOwn(uid);
+      allow create: if isOwn(uid)
+        && isExercise(request.resource.data, uid, exerciseId)
+        && isCreatedWithItsSession(uid, request.resource.data.sessionId);
+    }
+
+    match /users/{uid}/workoutSets/{setId} {
+      allow read: if isOwn(uid);
+      allow create: if isOwn(uid)
+        && isSet(request.resource.data, uid, setId)
+        && isCreatedWithItsSession(uid, request.resource.data.sessionId);
+    }
+
+    // ---- His plan ----------------------------------------------------------
+
+    // liftWeekdays is text as the app stores it, for example 1,3,5: three
+    // different weekdays, none of them the rest day.
+    function isPlan(data, uid) {
+      return hasExactly(data, [
+          'owner', 'program', 'equipment', 'restWeekday', 'liftWeekdays', 'fourthDay',
+          'startDay', 'changeId', 'schema', 'receivedAt'
+        ])
+        && data.owner == uid
+        && isText(data.program, 1, 40)
+        && isText(data.equipment, 1, 60)
+        && isWhole(data.restWeekday, 1, 7)
+        && data.liftWeekdays is string
+        && data.liftWeekdays.matches('^[1-7],[1-7],[1-7]$')
+        && data.liftWeekdays.split(',').toSet().size() == 3
+        && !(string(data.restWeekday) in data.liftWeekdays.split(','))
+        && data.fourthDay is bool
+        && isDay(data.startDay)
+        && isUuid(data.changeId)
+        && isKnownSchema(data.schema)
+        && isServerTime(data.receivedAt);
+    }
+
+    // The same write creates the record of this change: absent before the
+    // write, there after it.
+    function isWrittenWithItsChangeRecord(uid, changeId) {
+      return !exists(/databases/$(database)/documents/users/$(uid)/workoutPlanChanges/$(changeId))
+        && existsAfter(/databases/$(database)/documents/users/$(uid)/workoutPlanChanges/$(changeId));
+    }
+
+    // One document he replaces (W3). It is read by its path.
+    match /users/{uid}/workoutPlan/current {
+      allow get: if isOwn(uid);
+      allow create, update: if isOwn(uid)
+        && isPlan(request.resource.data, uid)
+        && isWrittenWithItsChangeRecord(uid, request.resource.data.changeId);
+    }
+
+    // The record of a change only in the write that creates or replaces his
+    // plan with the same change id (known problem K13, fixed): before the
+    // write the plan is absent or carries another change id; after it, this
+    // one. So a record never stands for a change the plan did not receive.
+    function isWrittenWithItsPlan(uid, changeId) {
+      let before = get(/databases/$(database)/documents/users/$(uid)/workoutPlan/current);
+      let after = getAfter(/databases/$(database)/documents/users/$(uid)/workoutPlan/current);
+      return after != null
+        && after.data.changeId == changeId
+        && (before == null || before.data.changeId != changeId);
+    }
+
+    match /users/{uid}/workoutPlanChanges/{changeId} {
+      allow read: if isOwn(uid);
+      allow create: if isOwn(uid)
+        && hasExactly(request.resource.data, ['changeId', 'owner', 'receivedAt'])
+        && request.resource.data.changeId == changeId
+        && isUuid(changeId)
+        && request.resource.data.owner == uid
+        && isServerTime(request.resource.data.receivedAt)
+        && isWrittenWithItsPlan(uid, changeId);
+    }
+
+    // ---- His agreement to the terms ----------------------------------------
+
+    // One record for each version, made once, with the server's time.
+    match /users/{uid}/agreements/{version} {
+      allow read: if isOwn(uid);
+      allow create: if isOwn(uid)
+        && hasExactly(request.resource.data, ['version', 'owner', 'receivedAt'])
+        && request.resource.data.version == version
+        && version.matches('^[a-z0-9][a-z0-9._-]{0,39}$')
+        && request.resource.data.owner == uid
+        && isServerTime(request.resource.data.receivedAt);
+    }
+
+    // ---- What only a Function writes ---------------------------------------
+
+    // The cutoff of "Sign out everywhere" and the deletion marker. He reads
+    // it by its path; no client writes it.
+    match /users/{uid}/account/state {
+      allow get: if isOwn(uid);
+    }
+
+    // The decision on each deletion request. No client reads or writes one,
+    // its owner included.
+    match /users/{uid}/deletionDecisions/{requestId} {
+      allow read, write: if false;
+    }
+
+    // BEGIN developer smoke path (emulator only)
+    // Exists for the emulator check the app makes when it starts, which signs
+    // in with no account. It carries the two conditions of every "Own" row.
+    // Before any ruleset is used with a cloud project, everything from the
+    // BEGIN line to the END line is removed; a test does that and finds the
+    // path refused.
+    match /developer_smoke/{uid}/{document=**} {
+      allow read, write: if isSignedInAs(uid) && sessionStands(uid);
+    }
+    // END developer smoke path
+
+    // Everything else, groups included.
     match /{document=**} {
       allow read, write: if false;
     }
