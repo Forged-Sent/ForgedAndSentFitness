@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forged_and_sent/src/app/local_store.dart';
+import 'package:forged_and_sent/src/design/fs_button.dart';
 import 'package:forged_and_sent/src/core/local_date.dart';
 import 'package:forged_and_sent/src/features/workout/domain/workout_session.dart';
 import 'package:forged_and_sent/src/features/workout/presentation/train_page.dart';
@@ -167,6 +168,43 @@ void main() {
     expect(notFound, findsOneWidget);
     expect(lockedSummary, findsNothing);
     expect(startWorkoutButton, findsNothing);
+  });
+
+  testWidgets('at the largest text on a short screen, "not on this phone" and '
+      'a failed load with "Try again" scroll, and nothing is cut off', (
+    tester,
+  ) async {
+    final store = await _storeWithTwo(tester);
+    await pumpApp(
+      tester,
+      store: store,
+      clock: TestClock(liftingEvening),
+      size: const Size(375, 420),
+      textScale: 3.12,
+    );
+    await openTab(tester, 'Train');
+    final router = GoRouter.of(tester.element(find.byType(TrainPage)));
+
+    router.go('/train/workout/2026-11-09?session=nope');
+    await tester.pumpAndSettle();
+    final notFound = find.byKey(const ValueKey<String>('fs-workout-not-found'));
+    await tester.ensureVisible(notFound);
+    await tester.pumpAndSettle();
+    expect(tester.getRect(notFound).bottom, lessThanOrEqualTo(420));
+
+    (store.workouts as TestWorkoutRepository).failSessionReads = true;
+    router.go('/train/workout/2026-11-10');
+    await tester.pumpAndSettle();
+    final tryAgain = find.byWidgetPredicate(
+      (w) => w is FsButton && w.label == 'Try again',
+    );
+    await tester.ensureVisible(tryAgain);
+    await tester.pumpAndSettle();
+    expect(tester.getRect(tryAgain).bottom, lessThanOrEqualTo(420));
+    (store.workouts as TestWorkoutRepository).failSessionReads = false;
+    await tester.tap(tryAgain);
+    await tester.pumpAndSettle();
+    expect(find.text('This workout could not be loaded.'), findsNothing);
   });
 
   testWidgets('starting a second workout that day is still refused: the day '

@@ -261,7 +261,9 @@ void main() {
       "SELECT name FROM sqlite_master WHERE name LIKE 'workout_%' "
       "AND type IN ('table', 'index') AND name NOT LIKE 'sqlite_%'",
     );
-    expect(workoutParts, hasLength(7));
+    // Four tables and four indexes, the sessions' (owner, day) one
+    // since version 6.
+    expect(workoutParts, hasLength(8));
     cut.execute('PRAGMA user_version = 2');
     cut.close();
 

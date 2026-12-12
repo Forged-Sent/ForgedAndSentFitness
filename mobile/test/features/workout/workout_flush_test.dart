@@ -18,6 +18,7 @@ import 'package:forged_and_sent/src/features/workout/presentation/workout_page.d
 import 'package:forged_and_sent/src/features/workout/presentation/workout_view_model.dart';
 
 import '../../support/fs_test_support.dart';
+import 'workout_repository_contract.dart' show newSession;
 
 const LocalDate _monday = LocalDate(2026, 11, 9);
 
@@ -508,5 +509,93 @@ void main() {
       tester.binding.handleAppLifecycleStateChanged(state);
     }
     await tester.pumpAndSettle();
+  });
+
+  group('finish by id finishes only a workout of this page', () {
+    late MemoryWorkoutRepository workouts;
+    late ProviderContainer container;
+
+    WorkoutSession stored(String id, DateTime start, String owner) {
+      final made = newSession(id, start, owner: owner);
+      return WorkoutSession(
+        id: id,
+        ownerId: owner,
+        day: LocalDate.of(start),
+        program: made.program,
+        planDay: made.planDay,
+        planWeek: made.planWeek,
+        title: made.title,
+        sessionType: made.sessionType,
+        minutes: made.minutes,
+        startedAtUtc: start.toUtc(),
+        startUtcOffset: start.timeZoneOffset,
+        finishEventId: '$id-finish',
+        exercises: made.exercises,
+      );
+    }
+
+    setUp(() async {
+      final days = MemoryDayRepository();
+      workouts = MemoryWorkoutRepository(days);
+      final store = LocalStore(
+        ownerId: 'local-test',
+        days: days,
+        journal: MemoryJournalRepository(),
+        settings: MemorySettingsRepository(),
+        workouts: workouts,
+        close: () async {},
+      );
+      container = ProviderContainer(
+        overrides: [
+          localStoreProvider.overrideWithValue(store),
+          clockProvider.overrideWithValue(TestClock(liftingEvening)),
+          workoutLibraryProvider.overrideWith(
+            (ref) async => loadBundledWorkoutLibrary(),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      await workouts.storeOtherWorkout(
+        stored('his', DateTime(2026, 11, 9, 6), 'local-test'),
+      );
+      await workouts.storeOtherWorkout(
+        stored('other-man', DateTime(2026, 11, 9, 7), 'someone-else'),
+      );
+      await workouts.storeOtherWorkout(
+        stored('other-day', DateTime(2026, 11, 10, 6), 'local-test'),
+      );
+    });
+
+    Future<bool> finish(WorkoutKey key, String id) async {
+      final provider = workoutViewModelProvider(key);
+      container.listen(provider, (_, _) {});
+      await container.read(provider.future);
+      return container.read(provider.notifier).finish(id);
+    }
+
+    test('another man\'s workout, or one of another day, is not finished '
+        'and the answer is false', () async {
+      expect(await finish(const WorkoutKey(_monday), 'other-man'), isFalse);
+      expect(await finish(const WorkoutKey(_monday), 'other-day'), isFalse);
+      expect((await workouts.readSessionById('other-man'))!.finished, isFalse);
+      expect((await workouts.readSessionById('other-day'))!.finished, isFalse);
+    });
+
+    test('on a page opened by one id, another of the same day is not '
+        'finished', () async {
+      await workouts.storeOtherWorkout(
+        stored('his-later', DateTime(2026, 11, 9, 8), 'local-test'),
+      );
+      expect(
+        await finish(const WorkoutKey(_monday, 'his'), 'his-later'),
+        isFalse,
+      );
+      expect((await workouts.readSessionById('his-later'))!.finished, isFalse);
+    });
+
+    test('his own workout of the page\'s day is finished', () async {
+      expect(await finish(const WorkoutKey(_monday, 'his'), 'his'), isTrue);
+      expect((await workouts.readSessionById('his'))!.finished, isTrue);
+    });
   });
 }

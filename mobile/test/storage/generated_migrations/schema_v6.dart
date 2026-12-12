@@ -4467,6 +4467,10 @@ class DatabaseAtV6 extends GeneratedDatabase {
   late final WorkoutSessions workoutSessions = WorkoutSessions(this);
   late final WorkoutExercises workoutExercises = WorkoutExercises(this);
   late final WorkoutSets workoutSets = WorkoutSets(this);
+  late final Index workoutSessionsOwnerDay = Index(
+    'workout_sessions_owner_day',
+    'CREATE INDEX workout_sessions_owner_day ON workout_sessions (owner_id, day)',
+  );
   late final Index workoutExercisesSession = Index(
     'workout_exercises_session',
     'CREATE INDEX workout_exercises_session ON workout_exercises (session_id)',
@@ -4493,6 +4497,7 @@ class DatabaseAtV6 extends GeneratedDatabase {
     workoutSessions,
     workoutExercises,
     workoutSets,
+    workoutSessionsOwnerDay,
     workoutExercisesSession,
     workoutExercisesMovement,
     workoutSetsExercise,

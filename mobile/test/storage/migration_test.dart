@@ -594,7 +594,7 @@ void main() {
     await old.customStatement(
       'INSERT INTO workout_plans (owner_id, program, equipment, rest_weekday, '
       "lift_weekdays, fourth_day, start_day) VALUES ('local-a', 'Forged', "
-      "'Full gym', 7, '1,3,5', 0, '2026-11-09')",
+      "'Home dumbbells', 3, '4,6,1', 1, '2026-11-05')",
     );
     for (final (id, day, finished) in <(String, String, bool)>[
       ('s1', '2026-11-11', true),
@@ -744,6 +744,12 @@ void main() {
       (plan.madeByApp, plan.sendState, plan.latestChangeId),
       (true, 'none', null),
     );
+    // What he had set is kept as it was: none of it is the app's default.
+    expect(
+      (plan.program, plan.equipment, plan.restWeekday, plan.liftWeekdays),
+      ('Forged', 'Home dumbbells', 3, '4,6,1'),
+    );
+    expect((plan.fourthDay, plan.startDay), (true, '2026-11-05'));
     final sessions = await (database.select(
       database.workoutSessions,
     )..orderBy([(t) => OrderingTerm.asc(t.id)])).get();
@@ -874,5 +880,32 @@ void main() {
       (plan.madeByApp, plan.sendState, plan.latestChangeId),
       (false, 'pending', 'c1'),
     );
+    expect(
+      (plan.equipment, plan.restWeekday, plan.liftWeekdays, plan.startDay),
+      ('Home dumbbells', 3, '4,6,1', '2026-11-05'),
+    );
+  });
+
+  test('a day\'s sessions are read through the (owner, day) index, which '
+      'allows more than one session a day', () async {
+    final database = AppDatabase(NativeDatabase.memory());
+    addTearDown(database.close);
+    final plan = await database
+        .customSelect(
+          'EXPLAIN QUERY PLAN SELECT * FROM workout_sessions '
+          "WHERE owner_id = 'a' AND day = '2026-11-09'",
+        )
+        .get();
+    expect(
+      plan.map((row) => row.read<String>('detail')).join(' '),
+      contains('workout_sessions_owner_day'),
+    );
+    final index = await database
+        .customSelect(
+          "SELECT [unique] AS u FROM pragma_index_list('workout_sessions') "
+          "WHERE name = 'workout_sessions_owner_day'",
+        )
+        .getSingle();
+    expect(index.read<int>('u'), 0);
   });
 }

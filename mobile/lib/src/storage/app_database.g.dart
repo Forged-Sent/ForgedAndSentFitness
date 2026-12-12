@@ -5359,6 +5359,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     this,
   );
   late final $WorkoutSetsTable workoutSets = $WorkoutSetsTable(this);
+  late final Index workoutSessionsOwnerDay = Index(
+    'workout_sessions_owner_day',
+    'CREATE INDEX workout_sessions_owner_day ON workout_sessions (owner_id, day)',
+  );
   late final Index workoutExercisesSession = Index(
     'workout_exercises_session',
     'CREATE INDEX workout_exercises_session ON workout_exercises (session_id)',
@@ -5385,6 +5389,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     workoutSessions,
     workoutExercises,
     workoutSets,
+    workoutSessionsOwnerDay,
     workoutExercisesSession,
     workoutExercisesMovement,
     workoutSetsExercise,

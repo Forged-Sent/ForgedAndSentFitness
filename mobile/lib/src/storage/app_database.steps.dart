@@ -1478,6 +1478,7 @@ final class Schema6 extends i0.VersionedSchema {
     workoutSessions,
     workoutExercises,
     workoutSets,
+    workoutSessionsOwnerDay,
     workoutExercisesSession,
     workoutExercisesMovement,
     workoutSetsExercise,
@@ -1672,6 +1673,10 @@ final class Schema6 extends i0.VersionedSchema {
       attachedDatabase: database,
     ),
     alias: null,
+  );
+  final i1.Index workoutSessionsOwnerDay = i1.Index(
+    'workout_sessions_owner_day',
+    'CREATE INDEX workout_sessions_owner_day ON workout_sessions (owner_id, day)',
   );
   final i1.Index workoutExercisesSession = i1.Index(
     'workout_exercises_session',

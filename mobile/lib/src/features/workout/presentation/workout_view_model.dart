@@ -98,33 +98,31 @@ final sessionForDayProvider = StreamProvider.family<WorkoutSession?, LocalDate>(
 
 /// One workout by its id, straight from the store (S4a slice 4: a day can
 /// hold more than one, and Train opens each).
-final sessionByIdProvider = StreamProvider.family<WorkoutSession?, String>((
-  ref,
-  sessionId,
-) {
-  final store = ref.watch(localStoreProvider);
-  return store.workouts.watchSessionById(sessionId);
-});
+final sessionByIdProvider = StreamProvider.autoDispose
+    .family<WorkoutSession?, String>((ref, sessionId) {
+      final store = ref.watch(localStoreProvider);
+      return store.workouts.watchSessionById(sessionId);
+    });
 
 /// Every workout of one local day, in the order they were started.
-final sessionsOnDayProvider =
-    StreamProvider.family<List<WorkoutSession>, LocalDate>((ref, day) {
+final sessionsOnDayProvider = StreamProvider.autoDispose
+    .family<List<WorkoutSession>, LocalDate>((ref, day) {
       final store = ref.watch(localStoreProvider);
       return store.workouts.watchSessionsOn(store.ownerId, day);
     });
 
 /// Every workout of the owner before a day (F39, D12): Train lists them
 /// under "Earlier days".
-final sessionsBeforeProvider =
-    StreamProvider.family<List<WorkoutSummary>, LocalDate>((ref, day) {
+final sessionsBeforeProvider = StreamProvider.autoDispose
+    .family<List<WorkoutSummary>, LocalDate>((ref, day) {
       final store = ref.watch(localStoreProvider);
       return store.workouts.watchSummariesBefore(store.ownerId, day);
     });
 
 /// Every workout of the owner after a day (D12): Train lists them under
 /// "Later days".
-final sessionsAfterProvider =
-    StreamProvider.family<List<WorkoutSummary>, LocalDate>((ref, day) {
+final sessionsAfterProvider = StreamProvider.autoDispose
+    .family<List<WorkoutSummary>, LocalDate>((ref, day) {
       final store = ref.watch(localStoreProvider);
       return store.workouts.watchSummariesAfter(store.ownerId, day);
     });
@@ -740,16 +738,30 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
   /// `workout_page.dart`). The page is what knows which boxes he typed in,
   /// and it forgets them when he leaves, as the boxes then show what is
   /// stored.
-  Future<bool> finish([String? sessionId]) async {
+  ///
+  /// A workout named by [sessionId] is finished only if it is this owner's,
+  /// of this page's day, and, on a page opened by an id, the one the page
+  /// was opened by. [tappedAt] is when he tapped Finish; without it, now.
+  Future<bool> finish([String? sessionId, DateTime? tappedAt]) async {
+    // The finish time is the moment of the tap, not the moment its turn
+    // comes behind the writes still queued.
+    final now = tappedAt ?? ref.read(clockProvider).now();
     final shown = state.value?.session;
     // The workout that was checked before the finish, by its id.
     final id = sessionId ?? shown?.id;
     if (id == null) return false;
-    // The finish time is the moment of the tap, not the moment its turn
-    // comes behind the writes still queued.
+    if (key.sessionId != null && key.sessionId != id) return false;
+    if (sessionId != null) {
+      final WorkoutSession? target;
+      try {
+        target = await storedSession(sessionId);
+      } catch (_) {
+        return false;
+      }
+      if (target == null) return false;
+    }
     final workouts = _workouts;
     final alerts = _alerts;
-    final now = ref.read(clockProvider).now();
     final saved = await _write(() => workouts.finishSession(id, now));
     // A rest left running stops with the workout, and its alert with it.
     unawaited(alerts.sync());

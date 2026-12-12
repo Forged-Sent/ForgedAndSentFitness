@@ -320,6 +320,9 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
         .value
         ?.session
         ?.id;
+    // When he tapped: the time the workout is finished at, however long
+    // the saves and the check before it take.
+    final tappedAt = ref.read(clockProvider).now();
     if (_busy) return;
     // The keyboard closes with the boxes: what the box he was in shows
     // from here on is what is stored.
@@ -329,7 +332,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
       _finishing = true;
     });
     try {
-      await _finishNow(tappedOn);
+      await _finishNow(tappedOn, tappedAt);
     } finally {
       // Whichever way it ended. After a finish that was stored the boxes
       // stay closed until the page is redrawn with the summary: see
@@ -346,7 +349,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
   bool _boxesClosed(WorkoutSession session) =>
       _finishing || _finished == session.id;
 
-  Future<void> _finishNow(String? tappedOn) async {
+  Future<void> _finishNow(String? tappedOn, DateTime tappedAt) async {
     // A workout is locked as the store holds it, so two things come first.
     // Every set he entered has to be stored: one the store does not hold
     // would be lost for good. And the check below is made on the session
@@ -410,7 +413,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
       }
     }
     final finishing = session.id;
-    final saved = await _model.finish(finishing);
+    final saved = await _model.finish(finishing, tappedAt);
     if (!mounted) return;
     setState(() {
       _busy = false;
@@ -490,50 +493,56 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
       ),
     );
 
+    // Loading, a failed load and a workout not on this phone scroll, as the
+    // rest of the page does, so the largest text never cuts them off.
     if (view == null) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          bar,
-          Padding(
-            padding: const EdgeInsets.all(FsSpacing.page),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(
-                  state.hasError
-                      ? 'This workout could not be loaded.'
-                      : 'Loading the workout…',
-                  style: FsText.body.copyWith(color: colors.text),
-                ),
-                if (state.hasError) ...<Widget>[
-                  const SizedBox(height: 14),
-                  FsButton.ghost(
-                    label: 'Try again',
-                    onPressed: () => _model.retry(),
+      return SingleChildScrollView(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            bar,
+            Padding(
+              padding: const EdgeInsets.all(FsSpacing.page),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    state.hasError
+                        ? 'This workout could not be loaded.'
+                        : 'Loading the workout…',
+                    style: FsText.body.copyWith(color: colors.text),
                   ),
+                  if (state.hasError) ...<Widget>[
+                    const SizedBox(height: 14),
+                    FsButton.ghost(
+                      label: 'Try again',
+                      onPressed: () => _model.retry(),
+                    ),
+                  ],
                 ],
-              ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       );
     }
 
     if (view.notFound) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          bar,
-          Padding(
-            padding: const EdgeInsets.all(FsSpacing.page),
-            child: Text(
-              'This workout is not on this phone.',
-              key: const ValueKey<String>('fs-workout-not-found'),
-              style: FsText.body.copyWith(color: colors.text),
+      return SingleChildScrollView(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            bar,
+            Padding(
+              padding: const EdgeInsets.all(FsSpacing.page),
+              child: Text(
+                'This workout is not on this phone.',
+                key: const ValueKey<String>('fs-workout-not-found'),
+                style: FsText.body.copyWith(color: colors.text),
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       );
     }
 

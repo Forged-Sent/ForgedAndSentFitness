@@ -248,7 +248,12 @@ class WorkoutPlans extends Table {
 /// for good, so it can be finished after midnight. It carries its own copy
 /// of what the plan said that day; nothing here points back into the plan,
 /// so changing the plan later cannot change a session.
+///
+/// Since schema version 6 a day can hold more than one session, so the key
+/// of one session per owner per day is gone; this index takes its place
+/// for the reads by owner and day, and allows more than one row.
 @DataClassName('WorkoutSessionRow')
+@TableIndex(name: 'workout_sessions_owner_day', columns: {#ownerId, #day})
 class WorkoutSessions extends Table {
   /// Client-generated UUID.
   TextColumn get id => text()();
@@ -588,6 +593,16 @@ final _upgradeSteps = migrationSteps(
         "UPDATE workout_sessions SET send_state = 'pending' "
         'WHERE finished_at_utc_ms IS NOT NULL AND send_state IS NULL',
       );
+    }
+    // The index that takes the key's place, for the reads by owner and
+    // day. After the rebuild, and on its own, so a step cut off between
+    // the two still gets it on the next launch.
+    if (!await _exists(
+      m.database,
+      'index',
+      schema.workoutSessionsOwnerDay.entityName,
+    )) {
+      await m.createIndex(schema.workoutSessionsOwnerDay);
     }
   },
 );

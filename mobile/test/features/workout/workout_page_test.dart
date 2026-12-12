@@ -2294,6 +2294,36 @@ void main() {
       expect(stored.$2!.finished, isFalse);
     });
 
+    testWidgets('the finish time is the moment Finish was tapped, not the '
+        'moment the slow saves before it are done', (tester) async {
+      final clock = TestClock(liftingEvening);
+      final app = await pumpApp(tester, clock: clock);
+      await openTodaysWorkout(tester);
+      await startWorkout(tester);
+      final workouts = app.store.workouts as TestWorkoutRepository;
+
+      await typeNumber(tester, weightField(0, 0), '135');
+      workouts.hold();
+      await typeNumber(tester, repsField(0, 0), '5');
+      final tappedAt = liftingEvening.add(const Duration(minutes: 30));
+      clock.time = tappedAt;
+      await _tapOnPage(tester, finishWorkoutButton);
+
+      // The disk takes four minutes to answer.
+      clock.time = tappedAt.add(const Duration(minutes: 4));
+      workouts.release();
+      await tester.pumpAndSettle();
+      final anyway = find.byKey(const ValueKey<String>('fs-finish-anyway'));
+      if (anyway.evaluate().isNotEmpty) {
+        await tester.tap(anyway);
+        await tester.pumpAndSettle();
+      }
+
+      final session = (await app.savedSession(tester, _monday))!;
+      expect(session.finished, isTrue);
+      expect(session.finishedAtUtc, tappedAt.toUtc());
+    });
+
     testWidgets('if the workout cannot be read back before it is locked, '
         'nothing is finished and the page says so', (tester) async {
       final app = await pumpApp(tester, clock: TestClock(liftingEvening));
