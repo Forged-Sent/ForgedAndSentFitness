@@ -4,21 +4,24 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../integration_test/workout_restart_support.dart'
-    show bringIntoView, reachAtLargerText;
+    show bringIntoView, expectNowhereOnList, reachAtLargerText;
 
 /// The device tests bring a row or a button onto the screen before they
 /// tap or read it, only where the phone's text is larger than its default
 /// size: there a page can be taller than the screen, and a lazy list
-/// builds only what is on the screen. These host tests hold the two
-/// helpers that do it to what they promise, on a list of forty rows 100
-/// points high in a window of 375 by 667 points (an iPhone SE).
+/// builds only what is on the screen. These host tests hold the helpers
+/// that do it, and the check that something is nowhere on such a list, to
+/// what they promise: on a list of forty rows, 100 points high unless a
+/// test says otherwise, in a window of 375 by 667 points (an iPhone SE).
 void main() {
   Future<ScrollController> show(
     WidgetTester tester, {
     required double textScale,
     Duration loading = Duration.zero,
     double offset = 0,
-    int? target,
+    double extent = 100,
+    double? window,
+    int? tall,
   }) async {
     tester.view.physicalSize = const Size(375, 667);
     tester.view.devicePixelRatio = 1;
@@ -30,7 +33,13 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
-          body: _Page(controller: controller, loading: loading, target: target),
+          body: _Page(
+            controller: controller,
+            loading: loading,
+            extent: extent,
+            window: window,
+            tall: tall,
+          ),
         ),
       ),
     );
@@ -58,7 +67,7 @@ void main() {
 
   group('reachAtLargerText', () {
     testWidgets('at the default size it does nothing at all', (tester) async {
-      final controller = await show(tester, textScale: 1.0, target: 30);
+      final controller = await show(tester, textScale: 1.0);
       await reachAtLargerText(tester, row(30), page: _Page, what: 'row 30');
       expect(controller.offset, 0);
       expect(row(30), findsNothing);
@@ -72,7 +81,6 @@ void main() {
         tester,
         textScale: 3.12,
         loading: const Duration(milliseconds: 400),
-        target: 30,
       );
       expect(find.byType(Scrollable), findsNothing);
       await reachAtLargerText(tester, row(30), page: _Page, what: 'row 30');
@@ -81,12 +89,7 @@ void main() {
     });
 
     testWidgets('with fromTop, finds a row above the screen', (tester) async {
-      final controller = await show(
-        tester,
-        textScale: 3.12,
-        offset: 3000,
-        target: 5,
-      );
+      final controller = await show(tester, textScale: 3.12, offset: 3000);
       expect(row(5), findsNothing);
       await reachAtLargerText(
         tester,
@@ -102,9 +105,25 @@ void main() {
 
     testWidgets('turns back at the end of the list, and so finds a row above '
         'the screen even without fromTop', (tester) async {
-      await show(tester, textScale: 3.12, offset: 2800, target: 3);
+      await show(tester, textScale: 3.12, offset: 2800);
       await reachAtLargerText(tester, row(3), page: _Page, what: 'row 3');
       expect(whollyOnScreen(tester, row(3)), isTrue);
+    });
+
+    testWidgets('in a window shorter than one drag, finds a short row that '
+        'drags of 200 points would pass over', (tester) async {
+      // A window of 150 points over rows 40 high: row 4 is 160 to 200, so
+      // the screens of drags of 200 (0 to 150, 200 to 350, ...) never
+      // show it. Drags of half the window do.
+      await show(tester, textScale: 3.12, extent: 40, window: 150);
+      await reachAtLargerText(
+        tester,
+        row(4),
+        page: _Page,
+        what: 'row 4',
+        steps: 4,
+      );
+      expect(row(4), findsOneWidget);
     });
 
     testWidgets('fails at the search, naming what it looked for, when the '
@@ -169,19 +188,85 @@ void main() {
       await bringIntoView(tester, row(4));
       expect(controller.offset, 250);
     });
+
+    testWidgets('brings a row taller than the window in with its top at the '
+        'top of the window', (tester) async {
+      // Row 6 is 600 to 1500, taller than the window; the list starts at
+      // 700, so its top is above the window.
+      await show(tester, textScale: 3.12, offset: 700, tall: 6);
+      await bringIntoView(tester, row(6));
+      expect(tester.getRect(row(6)).top, moreOrLessEquals(0, epsilon: 0.5));
+    });
+  });
+
+  group('expectNowhereOnList', () {
+    testWidgets('at the default size it is findsNothing where the list '
+        'stands, as before', (tester) async {
+      final controller = await show(tester, textScale: 1.0);
+      // Row 30 is far below the screen and not built: not seen, as before.
+      await expectNowhereOnList(tester, row(30), page: _Page, what: 'row 30');
+      expect(controller.offset, 0);
+      // Row 2 is on the screen.
+      expect(
+        await failureOf(
+          expectNowhereOnList(tester, row(2), page: _Page, what: 'row 2'),
+        ),
+        isNotNull,
+      );
+      expect(controller.offset, 0);
+    });
+
+    testWidgets('at a larger size it finds a row anywhere on the list, and '
+        'names it', (tester) async {
+      await show(tester, textScale: 3.12, offset: 1200);
+      final below = await failureOf(
+        expectNowhereOnList(tester, row(35), page: _Page, what: 'row 35'),
+      );
+      expect(below, contains('row 35'));
+      final above = await failureOf(
+        expectNowhereOnList(tester, row(1), page: _Page, what: 'row 1'),
+      );
+      expect(above, contains('row 1'));
+    });
+
+    testWidgets('at a larger size it passes where nothing matches, and puts '
+        'the list back where it stood', (tester) async {
+      final controller = await show(tester, textScale: 3.12, offset: 1200);
+      await expectNowhereOnList(tester, row(99), page: _Page, what: 'row 99');
+      expect(controller.offset, 1200);
+    });
+
+    testWidgets('in a window shorter than 200 points, it still sees every '
+        'row', (tester) async {
+      await show(tester, textScale: 3.12, extent: 40, window: 150);
+      expect(
+        await failureOf(
+          expectNowhereOnList(tester, row(4), page: _Page, what: 'row 4'),
+        ),
+        contains('row 4'),
+      );
+    });
   });
 }
 
-/// A page with a list of forty rows, 100 points high, in a window of 667
-/// points: a Column with no list while it is [loading], as a page that
-/// is still reading its data. Row [target], when given, is the only row
-/// with a key the helpers look for; every row has its own key.
+/// A page with a list of forty rows, [extent] points high, with row
+/// [tall], when given, 900 points high, in a window of [window] points, or
+/// of the whole screen: a Column with no list while it is [loading], as a
+/// page that is still reading its data. Each row has the key `row-<i>`.
 class _Page extends StatefulWidget {
-  const _Page({required this.controller, required this.loading, this.target});
+  const _Page({
+    required this.controller,
+    required this.loading,
+    required this.extent,
+    this.window,
+    this.tall,
+  });
 
   final ScrollController controller;
   final Duration loading;
-  final int? target;
+  final double extent;
+  final double? window;
+  final int? tall;
 
   @override
   State<_Page> createState() => _PageState();
@@ -210,13 +295,21 @@ class _PageState extends State<_Page> {
     if (_loading) {
       return const Column(children: <Widget>[Text('Loading')]);
     }
-    return ListView.builder(
+    final list = ListView.builder(
       controller: widget.controller,
       padding: EdgeInsets.zero,
       itemCount: 40,
-      itemExtent: 100,
-      itemBuilder: (BuildContext context, int i) =>
-          SizedBox(key: ValueKey<String>('row-$i'), child: Text('Row $i')),
+      itemBuilder: (BuildContext context, int i) => SizedBox(
+        key: ValueKey<String>('row-$i'),
+        height: i == widget.tall ? 900 : widget.extent,
+        child: Text('Row $i'),
+      ),
+    );
+    final window = widget.window;
+    if (window == null) return list;
+    return Align(
+      alignment: Alignment.topCenter,
+      child: SizedBox(height: window, child: list),
     );
   }
 }

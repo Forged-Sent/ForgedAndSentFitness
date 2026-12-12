@@ -16,7 +16,7 @@ import 'package:forged_and_sent/src/features/today/presentation/today_view_model
 import 'package:forged_and_sent/src/features/workout/domain/workout_session.dart';
 
 import 'restart_support.dart' show goBack, launchApp;
-import 'workout_restart_support.dart' show largerText;
+import 'workout_restart_support.dart' show reachAtLargerText;
 
 /// Shared by the device tests that walk the built screens of S0 to S3 the
 /// way a man uses them (added 2026-12-09, for a run on an iPhone
@@ -217,22 +217,13 @@ Future<void> topOfToday(WidgetTester tester) => dragToTop(
 Future<int> ringDone(WidgetTester tester) async {
   await topOfToday(tester);
   final ring = find.byType(FsProgressRing);
-  for (
-    var i = 0;
-    i < 20 && largerText(tester) && ring.evaluate().isEmpty;
-    i++
-  ) {
-    await tester.drag(
-      find
-          .descendant(
-            of: find.byType(TodayPage),
-            matching: find.byType(Scrollable),
-          )
-          .first,
-      const Offset(0, -200),
-    );
-    await tester.pumpAndSettle();
-  }
+  await reachAtLargerText(
+    tester,
+    ring,
+    page: TodayPage,
+    what: 'the ring on Today',
+    bring: false,
+  );
   return tester.widget<FsProgressRing>(ring).done;
 }
 
@@ -243,25 +234,15 @@ Future<int> ringDone(WidgetTester tester) async {
 /// the line is; at the default size it is not scrolled.
 Future<String> panelCount(WidgetTester tester, String label) async {
   await topOfToday(tester);
-  final line = find.byWidgetPredicate(
-    (Widget widget) => widget is FsLabelCaps && widget.text == label,
+  await reachAtLargerText(
+    tester,
+    find.byWidgetPredicate(
+      (Widget widget) => widget is FsLabelCaps && widget.text == label,
+    ),
+    page: TodayPage,
+    what: 'the line "$label" in Today\'s panel',
+    bring: false,
   );
-  for (
-    var i = 0;
-    i < 20 && largerText(tester) && line.evaluate().isEmpty;
-    i++
-  ) {
-    await tester.drag(
-      find
-          .descendant(
-            of: find.byType(TodayPage),
-            matching: find.byType(Scrollable),
-          )
-          .first,
-      const Offset(0, -200),
-    );
-    await tester.pumpAndSettle();
-  }
   final lines = tester
       .widgetList<FsLabelCaps>(find.byType(FsLabelCaps))
       .map((FsLabelCaps line) => line.text)

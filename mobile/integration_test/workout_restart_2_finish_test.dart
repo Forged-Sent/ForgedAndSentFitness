@@ -42,7 +42,11 @@ void main() {
     // Train says it is in progress, and opens it.
     await openTodaysWorkout(tester);
     await pumpUntilFound(tester, workoutClock);
-    expect(startWorkoutButton, findsNothing);
+    await expectNowhereOnWorkoutPage(
+      tester,
+      startWorkoutButton,
+      what: 'the start button',
+    );
 
     // The clock is worked out from the stored start, so it shows the real
     // time since Amen in the first run: the kill and the relaunch
@@ -81,7 +85,11 @@ void main() {
       fromTop: true,
     );
     await pumpUntilFound(tester, lockedSummary);
-    expect(find.byType(FsNumberField), findsNothing);
+    await expectNowhereOnWorkoutPage(
+      tester,
+      find.byType(FsNumberField),
+      what: 'a number box',
+    );
     expect(find.text('5 reps × 135 lb'), findsOneWidget);
     expect(find.text('4 reps × 137.5 lb'), findsOneWidget);
     final finished = (await storedSession(tester, clock))!;

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -256,11 +258,12 @@ bool largerText(WidgetTester tester) =>
     tester.platformDispatcher.textScaleFactor > 1.0;
 
 /// At larger text sizes, where [finder]'s one widget reaches above the top
-/// or below the foot of the screen, scrolls its list just until the widget
-/// is whole on the screen: its top to the top of the list's window
+/// or below the foot of its list's window, scrolls the list just until the
+/// widget is whole in the window: first its top to the window's top
 /// (`keepVisibleAtStart`), then its foot to the window's foot
-/// (`keepVisibleAtEnd`). The list stays put where the widget is whole on
-/// the screen already. At the default size it does nothing at all.
+/// (`keepVisibleAtEnd`). A widget taller than the window keeps its top at
+/// the window's top. The list stays put where the widget is whole in the
+/// window already. At the default size it does nothing at all.
 Future<void> bringIntoView(WidgetTester tester, Finder finder) async {
   if (!largerText(tester)) return;
   await Scrollable.ensureVisible(
@@ -268,10 +271,18 @@ Future<void> bringIntoView(WidgetTester tester, Finder finder) async {
     alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtStart,
   );
   await tester.pump();
-  await Scrollable.ensureVisible(
-    tester.element(finder),
-    alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
-  );
+  // The first step can only have brought it nearer; if the list rebuilt
+  // without it, the test's own next step says so.
+  if (finder.evaluate().isNotEmpty) {
+    final element = tester.element(finder);
+    final window = Scrollable.maybeOf(element)?.context.size?.height;
+    if (window == null || tester.getSize(finder).height <= window) {
+      await Scrollable.ensureVisible(
+        element,
+        alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+      );
+    }
+  }
   await tester.pumpAndSettle();
 }
 
@@ -281,7 +292,7 @@ Future<void> bringIntoView(WidgetTester tester, Finder finder) async {
 /// At a larger text size a page can be taller than the screen, and its
 /// list builds only what is on the screen, so a row or a button the test
 /// needs may not be built at all. The list is dragged 200 points at a
-/// time toward its end, or first toward its top with [fromTop], until
+/// time, or half its window where that is less, toward its end, or first toward its top with [fromTop], until
 /// [finder] is on the screen, for at most [steps] drags; where the list
 /// reaches an end first, the drags turn back. The widget is then brought
 /// whole into view, unless [bring] is false. The list is waited for
@@ -317,7 +328,9 @@ Future<void> reachAtLargerText(
     } else if (!up && position.pixels >= position.maxScrollExtent - 0.5) {
       up = true;
     }
-    await tester.drag(list.first, Offset(0, up ? 200 : -200));
+    // At most half the list's window, so no row is passed over unseen.
+    final step = math.min(200.0, position.viewportDimension / 2);
+    await tester.drag(list.first, Offset(0, up ? step : -step));
     await tester.pumpAndSettle();
   }
   expect(
@@ -341,6 +354,60 @@ Future<void> openTodaysWorkout(WidgetTester tester) async {
   expect(find.byType(WorkoutPage), findsOneWidget);
   await reachStartAtLargerText(tester);
 }
+
+/// Checks that [finder] finds nothing on [page]'s list, [what] naming it.
+///
+/// At the default size that is `expect(finder, findsNothing)` where the
+/// list stands, as the device tests have always checked it. At larger text
+/// sizes the list can be taller than the screen, and builds only what is on
+/// the screen, so a test that has moved the list could miss what is left
+/// elsewhere on it: there the list is taken to its top and moved down by
+/// half its window at a time to its end, [finder] must find nothing at each
+/// step, and the list is then put back where it stood.
+Future<void> expectNowhereOnList(
+  WidgetTester tester,
+  Finder finder, {
+  required Type page,
+  required String what,
+}) async {
+  if (!largerText(tester)) {
+    expect(finder, findsNothing);
+    return;
+  }
+  final position = tester
+      .state<ScrollableState>(scrollableOf(page).first)
+      .position;
+  final stood = position.pixels;
+  position.jumpTo(position.minScrollExtent);
+  await tester.pumpAndSettle();
+  for (var i = 0; ; i++) {
+    expect(
+      finder,
+      findsNothing,
+      reason:
+          'At a larger text size, $what was found on the list, '
+          '${position.pixels.round()} points down.',
+    );
+    if (position.pixels >= position.maxScrollExtent - 0.5) break;
+    expect(i, lessThan(400), reason: 'The list of $page has no end.');
+    position.jumpTo(
+      math.min(
+        position.pixels + position.viewportDimension / 2,
+        position.maxScrollExtent,
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+  position.jumpTo(stood);
+  await tester.pumpAndSettle();
+}
+
+/// [expectNowhereOnList] on the workout page's list.
+Future<void> expectNowhereOnWorkoutPage(
+  WidgetTester tester,
+  Finder finder, {
+  required String what,
+}) => expectNowhereOnList(tester, finder, page: WorkoutPage, what: what);
 
 /// [reachAtLargerText] on the workout page's list.
 Future<void> reachOnWorkoutPage(

@@ -172,7 +172,11 @@ void main() {
       fromTop: true,
     );
     await pumpUntilFound(tester, lockedSummary);
-    expect(find.byType(FsNumberField), findsNothing);
+    await expectNowhereOnWorkoutPage(
+      tester,
+      find.byType(FsNumberField),
+      what: 'a number box',
+    );
     expect(find.text('5 reps × 135 lb'), findsOneWidget);
     expect(find.text('4 reps × 137.5 lb'), findsOneWidget);
 
