@@ -1,0 +1,39 @@
+---
+kind: decision
+decision_id: 2026-12-11-fns-005-k72-a-second-terms-record-refused
+title: What the terms page offers when his account's agreement record is refused for good a second time
+status: open
+decided_on:
+decided_by: maintainer
+recorded_from: the review of the change that applied the maintainer's decision D14, 2026-12-11 (known problem K72)
+affects: FNS-005
+supersedes: none
+---
+
+## Question
+
+When the server refuses his account's terms record for good, his file gets a mark that his account must agree again, and the terms page asks him at every start ([FNS-005](../features/sign-in-own-data-sync/design.md), K59; whether sync stays held meanwhile is open record `2026-12-11-fns-005-k73-sync-after-a-terms-record-refused-for-good`). If he agrees again and the new record is refused for good too, the mark stays and nothing is sent. What does the page offer him then? Found by the review of D14's change (K72's pick named no way out).
+
+- **A.** "Sign out of this phone", with a line that the server refused the record: he can use the phone signed out, and his file stays, closed. Claude's pick.
+- **B.** "Try again" only: he stays on the page until a record is made.
+- **C.** Both.
+
+**Why A:** a refusal that repeats will not be settled by trying again, and signing out leaves nothing of his opened or sent.
+
+**A in full.** What he sees: the page, the line and "Sign out of this phone". Cost: a button the page has already (slice 2). Harder later: nothing. Privacy: nothing of his is opened or sent.
+
+**B in full.** What he sees: "Try again" until it works; if the server keeps refusing, the app cannot be used. Cost: little. Harder later: a man shut out of the app. Privacy: as A.
+
+**C in full.** What he sees: both. Cost: A's and B's. Harder later: nothing. Privacy: as A.
+
+## Answer
+
+Not answered yet.
+
+## Consequences
+
+Waits on it: what the terms page offers after a second refusal in FNS-005's design, its test on the tasks page, and P19's slice 2. Until it is answered the pages describe A, marked proposed.
+
+## Source
+
+The review of the change that applied the maintainer's decision D14 (pull request 168), 2026-12-11; known problem K72, whose pick named no way out after a second refusal.
