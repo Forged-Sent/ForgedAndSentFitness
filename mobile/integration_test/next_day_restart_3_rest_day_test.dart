@@ -60,7 +60,14 @@ void main() {
     final readYesterday = lifting.addDays(1) == sunday.addDays(-1);
     expect(heroOf(tester).note, streakLine(readYesterday ? 2 : 0));
 
-    // The ring leaves the Workout box out: six boxes, not seven.
+    // The ring leaves the Workout box out: six boxes, not seven. At larger
+    // text sizes it is below Today's header, off the screen.
+    await reachAtLargerText(
+      tester,
+      find.byType(FsProgressRing),
+      page: TodayPage,
+      what: 'the ring',
+    );
     final ring = tester.widget<FsProgressRing>(find.byType(FsProgressRing));
     expect(ring.total, 6);
     expect(ring.done, 0);
