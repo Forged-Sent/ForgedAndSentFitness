@@ -2,14 +2,17 @@
 kind: decision
 decision_id: 2026-12-05-workout-never-finished
 title: How long may a started workout stay open, and what happens to it then?
-status: open
-decided_on:
+status: decided
+decided_on: 2026-12-12
 decided_by: maintainer
 recorded_from: the overnight run of 2026-12-05, from the Atlas item never-finished
 affects: FNS-004, FNS-005, FNS-002
 supersedes: none
 atlas_item: never-finished
 code: Workout-Q7
+option: A
+proposed_by: Chadillac12
+answer_number: 194
 ---
 
 ## Question
@@ -30,7 +33,15 @@ A workout he starts belongs to the day he started it and stays open past midnigh
 
 ## Answer
 
-Not answered yet.
+**A.** He ends it himself: the "Workout in progress" card gets two buttons, "Finish now", which finishes it as today and counts it on the day he started, and "Discard", which deletes it with its sets after he confirms.
+
+The maintainer's own answer, [answer 194](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/194), given on 2026-12-12.
+
+His note, as typed:
+
+```
+> Add a push if workout has been online for a given time without any updates; let a man update the workout time length if necessary (apply logical restriction eg can't do 10 sets in under x min)
+```
 
 ## Consequences
 
@@ -41,3 +52,5 @@ This record does not decide what syncs (S4a's open record W1), and it does not c
 ## Source
 
 The work-board row "A workout that is never finished"; FNS-004 (`docs/features/workout-logging/feature.md`), its session rules and known gaps; decision Q9 on the Decisions page; the Train page's "Workout in progress" card on `main` (`train_page.dart`, `watchOpenSession` in `drift_workout_repository.dart`). Written as an open record by the overnight run of 2026-12-05 (decision D1 of that day), branch `claude/open-questions-seven`, for the Atlas item `never-finished`.
+
+Recorded on 2026-12-12 by the workflow `decision-record.yml` from [answer 194](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/194), which the maintainer posted himself. It is decided only once the pull request that carries this change is merged.
