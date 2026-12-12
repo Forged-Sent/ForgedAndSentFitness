@@ -38,6 +38,12 @@ class CompletionEvents extends Table {
   /// The event that set the box when the tap was made, if any.
   TextColumn get replacesEventId => text().nullable()();
 
+  /// Rule R2's chain length (schema version 5, S4a slice 3): 1 when the
+  /// event replaces nothing, otherwise one more than that of the event it
+  /// replaces. A file from before version 5 has it filled by the migration
+  /// from the replacement links within each owner, date and item.
+  IntColumn get chainLength => integer().withDefault(const Constant(1))();
+
   @override
   Set<Column<Object>> get primaryKey => {id};
 }
@@ -373,7 +379,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -443,6 +449,58 @@ final _upgradeSteps = migrationSteps(
       sessions.supersetPlaces.name,
     )) {
       await m.addColumn(sessions, sessions.supersetPlaces);
+    }
+  },
+  // Every event already in the file gets its chain length from the events
+  // of its own box (S4a slice 3). Before this version every event was a
+  // tap on this phone, and a tap was stored only when it changed its box,
+  // so within one owner, date and item, in the order of the file's counter,
+  // each event replaced the one before it. The links stored before this
+  // version were not always set to that one (a completion could name none,
+  // or a state shown before the last change): each event is linked to the
+  // event before it in its box, and its chain length is one more than that
+  // one's, so R2 gives every box the state the file already shows. The
+  // file-wide counter is not copied: it counts every event, across all
+  // boxes. Filling it again after a step that was cut off gives the same
+  // numbers and links.
+  from4To5: (Migrator m, Schema5 schema) async {
+    final events = schema.completionEvents;
+    if (!await _hasColumn(
+      m.database,
+      events.actualTableName,
+      events.chainLength.name,
+    )) {
+      await m.addColumn(events, events.chainLength);
+    }
+    final rows = await m.database
+        .customSelect(
+          'SELECT id, owner_id, day, item, replaces_event_id '
+          'FROM completion_events ORDER BY counter',
+        )
+        .get();
+    // For each box, the last event seen and its chain length.
+    final lastInBox = <String, (String, int)>{};
+    final updates = <(String, int, String?)>[];
+    for (final row in rows) {
+      final id = row.read<String>('id');
+      final box =
+          '${row.read<String>('owner_id')}\u0000${row.read<String>('day')}'
+          '\u0000${row.read<String>('item')}';
+      final before = lastInBox[box];
+      final chain = (before?.$2 ?? 0) + 1;
+      updates.add((id, chain, before?.$1));
+      lastInBox[box] = (id, chain);
+    }
+    for (final (id, chain, replaces) in updates) {
+      await m.database.customUpdate(
+        'UPDATE completion_events SET chain_length = ?, replaces_event_id = ? '
+        'WHERE id = ?',
+        variables: <Variable<Object>>[
+          Variable<int>(chain),
+          Variable<String>(replaces),
+          Variable<String>(id),
+        ],
+      );
     }
   },
 );

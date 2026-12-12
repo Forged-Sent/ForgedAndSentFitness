@@ -104,6 +104,18 @@ class $CompletionEventsTable extends CompletionEvents
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _chainLengthMeta = const VerificationMeta(
+    'chainLength',
+  );
+  @override
+  late final GeneratedColumn<int> chainLength = GeneratedColumn<int>(
+    'chain_length',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(1),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -115,6 +127,7 @@ class $CompletionEventsTable extends CompletionEvents
     tappedAtUtcMs,
     utcOffsetMinutes,
     replacesEventId,
+    chainLength,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -204,6 +217,15 @@ class $CompletionEventsTable extends CompletionEvents
         ),
       );
     }
+    if (data.containsKey('chain_length')) {
+      context.handle(
+        _chainLengthMeta,
+        chainLength.isAcceptableOrUnknown(
+          data['chain_length']!,
+          _chainLengthMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -249,6 +271,10 @@ class $CompletionEventsTable extends CompletionEvents
         DriftSqlType.string,
         data['${effectivePrefix}replaces_event_id'],
       ),
+      chainLength: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}chain_length'],
+      )!,
     );
   }
 
@@ -283,6 +309,12 @@ class CompletionEventRow extends DataClass
 
   /// The event that set the box when the tap was made, if any.
   final String? replacesEventId;
+
+  /// Rule R2's chain length (schema version 5, S4a slice 3): 1 when the
+  /// event replaces nothing, otherwise one more than that of the event it
+  /// replaces. A file from before version 5 has it filled by the migration
+  /// from the replacement links within each owner, date and item.
+  final int chainLength;
   const CompletionEventRow({
     required this.id,
     required this.ownerId,
@@ -293,6 +325,7 @@ class CompletionEventRow extends DataClass
     required this.tappedAtUtcMs,
     required this.utcOffsetMinutes,
     this.replacesEventId,
+    required this.chainLength,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -308,6 +341,7 @@ class CompletionEventRow extends DataClass
     if (!nullToAbsent || replacesEventId != null) {
       map['replaces_event_id'] = Variable<String>(replacesEventId);
     }
+    map['chain_length'] = Variable<int>(chainLength);
     return map;
   }
 
@@ -324,6 +358,7 @@ class CompletionEventRow extends DataClass
       replacesEventId: replacesEventId == null && nullToAbsent
           ? const Value.absent()
           : Value(replacesEventId),
+      chainLength: Value(chainLength),
     );
   }
 
@@ -342,6 +377,7 @@ class CompletionEventRow extends DataClass
       tappedAtUtcMs: serializer.fromJson<int>(json['tappedAtUtcMs']),
       utcOffsetMinutes: serializer.fromJson<int>(json['utcOffsetMinutes']),
       replacesEventId: serializer.fromJson<String?>(json['replacesEventId']),
+      chainLength: serializer.fromJson<int>(json['chainLength']),
     );
   }
   @override
@@ -357,6 +393,7 @@ class CompletionEventRow extends DataClass
       'tappedAtUtcMs': serializer.toJson<int>(tappedAtUtcMs),
       'utcOffsetMinutes': serializer.toJson<int>(utcOffsetMinutes),
       'replacesEventId': serializer.toJson<String?>(replacesEventId),
+      'chainLength': serializer.toJson<int>(chainLength),
     };
   }
 
@@ -370,6 +407,7 @@ class CompletionEventRow extends DataClass
     int? tappedAtUtcMs,
     int? utcOffsetMinutes,
     Value<String?> replacesEventId = const Value.absent(),
+    int? chainLength,
   }) => CompletionEventRow(
     id: id ?? this.id,
     ownerId: ownerId ?? this.ownerId,
@@ -382,6 +420,7 @@ class CompletionEventRow extends DataClass
     replacesEventId: replacesEventId.present
         ? replacesEventId.value
         : this.replacesEventId,
+    chainLength: chainLength ?? this.chainLength,
   );
   CompletionEventRow copyWithCompanion(CompletionEventsCompanion data) {
     return CompletionEventRow(
@@ -400,6 +439,9 @@ class CompletionEventRow extends DataClass
       replacesEventId: data.replacesEventId.present
           ? data.replacesEventId.value
           : this.replacesEventId,
+      chainLength: data.chainLength.present
+          ? data.chainLength.value
+          : this.chainLength,
     );
   }
 
@@ -414,7 +456,8 @@ class CompletionEventRow extends DataClass
           ..write('counter: $counter, ')
           ..write('tappedAtUtcMs: $tappedAtUtcMs, ')
           ..write('utcOffsetMinutes: $utcOffsetMinutes, ')
-          ..write('replacesEventId: $replacesEventId')
+          ..write('replacesEventId: $replacesEventId, ')
+          ..write('chainLength: $chainLength')
           ..write(')'))
         .toString();
   }
@@ -430,6 +473,7 @@ class CompletionEventRow extends DataClass
     tappedAtUtcMs,
     utcOffsetMinutes,
     replacesEventId,
+    chainLength,
   );
   @override
   bool operator ==(Object other) =>
@@ -443,7 +487,8 @@ class CompletionEventRow extends DataClass
           other.counter == this.counter &&
           other.tappedAtUtcMs == this.tappedAtUtcMs &&
           other.utcOffsetMinutes == this.utcOffsetMinutes &&
-          other.replacesEventId == this.replacesEventId);
+          other.replacesEventId == this.replacesEventId &&
+          other.chainLength == this.chainLength);
 }
 
 class CompletionEventsCompanion extends UpdateCompanion<CompletionEventRow> {
@@ -456,6 +501,7 @@ class CompletionEventsCompanion extends UpdateCompanion<CompletionEventRow> {
   final Value<int> tappedAtUtcMs;
   final Value<int> utcOffsetMinutes;
   final Value<String?> replacesEventId;
+  final Value<int> chainLength;
   final Value<int> rowid;
   const CompletionEventsCompanion({
     this.id = const Value.absent(),
@@ -467,6 +513,7 @@ class CompletionEventsCompanion extends UpdateCompanion<CompletionEventRow> {
     this.tappedAtUtcMs = const Value.absent(),
     this.utcOffsetMinutes = const Value.absent(),
     this.replacesEventId = const Value.absent(),
+    this.chainLength = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   CompletionEventsCompanion.insert({
@@ -479,6 +526,7 @@ class CompletionEventsCompanion extends UpdateCompanion<CompletionEventRow> {
     required int tappedAtUtcMs,
     required int utcOffsetMinutes,
     this.replacesEventId = const Value.absent(),
+    this.chainLength = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        ownerId = Value(ownerId),
@@ -498,6 +546,7 @@ class CompletionEventsCompanion extends UpdateCompanion<CompletionEventRow> {
     Expression<int>? tappedAtUtcMs,
     Expression<int>? utcOffsetMinutes,
     Expression<String>? replacesEventId,
+    Expression<int>? chainLength,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -510,6 +559,7 @@ class CompletionEventsCompanion extends UpdateCompanion<CompletionEventRow> {
       if (tappedAtUtcMs != null) 'tapped_at_utc_ms': tappedAtUtcMs,
       if (utcOffsetMinutes != null) 'utc_offset_minutes': utcOffsetMinutes,
       if (replacesEventId != null) 'replaces_event_id': replacesEventId,
+      if (chainLength != null) 'chain_length': chainLength,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -524,6 +574,7 @@ class CompletionEventsCompanion extends UpdateCompanion<CompletionEventRow> {
     Value<int>? tappedAtUtcMs,
     Value<int>? utcOffsetMinutes,
     Value<String?>? replacesEventId,
+    Value<int>? chainLength,
     Value<int>? rowid,
   }) {
     return CompletionEventsCompanion(
@@ -536,6 +587,7 @@ class CompletionEventsCompanion extends UpdateCompanion<CompletionEventRow> {
       tappedAtUtcMs: tappedAtUtcMs ?? this.tappedAtUtcMs,
       utcOffsetMinutes: utcOffsetMinutes ?? this.utcOffsetMinutes,
       replacesEventId: replacesEventId ?? this.replacesEventId,
+      chainLength: chainLength ?? this.chainLength,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -570,6 +622,9 @@ class CompletionEventsCompanion extends UpdateCompanion<CompletionEventRow> {
     if (replacesEventId.present) {
       map['replaces_event_id'] = Variable<String>(replacesEventId.value);
     }
+    if (chainLength.present) {
+      map['chain_length'] = Variable<int>(chainLength.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -588,6 +643,7 @@ class CompletionEventsCompanion extends UpdateCompanion<CompletionEventRow> {
           ..write('tappedAtUtcMs: $tappedAtUtcMs, ')
           ..write('utcOffsetMinutes: $utcOffsetMinutes, ')
           ..write('replacesEventId: $replacesEventId, ')
+          ..write('chainLength: $chainLength, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -4910,6 +4966,7 @@ typedef $$CompletionEventsTableCreateCompanionBuilder =
       required int tappedAtUtcMs,
       required int utcOffsetMinutes,
       Value<String?> replacesEventId,
+      Value<int> chainLength,
       Value<int> rowid,
     });
 typedef $$CompletionEventsTableUpdateCompanionBuilder =
@@ -4923,6 +4980,7 @@ typedef $$CompletionEventsTableUpdateCompanionBuilder =
       Value<int> tappedAtUtcMs,
       Value<int> utcOffsetMinutes,
       Value<String?> replacesEventId,
+      Value<int> chainLength,
       Value<int> rowid,
     });
 
@@ -4977,6 +5035,11 @@ class $$CompletionEventsTableFilterComposer
 
   ColumnFilters<String> get replacesEventId => $composableBuilder(
     column: $table.replacesEventId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get chainLength => $composableBuilder(
+    column: $table.chainLength,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -5034,6 +5097,11 @@ class $$CompletionEventsTableOrderingComposer
     column: $table.replacesEventId,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<int> get chainLength => $composableBuilder(
+    column: $table.chainLength,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$CompletionEventsTableAnnotationComposer
@@ -5075,6 +5143,11 @@ class $$CompletionEventsTableAnnotationComposer
 
   GeneratedColumn<String> get replacesEventId => $composableBuilder(
     column: $table.replacesEventId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get chainLength => $composableBuilder(
+    column: $table.chainLength,
     builder: (column) => column,
   );
 }
@@ -5125,6 +5198,7 @@ class $$CompletionEventsTableTableManager
                 Value<int> tappedAtUtcMs = const Value.absent(),
                 Value<int> utcOffsetMinutes = const Value.absent(),
                 Value<String?> replacesEventId = const Value.absent(),
+                Value<int> chainLength = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => CompletionEventsCompanion(
                 id: id,
@@ -5136,6 +5210,7 @@ class $$CompletionEventsTableTableManager
                 tappedAtUtcMs: tappedAtUtcMs,
                 utcOffsetMinutes: utcOffsetMinutes,
                 replacesEventId: replacesEventId,
+                chainLength: chainLength,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -5149,6 +5224,7 @@ class $$CompletionEventsTableTableManager
                 required int tappedAtUtcMs,
                 required int utcOffsetMinutes,
                 Value<String?> replacesEventId = const Value.absent(),
+                Value<int> chainLength = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => CompletionEventsCompanion.insert(
                 id: id,
@@ -5160,6 +5236,7 @@ class $$CompletionEventsTableTableManager
                 tappedAtUtcMs: tappedAtUtcMs,
                 utcOffsetMinutes: utcOffsetMinutes,
                 replacesEventId: replacesEventId,
+                chainLength: chainLength,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
