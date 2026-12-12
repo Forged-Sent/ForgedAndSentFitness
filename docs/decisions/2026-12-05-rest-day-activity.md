@@ -2,14 +2,17 @@
 kind: decision
 decision_id: 2026-12-05-rest-day-activity
 title: What can he do and log on a rest day, and does it check a box on Today?
-status: open
-decided_on:
+status: decided
+decided_on: 2026-12-12
 decided_by: maintainer
 recorded_from: the overnight run of 2026-12-05, from the Atlas item rest-day-activity
 affects: FNS-004, FNS-002, FNS-007, FNS-005
 supersedes: none
 atlas_item: rest-day-activity
 code: Workout-Q5
+option: A
+proposed_by: Chadillac12
+answer_number: 190
 ---
 
 ## Question
@@ -30,7 +33,9 @@ The maintainer asked on 2026-11-21 that on a rest day a man can do and log somet
 
 ## Answer
 
-Not answered yet.
+**A.** On the optional fourth day while it is off he can still start the workout of that day, and on any rest day he can log his own activity in a few words ("walk, stretch"); neither checks the Workout box, which stays "Rest day".
+
+The maintainer's own answer, [answer 190](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/190), given on 2026-12-12.
 
 ## Consequences
 
@@ -41,3 +46,5 @@ This record does not decide the weekly rest day's Sabbath text, plan setup itsel
 ## Source
 
 The work-board row "An optional or extra activity on a rest day", which carries the maintainer's ask of 2026-11-21 and the two questions; FNS-004's rest-day rules and the decision of 2026-11-21 that a rest day's box is not a to-do; FNS-002's Today boxes; FNS-007 in pull request #109 ("three training days or three plus an optional fourth"); the prototype v254 (`versions/app-v254.html` on branch `app/v241-bold`). Written as an open record by the overnight run of 2026-12-05 (decision D1 of that day), branch `claude/open-questions-seven`, for the Atlas item `rest-day-activity`.
+
+Recorded on 2026-12-12 by the workflow `decision-record.yml` from [answer 190](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/190), which the maintainer posted himself. It is decided only once the pull request that carries this change is merged.
