@@ -15,7 +15,10 @@ abstract final class DayItems {
 ///
 /// Design: `docs/reviews/2026-11-10-prototype-to-flutter/07-ARCHITECTURE.md`,
 /// journey J1, option A.
-class CompletionEvent {
+///
+/// Final: what a store checks of an event, its owner above all, is what it
+/// stores. No subclass can answer one owner to the check and another later.
+final class CompletionEvent {
   /// An event exactly as it is stored. [tappedAtUtc] must be a UTC
   /// `DateTime`.
   CompletionEvent({
