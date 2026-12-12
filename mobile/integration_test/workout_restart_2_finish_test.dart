@@ -73,6 +73,13 @@ void main() {
     await tester.pumpAndSettle();
 
     // A locked summary, and the session is finished in the file.
+    // At larger text sizes the summary can be off the screen after Finish.
+    await reachOnWorkoutPage(
+      tester,
+      lockedSummary,
+      what: 'the locked summary',
+      fromTop: true,
+    );
     await pumpUntilFound(tester, lockedSummary);
     expect(find.byType(FsNumberField), findsNothing);
     expect(find.text('5 reps × 135 lb'), findsOneWidget);
