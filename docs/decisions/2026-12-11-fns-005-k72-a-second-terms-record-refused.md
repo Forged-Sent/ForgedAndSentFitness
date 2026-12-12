@@ -2,12 +2,15 @@
 kind: decision
 decision_id: 2026-12-11-fns-005-k72-a-second-terms-record-refused
 title: What the terms page offers when his account's agreement record is refused for good a second time
-status: open
-decided_on:
+status: decided
+decided_on: 2026-12-12
 decided_by: maintainer
 recorded_from: the review of the change that applied the maintainer's decision D14, 2026-12-11 (known problem K72)
 affects: FNS-005
 supersedes: none
+option: A
+proposed_by: Chadillac12
+answer_number: 184
 ---
 
 ## Question
@@ -28,7 +31,9 @@ When the server refuses his account's terms record for good, his file gets a mar
 
 ## Answer
 
-Not answered yet.
+**A.** "Sign out of this phone", with a line that the server refused the record: he can use the phone signed out, and his file stays, closed.
+
+The maintainer's own answer, [answer 184](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/184), given on 2026-12-12.
 
 ## Consequences
 
@@ -37,3 +42,5 @@ Waits on it: what the terms page offers after a second refusal in FNS-005's desi
 ## Source
 
 The review of the change that applied the maintainer's decision D14 (pull request 168), 2026-12-11; known problem K72, whose pick named no way out after a second refusal.
+
+Recorded on 2026-12-12 by the workflow `decision-record.yml` from [answer 184](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/184), which the maintainer posted himself. It is decided only once the pull request that carries this change is merged.
