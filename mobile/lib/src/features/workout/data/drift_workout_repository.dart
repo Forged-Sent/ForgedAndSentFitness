@@ -6,6 +6,7 @@ import '../../../core/local_date.dart';
 import '../../../storage/app_database.dart';
 import '../../today/data/day_repository.dart';
 import '../../today/domain/completion_event.dart';
+import '../domain/exercise_order.dart';
 import '../domain/prescription.dart';
 import '../domain/workout_plan.dart';
 import '../domain/workout_session.dart';
@@ -277,6 +278,43 @@ class DriftWorkoutRepository implements WorkoutRepository {
         ],
         updates: {_db.workoutSets},
         updateKind: UpdateKind.update,
+      );
+      return true;
+    });
+  }
+
+  @override
+  Future<bool> reorderExercises(String sessionId, List<String> exerciseIds) {
+    return _db.transaction(() async {
+      final row =
+          await (_db.select(_db.workoutSessions)..where(
+                (t) => t.id.equals(sessionId) & t.finishedAtUtcMs.isNull(),
+              ))
+              .getSingleOrNull();
+      // A finished session is locked here, not just on the screen.
+      if (row == null) return false;
+      final session = await _session(row);
+      if (!isExerciseOrder(session, exerciseIds)) return false;
+      final moved = sessionInOrder(session, exerciseIds);
+      for (final exercise in moved.exercises) {
+        await (_db.update(
+          _db.workoutExercises,
+        )..where((t) => t.id.equals(exercise.id))).write(
+          WorkoutExercisesCompanion(position: Value(exercise.position)),
+        );
+      }
+      // The mark names places, so it moves with its two lifts. A mark that
+      // does not fit the session was never a superset, and is left as it is.
+      await (_db.update(
+        _db.workoutSessions,
+      )..where((t) => t.id.equals(sessionId))).write(
+        WorkoutSessionsCompanion(
+          supersetPlaces: Value<String?>(
+            moved.superset.isEmpty
+                ? row.supersetPlaces
+                : moved.superset.join(','),
+          ),
+        ),
       );
       return true;
     });

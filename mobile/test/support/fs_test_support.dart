@@ -248,6 +248,16 @@ class TestWorkoutRepository extends MemoryWorkoutRepository {
   }
 
   @override
+  Future<bool> reorderExercises(
+    String sessionId,
+    List<String> exerciseIds,
+  ) async {
+    await _held?.future;
+    _refuse();
+    return super.reorderExercises(sessionId, exerciseIds);
+  }
+
+  @override
   Future<void> setRest(
     String exerciseId, {
     required int baseSeconds,

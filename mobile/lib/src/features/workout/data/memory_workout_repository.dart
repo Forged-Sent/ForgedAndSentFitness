@@ -3,6 +3,7 @@ import 'dart:async';
 import '../../../core/local_date.dart';
 import '../../today/data/day_repository.dart';
 import '../../today/domain/completion_event.dart';
+import '../domain/exercise_order.dart';
 import '../domain/prescription.dart';
 import '../domain/workout_plan.dart';
 import '../domain/workout_session.dart';
@@ -256,6 +257,21 @@ class MemoryWorkoutRepository implements WorkoutRepository {
     ]);
     _changes.add(null);
   }
+
+  @override
+  Future<bool> reorderExercises(String sessionId, List<String> exerciseIds) =>
+      _inTurn(() async {
+        final index = _sessions.indexWhere((s) => s.id == sessionId);
+        if (index < 0) return false;
+        final session = _sessions[index];
+        // A finished session is locked.
+        if (session.finished || !isExerciseOrder(session, exerciseIds)) {
+          return false;
+        }
+        _sessions[index] = sessionInOrder(session, exerciseIds);
+        _changes.add(null);
+        return true;
+      });
 
   @override
   Future<void> setRest(

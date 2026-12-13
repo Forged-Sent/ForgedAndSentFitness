@@ -4012,12 +4012,28 @@
         },
         {
           "label": "Reorder exercises",
-          "state": "remaining",
+          "state": "built",
+          "source": "mobile/lib/src/features/workout/domain/exercise_order.dart",
           "work": [
             "Reorder exercises within a workout"
           ],
-          "blockedBy": [
-            "reorder"
+          "tests": [
+            {
+              "path": "mobile/test/features/workout/exercise_order_test.dart",
+              "contains": "the superset moves as one block, in its own order"
+            },
+            {
+              "path": "mobile/test/features/workout/workout_page_test.dart",
+              "contains": "a screen reader moves an exercise with Move up and Move"
+            },
+            {
+              "path": "mobile/test/features/workout/workout_page_test.dart",
+              "contains": "he drags an exercise by its handle to another place"
+            },
+            {
+              "path": "mobile/test/features/workout/drift_workout_repository_test.dart",
+              "contains": "reorder the exercises, close the database, reopen"
+            }
           ]
         },
         {

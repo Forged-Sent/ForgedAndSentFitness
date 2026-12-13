@@ -11,6 +11,7 @@ import '../../../core/local_date.dart';
 import '../application/rest_alert_keeper.dart';
 import '../data/workout_library.dart';
 import '../data/workout_repository.dart';
+import '../domain/exercise_order.dart';
 import '../domain/prescription.dart';
 import '../domain/workout_plan.dart';
 import '../domain/workout_session.dart';
@@ -277,6 +278,12 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
   String? _lastTimesSession;
   Map<String, LastTime> _lastTimes = const <String, LastTime>{};
 
+  /// The order of the exercises last asked for on this page, by id, until
+  /// the store holds it or says it could not be stored. Each move is worked
+  /// out from the order shown, and the page shows this order from the tap
+  /// on, so two quick moves do not both start from the same old order.
+  List<String>? _order;
+
   @override
   Future<WorkoutView> build() async {
     _writes = ref.watch(workoutWritesProvider);
@@ -297,16 +304,10 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
         );
         _lastTimesSession = session.id;
       }
-      return WorkoutView(
-        day: day,
+      return _viewOf(
+        _inOrderAsked(session),
         today: today,
-        planDay: null,
-        planned: const <PlannedLine>[],
-        session: session,
-        lastTimes: _lastTimes,
         durable: store.workouts.durable,
-        // From the mark the session holds, not from the program.
-        supersetLabels: session.supersetLabels,
       );
     }
 
@@ -341,6 +342,41 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
       durable: store.workouts.durable,
     );
   }
+
+  /// What the page shows of a started [session].
+  WorkoutView _viewOf(
+    WorkoutSession session, {
+    required LocalDate today,
+    required bool durable,
+  }) => WorkoutView(
+    day: day,
+    today: today,
+    planDay: null,
+    planned: const <PlannedLine>[],
+    session: session,
+    lastTimes: _lastTimes,
+    durable: durable,
+    // From the mark the session holds, not from the program.
+    supersetLabels: session.supersetLabels,
+  );
+
+  /// [session] as the store holds it, in the order last asked for on this
+  /// page while the store does not hold that order yet.
+  WorkoutSession _inOrderAsked(WorkoutSession session) {
+    final asked = _order;
+    if (asked == null) return session;
+    if (listEquals(_idsOf(session), asked) ||
+        session.finished ||
+        !isExerciseOrder(session, asked)) {
+      _order = null;
+      return session;
+    }
+    return sessionInOrder(session, asked);
+  }
+
+  static List<String> _idsOf(WorkoutSession session) => <String>[
+    for (final exercise in session.exercises) exercise.id,
+  ];
 
   /// Loads again after an error.
   Future<void> retry() async {
@@ -518,6 +554,56 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
     });
     if (!reached) return SetRemoval.failed;
     return removed ? SetRemoval.removed : SetRemoval.kept;
+  }
+
+  /// Moves the block of exercises at [from] to [to]: places among the
+  /// blocks of [exerciseBlocks], counted from 0. A block is one exercise,
+  /// or the two lifts of the superset together (record
+  /// `2026-12-05-reorder-exercises`, choice A). True if the new order is
+  /// stored.
+  ///
+  /// The page shows the new order at once. It takes its turn behind every
+  /// change already made, like a change to a set. If it cannot be stored,
+  /// the page goes back to the order the store holds.
+  Future<bool> moveBlock(int from, int to) {
+    final view = state.value;
+    final session = view?.session;
+    if (view == null || session == null || session.finished) {
+      return Future<bool>.value(false);
+    }
+    final order = orderWithBlockMoved(session, from, to);
+    if (listEquals(order, _idsOf(session))) return Future<bool>.value(true);
+    _order = order;
+    state = AsyncData<WorkoutView>(
+      _viewOf(
+        sessionInOrder(session, order),
+        today: view.today,
+        durable: view.durable,
+      ),
+    );
+    final workouts = _workouts;
+    final sessionId = session.id;
+    var accepted = false;
+    return _write(() async {
+      accepted = await workouts.reorderExercises(sessionId, order);
+    }).then((bool reached) {
+      final stored = reached && accepted;
+      if (!stored && identical(_order, order)) {
+        // What could not be stored is not the order: go back to what the
+        // store holds.
+        _order = null;
+        // He may have left the page while it had its turn.
+        if (!ref.mounted) return stored;
+        final current = state.value;
+        final held = ref.read(sessionForDayProvider(day)).value;
+        if (current != null && held != null) {
+          state = AsyncData<WorkoutView>(
+            _viewOf(held, today: current.today, durable: current.durable),
+          );
+        }
+      }
+      return stored;
+    });
   }
 
   /// Where [exercise]'s rest timer stands as far as this page knows: the

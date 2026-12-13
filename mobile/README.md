@@ -124,6 +124,19 @@ The first starts today's workout, adds two sets to the first lift, logs the seco
 
 It passed on 2026-11-22 on `FS_S1_Restart_API_36`, a Sunday, with the clock moved to Monday.
 
+## The reorder restart test
+
+Two files prove that a new order of a workout's exercises survives the app being killed (record `2026-12-05-reorder-exercises`, choice A). They are run like the workout restart test, with the same clock, and start with the app not installed. The second also runs at 3.12 times the text size: set the phone's text size before the first.
+
+```sh
+flutter test integration_test/workout_reorder_restart_1_move_test.dart -d <device id> --no-uninstall
+flutter test integration_test/workout_reorder_restart_2_verify_test.dart -d <device id>
+```
+
+The first starts today's workout, taps "Reorder", drags the first lift down one place by its handle, moves the superset up one place with the action a screen reader offers ("Move up"), checks the database file, checks that the plan is unchanged, and taps "Done". The second starts a new process, expects the exercises in that order in the file and on the page, the superset still one group, and the plan unchanged. It uninstalls the app. `integration_test/workout_reorder_support.dart` holds what the two share.
+
+Written on 2026-12-13 and **not run yet**, on any device or at any text size.
+
 ## The upgrade test
 
 Three files prove that this build can be installed over the one before it: a database at schema version 2 (the day's boxes and the journal) becomes this build's version, 4 (the workout tables, and the superset mark a session keeps), with nothing lost. Part 1 runs from a checkout of the older build, so it is copied there first; it uses only what both builds have.

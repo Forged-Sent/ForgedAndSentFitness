@@ -77,6 +77,24 @@ abstract interface class WorkoutRepository {
   /// it, and its session is not finished.
   Future<bool> removeSet(String setId);
 
+  /// Puts the exercises of the session [sessionId] in the order
+  /// [exerciseIds]: the first id stands first, and so on. True if the new
+  /// order is stored.
+  ///
+  /// Nothing changes, and the answer is false, unless all of this is so,
+  /// as the store holds it at that moment: the session exists and is not
+  /// finished, and [exerciseIds] is an order `isExerciseOrder` accepts:
+  /// each of its exercises once and nothing else, with the two lifts of
+  /// its superset next to each other in their own order. Each exercise's
+  /// position becomes its new place, and the session's superset mark the
+  /// places its lifts then stand at, in one transaction.
+  ///
+  /// Nothing else changes: not a set, not a rest timer, not the plan. A new
+  /// order holds for this session only (record
+  /// `2026-12-05-reorder-exercises`, choice A), and "last time" is found by
+  /// the movement, so it does not change either.
+  Future<bool> reorderExercises(String sessionId, List<String> exerciseIds);
+
   /// Stores an exercise's rest timer: its full length, and either the
   /// instant it reaches zero (running), the seconds left (paused), or
   /// neither (waiting at its full length).

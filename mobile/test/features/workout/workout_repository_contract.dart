@@ -665,6 +665,284 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
     });
   });
 
+  group('reordering the exercises (decision 2026-12-05-reorder-exercises, '
+      'A)', () {
+    // Five exercises: the squat, the press, a superset of the curl and the
+    // triceps extension, then the face pull, as the program writes them.
+    List<SessionExercise> fiveWithASuperset(String id) => <SessionExercise>[
+      exercise('$id-squat', position: 0, movementId: 'Back Squat'),
+      exercise('$id-press', position: 1, movementId: 'Dumbbell Bench Press'),
+      exercise(
+        '$id-curl',
+        position: 2,
+        movementId: 'Cable Curl',
+        prescription: 'Superset A1: 3 x 12 (RIR 3). Go straight to A2',
+      ),
+      exercise(
+        '$id-triceps',
+        position: 3,
+        movementId: 'Overhead Triceps Extension',
+        prescription: 'Superset A2: 3 x 12 (RIR 3). Rest 45 to 60 sec',
+      ),
+      exercise('$id-pull', position: 4, movementId: 'Face Pull'),
+    ];
+
+    setUp(
+      () => workouts.startSession(
+        newSession(
+          'mon',
+          DateTime(2026, 11, 9, 18),
+          exercises: fiveWithASuperset('mon'),
+          superset: <int>[2, 3],
+        ),
+      ),
+    );
+
+    List<(String, int)> placed(WorkoutSession session) => <(String, int)>[
+      for (final exercise in session.exercises)
+        (exercise.id, exercise.position),
+    ];
+
+    // The superset moved to the top: an order he can give.
+    const supersetFirst = <String>[
+      'mon-curl',
+      'mon-triceps',
+      'mon-squat',
+      'mon-press',
+      'mon-pull',
+    ];
+    const supersetFirstPlaced = <(String, int)>[
+      ('mon-curl', 0),
+      ('mon-triceps', 1),
+      ('mon-squat', 2),
+      ('mon-press', 3),
+      ('mon-pull', 4),
+    ];
+
+    const asStarted = <(String, int)>[
+      ('mon-squat', 0),
+      ('mon-press', 1),
+      ('mon-curl', 2),
+      ('mon-triceps', 3),
+      ('mon-pull', 4),
+    ];
+
+    test('a new order is stored, and the superset mark follows its two '
+        'lifts', () async {
+      expect(placed((await session(nov9))!), asStarted);
+      final stored = await workouts.reorderExercises('mon', <String>[
+        'mon-curl',
+        'mon-triceps',
+        'mon-squat',
+        'mon-press',
+        'mon-pull',
+      ]);
+
+      expect(stored, isTrue);
+      final moved = (await session(nov9))!;
+      expect(placed(moved), <(String, int)>[
+        ('mon-curl', 0),
+        ('mon-triceps', 1),
+        ('mon-squat', 2),
+        ('mon-press', 3),
+        ('mon-pull', 4),
+      ]);
+      expect(moved.superset, <int>[0, 1]);
+      expect(moved.supersetLabels, <String?>['A1', 'A2', null, null, null]);
+      expect(
+        placed((await workouts.readSession(ownerA, nov9))!),
+        <(String, int)>[
+          ('mon-curl', 0),
+          ('mon-triceps', 1),
+          ('mon-squat', 2),
+          ('mon-press', 3),
+          ('mon-pull', 4),
+        ],
+      );
+    });
+
+    test('nothing else changes: what is entered, the rest timers and the '
+        'rest timer rule', () async {
+      final endsAt = DateTime.utc(2026, 11, 10, 1, 12);
+      await workouts.setReps('mon-squat-s0', 5);
+      await workouts.setWeight('mon-squat-s0', 135);
+      await workouts.setRest('mon-squat', baseSeconds: 120, endsAtUtc: endsAt);
+
+      await workouts.reorderExercises('mon', <String>[
+        'mon-press',
+        'mon-pull',
+        'mon-curl',
+        'mon-triceps',
+        'mon-squat',
+      ]);
+
+      final moved = (await session(nov9))!;
+      final squat = moved.exercises.last;
+      expect(squat.id, 'mon-squat');
+      expect(squat.position, 4);
+      expect(squat.movementId, 'Back Squat');
+      expect(squat.sets.first.reps, 5);
+      expect(squat.sets.first.weightLb, 135);
+      expect(<int>[for (final set in squat.sets) set.position], <int>[0, 1, 2]);
+      expect(squat.restEndsAtUtc, endsAt);
+      expect(await workouts.restEnds(ownerA), <String, DateTime>{
+        'mon-squat': endsAt,
+      });
+      // The first of the superset still has no timer; the second has one.
+      expect(moved.exercises[2].id, 'mon-curl');
+      expect(moved.exercises[2].hasRestTimer, isFalse);
+      expect(moved.exercises[3].id, 'mon-triceps');
+      expect(moved.exercises[3].hasRestTimer, isTrue);
+      expect(moved.superset, <int>[2, 3]);
+    });
+
+    test('an order that splits the superset or turns it around is refused, '
+        'and nothing changes', () async {
+      expect(await workouts.reorderExercises('mon', supersetFirst), isTrue);
+      for (final order in <List<String>>[
+        <String>[
+          'mon-curl',
+          'mon-squat',
+          'mon-triceps',
+          'mon-press',
+          'mon-pull',
+        ],
+        <String>[
+          'mon-squat',
+          'mon-press',
+          'mon-triceps',
+          'mon-curl',
+          'mon-pull',
+        ],
+      ]) {
+        expect(await workouts.reorderExercises('mon', order), isFalse);
+        final stored = (await session(nov9))!;
+        expect(placed(stored), supersetFirstPlaced);
+        expect(stored.superset, <int>[0, 1]);
+      }
+    });
+
+    test('an order that leaves an exercise out, names one twice or names '
+        'one the session does not have is refused', () async {
+      expect(await workouts.reorderExercises('mon', supersetFirst), isTrue);
+      for (final order in <List<String>>[
+        <String>['mon-squat', 'mon-press', 'mon-curl', 'mon-triceps'],
+        <String>[
+          'mon-squat',
+          'mon-squat',
+          'mon-curl',
+          'mon-triceps',
+          'mon-pull',
+        ],
+        <String>['mon-squat', 'mon-press', 'mon-curl', 'mon-triceps', 'x'],
+      ]) {
+        expect(await workouts.reorderExercises('mon', order), isFalse);
+        expect(placed((await session(nov9))!), supersetFirstPlaced);
+      }
+    });
+
+    test('a finished workout cannot be reordered, and a session that does '
+        'not exist cannot either', () async {
+      expect(await workouts.reorderExercises('mon', supersetFirst), isTrue);
+      await workouts.finishSession('mon', DateTime(2026, 11, 9, 19));
+      final order = <String>[
+        'mon-pull',
+        'mon-squat',
+        'mon-press',
+        'mon-curl',
+        'mon-triceps',
+      ];
+
+      expect(await workouts.reorderExercises('mon', order), isFalse);
+      expect(placed((await session(nov9))!), supersetFirstPlaced);
+      expect((await session(nov9))!.superset, <int>[0, 1]);
+      expect(await workouts.reorderExercises('nobody', order), isFalse);
+    });
+
+    test('whoever is watching the session hears of the new order', () async {
+      final seen = <String?>[];
+      final watching = workouts
+          .watchSession(ownerA, nov9)
+          .listen((s) => seen.add(s?.exercises.first.id));
+      addTearDown(watching.cancel);
+      await pumpEventQueue();
+
+      await workouts.reorderExercises('mon', <String>[
+        'mon-press',
+        'mon-squat',
+        'mon-curl',
+        'mon-triceps',
+        'mon-pull',
+      ]);
+      await pumpEventQueue();
+
+      expect(seen.first, 'mon-squat');
+      expect(seen.last, 'mon-press');
+    });
+
+    test('"last time" is still found by the movement, with each set at '
+        'the place it was logged in', () async {
+      final reordered = await workouts.reorderExercises('mon', <String>[
+        'mon-pull',
+        'mon-curl',
+        'mon-triceps',
+        'mon-press',
+        'mon-squat',
+      ]);
+      expect(reordered, isTrue);
+      await workouts.setReps('mon-squat-s1', 5);
+      await workouts.setWeight('mon-squat-s1', 140);
+      await workouts.setReps('mon-pull-s0', 12);
+      await workouts.setWeight('mon-pull-s0', 40);
+      await workouts.finishSession('mon', DateTime(2026, 11, 9, 19));
+
+      final last = await workouts.lastTimes(
+        ownerA,
+        before: const LocalDate(2026, 11, 16),
+        movementIds: <String>['Back Squat', 'Face Pull', 'Cable Curl'],
+      );
+
+      expect(last.keys.toSet(), <String>{'Back Squat', 'Face Pull'});
+      expect(last['Back Squat']!.day, nov9);
+      expect(last['Back Squat']!.at(0), isNull);
+      expect(last['Back Squat']!.at(1)!.weightLb, 140);
+      expect(last['Face Pull']!.at(0)!.reps, 12);
+    });
+
+    test('next week\'s workout is started in the order it is given, the '
+        'plan\'s, whatever order the last one was left in', () async {
+      final reordered = await workouts.reorderExercises('mon', <String>[
+        'mon-pull',
+        'mon-curl',
+        'mon-triceps',
+        'mon-press',
+        'mon-squat',
+      ]);
+      expect(reordered, isTrue);
+      await workouts.finishSession('mon', DateTime(2026, 11, 9, 19));
+
+      await workouts.startSession(
+        newSession(
+          'next',
+          DateTime(2026, 11, 16, 18),
+          exercises: fiveWithASuperset('next'),
+          superset: <int>[2, 3],
+        ),
+      );
+
+      final next = (await session(const LocalDate(2026, 11, 16)))!;
+      expect(placed(next), <(String, int)>[
+        ('next-squat', 0),
+        ('next-press', 1),
+        ('next-curl', 2),
+        ('next-triceps', 3),
+        ('next-pull', 4),
+      ]);
+      expect(next.superset, <int>[2, 3]);
+      expect((await session(nov9))!.exercises.first.id, 'mon-pull');
+    });
+  });
+
   group('finishing', () {
     test('finishes the session and checks the day\'s Workout box', () async {
       await workouts.startSession(
