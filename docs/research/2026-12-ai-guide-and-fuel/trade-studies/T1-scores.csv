@@ -1,0 +1,73 @@
+trade,alternative,criterion,weight,score,reason,weighted_mean
+T1,Label entry,Privacy,20,5,local only,3.92
+T1,Label entry,Accuracy,16,2,requires an accurate label and transcription,3.92
+T1,Label entry,Ease,15,1,type each value,3.92
+T1,Label entry,Offline,12,5,no dependency,3.92
+T1,Label entry,Cost,10,5,no vendor bill,3.92
+T1,Label entry,Terms,8,5,user's figures,3.92
+T1,Label entry,Store policy,7,5,no outgoing query,3.92
+T1,Label entry,Maintenance,7,5,small form,3.92
+T1,Label entry,Independence,5,5,portable entries,3.92
+T1,USDA subset,Privacy,20,5,local only,4.40
+T1,USDA subset,Accuracy,16,4,"known provenance, selection still fallible",4.40
+T1,USDA subset,Ease,15,3,search then select portion,4.40
+T1,USDA subset,Offline,12,5,bundled index,4.40
+T1,USDA subset,Cost,10,5,public release,4.40
+T1,USDA subset,Terms,8,5,CC0,4.40
+T1,USDA subset,Store policy,7,5,no outgoing query,4.40
+T1,USDA subset,Maintenance,7,3,"build, trim and refresh index",4.40
+T1,USDA subset,Independence,5,5,release can be kept,4.40
+T1,Open Food Facts lookup,Privacy,20,3,barcode/query leaves,3.35
+T1,Open Food Facts lookup,Accuracy,16,3,volunteer labels may be missing,3.35
+T1,Open Food Facts lookup,Ease,15,4,scan packaged food,3.35
+T1,Open Food Facts lookup,Offline,12,2,new lookup needs signal; bulk alternative,3.35
+T1,Open Food Facts lookup,Cost,10,5,free access,3.35
+T1,Open Food Facts lookup,Terms,8,3,share-alike analysis,3.35
+T1,Open Food Facts lookup,Store policy,7,4,disclose lookup,3.35
+T1,Open Food Facts lookup,Maintenance,7,3,handle misses and throttling,3.35
+T1,Open Food Facts lookup,Independence,5,4,export available,3.35
+T1,fatsecret Premier,Privacy,20,3,food query leaves,2.75
+T1,fatsecret Premier,Accuracy,16,3,database match needs confirmation,2.75
+T1,fatsecret Premier,Ease,15,4,search or eligible UPC,2.75
+T1,fatsecret Premier,Offline,12,1,remote,2.75
+T1,fatsecret Premier,Cost,10,2,approval or quote unresolved,2.75
+T1,fatsecret Premier,Terms,8,2,custom rights unresolved,2.75
+T1,fatsecret Premier,Store policy,7,4,disclose lookup,2.75
+T1,fatsecret Premier,Maintenance,7,3,proxy and contract,2.75
+T1,fatsecret Premier,Independence,5,2,IDs tied to provider,2.75
+T1,Edamam Core,Privacy,20,3,food query leaves,2.85
+T1,Edamam Core,Accuracy,16,3,label or generic match,2.85
+T1,Edamam Core,Ease,15,4,parser can split input,2.85
+T1,Edamam Core,Offline,12,1,remote,2.85
+T1,Edamam Core,Cost,10,3,published monthly floor,2.85
+T1,Edamam Core,Terms,8,2,limited fields and continuing subscription,2.85
+T1,Edamam Core,Store policy,7,4,disclose lookup,2.85
+T1,Edamam Core,Maintenance,7,3,proxy and mapping,2.85
+T1,Edamam Core,Independence,5,2,limited reusable history,2.85
+T1,Nutritionix,Privacy,20,3,food query leaves,2.65
+T1,Nutritionix,Accuracy,16,3,curated candidate still needs portion,2.65
+T1,Nutritionix,Ease,15,4,NLP or barcode,2.65
+T1,Nutritionix,Offline,12,1,remote unless separately licensed,2.65
+T1,Nutritionix,Cost,10,1,quote missing,2.65
+T1,Nutritionix,Terms,8,2,conflicting cache statements,2.65
+T1,Nutritionix,Store policy,7,4,disclose lookup,2.65
+T1,Nutritionix,Maintenance,7,3,proxy and commercial terms,2.65
+T1,Nutritionix,Independence,5,2,separate bulk license,2.65
+T1,Passio Starter,Privacy,20,3,food query leaves,2.71
+T1,Passio Starter,Accuracy,16,3,ranked candidate needs confirmation,2.71
+T1,Passio Starter,Ease,15,4,semantic search or UPC,2.71
+T1,Passio Starter,Offline,12,1,production proxy,2.71
+T1,Passio Starter,Cost,10,3,subscription and refills,2.71
+T1,Passio Starter,Terms,8,2,retention grant unresolved,2.71
+T1,Passio Starter,Store policy,7,3,remote recognition paths,2.71
+T1,Passio Starter,Maintenance,7,2,"proxy, quotas and model changes",2.71
+T1,Passio Starter,Independence,5,2,route and token dependence,2.71
+T1,Model supplies numbers,Privacy,20,2,proposed external estimate sees meal,2.09
+T1,Model supplies numbers,Accuracy,16,1,no auditable food match,2.09
+T1,Model supplies numbers,Ease,15,4,free-form input,2.09
+T1,Model supplies numbers,Offline,12,1,remote assumption,2.09
+T1,Model supplies numbers,Cost,10,2,inference rate outside this trade,2.09
+T1,Model supplies numbers,Terms,8,2,provider terms unresolved,2.09
+T1,Model supplies numbers,Store policy,7,3,disclose AI transfer,2.09
+T1,Model supplies numbers,Maintenance,7,2,test portions and model changes,2.09
+T1,Model supplies numbers,Independence,5,2,vendor-dependent estimates,2.09

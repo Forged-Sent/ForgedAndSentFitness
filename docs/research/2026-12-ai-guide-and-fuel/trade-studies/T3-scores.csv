@@ -1,0 +1,37 @@
+trade,alternative,criterion,weight,score,reason,weighted_mean
+T3,Local only,Privacy,20,5,No audio leaves on a supported strict path,3.85
+T3,Local only,Accuracy,16,3,Bias available but field accuracy unmeasured,3.85
+T3,Local only,Ease,15,3,Older or unprepared devices need typing,3.85
+T3,Local only,Offline,12,4,Works after a compatible locale is installed,3.85
+T3,Local only,Cost,10,5,No hosted transcription minutes,3.85
+T3,Local only,Terms,8,4,Native SDK and plugin licence review,3.85
+T3,Local only,Store policy,7,4,Microphone disclosure and permission,3.85
+T3,Local only,Maintenance,7,2,Two native capability checks and fallbacks,3.85
+T3,Local only,Independence,5,4,No hosted supplier but two OS dependencies,3.85
+T3,Local plus optional upload,Privacy,20,4,Only expressly selected clips leave,3.48
+T3,Local plus optional upload,Accuracy,16,3,Retry offers another transcript with no proven gain,3.48
+T3,Local plus optional upload,Ease,15,4,More devices can dictate with one extra opt-in step,3.48
+T3,Local plus optional upload,Offline,12,4,Local path still works after preparation,3.48
+T3,Local plus optional upload,Cost,10,4,Fraction of minutes billed,3.48
+T3,Local plus optional upload,Terms,8,3,Both SDK and processor terms,3.48
+T3,Local plus optional upload,Store policy,7,3,Disclose transfer and microphone use,3.48
+T3,Local plus optional upload,Maintenance,7,1,Two local engines plus proxy and consent,3.48
+T3,Local plus optional upload,Independence,5,4,Native path survives provider loss,3.48
+T3,OpenAI upload,Privacy,20,2,Every submitted clip leaves,2.76
+T3,OpenAI upload,Accuracy,16,3,Keyword hints without gym measurements,2.76
+T3,OpenAI upload,Ease,15,4,Same interaction across connected phones,2.76
+T3,OpenAI upload,Offline,12,1,Upload needs network,2.76
+T3,OpenAI upload,Cost,10,4,Low published duration charge,2.76
+T3,OpenAI upload,Terms,8,3,Endpoint-specific retention documented,2.76
+T3,OpenAI upload,Store policy,7,2,All voice input crosses processor boundary,2.76
+T3,OpenAI upload,Maintenance,7,4,Single bounded-request path plus proxy,2.76
+T3,OpenAI upload,Independence,5,2,Remote model lifecycle and availability,2.76
+T3,Google V1 upload,Privacy,20,2,Every submitted clip leaves,2.59
+T3,Google V1 upload,Accuracy,16,3,Phrase bias without gym measurements,2.59
+T3,Google V1 upload,Ease,15,4,Same interaction across connected phones,2.59
+T3,Google V1 upload,Offline,12,1,Upload needs network,2.59
+T3,Google V1 upload,Cost,10,3,Higher recurring cost after allowance,2.59
+T3,Google V1 upload,Terms,8,3,Non-logged sync path documented,2.59
+T3,Google V1 upload,Store policy,7,2,All voice input crosses processor boundary,2.59
+T3,Google V1 upload,Maintenance,7,3,Proxy plus recognition and logging configuration,2.59
+T3,Google V1 upload,Independence,5,2,Remote model and project dependency,2.59

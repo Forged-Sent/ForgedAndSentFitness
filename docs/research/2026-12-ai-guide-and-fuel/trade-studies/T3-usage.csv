@@ -1,0 +1,11 @@
+alternative,men,days,clips_per_man_day,seconds_per_clip,mono_minutes,cloud_share,free_account_minutes,billable_minutes,usd_per_minute,speech_usd_exact,evidence
+Local only,15,30,6,10,450,0,0,0,0,0.000,S031 S037
+Local plus optional upload,15,30,6,10,450,0.2,0,90,0.0045,0.405,S041
+OpenAI upload,15,30,6,10,450,1,0,450,0.0045,2.025,S041
+Google V1 upload,15,30,6,10,450,1,60,390,0.024,9.360,S043
+Google V2 tariff illustration,15,30,6,10,450,1,0,450,0.016,7.200,S043
+Local only,150,30,6,10,4500,0,0,0,0,0.000,S031 S037
+Local plus optional upload,150,30,6,10,4500,0.2,0,900,0.0045,4.050,S041
+OpenAI upload,150,30,6,10,4500,1,0,4500,0.0045,20.250,S041
+Google V1 upload,150,30,6,10,4500,1,60,4440,0.024,106.560,S043
+Google V2 tariff illustration,150,30,6,10,4500,1,0,4500,0.016,72.000,S043

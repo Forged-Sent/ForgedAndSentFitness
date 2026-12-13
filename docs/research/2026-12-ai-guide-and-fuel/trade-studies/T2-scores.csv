@@ -1,0 +1,37 @@
+trade,alternative,criterion,weight,score,reason,weighted_mean
+T2,Search without a photo,Privacy,20,5,Search stays on the phone,4.00
+T2,Search without a photo,Accuracy,16,2,Unmeasured portions still depend on the man,4.00
+T2,Search without a photo,Ease,15,2,He identifies and sizes every item,4.00
+T2,Search without a photo,Offline,12,5,Bundled subset is searchable,4.00
+T2,Search without a photo,Cost,10,5,No image charge,4.00
+T2,Search without a photo,Terms,8,5,CC0 nutrient snapshots permitted,4.00
+T2,Search without a photo,Store policy,7,5,No camera or image transfer,4.00
+T2,Search without a photo,Maintenance,7,4,Maintain the local catalog,4.00
+T2,Search without a photo,Independence,5,5,No model dependency,4.00
+T2,General vision and local catalog,Privacy,20,2,A processor receives a cropped plate,2.81
+T2,General vision and local catalog,Accuracy,16,2,No pilot validation for food or amount,2.81
+T2,General vision and local catalog,Ease,15,4,One still and editable suggestions,2.81
+T2,General vision and local catalog,Offline,12,1,Image inference needs a connection,2.81
+T2,General vision and local catalog,Cost,10,5,Low modeled inference subtotal,2.81
+T2,General vision and local catalog,Terms,8,4,Local catalog rights clear; provider terms apply,2.81
+T2,General vision and local catalog,Store policy,7,2,Camera plus sensitive third-party transfer,2.81
+T2,General vision and local catalog,Maintenance,7,3,Build matching and ambiguous-serving prompts,2.81
+T2,General vision and local catalog,Independence,5,4,Provider can change behind the same proposal,2.81
+T2,Passio recognition,Privacy,20,2,Image crosses two processor boundaries,2.32
+T2,Passio recognition,Accuracy,16,2,No independent pilot estimate,2.32
+T2,Passio recognition,Ease,15,4,One still and integrated lookup,2.32
+T2,Passio recognition,Offline,12,1,Remote mode needs a connection,2.32
+T2,Passio recognition,Cost,10,2,Monthly base and refills,2.32
+T2,Passio recognition,Terms,8,2,Snapshot and export rights need a written scope,2.32
+T2,Passio recognition,Store policy,7,2,Third-party image and food transfer,2.32
+T2,Passio recognition,Maintenance,7,4,Service joins recognition and food lookup,2.32
+T2,Passio recognition,Independence,5,2,Service-specific catalog identifiers,2.32
+T2,LogMeal with depth,Privacy,20,2,A capture sequence leaves the phone,1.87
+T2,LogMeal with depth,Accuracy,16,3,Depth has portion evidence in a research system only,1.87
+T2,LogMeal with depth,Ease,15,2,Move around plate and wait for results,1.87
+T2,LogMeal with depth,Offline,12,1,Server computes quantities,1.87
+T2,LogMeal with depth,Cost,10,1,Pilot price unresolved,1.87
+T2,LogMeal with depth,Terms,8,2,Retention and export rights need agreement,1.87
+T2,LogMeal with depth,Store policy,7,2,Camera sequence plus external intake,1.87
+T2,LogMeal with depth,Maintenance,7,1,Two native capture paths and polling,1.87
+T2,LogMeal with depth,Independence,5,2,SDK and external intake are coupled,1.87

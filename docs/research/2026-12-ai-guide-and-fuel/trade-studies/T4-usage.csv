@@ -1,0 +1,11 @@
+route,men,days,text_actions_per_man_day,requests,input_tokens_per_request,output_tokens_per_request,usd_per_million_input,usd_per_million_output,model_usd_per_request,model_usd_month,evidence
+Local rules,15,30,6,2700,800,120,0,0,0.000000,0.0000,design
+Native models,15,30,6,2700,800,120,0,0,0.000000,0.0000,S061 S084
+Firebase / Gemini,15,30,6,2700,800,120,0.3,2.5,0.000540,1.4580,S068 S071
+Callable / Claude,15,30,6,2700,800,120,0.1,0.5,0.000140,0.3780,S075 S077
+Callable / GPT,15,30,6,2700,800,120,0.1,0.5,0.000140,0.3780,S074 S077
+Local rules,150,30,6,27000,800,120,0,0,0.000000,0.0000,design
+Native models,150,30,6,27000,800,120,0,0,0.000000,0.0000,S061 S084
+Firebase / Gemini,150,30,6,27000,800,120,0.3,2.5,0.000540,14.5800,S068 S071
+Callable / Claude,150,30,6,27000,800,120,0.1,0.5,0.000140,3.7800,S075 S077
+Callable / GPT,150,30,6,27000,800,120,0.1,0.5,0.000140,3.7800,S074 S077

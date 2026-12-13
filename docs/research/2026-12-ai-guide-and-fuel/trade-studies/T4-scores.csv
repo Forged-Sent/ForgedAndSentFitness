@@ -1,0 +1,37 @@
+trade,alternative,criterion,weight,score,reason,weighted_mean
+T4,Local rules,Privacy,20,5,Local text and catalogue,3.93
+T4,Local rules,Accuracy,16,2,Narrow grammar misses varied phrasing,3.93
+T4,Local rules,Ease,15,2,Unrecognized phrases need field entry,3.93
+T4,Local rules,Offline,12,5,Bundled aliases work offline,3.93
+T4,Local rules,Cost,10,5,No inference bill,3.93
+T4,Local rules,Terms,8,5,Only catalogue terms apply,3.93
+T4,Local rules,Store policy,7,5,No model processor disclosure,3.93
+T4,Local rules,Maintenance,7,3,Aliases and numeric grammar need upkeep,3.93
+T4,Local rules,Independence,5,5,App controls its own parser,3.93
+T4,Native models,Privacy,20,5,Local model and local lookup,3.72
+T4,Native models,Accuracy,16,3,Schema constrains fields but meaning untested,3.72
+T4,Native models,Ease,15,3,Flexible wording only on supported phones,3.72
+T4,Native models,Offline,12,4,Available after asset preparation,3.72
+T4,Native models,Cost,10,5,No inference meter,3.72
+T4,Native models,Terms,8,3,Two model agreements and health exclusions,3.72
+T4,Native models,Store policy,7,4,No external inference but metrics and AI rules require review,3.72
+T4,Native models,Maintenance,7,2,Two OS adapters plus parity tests,3.72
+T4,Native models,Independence,5,3,Tied to both platform model lifecycles,3.72
+T4,Firebase AI Logic,Privacy,20,2,Chosen text crosses a Google proxy,2.68
+T4,Firebase AI Logic,Accuracy,16,3,Schema supported but meaning untested,2.68
+T4,Firebase AI Logic,Ease,15,4,Shared interface across connected phones,2.68
+T4,Firebase AI Logic,Offline,12,1,Generation needs a network,2.68
+T4,Firebase AI Logic,Cost,10,4,Metered input and output with free proxy,2.68
+T4,Firebase AI Logic,Terms,8,2,Paid tier terms and use limits,2.68
+T4,Firebase AI Logic,Store policy,7,2,Third-party transmission requires review,2.68
+T4,Firebase AI Logic,Maintenance,7,4,Managed proxy and Dart SDK,2.68
+T4,Firebase AI Logic,Independence,5,2,Documented model family is Gemini,2.68
+T4,Callable function,Privacy,20,2,Chosen text crosses app backend and provider,2.64
+T4,Callable function,Accuracy,16,3,Strict schema available but meaning untested,2.64
+T4,Callable function,Ease,15,4,Connected phones share one interface,2.64
+T4,Callable function,Offline,12,1,Backend and model need network,2.64
+T4,Callable function,Cost,10,4,Model and deployment costs,2.64
+T4,Callable function,Terms,8,2,Additional backend and processor obligations,2.64
+T4,Callable function,Store policy,7,2,Third-party transmission requires review,2.64
+T4,Callable function,Maintenance,7,2,Build and operate authentication quota adapter and secrets,2.64
+T4,Callable function,Independence,5,4,Common schema can survive provider changes,2.64
