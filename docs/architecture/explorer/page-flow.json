@@ -361,6 +361,23 @@
       ]
     },
     {
+      "id": "rest-day-workout-on-his-account",
+      "type": "decision",
+      "label": "Whether a workout finished on a rest day, which checks no box, reaches his account in S4a",
+      "waitingOn": "maintainer-decision",
+      "detail": "S4a's design sends a finished workout only after its finish event is uploaded, and a rest day's workout has none. In an open record: A: it is sent like any finished workout, without waiting for an event (Claude's pick). B: it stays on the phone it was done on.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-13-rest-day-workout-on-his-account.md",
+      "work": "An optional or extra activity on a rest day",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-13-rest-day-workout-on-his-account.md"
+        }
+      ]
+    },
+    {
       "id": "c-today-creed",
       "type": "decision",
       "label": "What the My Creed box is, and where his creed is kept",
