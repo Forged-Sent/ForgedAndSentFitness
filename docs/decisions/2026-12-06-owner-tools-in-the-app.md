@@ -13,7 +13,7 @@ code: S4b-Q1
 option: A
 proposed_by: Chadillac12
 answer_number: 188
-updated: FNS-006, FNS-012
+updated: FNS-006, FNS-012, docs/knowledge/WORK.md
 ---
 
 ## Question

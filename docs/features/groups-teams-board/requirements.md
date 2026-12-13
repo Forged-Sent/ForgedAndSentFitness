@@ -102,7 +102,7 @@ These come from the reviews of the earlier single draft and of the Phase 0 recor
 
 1. **The owner role is granted and checked on the server.** No owner action is allowed because a phone says so; a man who is not an owner is refused by the server rules, not only shown nothing (the Atlas item "A non-owner is refused by server rules, not only hidden"). An owner acts only on what the server says he is owner of: an owner from another group is refused, and a rules test shows it, keeping any exception Rally's moderation record approves. What an owner may do and see, and any other role, wait on B5.
 2. **Where owner work is done.** Decided 2026-12-12 (record [`2026-12-06-owner-tools-in-the-app`](../../decisions/2026-12-06-owner-tools-in-the-app.md), S4b-Q1, choice A): a page in the app, reached from Settings and shown only to an account the server marks as owner, where every action is checked on the server.
-3. **Reports** are reviewed on that page (item 2), as record `2026-12-05-rally-moderation` decides who reviews them and what happens to them.
+3. **Reports**: who reviews them and what happens to them are as record `2026-12-05-rally-moderation` decides. An owner who reviews one does it on this page (item 2); where any other reviewer that record names does it is left to that record.
 4. **Campaign settings** wait on B2, B3 and B18; the page proposes none of its own.
 5. **No test date in a release.** The prototype's test date is a development aid; as proposed, no build a man installs carries it.
 6. **Out of scope:** the Paul and Timothy pairs (archived, D3a of 2026-11-30).
