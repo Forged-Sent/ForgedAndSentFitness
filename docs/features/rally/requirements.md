@@ -26,6 +26,7 @@ This contract covers the Atlas item `c-rally`: the Rally tab (today a titled pla
 - **Q4**: ADR-0006 (every shared document lives under its group's path; cross-group feeds are off), ADR-0007 (clients write facts, a server function writes scores), ADR-0008 (membership documents; proposed until S4b starts) and ADR-0009 (sharing is an explicit, revocable action per item; push messages carry no private text) carry forward.
 - **Q5**: point values are hidden until server scoring exists.
 - **`AGENTS.md`**: group and role authorization is enforced on the server; private prayers, reflections, nutrition, injuries and body measurements never appear in group queries; scoreboards are server-authoritative; adult men's groups only, nothing for youth by default.
+- **Where owner work is done** (S4b-Q1, decided 2026-12-12, option A, record [`2026-12-06-owner-tools-in-the-app`](../../decisions/2026-12-06-owner-tools-in-the-app.md)): a page in the app, reached from Settings and shown only to an account the server marks as owner, where every action is checked on the server. A report is reviewed there.
 - **Parked in S4b, not asked here:** B5 (what an owner may do and see), B8 (where "ask the brothers to pray" goes), B17 (what members see of each other).
 
 ## Approved user outcome and scope
@@ -35,7 +36,7 @@ None yet. Proposed: a man posts to his own group, reads and answers his brothers
 Proposed acceptance:
 
 1. **Post and reply.** He writes a post to his group, or a reply; he edits or deletes his own. The prototype allows 1,000 characters for a post and 500 for a reply; those limits are proposed here, not decided. Only members of his group can read the feed (ADR-0006); the one possible exception, a reviewer reading a reported item, is **BLOCKED** on record `2026-12-05-rally-moderation`. What a post may contain besides text is **BLOCKED** on record `2026-12-05-rally-post-contents`.
-2. **Report and block work, from the first release.** Every post and reply has Report and Block in its menu. What a report does and who reviews it is **BLOCKED** on record `2026-12-05-rally-moderation`; what Block does is **BLOCKED** on record `2026-12-05-rally-block`.
+2. **Report and block work, from the first release.** Every post and reply has Report and Block in its menu. What a report does and who reviews it is **BLOCKED** on record `2026-12-05-rally-moderation`; where it is reviewed is decided: on the Owner tools page in the app (record `2026-12-06-owner-tools-in-the-app`, choice A). What Block does is **BLOCKED** on record `2026-12-05-rally-block`.
 3. **The Rally Call box.** Whether and how posting checks Today's Rally Call box is **BLOCKED** on record `2026-12-05-rally-call-box`.
 4. **What the first release holds** (reactions, mentions, the tag bell, team chat, the unread badge): **BLOCKED** on record `2026-12-05-rally-first-release`. Team chat also waits on what a team is (S4b, B3).
 5. **How long posts and media are kept:** **BLOCKED** on record `2026-12-05-rally-keeping`.

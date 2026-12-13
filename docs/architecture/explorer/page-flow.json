@@ -1711,7 +1711,7 @@
       "type": "contract",
       "label": "Owner tools: a proposed section of FNS-006, not approved",
       "waitingOn": "maintainer-approval",
-      "detail": "A section proposed on 2026-12-06 in the S4b stub: the owner role is granted and checked on the server, reports follow Rally's moderation record, campaign settings wait on S4b, and no test date ships. One question in it is an open record: where owner work is done. What an owner may do and see (B5) stays parked in S4b.",
+      "detail": "A section proposed on 2026-12-06 in the S4b stub: the owner role is granted and checked on the server, reports follow Rally's moderation record, campaign settings wait on S4b, and no test date ships. Its one question, where owner work is done, is decided (2026-12-12, A): a page in the app, reached from Settings and shown only to an account the server marks as owner, where every action is checked on the server. What an owner may do and see (B5) stays parked in S4b.",
       "prompts": [
         "p17",
         "p15"
@@ -1747,7 +1747,7 @@
       "type": "decision",
       "label": "Where the people who run Forged & Sent do their owner work",
       "waitingOn": "maintainer-decision",
-      "detail": "Three choices: a page in the app for an account the server marks as owner (Claude's pick); outside the app, as scripts in the repository; a separate owner page on the web. What an owner may do and see stays parked in S4b (B5).",
+      "detail": "Decided 2026-12-12: A, a page in the app, reached from Settings and shown only to an account the server marks as owner, where every action is checked on the server. The other choices were B, scripts in the repository run by the people who run the project, and C, a separate owner page on the web. What an owner may do and see stays parked in S4b (B5).",
       "prompts": [
         "p17"
       ],

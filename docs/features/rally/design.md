@@ -15,6 +15,7 @@ Design page for [FNS-012](requirements.md). **Proposed, not approved, and not bu
 - Membership is read from membership documents by the rules (ADR-0008), never from the app's claim.
 - A removed man is refused by the server's rules. What a block hides is **BLOCKED** on record `2026-12-05-rally-block`; whatever is chosen is enforced by the rules for a direct read of a document, not only by the queries the app makes.
 - Notifications carry no text from the post.
+- A report is reviewed on the Owner tools page in the app, shown only to an account the server marks as owner, and the server checks every action taken there (record `2026-12-06-owner-tools-in-the-app`, choice A). Who reviews it, and what he may read and do, is **BLOCKED** on record `2026-12-05-rally-moderation`.
 
 ## What the prototype does that the app should not copy
 
