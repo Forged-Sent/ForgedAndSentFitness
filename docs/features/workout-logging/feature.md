@@ -337,6 +337,23 @@ Android gave each inexact alarm a window of three quarters of the time that was 
 
 **Not verified:** a phone (a simulator is not one); Android; the added-set pair and the superset test on the simulator, which `docs/development/RUN-COMMANDS.md` gives no Mac way to run; the golden images, which are compared on Windows only (no image file changed); the other three programs, which are not bundled.
 
+## Proposed addition, written after the approval: reorder the exercises of a workout
+
+**This section is not part of what the maintainer approved on 2026-11-22.** He asked on 2026-11-21 that a man can drag the exercises of a workout into another order. He decided how on 2026-12-12: record [`2026-12-05-reorder-exercises`](../../decisions/2026-12-05-reorder-exercises.md), choice **A**, "For that session only, and the two lifts of a superset move together as one block." It is **proposed** until he approves it; the rest of this page stands as approved.
+
+**What he can do, as decided**
+
+- **He moves an exercise to another place in today's workout,** or the two exercises of a superset together, as one block.
+- **The new order holds for that session only.** His plan is not changed. Next week the plan's order comes back.
+- **"Last time" is found by the exercise, not by its place,** as approved above (U3), so a new order does not change it.
+- **The superset's rest timer rule stays as it is:** the first of the two has no timer, the second has one.
+- **If the superset grouping above is not approved,** the pair still moves as one, without the drawn group.
+- **A finished workout cannot be reordered.** Nothing in it can be changed, as approved above.
+
+His note with the answer asks for a way to keep a new order for later weeks too. That was choice C of the record, and it is not decided by it.
+
+**Not built yet.**
+
 ## Proposed addition, written after the approval: the rest of the workout page
 
 **This section is not part of what the maintainer approved on 2026-11-22, and nothing in it is built.** It was drafted by Claude in the overnight run of 2026-12-06 with prompt P08's method, as his decision D4 of 2026-12-05 asks for the areas of the app that had no contract: a proposal whose open questions are decision records. It covers the Atlas item `c-workout`, the parts of the prototype's workout page that S3 left out. It is **proposed** until he approves it, and each open question is decided only by its record. It changes no rule above; where a choice in a record would change one, the record says so, and the change is made after his answer with prompt P18.
@@ -347,7 +364,7 @@ Android gave each inexact alarm a window of three quarters of the time that was 
 - **The check before a workout and Stop · Pain on every lift** are FNS-008, proposed in pull request #109. The prototype's "Before you lift" card (sleep and stress) is not proposed apart from it.
 - **A timer on each timed set, timed rounds and the in-app keypad** are FNS-009, proposed in pull request #109.
 - **Plan setup, equipment, the other programs, swaps for a body area and Foundation** are FNS-007, proposed in pull request #109.
-- **A workout never finished**, **reordering exercises**, **the two additions above** and **the rest alert** are the open records `2026-12-05-workout-never-finished`, `2026-12-05-reorder-exercises`, `2026-12-05-fns-004-add-a-set-and-supersets` and `2026-12-05-adr-0011-and-the-rest-alert-addition`. What the optional fourth day offers on this page is the open record `2026-12-05-rest-day-activity`.
+- **A workout never finished**, **the two additions above** and **the rest alert** are the open records `2026-12-05-workout-never-finished`, `2026-12-05-fns-004-add-a-set-and-supersets` and `2026-12-05-adr-0011-and-the-rest-alert-addition`. What the optional fourth day offers on this page is the open record `2026-12-05-rest-day-activity`. **Reordering exercises** was decided on 2026-12-12 (record `2026-12-05-reorder-exercises`, choice A), in the proposed addition above.
 - **Points.** Point values stay hidden until server scoring exists (Q5), apart from the preview switch Q5 allows, off by default and labelled "Points: preview, not official", which FNS-002 already has and nothing below extends; points for a PR are part of S4b's rule set (FNS-006); the Instagram share stays out until scoring is decided (Q1). Nothing below awards a point.
 - **The exercise page** that a lift's name opens is its own proposed contract, [FNS-020](../exercise-detail/feature.md), added with this section.
 

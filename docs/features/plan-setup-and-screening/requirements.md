@@ -58,6 +58,8 @@ First drafted in pull request #100 (branch `claude/review-contracts-setup-and-ch
 - **Item 10** (record `2026-11-28-fns-007-item-10-flutter-is-the-pilot-app`): "Item 10: Flutter is the pilot app." With it, "The men's first pilot runs on the Flutter app, not the HTML prototype." (record `2026-11-28-pilot-runs-on-flutter`).
 - **Item 11** no longer blocks anything: the prototype is a reference, so where it keeps these answers does not decide how Flutter keeps them.
 
+**Decided by the maintainer on 2026-12-12**, record `2026-12-05-reorder-exercises`, choice A: a new order he gives the exercises of a workout holds for that session only, and the two lifts of a superset move together as one block. His plan is not changed by it, and next week the plan's order comes back. Nothing in this contract stores an order of his own for a day's exercises.
+
 **Unknown, so not approved.** Each waits on the maintainer as an open decision record, named beside it below. Numbers are kept from the first draft.
 
 - **Item 6. The three easier movements for Foundation** (hands-elevated push-up, band-assisted pull-up, knee plank are named as candidates). Record `2026-11-24-fns-007-item-6-foundation-easier-movements`.

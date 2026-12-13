@@ -314,7 +314,7 @@
       "type": "decision",
       "label": "Reordering exercises: for that session only, and do the two lifts of a superset move as one?",
       "waitingOn": "maintainer-decision",
-      "detail": "Asked for on 2026-11-21. In an open record: A: that session only, a superset moves as one (Claude's pick). B: that session only, each lift alone. C: kept in the plan for later weeks.",
+      "detail": "Decided 2026-12-12: A, a new order holds for that session only, and the two lifts of a superset move together as one block; next week the plan's order comes back. The other choices were B, each lift moves alone and a split superset stops being one, and C, the new order kept in the plan for later weeks. Asked for on 2026-11-21.",
       "prompts": [
         "p17"
       ],
