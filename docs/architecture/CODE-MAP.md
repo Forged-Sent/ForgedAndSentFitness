@@ -1118,6 +1118,7 @@ flowchart LR
 - fn _removeSet()
 - fn _setUnsaved()
 - fn _toggleReorder()
+- fn _forgetPickedUp()
 - fn _moveBlock()
 - fn _start()
 - fn _isNewDay()

@@ -1880,6 +1880,91 @@ void main() {
       expect(repsField(0, 0), findsOneWidget);
     });
 
+    testWidgets('two taps on Reorder while a set is still being saved open '
+        'the short rows once', (tester) async {
+      final app = await pumpApp(tester, clock: TestClock(liftingEvening));
+      await openTodaysWorkout(tester);
+      await startWorkout(tester);
+      final workouts = app.store.workouts as TestWorkoutRepository;
+
+      workouts.hold();
+      await _typeAtTop(tester, repsField(0, 0), '7');
+      await showOnWorkoutPage(tester, _reorderButton);
+      await tester.tap(_reorderButton);
+      await tester.pump();
+      await tester.tap(_reorderButton);
+      await tester.pump();
+      workouts.release();
+      await tester.pumpAndSettle();
+
+      await showOnWorkoutPage(tester, _orderBlock(0));
+      expect(_orderBlock(0), findsOneWidget);
+      expect(find.byType(FsNumberField), findsNothing);
+      await showOnWorkoutPage(tester, _reorderDone);
+      expect(_reorderDone, findsOneWidget);
+    });
+
+    testWidgets('Finish tapped while a tap on Reorder waits for a set: the '
+        'set rows stay, and after "Fix it" no short rows are open', (
+      tester,
+    ) async {
+      final app = await pumpApp(tester, clock: TestClock(liftingEvening));
+      await openTodaysWorkout(tester);
+      await startWorkout(tester);
+      final workouts = app.store.workouts as TestWorkoutRepository;
+
+      workouts.hold();
+      await _typeAtTop(tester, repsField(0, 0), '5');
+      await showOnWorkoutPage(tester, _reorderButton);
+      await tester.tap(_reorderButton);
+      await tester.pump();
+      await showOnWorkoutPage(tester, finishWorkoutButton);
+      await tester.tap(finishWorkoutButton);
+      await tester.pump();
+      workouts.release();
+      await tester.pumpAndSettle();
+
+      // Finish asks for the weight of the set with reps and none; the short
+      // rows never open.
+      final back = find.byKey(const ValueKey<String>('fs-finish-fix'));
+      expect(back, findsOneWidget);
+      expect(_orderBlock(0), findsNothing);
+      await tester.tap(back);
+      await tester.pumpAndSettle();
+
+      expect(_orderBlock(0), findsNothing);
+      await showOnWorkoutPage(tester, finishWorkoutButton);
+      expect(finishWorkoutButton, findsOneWidget);
+      await showOnWorkoutPage(tester, repsField(0, 0));
+      expect(_typed(tester, repsField(0, 0)), '5');
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a drag he cancels leaves nothing picked up: Move up on the '
+        'third row then moves the third row', (tester) async {
+      final app = await pumpApp(tester, clock: TestClock(liftingEvening));
+      await openTodaysWorkout(tester);
+      await startWorkout(tester);
+      await _openReorder(tester);
+
+      // He picks up the squat, and the drag is cancelled.
+      final drag = await tester.startGesture(tester.getCenter(_orderHandle(0)));
+      await drag.moveBy(const Offset(0, 8));
+      await tester.pump();
+      await drag.cancel();
+      await tester.pumpAndSettle();
+      expect(await _storedOrder(tester, app), _mondayOrder);
+
+      await _screenReader(tester, _orderBlock(2), 'Move up');
+
+      expect(await _storedOrder(tester, app), <String>[
+        'Barbell Back Squat',
+        'Barbell Bent-Over Row',
+        'Dumbbell Bench Press',
+        ..._mondayOrder.skip(3),
+      ]);
+    });
+
     testWidgets('while Finish is being saved, Reorder takes no tap', (
       tester,
     ) async {

@@ -146,6 +146,17 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
   String? _pickedUp;
   int? _pickedUpAt;
 
+  /// The block a drop is about to move: [_pickedUp], from the moment the
+  /// drag ends with a move to follow until that move is made. Only a drop
+  /// sets it, so a screen reader's action, which picks nothing up, always
+  /// moves its own row, also after a drag that was cancelled: Flutter ends
+  /// a cancelled drag without telling the page.
+  String? _dropping;
+
+  /// True from a tap on "Reorder" until the short rows open or it is
+  /// decided they do not. A second tap in that time does nothing.
+  bool _opening = false;
+
   /// True from the tap on Finish until Finish fails or is given up, or
   /// the summary takes the place of the set rows. While it is true the
   /// set boxes and ticks take nothing.
@@ -286,30 +297,61 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
   /// Before they open, every change still on its way to the store has its
   /// answer: if a set he typed in did not save, the set rows stay, with
   /// what he typed, and the page says it did not save.
+  ///
+  /// What may have changed while it waited is looked at again after: the
+  /// short rows open only on a workout still in progress, that he is not
+  /// finishing, with no set left unsaved.
   Future<void> _toggleReorder() async {
-    if (!_reordering) {
+    if (_reordering) {
+      _forgetPickedUp();
+      setState(() => _reordering = false);
+      return;
+    }
+    if (_opening) return;
+    _opening = true;
+    try {
       Future<void> answered;
       do {
         answered = _answered;
         await answered;
       } while (!identical(answered, _answered));
-      if (!mounted || _setUnsaved) return;
+    } finally {
+      _opening = false;
+    }
+    if (!mounted) return;
+    final session = ref
+        .read(workoutViewModelProvider(widget.day))
+        .value
+        ?.session;
+    if (_setUnsaved ||
+        _busy ||
+        session == null ||
+        session.finished ||
+        _boxesClosed(session)) {
+      return;
     }
     // A box he was typing in goes, with the rows it was in.
     FocusManager.instance.primaryFocus?.unfocus();
-    setState(() => _reordering = !_reordering);
+    _forgetPickedUp();
+    setState(() => _reordering = true);
+  }
+
+  /// Nothing is picked up any more.
+  void _forgetPickedUp() {
+    _pickedUp = null;
+    _pickedUpAt = null;
+    _dropping = null;
   }
 
   /// Moves the block at [from] to [to], places among the short rows. The
   /// page shows the new order at once; if it cannot be stored, the page
   /// says so and goes back to the order the store holds.
   ///
-  /// A drop moves the block he picked up ([_pickedUp]); a screen reader's
+  /// A drop moves the block he picked up ([_dropping]); a screen reader's
   /// action, which picks nothing up, moves the block at [from].
   void _moveBlock(int from, int to) {
-    final pickedUp = _pickedUp;
-    _pickedUp = null;
-    _pickedUpAt = null;
+    final pickedUp = _dropping;
+    _forgetPickedUp();
     if (from == to && pickedUp == null) return;
     _track(_orderChange, _model.moveBlock(from, to, pickedUp: pickedUp));
   }
@@ -895,17 +937,17 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
     return SliverReorderableList(
       itemCount: blocks.length,
       onReorderStart: (int place) {
+        _forgetPickedUp();
         _pickedUp = blocks[place].first.id;
         _pickedUpAt = place;
       },
       onReorderEnd: (int insertAt) {
-        // Dropped where it was picked up: no move follows, so nothing is
-        // left picked up for a screen reader's next action.
+        // A move follows unless it was dropped where it was picked up.
         final at = _pickedUpAt;
-        if (at == null || insertAt == at || insertAt == at + 1) {
-          _pickedUp = null;
-          _pickedUpAt = null;
-        }
+        final moves = at != null && insertAt != at && insertAt != at + 1;
+        final picked = _pickedUp;
+        _forgetPickedUp();
+        if (moves) _dropping = picked;
       },
       onReorderItem: _moveBlock,
       proxyDecorator: (Widget child, int index, Animation<double> animation) =>
