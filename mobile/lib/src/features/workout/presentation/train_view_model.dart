@@ -41,6 +41,12 @@ class TrainDay {
   /// A day with a session opens the workout page.
   bool get opens => planDay.isTrain;
 
+  /// The optional fourth day while it is off: a rest day whose workout he
+  /// may still do (record `2026-12-05-rest-day-activity`, choice A). Its
+  /// row in the week opens nothing, as any rest day's; on today's card a
+  /// small button opens its workout.
+  bool get optionalOff => planDay.kind == PlanDayKind.off;
+
   /// Nothing to do on this day: drawn muted.
   bool get dim => !planDay.isTrain;
 }

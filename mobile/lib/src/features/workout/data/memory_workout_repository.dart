@@ -65,6 +65,10 @@ class MemoryWorkoutRepository implements WorkoutRepository {
       _watch(() => _plans[ownerId]);
 
   @override
+  Future<WorkoutPlan?> readPlan(String ownerId) =>
+      _inTurn(() async => _plans[ownerId]);
+
+  @override
   Future<WorkoutPlan> ensurePlan(
     String ownerId,
     WorkoutPlan Function() create,
@@ -311,18 +315,20 @@ class MemoryWorkoutRepository implements WorkoutRepository {
     // The completion first: if it cannot be stored, the session stays
     // unfinished, as the Drift store's transaction leaves it. Nothing
     // else can change the session while this waits: every change
-    // takes its turn in the queue.
-    await _days.record(
-      CompletionEvent(
-        id: session.finishEventId,
-        ownerId: session.ownerId,
-        day: session.day,
-        item: DayItems.workout,
-        done: true,
-        tappedAtUtc: now.toUtc(),
-        utcOffset: now.timeZoneOffset,
-      ),
-    );
+    // takes its turn in the queue. On a rest day there is none.
+    if (!restDay) {
+      await _days.record(
+        CompletionEvent(
+          id: session.finishEventId,
+          ownerId: session.ownerId,
+          day: session.day,
+          item: DayItems.workout,
+          done: true,
+          tappedAtUtc: now.toUtc(),
+          utcOffset: now.timeZoneOffset,
+        ),
+      );
+    }
     _sessions[index] = WorkoutSession(
       id: session.id,
       ownerId: session.ownerId,

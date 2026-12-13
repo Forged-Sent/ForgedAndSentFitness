@@ -760,7 +760,7 @@
       "type": "decision",
       "label": "The rest of Train: a proposed section of FNS-004, not approved",
       "waitingOn": "maintainer-approval",
-      "detail": "Proposed section of FNS-004 for what S3 left out of Train. Two questions of its own are open records: moving a day, and 'Ready to protect'; own workouts and 'New to the gym' share records with the workout page. Proposed without a question: the calendar strip and other weeks, where later days are read-only, an unfinished earlier workout can still be opened and only today's session can be started, and a volume chart from his own workouts. Plan setup is FNS-007 in #109, the alternate-day choice the open record on rest-day activity; the steps chart waits on c-steps, and the weight chart on whether the app records body weight at all (c-today). Approve the section or change it once they are answered.",
+      "detail": "Proposed section of FNS-004 for what S3 left out of Train. Two questions of its own are open records: moving a day, and 'Ready to protect'; own workouts and 'New to the gym' share records with the workout page. Proposed without a question: the calendar strip and other weeks, where later days are read-only, an unfinished earlier workout can still be opened and only today's session can be started, and a volume chart from his own workouts. Plan setup is FNS-007 in #109; what a rest day offers is decided (record 2026-12-05-rest-day-activity, A): the fourth day's workout is built, and the note of his own activity waits on the open record about its database version; the steps chart waits on c-steps, and the weight chart on whether the app records body weight at all (c-today). Approve the section or change it once they are answered.",
       "prompts": [
         "p17",
         "p15"
@@ -3484,12 +3484,24 @@
         },
         {
           "label": "The optional fourth day's workout, started the quiet way while the day is off",
-          "state": "remaining",
+          "state": "built",
+          "source": "mobile/lib/src/features/workout/presentation/train_page.dart",
           "work": [
             "An optional or extra activity on a rest day"
           ],
-          "blockedBy": [
-            "rest-day-activity"
+          "tests": [
+            {
+              "path": "mobile/test/features/workout/rest_day_workout_test.dart",
+              "contains": "the card still says \"Rest day\", and a small button under"
+            },
+            {
+              "path": "mobile/test/features/workout/rest_day_workout_test.dart",
+              "contains": "he starts it the quiet way, through the prayer, and"
+            },
+            {
+              "path": "mobile/test/features/workout/drift_workout_repository_test.dart",
+              "contains": "finish a rest day\\'s workout, close the database, reopen:"
+            }
           ]
         },
         {
@@ -4259,7 +4271,7 @@
           "evidence": [
             {
               "path": "mobile/lib/src/features/workout/presentation/workout_page.dart",
-              "contains": "label: 'Pray, then train'"
+              "contains": "v254's words for it (decision Q1)"
             }
           ]
         },

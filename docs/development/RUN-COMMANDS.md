@@ -361,6 +361,14 @@ flutter test integration_test/rest_restart_1_start_test.dart -d $SIM --no-uninst
 flutter test integration_test/rest_restart_2_verify_test.dart -d $SIM
 ```
 
+The rest-day workout set, added on 2026-12-13 on branch `claude/rest-day-activity` and **not run yet**. The first file opens Train on the coming Friday so his plan is stored; the other two start the app on the Saturday after it:
+
+```bash
+flutter test integration_test/rest_day_workout_restart_1_friday_test.dart -d $SIM --no-uninstall
+flutter test integration_test/rest_day_workout_restart_2_saturday_test.dart -d $SIM --no-uninstall
+flutter test integration_test/rest_day_workout_restart_3_reopen_test.dart -d $SIM
+```
+
 Single files, each with the app removed first:
 
 ```bash

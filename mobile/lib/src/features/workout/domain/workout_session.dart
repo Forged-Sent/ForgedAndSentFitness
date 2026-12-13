@@ -460,7 +460,8 @@ FinishCheck checkBeforeFinish(WorkoutSession session) {
 
 /// What finishing a session did.
 enum FinishOutcome {
-  /// The session is now finished and the day's Workout box is checked.
+  /// The session is now finished, and the day's Workout box is checked
+  /// unless it was finished as a rest day's.
   finished,
 
   /// The session was already finished. Nothing changed.

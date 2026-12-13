@@ -108,6 +108,11 @@ class _PlanLost extends MemoryWorkoutRepository {
       : super.watchPlan(ownerId);
 
   @override
+  Future<WorkoutPlan?> readPlan(String ownerId) => lost
+      ? Future<WorkoutPlan?>.error(StateError('The plan cannot be read.'))
+      : super.readPlan(ownerId);
+
+  @override
   Future<WorkoutPlan> ensurePlan(
     String ownerId,
     WorkoutPlan Function() create,

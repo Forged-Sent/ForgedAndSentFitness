@@ -138,6 +138,24 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
 
       expect(await workouts.watchPlan(ownerB).first, isNull);
     });
+
+    test('one read gives the plan as it is stored, per owner, and makes '
+        'none', () async {
+      expect(await workouts.readPlan(ownerA), isNull);
+      // Reading made no plan.
+      expect(await workouts.watchPlan(ownerA).first, isNull);
+
+      final made = await workouts.ensurePlan(
+        ownerA,
+        () => WorkoutPlan.startingFor(nov12),
+      );
+      expect(await workouts.readPlan(ownerA), made);
+      expect(await workouts.readPlan(ownerB), isNull);
+
+      final changed = made.copyWith(fourthDay: true);
+      await workouts.savePlan(ownerA, changed);
+      expect(await workouts.readPlan(ownerA), changed);
+    });
   });
 
   group('starting a session', () {

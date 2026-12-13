@@ -291,7 +291,13 @@ class PlanDay {
   /// box is not a to-do.
   bool get isRest => kind == PlanDayKind.rest || kind == PlanDayKind.off;
 
-  bool get startable => isTrain;
+  /// A day whose workout he can start: a day with a session, or the
+  /// optional fourth day while it is off, whose workout he may still do
+  /// (the maintainer's decision of 2026-12-12, record
+  /// `2026-12-05-rest-day-activity`, choice A). Finishing the second does
+  /// not check Today's Workout box: the day is still a rest day
+  /// ([isRest]). The weekly rest day has no workout to start.
+  bool get startable => isTrain || kind == PlanDayKind.off;
 }
 
 /// What [plan] holds for [date], given the program's list of [days].

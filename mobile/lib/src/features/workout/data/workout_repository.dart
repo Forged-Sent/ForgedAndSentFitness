@@ -17,6 +17,12 @@ abstract interface class WorkoutRepository {
   /// change. Null until he has one.
   Stream<WorkoutPlan?> watchPlan(String ownerId);
 
+  /// The owner's plan as it is stored at this moment, or null if he has
+  /// none: one read, which never makes one. For a check that has to see
+  /// the plan as it is now, such as whether a finished workout checks the
+  /// day's box.
+  Future<WorkoutPlan?> readPlan(String ownerId);
+
   /// The owner's plan. If he has none yet, [create] makes one and it is
   /// stored; a plan that already exists is never replaced.
   Future<WorkoutPlan> ensurePlan(String ownerId, WorkoutPlan Function() create);
@@ -100,6 +106,11 @@ abstract interface class WorkoutRepository {
   /// Finishes the session at [now], the phone's local time, and checks the
   /// Workout box of the day the session was started on, in one
   /// transaction.
+  ///
+  /// With [restDay], his plan gives that day to rest, and the box is left
+  /// as it is: no completion is recorded (record
+  /// `2026-12-05-rest-day-activity`, choice A). The caller knows whether
+  /// it is; the store does not read the plan.
   ///
   /// Finishing a session that is already finished changes nothing: the
   /// finish time stays, and no second completion is recorded.

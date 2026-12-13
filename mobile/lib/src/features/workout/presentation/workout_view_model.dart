@@ -162,9 +162,17 @@ class WorkoutView {
   final List<String?> supersetLabels;
 
   /// A session can be started only on the day itself. The prototype's
-  /// rule: the Start button shows for today only.
+  /// rule: the Start button shows for today only. The day must have a
+  /// workout to start ([PlanDay.startable]): a day with a session, or the
+  /// optional fourth day while it is off.
   bool get canStart =>
-      session == null && (planDay?.isTrain ?? false) && day == today;
+      session == null && (planDay?.startable ?? false) && day == today;
+
+  /// The optional fourth day while it is off, before its workout is
+  /// started: a rest day whose workout he may still do (record
+  /// `2026-12-05-rest-day-activity`, choice A). The page offers its start
+  /// quietly, and finishing it does not check the Workout box.
+  bool get restDay => planDay?.kind == PlanDayKind.off;
 
   /// A started session can be logged and finished on any later day too
   /// (review finding U2).
@@ -313,7 +321,7 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
     final library = await ref.watch(workoutLibraryProvider.future);
     final plan = await ref.watch(workoutPlanProvider.future);
     final planDay = library.dayFor(plan, day);
-    final plannedLabels = planDay.isTrain
+    final plannedLabels = planDay.startable
         ? supersetLabels(
             planDay.workout!.superset,
             planDay.workout!.exercises.length,
@@ -325,7 +333,7 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
       today: today,
       planDay: planDay,
       planned: <PlannedLine>[
-        if (planDay.isTrain)
+        if (planDay.startable)
           for (var i = 0; i < planDay.workout!.exercises.length; i++)
             PlannedLine(
               name: library.nameFor(
@@ -381,7 +389,7 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
     }
     final planDay = library.dayFor(plan, day);
     final workout = planDay.workout;
-    if (!planDay.isTrain || workout == null) return StartOutcome.failed;
+    if (!planDay.startable || workout == null) return StartOutcome.failed;
 
     final exercises = <SessionExercise>[];
     for (var i = 0; i < workout.exercises.length; i++) {
@@ -474,6 +482,16 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
 
   /// The store, read now. See [_write].
   WorkoutRepository get _workouts => ref.read(localStoreProvider).workouts;
+
+  /// The program, for the finish: null if it cannot be read. The answer
+  /// never fails, so it can wait its turn behind the writes before it with
+  /// no error left unheard.
+  Future<WorkoutLibrary?> _libraryForFinish() => ref
+      .read(workoutLibraryProvider.future)
+      .then<WorkoutLibrary?>(
+        (WorkoutLibrary library) => library,
+        onError: (Object _) => null,
+      );
 
   Future<bool> setReps(String setId, int? reps) {
     final workouts = _workouts;
@@ -631,8 +649,17 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
   }
 
   /// Finishes the session on this page. It checks the Workout box of the
-  /// day the session was started on, also after midnight. Finishing twice
-  /// records one completion. Returns false if it could not be saved.
+  /// day the session was started on, also after midnight, unless his plan
+  /// gives that day to rest (record `2026-12-05-rest-day-activity`,
+  /// choice A). Finishing twice records one completion. Returns false if
+  /// it could not be saved.
+  ///
+  /// Whether the day is a rest day is read from his plan as the store
+  /// holds it when the finish has its turn, the plan Today reads for the
+  /// box's words, so the box and its words agree. If the plan or the
+  /// program cannot be read, that cannot be told, and nothing is finished:
+  /// the workout stays open and the page says it did not save, as for any
+  /// finish that fails.
   ///
   /// It takes its turn behind every change already made to the session,
   /// on this page or on an earlier opening of it, whether or not those
@@ -649,7 +676,20 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
     final workouts = _workouts;
     final alerts = _alerts;
     final now = ref.read(clockProvider).now();
-    final saved = await _write(() => workouts.finishSession(session.id, now));
+    final ownerId = ref.read(localStoreProvider).ownerId;
+    final library = _libraryForFinish();
+    final saved = await _write(() async {
+      // His plan as the store holds it when the finish has its turn: the
+      // plan Today reads for the box's words. A member with no plan has
+      // no rest day, as on Today.
+      final plan = await workouts.readPlan(ownerId);
+      final program = await library;
+      if (program == null) {
+        throw StateError('Whether the day is a rest day cannot be told.');
+      }
+      final restDay = plan != null && program.dayFor(plan, session.day).isRest;
+      await workouts.finishSession(session.id, now, restDay: restDay);
+    });
     // A rest left running stops with the workout, and its alert with it.
     unawaited(alerts.sync());
     if (saved && ref.mounted) {
