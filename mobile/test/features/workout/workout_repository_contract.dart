@@ -767,6 +767,9 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
       await workouts.setReps('mon-squat-s0', 5);
       await workouts.setWeight('mon-squat-s0', 135);
       await workouts.setRest('mon-squat', baseSeconds: 120, endsAtUtc: endsAt);
+      // A tick, and a rest that is paused with 42 seconds left.
+      await workouts.setTicked('mon-press-s1', ticked: true);
+      await workouts.setRest('mon-pull', baseSeconds: 75, pausedSeconds: 42);
 
       await workouts.reorderExercises('mon', <String>[
         'mon-press',
@@ -788,6 +791,18 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
       expect(await workouts.restEnds(ownerA), <String, DateTime>{
         'mon-squat': endsAt,
       });
+      final press = moved.exercises[0];
+      expect(press.id, 'mon-press');
+      expect(
+        <bool>[for (final set in press.sets) set.ticked],
+        <bool>[false, true, false],
+      );
+      final pull = moved.exercises[1];
+      expect(pull.id, 'mon-pull');
+      expect(pull.restBaseSeconds, 75);
+      expect(pull.restPausedSeconds, 42);
+      expect(pull.restEndsAtUtc, isNull);
+      expect(pull.restAt(DateTime.utc(2026, 11, 10, 2)).paused, isTrue);
       // The first of the superset still has no timer; the second has one.
       expect(moved.exercises[2].id, 'mon-curl');
       expect(moved.exercises[2].hasRestTimer, isFalse);

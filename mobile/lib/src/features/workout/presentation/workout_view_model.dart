@@ -279,10 +279,18 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
   Map<String, LastTime> _lastTimes = const <String, LastTime>{};
 
   /// The order of the exercises last asked for on this page, by id, until
-  /// the store holds it or says it could not be stored. Each move is worked
-  /// out from the order shown, and the page shows this order from the tap
-  /// on, so two quick moves do not both start from the same old order.
+  /// its own write has been stored and the store is seen to hold it, or
+  /// the write could not be stored. Each move is worked out from the order
+  /// shown, and the page shows this order from the tap on, so two quick
+  /// moves do not both start from the same old order.
+  ///
+  /// What the store holds on the way does not end it: he may ask for one
+  /// order and at once for another, and the store then holds the first for
+  /// a moment, or still the one before both. Neither is shown.
   List<String>? _order;
+
+  /// True while the write of [_order] has not answered.
+  bool _orderWaiting = false;
 
   @override
   Future<WorkoutView> build() async {
@@ -365,9 +373,12 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
   WorkoutSession _inOrderAsked(WorkoutSession session) {
     final asked = _order;
     if (asked == null) return session;
-    if (listEquals(_idsOf(session), asked) ||
-        session.finished ||
-        !isExerciseOrder(session, asked)) {
+    if (session.finished || !isExerciseOrder(session, asked)) {
+      _order = null;
+      return session;
+    }
+    // Its write is stored, and the store is seen to hold it.
+    if (!_orderWaiting && listEquals(_idsOf(session), asked)) {
       _order = null;
       return session;
     }
@@ -562,18 +573,31 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
   /// `2026-12-05-reorder-exercises`, choice A). True if the new order is
   /// stored.
   ///
+  /// With [pickedUp], the block moved is the one that holds the exercise
+  /// with that id, wherever it stands now, and [from] is not used: a drag
+  /// names the block he picked up, and while he drags it the order shown
+  /// can go back to what the store holds. Nothing moves if no block holds
+  /// it.
+  ///
   /// The page shows the new order at once. It takes its turn behind every
   /// change already made, like a change to a set. If it cannot be stored,
   /// the page goes back to the order the store holds.
-  Future<bool> moveBlock(int from, int to) {
+  Future<bool> moveBlock(int from, int to, {String? pickedUp}) {
     final view = state.value;
     final session = view?.session;
     if (view == null || session == null || session.finished) {
       return Future<bool>.value(false);
     }
+    if (pickedUp != null) {
+      from = exerciseBlocks(
+        session,
+      ).indexWhere((block) => block.any((e) => e.id == pickedUp));
+      if (from < 0) return Future<bool>.value(false);
+    }
     final order = orderWithBlockMoved(session, from, to);
     if (listEquals(order, _idsOf(session))) return Future<bool>.value(true);
     _order = order;
+    _orderWaiting = true;
     state = AsyncData<WorkoutView>(
       _viewOf(
         sessionInOrder(session, order),
@@ -588,7 +612,15 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
       accepted = await workouts.reorderExercises(sessionId, order);
     }).then((bool reached) {
       final stored = reached && accepted;
-      if (!stored && identical(_order, order)) {
+      if (!identical(_order, order)) return stored;
+      _orderWaiting = false;
+      if (stored) {
+        // Shown until the store is seen to hold it, if it is not yet.
+        final held = ref.mounted
+            ? ref.read(sessionForDayProvider(day)).value
+            : null;
+        if (held != null && listEquals(_idsOf(held), order)) _order = null;
+      } else {
         // What could not be stored is not the order: go back to what the
         // store holds.
         _order = null;

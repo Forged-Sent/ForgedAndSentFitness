@@ -1116,6 +1116,7 @@ flowchart LR
 - fn _track()
 - fn _setChangesStored()
 - fn _removeSet()
+- fn _setUnsaved()
 - fn _toggleReorder()
 - fn _moveBlock()
 - fn _start()

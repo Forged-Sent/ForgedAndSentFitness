@@ -1762,6 +1762,124 @@ void main() {
       expect(_saveFailedNotice, findsNothing);
     });
 
+    testWidgets('a drag that starts near a corner of the handle\'s box moves '
+        'the row, not only one on the drawn lines', (tester) async {
+      final app = await pumpApp(tester, clock: TestClock(liftingEvening));
+      await openTodaysWorkout(tester);
+      await startWorkout(tester);
+      await _openReorder(tester);
+      await showOnWorkoutPage(tester, _orderBlock(1));
+
+      final box = tester.getRect(_orderHandle(0));
+      expect(box.width, greaterThanOrEqualTo(44));
+      expect(box.height, greaterThanOrEqualTo(44));
+      final step = tester.getSize(_orderBlock(1)).height * 0.75;
+      await tester.timedDragFrom(
+        box.topLeft + const Offset(4, 4),
+        Offset(0, step),
+        const Duration(milliseconds: 600),
+      );
+      await tester.pumpAndSettle();
+
+      expect((await _storedOrder(tester, app)).take(2), <String>[
+        'Dumbbell Bench Press',
+        'Barbell Back Squat',
+      ]);
+    });
+
+    testWidgets('a save that fails while he drags the same lift again: the '
+        'drop moves the lift he picked up, not the one now at its old '
+        'place', (tester) async {
+      final app = await pumpApp(tester, clock: TestClock(liftingEvening));
+      await openTodaysWorkout(tester);
+      await startWorkout(tester);
+      final workouts = app.store.workouts as TestWorkoutRepository;
+      await _openReorder(tester);
+
+      // The squat goes below the press; its save waits.
+      workouts.hold();
+      await _screenReader(tester, _orderBlock(0), 'Move down');
+      expect(
+        tester.getSemantics(_orderBlock(1)).label,
+        'Barbell Back Squat, 2 of 6',
+      );
+
+      // He picks the squat up again.
+      final row = tester.getSize(_orderBlock(2)).height;
+      final drag = await tester.startGesture(tester.getCenter(_orderHandle(1)));
+      await drag.moveBy(const Offset(0, 8));
+      await tester.pump();
+
+      // While he holds it, the first save fails: the page goes back to the
+      // order the store holds, with the squat first again.
+      workouts.failWrites = true;
+      workouts.release();
+      await tester.pump();
+      await tester.pump();
+      workouts.failWrites = false;
+      expect(await _storedOrder(tester, app), _mondayOrder);
+
+      // He drags it down two rows and a half, a little at a time, and
+      // drops it.
+      for (var i = 0; i < 10; i++) {
+        await drag.moveBy(Offset(0, row / 4));
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      await drag.up();
+      await tester.pumpAndSettle();
+
+      final order = await _storedOrder(tester, app);
+      expect(order.first, 'Dumbbell Bench Press', reason: '$order');
+      expect(order.indexOf('Barbell Back Squat'), greaterThan(0));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('while a set he typed has not saved, Reorder takes no tap, '
+        'and what he typed stays in its box', (tester) async {
+      final app = await pumpApp(tester, clock: TestClock(liftingEvening));
+      await openTodaysWorkout(tester);
+      await startWorkout(tester);
+      final workouts = app.store.workouts as TestWorkoutRepository;
+
+      await _typeAtTop(tester, repsField(0, 0), '7', failing: workouts);
+      expect(_saveFailedNotice, findsOneWidget);
+      workouts.failWrites = false;
+
+      await showOnWorkoutPage(tester, _reorderButton);
+      expect(tester.widget<FsButton>(_reorderButton).onPressed, isNull);
+      await tester.tap(_reorderButton, warnIfMissed: false);
+      await tester.pumpAndSettle();
+      expect(_orderBlock(0), findsNothing);
+      await showOnWorkoutPage(tester, repsField(0, 0));
+      expect(_typed(tester, repsField(0, 0)), '7');
+      expect(_hasKeyboard(tester, repsField(0, 0)), isTrue);
+    });
+
+    testWidgets('a set still being saved when he taps Reorder is waited for: '
+        'if it fails, the set rows stay', (tester) async {
+      final app = await pumpApp(tester, clock: TestClock(liftingEvening));
+      await openTodaysWorkout(tester);
+      await startWorkout(tester);
+      final workouts = app.store.workouts as TestWorkoutRepository;
+
+      workouts.hold();
+      await _typeAtTop(tester, repsField(0, 0), '7');
+      await showOnWorkoutPage(tester, _reorderButton);
+      await tester.tap(_reorderButton);
+      await tester.pump();
+
+      workouts.failWrites = true;
+      workouts.release();
+      await tester.pumpAndSettle();
+      workouts.failWrites = false;
+
+      expect(_orderBlock(0), findsNothing);
+      tester.state<ScrollableState>(workoutScrollable).position.jumpTo(0);
+      await tester.pumpAndSettle();
+      expect(_saveFailedNotice, findsOneWidget);
+      expect(repsField(0, 0), findsOneWidget);
+    });
+
     testWidgets('while Finish is being saved, Reorder takes no tap', (
       tester,
     ) async {

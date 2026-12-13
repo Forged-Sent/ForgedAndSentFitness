@@ -138,6 +138,14 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
   /// handle. From the tap on "Reorder" until "Done".
   bool _reordering = false;
 
+  /// The first exercise of the block he picked up by its handle, and where
+  /// it stood then, from the start of a drag until it is dropped. A drop
+  /// moves this block, wherever it stands by then: while he drags, a move
+  /// that could not be stored can put the rows back in the order the store
+  /// holds, and the place he picked it up from may then hold another.
+  String? _pickedUp;
+  int? _pickedUpAt;
+
   /// True from the tap on Finish until Finish fails or is given up, or
   /// the summary takes the place of the set rows. While it is true the
   /// set boxes and ticks take nothing.
@@ -266,9 +274,27 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
     }
   }
 
+  /// True if something he entered in a set on this page could not be
+  /// stored and has not been stored since. Its box still holds what he
+  /// typed, and the set rows stay until it is stored: "Reorder" takes them
+  /// away, and what he typed with them.
+  bool get _setUnsaved => _unsaved.any(_isSetChange);
+
   /// Opens the short rows he reorders, or closes them and brings the set
   /// rows back.
-  void _toggleReorder() {
+  ///
+  /// Before they open, every change still on its way to the store has its
+  /// answer: if a set he typed in did not save, the set rows stay, with
+  /// what he typed, and the page says it did not save.
+  Future<void> _toggleReorder() async {
+    if (!_reordering) {
+      Future<void> answered;
+      do {
+        answered = _answered;
+        await answered;
+      } while (!identical(answered, _answered));
+      if (!mounted || _setUnsaved) return;
+    }
     // A box he was typing in goes, with the rows it was in.
     FocusManager.instance.primaryFocus?.unfocus();
     setState(() => _reordering = !_reordering);
@@ -277,9 +303,15 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
   /// Moves the block at [from] to [to], places among the short rows. The
   /// page shows the new order at once; if it cannot be stored, the page
   /// says so and goes back to the order the store holds.
+  ///
+  /// A drop moves the block he picked up ([_pickedUp]); a screen reader's
+  /// action, which picks nothing up, moves the block at [from].
   void _moveBlock(int from, int to) {
-    if (from == to) return;
-    _track(_orderChange, _model.moveBlock(from, to));
+    final pickedUp = _pickedUp;
+    _pickedUp = null;
+    _pickedUpAt = null;
+    if (from == to && pickedUp == null) return;
+    _track(_orderChange, _model.moveBlock(from, to, pickedUp: pickedUp));
   }
 
   Future<void> _start() async {
@@ -698,7 +730,9 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
               semanticLabel: reordering
                   ? 'Done, back to the sets'
                   : 'Reorder the exercises',
-              onPressed: _boxesClosed(session) ? null : _toggleReorder,
+              onPressed: _boxesClosed(session) || (!reordering && _setUnsaved)
+                  ? null
+                  : _toggleReorder,
             ),
           ),
           const SizedBox(
@@ -860,6 +894,19 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
   Widget _orderList(List<List<SessionExercise>> blocks, FsColors colors) {
     return SliverReorderableList(
       itemCount: blocks.length,
+      onReorderStart: (int place) {
+        _pickedUp = blocks[place].first.id;
+        _pickedUpAt = place;
+      },
+      onReorderEnd: (int insertAt) {
+        // Dropped where it was picked up: no move follows, so nothing is
+        // left picked up for a screen reader's next action.
+        final at = _pickedUpAt;
+        if (at == null || insertAt == at || insertAt == at + 1) {
+          _pickedUp = null;
+          _pickedUpAt = null;
+        }
+      },
       onReorderItem: _moveBlock,
       proxyDecorator: (Widget child, int index, Animation<double> animation) =>
           Material(
@@ -1020,13 +1067,19 @@ class _OrderBlock extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 8),
-                // The handle starts a drag at a touch, with no wait.
+                // The handle starts a drag at a touch, with no wait,
+                // anywhere in its box, not only on the lines drawn in it.
                 ReorderableDragStartListener(
                   key: ValueKey<String>('fs-order-handle-$place'),
                   index: place,
-                  child: SizedBox.square(
-                    dimension: FsSizes.buttonHeight,
-                    child: Center(child: _HandleMark(color: colors.textMuted)),
+                  child: ColoredBox(
+                    color: const Color(0x00000000),
+                    child: SizedBox.square(
+                      dimension: FsSizes.buttonHeight,
+                      child: Center(
+                        child: _HandleMark(color: colors.textMuted),
+                      ),
+                    ),
                   ),
                 ),
               ],
