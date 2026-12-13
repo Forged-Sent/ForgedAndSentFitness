@@ -2,14 +2,17 @@
 kind: decision
 decision_id: 2026-12-05-reorder-exercises
 title: When he moves the exercises of a workout into another order, does it hold for that session only, and do a superset's two lifts move as one?
-status: open
-decided_on:
+status: decided
+decided_on: 2026-12-12
 decided_by: maintainer
 recorded_from: the overnight run of 2026-12-05, from the Atlas item reorder
 affects: FNS-004, FNS-007, FNS-005
 supersedes: none
 atlas_item: reorder
 code: Workout-Q4
+option: A
+proposed_by: Chadillac12
+answer_number: 192
 ---
 
 ## Question
@@ -30,7 +33,15 @@ The maintainer asked on 2026-11-21 that a man can drag the exercises of a workou
 
 ## Answer
 
-Not answered yet.
+**A.** For that session only, and the two lifts of a superset move together as one block.
+
+The maintainer's own answer, [answer 192](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/192), given on 2026-12-12.
+
+His note, as typed:
+
+```
+> I think adding the option to update the workout for future workouts should be added as well
+```
 
 ## Consequences
 
@@ -41,3 +52,5 @@ This record does not decide skipping or swapping an exercise, or adding one, whi
 ## Source
 
 The work-board row "Reorder exercises within a workout", which carries the maintainer's ask of 2026-11-21 and the two questions; FNS-004's superset section and its rest timer rule; the session's stored order on `main` (`WorkoutExercises.position` and the stored superset mark in `app_database.dart`). Written as an open record by the overnight run of 2026-12-05 (decision D1 of that day), branch `claude/open-questions-seven`, for the Atlas item `reorder`.
+
+Recorded on 2026-12-12 by the workflow `decision-record.yml` from [answer 192](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/192), which the maintainer posted himself. It is decided only once the pull request that carries this change is merged.
