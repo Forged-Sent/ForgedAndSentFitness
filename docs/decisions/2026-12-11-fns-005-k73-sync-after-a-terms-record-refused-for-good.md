@@ -2,12 +2,15 @@
 kind: decision
 decision_id: 2026-12-11-fns-005-k73-sync-after-a-terms-record-refused-for-good
 title: Whether sync stays held after his account's terms record is refused for good, until he agrees again
-status: open
-decided_on:
+status: decided
+decided_on: 2026-12-12
 decided_by: maintainer
 recorded_from: the maintainer's decision D14 of 2026-12-11 on pull request 168, which asks for this record (known problem K73)
 affects: FNS-005
 supersedes: none
+option: A
+proposed_by: Chadillac12
+answer_number: 186
 ---
 
 ## Question
@@ -25,7 +28,9 @@ When he agrees to a version of the terms while signed in and the server cannot b
 
 ## Answer
 
-Not answered yet.
+**A.** Sync stays held until he agrees again: nothing of his is sent while his account has no recorded agreement, the terms page asks at every start, and his agreement makes the record anew; a second refusal for good keeps the mark and offers "Sign out of this phone". As the pages say now.
+
+The maintainer's own answer, [answer 186](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/186), given on 2026-12-12.
 
 ## Consequences
 
@@ -34,3 +39,5 @@ Waits on it: the sync worker's hold after a refused terms record in FNS-005's de
 ## Source
 
 Known problem K73 of FNS-005, found by the fresh review of the change that applied D13, 2026-12-10; asked for as an open record by the maintainer's decision D14 of 2026-12-11; branch `claude/s4a-known-problems` (pull request 168).
+
+Recorded on 2026-12-12 by the workflow `decision-record.yml` from [answer 186](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/186), which the maintainer posted himself. It is decided only once the pull request that carries this change is merged.
