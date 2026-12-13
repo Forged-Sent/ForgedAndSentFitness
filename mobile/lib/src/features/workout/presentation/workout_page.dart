@@ -91,7 +91,16 @@ const double _maxAddedWeightLb = 400;
 /// is in progress, and a locked summary once it is finished. The
 /// prototype's `drawWorkoutPageNow`.
 class WorkoutPage extends ConsumerStatefulWidget {
-  const WorkoutPage({super.key, required this.day, required this.onBack});
+  const WorkoutPage({
+    super.key,
+    required this.day,
+    required this.onBack,
+    this.finishOnOpen = false,
+  });
+
+  /// What Train's "Finish now" sends with the page's address, so that the
+  /// page is opened with [finishOnOpen].
+  static const String finishNow = 'finish-now';
 
   /// The local day the page is for. A session belongs to the day it was
   /// started on.
@@ -99,6 +108,14 @@ class WorkoutPage extends ConsumerStatefulWidget {
 
   /// Returns to Train.
   final VoidCallback onBack;
+
+  /// Opened by "Finish now" on Train's "Workout in progress" card (record
+  /// `2026-12-05-workout-never-finished`, choice A): once the workout is
+  /// loaded, and if it is still in progress, the page does what a tap on
+  /// its own Finish button does, once. So "Finish now" finishes it through
+  /// the same checks, questions and store call as Finish, and it counts on
+  /// the day he started.
+  final bool finishOnOpen;
 
   @override
   ConsumerState<WorkoutPage> createState() => _WorkoutPageState();
@@ -170,11 +187,36 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
   WorkoutViewModel get _model =>
       ref.read(workoutViewModelProvider(widget.day).notifier);
 
+  /// Whether [WorkoutPage.finishOnOpen] has had its one turn.
+  bool _finishedOnOpen = false;
+
   @override
   void initState() {
     super.initState();
     _openedOn = ref.read(todayDateProvider);
     _lifecycle;
+    if (widget.finishOnOpen) {
+      ref.listenManual<AsyncValue<WorkoutView>>(
+        workoutViewModelProvider(widget.day),
+        (AsyncValue<WorkoutView>? previous, AsyncValue<WorkoutView> next) =>
+            _finishOnceLoaded(next.value),
+        fireImmediately: true,
+      );
+    }
+  }
+
+  /// "Finish now": the first time the workout is loaded, Finish is tapped
+  /// for him if it is still in progress. Whatever Finish then finds, it
+  /// says on this page, as it would after his own tap: a set to fix first,
+  /// blank sets to finish without, a finish that could not be stored. A
+  /// workout already finished, or gone, is shown as it is.
+  void _finishOnceLoaded(WorkoutView? view) {
+    if (view == null || _finishedOnOpen) return;
+    _finishedOnOpen = true;
+    if (!view.live) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _finish();
+    });
   }
 
   @override
