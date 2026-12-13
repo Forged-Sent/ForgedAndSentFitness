@@ -118,9 +118,11 @@ Future<void> _typeAtTop(
   await tester.pumpAndSettle();
 }
 
-/// A workout of Monday started a minute after [liftingEvening] on his other
-/// phone, as sync would store it: in progress and started last, so it is
-/// the one the day shows from then on. Its one lift is named so that a
+/// A second workout of Monday, started a minute after [liftingEvening] and
+/// not finished: started last and in progress, so it is the one the day
+/// shows from then on. The store allows it (a day can hold more than one
+/// workout, D12). It is not what sync brings: under W1 another phone sends
+/// a workout only once it is finished. Its one lift is named so that a
 /// question about its sets would say so.
 WorkoutSession _laterWorkoutOfTheDay(String ownerId) {
   final later = liftingEvening.add(const Duration(minutes: 1));
