@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/shell_destinations.dart';
+import '../../../core/clock.dart';
 import '../../../core/date_text.dart';
 import '../../../core/local_date.dart';
 import '../../../core/time_text.dart';
@@ -19,6 +20,7 @@ import '../../../design/fs_typography_workout.dart';
 import '../../today/presentation/today_page.dart' show notSavedNotice;
 import '../domain/workout_session.dart';
 import 'train_view_model.dart';
+import 'workout_page.dart' show FinishNowRequest;
 
 /// What the "Workout in progress" card says when a discard could not be
 /// stored.
@@ -40,10 +42,10 @@ class TrainPage extends ConsumerWidget {
   /// Opens the workout page of one day.
   final ValueChanged<LocalDate> onOpenWorkout;
 
-  /// Opens the workout page of one day and taps its Finish for him: "Finish
-  /// now" on the "Workout in progress" card. The page then finishes it, or
-  /// asks first, exactly as its own Finish button does.
-  final ValueChanged<LocalDate> onFinishWorkout;
+  /// Opens the workout page of the request's day and taps its Finish for
+  /// him: "Finish now" on the "Workout in progress" card. The page then
+  /// finishes it, or asks first, exactly as its own Finish button does.
+  final ValueChanged<FinishNowRequest> onFinishWorkout;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -81,8 +83,7 @@ class TrainPage extends ConsumerWidget {
                       _CarriedOverCard(
                         session: view.carriedOver!,
                         onOpen: () => onOpenWorkout(view.carriedOver!.day),
-                        onFinishNow: () =>
-                            onFinishWorkout(view.carriedOver!.day),
+                        onFinishNow: onFinishWorkout,
                       ),
                       const SizedBox(height: FsSpacing.block),
                     ],
@@ -118,7 +119,7 @@ class _CarriedOverCard extends ConsumerStatefulWidget {
 
   final WorkoutSession session;
   final VoidCallback onOpen;
-  final VoidCallback onFinishNow;
+  final ValueChanged<FinishNowRequest> onFinishNow;
 
   @override
   ConsumerState<_CarriedOverCard> createState() => _CarriedOverCardState();
@@ -132,6 +133,15 @@ class _CarriedOverCardState extends ConsumerState<_CarriedOverCard> {
   /// The id of the workout whose discard could not be stored, while the
   /// card says so.
   String? _failedFor;
+
+  /// "Finish now": a request for this workout, at the moment of the tap.
+  void _finishNow() => widget.onFinishNow(
+    FinishNowRequest.issue(
+      day: widget.session.day,
+      sessionId: widget.session.id,
+      tappedAt: ref.read(clockProvider).now(),
+    ),
+  );
 
   Future<void> _discard() async {
     if (_discarding) return;
@@ -179,7 +189,9 @@ class _CarriedOverCardState extends ConsumerState<_CarriedOverCard> {
                 'Started ${clockTime(session.startedAtWallClock)} · '
                 'Tap to continue',
             mark: FsRowMark.chevron,
-            onTap: widget.onOpen,
+            // Not while it is being deleted: nothing is typed into a
+            // workout that is about to go.
+            onTap: _discarding ? null : widget.onOpen,
           ),
           const SizedBox(height: 12),
           _SideBySideOrStacked(
@@ -187,7 +199,7 @@ class _CarriedOverCardState extends ConsumerState<_CarriedOverCard> {
               key: const ValueKey<String>('fs-train-finish-now'),
               label: 'Finish now',
               semanticLabel: 'Finish this workout now',
-              onPressed: _discarding ? null : widget.onFinishNow,
+              onPressed: _discarding ? null : _finishNow,
             ),
             second: FsButton.ghost(
               key: const ValueKey<String>('fs-train-discard'),

@@ -3,6 +3,7 @@ import 'dart:ui' show BoxHeightStyle;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:forged_and_sent/src/app/shell_destinations.dart';
 import 'package:forged_and_sent/src/core/local_date.dart';
 import 'package:forged_and_sent/src/design/fs_button.dart';
 import 'package:forged_and_sent/src/design/fs_card.dart';
@@ -10,8 +11,10 @@ import 'package:forged_and_sent/src/design/fs_chevron_row.dart';
 import 'package:forged_and_sent/src/design/fs_dialog.dart';
 import 'package:forged_and_sent/src/features/today/domain/completion_event.dart';
 import 'package:forged_and_sent/src/features/workout/data/workout_repository.dart';
+import 'package:forged_and_sent/src/features/workout/domain/workout_session.dart';
 import 'package:forged_and_sent/src/features/workout/presentation/train_page.dart';
 import 'package:forged_and_sent/src/features/workout/presentation/workout_page.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../support/fs_test_support.dart';
 import 'workout_repository_contract.dart' show newSession;
@@ -94,6 +97,41 @@ Future<void> _everySet(WorkoutRepository workouts) async {
 Future<void> _oneSet(WorkoutRepository workouts) async {
   await workouts.setReps('mon-squat-s0', 5);
   await workouts.setWeight('mon-squat-s0', 135);
+}
+
+/// Every set of a session as (reps, weight, tick), exercise by exercise.
+List<(int?, double?, bool)> _setsOf(WorkoutSession session) =>
+    <(int?, double?, bool)>[
+      for (final exercise in session.exercises)
+        for (final set in exercise.sets) (set.reps, set.weightLb, set.ticked),
+    ];
+
+/// The whole of Monday's workout as it was stored before a step that must
+/// change nothing: every set, still in progress, and no box checked.
+Future<void> _expectUntouched(
+  WidgetTester tester,
+  AppHarness app,
+  WorkoutSession before,
+) async {
+  final now = (await app.savedSession(tester, _monday))!;
+  expect(now.id, before.id);
+  expect(now.finished, isFalse);
+  expect(now.startedAtUtc, before.startedAtUtc);
+  expect(
+    now.exercises.map((e) => (e.id, e.sets.length)),
+    before.exercises.map((e) => (e.id, e.sets.length)),
+  );
+  expect(_setsOf(now), _setsOf(before));
+  expect(await app.savedDoneDays(tester), isEmpty);
+}
+
+/// Leaves the workout page by its "‹ Back" at the top.
+Future<void> _backToTrain(WidgetTester tester) async {
+  await tester.drag(workoutScrollable, const Offset(0, 3000));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('‹ BACK'));
+  await tester.pumpAndSettle();
+  expect(find.byType(TrainPage), findsOneWidget);
 }
 
 FsChevronRow _mondayRow(WidgetTester tester) => tester.widget<FsChevronRow>(
@@ -241,10 +279,13 @@ void main() {
         findsOne,
       );
 
+      final before = (await app.savedSession(tester, _monday))!;
+      expect(_setsOf(before).first, (5, 135.0, false));
+
       await tapVisible(tester, _keep);
       expect(find.byType(FsDialog), findsNothing);
       expect(_card, findsOneWidget);
-      expect(await app.savedSession(tester, _monday), isNotNull);
+      await _expectUntouched(tester, app, before);
 
       await tapVisible(tester, _discard);
       expect(find.byType(FsDialog), findsOneWidget);
@@ -252,9 +293,7 @@ void main() {
       expect(find.byType(FsDialog), findsNothing);
       expect(find.byType(TrainPage), findsOneWidget);
       expect(_card, findsOneWidget);
-      final kept = (await app.savedSession(tester, _monday))!;
-      expect(kept.finished, isFalse);
-      expect(kept.exercises.first.sets.first.reps, 5);
+      await _expectUntouched(tester, app, before);
     });
 
     testWidgets('once he confirms, deletes the workout with its sets and '
@@ -310,6 +349,7 @@ void main() {
         'storage works it discards', (tester) async {
       final app = await _withMondayLeftOpen(tester, log: _oneSet);
       final workouts = app.store.workouts as TestWorkoutRepository;
+      final before = (await app.savedSession(tester, _monday))!;
       workouts.failWrites = true;
 
       await tapVisible(tester, _discard);
@@ -321,7 +361,7 @@ void main() {
         find.descendant(of: _carriedCard, matching: find.text(_discardFailed)),
         findsOneWidget,
       );
-      expect(await app.savedSession(tester, _monday), isNotNull);
+      await _expectUntouched(tester, app, before);
 
       workouts.failWrites = false;
       await tapVisible(tester, _discard);
@@ -343,6 +383,12 @@ void main() {
       expect(_card, findsOneWidget);
       expect(tester.widget<FsButton>(_finishNow).onPressed, isNull);
       expect(tester.widget<FsButton>(_discard).onPressed, isNull);
+      // Nor the row: the workout about to be deleted cannot be opened.
+      expect(tester.widget<FsChevronRow>(_card).onTap, isNull);
+      await tester.tap(_card, warnIfMissed: false);
+      await tester.pumpAndSettle();
+      expect(find.byType(WorkoutPage), findsNothing);
+      expect(find.byType(TrainPage), findsOneWidget);
 
       workouts.release();
       await tester.pumpAndSettle();
@@ -392,6 +438,9 @@ void main() {
       expect(_finishAnyway, findsOneWidget);
       expect((await app.savedSession(tester, _monday))!.finished, isFalse);
 
+      // He reads the question for five minutes. The workout is finished at
+      // the moment he tapped "Finish now" on Train.
+      clock.time = _tuesdayMorning.add(const Duration(minutes: 5));
       await tapVisible(tester, _finishAnyway);
 
       expect(lockedSummary, findsOneWidget);
@@ -496,6 +545,167 @@ void main() {
       expect(find.byType(FsDialog), findsNothing);
       expect(lockedSummary, findsNothing);
       expect((await app.savedSession(tester, _monday))!.finished, isFalse);
+    });
+  });
+
+  group('a request to finish now', () {
+    testWidgets('for another workout than the one the page loads finishes '
+        'nothing', (tester) async {
+      final app = await _withMondayLeftOpen(tester, log: _everySet);
+      final before = (await app.savedSession(tester, _monday))!;
+
+      GoRouter.of(tester.element(find.byType(TrainPage))).go(
+        ShellDestinations.workoutPath(_monday.iso),
+        extra: FinishNowRequest.issue(
+          day: _monday,
+          sessionId: 'a-workout-that-is-gone',
+          tappedAt: _tuesdayMorning,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(WorkoutPage), findsOneWidget);
+      expect(find.byType(FsDialog), findsNothing);
+      expect(lockedSummary, findsNothing);
+      await _expectUntouched(tester, app, before);
+    });
+
+    testWidgets('acts once: the same request again does nothing', (
+      tester,
+    ) async {
+      final app = await _withMondayLeftOpen(tester, log: _oneSet);
+      await tapVisible(tester, _finishNow);
+      final request = tester
+          .widget<WorkoutPage>(find.byType(WorkoutPage))
+          .finishNow!;
+      expect(request.sessionId, 'mon');
+      await tapVisible(
+        tester,
+        find.byKey(const ValueKey<String>('fs-finish-back')),
+      );
+      await _backToTrain(tester);
+      final before = (await app.savedSession(tester, _monday))!;
+
+      // As browser history would give it back: the same address, the same
+      // request.
+      GoRouter.of(
+        tester.element(find.byType(TrainPage)),
+      ).go(ShellDestinations.workoutPath(_monday.iso), extra: request);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(WorkoutPage), findsOneWidget);
+      expect(find.byType(FsDialog), findsNothing);
+      expect(lockedSummary, findsNothing);
+      await _expectUntouched(tester, app, before);
+    });
+
+    testWidgets('a screen reader can finish it now, through the button\'s own '
+        'node', (tester) async {
+      final handle = tester.ensureSemantics();
+      final app = await _withMondayLeftOpen(tester, log: _everySet);
+
+      await tester.ensureVisible(_finishNow);
+      await tester.pumpAndSettle();
+      await semanticsTap(tester, _finishNow);
+
+      expect(find.byType(WorkoutPage), findsOneWidget);
+      expect(lockedSummary, findsOneWidget);
+      expect((await app.savedSession(tester, _monday))!.finished, isTrue);
+      expect(await app.savedDoneDays(tester), <LocalDate, Set<String>>{
+        _monday: <String>{DayItems.workout},
+      });
+      handle.dispose();
+    });
+  });
+
+  group('a change that did not save after he left the page', () {
+    // Monday's page, opened from the row, with storage slow: he types 9 in
+    // the first set's reps and goes back to Train before it is stored, and
+    // then it fails. He was never told.
+    Future<TestWorkoutRepository> typeThenLeaveThenFail(
+      WidgetTester tester,
+      AppHarness app,
+    ) async {
+      final workouts = app.store.workouts as TestWorkoutRepository;
+      await tapVisible(tester, _card);
+      workouts.hold();
+      await typeNumber(tester, repsField(0, 0), '9');
+      await _backToTrain(tester);
+      workouts.failWrites = true;
+      workouts.release();
+      await tester.pumpAndSettle();
+      workouts.failWrites = false;
+      expect(
+        (await app.savedSession(tester, _monday))!.exercises.first.sets[0].reps,
+        5,
+      );
+      return workouts;
+    }
+
+    testWidgets('"Finish now" locks nothing: the page says it did not save, '
+        'and Finish works once it is typed again and stored', (tester) async {
+      final app = await _withMondayLeftOpen(tester, log: _everySet);
+      await typeThenLeaveThenFail(tester, app);
+
+      await tapVisible(tester, _finishNow);
+
+      expect(find.byType(WorkoutPage), findsOneWidget);
+      expect(find.byType(FsDialog), findsNothing);
+      expect(lockedSummary, findsNothing);
+      expect(find.text(workoutSaveFailedNotice), findsOneWidget);
+      expect((await app.savedSession(tester, _monday))!.finished, isFalse);
+      expect(await app.savedDoneDays(tester), isEmpty);
+
+      await typeNumber(tester, repsField(0, 0), '9');
+      await tester.drag(workoutScrollable, const Offset(0, 3000));
+      await tester.pumpAndSettle();
+      expect(find.text(workoutSaveFailedNotice), findsNothing);
+      await showOnWorkoutPage(tester, finishWorkoutButton);
+      await tester.tap(finishWorkoutButton);
+      await tester.pumpAndSettle();
+      expect(lockedSummary, findsOneWidget);
+      final finished = (await app.savedSession(tester, _monday))!;
+      expect(finished.finished, isTrue);
+      expect(finished.exercises.first.sets[0].reps, 9);
+    });
+
+    testWidgets('the page opened again from the row says so at once, and its '
+        'own Finish locks nothing', (tester) async {
+      final app = await _withMondayLeftOpen(tester, log: _everySet);
+      await typeThenLeaveThenFail(tester, app);
+
+      await tapVisible(tester, _card);
+      expect(find.text(workoutSaveFailedNotice), findsOneWidget);
+
+      await showOnWorkoutPage(tester, finishWorkoutButton);
+      await tester.tap(finishWorkoutButton);
+      await tester.pumpAndSettle();
+      expect(find.byType(FsDialog), findsNothing);
+      expect(lockedSummary, findsNothing);
+      expect((await app.savedSession(tester, _monday))!.finished, isFalse);
+    });
+
+    testWidgets('one he was told about on the page is forgotten when he '
+        'leaves it, as before: the page then shows and finishes what is '
+        'stored', (tester) async {
+      final app = await _withMondayLeftOpen(tester, log: _everySet);
+      final workouts = app.store.workouts as TestWorkoutRepository;
+      await tapVisible(tester, _card);
+      workouts.failWrites = true;
+      await typeNumber(tester, repsField(0, 0), '9');
+      workouts.failWrites = false;
+      await tester.drag(workoutScrollable, const Offset(0, 3000));
+      await tester.pumpAndSettle();
+      expect(find.text(workoutSaveFailedNotice), findsOneWidget);
+      await _backToTrain(tester);
+
+      await tapVisible(tester, _finishNow);
+
+      expect(find.text(workoutSaveFailedNotice), findsNothing);
+      expect(lockedSummary, findsOneWidget);
+      final finished = (await app.savedSession(tester, _monday))!;
+      expect(finished.finished, isTrue);
+      expect(finished.exercises.first.sets[0].reps, 5);
     });
   });
 

@@ -359,6 +359,7 @@ flowchart LR
     N76 --> N17
     N76 --> N74
     N77 --> N12
+    N77 --> N14
     N77 --> N15
     N77 --> N17
     N77 --> N18
@@ -1076,6 +1077,7 @@ flowchart LR
 - fn build()
 - class _CarriedOverCard
 - class _CarriedOverCardState
+- fn _finishNow()
 - fn _discard()
 - class _SideBySideOrStacked
 - fn _oneLine()
@@ -1106,6 +1108,8 @@ flowchart LR
 - fn _rowsChange()
 - fn _isSetChange()
 - fn _unsavedIn()
+- class FinishNowRequest
+- fn claim()
 - class WorkoutPage
 - class _WorkoutPageState
 - fn initState()
@@ -1172,8 +1176,13 @@ flowchart LR
 - fn locked()
 - class WorkoutWrites
 - fn add()
+- fn Function()
 - fn settled()
+- fn forget()
 - fn waiting()
+- fn reps()
+- fn weight()
+- fn tick()
 - class WorkoutViewModel
 - fn build()
 - fn retry()
