@@ -1058,6 +1058,7 @@ flowchart LR
 - fn canRemove()
 - fn isLogged()
 - class WorkoutSession
+- fn fourthDayWorkout()
 - fn finished()
 - class SessionTotals
 - class NewSession
@@ -1174,7 +1175,6 @@ flowchart LR
 - fn _write()
 - fn flush()
 - fn storedSession()
-- fn _libraryForFinish()
 - fn setReps()
 - fn setWeight()
 - fn setTicked()
