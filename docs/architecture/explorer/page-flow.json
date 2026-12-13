@@ -327,6 +327,22 @@
       ]
     },
     {
+      "id": "reorder-later-weeks",
+      "type": "decision",
+      "label": "Can he keep a new order of a workout's exercises for the same workout in later weeks, and when?",
+      "waitingOn": "maintainer-decision",
+      "detail": "From the maintainer's note with his answer to reorder. In an open record: A: after plan setup (FNS-007) is built, he can keep the order and the same workout opens in his order later; until then it holds for that session only (Claude's pick). B: built now, kept on the phone apart from his plan, with a schema change. C: never.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-12-keep-a-new-exercise-order-for-later-weeks.md",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-12-keep-a-new-exercise-order-for-later-weeks.md"
+        }
+      ]
+    },
+    {
       "id": "rest-day-activity",
       "type": "decision",
       "label": "What a rest-day activity is, and whether it checks a box on Today",
@@ -4002,6 +4018,13 @@
           ],
           "blockedBy": [
             "reorder"
+          ]
+        },
+        {
+          "label": "Keep a new order of the exercises for later weeks",
+          "state": "remaining",
+          "blockedBy": [
+            "reorder-later-weeks"
           ]
         },
         {

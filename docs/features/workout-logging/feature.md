@@ -350,7 +350,7 @@ Android gave each inexact alarm a window of three quarters of the time that was 
 - **If the superset grouping above is not approved,** the pair still moves as one, without the drawn group.
 - **A finished workout cannot be reordered.** Nothing in it can be changed, as approved above.
 
-His note with the answer asks for a way to keep a new order for later weeks too. That was choice C of the record, and it is not decided by it.
+His note with the answer asks for a way to keep a new order for later weeks too. That was choice C of the record, and it is not decided by it: it is the open record `2026-12-12-keep-a-new-exercise-order-for-later-weeks`, and nothing here builds it.
 
 **Not built yet.**
 
