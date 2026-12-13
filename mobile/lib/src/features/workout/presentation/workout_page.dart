@@ -234,8 +234,9 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
       ref.read(workoutViewModelProvider(widget.day).notifier);
 
   /// The session's queue of changes, which outlives this page. Taken when
-  /// the page opens: it is still needed when the page is left.
-  late final WorkoutWrites _writes = ref.read(workoutWritesProvider);
+  /// the page opens, in [initState]: it is still needed when the page is
+  /// left, when the ref can no longer be read.
+  late final WorkoutWrites _writes;
 
   /// Whether [WorkoutPage.finishNow] has had its one turn.
   bool _finishedOnOpen = false;
@@ -244,6 +245,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
   void initState() {
     super.initState();
     _openedOn = ref.read(todayDateProvider);
+    _writes = ref.read(workoutWritesProvider);
     _lifecycle;
     ref.listenManual<AsyncValue<WorkoutView>>(
       workoutViewModelProvider(widget.day),
