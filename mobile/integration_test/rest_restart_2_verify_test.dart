@@ -105,6 +105,14 @@ void main() {
       what: 'the line "Started ..."',
       fromTop: true,
     );
+    if (largerText(tester)) {
+      // "Started ..." at the top of the list's window, so the row after it
+      // is on the screen and built: on the iPhone SE at 3.12 times the
+      // window is about 236 points tall, and with "Started ..." at its foot
+      // the list had not built the next row at all.
+      await Scrollable.ensureVisible(tester.element(started));
+      await tester.pumpAndSettle();
+    }
     await waitFor(
       tester,
       () => off.evaluate().isNotEmpty == !allowed,
