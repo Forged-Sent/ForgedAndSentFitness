@@ -4017,7 +4017,7 @@
           ]
         },
         {
-          "label": "A workout that is never finished does not stay 'in progress' for good: Finish now and Discard on Train's card",
+          "label": "Finish now and Discard on Train's Workout in progress card",
           "state": "built",
           "source": "mobile/lib/src/features/workout/presentation/train_page.dart",
           "work": [

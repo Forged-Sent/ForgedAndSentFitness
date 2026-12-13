@@ -8,6 +8,7 @@ decided_by: maintainer
 recorded_from: the overnight run of 2026-12-12, from the maintainer's note on his answer to record 2026-12-05-workout-never-finished
 affects: FNS-004, FNS-005
 supersedes: none
+atlas_item: workout-length
 ---
 
 ## Question
