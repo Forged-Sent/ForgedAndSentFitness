@@ -2122,7 +2122,8 @@
       "work": [
         "S0 Design foundation",
         "The phone's status bar can be read on the brand bar",
-        "Words fit at the largest text sizes"
+        "Words fit at the largest text sizes",
+        "Page titles in whole words"
       ],
       "prompts": [
         "p04",
