@@ -85,6 +85,23 @@ class TrainView {
   final bool durable;
 }
 
+/// The day of the workout being discarded, from his "Discard" in the
+/// question until the store answers; null at any other time. Train opens
+/// nothing of that workout meanwhile: neither the card's row nor its day
+/// in "Your week".
+final workoutBeingDiscardedProvider =
+    NotifierProvider<WorkoutBeingDiscarded, LocalDate?>(
+      WorkoutBeingDiscarded.new,
+    );
+
+class WorkoutBeingDiscarded extends Notifier<LocalDate?> {
+  @override
+  LocalDate? build() => null;
+
+  // ignore: use_setters_to_change_properties
+  void set(LocalDate? day) => state = day;
+}
+
 /// Presentation state for the Train tab: loading, an error, or the view.
 final trainViewModelProvider = AsyncNotifierProvider<TrainViewModel, TrainView>(
   TrainViewModel.new,
@@ -175,12 +192,20 @@ class TrainViewModel extends AsyncNotifier<TrainView> {
     final workouts = ref.read(localStoreProvider).workouts;
     final writes = ref.read(workoutWritesProvider);
     final alerts = ref.read(restAlertKeeperProvider);
-    final saved = await writes.add(
-      session.day,
-      () => workouts.discardSession(session.id),
-    );
-    unawaited(alerts.sync());
-    return saved;
+    final discarding = ref.read(workoutBeingDiscardedProvider.notifier);
+    discarding.set(session.day);
+    try {
+      final saved = await writes.add(session.day, () async {
+        // What of it could not be stored is gone with it.
+        if (await workouts.discardSession(session.id)) {
+          writes.discarded(session.id);
+        }
+      });
+      unawaited(alerts.sync());
+      return saved;
+    } finally {
+      discarding.set(null);
+    }
   }
 
   /// Loads again after an error: everything [build] reads is read again,

@@ -92,7 +92,11 @@ class TrainPage extends ConsumerWidget {
                       onOpen: () => onOpenWorkout(view.today.date),
                     ),
                     const SizedBox(height: FsSpacing.block),
-                    _WeekCard(view: view, onOpenWorkout: onOpenWorkout),
+                    _WeekCard(
+                      view: view,
+                      onOpenWorkout: onOpenWorkout,
+                      discarding: ref.watch(workoutBeingDiscardedProvider),
+                    ),
                   ],
                 ),
         ),
@@ -126,10 +130,6 @@ class _CarriedOverCard extends ConsumerStatefulWidget {
 }
 
 class _CarriedOverCardState extends ConsumerState<_CarriedOverCard> {
-  /// True from his "Discard" in the question until the store answers.
-  /// Neither button takes a tap then.
-  bool _discarding = false;
-
   /// The id of the workout whose discard could not be stored, while the
   /// card says so.
   String? _failedFor;
@@ -144,7 +144,7 @@ class _CarriedOverCardState extends ConsumerState<_CarriedOverCard> {
   );
 
   Future<void> _discard() async {
-    if (_discarding) return;
+    if (ref.read(workoutBeingDiscardedProvider) != null) return;
     final session = widget.session;
     final sure = await showFsDialog<bool>(
       context,
@@ -152,17 +152,13 @@ class _CarriedOverCardState extends ConsumerState<_CarriedOverCard> {
     );
     // Android back, and "Keep it", answer no.
     if (sure != true || !mounted) return;
-    setState(() => _discarding = true);
     final saved = await ref
         .read(trainViewModelProvider.notifier)
         .discard(session);
     if (!mounted) return;
     // Once it is stored the card goes when Train is drawn again from the
     // store, or shows the next workout left open, if there is one.
-    setState(() {
-      _discarding = false;
-      _failedFor = saved ? null : session.id;
-    });
+    setState(() => _failedFor = saved ? null : session.id);
   }
 
   @override
@@ -170,6 +166,9 @@ class _CarriedOverCardState extends ConsumerState<_CarriedOverCard> {
     final colors = FsColors.of(context);
     final session = widget.session;
     final failed = _failedFor == session.id;
+    // From his "Discard" in the question until the store answers, neither
+    // button takes a tap, nor the row.
+    final discarding = ref.watch(workoutBeingDiscardedProvider) != null;
     return FsCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -191,7 +190,7 @@ class _CarriedOverCardState extends ConsumerState<_CarriedOverCard> {
             mark: FsRowMark.chevron,
             // Not while it is being deleted: nothing is typed into a
             // workout that is about to go.
-            onTap: _discarding ? null : widget.onOpen,
+            onTap: discarding ? null : widget.onOpen,
           ),
           const SizedBox(height: 12),
           _SideBySideOrStacked(
@@ -199,13 +198,13 @@ class _CarriedOverCardState extends ConsumerState<_CarriedOverCard> {
               key: const ValueKey<String>('fs-train-finish-now'),
               label: 'Finish now',
               semanticLabel: 'Finish this workout now',
-              onPressed: _discarding ? null : _finishNow,
+              onPressed: discarding ? null : _finishNow,
             ),
             second: FsButton.ghost(
               key: const ValueKey<String>('fs-train-discard'),
               label: 'Discard',
               semanticLabel: 'Discard this workout',
-              onPressed: _discarding ? null : _discard,
+              onPressed: discarding ? null : _discard,
             ),
             labels: const <String>['Finish now', 'Discard'],
           ),
@@ -418,10 +417,18 @@ class _TodayCard extends StatelessWidget {
 /// "Your week": one row per day, Monday to Sunday. The prototype's
 /// `drawWeek`.
 class _WeekCard extends StatelessWidget {
-  const _WeekCard({required this.view, required this.onOpenWorkout});
+  const _WeekCard({
+    required this.view,
+    required this.onOpenWorkout,
+    required this.discarding,
+  });
 
   final TrainView view;
   final ValueChanged<LocalDate> onOpenWorkout;
+
+  /// The day of a workout being discarded: its row opens nothing until the
+  /// store answers.
+  final LocalDate? discarding;
 
   @override
   Widget build(BuildContext context) {
@@ -454,7 +461,9 @@ class _WeekCard extends StatelessWidget {
                 if (day.detail.isNotEmpty) day.detail,
                 if (day.done) 'Workout complete',
               ].join('. '),
-              onTap: day.opens ? () => onOpenWorkout(day.date) : null,
+              onTap: day.opens && day.date != discarding
+                  ? () => onOpenWorkout(day.date)
+                  : null,
             ),
         ],
       ),

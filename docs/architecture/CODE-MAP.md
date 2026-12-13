@@ -1094,6 +1094,8 @@ flowchart LR
 - fn opens()
 - fn dim()
 - class TrainView
+- class WorkoutBeingDiscarded
+- fn set()
 - class TrainViewModel
 - fn build()
 - fn discard()
@@ -1113,6 +1115,8 @@ flowchart LR
 - class WorkoutPage
 - class _WorkoutPageState
 - fn initState()
+- fn _loaded()
+- fn _takeEarlierFailures()
 - fn _finishOnceLoaded()
 - fn dispose()
 - fn _flush()
@@ -1179,6 +1183,7 @@ flowchart LR
 - fn Function()
 - fn settled()
 - fn forget()
+- fn discarded()
 - fn waiting()
 - fn reps()
 - fn weight()

@@ -193,31 +193,35 @@ class WorkoutView {
 class WorkoutWrites {
   final Map<LocalDate, Future<void>> _waiting = <LocalDate, Future<void>>{};
 
-  /// For each session, by its day, the changes to its sets whose last
-  /// attempt could not be stored, by the names in [SetChange].
-  final Map<LocalDate, Set<String>> _failed = <LocalDate, Set<String>>{};
+  /// For each session, by its id, the changes to its sets whose last
+  /// attempt could not be stored, by the names in [SetChange]. By the id
+  /// and not the day: a workout started on the same day after this one was
+  /// discarded is another workout, and inherits nothing of it.
+  final Map<String, Set<String>> _failed = <String, Set<String>>{};
 
   /// Queues [write] behind every change already made to the session of
   /// [day]. True if it was stored. A write that fails does not stop the
   /// ones after it.
   ///
-  /// With a [change] name, whether it was stored is kept for the session
-  /// before anyone waiting on [settled] hears that it is done: a failure
-  /// until the same change is stored, or until a page that said so is
-  /// left ([forget]).
+  /// With a [change] name and the [sessionId] it is made in, whether it
+  /// was stored is kept for that session before anyone waiting on
+  /// [settled] hears that it is done: a failure until the same change is
+  /// stored, until a page that said so is left ([forget]), or until the
+  /// session is discarded ([discarded]).
   Future<bool> add(
     LocalDate day,
     Future<void> Function() write, {
     String? change,
+    String? sessionId,
   }) {
     final result = settled(day)
         .then((_) => write())
         .then<bool>((_) => true, onError: (Object _) => false)
         .then((bool saved) {
-          if (change != null) {
-            final failed = _failed.putIfAbsent(day, () => <String>{});
+          if (change != null && sessionId != null) {
+            final failed = _failed.putIfAbsent(sessionId, () => <String>{});
             saved ? failed.remove(change) : failed.add(change);
-            if (failed.isEmpty) _failed.remove(day);
+            if (failed.isEmpty) _failed.remove(sessionId);
           }
           return saved;
         });
@@ -234,21 +238,27 @@ class WorkoutWrites {
   /// had its turn, whichever page made it.
   Future<void> settled(LocalDate day) => _waiting[day] ?? Future<void>.value();
 
-  /// The changes to the sets of the session of [day] whose last attempt
-  /// could not be stored, and which no page has said so about and been
-  /// left since.
-  Set<String> failed(LocalDate day) =>
-      Set<String>.unmodifiable(_failed[day] ?? const <String>{});
+  /// The changes to the sets of the session [sessionId] whose last
+  /// attempt could not be stored, and which no page has said so about and
+  /// been left since. None for a null id.
+  Set<String> failed(String? sessionId) =>
+      Set<String>.unmodifiable(_failed[sessionId] ?? const <String>{});
 
-  /// A page that said [changes] did not save is being left. Leaving it
-  /// forgets them, as it always has: the boxes then show what is stored,
-  /// and that is what he finishes.
-  void forget(LocalDate day, Iterable<String> changes) {
-    final failed = _failed[day];
-    if (failed == null) return;
-    failed.removeAll(changes);
-    if (failed.isEmpty) _failed.remove(day);
+  /// Forgets [changes], whichever session they were made in: a page that
+  /// said they did not save is being left, as it always has (the boxes
+  /// then show what is stored, and that is what he finishes), or the row
+  /// they were made to is removed. A change's name holds its set's id, so
+  /// it names one set of one session.
+  void forget(Iterable<String> changes) {
+    final names = changes.toSet();
+    _failed.removeWhere((String _, Set<String> failed) {
+      failed.removeAll(names);
+      return failed.isEmpty;
+    });
   }
+
+  /// The session [sessionId] was discarded: nothing of it is waited on.
+  void discarded(String sessionId) => _failed.remove(sessionId);
 
   /// How many sessions have a change waiting. Read by tests only.
   @visibleForTesting
@@ -501,7 +511,12 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
   /// So every caller takes what it needs from the ref first, with
   /// [_workouts], and hands [write] the repository itself.
   Future<bool> _write(Future<void> Function() write, {String? change}) =>
-      _writes.add(day, write, change: change);
+      _writes.add(
+        day,
+        write,
+        change: change,
+        sessionId: state.value?.session?.id,
+      );
 
   /// Waits until every change made so far is in the store, also one made
   /// on an earlier opening of this page. Called when the app is paused, so
@@ -709,10 +724,13 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
   /// stored.
   ///
   /// [at] is the finish time where the tap was made elsewhere: "Finish now"
-  /// on Train passes the moment he tapped it there.
-  Future<bool> finish({DateTime? at}) async {
+  /// on Train passes the moment he tapped it there. With a [sessionId],
+  /// as "Finish now" gives the workout it was tapped for, nothing is
+  /// finished unless the page's workout is that one.
+  Future<bool> finish({DateTime? at, String? sessionId}) async {
     final session = state.value?.session;
     if (session == null) return false;
+    if (sessionId != null && session.id != sessionId) return false;
     // The finish time is the moment of the tap, not the moment its turn
     // comes behind the writes still queued.
     final workouts = _workouts;

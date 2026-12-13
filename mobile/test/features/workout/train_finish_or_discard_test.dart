@@ -2,6 +2,7 @@ import 'dart:ui' show BoxHeightStyle;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forged_and_sent/src/app/shell_destinations.dart';
 import 'package:forged_and_sent/src/core/local_date.dart';
@@ -14,6 +15,7 @@ import 'package:forged_and_sent/src/features/workout/data/workout_repository.dar
 import 'package:forged_and_sent/src/features/workout/domain/workout_session.dart';
 import 'package:forged_and_sent/src/features/workout/presentation/train_page.dart';
 import 'package:forged_and_sent/src/features/workout/presentation/workout_page.dart';
+import 'package:forged_and_sent/src/features/workout/presentation/workout_view_model.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../support/fs_test_support.dart';
@@ -389,6 +391,16 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(WorkoutPage), findsNothing);
       expect(find.byType(TrainPage), findsOneWidget);
+      // Nor its day in "Your week".
+      expect(_mondayRow(tester).onTap, isNull);
+      final mondayInTheWeek = find.byKey(
+        ValueKey<String>('fs-week-${_monday.iso}'),
+      );
+      await tester.ensureVisible(mondayInTheWeek);
+      await tester.pumpAndSettle();
+      await tester.tap(mondayInTheWeek, warnIfMissed: false);
+      await tester.pumpAndSettle();
+      expect(find.byType(WorkoutPage), findsNothing);
 
       workouts.release();
       await tester.pumpAndSettle();
@@ -706,6 +718,141 @@ void main() {
       final finished = (await app.savedSession(tester, _monday))!;
       expect(finished.finished, isTrue);
       expect(finished.exercises.first.sets[0].reps, 5);
+    });
+  });
+
+  group('what a failed change leaves behind', () {
+    testWidgets('a change that failed in a workout he then discarded does not '
+        'hold up the workout he starts in its place on the same day', (
+      tester,
+    ) async {
+      final clock = TestClock(_tuesdayMorning);
+      final app = await _withMondayLeftOpen(
+        tester,
+        clock: clock,
+        log: _everySet,
+      );
+      final workouts = app.store.workouts as TestWorkoutRepository;
+      // A change to Monday's first set fails after he left its page.
+      await tapVisible(tester, _card);
+      workouts.hold();
+      await typeNumber(tester, repsField(0, 0), '9');
+      await _backToTrain(tester);
+      workouts.failWrites = true;
+      workouts.release();
+      await tester.pumpAndSettle();
+      workouts.failWrites = false;
+      // He discards Monday's workout.
+      await tapVisible(tester, _discard);
+      await tapVisible(tester, _confirm);
+      expect(_card, findsNothing);
+
+      // A change of time zone makes it Monday again, and he starts
+      // Monday's workout anew.
+      clock.time = DateTime(2026, 11, 9, 20);
+      await backgroundAndResume(tester);
+      await tapVisible(tester, trainTodayRow);
+      await startWorkout(tester);
+      expect(find.text(workoutSaveFailedNotice), findsNothing);
+
+      await showOnWorkoutPage(tester, finishWorkoutButton);
+      await tester.tap(finishWorkoutButton);
+      await tester.pumpAndSettle();
+      expect(find.text(workoutSaveFailedNotice), findsNothing);
+      await tapVisible(tester, _finishAnyway);
+      expect(lockedSummary, findsOneWidget);
+      final replacement = (await app.savedSession(tester, _monday))!;
+      expect(replacement.id, isNot('mon'));
+      expect(replacement.finished, isTrue);
+    });
+
+    testWidgets('Remove on a reopened page waits for what he typed in the row '
+        'on the earlier opening: if that fails, the row stays and the page '
+        'says so', (tester) async {
+      final app = await _withMondayLeftOpen(tester, log: _oneSet);
+      final workouts = app.store.workouts as TestWorkoutRepository;
+      await tapVisible(tester, _card);
+      await showOnWorkoutPage(tester, addSetButton(0));
+      await tester.tap(addSetButton(0));
+      await tester.pumpAndSettle();
+      expect(
+        (await app.savedSession(tester, _monday))!.exercises.first.sets,
+        hasLength(4),
+      );
+
+      // He types in the new row while storage is slow, and leaves.
+      workouts.hold();
+      await typeNumber(tester, repsField(0, 3), '6');
+      await _backToTrain(tester);
+      // He opens it again before the write has failed: the store still
+      // holds the row empty, so Remove is offered.
+      await tapVisible(tester, _card);
+      await showOnWorkoutPage(tester, removeSetButton(0, 3));
+      workouts.failNextWrite = true;
+      await tester.tap(removeSetButton(0, 3));
+      await tester.pump();
+      workouts.release();
+      await tester.pumpAndSettle();
+
+      // The row stays, for him to type in again, and the page says so.
+      expect(
+        (await app.savedSession(tester, _monday))!.exercises.first.sets,
+        hasLength(4),
+      );
+      await tester.drag(workoutScrollable, const Offset(0, 3000));
+      await tester.pumpAndSettle();
+      expect(find.text(workoutSaveFailedNotice), findsOneWidget);
+      await typeNumber(tester, repsField(0, 3), '6');
+      expect(
+        (await app.savedSession(
+          tester,
+          _monday,
+        ))!.exercises.first.sets.last.reps,
+        6,
+      );
+    });
+
+    testWidgets('a failure kept for an added row that is then removed holds '
+        'nothing up: Finish goes on', (tester) async {
+      final app = await _withMondayLeftOpen(tester, log: _everySet);
+      await tapVisible(tester, _card);
+      await showOnWorkoutPage(tester, addSetButton(0));
+      await tester.tap(addSetButton(0));
+      await tester.pumpAndSettle();
+      final added = (await app.savedSession(
+        tester,
+        _monday,
+      ))!.exercises.first.sets.last;
+      await _backToTrain(tester);
+      // As an earlier opening of the page leaves it: a change to the
+      // added row that could not be stored, one Remove does not wait on.
+      final writes = ProviderScope.containerOf(
+        tester.element(find.byType(TrainPage)),
+      ).read(workoutWritesProvider);
+      await tester.runAsync(
+        () => writes.add(
+          _monday,
+          () => Future<void>.error(StateError('refused')),
+          change: SetChange.tick(added.id),
+          sessionId: 'mon',
+        ),
+      );
+
+      await tapVisible(tester, _card);
+      await showOnWorkoutPage(tester, removeSetButton(0, 3));
+      await tester.tap(removeSetButton(0, 3));
+      await tester.pumpAndSettle();
+      expect(
+        (await app.savedSession(tester, _monday))!.exercises.first.sets,
+        hasLength(3),
+      );
+
+      await showOnWorkoutPage(tester, finishWorkoutButton);
+      await tester.tap(finishWorkoutButton);
+      await tester.pumpAndSettle();
+      expect(find.text(workoutSaveFailedNotice), findsNothing);
+      expect(lockedSummary, findsOneWidget);
+      expect((await app.savedSession(tester, _monday))!.finished, isTrue);
     });
   });
 
