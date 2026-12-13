@@ -344,6 +344,23 @@
       ]
     },
     {
+      "id": "rest-day-note-schema",
+      "type": "decision",
+      "label": "Where the database change for a rest-day activity note goes, beside the S4a stack's versions",
+      "waitingOn": "maintainer-decision",
+      "detail": "The note of his own activity on a rest day needs a new schema version. In an open record: A: added once the S4a stack is merged, as version 7 (Claude's pick). B: added on main now as version 5, and the S4a stack renumbered. C: built on top of slice 4 as version 7, in the S4a stack.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-13-rest-day-note-schema-version.md",
+      "work": "An optional or extra activity on a rest day",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-13-rest-day-note-schema-version.md"
+        }
+      ]
+    },
+    {
       "id": "c-today-creed",
       "type": "decision",
       "label": "What the My Creed box is, and where his creed is kept",
@@ -3466,13 +3483,23 @@
           ]
         },
         {
-          "label": "An optional or extra activity on a rest day",
+          "label": "The optional fourth day's workout, started the quiet way while the day is off",
           "state": "remaining",
           "work": [
             "An optional or extra activity on a rest day"
           ],
           "blockedBy": [
             "rest-day-activity"
+          ]
+        },
+        {
+          "label": "His own activity on a rest day, in a few words",
+          "state": "remaining",
+          "work": [
+            "An optional or extra activity on a rest day"
+          ],
+          "blockedBy": [
+            "rest-day-note-schema"
           ]
         },
         {
