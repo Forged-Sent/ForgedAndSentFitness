@@ -312,14 +312,12 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
       view.session == null &&
       (view.planDay?.isTrain ?? false);
 
-  Future<void> _finish() async {
-    // The workout on screen when he tapped: it is the one checked and
-    // finished, whatever the day shows by the time the saves are done.
-    final tappedOn = ref
-        .read(workoutViewModelProvider(_key))
-        .value
-        ?.session
-        ?.id;
+  /// [tappedOn] is the id of the workout the Finish button was drawn for:
+  /// the one on screen when he tapped. It is the one checked and finished,
+  /// whatever the day shows by then. On a page opened by an id it is that
+  /// id. It is not read again at the tap: a later workout of the same day
+  /// can reach the view model a moment before the page is drawn again.
+  Future<void> _finish(String tappedOn) async {
     // When he tapped: the time the workout is finished at, however long
     // the saves and the check before it take.
     final tappedAt = ref.read(clockProvider).now();
@@ -349,7 +347,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
   bool _boxesClosed(WorkoutSession session) =>
       _finishing || _finished == session.id;
 
-  Future<void> _finishNow(String? tappedOn, DateTime tappedAt) async {
+  Future<void> _finishNow(String tappedOn, DateTime tappedAt) async {
     // A workout is locked as the store holds it, so two things come first.
     // Every set he entered has to be stored: one the store does not hold
     // would be lost for good. And the check below is made on the session
@@ -729,7 +727,8 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
           child: FsButton(
             key: const ValueKey<String>('fs-finish-workout'),
             label: 'Finish workout',
-            onPressed: _busy ? null : _finish,
+            // Bound to the workout this button is drawn for: see [_finish].
+            onPressed: _busy ? null : () => _finish(session.id),
           ),
         ),
       ],

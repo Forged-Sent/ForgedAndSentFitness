@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forged_and_sent/src/core/clock.dart' show clockCheckInterval;
 import 'package:forged_and_sent/src/core/local_date.dart';
@@ -13,6 +14,8 @@ import 'package:forged_and_sent/src/features/workout/domain/workout_session.dart
 import 'package:forged_and_sent/src/features/workout/presentation/train_page.dart';
 import 'package:forged_and_sent/src/features/workout/presentation/workout_page.dart';
 import 'package:forged_and_sent/src/features/workout/presentation/workout_prayer_dialog.dart';
+import 'package:forged_and_sent/src/features/workout/presentation/workout_view_model.dart'
+    show WorkoutKey, workoutViewModelProvider;
 
 import '../../support/fs_test_support.dart';
 import 'workout_repository_contract.dart' show exercise, newSession;
@@ -113,6 +116,95 @@ Future<void> _typeAtTop(
   if (failing != null) failing.failWrites = true;
   await tester.enterText(field, text);
   await tester.pumpAndSettle();
+}
+
+/// A workout of Monday started a minute after [liftingEvening] on his other
+/// phone, as sync would store it: in progress and started last, so it is
+/// the one the day shows from then on. Its one lift is named so that a
+/// question about its sets would say so.
+WorkoutSession _laterWorkoutOfTheDay(String ownerId) {
+  final later = liftingEvening.add(const Duration(minutes: 1));
+  final made = newSession(
+    'w-later',
+    later,
+    owner: ownerId,
+    exercises: <SessionExercise>[
+      exercise(
+        'w-later-lift',
+        position: 0,
+        movementId: 'Bench Press',
+        name: 'The later lift',
+      ),
+    ],
+  );
+  return WorkoutSession(
+    id: made.id,
+    ownerId: made.ownerId,
+    day: _monday,
+    program: made.program,
+    planDay: made.planDay,
+    planWeek: made.planWeek,
+    title: made.title,
+    sessionType: made.sessionType,
+    minutes: made.minutes,
+    startedAtUtc: later.toUtc(),
+    startUtcOffset: later.timeZoneOffset,
+    finishEventId: '${made.id}-finish',
+    exercises: made.exercises,
+  );
+}
+
+/// Stores the later workout of the day and lets the workout page's view
+/// model take it in, without drawing the page again: what the page shows
+/// is still the workout it showed before, as in the moment between the
+/// store's answer and the next frame. Fails if the view model did not
+/// take the later workout in.
+Future<void> _laterWorkoutReachesTheModelOnly(
+  WidgetTester tester,
+  TestWorkoutRepository workouts,
+  String ownerId,
+) async {
+  await tester.runAsync(
+    () => workouts.storeOtherWorkout(_laterWorkoutOfTheDay(ownerId)),
+  );
+  final container = ProviderScope.containerOf(
+    tester.element(find.byType(WorkoutPage)),
+  );
+  final model = workoutViewModelProvider(const WorkoutKey(_monday));
+  // No frame is drawn here: idle runs what is waiting, and reading the
+  // view model has it rebuilt from the store's new answer.
+  for (
+    var i = 0;
+    i < 20 && container.read(model).value?.session?.id != 'w-later';
+    i++
+  ) {
+    await tester.idle();
+  }
+  expect(
+    container.read(model).value?.session?.id,
+    'w-later',
+    reason: 'the view model holds the later workout before the tap',
+  );
+}
+
+/// Every set of [session] logged in the store: a lift's reps and weight,
+/// a timed set's seconds, a tick row ticked. Finish then asks nothing.
+Future<void> _logEverySet(
+  TestWorkoutRepository workouts,
+  WorkoutSession session,
+) async {
+  for (final exercise in session.exercises) {
+    for (final set in exercise.sets) {
+      if (exercise.measure == SetMeasure.tick) {
+        await workouts.setTicked(set.id, ticked: true);
+        continue;
+      }
+      await workouts.setReps(set.id, 5);
+      if (exercise.weightMode != WeightMode.none) {
+        await workouts.setWeight(set.id, 100);
+      }
+    }
+  }
 }
 
 String _trainStatus(WidgetTester tester) => _text(
@@ -2291,6 +2383,98 @@ void main() {
       );
       expect(stored!.$1!.finished, isTrue);
       expect(stored.$1!.exercises.first.sets.first.reps, 5);
+      expect(stored.$2!.finished, isFalse);
+    });
+
+    testWidgets('Finish acts on the workout the page shows when he taps it, '
+        'even when a later workout of the same day has reached the view '
+        'model and the page is not yet drawn again (S4a slice 4, '
+        'overnight 20\'s High)', (tester) async {
+      final app = await pumpApp(tester, clock: TestClock(liftingEvening));
+      await openTodaysWorkout(tester);
+      await startWorkout(tester);
+      final workouts = app.store.workouts as TestWorkoutRepository;
+      final shown = (await app.savedSession(tester, _monday))!;
+      // Every set of the workout on screen is logged, so Finish locks it
+      // without a question.
+      await tester.runAsync(() => _logEverySet(workouts, shown));
+      await tester.pumpAndSettle();
+      await showOnWorkoutPage(tester, finishWorkoutButton);
+      final lastRow = find.byKey(
+        ValueKey<String>('fs-workout-row-exercise-${shown.exercises.last.id}'),
+      );
+      expect(lastRow, findsOneWidget);
+
+      await _laterWorkoutReachesTheModelOnly(tester, workouts, shown.ownerId);
+      // The page on screen is still the workout he started.
+      expect(lastRow, findsOneWidget);
+      await tester.tap(finishWorkoutButton);
+      await tester.pumpAndSettle();
+
+      // No question about the later workout's empty sets: the one on
+      // screen, every set logged, was checked and locked.
+      expect(find.byType(FsDialog), findsNothing);
+      final stored = await tester.runAsync(
+        () async => (
+          await workouts.readSessionById(shown.id),
+          await workouts.readSessionById('w-later'),
+        ),
+      );
+      expect(stored!.$1!.finished, isTrue);
+      expect(stored.$2!.finished, isFalse);
+    });
+
+    testWidgets('the check before the lock reads the workout he tapped '
+        'Finish on, not the workout the day shows by then (S4a slice 4, '
+        'W20)', (tester) async {
+      final app = await pumpApp(tester, clock: TestClock(liftingEvening));
+      await openTodaysWorkout(tester);
+      await startWorkout(tester);
+      final workouts = app.store.workouts as TestWorkoutRepository;
+      final shown = (await app.savedSession(tester, _monday))!;
+      // Set 1 of the first lift has reps and no weight: it has to be fixed
+      // before this workout is locked.
+      await typeNumber(tester, repsField(0, 0), '5');
+      await showOnWorkoutPage(tester, finishWorkoutButton);
+
+      await _laterWorkoutReachesTheModelOnly(tester, workouts, shown.ownerId);
+      await tester.tap(finishWorkoutButton);
+      await tester.pumpAndSettle();
+
+      // The check is the tapped workout's: its set 1 needs its weight. The
+      // later workout, whose sets are all empty, would have asked whether
+      // to finish without them.
+      expect(
+        find.byKey(const ValueKey<String>('fs-finish-fix')),
+        findsOneWidget,
+      );
+      expect(
+        find.text('• ${shown.exercises.first.name}, Set 1: add the weight'),
+        findsOneWidget,
+      );
+      // The page itself now shows the later workout, the day's; the
+      // question does not name it.
+      expect(
+        find.descendant(
+          of: find.byType(FsDialog),
+          matching: find.textContaining('The later lift'),
+        ),
+        findsNothing,
+      );
+      expect(
+        find.byKey(const ValueKey<String>('fs-finish-anyway')),
+        findsNothing,
+      );
+      await tester.tap(find.byKey(const ValueKey<String>('fs-finish-fix')));
+      await tester.pumpAndSettle();
+
+      final stored = await tester.runAsync(
+        () async => (
+          await workouts.readSessionById(shown.id),
+          await workouts.readSessionById('w-later'),
+        ),
+      );
+      expect(stored!.$1!.finished, isFalse);
       expect(stored.$2!.finished, isFalse);
     });
 
