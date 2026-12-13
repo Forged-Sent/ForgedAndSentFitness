@@ -310,6 +310,38 @@
       ]
     },
     {
+      "id": "workout-left-open-reminder",
+      "type": "decision",
+      "label": "Whether he is reminded of a workout in progress that has had no change for some time",
+      "waitingOn": "maintainer-decision",
+      "detail": "Asked with the answer to never-finished. In an open record: A: no reminder, the card on Train only. B: one reminder from the phone two hours after his last change, only if he allowed the rest alert (Claude's pick). C: the same, asking for the permission at Amen. D: a push from a server, against W1.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-12-reminder-for-a-workout-left-open.md",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-12-reminder-for-a-workout-left-open.md"
+        }
+      ]
+    },
+    {
+      "id": "workout-length",
+      "type": "decision",
+      "label": "Whether he may change how long a workout lasted, and within what limits",
+      "waitingOn": "maintainer-decision",
+      "detail": "Asked with the answer to never-finished. In an open record: A: no, Amen to Finish. B: before it is locked, he may make it shorter, never under one minute a set (Claude's pick). C: at any time on the locked summary.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-12-change-a-workouts-length.md",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-12-change-a-workouts-length.md"
+        }
+      ]
+    },
+    {
       "id": "reorder",
       "type": "decision",
       "label": "Reordering exercises: for that session only, and do the two lifts of a superset move as one?",
@@ -3992,6 +4024,20 @@
           ],
           "blockedBy": [
             "never-finished"
+          ]
+        },
+        {
+          "label": "A reminder of a workout left in progress",
+          "state": "remaining",
+          "blockedBy": [
+            "workout-left-open-reminder"
+          ]
+        },
+        {
+          "label": "Change how long a workout lasted",
+          "state": "remaining",
+          "blockedBy": [
+            "workout-length"
           ]
         },
         {
