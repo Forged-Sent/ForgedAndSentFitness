@@ -4017,13 +4017,45 @@
           ]
         },
         {
-          "label": "A workout that is never finished does not stay 'in progress' for good",
-          "state": "remaining",
+          "label": "A workout that is never finished does not stay 'in progress' for good: Finish now and Discard on Train's card",
+          "state": "built",
+          "source": "mobile/lib/src/features/workout/presentation/train_page.dart",
           "work": [
             "A workout that is never finished"
           ],
-          "blockedBy": [
-            "never-finished"
+          "tests": [
+            {
+              "path": "mobile/test/features/workout/train_finish_or_discard_test.dart",
+              "contains": "has \"Finish now\" and \"Discard\" under the way back into the "
+            },
+            {
+              "path": "mobile/test/features/workout/train_finish_or_discard_test.dart",
+              "contains": "asks first; \"Keep it\" and Android back keep the workout"
+            },
+            {
+              "path": "mobile/test/features/workout/train_finish_or_discard_test.dart",
+              "contains": "once he confirms, deletes the workout with its sets and "
+            },
+            {
+              "path": "mobile/test/features/workout/train_finish_or_discard_test.dart",
+              "contains": "goes through the workout page\\'s own Finish: blank sets are "
+            },
+            {
+              "path": "mobile/test/features/workout/train_finish_or_discard_test.dart",
+              "contains": "a set that must be fixed first finishes nothing: the page "
+            },
+            {
+              "path": "mobile/test/features/workout/train_finish_or_discard_test.dart",
+              "contains": "at 3.12 times on an iPhone SE every word on the card and in "
+            },
+            {
+              "path": "mobile/test/features/workout/train_finish_or_discard_test.dart",
+              "contains": "at the default size the buttons take their own room under "
+            },
+            {
+              "path": "mobile/test/features/workout/drift_workout_repository_test.dart",
+              "contains": "discard, close the database, reopen: the session, its exercises "
+            }
           ]
         },
         {
