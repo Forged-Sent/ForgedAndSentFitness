@@ -297,7 +297,7 @@
       "type": "decision",
       "label": "How long a started workout may stay open, and what happens to it then",
       "waitingOn": "maintainer-decision",
-      "detail": "A started session stays open with no limit; the only way to clear it is to finish it. In an open record: A: he ends it himself, Finish now or Discard (Claude's pick). B: it closes by itself the next day, kept as not finished. C: no limit.",
+      "detail": "Decided 2026-12-12: A, he ends it himself: the Workout in progress card on Train gets Finish now, which counts it on the day he started, and Discard, which deletes it with its sets after he confirms. The other choices were B, it closes by itself the next day, kept as not finished, and C, no limit.",
       "prompts": [
         "p17"
       ],

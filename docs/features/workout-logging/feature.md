@@ -89,7 +89,7 @@ The emulator test has to run on a lifting day whatever day it really is, so `sta
 
 **Known gaps, on the [work board](../../knowledge/WORK.md)**
 
-- A workout that is never finished stays "in progress" on Train for good.
+- A workout that is never finished stays "in progress" on Train for good. The maintainer decided on 2026-12-12 what ends it (record [`2026-12-05-workout-never-finished`](../../decisions/2026-12-05-workout-never-finished.md), choice A): he ends it himself. The "Workout in progress" card gets two buttons: "Finish now", which finishes it as finishing does today and counts it on the day he started, and "Discard", which deletes it with its sets after he confirms. If he taps neither, the card stays.
 - The rest timer's alert comes late on Android when he left the app or locked the phone more than about a minute before zero: from 41 seconds to 2 minutes 14 seconds late, measured. That holds on Android 14 and later until he switches the phone's "Alarms & reminders" on for the app, which a button on the workout page opens; with it on, the alert came 1.0 second after zero (the proposed addition below).
 
 **What must not change**
@@ -347,7 +347,7 @@ Android gave each inexact alarm a window of three quarters of the time that was 
 - **The check before a workout and Stop · Pain on every lift** are FNS-008, proposed in pull request #109. The prototype's "Before you lift" card (sleep and stress) is not proposed apart from it.
 - **A timer on each timed set, timed rounds and the in-app keypad** are FNS-009, proposed in pull request #109.
 - **Plan setup, equipment, the other programs, swaps for a body area and Foundation** are FNS-007, proposed in pull request #109.
-- **A workout never finished**, **reordering exercises**, **the two additions above** and **the rest alert** are the open records `2026-12-05-workout-never-finished`, `2026-12-05-reorder-exercises`, `2026-12-05-fns-004-add-a-set-and-supersets` and `2026-12-05-adr-0011-and-the-rest-alert-addition`. What the optional fourth day offers on this page is the open record `2026-12-05-rest-day-activity`.
+- **A workout never finished** was decided on 2026-12-12, choice A (record [`2026-12-05-workout-never-finished`](../../decisions/2026-12-05-workout-never-finished.md)): he ends it himself, with "Finish now" or "Discard" on Train's "Workout in progress" card (under "Known gaps" above). **Reordering exercises**, **the two additions above** and **the rest alert** are the open records `2026-12-05-reorder-exercises`, `2026-12-05-fns-004-add-a-set-and-supersets` and `2026-12-05-adr-0011-and-the-rest-alert-addition`. What the optional fourth day offers on this page is the open record `2026-12-05-rest-day-activity`.
 - **Points.** Point values stay hidden until server scoring exists (Q5), apart from the preview switch Q5 allows, off by default and labelled "Points: preview, not official", which FNS-002 already has and nothing below extends; points for a PR are part of S4b's rule set (FNS-006); the Instagram share stays out until scoring is decided (Q1). Nothing below awards a point.
 - **The exercise page** that a lift's name opens is its own proposed contract, [FNS-020](../exercise-detail/feature.md), added with this section.
 
