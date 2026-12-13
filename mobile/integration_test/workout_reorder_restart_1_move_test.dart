@@ -44,8 +44,9 @@ void main() {
     await pumpUntilFound(tester, workoutClock);
 
     // The workout starts in the plan's order, with its superset last.
-    final plan = await planOrder(tester, clock);
     final started = (await storedSession(tester, clock))!;
+    final plan = fixedPlanOrder(started.title);
+    expect(await planOrder(tester, clock), plan);
     expect(<String>[for (final e in started.exercises) e.name], plan);
     expect(started.superset, <int>[5, 6]);
 

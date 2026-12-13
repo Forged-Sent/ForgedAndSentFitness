@@ -43,6 +43,58 @@ Finder cardOf(Finder field) => find.ancestor(
   }),
 );
 
+/// The plan's order of each workout a new member's plan can open on (plan
+/// day 1 on a Monday, day 3 on a Wednesday, day 5 on a Friday), by the
+/// workout's title: the names a full gym gives its seven movements, as
+/// the bundled program lists them. Written out here and not read from the
+/// app, so a plan the app changed, or read back changed after the restart,
+/// fails the test.
+const Map<String, List<String>> planOrderByTitle = <String, List<String>>{
+  // Plan day 1.
+  'Full Body A: Back Squat': <String>[
+    'Barbell Back Squat',
+    'Dumbbell Bench Press',
+    'Barbell Bent-Over Row',
+    'Barbell Romanian Deadlift',
+    'Cable Face Pull',
+    'Cable Curl',
+    'Cable Overhead Triceps Extension',
+  ],
+  // Plan day 3.
+  'Full Body B: Deadlift': <String>[
+    'Barbell Deadlift',
+    'Barbell Overhead Press',
+    'Pull-Up',
+    'Dumbbell Split Squat',
+    'Cable Face Pull',
+    'Incline Dumbbell Curl',
+    'Cable Triceps Kickback',
+  ],
+  // Plan day 5.
+  'Full Body C: Bench Press': <String>[
+    'Barbell Bench Press',
+    'Hack Squat Machine',
+    'Barbell Pendlay Row',
+    'Cable Lateral Raise',
+    'Seated Leg Curl Machine',
+    'Preacher Curl Machine',
+    'Cable Triceps Pushdown',
+  ],
+};
+
+/// The plan's order for the workout titled [title], from [planOrderByTitle].
+List<String> fixedPlanOrder(String title) {
+  final order = planOrderByTitle[title];
+  expect(
+    order,
+    isNotNull,
+    reason:
+        '"$title" is not one of the three workouts a new plan opens on. '
+        'Start with the app not installed.',
+  );
+  return order!;
+}
+
 /// The names of the plan's exercises for the day the clock shows, in the
 /// plan's order, read from the app's own plan and program. The plan is
 /// never changed by a reorder, so this is the order next week brings back.

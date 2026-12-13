@@ -27,9 +27,10 @@ void main() {
           'workout_reorder_restart_1_move_test first, with --no-uninstall, '
           'on the same day.',
     );
-    final plan = await planOrder(tester, clock);
+    // The order the first half saw, written out, not read again here.
+    final plan = fixedPlanOrder(found!.title);
     final expected = reorderedPlan(plan);
-    expect(<String>[for (final e in found!.exercises) e.name], expected);
+    expect(<String>[for (final e in found.exercises) e.name], expected);
     expect(found.superset, <int>[4, 5]);
     expect(
       <int>[for (final e in found.exercises) e.position],
