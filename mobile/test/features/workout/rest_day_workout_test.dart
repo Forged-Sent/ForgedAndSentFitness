@@ -7,9 +7,11 @@ import 'package:forged_and_sent/src/core/event_id.dart';
 import 'package:forged_and_sent/src/core/local_date.dart';
 import 'package:forged_and_sent/src/design/fs_box_row.dart';
 import 'package:forged_and_sent/src/design/fs_button.dart';
+import 'package:forged_and_sent/src/design/fs_card.dart';
 import 'package:forged_and_sent/src/design/fs_chevron_row.dart';
 import 'package:forged_and_sent/src/design/fs_label_caps.dart';
 import 'package:forged_and_sent/src/design/fs_progress_ring.dart';
+import 'package:forged_and_sent/src/design/fs_tokens.dart';
 import 'package:forged_and_sent/src/features/journal/data/memory_journal_repository.dart';
 import 'package:forged_and_sent/src/features/settings/data/settings_repository.dart';
 import 'package:forged_and_sent/src/features/today/data/memory_day_repository.dart';
@@ -297,6 +299,86 @@ void main() {
       (await app.savedDay(tester, _saturday)).isDone(DayItems.workout),
       isFalse,
     );
+  });
+
+  testWidgets('at the default size only the fourth day\'s card grows, by '
+      'its button and the 8 points above it, then by its row and the 12 '
+      'above that; Sunday\'s and a lifting day\'s cards and Today stay as '
+      'they were', (tester) async {
+    final app = await _pumpOn(tester, DateTime(2026, 11, 14, 9));
+    final todayCard = find.ancestor(
+      of: _trainStatus,
+      matching: find.byType(FsCard),
+    );
+    final weekCard = find.ancestor(
+      of: find.text('Your week'),
+      matching: find.byType(FsCard),
+    );
+    final message = find.byKey(const ValueKey<String>('fs-train-message'));
+
+    /// What stands at the foot of today's card: [last], then the card's
+    /// own padding, then the gap of a block, then "Your week".
+    void expectFoot(Finder last) {
+      final card = tester.getRect(todayCard);
+      expect(card.bottom - tester.getRect(last).bottom, FsSpacing.card);
+      expect(tester.getRect(weekCard).top - card.bottom, FsSpacing.block);
+    }
+
+    // Today's Workout box, before anything is started.
+    await showBox(tester, 't_workout');
+    final boxBefore = tester.getRect(box('t_workout'));
+
+    // Saturday, before the start: the line, 8 points, the button.
+    await openTab(tester, 'Train');
+    expect(
+      tester.getRect(_optionalButton).top - tester.getRect(message).bottom,
+      8,
+    );
+    expectFoot(_optionalButton);
+
+    // After the start: the line, 12 points, the row back into it.
+    await tester.tap(_optionalButton);
+    await tester.pumpAndSettle();
+    await startWorkout(tester);
+    await tester.tap(find.text('‹ BACK'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.getRect(trainTodayRow).top - tester.getRect(message).bottom,
+      12,
+    );
+    expectFoot(trainTodayRow);
+
+    // Finished: the same.
+    await tester.tap(trainTodayRow);
+    await tester.pumpAndSettle();
+    await _finish(tester);
+    await tester.tap(find.text('‹ BACK'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.getRect(trainTodayRow).top - tester.getRect(message).bottom,
+      12,
+    );
+    expectFoot(trainTodayRow);
+
+    // Today's Workout box stands where it stood.
+    await openTab(tester, 'Today');
+    await scrollTodayToTop(tester);
+    await showBox(tester, 't_workout');
+    expect(tester.getRect(box('t_workout')), boxBefore);
+
+    // Sunday: nothing under the line.
+    app.clock.time = DateTime(2026, 11, 15, 9);
+    await backgroundAndResume(tester);
+    await openTab(tester, 'Train');
+    expect(_optionalButton, findsNothing);
+    expectFoot(message);
+
+    // A lifting day: nothing under the row of the day's session.
+    app.clock.time = DateTime(2026, 11, 16, 9);
+    await backgroundAndResume(tester);
+    await openTab(tester, 'Train');
+    expect(message, findsNothing);
+    expectFoot(trainTodayRow);
   });
 
   testWidgets('midnight passes while the day\'s page is open: Amen starts '
