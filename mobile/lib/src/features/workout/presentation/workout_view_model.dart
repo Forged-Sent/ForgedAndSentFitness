@@ -483,16 +483,6 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
   /// The store, read now. See [_write].
   WorkoutRepository get _workouts => ref.read(localStoreProvider).workouts;
 
-  /// The program, for the finish: null if it cannot be read. The answer
-  /// never fails, so it can wait its turn behind the writes before it with
-  /// no error left unheard.
-  Future<WorkoutLibrary?> _libraryForFinish() => ref
-      .read(workoutLibraryProvider.future)
-      .then<WorkoutLibrary?>(
-        (WorkoutLibrary library) => library,
-        onError: (Object _) => null,
-      );
-
   Future<bool> setReps(String setId, int? reps) {
     final workouts = _workouts;
     return _write(() => workouts.setReps(setId, reps));
@@ -649,17 +639,17 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
   }
 
   /// Finishes the session on this page. It checks the Workout box of the
-  /// day the session was started on, also after midnight, unless his plan
-  /// gives that day to rest (record `2026-12-05-rest-day-activity`,
-  /// choice A). Finishing twice records one completion. Returns false if
-  /// it could not be saved.
+  /// day the session was started on, also after midnight. Finishing twice
+  /// records one completion. Returns false if it could not be saved.
   ///
-  /// Whether the day is a rest day is read from his plan as the store
-  /// holds it when the finish has its turn, the plan Today reads for the
-  /// box's words, so the box and its words agree. If the plan or the
-  /// program cannot be read, that cannot be told, and nothing is finished:
-  /// the workout stays open and the page says it did not save, as for any
-  /// finish that fails.
+  /// One exception (record `2026-12-05-rest-day-activity`, choice A): the
+  /// fourth day's workout ([WorkoutSession.fourthDayWorkout], read from
+  /// the session's own copy) checks no box while his plan has the fourth
+  /// day off. For that workout alone the plan is read, as the store holds
+  /// it when the finish has its turn; if it cannot be read, nothing is
+  /// finished and the page says it did not save. Every other workout
+  /// finishes from its own copy and the day's boxes, and reads nothing
+  /// else.
   ///
   /// It takes its turn behind every change already made to the session,
   /// on this page or on an earlier opening of it, whether or not those
@@ -677,19 +667,17 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
     final alerts = _alerts;
     final now = ref.read(clockProvider).now();
     final ownerId = ref.read(localStoreProvider).ownerId;
-    final library = _libraryForFinish();
-    final saved = await _write(() async {
-      // His plan as the store holds it when the finish has its turn: the
-      // plan Today reads for the box's words. A member with no plan has
-      // no rest day, as on Today.
-      final plan = await workouts.readPlan(ownerId);
-      final program = await library;
-      if (program == null) {
-        throw StateError('Whether the day is a rest day cannot be told.');
-      }
-      final restDay = plan != null && program.dayFor(plan, session.day).isRest;
-      await workouts.finishSession(session.id, now, restDay: restDay);
-    });
+    final saved = await _write(
+      session.fourthDayWorkout
+          ? () async {
+              // His plan as the store holds it when the finish has its
+              // turn. A member with no plan has no rest day, as on Today.
+              final plan = await workouts.readPlan(ownerId);
+              final restDay = plan != null && !plan.fourthDay;
+              await workouts.finishSession(session.id, now, restDay: restDay);
+            }
+          : () => workouts.finishSession(session.id, now),
+    );
     // A rest left running stops with the workout, and its alert with it.
     unawaited(alerts.sync());
     if (saved && ref.mounted) {

@@ -217,6 +217,9 @@ class PlannedWorkout {
   /// `Core`, `Recovery`, `Optional` or `Rest`.
   final String sessionType;
 
+  /// The type the program gives the optional fourth day, and no other day.
+  static const String optionalType = 'Optional';
+
   final String title;
   final int minutes;
   final List<PlannedExercise> exercises;

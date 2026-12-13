@@ -239,6 +239,13 @@ class WorkoutSession {
   final String sessionType;
   final int minutes;
 
+  /// Whether this is the workout the program holds for the optional fourth
+  /// day, read from the session's own copy: the program gives the type
+  /// "Optional" to that day and to no other, which a test holds the
+  /// bundled program to. Only such a workout can have been started on a
+  /// rest day (record `2026-12-05-rest-day-activity`, choice A).
+  bool get fourthDayWorkout => sessionType == plan.PlannedWorkout.optionalType;
+
   /// When Amen was tapped, and the phone's offset from UTC at that moment.
   final DateTime startedAtUtc;
   final Duration startUtcOffset;

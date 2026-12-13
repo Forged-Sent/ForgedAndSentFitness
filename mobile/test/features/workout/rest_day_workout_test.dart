@@ -96,11 +96,13 @@ Future<void> _expectRestDayBox(WidgetTester tester) async {
   expect(row.onTap, isNull);
 }
 
-/// A store whose plan can be read until the test says it is lost.
+/// A store whose plan can be read until the test says it is lost. It
+/// counts the single reads of the plan.
 class _PlanLost extends MemoryWorkoutRepository {
   _PlanLost(super.days);
 
   bool lost = false;
+  int planReads = 0;
 
   @override
   Stream<WorkoutPlan?> watchPlan(String ownerId) => lost
@@ -108,9 +110,12 @@ class _PlanLost extends MemoryWorkoutRepository {
       : super.watchPlan(ownerId);
 
   @override
-  Future<WorkoutPlan?> readPlan(String ownerId) => lost
-      ? Future<WorkoutPlan?>.error(StateError('The plan cannot be read.'))
-      : super.readPlan(ownerId);
+  Future<WorkoutPlan?> readPlan(String ownerId) {
+    planReads++;
+    return lost
+        ? Future<WorkoutPlan?>.error(StateError('The plan cannot be read.'))
+        : super.readPlan(ownerId);
+  }
 
   @override
   Future<WorkoutPlan> ensurePlan(
@@ -404,6 +409,111 @@ void main() {
       await days.eventsFor(store.ownerId, _saturday, DayItems.workout),
       isEmpty,
     );
+  });
+
+  group('a finish reads nothing but the workout\'s own copy, unless that '
+      'copy is the fourth day\'s workout', () {
+    late MemoryDayRepository days;
+    late _PlanLost workouts;
+    late LocalStore store;
+    late TestClock clock;
+    var issued = 0;
+
+    setUp(() async {
+      days = MemoryDayRepository();
+      workouts = _PlanLost(days);
+      store = LocalStore(
+        ownerId: 'local-test',
+        days: days,
+        journal: MemoryJournalRepository(),
+        settings: MemorySettingsRepository(),
+        workouts: workouts,
+        close: () async {},
+      );
+      await workouts.ensurePlan(
+        store.ownerId,
+        () => WorkoutPlan.startingFor(_monday),
+      );
+      clock = TestClock(liftingEvening);
+    });
+
+    ProviderContainer open({required bool programReadable}) {
+      final container = ProviderContainer(
+        overrides: [
+          localStoreProvider.overrideWithValue(store),
+          clockProvider.overrideWithValue(clock),
+          eventIdProvider.overrideWithValue(() => 'id${++issued}'),
+          workoutLibraryProvider.overrideWith(
+            (ref) async => programReadable
+                ? loadBundledWorkoutLibrary()
+                : throw StateError('The program cannot be read.'),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      return container;
+    }
+
+    /// Starts the workout of [day] while everything can be read.
+    Future<void> startOn(LocalDate day) async {
+      final provider = workoutViewModelProvider(day);
+      final container = open(programReadable: true);
+      container.listen(provider, (_, _) {});
+      await container.read(provider.future);
+      expect(
+        await container.read(provider.notifier).start(),
+        StartOutcome.started,
+      );
+    }
+
+    Future<bool> finishOn(LocalDate day, {required bool programReadable}) {
+      final provider = workoutViewModelProvider(day);
+      final container = open(programReadable: programReadable);
+      container.listen(provider, (_, _) {});
+      return container
+          .read(provider.future)
+          .then((_) => container.read(provider.notifier).finish());
+    }
+
+    test('a lifting day\'s workout finishes and checks its box with the '
+        'plan and the program unreadable, and the plan is not read', () async {
+      await startOn(_monday);
+
+      workouts.lost = true;
+      workouts.planReads = 0;
+      expect(await finishOn(_monday, programReadable: false), isTrue);
+
+      expect(
+        (await workouts.readSession(store.ownerId, _monday))!.finished,
+        isTrue,
+      );
+      expect(
+        (await days.watchDay(store.ownerId, _monday).first).isDone(
+          DayItems.workout,
+        ),
+        isTrue,
+      );
+      expect(workouts.planReads, 0);
+    });
+
+    test('the fourth day\'s workout finishes, and checks no box, with the '
+        'program unreadable: only the plan is read for it', () async {
+      clock.time = DateTime(2026, 11, 14, 9);
+      await startOn(_saturday);
+
+      workouts.planReads = 0;
+      expect(await finishOn(_saturday, programReadable: false), isTrue);
+
+      expect(
+        (await workouts.readSession(store.ownerId, _saturday))!.finished,
+        isTrue,
+      );
+      expect(
+        await days.eventsFor(store.ownerId, _saturday, DayItems.workout),
+        isEmpty,
+      );
+      expect(workouts.planReads, 1);
+    });
   });
 
   for (final (name, size, scale) in <(String, Size, double)>[
