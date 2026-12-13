@@ -91,6 +91,18 @@ void main() {
     ).read(restAlertsProvider).allowed();
     await dragToTop(tester, scrollableOf(WorkoutPage));
     final off = find.byKey(const ValueKey<String>('fs-rest-alerts-off'));
+    // At larger text sizes the page's top can fill the screen even with the
+    // page at its top, and the list has not built the line below it: the
+    // list is moved until it is on the screen. At the default size this
+    // does nothing.
+    if (!allowed) {
+      await reachOnWorkoutPage(
+        tester,
+        off,
+        what: 'the line "Rest alerts are off"',
+        fromTop: true,
+      );
+    }
     await waitFor(
       tester,
       () => off.evaluate().isNotEmpty == !allowed,
@@ -103,6 +115,14 @@ void main() {
       expect(
         find.descendant(of: off, matching: find.text(restAlertsOffNotice)),
         findsOneWidget,
+      );
+    } else if (largerText(tester)) {
+      // Where the list is taller than the screen, not finding the line
+      // where the list stands is not enough: it must be nowhere on it.
+      await expectNowhereOnWorkoutPage(
+        tester,
+        off,
+        what: 'the line "Rest alerts are off"',
       );
     }
     // ignore: avoid_print
