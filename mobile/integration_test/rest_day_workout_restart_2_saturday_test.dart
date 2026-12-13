@@ -22,8 +22,9 @@ import 'workout_restart_support.dart';
 /// Today's Workout box reads "Rest day". Train's first card still says
 /// "Rest day" and its line, and under the line has a small button, "Do the
 /// optional workout", which opens the day's workout. Its start is the
-/// small button too; the prayer comes first, and Amen starts it. He
-/// finishes it. Before, during and after, the box reads "Rest day", is
+/// small button too; the prayer comes first, and Amen starts it. He logs
+/// one set, which is in the file at once, and finishes; the locked summary
+/// shows the set. Before, during and after, the box reads "Rest day", is
 /// not checked, and is not counted, on the screen and in the file.
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -108,9 +109,23 @@ void main() {
     );
     await expectRestDayBox(tester, saturday);
 
-    // He finishes it with nothing logged, as he may: the app asks first.
+    // He logs one set, and it is in the file at once.
     await openTodaysWorkout(tester);
     await pumpUntilFound(tester, workoutClock);
+    await reachOnWorkoutPage(
+      tester,
+      repsField(0, 0),
+      what: "the first set's reps box",
+    );
+    await pumpUntilFound(tester, repsField(0, 0));
+    await typeNumber(tester, repsField(0, 0), loggedSet.$1);
+    await typeNumber(tester, weightField(0, 0), loggedSet.$2);
+    final logged = (await sessionOn(tester, saturday))!;
+    expect(logged.finished, isFalse);
+    final first = logged.exercises.first.sets.first;
+    expect((first.reps, first.weightLb), (8, 35.0));
+
+    // He finishes. The other sets are blank, so the app asks first.
     await showOnWorkoutPage(tester, finishWorkoutButton);
     await tester.tap(finishWorkoutButton);
     await tester.pumpAndSettle();
@@ -127,8 +142,13 @@ void main() {
     );
     await pumpUntilFound(tester, lockedSummary);
 
-    // After: finished in the file, and the box is not checked.
+    expect(find.text(loggedSetLine), findsOneWidget);
+
+    // After: finished in the file with the set, and the box is not
+    // checked.
     final finished = (await sessionOn(tester, saturday))!;
+    final kept = finished.exercises.first.sets.first;
+    expect((kept.reps, kept.weightLb), (8, 35.0));
     expect(finished.finished, isTrue);
     expect(finished.id, started.id);
     expect(await itemStored(tester, saturday, 'workout'), isFalse);

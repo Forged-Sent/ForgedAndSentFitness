@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:forged_and_sent/src/core/local_date.dart';
 import 'package:forged_and_sent/src/design/fs_chevron_row.dart';
 import 'package:forged_and_sent/src/features/workout/presentation/train_page.dart';
+import 'package:forged_and_sent/src/features/workout/presentation/workout_page.dart';
 import 'package:integration_test/integration_test.dart';
 
 import 'device_walk_support.dart';
@@ -16,9 +17,10 @@ import 'workout_restart_support.dart';
 ///
 /// The app was killed after the second part finished the fourth day's
 /// workout. A new process, on the same Saturday, finds the workout
-/// finished and the Workout box still not checked: Today reads "Rest day"
-/// and counts six boxes, Train's card says "Rest day" and leads to the
-/// finished workout, and Saturday's row in "Your week" has no check.
+/// finished, with the set the second part logged, and the Workout box
+/// still not checked: Today reads "Rest day" and counts six boxes, Train's
+/// card says "Rest day" and leads to the finished workout, whose locked
+/// summary shows the set, and Saturday's row in "Your week" has no check.
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
@@ -40,6 +42,9 @@ void main() {
     );
     expect(finished!.finished, isTrue);
     expect(finished.title, optionalTitle);
+    // The set he logged in the second part is in the file.
+    final kept = finished.exercises.first.sets.first;
+    expect((kept.reps, kept.weightLb), (8, 35.0));
 
     await expectRestDayBox(tester, saturday);
 
@@ -63,5 +68,17 @@ void main() {
     expect(week.title, 'Rest day');
     expect(week.mark, FsRowMark.none);
     expect(week.onTap, isNull);
+
+    // The finished workout opens on its locked summary, with the set.
+    await openTodaysWorkout(tester);
+    await reachOnWorkoutPage(
+      tester,
+      lockedSummary,
+      what: 'the locked summary',
+      fromTop: true,
+    );
+    await pumpUntilFound(tester, lockedSummary);
+    expect(find.text(loggedSetLine), findsOneWidget);
+    expect(find.byType(WorkoutPage), findsOneWidget);
   });
 }

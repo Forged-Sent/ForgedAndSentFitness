@@ -68,6 +68,13 @@ const String optionalTitle = 'Optional: Full Body Volume: Goblet Squat';
 /// The line on Train's first card.
 const String offDayLine = 'Rest day. The optional 4th training day is off.';
 
+/// The one set he logs before he finishes: the first set of the first
+/// lift, a goblet squat, which needs a weight in a full gym.
+const (String reps, String weight) loggedSet = ('8', '35');
+
+/// How the locked summary shows [loggedSet].
+const String loggedSetLine = '8 reps × 35 lb';
+
 /// Checks that Today's Workout box on [day] reads "Rest day", offers no
 /// tap and is not checked, on the screen and in the database file, and
 /// that the ring counts six boxes, none of them done.

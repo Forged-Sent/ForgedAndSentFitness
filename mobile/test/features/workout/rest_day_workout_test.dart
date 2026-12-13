@@ -266,6 +266,8 @@ void main() {
     await typeNumber(tester, weightField(0, 0), '35');
     await _finish(tester);
     expect(lockedSummary, findsOneWidget);
+    // The line the device test looks for after its relaunch.
+    expect(find.text('8 reps × 35 lb'), findsOneWidget);
 
     // After: finished, and the box is not checked in the store.
     final finished = (await app.savedSession(tester, _saturday))!;
