@@ -578,6 +578,37 @@ void main() {
       expect(workouts.planReads, 0);
     });
 
+    test('with the fourth day turned on, its workout is a training day\'s: '
+        'finishing it checks the box, with one completion', () async {
+      final plan = (await workouts.readPlan(store.ownerId))!;
+      await workouts.savePlan(store.ownerId, plan.copyWith(fourthDay: true));
+      clock.time = DateTime(2026, 11, 14, 9);
+      await startOn(_saturday);
+      final started = (await workouts.readSession(store.ownerId, _saturday))!;
+      expect(started.sessionType, 'Optional');
+
+      expect(await finishOn(_saturday, programReadable: true), isTrue);
+
+      expect(
+        (await workouts.readSession(store.ownerId, _saturday))!.finished,
+        isTrue,
+      );
+      expect(
+        (await days.watchDay(store.ownerId, _saturday).first).isDone(
+          DayItems.workout,
+        ),
+        isTrue,
+      );
+      final events = await days.eventsFor(
+        store.ownerId,
+        _saturday,
+        DayItems.workout,
+      );
+      expect(events, hasLength(1));
+      expect(events.single.id, started.finishEventId);
+      expect(events.single.done, isTrue);
+    });
+
     test('the fourth day\'s workout finishes, and checks no box, with the '
         'program unreadable: only the plan is read for it', () async {
       clock.time = DateTime(2026, 11, 14, 9);

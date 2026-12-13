@@ -768,6 +768,7 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
         restDay: true,
       );
 
+      expect((await session(nov14))!.finished, isTrue);
       expect(await workoutBox(nov14), isTrue);
       final events = await days.eventsFor(ownerA, nov14, DayItems.workout);
       expect(events.map((e) => e.id), <String>['checked-before']);
