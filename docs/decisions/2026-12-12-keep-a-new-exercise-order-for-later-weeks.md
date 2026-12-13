@@ -53,7 +53,7 @@ Not answered yet.
 
 ## Consequences
 
-What waits on it: the Atlas item `reorder-later-weeks`, on the workout page. FNS-007 names this record as open; under A or B, FNS-007 (plan setup) or FNS-004 (the workout page) gains a section for it, and FNS-005 a field in the plan it sends.
+What waits on it: the Atlas item `reorder-later-weeks`, on the workout page. FNS-007 names this record as open. Under A, FNS-007 (plan setup) gains a section for it, and FNS-005 one field in the plan it sends. Under B, FNS-004 (the workout page) gains a section for it, and nothing is sent: the kept orders stay on the phone unless FNS-005's plan document is changed to carry them, which would be a question of its own.
 
 Nothing built waits on it. The session-only order of record `2026-12-05-reorder-exercises` is built on branch `claude/reorder-exercises-this-session`, and is the same under every choice here.
 
