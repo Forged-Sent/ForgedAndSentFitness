@@ -216,6 +216,32 @@ void main() {
       expect(sunday.kind, PlanDayKind.rest);
       expect(sunday.workout!.sessionType, 'Rest');
     });
+
+    test('a workout can be started on a day with a session and on the '
+        'optional fourth day while it is off, and on no other day (record '
+        '2026-12-05-rest-day-activity, A)', () {
+      for (var i = 0; i < 5; i++) {
+        expect(library.dayFor(plan, monday.addDays(i)).startable, isTrue);
+      }
+      final saturday = library.dayFor(plan, monday.addDays(5));
+      expect(saturday.kind, PlanDayKind.off);
+      expect(saturday.startable, isTrue);
+      expect(saturday.isRest, isTrue);
+      // The workout it holds is the program's optional one for the day.
+      expect(saturday.workout!.templateDay, 6);
+      expect(
+        saturday.workout!.title,
+        'Optional: Full Body Volume: Goblet Squat',
+      );
+
+      expect(library.dayFor(plan, monday.addDays(6)).startable, isFalse);
+      expect(library.dayFor(plan, monday.addDays(-1)).startable, isFalse);
+      expect(
+        library.dayFor(plan, monday.addDays(7 * 60)).kind,
+        PlanDayKind.over,
+      );
+      expect(library.dayFor(plan, monday.addDays(7 * 60)).startable, isFalse);
+    });
   });
 
   test('two plans with the same settings are equal', () {

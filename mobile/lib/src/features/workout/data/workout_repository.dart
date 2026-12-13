@@ -103,7 +103,11 @@ abstract interface class WorkoutRepository {
   ///
   /// Finishing a session that is already finished changes nothing: the
   /// finish time stays, and no second completion is recorded.
-  Future<FinishOutcome> finishSession(String sessionId, DateTime now);
+  Future<FinishOutcome> finishSession(
+    String sessionId,
+    DateTime now, {
+    bool restDay = false,
+  });
 
   /// For each of [movementIds], what the owner logged the last time he did
   /// that movement on a day before [before]. Matched by movement id, never

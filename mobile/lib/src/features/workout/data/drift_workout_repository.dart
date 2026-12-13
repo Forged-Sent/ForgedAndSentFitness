@@ -328,7 +328,11 @@ class DriftWorkoutRepository implements WorkoutRepository {
   }
 
   @override
-  Future<FinishOutcome> finishSession(String sessionId, DateTime now) {
+  Future<FinishOutcome> finishSession(
+    String sessionId,
+    DateTime now, {
+    bool restDay = false,
+  }) {
     return _db.transaction(() async {
       final row = await (_db.select(
         _db.workoutSessions,

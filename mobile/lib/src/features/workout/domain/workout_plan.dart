@@ -290,6 +290,8 @@ class PlanDay {
   /// On such a day, as on any day that is not [isTrain], Today's Workout
   /// box is not a to-do.
   bool get isRest => kind == PlanDayKind.rest || kind == PlanDayKind.off;
+
+  bool get startable => isTrain;
 }
 
 /// What [plan] holds for [date], given the program's list of [days].
