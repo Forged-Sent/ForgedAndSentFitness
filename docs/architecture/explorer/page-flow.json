@@ -331,7 +331,7 @@
       "type": "decision",
       "label": "What a rest-day activity is, and whether it checks a box on Today",
       "waitingOn": "maintainer-decision",
-      "detail": "Asked for on 2026-11-21. In an open record: A: the fourth day's workout or his own activity, and neither checks the box (Claude's pick). B: the same, and either checks the box. C: only the plan's optional fourth day.",
+      "detail": "Decided 2026-12-12: A, on the optional fourth day while it is off he can still start that day's workout, and on any rest day he can log his own activity in a few words; neither checks the Workout box, which stays \"Rest day\". The other choices were B, the same and either checks the box, and C, only the plan's optional fourth day.",
       "prompts": [
         "p17"
       ],
