@@ -24,9 +24,21 @@ Every page's header has a round search button, from v254's layout (decision Q1);
 
 **A in full.** He sees a search box with a few suggestions, answers as he types, and a way to each page. It costs one or two small slices: the search over bundled help, a deep link for each built page and the part of it an answer names, and tests that a page not built is never offered. Later, every new page has to add its help and its search words in the pull request that builds it, or the search falls behind. No privacy consequence: nothing leaves the phone. No safety, scoring or licence consequence, so long as help quotes no scripture beyond the decided limit (Q7).
 
+**Pros of A:** What he types stays on the phone · Small and fully testable · Fills a button the layout already draws.
+
+**Cons of A:** Every new page must add its help and search words, or search falls behind.
+
 **B in full.** He sees one fewer round button in each header than the prototype shows, and help on each page. It costs nothing beyond help itself. Later, adding search means drawing the button again and every page's search words then. No privacy, safety, scoring or licence consequence.
 
+**Pros of B:** Costs nothing beyond help itself.
+
+**Cons of B:** One fewer header button than the prototype · Adding search later means redoing every page's search words.
+
 **C in full.** He sees what A gives now. Choosing C builds A and records that an answer in his own words from an outside AI service is where search is meant to go; it authorizes no service, no sending of his words, no cost and no wording, and the later decision can still refuse all of them. The later part would cost much more: a server or an outside service, its terms and cost, a text that tells him his question leaves the phone, and limits on what an answer may say. Later, help and search words would be written with that service in mind, and a later "no" leaves A as it is. Privacy: what he types is his own words and could be personal, and sending it to an outside AI service would need its own consent text; the development rules keep the app off cloud services until decided (ADR-0002). Scoring: none. Safety and licence: an answer written by a model could give health advice or quote scripture beyond the decided limit (Q7); the later decision has to assess both before any service is approved.
+
+**Pros of C:** Same as A now · Records a direction for smarter answers later.
+
+**Cons of C:** The later service costs much more and sends his words off the phone · Needs consent text, and could give health advice or quote too much scripture.
 
 ## Answer
 

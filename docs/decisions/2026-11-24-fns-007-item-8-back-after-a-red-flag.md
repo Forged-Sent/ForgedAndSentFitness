@@ -24,11 +24,27 @@ Item 8 of [FNS-007](../features/plan-setup-and-screening/requirements.md): a red
 
 **A in full.** On the stop screen he taps "I have talked with my clinician". The four questions come back unticked; if he answers none, setup goes on to his plan, and if he ticks one again he is stopped again. It costs the button and a return to step 4, which setup has anyway. Later, the screening record holds only his latest answers, so it cannot show that a red flag was ever answered or cleared. Safety: the app cannot check that he talked with anyone; and a man whose answer is still true can go on only by answering no, which leaves a false answer as his record. Privacy: only his latest answers are kept, on the phone only. No scoring or licence consequence.
 
+**Pros of A:** Simple: the questions are asked again.
+
+**Cons of A:** A man whose answer stays true must answer no to go on · No record that a flag was cleared.
+
 **B in full.** On the stop screen he confirms that he talked with his clinician and was told he may train. His answer stays as he gave it, marked cleared with the date, and setup goes on to his plan. A red flag he has not cleared, answered later, stops plan building again. It costs a cleared mark and its date in the screening record, a confirm step, and tests that a cleared answer does not stop the build and a new one does. Later, whether a clearance lasts or is asked again after a time has to be written down. Safety: the app cannot check what he says, as in A, but his true answer is kept and he is not led to answer no. Privacy: one more health fact, that a red flag was cleared and when, kept on the phone only and never in a group read, a board, a log line or a sync. No scoring or licence consequence.
+
+**Pros of B:** A man whose answer stays true can go on honestly · The cleared answer and date are kept.
+
+**Cons of B:** Rests on his word · More to build and test.
 
 **C in full.** After a red flag, setup ends at the stop screen and stays there: no button, and no plan in the app. The rest of the app stays open to him. This is how FNS-007 stands until this record is answered. It costs the least: the stop screen alone. Later, a man his clinician cleared, or who ticked a box by mistake, cannot get a plan in the app, and a way past added later changes the stop screen and the screening record. Safety: the app gives no plan to a man who answered a red flag; he may still train without the app, with no plan and no Foundation. Privacy: as A. No scoring or licence consequence.
 
+**Pros of C:** Costs the least.
+
+**Cons of C:** A man cleared by his clinician, or who ticked by mistake, can never get a plan.
+
 **D in full.** On the stop screen he adds a photo of a written note from his clinician saying he may train. The app keeps the photo on the phone only, does not read it, and lifts the stop. It costs taking or choosing a photo, storing it with the screening record, the camera or photo permission on Android and on iOS, and the privacy tests for an image. Later, the app holds a document about his health: it is in his phone backup if record `2026-11-24-fns-007-item-12-backups-sign-out-export` leaves backups on, it has to go at erase and account deletion, and a man without a written note cannot go on. Safety: the app cannot read or check the note, so it adds little over his word. Privacy: a document about his health is stored by the app, on the phone only. No scoring or licence consequence.
+
+**Pros of D:** More than his word.
+
+**Cons of D:** The app holds a document about his health · Camera or photo permissions and image privacy tests.
 
 ## Answer
 

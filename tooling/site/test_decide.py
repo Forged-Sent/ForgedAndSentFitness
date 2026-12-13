@@ -169,12 +169,56 @@ class ViewTests(unittest.TestCase):
         self.assertEqual(decide.answer_rules.option_key(words, question), "B")
 
     def test_a_question_keeps_the_words_that_explain_it(self):
-        self.assertIn(f'<details id="more-{W1}"><summary>More about this question</summary>'
+        # Shown open: a man should not have to look for what he is deciding.
+        self.assertIn(f'<div id="about-{W1}"><p><strong>What this is about</strong></p>'
                       "<p>Two phones can hold the same workout&#46;" + JOINER + "</p>"
-                      "<p>The one that syncs last can undo the other&#46;" + JOINER + "</p></details>", card(self.page, W1))
-        # With no choices to read, the explanation is the card: it is not folded away.
+                      "<p>The one that syncs last can undo the other&#46;" + JOINER + "</p></div>", card(self.page, W1))
         self.assertIn("<p>Water or food&#46;" + JOINER + "</p>", card(self.page, FUEL))
-        self.assertNotIn(f'id="more-{FUEL}"', self.page)
+        self.assertNotIn("<details id=\"more-", self.page)
+        # A record with no paragraph per choice gets no empty explanation block.
+        self.assertNotIn(f'id="explain-{W1}"', self.page)
+
+    def test_each_choice_is_explained_under_the_choices_with_the_reason_for_the_pick(self):
+        detail = ("Two phones can hold the same workout.\nWhy A: the one that finished it saw it end.\n"
+                  "A in full. What he sees: nothing. Cost: a small slice. Harder later: nothing.\n"
+                  "B in full. What he sees: a question at sync. Cost: a medium slice.")
+        about, full, why = decide.explained(detail, ["A", "B", "C"])
+        self.assertEqual(about, ["Two phones can hold the same workout."])
+        self.assertEqual(full, {"A": "What he sees: nothing. Cost: a small slice. Harder later: nothing.",
+                                "B": "What he sees: a question at sync. Cost: a medium slice."})
+        self.assertEqual(why, {"A": "the one that finished it saw it end."})
+        data = copy.deepcopy(QUESTIONS)
+        data["questions"][0]["detail"] = detail
+        with patch.object(decide.question_source, "load", side_effect=lambda root: copy.deepcopy(data)):
+            page = decide.page(decide.view(ROOT, {"answers": []}))
+        shown = card(page, W1).replace(JOINER, "")
+        # After the choices and outside the list the browser turns into the answer form.
+        self.assertLess(shown.index(f'</ul>'), shown.index(f'<div id="explain-{W1}">'))
+        self.assertIn(f'<p id="means-{W1}--A"><strong>A.</strong> &#40;Claude&#39;s recommendation&#41; What he sees&#58; nothing&#46;',
+                      shown)
+        self.assertIn(f'<p id="means-{W1}--C"><strong>C.</strong> The record says nothing more', shown)
+        self.assertIn(f'<p id="why-pick-{W1}--A"><strong>Why Claude recommends A.</strong> the one that', shown)
+        self.assertNotIn("Why A:", shown)
+
+    def test_pros_and_cons_of_each_choice_are_lists_under_it(self):
+        detail = ("Two phones can hold the same workout.\n"
+                  "A in full. What he sees: nothing. Cost: a small slice.\n"
+                  "Pros of A: Nothing to learn · A small slice.\nCons of A: The other phone's sets are lost.\n"
+                  "Pros of B: He chooses.\nCons of B: A question at every sync · More to build.")
+        sides = {}
+        about, full, _ = decide.explained(detail, ["A", "B", "C"], sides)
+        self.assertEqual(about, ["Two phones can hold the same workout."])
+        self.assertEqual(sides, {"A": {"pros": ["Nothing to learn", "A small slice"], "cons": ["The other phone's sets are lost"]},
+                                 "B": {"pros": ["He chooses"], "cons": ["A question at every sync", "More to build"]}})
+        data = copy.deepcopy(QUESTIONS)
+        data["questions"][0]["detail"] = detail
+        with patch.object(decide.question_source, "load", side_effect=lambda root: copy.deepcopy(data)):
+            page = decide.page(decide.view(ROOT, {"answers": []}))
+        shown = card(page, W1).replace(JOINER, "")
+        self.assertIn(f'<ul id="cons-list-{W1}--B"><li>A question at every sync</li><li>More to build</li></ul>', shown)
+        self.assertLess(shown.index(f'id="means-{W1}--A"'), shown.index(f'id="pros-{W1}--A"'))
+        self.assertLess(shown.index(f'id="cons-{W1}--A"'), shown.index(f'id="means-{W1}--B"'))
+        self.assertNotIn("Pros of", shown)
 
     def test_a_question_without_options_still_gets_a_card(self):
         text = card(self.page, FUEL)
@@ -557,6 +601,18 @@ class RepositoryTests(unittest.TestCase):
         self.assertEqual(view["open"], sum(not c["practice"] and not (c["kind"] == "atlas" and not c["options"])
                                            for c in view["cards"]))
 
+    def test_every_choice_of_every_open_record_has_its_pros_and_cons(self):
+        view = decide.view(ROOT, {})
+        for item in view["cards"]:
+            if item["kind"] != "record" or item["practice"] or not item["options"]:
+                continue
+            sides = {}
+            decide.explained(item["detail"], [o["key"] for o in item["options"]], sides)
+            for option in item["options"]:
+                with self.subTest(record=item["id"], choice=option["key"]):
+                    self.assertTrue((sides.get(option["key"]) or {}).get("pros"))
+                    self.assertTrue((sides.get(option["key"]) or {}).get("cons"))
+
     def test_the_made_up_answers_for_a_local_look_are_well_formed(self):
         made_up = json.loads((HERE / "answer-fixtures.json").read_text(encoding="utf-8"))
         self.assertEqual(len(made_up), len({a["number"] for a in made_up}))
@@ -588,6 +644,94 @@ class RepositoryTests(unittest.TestCase):
             self.assertIn(f"/issues/{number}\"", card(page, question))
         # The two that are there to be refused never show, whatever the questions are.
         self.assertTrue({9007, 9008}.isdisjoint(shown))
+
+
+PENDING_ID = "2026-12-10-what-the-terms-page-shows"
+PENDING_RECORD = """---
+kind: decision
+decision_id: {ident}
+title: "What the terms page shows when his file cannot be opened"
+status: {status}
+decided_on:
+decided_by:
+recorded_from: conversation
+affects: FNS-005
+supersedes:
+---
+
+## Question
+
+The file is closed and the terms page waits.
+
+- **A.** The terms page, with a line that his file is safe. Claude's pick.
+- **B.** A page that says the file cannot be opened.
+
+## Answer
+
+Not answered yet.
+
+## Consequences
+
+S4a waits on it.
+
+## Source
+
+A review.
+"""
+
+
+def pending_snapshot(*prs):
+    return {"answers": [], "pull_requests": list(prs)}
+
+
+def pr_with(number, ident=PENDING_ID, status="open", path=None):
+    path = path or f"docs/decisions/{ident}.md"
+    return {"number": number, "documents": {path: PENDING_RECORD.format(ident=ident, status=status)}, "changed_docs": []}
+
+
+class PendingTests(unittest.TestCase):
+    """Open records only in open pull requests, and contracts still waiting for approval."""
+
+    def setUp(self):
+        data = copy.deepcopy(QUESTIONS)
+        data["priority"] = {"next": {"label": "S4a", "contract": "FNS-005"},
+                            "after": {"label": "S4b", "contract": "FNS-006"}, "rule": ""}
+        data["contracts"] = {"FNS-011": {"title": "Fuel", "path": "docs/features/fuel/requirements.md", "status": "proposed"},
+                             "FNS-005": {"title": "S4a sign-in", "path": "docs/features/sign-in/requirements.md",
+                                         "status": "proposed"},
+                             "FNS-004": {"title": "Workout logging", "path": "docs/features/workout/feature.md",
+                                         "status": "approved"}}
+        self.enterContext(patch.object(decide.question_source, "load", side_effect=lambda root: copy.deepcopy(data)))
+
+    def test_an_open_record_in_a_pull_request_shows_in_its_tier_and_cannot_be_answered(self):
+        view = decide.view(ROOT, pending_snapshot(pr_with(176), pr_with(172)))
+        self.assertEqual([(q["id"], q["tier"], q["numbers"]) for q in view["pending"]], [(PENDING_ID, "now", [172, 176])])
+        page = decide.page(view)
+        now, nxt = page.index("## Needed now · "), page.index("## Next · ")
+        self.assertLess(now, page.index("### Still being written · 1"))
+        self.assertLess(page.index(f'<section id="{PENDING_ID}">'), nxt)
+        self.assertEqual(page.count(f'<section id="{PENDING_ID}">'), 1)
+        shown = card(page, PENDING_ID)
+        self.assertNotIn(f'<div id="post-{PENDING_ID}">', shown)
+        self.assertIn("/pull/172\">#172</a>, <a href=\"https://github.com/Forged-Sent/ForgedAndSentFitness/pull/176", shown)
+        self.assertIn("Claude&#39;s recommendation", shown)
+        self.assertIn("1 more is still being written.", page)
+        self.assertEqual(view["open"], 2)
+
+    def test_what_main_already_has_or_a_pull_request_decides_is_not_shown_again(self):
+        view = decide.view(ROOT, pending_snapshot(pr_with(1, ident=W1), pr_with(2, status="decided"),
+                                                  pr_with(3, path="docs/decisions/README.md"),
+                                                  {**pr_with(4), "proposal_error": "could not be read"}))
+        self.assertEqual(view["pending"], [])
+        self.assertNotIn("still being written", decide.page(view))
+
+    def test_contracts_waiting_for_approval_come_first_with_the_next_builds_on_top(self):
+        view = decide.view(ROOT, pending_snapshot())
+        self.assertEqual([(c["id"], c["tier"]) for c in view["contracts"]], [("FNS-005", "now"), ("FNS-011", "later")])
+        page = decide.page(view)
+        self.assertLess(page.index("## Contracts waiting for approval · 2"), page.index("## Needed now · "))
+        self.assertLess(page.index('<li id="contract-FNS-005">'), page.index('<li id="contract-FNS-011">'))
+        self.assertNotIn("contract-FNS-004", page)
 
 
 if __name__ == "__main__":

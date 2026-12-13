@@ -24,9 +24,21 @@ The prototype has private progress photos and weigh-ins, compared by date. They 
 
 **A in full.** He takes or picks a photo and enters a weight; he compares by date. It costs camera and gallery access, files in the app's own storage, the export and erase, and tests. Later, a lost phone loses them unless exported; sync comes with its own decision and encryption (Q8). Privacy: the strongest; a stolen, unlocked phone is the risk. No scoring or licence consequence. Safety: a weight trend can matter to a man for whom weighing has been unhealthy; the page should not push.
 
+**Pros of A:** Follows Q8 for body data · Nothing of his body leaves the phone.
+
+**Cons of A:** A lost phone loses them unless exported.
+
 **B in full.** He sees them on any phone he signs in on. Q8 keeps body data on the phone for the pilot, so choosing B changes Q8: a record that supersedes it is written first. It costs A, storage rules only he passes, removal with his account (S4a), and the encryption Q8 asks to be ready for. Later, the app holds the most sensitive data it has on a server. Privacy: highest risk if a rule fails. No scoring or licence consequence. Safety as A.
 
+**Pros of B:** Photos follow him to a new phone.
+
+**Cons of B:** Needs Q8 changed · The most sensitive data on a server, high risk if a rule fails.
+
 **C in full.** He enters weights only. It costs a small table and its tests. Later, photos are a step of their own. Privacy as A. No scoring or licence consequence. Safety as A.
+
+**Pros of C:** Small: weights only.
+
+**Cons of C:** No photos in the pilot.
 
 ## Answer
 

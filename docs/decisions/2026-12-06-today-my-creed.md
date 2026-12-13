@@ -24,9 +24,21 @@ Today shows the box the app labels "My Mission" (v254's name; `seed/tasks.json` 
 
 **A in full.** He sees the box open a page with his sentence, "Say it out loud. Then go live it." and "Mark complete"; the first time, a box to write it. It costs a small slice: the sentence stored on the phone like a setting, the page, the box's rules on Today and their tests and golden images. Later, if the Profile shows a motto of its own, it is written there separately and published only as the Profile contract decides; nothing passes from this box to the profile. Privacy: never in a group read, never sent with his days (FNS-005). The phone's own backup copies his database file, as it copies the journal (kept on for the journal by the maintainer on 2026-11-17); whether body data should be kept out of that backup is not decided here. Scoring: a check counts toward his ring as other boxes do, and earns nothing (Q5). No safety or licence consequence.
 
+**Pros of A:** His creed stays between him and God · Works before any profile or group exists.
+
+**Cons of A:** A small slice to build · The sentence has to be written once before the box works.
+
 **B in full.** He sees a box he checks, with no page and no words. It costs the least: the box's rules and tests. Later, a creed of his own can be added to it. Privacy: nothing written is kept. Scoring as A. No safety or licence consequence.
 
+**Pros of B:** Costs the least; nothing written is kept.
+
+**Cons of B:** No words to read.
+
 **C in full.** He sees what he sees today; the faded box is already left out of the ring. It costs nothing. Later, the box is answered with the Profile. No privacy, safety, scoring or licence consequence.
+
+**Pros of C:** Costs nothing.
+
+**Cons of C:** The box stays faded for the first release.
 
 ## Answer
 
