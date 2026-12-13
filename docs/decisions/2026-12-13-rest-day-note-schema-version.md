@@ -8,6 +8,7 @@ decided_by: maintainer
 recorded_from: the overnight run of 2026-12-12, branch claude/rest-day-activity
 affects: FNS-004, FNS-005
 supersedes: none
+atlas_item: rest-day-note-schema
 ---
 
 ## Question
@@ -46,7 +47,7 @@ Not answered yet.
 
 ## Consequences
 
-What waits on it: the note of his own activity on a rest day, the second half of record `2026-12-05-rest-day-activity`; the work-board row "An optional or extra activity on a rest day"; and the Atlas item `rest-day-note-schema`, which holds Train's item "His own activity on a rest day, in a few words". The first half, the fourth day's workout while it is off, is built on branch `claude/rest-day-activity` and does not wait on this.
+What waits on it: the note of his own activity on a rest day, the second half of record `2026-12-05-rest-day-activity`; the work-board row "An optional or extra activity on a rest day"; and the Atlas item `rest-day-note-schema`, which holds Train's item "His own activity on a rest day, in a few words". The first half, the fourth day's workout while it is off, is built on branch `claude/rest-day-activity` and does not wait on this. A second thing waits on the same schema change: keeping with the fourth day's workout, from its start, whether it checks the box. Today the box follows the plan's fourth-day setting when he finishes, so a fourth day turned on or off between Amen and Finish decides it (FNS-004, the known limit in its section on the fourth day's workout).
 
 This record does not decide what the note looks like, how long it may be, or where on the screen it is written; whether the note ever leaves the phone, which is S4a's question (FNS-005), as record `2026-12-05-rest-day-activity` says; or anything about points.
 
