@@ -2,14 +2,17 @@
 kind: decision
 decision_id: 2026-12-06-owner-tools-in-the-app
 title: Where do the people who run Forged & Sent do their owner work?
-status: open
-decided_on:
+status: decided
+decided_on: 2026-12-12
 decided_by: maintainer
 recorded_from: the overnight run of 2026-12-06, writing the proposed team and owner sections of FNS-006
 affects: FNS-006, FNS-012
 supersedes: none
 atlas_item: c-owner-place
 code: S4b-Q1
+option: A
+proposed_by: Chadillac12
+answer_number: 188
 ---
 
 ## Question
@@ -30,7 +33,9 @@ In prototype v254 a Settings row "Owner tools", shown only when a hidden flag on
 
 ## Answer
 
-Not answered yet.
+**A.** A page in the app, reached from Settings and shown only to an account the server marks as owner, where every action is checked on the server.
+
+The maintainer's own answer, [answer 188](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/188), given on 2026-12-12.
 
 ## Consequences
 
@@ -41,3 +46,5 @@ This record does not approve FNS-006 or FNS-012, and does not decide who is an o
 ## Source
 
 The prototype v254 (`versions/app-v254.html` on branch `app/v241-bold`, the commit the Atlas pins): the Settings row `set-owner`, `drawOwnerRow`, `drawOwner` and the Owner tools page, described here and not decided. The Atlas item `c-owner` ("The prototype hides them behind a flag. The role must be enforced by server rules, which waits on S4b."). Written as an open record by the overnight run of 2026-12-06 (the maintainer's decision D1 of 2026-12-05), branch `claude/contract-team-and-owner`.
+
+Recorded on 2026-12-12 by the workflow `decision-record.yml` from [answer 188](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/188), which the maintainer posted himself. It is decided only once the pull request that carries this change is merged.
