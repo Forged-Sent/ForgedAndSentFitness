@@ -3,6 +3,37 @@ import 'prescription.dart';
 import 'workout_plan.dart' as plan;
 import 'workout_plan.dart' show readSupersetMark;
 
+/// What a set row is for.
+enum SetKind {
+  /// A set of the plan, or one he added: it counts.
+  working,
+
+  /// A warm-up set, "W1" to "W4" above the working sets (choice A of the
+  /// open record `2026-12-06-workout-warm-up-sets`). It is kept apart: it
+  /// never counts toward pounds moved, sets logged, a personal record or
+  /// "last time".
+  ///
+  /// The database has no place for this yet, so no store takes such a row:
+  /// see [refuseWarmUpSets].
+  warmUp,
+}
+
+/// The most warm-up sets an exercise takes.
+const int maxWarmUpSets = 4;
+
+/// Throws if [exercises] hold a warm-up set.
+///
+/// The database has no place to keep that a row is one. Stored without it,
+/// the row would come back as a working set and be counted, so until it has
+/// a place every store refuses the row instead.
+void refuseWarmUpSets(Iterable<SessionExercise> exercises) {
+  for (final exercise in exercises) {
+    if (exercise.warmUpSets.isNotEmpty) {
+      throw UnsupportedError('Warm-up sets cannot be stored yet.');
+    }
+  }
+}
+
 /// One set of an exercise in a session.
 class SessionSet {
   const SessionSet({
@@ -12,12 +43,19 @@ class SessionSet {
     this.reps,
     this.weightLb,
     this.ticked = false,
+    this.kind = SetKind.working,
   });
 
   /// Client-generated, and the set's only key.
   final String id;
 
+  /// Where the row stands among the rows of its own [kind], from 0. So a
+  /// warm-up set never moves a working set out of line with "last time".
   final int position;
+
+  final SetKind kind;
+
+  bool get isWarmUp => kind == SetKind.warmUp;
 
   /// What the plan asked for in this set, for example `5` or `25 sec`.
   final String target;
@@ -100,7 +138,51 @@ class SessionExercise {
   /// The seconds left on a paused rest timer. Null when it is not paused.
   final int? restPausedSeconds;
 
+  /// Its rows, warm-up sets and working sets. Whatever counts sets reads
+  /// [workingSets], [countedSets] or [isLogged], never this.
   final List<SessionSet> sets;
+
+  /// The sets of the plan and those he added after them.
+  List<SessionSet> get workingSets => <SessionSet>[
+    for (final set in sets)
+      if (!set.isWarmUp) set,
+  ];
+
+  List<SessionSet> get warmUpSets => <SessionSet>[
+    for (final set in sets)
+      if (set.isWarmUp) set,
+  ];
+
+  /// The sets that count as logged: what pounds moved, the number of sets
+  /// and a personal record are worked out from.
+  List<SessionSet> get countedSets => <SessionSet>[
+    for (final set in sets)
+      if (isLogged(set)) set,
+  ];
+
+  /// What "last time" keeps of this exercise: its working sets with reps,
+  /// each with its own place. Empty for one not counted in reps.
+  List<LastSet> get lastSets => <LastSet>[
+    if (measure == SetMeasure.reps)
+      for (final set in workingSets)
+        if ((set.reps ?? 0) > 0)
+          LastSet(
+            position: set.position,
+            reps: set.reps!,
+            weightLb: set.weightLb,
+          ),
+  ];
+
+  /// What a row is called: "Set 1", or "W1" for a warm-up set.
+  static String labelOf(SessionSet set) =>
+      set.isWarmUp ? 'W${set.position + 1}' : 'Set ${set.position + 1}';
+
+  /// Whether he can add a warm-up set: an exercise whose sets are counted,
+  /// with fewer than [maxWarmUpSets] of them.
+  bool get canAddWarmUpSet =>
+      measure != SetMeasure.tick &&
+      workingSets.isNotEmpty &&
+      warmUpSets.length < maxWarmUpSets;
 
   /// The first exercise of a superset has no rest timer.
   bool get hasRestTimer => !isSupersetFirst(prescription);
@@ -113,11 +195,15 @@ class SessionExercise {
   /// with fewer than [maxSets] rows. An exercise that is only marked done
   /// has no sets to add to.
   bool get canAddSet =>
-      measure != SetMeasure.tick && sets.isNotEmpty && sets.length < maxSets;
+      measure != SetMeasure.tick &&
+      workingSets.isNotEmpty &&
+      workingSets.length < maxSets;
 
-  /// True for a row he added during the workout, after the plan's own.
+  /// True for a row he added during the workout: one after the plan's own,
+  /// or a warm-up set, which the plan never has.
   bool isAdded(SessionSet set) =>
-      measure != SetMeasure.tick && set.position >= plannedSets;
+      measure != SetMeasure.tick &&
+      (set.isWarmUp || set.position >= plannedSets);
 
   /// Whether [set] can be removed: only a row he added, and only while
   /// nothing is entered in it. A row from the plan is never removed;
@@ -125,8 +211,10 @@ class SessionExercise {
   bool canRemove(SessionSet set) => isAdded(set) && set.isBlank;
 
   /// Whether [set] counts as logged: a tick, or reps (or seconds) together
-  /// with a weight where the lift needs one. The prototype's `paintDone`.
+  /// with a weight where the lift needs one. The prototype's `paintDone`. A
+  /// warm-up set never does.
   bool isLogged(SessionSet set) {
+    if (set.isWarmUp) return false;
     if (measure == SetMeasure.tick) return set.ticked;
     return (set.reps ?? 0) > 0 &&
         (measure == SetMeasure.seconds ||
@@ -137,10 +225,17 @@ class SessionExercise {
   /// What [set] is missing, if something is entered in it and it still
   /// does not count: its reps (or seconds) where only a weight was typed,
   /// or its weight where the lift needs one. Null for a set that counts,
-  /// for one left empty, and for a tick row.
+  /// for one left empty, and for a tick row. A warm-up set is missing
+  /// something by the same rule, though it never counts.
   SetGap? gapOf(SessionSet set) {
     if (measure == SetMeasure.tick || isLogged(set)) return null;
-    if ((set.reps ?? 0) > 0) return SetGap.weight;
+    if ((set.reps ?? 0) > 0) {
+      return weightMode == WeightMode.required &&
+              measure != SetMeasure.seconds &&
+              set.weightLb == null
+          ? SetGap.weight
+          : null;
+    }
     return set.weightLb == null ? null : SetGap.reps;
   }
 
@@ -297,8 +392,7 @@ class WorkoutSession {
     var sets = 0;
     var volume = 0.0;
     for (final exercise in exercises) {
-      for (final set in exercise.sets) {
-        if (!exercise.isLogged(set)) continue;
+      for (final set in exercise.countedSets) {
         sets++;
         final weight = set.weightLb ?? 0;
         if (exercise.measure == SetMeasure.reps && weight > 0) {
@@ -430,11 +524,18 @@ FinishCheck checkBeforeFinish(WorkoutSession session) {
   for (final exercise in session.exercises) {
     if (exercise.measure == SetMeasure.tick) continue;
     final unit = exercise.measure == SetMeasure.seconds ? 'seconds' : 'reps';
-    for (var i = 0; i < exercise.sets.length; i++) {
-      final set = exercise.sets[i];
+    for (final set in exercise.sets) {
       if (exercise.isLogged(set)) continue;
-      final label = '${exercise.name}, Set ${i + 1}';
-      switch (exercise.gapOf(set)) {
+      final gap = exercise.gapOf(set);
+      // A warm-up set never counts and never holds Finish up. One entered
+      // halfway is said; one that is whole or empty has nothing to say.
+      if (set.isWarmUp && gap == null) continue;
+      final label = '${exercise.name}, ${SessionExercise.labelOf(set)}';
+      switch (gap) {
+        case SetGap.weight when set.isWarmUp:
+          uncounted.add(
+            SetIssue(setId: set.id, text: '$label: $unit but no weight'),
+          );
         case SetGap.weight:
           fixes.add(SetIssue(setId: set.id, text: '$label: add the weight'));
         case SetGap.reps:

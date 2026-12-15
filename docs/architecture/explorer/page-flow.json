@@ -1016,6 +1016,23 @@
       ]
     },
     {
+      "id": "c-workout-warmup-version",
+      "type": "decision",
+      "label": "Which version of the phone's database adds the mark for warm-up sets?",
+      "waitingOn": "maintainer-decision",
+      "detail": "In an open record: A: wait for the S4a pull requests, then version 7 (Claude's pick). B: version 5 on main now, and S4a renumbers. C: version 7 on top of the S4a stack.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-15-which-database-version-holds-warm-up-sets.md",
+      "family": "Workout area (FNS-004 sections, FNS-020): questions open in the proposal",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-15-which-database-version-holds-warm-up-sets.md"
+        }
+      ]
+    },
+    {
       "id": "c-workout-autofill",
       "type": "decision",
       "label": "Whether empty sets are filled in for him",
@@ -4146,9 +4163,13 @@
         {
           "label": "Warm-up sets",
           "state": "remaining",
+          "work": [
+            "Warm-up sets: the rules that keep them out of the count"
+          ],
           "blockedBy": [
             "c-workout",
-            "c-workout-warmup-sets"
+            "c-workout-warmup-sets",
+            "c-workout-warmup-version"
           ]
         },
         {

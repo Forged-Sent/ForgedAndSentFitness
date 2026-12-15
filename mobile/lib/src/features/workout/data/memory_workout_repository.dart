@@ -3,7 +3,6 @@ import 'dart:async';
 import '../../../core/local_date.dart';
 import '../../today/data/day_repository.dart';
 import '../../today/domain/completion_event.dart';
-import '../domain/prescription.dart';
 import '../domain/workout_plan.dart';
 import '../domain/workout_session.dart';
 import 'workout_repository.dart';
@@ -109,6 +108,7 @@ class MemoryWorkoutRepository implements WorkoutRepository {
 
   @override
   Future<WorkoutSession> startSession(NewSession session) => _inTurn(() async {
+    refuseWarmUpSets(session.exercises);
     final existing = _find(session.ownerId, session.day);
     if (existing != null) return existing;
     final started = WorkoutSession(
@@ -369,19 +369,11 @@ class MemoryWorkoutRepository implements WorkoutRepository {
       for (final exercise in session.exercises) {
         if (!wanted.contains(exercise.movementId)) continue;
         if (found.containsKey(exercise.movementId)) continue;
-        if (exercise.measure != SetMeasure.reps) continue;
-        for (final set in exercise.sets) {
-          if ((set.reps ?? 0) <= 0) continue;
-          onThisDay
-              .putIfAbsent(exercise.movementId, () => <LastSet>[])
-              .add(
-                LastSet(
-                  position: set.position,
-                  reps: set.reps!,
-                  weightLb: set.weightLb,
-                ),
-              );
-        }
+        final done = exercise.lastSets;
+        if (done.isEmpty) continue;
+        onThisDay
+            .putIfAbsent(exercise.movementId, () => <LastSet>[])
+            .addAll(done);
       }
       for (final entry in onThisDay.entries) {
         found[entry.key] = LastTime(

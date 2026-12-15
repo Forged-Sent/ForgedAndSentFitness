@@ -107,6 +107,7 @@ class DriftWorkoutRepository implements WorkoutRepository {
   @override
   Future<WorkoutSession> startSession(NewSession session) {
     return _db.transaction(() async {
+      refuseWarmUpSets(session.exercises);
       final existing =
           await (_db.select(_db.workoutSessions)..where(
                 (t) =>
