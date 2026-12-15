@@ -4,6 +4,7 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forged_and_sent/src/app/open_local_store_native.dart';
 import 'package:forged_and_sent/src/features/settings/data/settings_repository.dart';
+import 'package:forged_and_sent/src/features/settings/domain/appearance.dart';
 import 'package:forged_and_sent/src/storage/app_database.dart';
 
 /// "He was asked, once, to allow the rest timer's alert" is the one thing
@@ -22,6 +23,20 @@ void main() {
       await settings.markRestAlertAsked();
 
       expect(await settings.restAlertAsked(), isTrue);
+    });
+
+    test('the app follows the phone until he chooses, and each of the three '
+        'choices is kept', () async {
+      final settings = await create();
+      expect(await settings.watchAppearance().first, Appearance.phone);
+      for (final choice in <Appearance>[
+        Appearance.dark,
+        Appearance.light,
+        Appearance.phone,
+      ]) {
+        await settings.setAppearance(choice);
+        expect(await settings.watchAppearance().first, choice);
+      }
     });
 
     test('it is its own setting: the preview switch does not move it, nor '
@@ -47,6 +62,30 @@ void main() {
       final database = AppDatabase(NativeDatabase.memory());
       addTearDown(database.close);
       return DriftSettingsRepository(database);
+    });
+
+    test('a stored look the app does not know is the phone\'s', () async {
+      final database = AppDatabase(NativeDatabase.memory());
+      addTearDown(database.close);
+      await database
+          .into(database.appSettings)
+          .insert(AppSettingsCompanion.insert(key: 'appearance', value: 'x'));
+      final settings = DriftSettingsRepository(database);
+      expect(await settings.watchAppearance().first, Appearance.phone);
+    });
+
+    test('choose light, close the database, reopen: still light', () async {
+      final folder = await Directory.systemTemp.createTemp('fs-look-test-');
+      addTearDown(() async {
+        if (await folder.exists()) await folder.delete(recursive: true);
+      });
+      final first = await openLocalStoreIn(folder, background: false);
+      await first.settings.setAppearance(Appearance.light);
+      await first.close();
+
+      final reopened = await openLocalStoreIn(folder, background: false);
+      addTearDown(reopened.close);
+      expect(await reopened.settings.watchAppearance().first, Appearance.light);
     });
 
     test('asked, close the database, reopen: still asked, so he is not '

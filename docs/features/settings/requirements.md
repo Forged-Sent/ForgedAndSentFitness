@@ -43,7 +43,7 @@ Proposed acceptance:
 | Section in v254 | Belongs to | As proposed here |
 |---|---|---|
 | Setup guide | FNS-007 (plan setup, proposed) and the tour record `2026-12-05-help-tour` | Drawn once plan setup is built, and opens setup again with his answers filled in; it offers the tour only if the tour record keeps one and the tour is built |
-| Appearance | This contract | **BLOCKED** on record `2026-12-06-settings-appearance` |
+| Appearance | This contract | **BLOCKED** on record `2026-12-06-settings-appearance`. Built ahead on its choice B, see "Built ahead of the answer" |
 | Your profile | FNS-014 (proposed) | Drawn once the profile is built |
 | Workout logging (auto-fill, timer sound, injuries) | FNS-004 and FNS-007 | Not asked here; each setting comes with the contract that builds it |
 | Service record (birthday, weight, height, activity) | FNS-011 and FNS-013, whose open records ask what uses them | Body data: on the phone only (Q8), never in a group read |
@@ -60,6 +60,19 @@ Proposed acceptance:
 
 3. **Settings works offline** for what is on the phone; a section that needs the network says so when it cannot load.
 4. **Out of scope:** the legacy log and Paul and Timothy (D3a); anything the table gives to another contract.
+
+## Built ahead of the answer: appearance
+
+**This is not approved, and the choice it is built on is not made.** It is built on Claude's pick, choice B of the open record `2026-12-06-settings-appearance`, and may be merged only after the maintainer answers that record with B.
+
+- Settings' first card, "Appearance", offers Dark, Light and Follow the phone. The app follows the phone until he chooses, as it does today.
+- The app changes once the phone has stored his choice. If it cannot be stored, nothing changes and the card says so.
+- It is read before the first frame, so the app does not open in the other look first. If it cannot be read, the app follows the phone.
+- It is one row in the settings table the phone already has. The database does not change. It is not sent anywhere: a second phone starts at Follow the phone.
+
+**Tests:** `mobile/test/features/settings/appearance_test.dart` and `settings_repository_test.dart`: the three choices on a dark and on a light phone, close and reopen on a real SQLite file, a save that fails, a screen reader and 3.12 times the text size. Golden images `settings_dark.png` and `settings_light.png`, **not approved**.
+
+**Not verified:** any device or emulator, iOS, and the launch screen before the app draws, which follows the phone.
 
 ## Authorization, privacy and data ownership
 

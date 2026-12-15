@@ -8,6 +8,8 @@ import 'src/app/forged_sent_app.dart';
 import 'src/app/local_store.dart';
 import 'src/app/open_local_store.dart';
 import 'src/core/clock.dart';
+import 'src/features/settings/domain/appearance.dart';
+import 'src/features/settings/presentation/appearance_card.dart';
 import 'src/features/workout/application/rest_alert_keeper.dart';
 import 'src/firebase/forged_firebase_runtime.dart';
 
@@ -32,6 +34,16 @@ Clock? clockForStart(Clock? requested, {required bool releaseMode}) {
   return requested;
 }
 
+/// The look he chose, as [store] holds it, or the phone's if it cannot be
+/// read: a setting never keeps the app from starting.
+Future<Appearance> startAppearance(LocalStore store) async {
+  try {
+    return await store.settings.watchAppearance().first;
+  } catch (_) {
+    return Appearance.phone;
+  }
+}
+
 /// Starts the app. [testClock] is for the restart test on the emulator,
 /// which has to run on a lifting day whatever day it really is; see
 /// [clockForStart] for why a release build can never be given one.
@@ -46,6 +58,10 @@ Future<void> startApp({Clock? testClock}) async {
   // nothing, and says so.
   final (:store, :storageFailed) = await openLocalStoreOrFallback();
 
+  // Light or dark as he chose it, read before the first frame too. If it
+  // cannot be read the app follows the phone.
+  final appearance = await startAppearance(store);
+
   // The rest timer's alert: local notifications on Android and iOS, none
   // in the web preview. Nothing is asked of him here. He is asked, once,
   // when he first starts a rest timer.
@@ -56,6 +72,7 @@ Future<void> startApp({Clock? testClock}) async {
       ProviderScope(
         overrides: [
           localStoreProvider.overrideWithValue(store),
+          startAppearanceProvider.overrideWithValue(appearance),
           restAlertsProvider.overrideWithValue(restAlerts),
           if (clock != null) ...[
             clockProvider.overrideWithValue(clock),
