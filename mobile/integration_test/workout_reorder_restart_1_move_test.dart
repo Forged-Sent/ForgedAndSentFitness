@@ -54,6 +54,12 @@ void main() {
     await reachOnWorkoutPage(tester, reorderButton, what: 'Reorder');
     await showOnWorkoutPage(tester, reorderButton);
     await tester.tap(reorderButton);
+    await pumpUntilFound(tester, reorderDone);
+    // At larger text sizes the line that says how to move an exercise can
+    // fill the list's window, and the short rows below it are not built
+    // yet: the list is moved until the first is on the screen. At the
+    // default size this does nothing, and the row is waited for as before.
+    await reachOnWorkoutPage(tester, orderBlock(0), what: 'the first row');
     await pumpUntilFound(tester, orderBlock(0));
 
     // The first row whole at the top of the list's window, so the drag
