@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forged_and_sent/src/core/local_date.dart';
 import 'package:forged_and_sent/src/design/fs_button.dart';
+import 'package:forged_and_sent/src/design/fs_theme.dart';
 import 'package:forged_and_sent/src/features/workout/domain/exercise_choice.dart';
 import 'package:forged_and_sent/src/features/workout/domain/prescription.dart';
 import 'package:forged_and_sent/src/features/workout/domain/workout_session.dart';
@@ -102,6 +103,7 @@ void main() {
           name: library.nameFor(m.id, equipment),
           pattern: m.pattern,
           muscles: m.muscles,
+          weightMode: library.weightModeOf(m.id, equipment),
         ),
     ],
     inProgram: movementsOf(library.days),
@@ -458,9 +460,16 @@ void main() {
         find.bySemanticsLabel(RegExp(r'^Remove .*Curl, which is empty$')),
         findsOneWidget,
       );
+      // The list builds only what is near the screen, so each exercise of
+      // the plan is brought there before it is looked at.
+      tester.state<ScrollableState>(workoutScrollable).position.jumpTo(0);
+      await tester.pumpAndSettle();
       for (var i = 0; i < index; i++) {
+        await showOnWorkoutPage(tester, _key('fs-add-set-$i'));
         expect(_removeExercise(i), findsNothing);
+        expect(_key('fs-added-by-you-$i'), findsNothing);
       }
+      await showOnWorkoutPage(tester, _removeExercise(index));
 
       await tester.tap(_removeExercise(index));
       await tester.pumpAndSettle();
@@ -556,7 +565,216 @@ void main() {
       expect(_key('fs-workout-locked'), findsOneWidget);
       expect(_open, findsNothing);
       expect(find.text('ADDED BY YOU'), findsNothing);
+      expect(
+        find.bySemanticsLabel(RegExp('which is empty'), skipOffstage: false),
+        findsNothing,
+      );
     });
+
+    testWidgets('from the tap until it is gone it takes nothing: no typing, '
+        'no rest timer, no screen reader', (tester) async {
+      final (app, index) = await _withCurl(tester);
+      final workouts = app.store.workouts as TestWorkoutRepository;
+      await showOnWorkoutPage(tester, _removeExercise(index));
+      workouts.hold();
+      await tester.tap(_removeExercise(index));
+      await tester.pump();
+
+      await tester.tap(repsField(index, 0), warnIfMissed: false);
+      await tester.pump();
+      expect(tester.testTextInput.isVisible, isFalse);
+      final start = _key('fs-rest-go-$index');
+      expect(start, findsOneWidget);
+      await tester.tap(start, warnIfMissed: false);
+      await tester.pump();
+      expect(find.semantics.byLabel(RegExp('Curl')), findsNothing);
+
+      workouts.release();
+      await tester.pumpAndSettle();
+      expect(await _stored(app, tester), hasLength(index));
+      expect(_saveFailed, findsNothing);
+    });
+
+    testWidgets('he leaves while it waits behind another change: it is '
+        'removed all the same, and the page he comes back to keeps it closed '
+        'until then', (tester) async {
+      final (app, index) = await _withCurl(tester);
+      final workouts = app.store.workouts as TestWorkoutRepository;
+      workouts.hold();
+      await typeNumber(tester, repsField(0, 0), '5');
+      await showOnWorkoutPage(tester, _removeExercise(index));
+      await tester.tap(_removeExercise(index));
+      await tester.pump();
+
+      tester.state<ScrollableState>(workoutScrollable).position.jumpTo(0);
+      await tester.pump();
+      await tester.tap(find.text('‹ BACK'));
+      await tester.pumpAndSettle();
+      expect(find.byType(WorkoutPage), findsNothing);
+      await openTodaysWorkout(tester);
+      await showOnWorkoutPage(tester, repsField(index, 0));
+      await tester.tap(repsField(index, 0), warnIfMissed: false);
+      await tester.pump();
+      expect(tester.testTextInput.isVisible, isFalse);
+
+      workouts.release();
+      await tester.pumpAndSettle();
+      final exercises = await _stored(app, tester);
+      expect(exercises, hasLength(index));
+      expect(exercises.first.sets.first.reps, 5);
+    });
+
+    testWidgets('he leaves while what he typed in it is on its way, and it '
+        'fails: the exercise is kept', (tester) async {
+      final (app, index) = await _withCurl(tester);
+      final workouts = app.store.workouts as TestWorkoutRepository;
+      workouts.hold();
+      await typeNumber(tester, repsField(index, 0), '10');
+      await showOnWorkoutPage(tester, _removeExercise(index));
+      await tester.tap(_removeExercise(index));
+      await tester.pump();
+      tester.state<ScrollableState>(workoutScrollable).position.jumpTo(0);
+      await tester.pump();
+      await tester.tap(find.text('‹ BACK'));
+      await tester.pumpAndSettle();
+
+      workouts.failNextWrite = true;
+      workouts.release();
+      await tester.pumpAndSettle();
+      expect(await _stored(app, tester), hasLength(index + 1));
+      // It is open again.
+      await openTodaysWorkout(tester);
+      await typeNumber(tester, repsField(index, 0), '10');
+      expect((await _stored(app, tester)).last.sets.first.reps, 10);
+    });
+
+    testWidgets('a removal that failed is still said after a set is added '
+        'to it, and no longer once he enters something', (tester) async {
+      final (app, index) = await _withCurl(tester);
+      final workouts = app.store.workouts as TestWorkoutRepository;
+      Future<void> toTop() async {
+        tester.state<ScrollableState>(workoutScrollable).position.jumpTo(0);
+        await tester.pumpAndSettle();
+      }
+
+      await showOnWorkoutPage(tester, _removeExercise(index));
+      workouts.failNextWrite = true;
+      await tester.tap(_removeExercise(index));
+      await tester.pumpAndSettle();
+      await showOnWorkoutPage(tester, _key('fs-add-set-$index'));
+      await tester.tap(_key('fs-add-set-$index'));
+      await tester.pumpAndSettle();
+      expect((await _stored(app, tester)).last.sets, hasLength(4));
+      await toTop();
+      expect(_saveFailed, findsOneWidget);
+
+      await typeNumber(tester, repsField(index, 0), '8');
+      await toTop();
+      expect(_saveFailed, findsNothing);
+    });
+  });
+
+  testWidgets('while the workout is being finished, Remove exercise takes '
+      'nothing, and the summary has the exercise', (tester) async {
+    final (app, index) = await _withCurl(tester);
+    final workouts = app.store.workouts as TestWorkoutRepository;
+    await showOnWorkoutPage(tester, finishWorkoutButton);
+    await tester.tap(finishWorkoutButton);
+    await tester.pumpAndSettle();
+    workouts.hold();
+    await tester.tap(_key('fs-finish-anyway'));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.scrollUntilVisible(
+      _removeExercise(index),
+      -100,
+      scrollable: workoutScrollable,
+    );
+    await tester.tap(_removeExercise(index), warnIfMissed: false);
+    await tester.pump(const Duration(milliseconds: 400));
+    workouts.release();
+    await tester.pumpAndSettle();
+    expect(_key('fs-workout-locked'), findsOneWidget);
+    expect(await _stored(app, tester), hasLength(index + 1));
+  });
+
+  testWidgets('another exercise starts from 3, 10 and 90 again; the one he '
+      'comes back to keeps what he set', (tester) async {
+    await pumpApp(tester, clock: TestClock(liftingEvening));
+    await openTodaysWorkout(tester);
+    await startWorkout(tester);
+    await _openSheet(tester);
+    String shown(Finder box) => tester
+        .widget<EditableText>(
+          find.descendant(of: box, matching: find.byType(EditableText)),
+        )
+        .controller
+        .text;
+    await _pick(tester, 'barbell curl', 'Barbell Curl');
+    await _type(tester, _setsBox, '5');
+    await tapVisible(tester, _key('fs-add-exercise-back'));
+    await _pick(tester, 'barbell curl', 'Barbell Curl');
+    expect(shown(_setsBox), '5');
+    await tapVisible(tester, _key('fs-add-exercise-back'));
+    await _pick(tester, 'goblet', 'Goblet Squat');
+    expect(
+      <String>[shown(_setsBox), shown(_repsBox), shown(_restBox)],
+      <String>['3', '10', '90'],
+    );
+  });
+
+  testWidgets('if adding goes wrong in a way nobody foresaw, the sheet says '
+      'it did not save and can be used again', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: FsTheme.dark,
+        home: AddExerciseSheet(
+          choices: choicesFor('Full Gym'),
+          onAdd:
+              ({
+                required ExerciseChoice choice,
+                required int sets,
+                required int reps,
+                required int restSeconds,
+              }) async => throw StateError('refused by the test'),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await _pick(tester, 'barbell curl', 'Barbell Curl');
+    await tapVisible(tester, _add);
+    expect(find.text(addExerciseFailedNotice), findsOneWidget);
+    expect(tester.widget<FsButton>(_add).onPressed, isNotNull);
+    expect(
+      tester.widget<FsButton>(_key('fs-add-exercise-back')).onPressed,
+      isNotNull,
+    );
+  });
+
+  testWidgets('with a screen reader: each box says its name, an exercise in '
+      'the workout cannot be picked, and the sheet is used by its actions', (
+    tester,
+  ) async {
+    final app = await pumpApp(tester, clock: TestClock(liftingEvening));
+    await openTodaysWorkout(tester);
+    await startWorkout(tester);
+    await _openSheet(tester);
+    await tester.enterText(_search, 'barbell back squat');
+    await tester.pumpAndSettle();
+    expect(
+      tester.getSemantics(_choice('Back Squat')),
+      isSemantics(hasTapAction: false),
+    );
+    await tester.enterText(_search, 'barbell curl');
+    await tester.pumpAndSettle();
+    tester.semantics.tap(find.semantics.byLabel(RegExp('^Barbell Curl')));
+    await tester.pumpAndSettle();
+    for (final name in <String>['Sets', 'Reps per set', 'Rest in seconds']) {
+      expect(find.bySemanticsLabel(RegExp('^$name')), findsOneWidget);
+    }
+    tester.semantics.tap(find.semantics.byLabel('Add to workout'));
+    await tester.pumpAndSettle();
+    expect(_sheet, findsNothing);
+    expect((await _stored(app, tester)).last.name, 'Barbell Curl');
   });
 
   testWidgets('while the workout is being finished, Add exercise takes '
@@ -609,6 +827,23 @@ void main() {
     await _openSheet(tester);
     expect(tester.takeException(), isNull);
     await _pick(tester, 'barbell curl', 'Barbell Curl');
+    // With the keyboard up there are 400 points left.
+    tester.view.viewInsets = FakeViewPadding(
+      bottom: 267 * tester.view.devicePixelRatio,
+    );
+    addTearDown(tester.view.resetViewInsets);
+    for (final (box, text) in <(Finder, String)>[
+      (_setsBox, '2'),
+      (_repsBox, '12'),
+      (_restBox, '120'),
+    ]) {
+      await _type(tester, box, text);
+      final field = tester.getRect(box);
+      expect(field.top, greaterThanOrEqualTo(0));
+      expect(field.bottom, lessThanOrEqualTo(400));
+    }
+    tester.view.resetViewInsets();
+    await tester.pumpAndSettle();
     for (final box in <Finder>[_setsBox, _repsBox, _restBox, _add]) {
       await tester.ensureVisible(box);
       await tester.pumpAndSettle();
@@ -617,7 +852,9 @@ void main() {
     }
     await tester.tap(_add);
     await tester.pumpAndSettle();
-    final index = (await _stored(app, tester)).length - 1;
+    final stored = await _stored(app, tester);
+    expect(stored.last.prescription, '2 x 12 (rest 120 sec)');
+    final index = stored.length - 1;
     await showOnWorkoutPage(tester, _removeExercise(index));
     expect(
       tester.getRect(_removeExercise(index)).right,

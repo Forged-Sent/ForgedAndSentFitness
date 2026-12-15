@@ -53,6 +53,7 @@ void main() {
     // A set of the second is logged; then it has no "Remove exercise".
     await showOnWorkoutPage(tester, repsField(planned + 1, 0));
     await typeNumber(tester, repsField(planned + 1, 0), loggedReps);
+    await typeNumber(tester, weightField(planned + 1, 0), loggedWeight);
     await pumpUntilGone(tester, removeExerciseButton(planned + 1));
 
     // The empty first one is removed, and the second takes its place.
@@ -73,6 +74,8 @@ void main() {
     expect(stored.last.prescription, '3 x 10 (rest 90 sec)');
     expect(stored.last.sets, hasLength(3));
     expect(stored.last.sets.first.reps, int.parse(loggedReps));
+    expect(stored.last.sets.first.weightLb, double.parse(loggedWeight));
+    expect(stored.last.isLogged(stored.last.sets.first), isTrue);
     expect(stored.where((e) => e.added), hasLength(1));
     debugPrint(
       'DEVICE TEST: two exercises added, one logged, the empty one removed.',

@@ -822,6 +822,38 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
       expect(await workouts.removeExercise('curl'), isTrue);
     });
 
+    test('what a session is started with is the plan\'s, also if the caller '
+        'says it was added', () async {
+      final claimed = curl('claimed');
+      await workouts.startSession(
+        newSession('s2', DateTime(2026, 11, 13, 18), exercises: [claimed]),
+      );
+      final stored = (await session(nov13))!.exercises.single;
+      expect(stored.added, isFalse);
+      expect(await workouts.removeExercise('claimed'), isFalse);
+    });
+
+    test('an exercise he adds does not make a superset mark fit that did '
+        'not', () async {
+      await workouts.startSession(
+        newSession(
+          's2',
+          DateTime(2026, 11, 13, 18),
+          exercises: <SessionExercise>[
+            exercise('a', position: 0, movementId: 'Back Squat'),
+            exercise('b', position: 1, movementId: 'Barbell Row'),
+          ],
+          superset: const <int>[1, 2],
+        ),
+      );
+      expect(await workouts.addExercise('s2', curl('curl')), isTrue);
+      expect((await session(nov13))!.supersetLabels, <String?>[
+        null,
+        null,
+        null,
+      ]);
+    });
+
     test('an exercise of the plan is never removed, empty or not', () async {
       expect(await workouts.removeExercise('s1-squat'), isFalse);
       expect(await workouts.removeExercise('no-such-exercise'), isFalse);

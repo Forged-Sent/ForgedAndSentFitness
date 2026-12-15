@@ -25,5 +25,6 @@ Finder addedByYou(int exercise) => _key('fs-added-by-you-$exercise');
 const String removedExercise = 'Barbell Curl';
 const String keptExercise = 'Dumbbell Goblet Squat';
 
-/// The reps he logs in the first set of [keptExercise].
+/// What he logs in the first set of [keptExercise].
 const String loggedReps = '9';
+const String loggedWeight = '40';

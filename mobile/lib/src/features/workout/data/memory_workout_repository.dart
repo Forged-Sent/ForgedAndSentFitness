@@ -125,7 +125,17 @@ class MemoryWorkoutRepository implements WorkoutRepository {
       startUtcOffset: session.startedAt.timeZoneOffset,
       finishEventId: session.finishEventId,
       superset: List<int>.unmodifiable(session.superset),
-      exercises: List<SessionExercise>.unmodifiable(session.exercises),
+      // What a session starts with is the plan's, whatever the caller says.
+      exercises: List<SessionExercise>.unmodifiable(<SessionExercise>[
+        for (final exercise in session.exercises)
+          _copyExercise(
+            exercise,
+            restBaseSeconds: exercise.restBaseSeconds,
+            restEndsAtUtc: exercise.restEndsAtUtc,
+            restPausedSeconds: exercise.restPausedSeconds,
+            added: false,
+          ),
+      ]),
     );
     _sessions.add(started);
     _changes.add(null);
@@ -529,6 +539,7 @@ class MemoryWorkoutRepository implements WorkoutRepository {
     required DateTime? restEndsAtUtc,
     required int? restPausedSeconds,
     List<SessionSet>? sets,
+    bool? added,
   }) => SessionExercise(
     id: exercise.id,
     position: exercise.position,
@@ -541,7 +552,7 @@ class MemoryWorkoutRepository implements WorkoutRepository {
     restEndsAtUtc: restEndsAtUtc,
     restPausedSeconds: restPausedSeconds,
     sets: List<SessionSet>.unmodifiable(sets ?? exercise.sets),
-    added: exercise.added,
+    added: added ?? exercise.added,
   );
 
   /// The current value at once, then again after every change.

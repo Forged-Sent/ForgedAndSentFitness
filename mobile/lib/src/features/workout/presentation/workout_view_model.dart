@@ -221,6 +221,31 @@ final workoutWritesProvider = Provider<WorkoutWrites>((ref) {
   return WorkoutWrites();
 });
 
+/// The exercises he has asked to remove, by id, from the tap until the
+/// answer is that they stay. One that was removed keeps its place here: its
+/// id is never used again.
+///
+/// Like [WorkoutWrites] it outlives the workout page. He can leave the page
+/// and open it again while the removal is still waiting its turn, and what
+/// he typed into the exercise then would go to one that is about to be gone.
+class ExercisesLeaving extends Notifier<Set<String>> {
+  @override
+  Set<String> build() {
+    ref.watch(localStoreProvider);
+    return const <String>{};
+  }
+
+  void _add(String id) => state = <String>{...state, id};
+
+  void _stays(String id) => state = <String>{
+    for (final other in state)
+      if (other != id) other,
+  };
+}
+
+final exercisesLeavingProvider =
+    NotifierProvider<ExercisesLeaving, Set<String>>(ExercisesLeaving.new);
+
 /// What asking the store to remove a set did.
 enum SetRemoval {
   /// The row is gone from the store.
@@ -571,6 +596,7 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
             name: library.nameFor(movement.id, plan.equipment),
             pattern: movement.pattern,
             muscles: movement.muscles,
+            weightMode: library.weightModeOf(movement.id, plan.equipment),
           ),
       ],
       inProgram: movementsOf(library.days),
@@ -584,13 +610,14 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
   /// and rest he picked, and says what became of it.
   ///
   /// The session takes its own copy of the exercise, as it does of the
-  /// plan's when it is started: the shown name, whether a set needs a
-  /// weight, and a prescription written as the program writes one.
+  /// plan's when it is started: the name and whether a set needs a weight,
+  /// both as [choice] showed them to him, and a prescription written as the
+  /// program writes one.
   ///
   /// It takes its turn behind every change already made.
   Future<ExerciseAdd> addExercise(
     WorkoutSession session, {
-    required String movementId,
+    required ExerciseChoice choice,
     required int sets,
     required int reps,
     required int restSeconds,
@@ -598,16 +625,6 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
     // All of it taken from the ref before the first wait: see [_write].
     final workouts = _workouts;
     final newId = ref.read(eventIdProvider);
-    final libraryLoading = ref.read(workoutLibraryProvider.future);
-    final planLoading = ref.read(workoutPlanProvider.future);
-    final WorkoutLibrary library;
-    final WorkoutPlan plan;
-    try {
-      library = await libraryLoading;
-      plan = await planLoading;
-    } catch (_) {
-      return ExerciseAdd.failed;
-    }
     final prescription = addedPrescription(
       sets: sets,
       reps: reps,
@@ -618,11 +635,11 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
       id: newId(),
       // The store gives it its place.
       position: session.exercises.length,
-      movementId: movementId,
-      name: library.nameFor(movementId, plan.equipment),
+      movementId: choice.movementId,
+      name: choice.name,
       prescription: prescription,
       measure: asked.measure,
-      weightMode: library.weightModeOf(movementId, plan.equipment),
+      weightMode: choice.weightMode,
       restBaseSeconds: restBaseFor(prescription),
       sets: <SessionSet>[
         for (var i = 0; i < asked.count; i++)
@@ -640,15 +657,27 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
 
   /// Removes an exercise he added, if nothing is entered in it, and says
   /// what became of it. Like [removeSet], it takes its turn behind every
-  /// change already made, and the page does not ask for it while something
-  /// he typed in the exercise could not be stored.
-  Future<ExerciseRemoval> removeExercise(SessionExercise exercise) async {
+  /// change already made.
+  ///
+  /// It is in the queue from the tap, so it has its turn also if he leaves
+  /// the page first. What the store cannot know is that something he typed
+  /// in the exercise could not be stored: it would find it empty and take
+  /// away the place for it. So [nothingUnsaved] is asked when the turn
+  /// comes, and if it says no the exercise is kept.
+  Future<ExerciseRemoval> removeExercise(
+    SessionExercise exercise, {
+    required Future<bool> Function() nothingUnsaved,
+  }) async {
     final workouts = _workouts;
     final alerts = _alerts;
+    final leaving = ref.read(exercisesLeavingProvider.notifier);
+    leaving._add(exercise.id);
     var removed = false;
     final reached = await _write(() async {
+      if (!await nothingUnsaved()) return;
       removed = await workouts.removeExercise(exercise.id);
     });
+    if (!removed) leaving._stays(exercise.id);
     if (!reached) return ExerciseRemoval.failed;
     if (!removed) return ExerciseRemoval.kept;
     _rest.remove(exercise.id);

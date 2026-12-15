@@ -1,3 +1,4 @@
+import 'prescription.dart';
 import 'workout_plan.dart';
 
 /// One exercise of the list he adds one from: a name as his equipment has
@@ -7,6 +8,7 @@ class ExerciseChoice {
     required this.movementId,
     required this.name,
     required this.detail,
+    required this.weightMode,
     required this.inWorkout,
     required String searchText,
   }) : _searchText = searchText;
@@ -20,6 +22,9 @@ class ExerciseChoice {
   /// What kind of movement it is and what it works, for example
   /// `Squat · Quads, glutes`.
   final String detail;
+
+  /// Whether a set of it needs a weight, with his equipment.
+  final WeightMode weightMode;
 
   /// True if today's workout already has it.
   final bool inWorkout;
@@ -41,6 +46,7 @@ typedef ListedMovement = ({
   String name,
   String pattern,
   String muscles,
+  WeightMode weightMode,
 });
 
 /// The library's entry for a day without a workout. It is not an exercise.
@@ -82,6 +88,7 @@ List<ExerciseChoice> exerciseChoices(
           chosen.pattern,
           chosen.muscles,
         ].where((String part) => part.isNotEmpty).join(' · '),
+        weightMode: chosen.weightMode,
         inWorkout: same.any((m) => inWorkout.contains(m.id)),
         searchText: <String>[
           entry.key,

@@ -357,6 +357,7 @@ flowchart LR
     N73 --> N17
     N73 --> N76
     N73 --> N77
+    N74 --> N75
     N74 --> N76
     N76 --> N17
     N77 --> N17
@@ -1144,6 +1145,7 @@ flowchart LR
 - fn _tickChange()
 - fn _restChange()
 - fn _rowsChange()
+- fn _removalChange()
 - fn _isSetChange()
 - fn _unsavedIn()
 - fn _unsavedInExercise()
@@ -1217,6 +1219,9 @@ flowchart LR
 - fn add()
 - fn settled()
 - fn waiting()
+- class ExercisesLeaving
+- fn _add()
+- fn _stays()
 - class WorkoutViewModel
 - fn build()
 - fn retry()

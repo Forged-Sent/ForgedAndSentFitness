@@ -274,8 +274,15 @@ class WorkoutSession {
   /// From what the session holds, never from the program: a session is
   /// its own record. A mark that does not fit the session's exercises is
   /// read as none, as [readSupersetMark] reads the plan's.
+  ///
+  /// The mark is the plan's, so it is held against the plan's exercises
+  /// only: an exercise he added is never part of a superset, and does not
+  /// make a mark fit that did not.
   List<String?> get supersetLabels => plan.supersetLabels(
-    readSupersetMark(superset, exercises.length),
+    readSupersetMark(
+      superset,
+      exercises.where((SessionExercise e) => !e.added).length,
+    ),
     exercises.length,
   );
 

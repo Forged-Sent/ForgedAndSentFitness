@@ -28,16 +28,22 @@ void main() {
     final place = found!.exercises.length - 1;
     expect(found.exercises.last.name, keptExercise);
     expect(found.exercises.last.added, isTrue);
+    expect(
+      found.exercises.last.isLogged(found.exercises.last.sets.first),
+      isTrue,
+    );
 
     await openTodaysWorkout(tester);
     await pumpUntilFound(tester, workoutClock);
     await showOnWorkoutPage(tester, repsField(place, 0));
     expect(shownIn(tester, repsField(place, 0)), loggedReps);
+    expect(shownIn(tester, weightField(place, 0)), loggedWeight);
     expect(addedByYou(place), findsOneWidget);
     expect(removeExerciseButton(place), findsNothing);
 
     // He clears the set; only then can the exercise be removed.
     await typeNumber(tester, repsField(place, 0), '');
+    await typeNumber(tester, weightField(place, 0), '');
     await pumpUntilFound(tester, removeExerciseButton(place));
     await showOnWorkoutPage(tester, removeExerciseButton(place));
     await tester.tap(removeExerciseButton(place));

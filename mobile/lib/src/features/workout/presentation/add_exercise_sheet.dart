@@ -35,7 +35,7 @@ const int maxAddedReps = 999;
 /// Stores the exercise he picked. Completes with what became of it.
 typedef AddExercise =
     Future<ExerciseAdd> Function({
-      required String movementId,
+      required ExerciseChoice choice,
       required int sets,
       required int reps,
       required int restSeconds,
@@ -84,6 +84,9 @@ class _AddExerciseSheetState extends State<AddExerciseSheet> {
   /// The exercise he picked, or null while the list is open.
   ExerciseChoice? _picked;
 
+  /// The movement the three numbers below were last set for.
+  String? _last;
+
   // The prototype's starting values.
   int? _sets = 3;
   int? _reps = 10;
@@ -115,6 +118,14 @@ class _AddExerciseSheetState extends State<AddExerciseSheet> {
     FocusManager.instance.primaryFocus?.unfocus();
     _listOffset = _list.hasClients ? _list.offset : 0;
     setState(() {
+      // Another exercise starts from the same numbers as the first one did;
+      // the one he comes back to keeps what he set for it.
+      if (_last != choice.movementId) {
+        _sets = 3;
+        _reps = 10;
+        _rest = defaultRestSeconds;
+      }
+      _last = choice.movementId;
       _picked = choice;
       _notice = null;
       _checked = false;
@@ -147,12 +158,18 @@ class _AddExerciseSheetState extends State<AddExerciseSheet> {
       _busy = true;
       _notice = null;
     });
-    final outcome = await widget.onAdd(
-      movementId: picked.movementId,
-      sets: _sets!,
-      reps: _reps!,
-      restSeconds: _rest!,
-    );
+    ExerciseAdd outcome;
+    try {
+      outcome = await widget.onAdd(
+        choice: picked,
+        sets: _sets!,
+        reps: _reps!,
+        restSeconds: _rest!,
+      );
+    } catch (_) {
+      // Whatever went wrong, he is never left on a sheet that takes nothing.
+      outcome = ExerciseAdd.failed;
+    }
     if (!mounted) return;
     if (outcome == ExerciseAdd.added) {
       Navigator.of(context).pop();
@@ -319,40 +336,43 @@ class _AddExerciseSheetState extends State<AddExerciseSheet> {
             excluding: _busy,
             child: IgnorePointer(
               ignoring: _busy,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: <Widget>[
-                  _NumberBox(
-                    fieldKey: 'fs-add-exercise-sets',
-                    label: 'Sets',
-                    hint: 'sets',
-                    value: _sets,
-                    problem: _checked && !_setsOk
-                        ? 'Enter 1 to $maxSets sets.'
-                        : null,
-                    onChanged: (int? v) => setState(() => _sets = v),
-                  ),
-                  _NumberBox(
-                    fieldKey: 'fs-add-exercise-reps',
-                    label: 'Reps per set',
-                    hint: 'reps',
-                    value: _reps,
-                    problem: _checked && !_repsOk
-                        ? 'Enter at least 1 rep.'
-                        : null,
-                    onChanged: (int? v) => setState(() => _reps = v),
-                  ),
-                  _NumberBox(
-                    fieldKey: 'fs-add-exercise-rest',
-                    label: 'Rest in seconds',
-                    hint: 'sec',
-                    value: _rest,
-                    problem: _checked && !_restOk
-                        ? 'Enter $minRestSeconds to $maxRestSeconds seconds.'
-                        : null,
-                    onChanged: (int? v) => setState(() => _rest = v),
-                  ),
-                ],
+              child: ExcludeSemantics(
+                excluding: _busy,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    _NumberBox(
+                      fieldKey: 'fs-add-exercise-sets',
+                      label: 'Sets',
+                      hint: 'sets',
+                      value: _sets,
+                      problem: _checked && !_setsOk
+                          ? 'Enter 1 to $maxSets sets.'
+                          : null,
+                      onChanged: (int? v) => setState(() => _sets = v),
+                    ),
+                    _NumberBox(
+                      fieldKey: 'fs-add-exercise-reps',
+                      label: 'Reps per set',
+                      hint: 'reps',
+                      value: _reps,
+                      problem: _checked && !_repsOk
+                          ? 'Enter at least 1 rep.'
+                          : null,
+                      onChanged: (int? v) => setState(() => _reps = v),
+                    ),
+                    _NumberBox(
+                      fieldKey: 'fs-add-exercise-rest',
+                      label: 'Rest in seconds',
+                      hint: 'sec',
+                      value: _rest,
+                      problem: _checked && !_restOk
+                          ? 'Enter $minRestSeconds to $maxRestSeconds seconds.'
+                          : null,
+                      onChanged: (int? v) => setState(() => _rest = v),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

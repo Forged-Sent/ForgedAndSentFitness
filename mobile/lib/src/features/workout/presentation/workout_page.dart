@@ -77,6 +77,10 @@ String _restChange(SessionExercise exercise) => 'rest:${exercise.id}';
 /// not wait for it.
 String _rowsChange(SessionExercise exercise) => 'rows:${exercise.id}';
 
+/// Removing an exercise he added. Apart from [_rowsChange]: a set added to
+/// it afterwards does not mean that it was removed.
+String _removalChange(SessionExercise exercise) => 'remove:${exercise.id}';
+
 /// How the name of every change to what a set holds begins: its reps or
 /// seconds, its weight, its tick. These are what a finished workout keeps,
 /// so Finish waits for them; a rest timer's change is not one.
@@ -129,6 +133,11 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
   /// and [_unsaved] says so too.
   Future<void> _answered = Future<void>.value();
 
+  /// The same for the changes to what a set holds, and nothing else. Their
+  /// answers come straight from the session's queue, so a write that stands
+  /// behind them in it can wait for this.
+  Future<void> _setsAnswered = Future<void>.value();
+
   /// The sets the finish check pointed at, outlined until they are fixed.
   Set<String> _needsFixing = const <String>{};
 
@@ -138,10 +147,9 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
   /// exists, and be lost without a word.
   final Set<String> _removing = <String>{};
 
-  /// The exercises he has tapped "Remove exercise" on, by id, from the tap
-  /// until the exercise is gone or the answer is that it stays. Its sets
-  /// take no typing then, as for [_removing].
-  final Set<String> _removingExercises = <String>{};
+  /// The exercises he has tapped "Remove exercise" on, as [build] last read
+  /// them from [exercisesLeavingProvider].
+  Set<String> _leaving = const <String>{};
 
   /// True from the tap on Finish until Finish fails or is given up, or
   /// the summary takes the place of the set rows. While it is true the
@@ -213,11 +221,23 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
   /// Follows one write of [change]: if it could not be stored, the page
   /// says so. Writes are stored in the order they were made, so the last
   /// answer for a change is the answer for what he entered last.
-  void _track(String change, Future<bool> write) {
+  ///
+  /// Once the write is stored, [settles] has nothing left to try again
+  /// either: see where an exercise is drawn.
+  void _track(String change, Future<bool> write, {String? settles}) {
     final answer = write.then((bool saved) {
-      if (mounted && _mark(change, saved: saved)) setState(() {});
+      // Kept also after he has left the page: a removal that is still
+      // waiting its turn asks what could not be stored.
+      var changed = _mark(change, saved: saved);
+      if (saved && settles != null) {
+        changed = _unsaved.remove(settles) || changed;
+      }
+      if (mounted && changed) setState(() {});
     });
     _answered = _answered.then((_) => answer);
+    if (_isSetChange(change)) {
+      _setsAnswered = _setsAnswered.then((_) => answer);
+    }
   }
 
   /// True if everything he has entered for a set on this page is stored.
@@ -297,13 +317,13 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
         choices: choices,
         onAdd:
             ({
-              required String movementId,
+              required ExerciseChoice choice,
               required int sets,
               required int reps,
               required int restSeconds,
             }) => model.addExercise(
               session,
-              movementId: movementId,
+              choice: choice,
               sets: sets,
               reps: reps,
               restSeconds: restSeconds,
@@ -314,42 +334,34 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
     }
   }
 
-  /// Removes an exercise he added. As for a set ([_removeSet]), what he
-  /// typed in it a moment ago is answered for first: if that could not be
-  /// stored, the store would hold an empty exercise and remove it.
+  /// Removes an exercise he added. It is closed from the tap on, on this
+  /// page and on one he opens after it: see [ExercisesLeaving].
   Future<void> _removeExercise(SessionExercise exercise) async {
-    if (_removingExercises.contains(exercise.id)) return;
+    if (ref.read(exercisesLeavingProvider).contains(exercise.id)) return;
     FocusManager.instance.primaryFocus?.unfocus();
-    setState(() => _removingExercises.add(exercise.id));
-
-    Future<void> answered;
-    do {
-      answered = _answered;
-      await answered;
-    } while (!identical(answered, _answered));
-    if (!mounted) return;
-    if (_unsavedInExercise(_unsaved, exercise)) {
-      setState(() => _removingExercises.remove(exercise.id));
-      return;
-    }
-
-    final removal = _model.removeExercise(exercise);
+    // What he typed in it a moment ago may still be on its way to the
+    // store, and may yet fail.
+    final typed = _setsAnswered;
+    final removal = _model.removeExercise(
+      exercise,
+      nothingUnsaved: () async {
+        await typed;
+        return !_unsavedInExercise(_unsaved, exercise);
+      },
+    );
     _track(
-      _rowsChange(exercise),
+      _removalChange(exercise),
       removal.then(
         (ExerciseRemoval outcome) => outcome != ExerciseRemoval.failed,
       ),
     );
-    final outcome = await removal;
-    if (!mounted) return;
+    if (await removal != ExerciseRemoval.removed || !mounted) return;
+    // A rest timer or a set that did not save is gone with the exercise:
+    // there is nothing left to try again.
     setState(() {
-      if (outcome == ExerciseRemoval.removed) {
-        // A rest timer that did not save is gone with the exercise: there
-        // is nothing left to try again.
-        _unsaved.remove(_restChange(exercise));
-      } else {
-        _removingExercises.remove(exercise.id);
-      }
+      _unsaved
+        ..remove(_restChange(exercise))
+        ..remove(_rowsChange(exercise));
     });
   }
 
@@ -559,6 +571,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
     final view = state.value;
     final alertsOff = ref.watch(restAlertsOffProvider).value ?? false;
     final alertsLate = ref.watch(restAlertsLateProvider).value ?? false;
+    _leaving = ref.watch(exercisesLeavingProvider);
     final colors = FsColors.of(context);
 
     final bar = Padding(
@@ -768,11 +781,18 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
               unsaved: _unsaved,
               onRemove: _removeSet,
               onRemoveExercise: _removeExercise,
-              closed:
-                  _boxesClosed(session) ||
-                  _removingExercises.contains(session.exercises[i].id),
+              closed: _boxesClosed(session),
+              leaving: _leaving.contains(session.exercises[i].id),
               model: _model,
-              track: _track,
+              // Once he has entered something in an exercise he no longer
+              // means to remove it: a removal that failed is settled.
+              track: (String change, Future<bool> write) => _track(
+                change,
+                write,
+                settles: _isSetChange(change)
+                    ? _removalChange(session.exercises[i])
+                    : null,
+              ),
             ),
         ], view.supersetLabels),
         const SizedBox(
@@ -1266,6 +1286,7 @@ class _LiveExercise extends StatelessWidget {
     required this.onRemove,
     required this.onRemoveExercise,
     required this.closed,
+    required this.leaving,
     required this.model,
     required this.track,
   });
@@ -1295,10 +1316,14 @@ class _LiveExercise extends StatelessWidget {
   /// Called when he tapped "Remove exercise" on one he added.
   final void Function(SessionExercise exercise) onRemoveExercise;
 
-  /// True while the workout is being finished, or this exercise removed:
-  /// the set boxes, the tick, "Add set" and both "Remove" buttons take
-  /// nothing.
+  /// True while the workout is being finished: the set boxes, the tick,
+  /// "Add set" and both "Remove" buttons take nothing.
   final bool closed;
+
+  /// True from the tap on "Remove exercise" until it is gone or the answer
+  /// is that it stays. All of it is drawn faded and takes nothing then, its
+  /// rest timer too.
+  final bool leaving;
 
   final WorkoutViewModel model;
 
@@ -1320,7 +1345,7 @@ class _LiveExercise extends StatelessWidget {
     final loaded = exercise.weightMode == WeightMode.required;
     final last = exercise.measure == SetMeasure.reps ? lastTime : null;
 
-    return _ExerciseFrame(
+    final frame = _ExerciseFrame(
       name: exercise.name,
       prescription: exercise.prescription,
       supersetLabel: supersetLabel,
@@ -1447,6 +1472,10 @@ class _LiveExercise extends StatelessWidget {
         ],
       ],
     );
+    // Only one he added can leave, so one of the plan's is drawn as it is.
+    return exercise.added
+        ? _BeingRemoved(removing: leaving, child: frame)
+        : frame;
   }
 
   /// "Target: 5 reps per set", "Target: 25 sec per set", or for ramp sets
@@ -1511,8 +1540,8 @@ class _AddedBar extends StatelessWidget {
   }
 }
 
-/// A set row from the tap on its Remove until it is gone: faded, and
-/// closed to taps, to the keyboard and to a screen reader. With
+/// A set row, or an exercise he added, from the tap on its Remove until it
+/// is gone: faded, and closed to taps, to the keyboard and to a screen reader. With
 /// [removing] false it is the row as it is.
 class _BeingRemoved extends StatelessWidget {
   const _BeingRemoved({required this.removing, required this.child});
