@@ -142,7 +142,7 @@ Where a card above appears "on his Sabbath", that is the weekly rest day of his 
 **Authorization, privacy and data**
 
 - **Owner and place:** as above. Everything here is his, on his phone, in his own database file.
-- **What is new in the store**, each only if its item is built: that first orders are done or closed; his creed sentence (if the creed record chooses A); his habit names and their daily checks; a grace reset day; sit-out spans; his weight per date; the mark that the full-day dialog was shown that day. The photos card reads the photos from where the Profile contract keeps them on the phone, and stores nothing of its own. Each is a schema change with a migration tested from every earlier version, as before, and each survives a restart.
+- **What is new in the store**, each only if its item is built: that first orders are done or closed; his creed sentence (if the creed record chooses A); his habit names and their daily checks; a grace reset day; sit-out spans; his weight per date; the mark that the full-day dialog was shown that day. The photos card reads the photos from where the Profile contract keeps them on the phone, and stores nothing of its own. Each is a schema change with a migration tested from every earlier version, as before, and each survives a restart. (The mark of the full-day dialog, built ahead, needed none: it is a row of the settings table that was already there.)
 - **Nothing here is in a group read, a score or a log line.** His creed, habits, grace and sit-out, weight and photos are his alone. The only sharing any choice offers is an empty, ordinary Rally post he writes himself, once Rally exists (habits B, grace C); nothing of the habit or the reset is passed into it.
 - **Phone backups:** everything this section stores is in his database file, which the phone's own backup copies, as it copies the journal (kept on for the journal by the maintainer on 2026-11-17). His weight per date and the photos the card reads are body data, and the maintainer decided on 2026-12-07 that they may be in the phone's encrypted backup ([record](../../decisions/2026-12-07-body-data-in-the-phones-encrypted-backup.md), B). So the design keeps them out of any backup the phone does not encrypt, and says how on each platform. "Never sent" below means never to the project.
 - **What S4a may send:** the proposed S4a contract (FNS-005) sends completion events for Today's boxes. Before any box or card of this section is built, FNS-005 has to list it as kept on the phone, or its checks go by a path of their own that never enters S4a's outbox; nothing from this section goes with his days: no habit name or check, no creed or its check, no reset day or sit-out span, no weigh-in or photos (not the values, not a card's state, not when), and no count made from any of them. Sending any body data would change Q8, which keeps it on the phone for the pilot.
@@ -151,7 +151,7 @@ Where a card above appears "on his Sabbath", that is the weekly rest day of his 
 
 **Failure and offline.** All local, as above. A box or a value that cannot be stored says "That did not save. Try again." and shows what is stored, as Today's boxes already do.
 
-**Not verified:** nothing in this section is built or run.
+**Not verified:** nothing in this section is built or run, except what "Built ahead of a decision: a full day" says of item 9.
 
 ## Built ahead of a decision: a full day
 
@@ -163,7 +163,8 @@ Where a card above appears "on his Sabbath", that is the weekly rest day of his 
 
 - **Which boxes count:** the boxes on the list that are active that day. A box that says "Not active yet" does not count, nor does the Workout box on a day with no workout, so on a rest day Amen alone makes a full day. The Sabbath weigh-in and photos, and habits of his own, are not boxes in the app.
 - **The ring is unchanged** and counts every box on the list, so a full day can stand beside "2/7". That is why the line says "open today". What the ring should count is the open record [`2026-12-15-today-ring-counts-boxes-not-active-yet`](../../decisions/2026-12-15-today-ring-counts-boxes-not-active-yet.md).
-- **Once a day:** the day the dialog was shown is kept in the settings table that was already there, before the dialog opens, so it does not come again after an undo and a second Amen, or after the app is closed. If it cannot be kept, the dialog is shown all the same, and may come again after a restart.
+- **Once a day:** once the dialog is on the screen, the day is kept in the settings table that was already there, so it does not come again after an undo and a second Amen, or after the app is closed. If it cannot be kept or read, the dialog is shown all the same, and may come again after a restart.
+- **Only on Today, and only for today:** if he has gone to another tab by the time it is ready, it waits until he is back; after midnight it does not come for the day before. One that is open at midnight stays until he closes it.
 - **The lines** are five of the prototype's eight, one a day in order. Two are left out because the BSB text of their verse is not bundled (1 Corinthians 16:13 and Galatians 6:9), and one because it says he trained his body and stood with his brothers, which is not so on a rest day or without Rally.
 - **The verse** is that of a bundled reading, never typed, under Q7 as a whole: the BSB every time it opens, a BSB and ESV tab, and the translation's notice.
 - A full day changes no streak and no count, earns nothing, and is sent nowhere.

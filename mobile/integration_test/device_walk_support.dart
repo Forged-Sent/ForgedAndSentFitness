@@ -271,6 +271,18 @@ Finder buttonLabelled(String label) => find.byWidgetPredicate(
   (Widget widget) => widget is FsButton && widget.label == label,
 );
 
+/// Closes the dialog of a full day, if Today shows it: a test that checks
+/// every box he can check goes on from Today as it is under the dialog. It
+/// waits a moment for the dialog to come.
+Future<void> closeFullDayDialog(WidgetTester tester) async {
+  final close = find.byKey(const ValueKey<String>('fs-full-day-close'));
+  for (var i = 0; i < 20 && close.evaluate().isEmpty; i++) {
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+  if (close.evaluate().isEmpty) return;
+  await showAndTap(tester, close);
+}
+
 /// Brings [finder] to where a finger can reach it, and taps it.
 Future<void> showAndTap(WidgetTester tester, Finder finder) async {
   await tester.ensureVisible(finder);

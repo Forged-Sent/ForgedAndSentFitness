@@ -321,7 +321,6 @@ flowchart LR
     N69 --> N43
     N69 --> N46
     N69 --> N49
-    N70 --> N8
     N70 --> N14
     N70 --> N15
     N70 --> N17
@@ -335,10 +334,8 @@ flowchart LR
     N70 --> N35
     N70 --> N41
     N70 --> N42
-    N70 --> N45
     N70 --> N65
     N70 --> N66
-    N70 --> N67
     N70 --> N69
     N70 --> N71
     N71 --> N8
@@ -350,6 +347,7 @@ flowchart LR
     N71 --> N64
     N71 --> N65
     N71 --> N66
+    N71 --> N67
     N71 --> N68
     N72 --> N5
     N72 --> N8
@@ -951,7 +949,7 @@ flowchart LR
 - fn streakLine()
 - class TodayPage
 - class _TodayPageState
-- fn _markFullDay()
+- fn _offerFullDay()
 - fn build()
 - class _ProgressPanel
 - class _BoxesCard
@@ -971,6 +969,8 @@ flowchart LR
 - class TodayViewModel
 - fn build()
 - fn isDone()
+- fn fullDayToShow()
+- fn markFullDayShown()
 - fn retry()
 - fn completeDevotional()
 - fn undoDevotional()

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forged_and_sent/src/core/local_date.dart';
@@ -29,8 +31,9 @@ void main() {
     DateTime time, {
     Size size = phone,
     double textScale = 1,
+    SettingsRepository? settings,
   }) async {
-    final store = testStore();
+    final store = testStore(settings: settings);
     await tester.runAsync(
       () => store.workouts.ensurePlan(
         store.ownerId,
@@ -82,6 +85,16 @@ void main() {
         fullDayLineFor(first),
       );
     });
+  });
+
+  test('December 31 and January 1 never share a line', () {
+    for (final year in <int>[2027, 2028, 2029]) {
+      expect(
+        fullDayLineFor(LocalDate(year, 12, 31)),
+        isNot(fullDayLineFor(LocalDate(year + 1, 1, 1))),
+        reason: '$year',
+      );
+    }
   });
 
   group('a full day (built on choice A of the open record '
@@ -190,6 +203,70 @@ void main() {
       expect(find.text('1 DAY'), findsOneWidget);
     });
 
+    testWidgets('if he goes to another tab before the dialog is ready, it '
+        'does not open there, and comes when he is back', (tester) async {
+      final settings = _SlowSettings();
+      final app = await pumpOn(tester, sunday, settings: settings);
+      settings.gate = Completer<void>();
+      await tester.runAsync(
+        () => app.store.days.record(
+          CompletionEvent.complete(
+            id: 'amen',
+            ownerId: app.ownerId,
+            item: DayItems.devotional,
+            tappedAt: sunday,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(_dialog, findsNothing);
+
+      await openTab(tester, 'Train');
+      settings.gate!.complete();
+      settings.gate = null;
+      await tester.pumpAndSettle();
+      expect(_dialog, findsNothing);
+      expect(await settings.fullDayShownOn(), isNull);
+
+      await openTab(tester, 'Today');
+      expect(_dialog, findsOneWidget);
+      expect(await settings.fullDayShownOn(), const LocalDate(2026, 11, 15));
+    });
+
+    testWidgets('it never opens for a day that is over', (tester) async {
+      final settings = _SlowSettings();
+      final app = await pumpOn(tester, sunday, settings: settings);
+      settings.gate = Completer<void>();
+      await tester.runAsync(
+        () => app.store.days.record(
+          CompletionEvent.complete(
+            id: 'amen',
+            ownerId: app.ownerId,
+            item: DayItems.devotional,
+            tappedAt: sunday,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      // Midnight passes, and the page has not heard of it yet.
+      app.clock.time = DateTime(2026, 11, 16);
+      settings.gate!.complete();
+      settings.gate = null;
+      await tester.pumpAndSettle();
+      expect(_dialog, findsNothing);
+      expect(await settings.fullDayShownOn(), isNull);
+    });
+
+    testWidgets('the app closed between the last box and Today: the dialog '
+        'comes when it is opened again', (tester) async {
+      final app = await pumpOn(tester, liftingEvening);
+      await completeDevotional(tester);
+      await finishWorkout(tester, app);
+      expect(_dialog, findsNothing);
+      await relaunchApp(tester, app);
+      expect(_dialog, findsOneWidget);
+    });
+
     testWidgets('if it cannot be remembered, the dialog is shown all the same '
         'and once', (tester) async {
       final store = testStore(settings: _ForgetfulSettings());
@@ -234,6 +311,17 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   });
+}
+
+/// Settings whose day of the last dialog is read only once [gate] opens.
+class _SlowSettings extends MemorySettingsRepository {
+  Completer<void>? gate;
+
+  @override
+  Future<LocalDate?> fullDayShownOn() async {
+    await gate?.future;
+    return super.fullDayShownOn();
+  }
 }
 
 /// Settings that cannot keep the day the dialog was shown.

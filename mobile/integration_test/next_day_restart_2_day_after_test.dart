@@ -79,6 +79,8 @@ void main() {
       () => find.byType(TodayPage).evaluate().isNotEmpty,
       what: 'Today, after Amen was saved',
     );
+    // Where the day after is a rest day, Amen alone makes it a full day.
+    await closeFullDayDialog(tester);
     await showDevotionalBox(tester);
     await pumpUntil(
       tester,

@@ -11,6 +11,7 @@ import '../../workout/presentation/workout_view_model.dart'
 import '../data/today_content.dart';
 import '../domain/completion_event.dart';
 import '../domain/day_box.dart';
+import '../domain/full_day.dart';
 import '../domain/streak.dart';
 
 /// One of the day's boxes together with whether it is checked.
@@ -166,6 +167,37 @@ class TodayViewModel extends AsyncNotifier<TodayView> {
       showPreviewPoints: showPoints,
       durable: store.days.durable,
     );
+  }
+
+  /// What the full-day dialog of [day] says, or null if it was shown on that
+  /// day already. Where that cannot be read, it is taken as not shown.
+  Future<({String line, Devotional? verse})?> fullDayToShow(
+    LocalDate day,
+  ) async {
+    final settings = ref.read(localStoreProvider).settings;
+    final library = ref.read(devotionalLibraryProvider).value;
+    try {
+      if (await settings.fullDayShownOn() == day) return null;
+    } catch (_) {
+      // Shown, rather than lost.
+    }
+    final said = fullDayLineFor(day);
+    return (
+      line: said.line,
+      verse: library == null
+          ? null
+          : readingWithVerse(library.all, said.reference),
+    );
+  }
+
+  /// Remembers that the dialog of [day] was shown. If it cannot be stored, he
+  /// may see it again after a restart, and nothing else is wrong.
+  Future<void> markFullDayShown(LocalDate day) async {
+    try {
+      await ref.read(localStoreProvider).settings.markFullDayShown(day);
+    } catch (_) {
+      // As above.
+    }
   }
 
   /// Loads again after an error.

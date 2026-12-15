@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../app/local_store.dart';
 import '../../../core/clock.dart';
 import '../../../core/date_text.dart';
 import '../../../core/local_date.dart';
@@ -17,10 +16,8 @@ import '../../../design/fs_progress_ring.dart';
 import '../../../design/fs_section_head.dart';
 import '../../../design/fs_tokens.dart';
 import '../../../design/fs_typography.dart';
-import '../../devotional/data/devotional_library.dart';
 import '../domain/completion_event.dart';
 import '../domain/day_box.dart';
-import '../domain/full_day.dart';
 import 'full_day_dialog.dart';
 import 'today_view_model.dart';
 
@@ -79,49 +76,67 @@ class _TodayPageState extends ConsumerState<TodayPage> {
   /// since this page was opened.
   LocalDate? _fullDayOn;
 
-  /// Shows the full-day dialog once the page he is looking at is Today: he
+  /// True while it is asked whether to show it, and while it is open.
+  bool _offeringFullDay = false;
+
+  /// Whether Today is what he is looking at, as the page was last built:
+  /// false while another tab is open, or a page or a dialog over this one.
+  /// Either change builds the page again.
+  bool _onScreen = false;
+
+  /// Shows the full-day dialog, once a day, while he is looking at Today: he
   /// checks the last box on another page, the reading or a workout, and the
-  /// dialog waits until he is back.
-  Future<void> _markFullDay(LocalDate day) async {
-    if (_fullDayOn == day) return;
-    _fullDayOn = day;
-    final settings = ref.read(localStoreProvider).settings;
-    final library = ref.read(devotionalLibraryProvider).value;
+  /// dialog waits until he is back. If he has gone on to another page by the
+  /// time the answer is there, it is not shown there, and waits again.
+  Future<void> _offerFullDay(LocalDate day) async {
+    if (_offeringFullDay || _fullDayOn == day) return;
+    _offeringFullDay = true;
     try {
-      if (await settings.fullDayShownOn() == day) return;
-      // Midnight, or another page, came first: not shown, so not remembered.
-      if (!mounted || ref.read(todayDateProvider) != day) return;
-      // Remembered before it is shown: an app stopped while it is open does
-      // not show it twice.
-      await settings.markFullDayShown(day);
-    } catch (_) {
-      // Not remembered: he may see it again after a restart.
+      final model = ref.read(todayViewModelProvider.notifier);
+      final toShow = await model.fullDayToShow(day);
+      if (!mounted) return;
+      if (toShow == null) {
+        _fullDayOn = day;
+        return;
+      }
+      final view = ref.read(todayViewModelProvider).value;
+      if (!_onScreen ||
+          view == null ||
+          view.date != day ||
+          !view.fullDay ||
+          // The clock itself: the page hears of midnight a moment later.
+          LocalDate.of(ref.read(clockProvider).now()) != day) {
+        return;
+      }
+      _fullDayOn = day;
+      final closed = showFullDayDialog(
+        context,
+        line: toShow.line,
+        verse: toShow.verse,
+      );
+      // Remembered once it is on the screen, not before: an app stopped in
+      // between shows it the next time.
+      await WidgetsBinding.instance.endOfFrame;
+      unawaited(model.markFullDayShown(day));
+      await closed;
+    } finally {
+      _offeringFullDay = false;
     }
-    if (!mounted || ref.read(todayDateProvider) != day) return;
-    final said = fullDayLineFor(day);
-    await showFullDayDialog(
-      context,
-      line: said.line,
-      verse: library == null
-          ? null
-          : readingWithVerse(library.all, said.reference),
-    );
   }
 
   @override
   Widget build(BuildContext context) {
     final date = ref.watch(todayDateProvider);
     final state = ref.watch(todayViewModelProvider);
-    // False while another tab is open, or a page over this one.
-    final onScreen =
+    _onScreen =
         TickerMode.valuesOf(context).enabled &&
         (ModalRoute.isCurrentOf(context) ?? true);
     // While a new value is on its way (a box was just checked, or midnight
     // passed) the last one stays on screen instead of a loading card.
     final view = state.value;
-    if (view != null && view.date == date && view.fullDay && onScreen) {
+    if (view != null && view.date == date && view.fullDay && _onScreen) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) unawaited(_markFullDay(view.date));
+        if (mounted) unawaited(_offerFullDay(view.date));
       });
     }
 

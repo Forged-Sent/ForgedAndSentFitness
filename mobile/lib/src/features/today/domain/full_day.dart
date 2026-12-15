@@ -39,9 +39,17 @@ const List<FullDayLine> fullDayLines = <FullDayLine>[
   ),
 ];
 
-/// The line for [date]: one a day, in order, then from the start again.
-FullDayLine fullDayLineFor(LocalDate date) =>
-    fullDayLines[date.dayOfYear % fullDayLines.length];
+/// The line for [date]: one a day, in order, then from the start again. Days
+/// are counted on from one year to the next, so December 31 and January 1
+/// never share one.
+FullDayLine fullDayLineFor(LocalDate date) {
+  final days = DateTime.utc(
+    date.year,
+    date.month,
+    date.day,
+  ).difference(DateTime.utc(2026)).inDays;
+  return fullDayLines[days % fullDayLines.length];
+}
 
 /// The bundled reading that carries the verse [reference], or null.
 Devotional? readingWithVerse(Iterable<Devotional> readings, String reference) {

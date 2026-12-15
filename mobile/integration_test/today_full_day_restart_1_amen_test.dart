@@ -1,6 +1,11 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:forged_and_sent/src/core/local_date.dart';
+import 'package:forged_and_sent/src/design/fs_label_caps.dart';
+import 'package:forged_and_sent/src/features/devotional/domain/devotional.dart';
+import 'package:forged_and_sent/src/features/today/domain/full_day.dart';
 import 'package:forged_and_sent/src/features/today/presentation/today_page.dart';
+import 'package:forged_and_sent/src/features/workout/domain/workout_plan.dart';
 import 'package:integration_test/integration_test.dart';
 
 import 'device_walk_support.dart';
@@ -17,19 +22,24 @@ void main() {
 
   testWidgets('on a rest day Amen makes a full day: the dialog, then the '
       'line', (tester) async {
-    await startAppOn(tester, OnWeekdayClock(DateTime.sunday));
-    // Opening Train gives a new member his plan, with Sunday as its rest
-    // day.
+    final clock = OnWeekdayClock(DateTime.sunday);
+    await startAppOn(tester, clock);
+    // A man whose plan began on the Monday before: Sunday is its rest day.
+    final sunday = LocalDate.of(clock.now());
+    final store = storeOf(tester);
+    await store.workouts.ensurePlan(
+      store.ownerId,
+      () => WorkoutPlan.startingFor(sunday.addDays(-6)),
+    );
     await tester.tap(trainTab);
     await tester.pumpAndSettle();
+    final status = find.byKey(const ValueKey<String>('fs-train-status'));
     await waitFor(
       tester,
-      () => find
-          .byKey(const ValueKey<String>('fs-train-status'))
-          .evaluate()
-          .isNotEmpty,
+      () => status.evaluate().isNotEmpty,
       what: 'Train to show the day',
     );
+    expect(tester.widget<FsLabelCaps>(status).text, 'Rest day');
     await tester.tap(todayTab);
     await tester.pumpAndSettle();
     expect(fullDayDialog, findsNothing);
@@ -44,7 +54,10 @@ void main() {
       () => fullDayDialog.evaluate().isNotEmpty,
       what: 'the dialog of a full day',
     );
-    expect(find.text('BSB'), findsWidgets);
+    final said = fullDayLineFor(sunday);
+    expect(find.text(said.line), findsOneWidget);
+    expect(find.textContaining(said.reference), findsOneWidget);
+    expect(find.text(ScriptureNotices.bsb), findsOneWidget);
     // ignore: avoid_print
     print('DEVICE SHOT: full-day-dialog');
     await tester.pump(const Duration(seconds: 2));
