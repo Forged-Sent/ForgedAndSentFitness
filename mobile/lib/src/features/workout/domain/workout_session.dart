@@ -173,9 +173,11 @@ class SessionExercise {
           ),
   ];
 
-  /// What a row is called: "Set 1", or "W1" for a warm-up set.
-  static String labelOf(SessionSet set) =>
-      set.isWarmUp ? 'W${set.position + 1}' : 'Set ${set.position + 1}';
+  /// What a row is called, by where it stands among the rows of its kind:
+  /// "Set 1", or "W1" for a warm-up set.
+  String labelOf(SessionSet set) => set.isWarmUp
+      ? 'W${warmUpSets.indexOf(set) + 1}'
+      : 'Set ${workingSets.indexOf(set) + 1}';
 
   /// Whether he can add a warm-up set: an exercise whose sets are counted,
   /// with fewer than [maxWarmUpSets] of them.
@@ -530,7 +532,7 @@ FinishCheck checkBeforeFinish(WorkoutSession session) {
       // A warm-up set never counts and never holds Finish up. One entered
       // halfway is said; one that is whole or empty has nothing to say.
       if (set.isWarmUp && gap == null) continue;
-      final label = '${exercise.name}, ${SessionExercise.labelOf(set)}';
+      final label = '${exercise.name}, ${exercise.labelOf(set)}';
       switch (gap) {
         case SetGap.weight when set.isWarmUp:
           uncounted.add(

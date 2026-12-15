@@ -95,7 +95,7 @@ void main() {
   });
 
   test('they are called W1, W2 and the working sets stay Set 1, Set 2', () {
-    expect(warmed.sets.map(SessionExercise.labelOf), <String>[
+    expect(warmed.sets.map(warmed.labelOf), <String>[
       'W1',
       'W2',
       'Set 1',
