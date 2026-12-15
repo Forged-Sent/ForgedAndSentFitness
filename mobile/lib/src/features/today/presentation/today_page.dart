@@ -15,6 +15,7 @@ import '../../../design/fs_tokens.dart';
 import '../../../design/fs_typography.dart';
 import '../domain/completion_event.dart';
 import '../domain/day_box.dart';
+import '../domain/first_orders.dart';
 import 'today_view_model.dart';
 
 /// What every screen says where nothing is kept after the app closes: the
@@ -106,10 +107,26 @@ class TodayPage extends ConsumerWidget {
             FsSpacing.pageBottom,
           ),
           child: view != null
-              ? _BoxesCard(
-                  view: view,
-                  onOpenDevotional: onOpenDevotional,
-                  onOpenTrain: onOpenTrain,
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    if (view.firstOrders.isNotEmpty) ...<Widget>[
+                      _FirstOrdersCard(
+                        steps: view.firstOrders,
+                        onOpenDevotional: onOpenDevotional,
+                        onOpenTrain: onOpenTrain,
+                        onClose: () => ref
+                            .read(todayViewModelProvider.notifier)
+                            .closeFirstOrders(),
+                      ),
+                      const SizedBox(height: FsSpacing.block),
+                    ],
+                    _BoxesCard(
+                      view: view,
+                      onOpenDevotional: onOpenDevotional,
+                      onOpenTrain: onOpenTrain,
+                    ),
+                  ],
                 )
               : state.hasError
               ? _LoadFailedCard(
@@ -191,6 +208,94 @@ class _ProgressPanel extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// "First orders": what a new man can do first, above his boxes. Each step
+/// opens its place and checks itself when it is done. He can close the list,
+/// and it goes by itself when every step it shows is done.
+class _FirstOrdersCard extends StatefulWidget {
+  const _FirstOrdersCard({
+    required this.steps,
+    required this.onOpenDevotional,
+    required this.onOpenTrain,
+    required this.onClose,
+  });
+
+  final List<({FirstOrder order, bool done})> steps;
+  final VoidCallback onOpenDevotional;
+  final VoidCallback onOpenTrain;
+
+  /// Puts the list away for good. False if that could not be stored.
+  final Future<bool> Function() onClose;
+
+  @override
+  State<_FirstOrdersCard> createState() => _FirstOrdersCardState();
+}
+
+class _FirstOrdersCardState extends State<_FirstOrdersCard> {
+  bool _closeFailed = false;
+
+  Future<void> _close() async {
+    final closed = await widget.onClose();
+    if (mounted && closed == _closeFailed) {
+      setState(() => _closeFailed = !closed);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = FsColors.of(context);
+    return FsCard(
+      key: const ValueKey<String>('fs-first-orders'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          const FsSectionHead(title: 'First orders'),
+          for (final (:order, :done) in widget.steps) ...<Widget>[
+            const SizedBox(height: FsSectionSpacing.rows),
+            FsBoxRow(
+              key: ValueKey<String>('fs-first-order-${order.name}'),
+              command: order.command,
+              title: order.title,
+              subtitle: done
+                  ? 'Done'
+                  : switch (order) {
+                      FirstOrder.devotional => 'Tap to open today’s reading',
+                      FirstOrder.workout => 'Tap to open Train',
+                    },
+              checked: done,
+              showChevron: true,
+              onTap: switch (order) {
+                FirstOrder.devotional => widget.onOpenDevotional,
+                FirstOrder.workout => widget.onOpenTrain,
+              },
+            ),
+          ],
+          const SizedBox(height: FsSectionSpacing.rows),
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: FsButton.mini(
+              key: const ValueKey<String>('fs-first-orders-close'),
+              label: 'Close',
+              semanticLabel: 'Close first orders',
+              onPressed: _close,
+            ),
+          ),
+          if (_closeFailed) ...<Widget>[
+            const SizedBox(height: 8),
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                'That did not save. Try again.',
+                key: const ValueKey<String>('fs-first-orders-failed'),
+                style: FsText.bodySmall.copyWith(color: colors.danger),
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }

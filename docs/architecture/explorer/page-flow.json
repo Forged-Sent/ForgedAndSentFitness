@@ -2374,10 +2374,19 @@
         },
         {
           "label": "First orders",
-          "state": "remaining",
+          "state": "built",
           "blockedBy": [
-            "c-today",
             "c-today-orders"
+          ],
+          "note": "Built ahead on choice A of the open record, Claude's pick; not decided.",
+          "work": [
+            "First orders for a new man"
+          ],
+          "tests": [
+            {
+              "path": "mobile/test/features/today/first_orders_test.dart",
+              "contains": "a new man on a lifting day sees both steps above his boxes, "
+            }
           ]
         },
         {

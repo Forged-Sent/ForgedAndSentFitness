@@ -1,0 +1,36 @@
+/// One of a new man's first steps on Today.
+enum FirstOrder {
+  /// Read a day's devotional and say Amen.
+  devotional('Read today\u2019s devotional', command: 'Stand firm'),
+
+  /// Finish a workout.
+  workout('Log your first workout', command: 'Be strong');
+
+  const FirstOrder(this.title, {required this.command});
+
+  final String title;
+
+  /// The small caps line above it: the one its box on Today carries.
+  final String command;
+}
+
+/// The first steps Today shows, each with whether it is done, or none.
+///
+/// [devotionalDone] and [workoutDone] say whether he has ever done each.
+/// [workoutToday] is whether he could start a workout today: on any other
+/// day that step is left out, with no reason given. [gone] is whether the
+/// list was closed, or went because every step it showed was done; it never
+/// comes back.
+List<({FirstOrder order, bool done})> firstStepsFor({
+  required bool gone,
+  required bool devotionalDone,
+  required bool workoutDone,
+  required bool workoutToday,
+}) {
+  if (gone) return const <({FirstOrder order, bool done})>[];
+  return <({FirstOrder order, bool done})>[
+    (order: FirstOrder.devotional, done: devotionalDone),
+    if (workoutToday || workoutDone)
+      (order: FirstOrder.workout, done: workoutDone),
+  ];
+}

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/local_store.dart';
@@ -7,10 +9,11 @@ import '../../../core/local_date.dart';
 import '../../devotional/data/devotional_library.dart';
 import '../../devotional/domain/devotional.dart';
 import '../../workout/presentation/workout_view_model.dart'
-    show dayWithoutWorkoutProvider, storedPlanProvider;
+    show canTrainTodayProvider, dayWithoutWorkoutProvider, storedPlanProvider;
 import '../data/today_content.dart';
 import '../domain/completion_event.dart';
 import '../domain/day_box.dart';
+import '../domain/first_orders.dart';
 import '../domain/streak.dart';
 
 /// One of the day's boxes together with whether it is checked.
@@ -44,6 +47,7 @@ class TodayView {
     required this.streakDays,
     required this.showPreviewPoints,
     required this.durable,
+    this.firstOrders = const <({FirstOrder order, bool done})>[],
   });
 
   final LocalDate date;
@@ -59,6 +63,10 @@ class TodayView {
 
   /// Decision Q6: consecutive days with the devotional done.
   final int streakDays;
+
+  /// A new man's first steps, each with whether it is done. Empty once they
+  /// are gone. See [firstStepsFor].
+  final List<({FirstOrder order, bool done})> firstOrders;
 
   /// Decision Q5: false unless the member turned the preview switch on.
   final bool showPreviewPoints;
@@ -113,6 +121,11 @@ final showPreviewPointsProvider = StreamProvider<bool>(
   (ref) => ref.watch(localStoreProvider).settings.watchShowPreviewPoints(),
 );
 
+final firstOrdersGoneProvider = StreamProvider<bool>(
+  (ref) => ref.watch(localStoreProvider).settings.watchFirstOrdersGone(),
+  retry: (retryCount, error) => null,
+);
+
 /// Presentation state for Today and the reader: loading, an error, or the
 /// day's view.
 ///
@@ -134,6 +147,7 @@ class TodayViewModel extends AsyncNotifier<TodayView> {
     final doneByDay = await ref.watch(doneByDayProvider.future);
     final showPoints = await ref.watch(showPreviewPointsProvider.future);
     final noWorkout = await ref.watch(dayWithoutWorkoutProvider.future);
+    final orders = await _firstOrders(doneByDay);
 
     bool isDone(DayBox box) => box.item != null && record.isDone(box.item!);
 
@@ -158,7 +172,44 @@ class TodayViewModel extends AsyncNotifier<TodayView> {
       ),
       showPreviewPoints: showPoints,
       durable: store.days.durable,
+      firstOrders: orders,
     );
+  }
+
+  /// A new man's first steps, or none: gone, or not to be read. Once every
+  /// step they show is done they go for good, so a step that was left out
+  /// today does not bring them back tomorrow.
+  Future<List<({FirstOrder order, bool done})>> _firstOrders(
+    Map<LocalDate, Set<String>> doneByDay,
+  ) async {
+    const none = <({FirstOrder order, bool done})>[];
+    final bool gone;
+    try {
+      gone = await ref.watch(firstOrdersGoneProvider.future);
+    } catch (_) {
+      return none;
+    }
+    bool ever(String item) =>
+        doneByDay.values.any((Set<String> items) => items.contains(item));
+    final orders = firstStepsFor(
+      gone: gone,
+      devotionalDone: ever(DayItems.devotional),
+      workoutDone: ever(DayItems.workout),
+      workoutToday: !gone && await ref.watch(canTrainTodayProvider.future),
+    );
+    if (orders.isEmpty || orders.any((step) => !step.done)) return orders;
+    unawaited(closeFirstOrders());
+    return none;
+  }
+
+  /// Puts the first steps away for good. False if that could not be stored.
+  Future<bool> closeFirstOrders() async {
+    try {
+      await ref.read(localStoreProvider).settings.markFirstOrdersGone();
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   /// Loads again after an error.
@@ -168,6 +219,8 @@ class TodayViewModel extends AsyncNotifier<TodayView> {
     ref.invalidate(dayRecordProvider);
     ref.invalidate(doneByDayProvider);
     ref.invalidate(showPreviewPointsProvider);
+    ref.invalidate(firstOrdersGoneProvider);
+    ref.invalidate(canTrainTodayProvider);
     ref.invalidate(storedPlanProvider);
     ref.invalidate(dayWithoutWorkoutProvider);
     ref.invalidateSelf();

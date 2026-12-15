@@ -2,7 +2,7 @@ import 'dart:async';
 
 import '../../../storage/app_database.dart';
 
-/// Device-only settings: one switch, and one thing the app remembers.
+/// Device-only settings: one switch, and two things the app remembers.
 abstract interface class SettingsRepository {
   /// Decision Q5: point values are hidden until the server scores them.
   /// This switch, off by default, shows the prototype's values, labelled
@@ -18,6 +18,13 @@ abstract interface class SettingsRepository {
 
   /// Remembers that he has been asked. It is never set back.
   Future<void> markRestAlertAsked();
+
+  /// Whether Today's first steps for a new man are gone: he closed them, or
+  /// did each one they showed. False until [markFirstOrdersGone].
+  Stream<bool> watchFirstOrdersGone();
+
+  /// Remembers that they are gone. It is never set back.
+  Future<void> markFirstOrdersGone();
 }
 
 class DriftSettingsRepository implements SettingsRepository {
@@ -25,6 +32,7 @@ class DriftSettingsRepository implements SettingsRepository {
 
   static const String _showPreviewPoints = 'show_preview_points';
   static const String _restAlertAsked = 'rest_alert_asked';
+  static const String _firstOrdersGone = 'first_orders_gone';
 
   final AppDatabase _db;
 
@@ -58,6 +66,20 @@ class DriftSettingsRepository implements SettingsRepository {
       .insertOnConflictUpdate(
         AppSettingsCompanion.insert(key: _restAlertAsked, value: 'true'),
       );
+
+  @override
+  Stream<bool> watchFirstOrdersGone() {
+    final query = _db.select(_db.appSettings)
+      ..where((t) => t.key.equals(_firstOrdersGone));
+    return query.watchSingleOrNull().map((row) => row?.value == 'true');
+  }
+
+  @override
+  Future<void> markFirstOrdersGone() => _db
+      .into(_db.appSettings)
+      .insertOnConflictUpdate(
+        AppSettingsCompanion.insert(key: _firstOrdersGone, value: 'true'),
+      );
 }
 
 /// Settings held in memory only: the web preview and widget tests.
@@ -65,12 +87,15 @@ class MemorySettingsRepository implements SettingsRepository {
   MemorySettingsRepository({
     bool showPreviewPoints = false,
     bool restAlertAsked = false,
+    bool firstOrdersGone = false,
   }) : _show = showPreviewPoints,
-       _asked = restAlertAsked;
+       _asked = restAlertAsked,
+       _ordersGone = firstOrdersGone;
 
   final StreamController<void> _changes = StreamController<void>.broadcast();
   bool _show;
   bool _asked;
+  bool _ordersGone;
 
   @override
   Stream<bool> watchShowPreviewPoints() {
@@ -92,4 +117,21 @@ class MemorySettingsRepository implements SettingsRepository {
 
   @override
   Future<void> markRestAlertAsked() async => _asked = true;
+
+  @override
+  Stream<bool> watchFirstOrdersGone() {
+    return Stream<bool>.multi((controller) {
+      controller.add(_ordersGone);
+      final changes = _changes.stream.listen(
+        (_) => controller.add(_ordersGone),
+      );
+      controller.onCancel = changes.cancel;
+    });
+  }
+
+  @override
+  Future<void> markFirstOrdersGone() async {
+    _ordersGone = true;
+    _changes.add(null);
+  }
 }

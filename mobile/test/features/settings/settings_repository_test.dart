@@ -36,6 +36,21 @@ void main() {
       expect(await settings.restAlertAsked(), isTrue);
       expect(await settings.watchShowPreviewPoints().first, isFalse);
     });
+
+    test('the first orders are there on a new install, and gone for good once '
+        'marked, apart from the other settings', () async {
+      final settings = await create();
+      expect(await settings.watchFirstOrdersGone().first, isFalse);
+      final heard = expectLater(
+        settings.watchFirstOrdersGone(),
+        emitsThrough(isTrue),
+      );
+      await settings.markFirstOrdersGone();
+      await settings.markFirstOrdersGone();
+      await heard;
+      expect(await settings.restAlertAsked(), isFalse);
+      expect(await settings.watchShowPreviewPoints().first, isFalse);
+    });
   }
 
   group('MemorySettingsRepository', () {

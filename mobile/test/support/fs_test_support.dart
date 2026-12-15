@@ -331,13 +331,15 @@ Future<void> writeItDown(WidgetTester tester, String text) async {
 LocalStore testStore({
   TestDayRepository? days,
   TestJournalRepository? journal,
+  SettingsRepository? settings,
 }) {
   final dayStore = days ?? TestDayRepository();
   return LocalStore(
     ownerId: 'local-test',
     days: dayStore,
     journal: journal ?? TestJournalRepository(),
-    settings: MemorySettingsRepository(),
+    // A man past his first steps, unless the test is about them.
+    settings: settings ?? MemorySettingsRepository(firstOrdersGone: true),
     workouts: TestWorkoutRepository(dayStore),
     close: () async {},
   );
