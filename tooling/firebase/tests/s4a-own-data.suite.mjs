@@ -39,6 +39,11 @@ const changeAt = (db, uid, id) => doc(db, 'users', uid, 'workoutPlanChanges', id
 const agreementAt = (db, uid, version) => doc(db, 'users', uid, 'agreements', version);
 const decisionAt = (db, uid, id) => doc(db, 'users', uid, 'deletionDecisions', id);
 
+// A finished session and none of its pieces, which the rules accept from its
+// owner (K24). Sent by anyone else, only the session's own rule can refuse
+// it; in a whole workout a piece's rule could, and would hide a fault here.
+const sessionAlone = (uid) => ({ session: workoutOf(uid, workoutIds(1, 1)).session });
+
 // A man with one of everything on his account, written as the rules allow.
 async function manWithEverything() {
   const uid = newUid();
@@ -440,6 +445,15 @@ describe('S4a rules (FNS-005, slice 1)', () => {
       // piece is create only, and its session is on the server already.
       await assertFails(setDoc(exercise, workoutOf(uid, ids).exercises[0].data));
       await assertFails(setDoc(set, workoutOf(uid, ids).sets[0].data));
+      // The same id again in the place of a new workout's exercise or set. Its
+      // session is new here, so only "create only" refuses it. Each write is
+      // sent again with that one id fresh, and is accepted.
+      const another = workoutIds(1, 1);
+      const usedExercise = { ...another, exercises: [{ ...another.exercises[0], id: ids.exercises[0].id }] };
+      const usedSet = { ...another, exercises: [{ ...another.exercises[0], sets: [ids.exercises[0].sets[0]] }] };
+      await assertFails(commitWorkout(db, uid, workoutOf(uid, usedExercise)), 'an exercise id already used');
+      await assertFails(commitWorkout(db, uid, workoutOf(uid, usedSet)), 'a set id already used');
+      await assertSucceeds(commitWorkout(db, uid, workoutOf(uid, another)));
       // The whole write again is refused, as a replay of an event is.
       await assertFails(commitWorkout(db, uid, workoutOf(uid, ids)));
       await assertFails(deleteDoc(session));
@@ -869,6 +883,8 @@ describe('S4a rules (FNS-005, slice 1)', () => {
         const eventId = newId();
         await assertFails(setDoc(eventAt(other, man.uid, eventId), eventData(owner, eventId)));
         await assertFails(commitWorkout(other, man.uid, workoutOf(owner, workoutIds(1, 1))));
+        // The session alone: no exercise or set rule can refuse it for him.
+        await assertFails(commitWorkout(other, man.uid, sessionAlone(owner)), 'a session alone, for another man');
         await assertFails(commitPlan(other, man.uid, planOf(owner)));
         await assertFails(setDoc(agreementAt(other, man.uid, 'v2'), agreementData(owner, 'v2')));
         const changeId = newId();
@@ -927,6 +943,8 @@ describe('S4a rules (FNS-005, slice 1)', () => {
       const eventId = newId();
       await assertFails(setDoc(eventAt(guest, man.uid, eventId), eventData(man.uid, eventId)));
       await assertFails(commitWorkout(guest, man.uid, workoutOf(man.uid, workoutIds(1, 1))));
+      await assertFails(commitWorkout(guest, man.uid, sessionAlone(man.uid)), 'a session alone, signed out');
+      await assertSucceeds(commitWorkout(man.db, man.uid, sessionAlone(man.uid)));
       await assertFails(commitPlan(guest, man.uid, planOf(man.uid)));
       await assertFails(setDoc(agreementAt(guest, man.uid, 'v2'), agreementData(man.uid, 'v2')));
       await assertFails(setDoc(statePath(guest, man.uid), {}));
@@ -944,6 +962,7 @@ describe('S4a rules (FNS-005, slice 1)', () => {
         await assertFails(setDoc(eventAt(db, uid, eventId), eventData(uid, eventId)), `${provider}: event`);
         await assertFails(getDocs(events(db, uid)), `${provider}: list events`);
         await assertFails(commitWorkout(db, uid, workoutOf(uid, workoutIds(1, 1))), `${provider}: workout`);
+        await assertFails(commitWorkout(db, uid, sessionAlone(uid)), `${provider}: a session alone`);
         await assertFails(commitPlan(db, uid, planOf(uid)), `${provider}: plan`);
         await assertFails(getDoc(planAt(db, uid)), `${provider}: read plan`);
         await assertFails(setDoc(agreementAt(db, uid, 'v1'), agreementData(uid, 'v1')), `${provider}: agreement`);
@@ -954,6 +973,7 @@ describe('S4a rules (FNS-005, slice 1)', () => {
         const db = signedIn(env, uid, { provider });
         const eventId = newId();
         await assertSucceeds(setDoc(eventAt(db, uid, eventId), eventData(uid, eventId)), `${provider}: event`);
+        await assertSucceeds(commitWorkout(db, uid, sessionAlone(uid)), `${provider}: a session alone`);
       }
     });
   });
@@ -967,6 +987,7 @@ describe('S4a rules (FNS-005, slice 1)', () => {
         await assertFails(setDoc(eventAt(db, uid, eventId), eventData(uid, eventId)), `no ${omit}: event`);
         await assertFails(getDocs(events(db, uid)), `no ${omit}: list events`);
         await assertFails(commitWorkout(db, uid, workoutOf(uid, workoutIds(1, 1))), `no ${omit}: workout`);
+        await assertFails(commitWorkout(db, uid, sessionAlone(uid)), `no ${omit}: a session alone`);
         await assertFails(commitPlan(db, uid, planOf(uid)), `no ${omit}: plan`);
         await assertFails(getDoc(planAt(db, uid)), `no ${omit}: read plan`);
         await assertFails(getDoc(statePath(db, uid)), `no ${omit}: account state`);
@@ -1027,6 +1048,7 @@ describe('S4a rules (FNS-005, slice 1)', () => {
       await check(setDoc(eventAt(db, uid, eventId), eventData(uid, eventId)), `${label}: create an event`);
       await check(getDocs(events(db, uid)), `${label}: list his events`);
       await check(commitWorkout(db, uid, workoutOf(uid, workoutIds(1, 1))), `${label}: send a workout`);
+      await check(commitWorkout(db, uid, sessionAlone(uid)), `${label}: send a session alone`);
       await check(getDocs(collection(db, 'users', uid, 'workoutSessions')), `${label}: list his workouts`);
       await check(commitPlan(db, uid, planOf(uid)), `${label}: send his plan`);
       await check(getDoc(planAt(db, uid)), `${label}: read his plan`);
