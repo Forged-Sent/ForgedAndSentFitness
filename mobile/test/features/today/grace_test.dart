@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:forged_and_sent/src/core/clock.dart' show clockCheckInterval;
 import 'package:forged_and_sent/src/core/local_date.dart';
 import 'package:forged_and_sent/src/design/fs_box_row.dart';
 import 'package:forged_and_sent/src/features/devotional/domain/devotional.dart';
@@ -127,7 +128,7 @@ void main() {
       expect(find.text('1 DAY'), findsOneWidget);
     });
 
-    testWidgets('it stores nothing: no event and no mark beside what he did', (
+    testWidgets('it checks no box, for today or for the day he missed', (
       tester,
     ) async {
       final app = await openAfter(tester, <int>[2]);
@@ -153,14 +154,29 @@ void main() {
       expect(tester.getTopLeft(find.byType(FsBoxRow).first), before);
     });
 
-    testWidgets('it comes at midnight after a day he did not read', (
-      tester,
-    ) async {
+    testWidgets('it comes at midnight with the app open, after a day he did '
+        'not read', (tester) async {
       final app = await openAfter(tester, <int>[1]);
       expect(_card, findsNothing);
+      app.clock.time = DateTime(2026, 11, 11, 0, 0, 1);
+      await tester.pump(clockCheckInterval);
+      await tester.pumpAndSettle();
+      expect(_card, findsOneWidget);
+    });
+
+    testWidgets('the next day\'s card opens in the BSB again, also when he '
+        'left yesterday\'s in the ESV', (tester) async {
+      final app = await openAfter(tester, <int>[2]);
+      await tapVisible(
+        tester,
+        find.descendant(of: _card, matching: find.text('ESV')),
+      );
+      expect(find.text(ScriptureNotices.esv), findsOneWidget);
       app.clock.time = referenceTime.add(const Duration(days: 1));
       await backgroundAndResume(tester);
       expect(_card, findsOneWidget);
+      expect(find.text(ScriptureNotices.esv), findsNothing);
+      expect(find.textContaining(verse.bsbText), findsOneWidget);
     });
 
     testWidgets('it fits the smallest iPhone at its largest text', (
@@ -174,6 +190,17 @@ void main() {
       );
       await tester.scrollUntilVisible(_card, 200, scrollable: todayScrollable);
       await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      // Down to the end of the longer notice, the ESV's.
+      await tapVisible(
+        tester,
+        find.descendant(of: _card, matching: find.text('ESV')),
+      );
+      await tester.scrollUntilVisible(
+        find.text(ScriptureNotices.esv),
+        200,
+        scrollable: todayScrollable,
+      );
       expect(tester.takeException(), isNull);
     });
   });

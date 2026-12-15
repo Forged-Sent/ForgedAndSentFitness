@@ -1,4 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:forged_and_sent/src/features/devotional/domain/devotional.dart';
+import 'package:forged_and_sent/src/features/today/domain/grace.dart';
 import 'package:forged_and_sent/src/features/today/presentation/today_page.dart';
 import 'package:integration_test/integration_test.dart';
 
@@ -26,6 +28,8 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text(graceLine), findsOneWidget);
+    expect(find.textContaining(graceReference), findsOneWidget);
+    expect(find.text(ScriptureNotices.bsb), findsOneWidget);
     // ignore: avoid_print
     print('DEVICE SHOT: grace');
     await tester.pump(const Duration(seconds: 2));

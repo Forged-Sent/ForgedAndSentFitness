@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/clock.dart';
 import '../../../core/date_text.dart';
+import '../../../core/local_date.dart';
 import '../../../design/fs_box_row.dart';
 import '../../../design/fs_button.dart';
 import '../../../design/fs_card.dart';
@@ -115,7 +116,12 @@ class TodayPage extends ConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: <Widget>[
                     if (view.graceVerse case final verse?) ...<Widget>[
-                      _GraceCard(verse: verse),
+                      // A new day's card is a new one: its verse opens in
+                      // the BSB again.
+                      KeyedSubtree(
+                        key: ValueKey<LocalDate>(view.date),
+                        child: _GraceCard(verse: verse),
+                      ),
                       const SizedBox(height: FsSpacing.block),
                     ],
                     _BoxesCard(
