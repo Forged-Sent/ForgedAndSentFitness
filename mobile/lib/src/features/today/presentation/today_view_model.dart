@@ -72,6 +72,13 @@ class TodayView {
   int get total => boxes.where((b) => b.toDo).length;
   int get doneCount => boxes.where((b) => b.done).length;
 
+  /// Every box he could check today is checked. A box that is not active
+  /// yet does not count, nor does the Workout box of a day with no workout.
+  bool get fullDay {
+    final open = boxes.where((b) => b.box.active && b.toDo);
+    return open.isNotEmpty && open.every((b) => b.done);
+  }
+
   bool get devotionalDone => record.isDone(DayItems.devotional);
 
   /// Done and total for one group of boxes.

@@ -463,6 +463,23 @@
       ]
     },
     {
+      "id": "today-ring-not-active",
+      "type": "decision",
+      "label": "What Today's ring counts while five boxes are not active yet",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: only the boxes he can check; all seven, with a full day still marked; or all seven, with no full day until all are active.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-15-today-ring-counts-boxes-not-active-yet.md",
+      "family": "Today (FNS-002 section): questions open in the proposal",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-15-today-ring-counts-boxes-not-active-yet.md"
+        }
+      ]
+    },
+    {
       "id": "c-today-complete",
       "type": "decision",
       "label": "What Today does when every box is checked, and which boxes count",
@@ -2437,10 +2454,20 @@
         },
         {
           "label": "Mission-complete dialog",
-          "state": "remaining",
+          "state": "built",
           "blockedBy": [
-            "c-today",
-            "c-today-complete"
+            "c-today-complete",
+            "today-ring-not-active"
+          ],
+          "note": "Built ahead on choice A of the open record, Claude's pick; not decided.",
+          "work": [
+            "A full day on Today"
+          ],
+          "tests": [
+            {
+              "path": "mobile/test/features/today/full_day_test.dart",
+              "contains": "on a rest day Amen alone makes it"
+            }
           ]
         }
       ],

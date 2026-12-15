@@ -1,8 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../app/local_store.dart';
 import '../../../core/clock.dart';
 import '../../../core/date_text.dart';
+import '../../../core/local_date.dart';
 import '../../../design/fs_box_row.dart';
 import '../../../design/fs_button.dart';
 import '../../../design/fs_card.dart';
@@ -13,8 +17,11 @@ import '../../../design/fs_progress_ring.dart';
 import '../../../design/fs_section_head.dart';
 import '../../../design/fs_tokens.dart';
 import '../../../design/fs_typography.dart';
+import '../../devotional/data/devotional_library.dart';
 import '../domain/completion_event.dart';
 import '../domain/day_box.dart';
+import '../domain/full_day.dart';
+import 'full_day_dialog.dart';
 import 'today_view_model.dart';
 
 /// What every screen says where nothing is kept after the app closes: the
@@ -23,6 +30,11 @@ const String notSavedNotice = 'Nothing you check here is saved.';
 
 /// What stands beside point values wherever they are shown (decision Q5).
 const String previewPointsNotice = 'Points: preview, not official';
+
+/// The line under the boxes once every box he could check today is. It says
+/// "open today", because the ring and the list also hold boxes that are not
+/// active yet.
+const String fullDayNotice = 'Every box open today is checked.';
 
 /// "+2 pts", "+1 pt".
 String pointsLabel(int points) => '+$points ${points == 1 ? 'pt' : 'pts'}';
@@ -40,7 +52,7 @@ String streakLine(int days) => days > 0
 /// workout is finished there. On a day his plan holds no workout the
 /// workout box says so ("Rest day", "Plan starts Monday", "Plan complete")
 /// and is not a to-do.
-class TodayPage extends ConsumerWidget {
+class TodayPage extends ConsumerStatefulWidget {
   const TodayPage({
     super.key,
     required this.onOpenDevotional,
@@ -59,12 +71,59 @@ class TodayPage extends ConsumerWidget {
   final VoidCallback onNewJournalEntry;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<TodayPage> createState() => _TodayPageState();
+}
+
+class _TodayPageState extends ConsumerState<TodayPage> {
+  /// The day the full-day dialog was shown on, or was found to have been,
+  /// since this page was opened.
+  LocalDate? _fullDayOn;
+
+  /// Shows the full-day dialog once the page he is looking at is Today: he
+  /// checks the last box on another page, the reading or a workout, and the
+  /// dialog waits until he is back.
+  Future<void> _markFullDay(LocalDate day) async {
+    if (_fullDayOn == day) return;
+    _fullDayOn = day;
+    final settings = ref.read(localStoreProvider).settings;
+    final library = ref.read(devotionalLibraryProvider).value;
+    try {
+      if (await settings.fullDayShownOn() == day) return;
+      // Midnight, or another page, came first: not shown, so not remembered.
+      if (!mounted || ref.read(todayDateProvider) != day) return;
+      // Remembered before it is shown: an app stopped while it is open does
+      // not show it twice.
+      await settings.markFullDayShown(day);
+    } catch (_) {
+      // Not remembered: he may see it again after a restart.
+    }
+    if (!mounted || ref.read(todayDateProvider) != day) return;
+    final said = fullDayLineFor(day);
+    await showFullDayDialog(
+      context,
+      line: said.line,
+      verse: library == null
+          ? null
+          : readingWithVerse(library.all, said.reference),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final date = ref.watch(todayDateProvider);
     final state = ref.watch(todayViewModelProvider);
+    // False while another tab is open, or a page over this one.
+    final onScreen =
+        TickerMode.valuesOf(context).enabled &&
+        (ModalRoute.isCurrentOf(context) ?? true);
     // While a new value is on its way (a box was just checked, or midnight
     // passed) the last one stays on screen instead of a loading card.
     final view = state.value;
+    if (view != null && view.date == date && view.fullDay && onScreen) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(_markFullDay(view.date));
+      });
+    }
 
     return ListView(
       padding: EdgeInsets.zero,
@@ -87,13 +146,13 @@ class TodayPage extends ConsumerWidget {
             FsHeroAction(
               FsHeroActionKind.journal,
               label: 'New journal entry',
-              onPressed: onNewJournalEntry,
+              onPressed: widget.onNewJournalEntry,
             ),
             const FsHeroAction(FsHeroActionKind.tags, label: 'Tags'),
             FsHeroAction(
               FsHeroActionKind.profile,
               label: 'Settings',
-              onPressed: onOpenSettings,
+              onPressed: widget.onOpenSettings,
             ),
           ],
         ),
@@ -108,8 +167,8 @@ class TodayPage extends ConsumerWidget {
           child: view != null
               ? _BoxesCard(
                   view: view,
-                  onOpenDevotional: onOpenDevotional,
-                  onOpenTrain: onOpenTrain,
+                  onOpenDevotional: widget.onOpenDevotional,
+                  onOpenTrain: widget.onOpenTrain,
                 )
               : state.hasError
               ? _LoadFailedCard(
@@ -245,6 +304,14 @@ class _BoxesCard extends StatelessWidget {
           for (var i = 0; i < view.boxes.length; i++) ...<Widget>[
             if (i > 0) const SizedBox(height: FsSectionSpacing.rows),
             _row(view.boxes[i], reading?.reference),
+          ],
+          if (view.fullDay) ...<Widget>[
+            const SizedBox(height: FsSectionSpacing.rows),
+            Text(
+              fullDayNotice,
+              key: const ValueKey<String>('fs-full-day'),
+              style: FsText.body.copyWith(color: colors.highlight),
+            ),
           ],
         ],
       ),

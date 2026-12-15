@@ -1,8 +1,9 @@
 import 'dart:async';
 
+import '../../../core/local_date.dart';
 import '../../../storage/app_database.dart';
 
-/// Device-only settings: one switch, and one thing the app remembers.
+/// Device-only settings: one switch, and two things the app remembers.
 abstract interface class SettingsRepository {
   /// Decision Q5: point values are hidden until the server scores them.
   /// This switch, off by default, shows the prototype's values, labelled
@@ -18,6 +19,13 @@ abstract interface class SettingsRepository {
 
   /// Remembers that he has been asked. It is never set back.
   Future<void> markRestAlertAsked();
+
+  /// The last day Today's full-day dialog was shown, or null. It is shown
+  /// once a day, also when the app is closed and opened again.
+  Future<LocalDate?> fullDayShownOn();
+
+  /// Remembers that the dialog was shown on [day].
+  Future<void> markFullDayShown(LocalDate day);
 }
 
 class DriftSettingsRepository implements SettingsRepository {
@@ -25,6 +33,7 @@ class DriftSettingsRepository implements SettingsRepository {
 
   static const String _showPreviewPoints = 'show_preview_points';
   static const String _restAlertAsked = 'rest_alert_asked';
+  static const String _fullDayShown = 'full_day_shown';
 
   final AppDatabase _db;
 
@@ -57,6 +66,21 @@ class DriftSettingsRepository implements SettingsRepository {
       .into(_db.appSettings)
       .insertOnConflictUpdate(
         AppSettingsCompanion.insert(key: _restAlertAsked, value: 'true'),
+      );
+
+  @override
+  Future<LocalDate?> fullDayShownOn() async {
+    final query = _db.select(_db.appSettings)
+      ..where((t) => t.key.equals(_fullDayShown));
+    final value = (await query.getSingleOrNull())?.value;
+    return value == null ? null : LocalDate.parse(value);
+  }
+
+  @override
+  Future<void> markFullDayShown(LocalDate day) => _db
+      .into(_db.appSettings)
+      .insertOnConflictUpdate(
+        AppSettingsCompanion.insert(key: _fullDayShown, value: day.iso),
       );
 }
 
@@ -92,4 +116,12 @@ class MemorySettingsRepository implements SettingsRepository {
 
   @override
   Future<void> markRestAlertAsked() async => _asked = true;
+
+  LocalDate? _fullDay;
+
+  @override
+  Future<LocalDate?> fullDayShownOn() async => _fullDay;
+
+  @override
+  Future<void> markFullDayShown(LocalDate day) async => _fullDay = day;
 }

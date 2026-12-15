@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forged_and_sent/src/app/open_local_store_native.dart';
+import 'package:forged_and_sent/src/core/local_date.dart';
 import 'package:forged_and_sent/src/features/settings/data/settings_repository.dart';
 import 'package:forged_and_sent/src/storage/app_database.dart';
 
@@ -36,6 +37,20 @@ void main() {
       expect(await settings.restAlertAsked(), isTrue);
       expect(await settings.watchShowPreviewPoints().first, isFalse);
     });
+
+    test(
+      'the full-day dialog was never shown on a new install, and then was '
+      'last shown on the day marked last, apart from the other settings',
+      () async {
+        final settings = await create();
+        expect(await settings.fullDayShownOn(), isNull);
+        await settings.markFullDayShown(const LocalDate(2026, 11, 15));
+        await settings.markFullDayShown(const LocalDate(2026, 11, 16));
+        expect(await settings.fullDayShownOn(), const LocalDate(2026, 11, 16));
+        expect(await settings.restAlertAsked(), isFalse);
+        expect(await settings.watchShowPreviewPoints().first, isFalse);
+      },
+    );
   }
 
   group('MemorySettingsRepository', () {
