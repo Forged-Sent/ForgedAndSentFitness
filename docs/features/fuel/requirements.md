@@ -44,7 +44,7 @@ Proposed acceptance, for whatever the first release holds:
 
 ## Built ahead of the answers
 
-**None of this is approved.** It is built on Claude's picks of three open records: choice B of `2026-12-05-fuel-first-release`, choice A of `2026-12-05-fuel-water-goal` and choice A of `2026-12-05-fuel-today-boxes`. It may be merged only after the maintainer answers those records with the same choices. In his note of 2026-12-07 on the first record he asked for B as the first slice while the rest is researched; the record itself is still open.
+**None of this is approved.** It is built on Claude's picks of three open records: choice B of `2026-12-05-fuel-first-release`, choice A of `2026-12-05-fuel-water-goal` and choice A of `2026-12-05-fuel-today-boxes`. On the first record the maintainer answered "None of these" on 2026-12-07, and asked in the same note for B to be built as the first slice while the rest is researched. So how far the first release goes is still open, and this is only that first slice. It may be merged only after he says that this slice may go in, and answers the other two records with the same choices.
 
 - **Water.** Today's total in ounces, with "+8 oz", "-8 oz" and an amount he types and adds. From 0 to 999.
 - **His goal** is a number he types in Settings. The app suggests none. Until he sets one, Fuel shows only the total, with no bar to fill.
