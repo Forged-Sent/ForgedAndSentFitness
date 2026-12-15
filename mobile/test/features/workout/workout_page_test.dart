@@ -2480,6 +2480,73 @@ void main() {
       expect(stored.$2!.finished, isFalse);
     });
 
+    testWidgets('"Fix it" closes onto the workout he tapped Finish on, with '
+        'the set to fix outlined, when the day shows a later workout by then '
+        '(S4a slice 4, overnight 22\'s Medium)', (tester) async {
+      final app = await pumpApp(tester, clock: TestClock(liftingEvening));
+      await openTodaysWorkout(tester);
+      await startWorkout(tester);
+      final workouts = app.store.workouts as TestWorkoutRepository;
+      final shown = (await app.savedSession(tester, _monday))!;
+      // Every set is logged but one: set 1 of the first lift has reps and
+      // no weight, so it has to be fixed before this workout is locked.
+      await tester.runAsync(() async {
+        await _logEverySet(workouts, shown);
+        await workouts.setWeight(shown.exercises.first.sets.first.id, null);
+      });
+      await tester.pumpAndSettle();
+      await showOnWorkoutPage(tester, finishWorkoutButton);
+      await tester.tap(finishWorkoutButton);
+      await tester.pumpAndSettle();
+      final fix = find.byKey(const ValueKey<String>('fs-finish-fix'));
+      expect(fix, findsOneWidget);
+
+      // While the check is open, a later workout of the day arrives and the
+      // page behind the check is drawn with it.
+      await tester.runAsync(
+        () => workouts.storeOtherWorkout(_laterWorkoutOfTheDay(shown.ownerId)),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.text('The later lift', skipOffstage: false),
+        findsOneWidget,
+        reason: 'the page behind the check shows the later workout',
+      );
+
+      await tester.tap(fix);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(FsDialog), findsNothing);
+      expect(find.text('The later lift', skipOffstage: false), findsNothing);
+      await showOnWorkoutPage(tester, weightField(0, 0));
+      expect(
+        find.byKey(
+          ValueKey<String>(
+            'fs-workout-row-exercise-${shown.exercises.first.id}',
+          ),
+        ),
+        findsOneWidget,
+      );
+      expect(tester.widget<FsNumberField>(weightField(0, 0)).invalid, isTrue);
+      expect(tester.widget<FsNumberField>(repsField(0, 0)).invalid, isFalse);
+
+      // What he types there goes to that workout, and it then finishes. The
+      // later one is as it was.
+      await typeNumber(tester, weightField(0, 0), '135');
+      await _finish(tester);
+      expect(lockedSummary, findsOneWidget);
+      final stored = await tester.runAsync(
+        () async => (
+          await workouts.readSessionById(shown.id),
+          await workouts.readSessionById('w-later'),
+        ),
+      );
+      expect(stored!.$1!.finished, isTrue);
+      expect(stored.$1!.exercises.first.sets.first.weightLb, 135);
+      expect(stored.$2!.finished, isFalse);
+      expect(stored.$2!.exercises.first.sets.first.weightLb, isNull);
+    });
+
     testWidgets('the finish time is the moment Finish was tapped, not the '
         'moment the slow saves before it are done', (tester) async {
       final clock = TestClock(liftingEvening);

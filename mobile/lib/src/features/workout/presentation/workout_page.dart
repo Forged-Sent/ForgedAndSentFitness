@@ -114,7 +114,15 @@ class WorkoutPage extends ConsumerStatefulWidget {
 }
 
 class _WorkoutPageState extends ConsumerState<WorkoutPage> {
-  WorkoutKey get _key => WorkoutKey(widget.day, widget.sessionId);
+  /// The workout this page shows: the one it was opened by, or the one
+  /// "Fix it" closed onto, or else the one the day shows.
+  WorkoutKey get _key => WorkoutKey(widget.day, widget.sessionId ?? _fixing);
+
+  /// The id of the workout "Fix it" closed onto, when the day shows another
+  /// by then: a later workout of the day can reach the page while the check
+  /// is open. From then on the page shows the workout he is to fix, with
+  /// its sets outlined. Null while the day still shows that workout.
+  String? _fixing;
 
   bool _busy = false;
 
@@ -393,9 +401,12 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
         builder: (BuildContext context) => _FinishCheckDialog(check: check),
       );
       if (!mounted) return;
+      // Read now and not from what is drawn: see [_finish].
+      final shown = ref.read(workoutViewModelProvider(_key)).value?.session;
       setState(() {
         _busy = false;
         _needsFixing = <String>{for (final issue in check.fixes) issue.setId};
+        if (shown?.id != tappedOn) _fixing = tappedOn;
       });
       return;
     }
