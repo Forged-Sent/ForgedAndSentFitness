@@ -43,7 +43,9 @@ class _WaterGoalCardState extends ConsumerState<WaterGoalCard> {
     setState(() {
       _saving = false;
       _failed = !saved;
-      if (saved) {
+      // Only the goal that was saved is cleared, not what he has typed
+      // since.
+      if (saved && (goalOz == null || _typed?.round() == goalOz)) {
         _typed = null;
         _stored++;
       }
@@ -55,6 +57,7 @@ class _WaterGoalCardState extends ConsumerState<WaterGoalCard> {
     final colors = FsColors.of(context);
     final goal = ref.watch(waterGoalProvider);
     final goalOz = goal.value;
+    final known = goal.hasValue && !goal.hasError;
     final typed = _typed?.round() ?? 0;
     return FsCard(
       child: Column(
@@ -65,12 +68,25 @@ class _WaterGoalCardState extends ConsumerState<WaterGoalCard> {
           Text(
             goal.hasError
                 ? 'Your goal could not be read on this phone.'
+                : goal.isLoading && !goal.hasValue
+                ? 'Loading…'
                 : goalOz == null
                 ? 'No daily goal set.'
                 : '$goalOz oz a day',
             key: const ValueKey<String>('fs-water-goal'),
             style: FsText.body.copyWith(color: colors.text),
           ),
+          if (goal.hasError) ...<Widget>[
+            const SizedBox(height: 10),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: FsButton.ghost(
+                key: const ValueKey<String>('fs-water-goal-retry'),
+                label: 'Try again',
+                onPressed: () => ref.invalidate(waterGoalProvider),
+              ),
+            ),
+          ],
           const SizedBox(height: 10),
           Wrap(
             spacing: 8,
@@ -91,7 +107,11 @@ class _WaterGoalCardState extends ConsumerState<WaterGoalCard> {
               FsButton.ghost(
                 key: const ValueKey<String>('fs-water-goal-save'),
                 label: 'Save goal',
-                onPressed: _saving || typed == 0 ? null : () => _save(typed),
+                // Not while the goal he has is unknown: he would replace
+                // it unseen.
+                onPressed: _saving || typed == 0 || !known
+                    ? null
+                    : () => _save(typed),
               ),
               if (goalOz != null)
                 FsButton.ghost(

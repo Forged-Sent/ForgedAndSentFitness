@@ -54,6 +54,8 @@ Proposed acceptance, for whatever the first release holds:
 - **After midnight**, a tap on yesterday's page is saved on neither day. The page moves to the new day and says so, as Amen does.
 - **Stored** in the settings table the phone already has, so the database does not change: one row for a day's water, one for a fast, one for the goal. The tables the design page proposes are not added.
 - **Hydrate records no completion event.** Completion events are what S4a sends to his account, and Hydrate comes from private totals. So Today works it out from Fuel each time, and an earlier day's Hydrate is shown nowhere.
+- **Today's contract.** FNS-002 as approved says Hydrate is not active yet. If the boxes record is answered with A, that line changes with it, before this is merged.
+- **A stored row that holds something the app could not have written** counts as nothing, and the next change writes over it. He is not told. If Fuel or his goal cannot be read at all, Today, Fuel and Settings say so.
 - **Not built:** the manual export, which does not exist yet for any data.
 
 **Tests:** `mobile/test/features/fuel/`: both stores by one contract, close and reopen on a real SQLite file, the page, Settings' goal, Today's box, privacy, a screen reader, and 1.3 and 3.12 times the text size. Golden images of Fuel, **not approved**, are in its `goldens/` folder.

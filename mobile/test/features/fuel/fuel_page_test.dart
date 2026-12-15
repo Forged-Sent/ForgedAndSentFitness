@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forged_and_sent/src/core/local_date.dart';
 import 'package:forged_and_sent/src/design/fs_box_row.dart';
+import 'package:forged_and_sent/src/design/fs_button.dart';
 import 'package:forged_and_sent/src/features/fuel/domain/fuel_day.dart';
 import 'package:forged_and_sent/src/features/fuel/presentation/fuel_page.dart';
 import 'package:forged_and_sent/src/features/settings/presentation/settings_page.dart';
@@ -117,6 +118,7 @@ void main() {
     final DayRepository days = app.store.days;
     final done = await days.watchDoneByDay(app.store.ownerId).first;
     expect(done, isEmpty);
+    expect((days as TestDayRepository).saveAttempts, 0);
     for (final item in <String>['hydrate', 'water', 't_water']) {
       expect(await days.eventsFor(app.store.ownerId, _today, item), isEmpty);
     }
@@ -191,20 +193,45 @@ void main() {
     expect(_problem, findsNothing);
   });
 
-  testWidgets('nothing more is taken while a change is being saved', (
-    tester,
-  ) async {
+  testWidgets('two quick taps both count, also while the first is being '
+      'saved, and an amount typed meanwhile stays', (tester) async {
     final app = await pumpApp(tester);
     await openTab(tester, 'Fuel');
+    await typeInto(tester, _field('Ounces to add'), '20');
     fuelOf(app).hold();
     await tester.ensureVisible(_more);
-    await tester.tap(_more);
+    await tester.tap(_key('fs-water-add-amount'));
     await tester.pump();
     await tester.tap(_more);
+    await tester.tap(_more);
+    await tester.enterText(_field('Ounces to add'), '5');
     await tester.pump();
     fuelOf(app).release();
     await tester.pumpAndSettle();
-    expect(find.text('8 oz'), findsOneWidget);
+    expect(find.text('36 oz'), findsOneWidget);
+    expect(
+      tester.widget<TextField>(_field('Ounces to add')).controller!.text,
+      '5',
+    );
+  });
+
+  testWidgets('an amount typed yesterday is not carried into today', (
+    tester,
+  ) async {
+    final clock = TestClock(DateTime(2026, 11, 10, 23, 59));
+    await pumpApp(tester, clock: clock);
+    await openTab(tester, 'Fuel');
+    await typeInto(tester, _field('Ounces to add'), '20');
+    clock.time = DateTime(2026, 11, 11, 0, 1);
+    await backgroundAndResume(tester);
+    expect(
+      tester.widget<TextField>(_field('Ounces to add')).controller!.text,
+      isEmpty,
+    );
+    expect(
+      tester.widget<FsButton>(_key('fs-water-add-amount')).onPressed,
+      isNull,
+    );
   });
 
   testWidgets('if Fuel cannot be read, Today still opens and Fuel offers to '
@@ -214,6 +241,10 @@ void main() {
     await pumpApp(tester, store: store);
     await showBox(tester, 't_water');
     expect(tester.widget<FsBoxRow>(box('t_water')).checked, isFalse);
+    expect(
+      tester.widget<FsBoxRow>(box('t_water')).subtitle,
+      'Your water could not be read. Tap to open Fuel',
+    );
     await openTab(tester, 'Fuel');
     expect(find.text('Fuel could not be read on this phone.'), findsOneWidget);
     fuel.failReads = false;
@@ -238,8 +269,53 @@ void main() {
     await tapVisible(tester, _saveGoal);
     expect(_key('fs-water-goal-not-saved'), findsNothing);
     expect(find.text('90 oz a day'), findsOneWidget);
+    await typeInto(tester, field, '64');
+    await tapVisible(tester, _saveGoal);
+    expect(find.text('64 oz a day'), findsOneWidget);
     await tapVisible(tester, _key('fs-water-goal-clear'));
     expect(find.text('No daily goal set.'), findsOneWidget);
+  });
+
+  testWidgets('a goal that cannot be read is not called none, cannot be '
+      'replaced unseen, and can be read again', (tester) async {
+    final store = testStore();
+    final fuel = store.fuel as TestFuelRepository;
+    await fuel.setWaterGoal(store.ownerId, 64);
+    fuel.failGoalReads = true;
+    await pumpApp(tester, store: store);
+    await openSettings(tester);
+    expect(
+      find.text('Your goal could not be read on this phone.'),
+      findsOneWidget,
+    );
+    await typeInto(tester, _field('Daily water goal in ounces'), '90');
+    expect(tester.widget<FsButton>(_saveGoal).onPressed, isNull);
+    fuel.failGoalReads = false;
+    await tapVisible(tester, _key('fs-water-goal-retry'));
+    expect(find.text('64 oz a day'), findsOneWidget);
+  });
+
+  testWidgets('a goal raised above today\'s water unchecks Hydrate, and one '
+      'lowered to it checks it again', (tester) async {
+    final app = await pumpApp(tester);
+    final fuel = app.store.fuel;
+    final owner = app.store.ownerId;
+    await fuel.changeWater(owner, _today, 64);
+    for (final (goal, met) in <(int?, bool)>[
+      (64, true),
+      (65, false),
+      (60, true),
+      (null, false),
+    ]) {
+      await fuel.setWaterGoal(owner, goal);
+      await tester.pumpAndSettle();
+      await showBox(tester, 't_water');
+      expect(
+        tester.widget<FsBoxRow>(box('t_water')).checked,
+        met,
+        reason: '$goal',
+      );
+    }
   });
 
   testWidgets('a screen reader hears the total as numbers, can do it all, '
@@ -261,6 +337,9 @@ void main() {
       tester.getSemantics(total),
       isSemantics(label: 'Water today: 16 of 16 ounces. Goal met'),
     );
+    await semanticsTap(tester, find.bySemanticsLabel('Fasting today'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<Switch>(_fast).value, isTrue);
     fuelOf(app).failWrites = true;
     await semanticsTap(tester, find.bySemanticsLabel('Take back 8 ounces'));
     await tester.pumpAndSettle();

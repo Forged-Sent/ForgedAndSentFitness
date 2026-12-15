@@ -20,11 +20,10 @@ class DriftFuelRepository implements FuelRepository {
   static String _goalKey(String ownerId) => 'fuel_water_goal:$ownerId';
 
   /// A row that holds no number the app could have written counts as
-  /// nothing.
-  static int? _ounces(String? text) {
-    final number = text == null ? null : int.tryParse(text);
-    return number == null || number < 0 || number > maxWaterOz ? null : number;
-  }
+  /// nothing: only plain digits, up to [maxWaterOz].
+  static int? _ounces(String? text) =>
+      text != null && _written.hasMatch(text) ? int.parse(text) : null;
+  static final RegExp _written = RegExp(r'^(0|[1-9][0-9]{0,2})$');
 
   @override
   Stream<FuelDay> watchDay(String ownerId, LocalDate day) {

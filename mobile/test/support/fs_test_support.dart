@@ -338,6 +338,9 @@ class TestFuelRepository extends MemoryFuelRepository {
   /// When true, what he noted cannot be read.
   bool failReads = false;
 
+  /// When true, his goal cannot be read.
+  bool failGoalReads = false;
+
   Completer<void>? _held;
 
   void hold() => _held = Completer<void>();
@@ -357,6 +360,11 @@ class TestFuelRepository extends MemoryFuelRepository {
   Stream<FuelDay> watchDay(String ownerId, LocalDate day) => failReads
       ? Stream<FuelDay>.error(StateError('The test refused this read.'))
       : super.watchDay(ownerId, day);
+
+  @override
+  Stream<int?> watchWaterGoal(String ownerId) => failGoalReads
+      ? Stream<int?>.error(StateError('The test refused this read.'))
+      : super.watchWaterGoal(ownerId);
 
   @override
   Future<void> changeWater(String ownerId, LocalDate day, int change) =>

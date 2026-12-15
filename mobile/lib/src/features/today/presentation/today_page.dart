@@ -297,9 +297,11 @@ class _BoxesCard extends StatelessWidget {
         title: box.title,
         subtitle: boxView.done
             ? 'Water goal met'
+            : water == null
+            ? 'Your water could not be read. Tap to open Fuel'
             : goal == null
             ? 'Log your water in Fuel'
-            : '${water!.waterOz} of $goal oz. Log it in Fuel',
+            : '${water.waterOz} of $goal oz. Log it in Fuel',
         checked: boxView.done,
         points: points,
         showChevron: true,

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/local_date.dart';
 import '../../../design/fs_button.dart';
 import '../../../design/fs_card.dart';
 import '../../../design/fs_colors.dart';
@@ -45,36 +46,49 @@ class FuelPage extends ConsumerStatefulWidget {
 }
 
 class _FuelPageState extends ConsumerState<FuelPage> {
-  /// How many ounces are in the box, not yet added.
+  /// How many ounces are in the box, not yet added, and the day the page
+  /// showed when he typed them: they are not carried into another day.
   double? _typed;
+  LocalDate? _typedOn;
 
   /// Counts the amounts added from the box: a new box, empty, after each.
   int _added = 0;
 
-  bool _saving = false;
+  /// Changes on their way to the store. Taps on "+8" and "-8" are all
+  /// taken, one after the other; the box and the switch wait their turn.
+  int _pending = 0;
+  bool get _saving => _pending > 0;
 
-  /// What went wrong, and on which card, or null.
+  /// What went wrong, and on which card, or null. It stays until a change
+  /// made after it is saved.
   ({bool water, String text})? _problem;
 
   Future<void> _change(
     Future<FuelChange> Function(FuelViewModel fuel) change, {
     required bool water,
-    bool typed = false,
+    int? typed,
   }) async {
-    if (_saving) return;
-    setState(() => _saving = true);
+    // What this tap may clear: not a failure of one still on its way.
+    final before = _problem;
+    setState(() => _pending++);
     final result = await change(ref.read(fuelViewModelProvider.notifier));
     if (!mounted) return;
     setState(() {
-      _saving = false;
-      _problem = switch (result) {
-        FuelChange.saved => null,
-        FuelChange.newDay => (water: water, text: fuelNewDayNotice),
-        FuelChange.failed => (water: water, text: fuelNotSavedNotice),
-      };
-      if (typed && result == FuelChange.saved) {
-        _typed = null;
-        _added++;
+      _pending--;
+      switch (result) {
+        case FuelChange.saved:
+          if (identical(_problem, before)) _problem = null;
+        case FuelChange.newDay:
+          _problem = (water: water, text: fuelNewDayNotice);
+        case FuelChange.failed:
+          _problem = (water: water, text: fuelNotSavedNotice);
+      }
+      // Only what was added is cleared, not what he has typed since.
+      if (result == FuelChange.saved && typed != null) {
+        if (_typed?.round() == typed) {
+          _typed = null;
+          _added++;
+        }
       }
     });
   }
@@ -148,7 +162,8 @@ class _FuelPageState extends ConsumerState<FuelPage> {
     final note = FsText.bodySmall.copyWith(color: colors.textMuted);
     final water = view.day.waterOz;
     final goal = view.goalOz;
-    final typed = _typed?.round() ?? 0;
+    final draft = _typedOn == view.date ? _typed : null;
+    final typed = draft?.round() ?? 0;
     return FsCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -199,7 +214,7 @@ class _FuelPageState extends ConsumerState<FuelPage> {
                 key: const ValueKey<String>('fs-water-less'),
                 label: '−$waterStepOz oz',
                 semanticLabel: 'Take back $waterStepOz ounces',
-                onPressed: _saving || water == 0
+                onPressed: water == 0
                     ? null
                     : () => _change(
                         water: true,
@@ -210,7 +225,7 @@ class _FuelPageState extends ConsumerState<FuelPage> {
                 key: const ValueKey<String>('fs-water-more'),
                 label: '+$waterStepOz oz',
                 semanticLabel: 'Add $waterStepOz ounces',
-                onPressed: _saving || water == maxWaterOz
+                onPressed: water == maxWaterOz
                     ? null
                     : () => _change(
                         water: true,
@@ -228,9 +243,14 @@ class _FuelPageState extends ConsumerState<FuelPage> {
               SizedBox(
                 width: 110,
                 child: FsNumberField(
-                  key: ValueKey<String>('fs-water-amount-$_added'),
-                  value: _typed,
-                  onChanged: (double? value) => setState(() => _typed = value),
+                  key: ValueKey<String>(
+                    'fs-water-amount-${view.date.iso}-$_added',
+                  ),
+                  value: draft,
+                  onChanged: (double? value) => setState(() {
+                    _typed = value;
+                    _typedOn = view.date;
+                  }),
                   semanticLabel: 'Ounces to add',
                   hint: 'oz',
                   max: maxWaterOz.toDouble(),
@@ -244,7 +264,7 @@ class _FuelPageState extends ConsumerState<FuelPage> {
                     ? null
                     : () => _change(
                         water: true,
-                        typed: true,
+                        typed: typed,
                         (fuel) => fuel.changeWater(view.date, typed),
                       ),
               ),

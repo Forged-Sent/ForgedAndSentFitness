@@ -26,7 +26,17 @@ void main() {
     test('a stored value the app could not have written counts as nothing, '
         'and can be written over', () async {
       final fuel = DriftFuelRepository(database);
-      for (final damaged in <String>['', 'x', '-8', '1000', '8.5']) {
+      for (final damaged in <String>[
+        '',
+        'x',
+        '-8',
+        '1000',
+        '8.5',
+        '0x10',
+        '+8',
+        ' 8',
+        '08',
+      ]) {
         for (final key in <String>[
           'fuel_water:a:${_today.iso}',
           'fuel_water_goal:a',
