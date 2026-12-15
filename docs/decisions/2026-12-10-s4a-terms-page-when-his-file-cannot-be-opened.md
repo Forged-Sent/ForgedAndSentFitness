@@ -22,9 +22,21 @@ The phone restored his session, but his own file could not be opened at start, a
 
 **A in full.** What he sees: the terms page with "Sign out of this phone" under "I agree"; after he signs out, agreeing opens the app signed out (the status page while no file can be opened). Cost: built in the fourth fix round, with a widget test. Harder later: nothing; a "Try again" can be added beside it. Privacy: his file is never opened or shown without his agreement.
 
+**Pros of A:** Always works and never needs his file · He can undo it by signing in again.
+
+**Cons of A:** He cannot try his file again from that page.
+
 **B in full.** What he sees: "Try again" only; if his file can never be opened (a broken file), he cannot use the app at all until he removes it. Cost: a retry path at start, which the app does not have when no file could be opened. Harder later: a broken file locks him out. Privacy: as A.
 
+**Pros of B:** He stays signed in while he tries again.
+
+**Cons of B:** A file that never opens locks him out of the app · Needs a retry path at start that the app does not have.
+
 **C in full.** What he sees: both buttons. Cost: A's, plus B's retry path. Harder later: nothing. Privacy: as A.
+
+**Pros of C:** He has both ways on.
+
+**Cons of C:** Costs A's work and B's retry path.
 
 ## Answer
 
