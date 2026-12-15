@@ -85,7 +85,8 @@ abstract interface class WorkoutRepository {
   ///
   /// Nothing is swapped, and the answer is false, when anything is entered
   /// in one of the exercise's sets, as the store holds them at that moment:
-  /// what he logged stays with the lift he did it on. Nor when its session
+  /// what he logged stays with the lift he did it on. Nor when another
+  /// exercise of the session is that movement already, or when the session
   /// is finished or does not exist.
   Future<bool> swapExercise(String exerciseId, SwapLift lift);
 

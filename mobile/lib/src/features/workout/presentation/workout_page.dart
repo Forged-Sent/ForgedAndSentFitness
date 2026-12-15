@@ -279,10 +279,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
     }
     final held = session.movementIds;
     if (hasAlternates(exercise.movementId, without: held)) return true;
-    if (library == null) return false;
-    final planned = plannedMovements(library, session);
-    return !planned.contains(exercise.movementId) &&
-        planned.any((String id) => !held.contains(id));
+    return library != null && plannedLiftOf(library, session, exercise) != null;
   }
 
   /// Shows what he can do in place of [exercise], and puts what he picks
@@ -302,10 +299,45 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
       if (!mounted || _boxesClosed(session)) return;
       final lift = await showSwapDialog(context, exercise.name, groups);
       if (!mounted || lift == null || _boxesClosed(session)) return;
-      _track(_swapChange(exercise), model.swap(exercise, lift));
+      // Until the page shows the lift he picked, the rows of the old one take
+      // nothing: what he typed there would be stored for the new one.
+      setState(() => _swapping[exercise.id] = lift.movementId);
+      final stored = model.swap(exercise, lift);
+      _track(_swapChange(exercise), stored);
+      unawaited(
+        stored
+            .then((bool reached) async {
+              // Kept as it was, or not stored: its rows open again. A swap that
+              // was made opens them when the page is drawn with the new lift.
+              final now = reached ? await model.storedSession() : null;
+              final swapped =
+                  now != null &&
+                  now.exercises.any(
+                    (e) =>
+                        e.id == exercise.id && e.movementId == lift.movementId,
+                  );
+              if (!swapped && mounted) {
+                setState(() => _swapping.remove(exercise.id));
+              }
+            })
+            .catchError((Object _) {
+              if (mounted) setState(() => _swapping.remove(exercise.id));
+            }),
+      );
     } finally {
       _choosing = false;
     }
+  }
+
+  /// The lifts on their way into an exercise's place, by exercise id: the
+  /// movement he picked. See [_swapPending].
+  final Map<String, String> _swapping = <String, String>{};
+
+  /// True from his pick until the page shows the lift he picked in
+  /// [exercise]'s place, or the answer is that it was not swapped.
+  bool _swapPending(SessionExercise exercise) {
+    final picked = _swapping[exercise.id];
+    return picked != null && picked != exercise.movementId;
   }
 
   /// True while the list of swaps is being read or is open.
@@ -732,7 +764,8 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
               onSwap: _offersSwap(session, session.exercises[i], library)
                   ? () => _swap(session, session.exercises[i])
                   : null,
-              closed: _boxesClosed(session),
+              closed:
+                  _boxesClosed(session) || _swapPending(session.exercises[i]),
               model: _model,
               track: _track,
             ),
@@ -1239,7 +1272,8 @@ class _LiveExercise extends StatelessWidget {
   /// "Alt" is not offered.
   final VoidCallback? onSwap;
 
-  /// True while the workout is being finished: the set boxes, the tick,
+  /// True while the workout is being finished, or another lift is on its
+  /// way into this one's place: the set boxes, the tick,
   /// "Add set", "Remove" and "Alt" take nothing.
   final bool closed;
 

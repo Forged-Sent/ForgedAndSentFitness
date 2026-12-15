@@ -530,31 +530,34 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
 
   /// What he can put in [exercise]'s place: the seed's alternates for it,
   /// and, if it was swapped in, the lifts of today's plan this session no
-  /// longer holds, first. Throws if the plan or the program cannot be read.
+  /// longer holds, first. Throws if the plan or the program cannot be read
+  /// within three seconds.
   Future<List<SwapGroup>> swapsFor(
     WorkoutSession session,
     SessionExercise exercise,
   ) async {
-    final libraryLoading = ref.read(workoutLibraryProvider.future);
-    final planLoading = ref.read(workoutPlanProvider.future);
-    final library = await libraryLoading;
-    final equipment = (await planLoading).equipment;
+    // Waited for together, so a failure of either is answered here, and not
+    // for long: a plan that cannot be read is tried again for a while before
+    // it is given up, and he has tapped a button.
+    final (library, plan) = await (
+      ref.read(workoutLibraryProvider.future),
+      // As it is stored: reading it here never makes him one.
+      ref.read(storedPlanProvider.future),
+    ).wait.timeout(const Duration(seconds: 3));
+    final equipment = plan?.equipment ?? WorkoutPlan.defaultEquipment;
     final held = session.movementIds;
-    final planned = plannedMovements(library, session);
+    final planned = plannedLiftOf(library, session, exercise);
     return <SwapGroup>[
-      if (!planned.contains(exercise.movementId) &&
-          planned.any((String id) => !held.contains(id)))
+      if (planned != null)
         SwapGroup(
           title: backToThePlan,
-          note: 'What the plan has today and this workout no longer does.',
+          note: 'The lift the plan has here today.',
           lifts: <SwapLift>[
-            for (final id in planned)
-              if (!held.contains(id))
-                SwapLift(
-                  movementId: id,
-                  name: library.nameFor(id, equipment),
-                  weightMode: library.weightModeOf(id, equipment),
-                ),
+            SwapLift(
+              movementId: planned,
+              name: library.nameFor(planned, equipment),
+              weightMode: library.weightModeOf(planned, equipment),
+            ),
           ],
         ),
       ...alternatesFor(library, exercise.movementId, equipment, without: held),
@@ -715,15 +718,36 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
 /// The heading over the plan's own lift in the list of swaps.
 const String backToThePlan = 'Today\u2019s plan';
 
-/// The movements the bundled program has on [session]'s plan day, or none
-/// if it has no such day.
-Set<String> plannedMovements(WorkoutLibrary library, WorkoutSession session) {
-  if (session.program != WorkoutLibrary.program) return const <String>{};
+/// The movement the plan has where [exercise] stands now, if he swapped it
+/// in and the plan's own is not in the session; else null.
+///
+/// The session does not keep which lift was swapped, so it is worked out
+/// from the bundled program: a lift of the session's plan day that the
+/// session no longer holds and that was prescribed in the very words this
+/// exercise still carries. Where more than one fits, it is the one at this
+/// exercise's place; where none of them is, nothing is offered rather than
+/// another exercise's lift.
+String? plannedLiftOf(
+  WorkoutLibrary library,
+  WorkoutSession session,
+  SessionExercise exercise,
+) {
+  if (session.program != WorkoutLibrary.program) return null;
+  final held = session.movementIds;
   for (final workout in library.days) {
     if (workout.day != session.planDay) continue;
-    return <String>{for (final e in workout.exercises) e.movementId};
+    final planned = workout.exercises;
+    if (planned.any((e) => e.movementId == exercise.movementId)) return null;
+    bool fits(PlannedExercise e) =>
+        !held.contains(e.movementId) && e.prescription == exercise.prescription;
+    final fitting = planned.where(fits).toList();
+    if (fitting.length == 1) return fitting.single.movementId;
+    final place = exercise.position;
+    return place < planned.length && fits(planned[place])
+        ? planned[place].movementId
+        : null;
   }
-  return const <String>{};
+  return null;
 }
 
 /// What is stored for one rest timer.

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forged_and_sent/src/core/local_date.dart';
+import 'package:forged_and_sent/src/features/workout/data/seed_alternates.dart';
 import 'package:forged_and_sent/src/features/workout/data/workout_library.dart';
 import 'package:forged_and_sent/src/features/workout/presentation/workout_view_model.dart';
 import 'package:integration_test/integration_test.dart';
@@ -34,6 +35,11 @@ void main() {
     final library = await container.read(workoutLibraryProvider.future);
     final plan = await container.read(workoutPlanProvider.future);
     final today = LocalDate.of(clock.now());
+    // The lift that stands first is the first one the seed lists for the
+    // plan's own first lift, done in the plan's words.
+    final own = library.dayFor(plan, today).workout!.exercises.first;
+    expect(lift.movementId, swapAlternates[own.movementId]!.values.first.first);
+    expect(lift.prescription, own.prescription);
     for (final day in <LocalDate>[today, today.addDays(7)]) {
       final planned = library.dayFor(plan, day).workout!.exercises;
       expect(

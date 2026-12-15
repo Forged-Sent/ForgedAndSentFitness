@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forged_and_sent/src/core/local_date.dart';
+import 'package:forged_and_sent/src/design/fs_button.dart';
 import 'package:forged_and_sent/src/design/fs_dialog.dart';
 import 'package:forged_and_sent/src/features/workout/data/seed_alternates.dart';
 import 'package:forged_and_sent/src/features/workout/domain/workout_session.dart';
 import 'package:forged_and_sent/src/features/workout/presentation/swap_dialog.dart';
+import 'package:forged_and_sent/src/features/workout/presentation/workout_page.dart';
 import 'package:forged_and_sent/src/features/workout/presentation/workout_view_model.dart'
-    show backToThePlan;
+    show backToThePlan, storedPlanProvider;
 
 import '../../support/fs_test_support.dart';
 import 'workout_repository_contract.dart' show exercise, newSession;
@@ -183,6 +186,102 @@ void main() {
       final back = await _first(tester, app);
       expect(back.movementId, 'Back Squat');
       expect(back.name, 'Barbell Back Squat');
+    });
+
+    testWidgets('after two swaps and closing the app each is offered its own '
+        'lift of the plan, never the other\'s', (tester) async {
+      final app = await started(tester);
+      final planned = (await app.savedSession(tester, _monday))!.exercises;
+      final names = <String>[planned[0].name, planned[1].name];
+      for (final place in <int>[0, 1]) {
+        await _tapOnPage(tester, _alt(place));
+        await tester.ensureVisible(_option(0, 0));
+        await tester.tap(_option(0, 0));
+        await tester.pumpAndSettle();
+      }
+      final swapped = (await app.savedSession(tester, _monday))!.exercises;
+      expect(swapped[0].movementId, isNot(planned[0].movementId));
+      expect(swapped[1].movementId, isNot(planned[1].movementId));
+
+      await relaunchApp(tester, app);
+      await openTodaysWorkout(tester);
+      for (final place in <int>[1, 0]) {
+        await _tapOnPage(tester, _alt(place));
+        expect(find.text(backToThePlan.toUpperCase()), findsOneWidget);
+        expect(
+          tester.widget<FsButton>(_option(0, 0)).label,
+          names[place],
+          reason: 'the plan\'s own lift at place $place',
+        );
+        await tester.ensureVisible(_option(0, 0));
+        await tester.tap(_option(0, 0));
+        await tester.pumpAndSettle();
+      }
+      final back = (await app.savedSession(tester, _monday))!.exercises;
+      expect(
+        back.map((e) => (e.movementId, e.name, e.prescription)),
+        planned.map((e) => (e.movementId, e.name, e.prescription)),
+      );
+    });
+
+    testWidgets('until the page shows the lift he picked, the old one\'s '
+        'boxes take nothing', (tester) async {
+      final app = await started(tester);
+      final workouts = app.store.workouts as TestWorkoutRepository;
+      workouts.hold();
+      await _swapSquat(tester);
+      // Still the old lift, with its swap waiting behind a slow disk.
+      await showOnWorkoutPage(tester, repsField(0, 0));
+      expect(find.text('Barbell Back Squat'), findsOneWidget);
+      await tester.tap(repsField(0, 0), warnIfMissed: false);
+      await tester.pump();
+      expect(tester.testTextInput.isVisible, isFalse);
+      await tester.tap(_alt(0), warnIfMissed: false);
+      await tester.pumpAndSettle();
+      expect(find.byType(FsDialog), findsNothing);
+      // Another lift is not held up.
+      await typeNumber(tester, repsField(1, 0), '8');
+
+      workouts.release();
+      await tester.pumpAndSettle();
+      await typeNumber(tester, repsField(0, 0), '10');
+      final first = await _first(tester, app);
+      expect(first.movementId, 'Goblet Squat');
+      expect(first.sets.first.reps, 10);
+    });
+
+    testWidgets('a swap that could not be stored opens the boxes again', (
+      tester,
+    ) async {
+      final app = await started(tester);
+      (app.store.workouts as TestWorkoutRepository).failNextWrite = true;
+      await _swapSquat(tester);
+      await typeNumber(tester, repsField(0, 0), '5');
+      final first = await _first(tester, app);
+      expect(first.movementId, 'Back Squat');
+      expect(first.sets.first.reps, 5);
+    });
+
+    testWidgets('if the plan cannot be read the list says so, and nothing '
+        'else goes wrong', (tester) async {
+      final app = await started(tester);
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(WorkoutPage)),
+      );
+      (app.store.workouts as TestWorkoutRepository).failPlanReads = true;
+      container.invalidate(storedPlanProvider);
+      await tester.pumpAndSettle();
+      await _tapOnPage(tester, _alt(0));
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey<String>('fs-swap-unavailable')),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+      await tester.tap(_keep);
+      await tester.pumpAndSettle();
+      expect((await _first(tester, app)).movementId, 'Back Squat');
     });
 
     testWidgets('the plan is not changed: next week it brings its own lift', (

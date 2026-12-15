@@ -249,7 +249,12 @@ class MemoryWorkoutRepository implements WorkoutRepository {
           if (session.finished) continue;
           final found = session.exercises.where((e) => e.id == exerciseId);
           if (found.isEmpty) continue;
-          if (!found.first.canSwap) return false;
+          if (!found.first.canSwap ||
+              session.exercises.any(
+                (e) => e.id != exerciseId && e.movementId == lift.movementId,
+              )) {
+            return false;
+          }
           _sessions[i] = _withExercises(session, <SessionExercise>[
             for (final exercise in session.exercises)
               exercise.id == exerciseId

@@ -448,7 +448,7 @@ Android gave each inexact alarm a window of three quarters of the time that was 
 
 - The alternates `seed/alternates.json` lists for that lift under missing equipment ("No Barbell", "No Bench", "No Pull-Up Bar", "No Cable or Machine") and "Low Impact", each with the seed's own note. The seed's five body areas and "Any Discomfort" are not in the app: the page never asks where it hurts.
 - The seed's line that swaps are general guidance and not medical advice, and a line that the app does not check a swap against an injury or a limit of his.
-- On a lift he swapped in, "Today's plan" first, with the plan's lift, so he can put it back.
+- On a lift he swapped in, "Today's plan" first, with the lift the plan has there, so he can put it back. The session does not keep which lift that was, so it is worked out from the program: a lift of the day that the workout no longer holds, prescribed in the very words this one still carries; where several fit, the one at this place, and otherwise none.
 - "Keep it as it is", and Android back, change nothing.
 
 The lift he picks takes the place of the other: its name, whether it needs a weight, and "last time", which is found by the new movement. The place, the prescription, the sets and their targets, the rest timer and the superset stay. The plan is not touched, so next week its own lift is back.
@@ -456,16 +456,20 @@ The lift he picks takes the place of the other: its name, whether it needs a wei
 **The rules:**
 
 - **Only while nothing is entered in the lift.** Once a set holds reps, a weight or a tick, "Alt" is gone, and the store refuses a swap too: what he logged stays with the lift he did it on. Emptied again, "Alt" is back.
-- A lift this workout already holds is not offered, so no movement stands in it twice.
+- A lift this workout already holds is not offered, and the store refuses it, so no movement stands in it twice.
+- From his pick until the page shows the new lift, the old one's boxes take nothing.
+- The sets keep the plan's words, also where the seed lists a lift that is held for a time in place of one done for reps. What they should ask for then is the open record [`2026-12-15-swap-between-reps-and-time`](../../decisions/2026-12-15-swap-between-reps-and-time.md).
 - Under "No Barbell" and "No Cable or Machine" a lift whose name in his equipment asks for what is missing takes its name with other equipment: "Dumbbell Floor Press", not "Barbell Floor Press".
 - No reason is stored. A finished workout cannot be swapped.
+- The names and weight rules in the list are those of the equipment his plan has now. A started workout otherwise never reads the plan again, and still opens and logs without it; only this list needs it, and says it could not be loaded where the plan or the program cannot be read. That is a proposed addition to the approved rule, not a change to what a started workout holds.
+- An exercise with twelve empty rows has no "Add set", so there "Alt" is a row of its own, which goes when he logs a set.
 - A swap takes its turn in the session's write queue; one that cannot be stored says "That did not save. Try again."
 
 **Not built:** "Swapped from Back Squat", which choice A also asks for. It needs a field the database does not have, so it is **BLOCKED** on the open record [`2026-12-15-swapped-from-schema-version`](../../decisions/2026-12-15-swapped-from-schema-version.md). Until then nothing on the page or in the summary says which lift was swapped.
 
 **How it is built.** The seed's lists are copied into Dart (`seed_alternates.dart`), without the body areas, and a test fails when the copy and the seed differ. The list is worked out in `workout_alternates.dart`; `swapExercise` on both stores changes the session's row in one transaction. No schema change.
 
-**Tests:** `workout_alternates_test.dart`, the store contract ("swapping an exercise for this session", run on Drift and in memory), and `workout_swap_test.dart`, one of them at 3.12 times the text size on a 375 by 667 screen. Device test: `workout_swap_restart_1_swap_test.dart`, `workout_swap_restart_2_verify_test.dart`; the pull request says where they ran. **Not verified:** a real phone; Android; the golden images of a workout in progress, which now show "Alt" beside "Add set" and have to be redrawn on Windows.
+**Tests:** `workout_alternates_test.dart`, the store contract ("swapping an exercise for this session", run on Drift and in memory), and `workout_swap_test.dart`, one of them at 3.12 times the text size on a 375 by 667 screen. Device test: `workout_swap_restart_1_swap_test.dart`, `workout_swap_restart_2_verify_test.dart`; the pull request says where they ran. **Not verified:** a real phone; Android; the two golden images of a superset, which now show "Alt" beside "Add set" and have to be redrawn on Windows.
 
 ## Boundaries and evidence
 

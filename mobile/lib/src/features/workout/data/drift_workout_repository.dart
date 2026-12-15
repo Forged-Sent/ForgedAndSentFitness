@@ -300,6 +300,17 @@ class DriftWorkoutRepository implements WorkoutRepository {
                 ..limit(1))
               .get();
       if (entered.isNotEmpty) return false;
+      final same =
+          await (_db.select(_db.workoutExercises)
+                ..where(
+                  (t) =>
+                      t.sessionId.equals(exercise.sessionId) &
+                      t.id.equals(exerciseId).not() &
+                      t.movementId.equals(lift.movementId),
+                )
+                ..limit(1))
+              .get();
+      if (same.isNotEmpty) return false;
       await (_db.update(
         _db.workoutExercises,
       )..where((t) => t.id.equals(exerciseId))).write(

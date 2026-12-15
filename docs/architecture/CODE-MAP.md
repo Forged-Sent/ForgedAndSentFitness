@@ -1153,6 +1153,7 @@ flowchart LR
 - fn _removeSet()
 - fn _offersSwap()
 - fn _swap()
+- fn _swapPending()
 - fn _start()
 - fn _isNewDay()
 - fn _finish()
@@ -1230,6 +1231,7 @@ flowchart LR
 - fn adjustRest()
 - fn _setRest()
 - fn finish()
+- fn fits()
 - class _Rest
 
 ### mobile/lib/src/firebase/forged_firebase_runtime.dart

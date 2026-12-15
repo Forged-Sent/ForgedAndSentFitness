@@ -1139,6 +1139,15 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
       expect((await session(nov9))!.exercises.first.movementId, 'Back Squat');
     });
 
+    test('swaps in no movement the session holds already', () async {
+      await workouts.startSession(newSession('s1', DateTime(2026, 11, 9, 18)));
+      expect(await workouts.swapExercise('s1-squat', goblet), isTrue);
+      expect(await workouts.swapExercise('s1-plank', goblet), isFalse);
+      expect((await session(nov9))!.exercises.last.movementId, 'Plank');
+      // The same movement again in its own place is no second one.
+      expect(await workouts.swapExercise('s1-squat', goblet), isTrue);
+    });
+
     test('what he logs after a swap is the new movement\'s "last time", not '
         'the planned one\'s', () async {
       await workouts.startSession(newSession('s1', DateTime(2026, 11, 9, 18)));
