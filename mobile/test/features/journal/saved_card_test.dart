@@ -1,10 +1,15 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show SemanticsNode;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forged_and_sent/src/design/fs_hero_header.dart';
+import 'package:forged_and_sent/src/design/fs_shell.dart';
 import 'package:forged_and_sent/src/features/journal/domain/journal_entry.dart';
 import 'package:forged_and_sent/src/features/journal/presentation/journal_entry_page.dart';
 import 'package:forged_and_sent/src/features/journal/presentation/journal_page.dart';
+import 'package:forged_and_sent/src/features/journal/presentation/journal_view_model.dart'
+    show journalNotSavedNotice;
 import 'package:forged_and_sent/src/features/journal/presentation/write_it_down.dart'
     show WriteItDownText;
 import 'package:forged_and_sent/src/features/today/presentation/today_page.dart';
@@ -68,21 +73,39 @@ void main() {
         await tapVisible(tester, _done);
         expect(find.byType(JournalPage), findsOneWidget);
         expect(find.byType(JournalEntryPage), findsNothing);
+        final shell = tester.widget<FsShell>(find.byType(FsShell));
+        expect(
+          shell.destinations[shell.currentIndex].label,
+          walk ? 'Walk' : 'Today',
+        );
       }
     });
 
     testWidgets('"My journal", "‹ Back" and Android back go to the Journal '
         'page, with the entry at its top', (tester) async {
-      await pumpApp(tester);
-      for (final leave in <Future<void> Function()>[
+      final app = await pumpApp(tester);
+      for (final (i, leave) in <Future<void> Function()>[
         () => tapVisible(tester, savedOpenJournal),
         () => tapVisible(tester, find.text('‹ BACK')),
         () => systemBack(tester),
-      ]) {
-        await _saveFromPen(tester, 'From the pen.');
+      ].indexed) {
+        app.clock.time = referenceTime.add(Duration(minutes: i));
+        await _saveFromPen(tester, 'Entry number $i.');
         await leave();
         expect(find.byType(JournalPage), findsOneWidget);
-        expect(find.text('From the pen.'), findsWidgets);
+        final rows = find.byWidgetPredicate((Widget widget) {
+          final key = widget.key;
+          return key is ValueKey<String> &&
+              key.value.startsWith('fs-journal-entry-');
+        });
+        expect(rows, findsNWidgets(i + 1));
+        expect(
+          find.descendant(
+            of: rows.first,
+            matching: find.text('Entry number $i.'),
+          ),
+          findsOneWidget,
+        );
         await openTab(tester, 'Today');
         expect(find.byType(TodayPage), findsOneWidget);
       }
@@ -154,12 +177,64 @@ void main() {
       expect(tester.widget<Text>(_line).data, JournalEntryText.gone);
     });
 
+    testWidgets('deleted on the other tab before this one has heard that it '
+        'was saved: the card never shows the words', (tester) async {
+      final journal = TestJournalRepository()..gate = Completer<void>();
+      final app = await pumpApp(tester, store: testStore(journal: journal));
+      await tester.tap(heroButton(FsHeroActionKind.journal));
+      await tester.pumpAndSettle();
+      await typeInto(tester, entryBox, 'Words he takes back.');
+      await tester.ensureVisible(entrySave);
+      await tester.pumpAndSettle();
+      await tester.tap(entrySave);
+      await tester.pump();
+      await tester.tap(tab('Walk'));
+      await tester.pumpAndSettle();
+      // Saved, and deleted again, while he is on the Walk tab.
+      final gate = journal.gate!;
+      journal.gate = null;
+      gate.complete();
+      await tester.pump();
+      final id = journal.sent.single.entryId;
+      await tester.runAsync(
+        () => app.store.journal.apply(
+          JournalChange.delete(
+            id: 'gone',
+            ownerId: app.ownerId,
+            entryId: id,
+            at: referenceTime,
+          ),
+        ),
+      );
+      await openTab(tester, 'Today');
+      expect(_card, findsOneWidget);
+      expect(find.textContaining('takes back'), findsNothing);
+    });
+
+    testWidgets('changed on the other tab, the card shows it as it is now', (
+      tester,
+    ) async {
+      final app = await pumpApp(tester);
+      await _saveFromPen(tester, 'As first saved.');
+      final id = (await app.savedJournal(tester)).single.id;
+      await openTab(tester, 'Walk');
+      await tapVisible(
+        tester,
+        find.byKey(ValueKey<String>('fs-journal-entry-$id')),
+      );
+      await typeInto(tester, entryBox, 'As changed since.');
+      await tapVisible(tester, entrySave);
+      await openTab(tester, 'Today');
+      expect(tester.widget<Text>(_words).data, 'As changed since.');
+    });
+
     testWidgets('where nothing is kept after the app closes it does not say '
         '"Saved"', (tester) async {
       await pumpApp(tester, store: testStore(journal: _NotKept()));
       await _saveFromPen(tester, 'In a browser.');
       expect(tester.widget<Text>(_line).data, WriteItDownText.savedNotKept);
       expect(find.text(JournalEntryText.saved), findsNothing);
+      expect(find.text(journalNotSavedNotice), findsOneWidget);
     });
 
     testWidgets('a screen reader is told it is saved, and is not read his '

@@ -107,13 +107,16 @@ class _JournalEntryPageState extends ConsumerState<JournalEntryPage> {
   /// and its text. Trying the same text again sends the same change.
   ({String changeId, String text})? _attempt;
 
-  /// The new entry this page has saved: its id, and its words until the
-  /// journal's own list has it. While it is set the saved card stands in
-  /// place of the box.
-  ({String id, String text})? _saved;
+  /// The id of the new entry this page has saved. While it is set the saved
+  /// card stands in place of the box.
+  ///
+  /// The card takes the words from the journal's own list and never from
+  /// what was typed here: he may change or delete the entry on the other
+  /// tab, also before this page has heard that it was saved.
+  String? _saved;
 
   /// True once the list has held [_saved]: if it is then gone from the list
-  /// he deleted it somewhere else, and the card shows none of its words.
+  /// he deleted it somewhere else.
   bool _savedListed = false;
 
   bool _busy = false;
@@ -172,10 +175,9 @@ class _JournalEntryPageState extends ConsumerState<JournalEntryPage> {
           widget.onDone();
           return;
         }
-        FocusManager.instance.primaryFocus?.unfocus();
         setState(() {
           _busy = false;
-          _saved = (id: entryId, text: text);
+          _saved = entryId;
           _savedListed = false;
         });
       case EntrySave.failed:
@@ -258,13 +260,12 @@ class _JournalEntryPageState extends ConsumerState<JournalEntryPage> {
     if (saved != null) {
       JournalEntry? listed;
       for (final entry in entries.value ?? const <JournalEntry>[]) {
-        if (entry.id == saved.id) listed = entry;
+        if (entry.id == saved) listed = entry;
       }
       if (listed != null) _savedListed = true;
       return _SavedCard(
-        // As the journal has it now: he may have changed it on the other
-        // tab. Null once he has deleted it there.
-        words: listed?.text ?? (_savedListed ? null : saved.text),
+        words: listed?.text,
+        gone: listed == null && _savedListed,
         durable: durable,
         onBack: widget.onDone,
         onWriteAnother: _writeAnother,
@@ -442,6 +443,7 @@ class _JournalEntryPageState extends ConsumerState<JournalEntryPage> {
 class _SavedCard extends StatelessWidget {
   const _SavedCard({
     required this.words,
+    required this.gone,
     required this.durable,
     required this.onBack,
     required this.onWriteAnother,
@@ -449,8 +451,12 @@ class _SavedCard extends StatelessWidget {
     required this.onDone,
   });
 
-  /// What he wrote, or null if the entry is no longer in his journal.
+  /// What the entry holds, or null until the journal's list has it, and
+  /// once it is no longer there.
   final String? words;
+
+  /// The entry was in his journal and is not any more.
+  final bool gone;
 
   final bool durable;
   final VoidCallback onBack;
@@ -484,7 +490,7 @@ class _SavedCard extends StatelessWidget {
                   container: true,
                   liveRegion: true,
                   child: Text(
-                    words == null
+                    gone
                         ? JournalEntryText.gone
                         : durable
                         ? JournalEntryText.saved
@@ -510,6 +516,13 @@ class _SavedCard extends StatelessWidget {
                   Text(
                     JournalEntryText.onlyYou,
                     style: FsText.bodySmall.copyWith(color: colors.textMuted),
+                  ),
+                ],
+                if (!durable) ...<Widget>[
+                  const SizedBox(height: 10),
+                  Text(
+                    journalNotSavedNotice,
+                    style: FsText.bodySmall.copyWith(color: colors.danger),
                   ),
                 ],
               ],

@@ -17,8 +17,12 @@ void main() {
   ) async {
     await startAppOn(tester, const SystemClock());
     await openJournalFromToday(tester);
+    await waitFor(
+      tester,
+      () => journalRows.evaluate().length == 2,
+      what: 'both entries in the list',
+    );
     expect(find.text(savedCardFirst), findsOneWidget);
     expect(find.text(savedCardSecond), findsOneWidget);
-    expect(journalRows, findsNWidgets(2));
   });
 }

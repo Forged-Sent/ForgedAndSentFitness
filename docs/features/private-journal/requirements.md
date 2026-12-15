@@ -107,7 +107,7 @@ The decision it rests on is the maintainer's Q8 answer on the [Decisions](../../
 
 **What stays as approved:** the box under the reading and its own line; an entry he changes, which goes back to the Journal page with no card; a save that fails, which keeps his words in the box; and, where nothing is kept after the app closes, a line that does not say "Saved". The prototype's line about Praying for waits on record `2026-12-06-journal-tags-and-prayers`.
 
-**Privacy:** the card shows his own words on his own phone and sends them nowhere. A screen reader is told that the entry is saved; his words are read only when he moves to them. If he deletes the entry on the other tab, the card he comes back to shows none of it.
+**Privacy:** the card shows his own words on his own phone and sends them nowhere. A screen reader is told that the entry is saved; his words are read only when he moves to them. The card takes the words from the journal itself, so an entry he changed on the other tab shows as it is now, and one he deleted there shows nothing of it.
 
 **Tests:** `saved_card_test.dart`, and the privacy test in `journal_privacy_test.dart` now goes through the card. Device test: `journal_saved_card_restart_1_save_test.dart`, `journal_saved_card_restart_2_verify_test.dart`; the pull request says where they ran. No schema change. **Not verified:** a real phone; Android; a screen reader on a device; golden images (none shows the card).
 

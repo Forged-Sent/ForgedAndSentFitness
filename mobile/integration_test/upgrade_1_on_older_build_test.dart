@@ -107,7 +107,12 @@ void main() {
     ) {
       await tester.pump(const Duration(milliseconds: 100));
     }
-    if (savedCard.evaluate().isNotEmpty) await leaveSavedCard(tester);
+    if (savedCard.evaluate().isNotEmpty) {
+      await tester.ensureVisible(savedCardOpenJournal);
+      await tester.pumpAndSettle();
+      await tester.tap(savedCardOpenJournal);
+      await tester.pumpAndSettle();
+    }
     for (
       var i = 0;
       i < 100 && find.byType(JournalEntryPage).evaluate().isNotEmpty;

@@ -139,6 +139,3 @@ Future<void> leaveSavedCard(WidgetTester tester) async {
   await tester.tap(open);
   await tester.pumpAndSettle();
 }
-
-/// The saved card itself.
-final Finder savedCard = find.byKey(const ValueKey<String>('fs-entry-saved'));

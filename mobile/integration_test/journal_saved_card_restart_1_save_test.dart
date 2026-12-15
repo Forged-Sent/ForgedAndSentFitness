@@ -7,6 +7,9 @@ import 'package:integration_test/integration_test.dart';
 import 'device_walk_support.dart';
 import 'journal_restart_support.dart';
 
+/// The saved card.
+final Finder savedCard = find.byKey(const ValueKey<String>('fs-entry-saved'));
+
 /// Made up for this test; nobody's journal.
 const String savedCardFirst = 'Saved card test, the first entry.';
 const String savedCardSecond = 'Saved card test, the second entry.';
