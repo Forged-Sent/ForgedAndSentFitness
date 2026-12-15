@@ -1,0 +1,262 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:forged_and_sent/src/app/local_store.dart';
+import 'package:forged_and_sent/src/core/local_date.dart';
+import 'package:forged_and_sent/src/features/journal/domain/journal_entry.dart';
+import 'package:forged_and_sent/src/features/journal/domain/on_this_day.dart';
+import 'package:forged_and_sent/src/features/journal/presentation/journal_entry_page.dart';
+import 'package:forged_and_sent/src/features/journal/presentation/journal_page.dart';
+
+import '../../support/fs_test_support.dart';
+
+final Finder _card = find.byKey(
+  const ValueKey<String>('fs-journal-on-this-day'),
+  skipOffstage: false,
+);
+final Finder _read = find.byKey(
+  const ValueKey<String>('fs-journal-on-this-day-read'),
+);
+
+JournalEntry _entry(String id, LocalDate day, {int hour = 9}) => JournalEntry(
+  id: id,
+  ownerId: 'local-a',
+  day: day,
+  createdAtUtc: DateTime.utc(day.year, day.month, day.day, hour),
+  utcOffset: Duration.zero,
+  text: 'Words of $id.',
+  source: JournalSource.pen,
+  prompt: '',
+  revision: 1,
+);
+
+void main() {
+  setUpAll(loadAppFonts);
+
+  group('which entry comes back', () {
+    (String, String)? back(LocalDate today, List<JournalEntry> entries) {
+      final found = onThisDay(entries, today);
+      return found == null ? null : (found.entry.id, found.ago);
+    }
+
+    const today = LocalDate(2026, 11, 10);
+
+    test('one of a year ago today, before one of a month ago', () {
+      final entries = <JournalEntry>[
+        _entry('month', const LocalDate(2026, 10, 10)),
+        _entry('year', const LocalDate(2025, 11, 10)),
+      ];
+      expect(back(today, entries), ('year', 'one year ago'));
+      expect(back(today, entries.take(1).toList()), ('month', 'one month ago'));
+    });
+
+    test('never one of another day, of today, or of two years ago', () {
+      expect(
+        back(today, <JournalEntry>[
+          _entry('today', today),
+          _entry('a', const LocalDate(2026, 10, 9)),
+          _entry('b', const LocalDate(2026, 10, 11)),
+          _entry('c', const LocalDate(2025, 11, 9)),
+          _entry('d', const LocalDate(2024, 11, 10)),
+        ]),
+        isNull,
+      );
+    });
+
+    test('of several that day, the last he wrote', () {
+      expect(
+        back(today, <JournalEntry>[
+          _entry('morning', const LocalDate(2025, 11, 10), hour: 7),
+          _entry('evening', const LocalDate(2025, 11, 10), hour: 21),
+          _entry('noon', const LocalDate(2025, 11, 10), hour: 12),
+        ]),
+        ('evening', 'one year ago'),
+      );
+    });
+
+    test('in January a month ago is December of the year before', () {
+      expect(
+        back(const LocalDate(2027, 1, 5), <JournalEntry>[
+          _entry('december', const LocalDate(2026, 12, 5)),
+        ]),
+        ('december', 'one month ago'),
+      );
+    });
+
+    test('a day the month before did not have brings nothing back', () {
+      final around = <JournalEntry>[
+        _entry('feb 28', const LocalDate(2026, 2, 28)),
+        _entry('mar 1', const LocalDate(2026, 3, 1)),
+        _entry('mar 3', const LocalDate(2026, 3, 3)),
+        _entry('apr 30', const LocalDate(2026, 4, 30)),
+        _entry('may 1', const LocalDate(2026, 5, 1)),
+      ];
+      expect(back(const LocalDate(2026, 3, 31), around), isNull);
+      expect(back(const LocalDate(2026, 5, 31), around), isNull);
+    });
+
+    test('February 29 brings back January 29, and nothing of a year ago; an '
+        'entry of February 29 comes back on March 29', () {
+      final entries = <JournalEntry>[
+        _entry('feb 28', const LocalDate(2027, 2, 28)),
+        _entry('mar 1', const LocalDate(2027, 3, 1)),
+        _entry('jan 29', const LocalDate(2028, 1, 29)),
+        _entry('leap', const LocalDate(2028, 2, 29)),
+      ];
+      expect(back(const LocalDate(2028, 2, 29), entries), (
+        'jan 29',
+        'one month ago',
+      ));
+      expect(back(const LocalDate(2028, 3, 29), entries), (
+        'leap',
+        'one month ago',
+      ));
+      expect(back(const LocalDate(2029, 2, 28), entries), isNull);
+      expect(back(const LocalDate(2029, 3, 1), entries), isNull);
+    });
+  });
+
+  group('on the Journal page (built on choice A of the open record '
+      '2026-12-06-journal-on-this-day)', () {
+    const words = 'I was angry with my son and I am ashamed of it.';
+
+    /// The app on November 10, 2026, with one entry written on [at].
+    Future<(AppHarness, LocalStore)> withEntry(
+      WidgetTester tester,
+      DateTime at, {
+      Size size = phone,
+      double textScale = 1,
+    }) async {
+      final store = testStore();
+      await tester.runAsync(
+        () => store.journal.apply(
+          JournalChange.save(
+            id: 'seed',
+            ownerId: store.ownerId,
+            entryId: 'old',
+            text: words,
+            source: JournalSource.pen,
+            at: at,
+            prompt: '',
+          ),
+        ),
+      );
+      final app = await pumpApp(
+        tester,
+        store: store,
+        size: size,
+        textScale: textScale,
+      );
+      return (app, store);
+    }
+
+    testWidgets('the date and "Read it" stand above the list with none of his '
+        'words, drawn or spoken; a tap opens the entry', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await withEntry(tester, DateTime(2025, 11, 10, 21));
+      await openJournal(tester);
+
+      expect(_card, findsOneWidget);
+      expect(
+        find.text('On this day, one year ago, Nov 10, 2025'),
+        findsOneWidget,
+      );
+      // The entry's own row in the list shows its start, as it always has.
+      final row = find.byKey(const ValueKey<String>('fs-journal-entry-old'));
+      expect(
+        tester.getBottomLeft(_card).dy,
+        lessThanOrEqualTo(tester.getTopLeft(row).dy),
+      );
+      expect(
+        find.descendant(of: _card, matching: find.textContaining('angry')),
+        findsNothing,
+      );
+      expect(
+        tester.getSemantics(_read),
+        isSemantics(
+          label: 'Read what you wrote on Nov 10, 2025',
+          isButton: true,
+          hasTapAction: true,
+        ),
+      );
+
+      await tapVisible(tester, _read);
+      expect(find.byType(JournalEntryPage), findsOneWidget);
+      expect(tester.widget<TextField>(entryBox).controller!.text, words);
+      semantics.dispose();
+    });
+
+    testWidgets('never on Today', (tester) async {
+      await withEntry(tester, DateTime(2025, 11, 10, 21));
+      expect(find.textContaining('On this day'), findsNothing);
+      expect(find.textContaining('angry'), findsNothing);
+    });
+
+    testWidgets('a deleted entry never comes back, and it goes as soon as he '
+        'deletes it', (tester) async {
+      final (_, store) = await withEntry(tester, DateTime(2026, 10, 10, 9));
+      await openJournal(tester);
+      expect(
+        find.text('On this day, one month ago, Oct 10, 2026'),
+        findsOneWidget,
+      );
+      await tester.runAsync(
+        () => store.journal.apply(
+          JournalChange.delete(
+            id: 'gone',
+            ownerId: store.ownerId,
+            entryId: 'old',
+            at: referenceTime,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(_card, findsNothing);
+    });
+
+    testWidgets('it goes at midnight with the page open', (tester) async {
+      final (app, _) = await withEntry(tester, DateTime(2025, 11, 10, 21));
+      await openJournal(tester);
+      expect(_card, findsOneWidget);
+      app.clock.time = DateTime(2026, 11, 11, 0, 5);
+      await backgroundAndResume(tester);
+      expect(find.byType(JournalPage), findsOneWidget);
+      expect(_card, findsNothing);
+    });
+
+    testWidgets('with nothing of this day the page is as it was: the list '
+        'starts where it did', (tester) async {
+      await withEntry(tester, DateTime(2026, 11, 3, 9));
+      await openJournal(tester);
+      expect(_card, findsNothing);
+      final row = find.byKey(const ValueKey<String>('fs-journal-entry-old'));
+      final button = find.byKey(const ValueKey<String>('fs-journal-new'));
+      // The ten points between them that the page has always had.
+      expect(tester.getTopLeft(row).dy - tester.getBottomLeft(button).dy, 10);
+    });
+
+    testWidgets('it fits the smallest iPhone at its largest text', (
+      tester,
+    ) async {
+      await withEntry(
+        tester,
+        DateTime(2025, 11, 10, 21),
+        size: const Size(375, 667),
+        textScale: 3.12,
+      );
+      await openTab(tester, 'Walk');
+      await tester.scrollUntilVisible(
+        _read,
+        150,
+        scrollable: find
+            .descendant(
+              of: find.byType(JournalPage),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      expect(tester.takeException(), isNull);
+      await tapVisible(tester, _read);
+      expect(find.byType(JournalEntryPage), findsOneWidget);
+    });
+  });
+}

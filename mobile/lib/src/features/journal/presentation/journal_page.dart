@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/clock.dart';
+import '../../../core/date_text.dart';
 import '../../../design/fs_button.dart';
+import '../../../design/fs_card.dart';
 import '../../../design/fs_colors.dart';
 import '../../../design/fs_hero_header.dart';
 import '../../../design/fs_label_caps.dart';
@@ -10,6 +12,7 @@ import '../../../design/fs_page_bar.dart';
 import '../../../design/fs_tokens.dart';
 import '../../../design/fs_typography.dart';
 import '../domain/journal_entry.dart';
+import '../domain/on_this_day.dart';
 import 'journal_view_model.dart';
 
 /// How many characters of an entry the list shows before "…". The
@@ -58,6 +61,7 @@ class JournalPage extends ConsumerWidget {
     final durable = ref.watch(journalDurableProvider);
     final today = ref.watch(todayDateProvider);
     final list = entries.value;
+    final back = list == null ? null : onThisDay(list, today);
 
     return ListView(
       padding: EdgeInsets.zero,
@@ -99,6 +103,13 @@ class JournalPage extends ConsumerWidget {
                   style: FsText.bodySmall.copyWith(color: colors.danger),
                 ),
               ],
+              if (back != null) ...<Widget>[
+                const SizedBox(height: 14),
+                _OnThisDayCard(
+                  back: back,
+                  onRead: () => onOpenEntry(back.entry.id),
+                ),
+              ],
               const SizedBox(height: 10),
               if (list == null)
                 Text(
@@ -135,6 +146,47 @@ class JournalPage extends ConsumerWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// "On this day, one year ago, Nov 10, 2025", and "Read it". It shows none
+/// of his words, drawn or to a screen reader: an old entry can be a hard
+/// one, and someone may be looking at his screen. The tap is his choice.
+class _OnThisDayCard extends StatelessWidget {
+  const _OnThisDayCard({required this.back, required this.onRead});
+
+  final OnThisDay back;
+  final VoidCallback onRead;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = FsColors.of(context);
+    final when = shortDateWithYear(back.entry.day);
+    return FsCard(
+      key: const ValueKey<String>('fs-journal-on-this-day'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Semantics(
+            container: true,
+            child: Text(
+              'On this day, ${back.ago}, $when',
+              style: FsText.body.copyWith(color: colors.text),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Semantics(
+            container: true,
+            child: FsButton.mini(
+              key: const ValueKey<String>('fs-journal-on-this-day-read'),
+              label: 'Read it',
+              semanticLabel: 'Read what you wrote on $when',
+              onPressed: onRead,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
