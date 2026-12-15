@@ -46,6 +46,7 @@ class TodayPage extends ConsumerWidget {
     required this.onOpenDevotional,
     required this.onOpenSettings,
     required this.onOpenTrain,
+    required this.onOpenFuel,
     required this.onNewJournalEntry,
   });
 
@@ -54,6 +55,9 @@ class TodayPage extends ConsumerWidget {
 
   /// Opens the Train tab, where a workout is started and finished.
   final VoidCallback onOpenTrain;
+
+  /// Opens the Fuel tab, where he logs his water.
+  final VoidCallback onOpenFuel;
 
   /// Opens a new private journal entry, from the pen in the header.
   final VoidCallback onNewJournalEntry;
@@ -110,6 +114,7 @@ class TodayPage extends ConsumerWidget {
                   view: view,
                   onOpenDevotional: onOpenDevotional,
                   onOpenTrain: onOpenTrain,
+                  onOpenFuel: onOpenFuel,
                 )
               : state.hasError
               ? _LoadFailedCard(
@@ -201,11 +206,13 @@ class _BoxesCard extends StatelessWidget {
     required this.view,
     required this.onOpenDevotional,
     required this.onOpenTrain,
+    required this.onOpenFuel,
   });
 
   final TodayView view;
   final VoidCallback onOpenDevotional;
   final VoidCallback onOpenTrain;
+  final VoidCallback onOpenFuel;
 
   @override
   Widget build(BuildContext context) {
@@ -278,6 +285,25 @@ class _BoxesCard extends StatelessWidget {
         subtitle: noWorkout,
         checked: false,
         onTap: null,
+      );
+    }
+    if (box.fromWater) {
+      // The prototype's "auto" box, like the workout's: a tap leads to Fuel.
+      final water = boxView.water;
+      final goal = water?.goalOz;
+      return FsBoxRow(
+        key: ValueKey<String>('fs-box-${box.id}'),
+        command: box.command,
+        title: box.title,
+        subtitle: boxView.done
+            ? 'Water goal met'
+            : goal == null
+            ? 'Log your water in Fuel'
+            : '${water!.waterOz} of $goal oz. Log it in Fuel',
+        checked: boxView.done,
+        points: points,
+        showChevron: true,
+        onTap: onOpenFuel,
       );
     }
     if (box.item == DayItems.workout) {

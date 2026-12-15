@@ -2347,6 +2347,9 @@
         {
           "label": "Hydrate box",
           "state": "remaining",
+          "work": [
+            "Fuel: water and Fasting today"
+          ],
           "blockedBy": [
             "c-fuel",
             "c-fuel-boxes",
@@ -4677,13 +4680,19 @@
         {
           "label": "Water",
           "state": "remaining",
+          "work": [
+            "Fuel: water and Fasting today"
+          ],
           "blockedBy": [
             "c-fuel-water"
           ]
         },
         {
           "label": "Fasting, private and unscored (Q3)",
-          "state": "remaining"
+          "state": "remaining",
+          "work": [
+            "Fuel: water and Fasting today"
+          ]
         },
         {
           "label": "Food log",

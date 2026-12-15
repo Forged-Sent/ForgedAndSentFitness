@@ -6,6 +6,8 @@ import '../../../core/event_id.dart';
 import '../../../core/local_date.dart';
 import '../../devotional/data/devotional_library.dart';
 import '../../devotional/domain/devotional.dart';
+import '../../fuel/domain/fuel_day.dart';
+import '../../fuel/presentation/fuel_view_model.dart';
 import '../../workout/presentation/workout_view_model.dart'
     show dayWithoutWorkoutProvider, storedPlanProvider;
 import '../data/today_content.dart';
@@ -15,7 +17,12 @@ import '../domain/streak.dart';
 
 /// One of the day's boxes together with whether it is checked.
 class BoxView {
-  const BoxView({required this.box, required this.done, this.noWorkout});
+  const BoxView({
+    required this.box,
+    required this.done,
+    this.noWorkout,
+    this.water,
+  });
 
   final DayBox box;
   final bool done;
@@ -28,6 +35,10 @@ class BoxView {
   /// maintainer on 2026-11-21. Null on any other day, for every other box,
   /// and for a box that is checked.
   final String? noWorkout;
+
+  /// For Hydrate only: today's water and his goal, or null if Fuel could
+  /// not be read.
+  final ({int waterOz, int? goalOz})? water;
 
   /// Whether the day asks for this box.
   bool get toDo => noWorkout == null;
@@ -135,7 +146,12 @@ class TodayViewModel extends AsyncNotifier<TodayView> {
     final showPoints = await ref.watch(showPreviewPointsProvider.future);
     final noWorkout = await ref.watch(dayWithoutWorkoutProvider.future);
 
-    bool isDone(DayBox box) => box.item != null && record.isDone(box.item!);
+    final water = await ref.watch(hydrateProvider.future);
+
+    bool isDone(DayBox box) => box.fromWater
+        ? water != null &&
+              waterGoalMet(waterOz: water.waterOz, goalOz: water.goalOz)
+        : box.item != null && record.isDone(box.item!);
 
     return TodayView(
       date: date,
@@ -148,6 +164,7 @@ class TodayViewModel extends AsyncNotifier<TodayView> {
             noWorkout: box.item == DayItems.workout && !isDone(box)
                 ? noWorkout
                 : null,
+            water: box.fromWater ? water : null,
           ),
       ],
       record: record,
@@ -170,6 +187,9 @@ class TodayViewModel extends AsyncNotifier<TodayView> {
     ref.invalidate(showPreviewPointsProvider);
     ref.invalidate(storedPlanProvider);
     ref.invalidate(dayWithoutWorkoutProvider);
+    ref.invalidate(fuelDayProvider);
+    ref.invalidate(waterGoalProvider);
+    ref.invalidate(hydrateProvider);
     ref.invalidateSelf();
     await future.then<void>((_) {}, onError: (Object _) {});
   }

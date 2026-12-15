@@ -21,6 +21,7 @@ class DayBox {
     required this.command,
     required this.previewPoints,
     this.item,
+    this.fromWater = false,
   });
 
   /// The id in the bundled task list, for example `t_devo`.
@@ -42,7 +43,12 @@ class DayBox {
   /// yet. The devotional (build step S1) and the workout (S3) can.
   final String? item;
 
-  bool get active => item != null;
+  /// True for Hydrate, which checks itself from his water in Fuel (record
+  /// `2026-12-05-fuel-today-boxes`, choice A, open). It records under no
+  /// [item]: its state comes from private totals and stays on this phone.
+  final bool fromWater;
+
+  bool get active => item != null || fromWater;
 }
 
 /// Which mission line a date shows.

@@ -122,7 +122,7 @@ One deliberate difference: the prototype works out the day of the year from elap
 **Already decided, or proposed elsewhere, and not asked again here**
 
 - **Q5** (point values hidden until server scoring, with the preview switch), **Q6** (the streak counts devotional days), **Q7** (BSB by default, ESV within its limits and with its notice), **Q8** (journal and body data on the phone for the pilot, with a manual export) and **Q9** (the day boundary).
-- **The Hydrate and Calories boxes** are the proposed Fuel contract FNS-011 and its records; **the Rally Call box** is the proposed Rally contract FNS-012 and its record `2026-12-05-rally-call-box`; **the Steps box** waits on steps and health data, the Atlas item `c-steps`; **the campaign card** waits on teams and S4b (`c-team`). The Workout box is FNS-004's, and what a rest day may hold is the open record `2026-12-05-rest-day-activity`.
+- **The Hydrate and Calories boxes** are the proposed Fuel contract FNS-011 and its records (Hydrate is built ahead there and not approved: it opens Fuel, and checks itself when his water reaches a goal he sets); **the Rally Call box** is the proposed Rally contract FNS-012 and its record `2026-12-05-rally-call-box`; **the Steps box** waits on steps and health data, the Atlas item `c-steps`; **the campaign card** waits on teams and S4b (`c-team`). The Workout box is FNS-004's, and what a rest day may hold is the open record `2026-12-05-rest-day-activity`.
 - **Out of every proposal here:** Bold Step (left out until scoring is decided, Q1), and the legacy log, the family report and the junior challenge (archived, D3a of 2026-11-30).
 
 **What he sees, as proposed.** Each item is either proposed here, or waits on the open record named beside it.

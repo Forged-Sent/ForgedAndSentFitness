@@ -1,0 +1,127 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../app/local_store.dart';
+import '../../../design/fs_button.dart';
+import '../../../design/fs_card.dart';
+import '../../../design/fs_colors.dart';
+import '../../../design/fs_number_field.dart';
+import '../../../design/fs_section_head.dart';
+import '../../../design/fs_typography.dart';
+import '../domain/fuel_day.dart';
+import 'fuel_page.dart' show fuelNotSavedNotice;
+import 'fuel_view_model.dart';
+
+/// Settings' "Water goal" card: he types his own daily goal. The app
+/// suggests none (record `2026-12-05-fuel-water-goal`, choice A, open).
+class WaterGoalCard extends ConsumerStatefulWidget {
+  const WaterGoalCard({super.key});
+
+  @override
+  ConsumerState<WaterGoalCard> createState() => _WaterGoalCardState();
+}
+
+class _WaterGoalCardState extends ConsumerState<WaterGoalCard> {
+  double? _typed;
+
+  /// A new, empty box after each goal saved.
+  int _stored = 0;
+  bool _saving = false;
+  bool _failed = false;
+
+  Future<void> _save(int? goalOz) async {
+    if (_saving) return;
+    setState(() => _saving = true);
+    final store = ref.read(localStoreProvider);
+    var saved = true;
+    try {
+      await store.fuel.setWaterGoal(store.ownerId, goalOz);
+    } catch (_) {
+      saved = false;
+    }
+    if (!mounted) return;
+    setState(() {
+      _saving = false;
+      _failed = !saved;
+      if (saved) {
+        _typed = null;
+        _stored++;
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = FsColors.of(context);
+    final goal = ref.watch(waterGoalProvider);
+    final goalOz = goal.value;
+    final typed = _typed?.round() ?? 0;
+    return FsCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          const FsSectionHead(title: 'Water goal'),
+          const SizedBox(height: 6),
+          Text(
+            goal.hasError
+                ? 'Your goal could not be read on this phone.'
+                : goalOz == null
+                ? 'No daily goal set.'
+                : '$goalOz oz a day',
+            key: const ValueKey<String>('fs-water-goal'),
+            style: FsText.body.copyWith(color: colors.text),
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: <Widget>[
+              SizedBox(
+                width: 110,
+                child: FsNumberField(
+                  key: ValueKey<String>('fs-water-goal-field-$_stored'),
+                  value: _typed,
+                  onChanged: (double? value) => setState(() => _typed = value),
+                  semanticLabel: 'Daily water goal in ounces',
+                  hint: 'oz',
+                  max: maxWaterOz.toDouble(),
+                ),
+              ),
+              FsButton.ghost(
+                key: const ValueKey<String>('fs-water-goal-save'),
+                label: 'Save goal',
+                onPressed: _saving || typed == 0 ? null : () => _save(typed),
+              ),
+              if (goalOz != null)
+                FsButton.ghost(
+                  key: const ValueKey<String>('fs-water-goal-clear'),
+                  label: 'Remove goal',
+                  onPressed: _saving ? null : () => _save(null),
+                ),
+            ],
+          ),
+          if (_failed) ...<Widget>[
+            const SizedBox(height: 8),
+            Semantics(
+              container: true,
+              liveRegion: true,
+              child: Text(
+                fuelNotSavedNotice,
+                key: const ValueKey<String>('fs-water-goal-not-saved'),
+                style: FsText.bodySmall.copyWith(color: colors.danger),
+              ),
+            ),
+          ],
+          const SizedBox(height: 8),
+          Text(
+            'The number is yours: the app suggests none. Hydrate on Today '
+            'checks itself when your water in Fuel reaches it. Private, and '
+            'it stays on this phone.',
+            style: FsText.bodySmall.copyWith(color: colors.textMuted),
+          ),
+        ],
+      ),
+    );
+  }
+}

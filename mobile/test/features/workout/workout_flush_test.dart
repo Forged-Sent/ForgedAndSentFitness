@@ -7,6 +7,7 @@ import 'package:forged_and_sent/src/app/local_store.dart';
 import 'package:forged_and_sent/src/core/clock.dart';
 import 'package:forged_and_sent/src/core/event_id.dart';
 import 'package:forged_and_sent/src/core/local_date.dart';
+import 'package:forged_and_sent/src/features/fuel/data/memory_fuel_repository.dart';
 import 'package:forged_and_sent/src/features/journal/data/memory_journal_repository.dart';
 import 'package:forged_and_sent/src/features/settings/data/settings_repository.dart';
 import 'package:forged_and_sent/src/features/today/data/memory_day_repository.dart';
@@ -88,6 +89,7 @@ void main() {
     final store = LocalStore(
       ownerId: 'local-test',
       days: days,
+      fuel: MemoryFuelRepository(),
       journal: MemoryJournalRepository(),
       settings: MemorySettingsRepository(),
       workouts: workouts,
@@ -169,6 +171,7 @@ void main() {
           LocalStore(
             ownerId: 'local-test',
             days: days,
+            fuel: MemoryFuelRepository(),
             journal: MemoryJournalRepository(),
             settings: MemorySettingsRepository(),
             workouts: _NoPlan(days),
@@ -213,6 +216,7 @@ void main() {
             LocalStore(
               ownerId: 'local-test',
               days: days,
+              fuel: MemoryFuelRepository(),
               journal: MemoryJournalRepository(),
               settings: MemorySettingsRepository(),
               workouts: workouts,

@@ -10,6 +10,7 @@ import '../../../design/fs_section_head.dart';
 import '../../../design/fs_tokens.dart';
 import '../../../design/fs_typography.dart';
 import '../../devotional/domain/devotional.dart';
+import '../../fuel/presentation/water_goal_card.dart';
 import '../../today/presentation/today_view_model.dart';
 
 /// What Settings says when a change to a setting could not be saved. The
@@ -150,6 +151,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                   ],
                 ),
               ),
+              const SizedBox(height: FsSpacing.block),
+              const WaterGoalCard(),
               const SizedBox(height: FsSpacing.block),
               FsCard(
                 child: Column(
