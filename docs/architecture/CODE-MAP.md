@@ -285,6 +285,7 @@ flowchart LR
     N58 --> N39
     N58 --> N41
     N58 --> N42
+    N58 --> N53
     N58 --> N54
     N58 --> N57
     N59 --> N21
@@ -861,8 +862,10 @@ flowchart LR
 - class _SelfCheckPageState
 - fn dispose()
 - fn _save()
+- fn _doneToday()
 - fn _leave()
 - fn build()
+- fn _plain()
 
 ### mobile/lib/src/features/journal/presentation/write_it_down.dart
 

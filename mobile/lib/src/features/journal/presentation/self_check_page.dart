@@ -10,6 +10,7 @@ import '../../../design/fs_section_head.dart';
 import '../../../design/fs_text_area.dart';
 import '../../../design/fs_tokens.dart';
 import '../../../design/fs_typography.dart';
+import '../domain/journal_entry.dart';
 import '../domain/self_check.dart';
 import 'journal_view_model.dart';
 
@@ -28,6 +29,14 @@ abstract final class SelfCheckText {
   static const String empty = 'Answer at least one first.';
   static const String failed =
       'That did not save. Your answers are still here. Try again.';
+
+  /// He has saved today's on the other tab while this page was open.
+  static const String another =
+      'You have saved one today already. Save again to keep this one too.';
+
+  /// The page opened by its address and not from the card.
+  static const String notToday = 'The self-check is for your Sabbath.';
+  static const String doneToday = 'Today’s is in your journal already.';
 }
 
 /// The Sabbath self-check: three questions, a box under each, and "Save
@@ -58,6 +67,15 @@ class _SelfCheckPageState extends ConsumerState<SelfCheckPage> {
   ({String changeId, String text})? _attempt;
   final Set<String> _sent = <String>{};
 
+  /// True once he has been told that today's is saved already: the next save
+  /// keeps these answers too.
+  bool _toldOfAnother = false;
+
+  /// True once the page was open on his Sabbath with today's not done. From
+  /// then on his answers stay, also past midnight or once he has saved one on
+  /// the other tab.
+  bool _opened = false;
+
   bool _busy = false;
   String? _message;
 
@@ -76,6 +94,15 @@ class _SelfCheckPageState extends ConsumerState<SelfCheckPage> {
     ]);
     if (text == null) {
       setState(() => _message = SelfCheckText.empty);
+      return;
+    }
+    // Only a page of its own tab: a save of this page's that was stored and
+    // whose answer was lost is sent again, not asked about.
+    if (_attempt == null && !_toldOfAnother && _doneToday) {
+      setState(() {
+        _toldOfAnother = true;
+        _message = SelfCheckText.another;
+      });
       return;
     }
     final newId = ref.read(eventIdProvider);
@@ -97,6 +124,7 @@ class _SelfCheckPageState extends ConsumerState<SelfCheckPage> {
           entryId: entryId,
           text: text,
           at: at,
+          source: JournalSource.watch,
           prompt: SelfCheck.prompt,
           baseRevision: null,
           knownChanges: Set<String>.of(_sent),
@@ -122,6 +150,11 @@ class _SelfCheckPageState extends ConsumerState<SelfCheckPage> {
     });
   }
 
+  bool get _doneToday => SelfCheck.doneOn(
+    ref.read(journalEntriesProvider).value ?? const <JournalEntry>[],
+    ref.read(todayDateProvider),
+  );
+
   void _leave() {
     if (!_busy) widget.onDone();
   }
@@ -131,6 +164,17 @@ class _SelfCheckPageState extends ConsumerState<SelfCheckPage> {
     final colors = FsColors.of(context);
     final durable = ref.watch(journalDurableProvider);
     final small = FsText.bodySmall.copyWith(color: colors.textMuted);
+    final sabbath = ref.watch(sabbathTodayProvider);
+    ref.watch(journalEntriesProvider);
+    ref.watch(todayDateProvider);
+    if (!_opened) {
+      if (!sabbath || _doneToday) {
+        return _plain(
+          sabbath ? SelfCheckText.doneToday : SelfCheckText.notToday,
+        );
+      }
+      _opened = true;
+    }
 
     // Not a lazy list, as on the entry page: every control exists for a
     // screen reader, and a box keeps its words, whether or not it is on
@@ -227,4 +271,22 @@ class _SelfCheckPageState extends ConsumerState<SelfCheckPage> {
     // line that says so must still be here.
     return PopScope(canPop: !_busy, child: page);
   }
+
+  Widget _plain(String message) => ListView(
+    padding: const EdgeInsets.fromLTRB(
+      FsSpacing.page,
+      20,
+      FsSpacing.page,
+      FsSpacing.pageBottom,
+    ),
+    children: <Widget>[
+      FsPageBar(onBack: widget.onDone, trailing: 'Sabbath'),
+      const SizedBox(height: FsSpacing.block),
+      Text(
+        message,
+        key: const ValueKey<String>('fs-self-check-plain'),
+        style: FsText.body.copyWith(color: FsColors.of(context).text),
+      ),
+    ],
+  );
 }

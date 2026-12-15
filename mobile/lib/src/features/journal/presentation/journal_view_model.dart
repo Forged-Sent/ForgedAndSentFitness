@@ -5,6 +5,8 @@ import '../../../core/clock.dart';
 import '../../../core/date_text.dart';
 import '../../../core/event_id.dart';
 import '../../../core/local_date.dart';
+import '../../workout/data/workout_library.dart' show workoutLibraryProvider;
+import '../../workout/domain/workout_plan.dart' show PlanDayKind;
 import '../../workout/presentation/workout_view_model.dart'
     show storedPlanProvider;
 import '../domain/journal_entry.dart';
@@ -29,14 +31,18 @@ final journalEntriesProvider = StreamProvider<List<JournalEntry>>((ref) {
   return store.journal.watchEntries(store.ownerId);
 }, retry: (retryCount, error) => null);
 
-/// Whether today is his Sabbath: the weekly rest day of his stored plan. A
-/// man with no plan yet has none, and asking never makes him one. The
-/// optional fourth day while it is off is not his Sabbath. False, too, if
-/// the plan cannot be read: the journal opens all the same.
+/// Whether today is his Sabbath: the weekly rest day of his stored plan, from
+/// the plan's start to its end, as Train has it. A man with no plan yet has
+/// none, and asking never makes him one. The optional fourth day while it is
+/// off is not his Sabbath. False, too, while the plan and the program are
+/// being read, and if they cannot be: the journal opens all the same.
 final sabbathTodayProvider = Provider<bool>((ref) {
   final plan = ref.watch(storedPlanProvider).value;
-  return plan != null &&
-      ref.watch(todayDateProvider).weekday == plan.restWeekday;
+  final today = ref.watch(todayDateProvider);
+  if (plan == null || today.weekday != plan.restWeekday) return false;
+  final library = ref.watch(workoutLibraryProvider).value;
+  return library != null &&
+      library.dayFor(plan, today).kind == PlanDayKind.rest;
 });
 
 /// Whether what he writes survives closing the app.
@@ -309,8 +315,8 @@ class JournalActions {
   /// The page says what it knows of the entry, so that it never replaces
   /// words it has not shown him: [baseRevision], the revision its box was
   /// filled from (null for a new entry), and [knownChanges], every change
-  /// the page itself has sent for this entry. [prompt] is what a new entry
-  /// answers, where it answers something.
+  /// the page itself has sent for this entry. [source] says where
+  /// a new entry is written, and [prompt] what it answers, if anything.
   Future<EntrySave> save({
     required String changeId,
     required String entryId,
@@ -318,6 +324,7 @@ class JournalActions {
     required DateTime at,
     required int? baseRevision,
     required Set<String> knownChanges,
+    JournalSource source = JournalSource.pen,
     String prompt = '',
   }) async {
     final store = _ref.read(localStoreProvider);
@@ -328,7 +335,7 @@ class JournalActions {
           ownerId: store.ownerId,
           entryId: entryId,
           text: text,
-          source: JournalSource.pen,
+          source: source,
           at: at,
           prompt: prompt,
           baseRevision: baseRevision,

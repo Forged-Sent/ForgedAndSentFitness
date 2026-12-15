@@ -9,6 +9,7 @@ import 'package:forged_and_sent/src/features/journal/presentation/journal_entry_
 import 'package:forged_and_sent/src/features/journal/presentation/journal_page.dart';
 import 'package:forged_and_sent/src/features/journal/presentation/self_check_page.dart';
 import 'package:forged_and_sent/src/features/workout/domain/workout_plan.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../support/fs_test_support.dart';
 
@@ -57,7 +58,10 @@ void main() {
     test('three full boxes always fit in one entry', () {
       final full = 'a' * SelfCheck.answerLength;
       final text = SelfCheck.entryText(<String>[full, full, full]);
-      expect(text, isNotNull);
+      expect(
+        text,
+        <String>[for (final q in SelfCheck.questions) '$q\n$full'].join('\n\n'),
+      );
       expect(text!.length, lessThanOrEqualTo(JournalText.maxLength));
     });
   });
@@ -138,10 +142,12 @@ void main() {
       );
       expect(entry.day, const LocalDate(2026, 11, 15));
       expect(entry.prompt, SelfCheck.prompt);
+      expect(entry.source, JournalSource.watch);
 
       // After a restart it is still done; he can open the entry.
       await relaunchApp(tester, app);
       await openTab(tester, 'Walk');
+      expect(_card, findsOneWidget);
       expect(_start, findsNothing);
       await tapVisible(
         tester,
@@ -162,6 +168,91 @@ void main() {
       app.clock.time = DateTime(2026, 11, 22, 9);
       await backgroundAndResume(tester);
       expect(_card, findsOneWidget);
+    });
+
+    testWidgets('nor on the Sunday before his plan starts, or after it has '
+        'ended', (tester) async {
+      final app = await open(tester, DateTime(2026, 11, 8, 9));
+      expect(_card, findsNothing);
+      // The program is 365 days long.
+      app.clock.time = DateTime(2027, 11, 14, 9);
+      await backgroundAndResume(tester);
+      expect(_card, findsNothing);
+    });
+
+    testWidgets('opened by its address on another day, or once it is done, the '
+        'page offers no boxes', (tester) async {
+      final app = await open(tester, DateTime(2026, 11, 16, 9));
+      final router = GoRouter.of(tester.element(find.byType(JournalPage)));
+      router.go('/walk/be-watchful');
+      await tester.pumpAndSettle();
+      expect(find.text(SelfCheckText.notToday), findsOneWidget);
+      expect(_save, findsNothing);
+
+      app.clock.time = _sunday.add(const Duration(days: 7));
+      await backgroundAndResume(tester);
+      expect(_save, findsOneWidget);
+      await typeInto(tester, _box(0), 'My temper.');
+      await tapVisible(tester, _save);
+      router.go('/walk/be-watchful');
+      await tester.pumpAndSettle();
+      expect(find.text(SelfCheckText.doneToday), findsOneWidget);
+      expect(_save, findsNothing);
+    });
+
+    testWidgets('open on both tabs: the second to save is told, keeps his '
+        'answers, and can keep them both', (tester) async {
+      final app = await open(tester, _sunday);
+      await tapVisible(tester, _start);
+      await typeInto(tester, _box(0), 'On Walk.');
+      await openTab(tester, 'Today');
+      await openJournal(tester);
+      await tapVisible(tester, _start);
+      await typeInto(tester, _box(0), 'Under Today.');
+      await tapVisible(tester, _save);
+      expect(await app.savedJournal(tester), hasLength(1));
+
+      await openTab(tester, 'Walk');
+      expect(tester.widget<TextField>(_box(0)).controller!.text, 'On Walk.');
+      await tapVisible(tester, _save);
+      expect(tester.widget<Text>(_message).data, SelfCheckText.another);
+      expect(await app.savedJournal(tester), hasLength(1));
+      await tapVisible(tester, _save);
+      expect(await app.savedJournal(tester), hasLength(2));
+    });
+
+    testWidgets(
+      'his answers stay past midnight, and the entry is of the day he '
+      'saves it',
+      (tester) async {
+        final app = await open(tester, DateTime(2026, 11, 15, 23, 58));
+        await tapVisible(tester, _start);
+        await typeInto(tester, _box(0), 'My temper.');
+        app.clock.time = DateTime(2026, 11, 16, 0, 4);
+        await backgroundAndResume(tester);
+        expect(
+          tester.widget<TextField>(_box(0)).controller!.text,
+          'My temper.',
+        );
+        await tapVisible(tester, _save);
+        final entry = (await app.savedJournal(tester)).single;
+        expect(entry.day, const LocalDate(2026, 11, 16));
+      },
+    );
+
+    testWidgets('a save stored after all, its answer lost, is one entry', (
+      tester,
+    ) async {
+      final journal = TestJournalRepository()..throwAfterStoring = true;
+      final app = await open(tester, _sunday, journal: journal);
+      await tapVisible(tester, _start);
+      await typeInto(tester, _box(0), 'My temper.');
+      await tapVisible(tester, _save);
+      expect(tester.widget<Text>(_message).data, SelfCheckText.failed);
+      journal.throwAfterStoring = false;
+      await tapVisible(tester, _save);
+      expect(find.byType(JournalPage), findsOneWidget);
+      expect(await app.savedJournal(tester), hasLength(1));
     });
 
     testWidgets('it follows the rest day of his plan, not Sunday', (
@@ -287,6 +378,15 @@ void main() {
       for (final question in SelfCheck.questions) {
         expect(find.bySemanticsLabel(question), findsOneWidget);
       }
+      await typeInto(tester, _box(0), 'My temper.');
+      await tapVisible(tester, _save);
+      expect(
+        tester.getSemantics(_state),
+        isSemantics(
+          label: 'Done today. Saved to your journal.',
+          isLiveRegion: true,
+        ),
+      );
       semantics.dispose();
     });
 

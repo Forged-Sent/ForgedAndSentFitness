@@ -177,15 +177,20 @@ class _SelfCheckCard extends StatelessWidget {
         children: <Widget>[
           const FsSectionHead(title: 'Be watchful'),
           const SizedBox(height: 8),
-          Text(
-            !done
-                ? 'Three honest questions about your week. Only you can read '
-                      'your answers.'
-                : durable
-                ? 'Done today. Saved to your journal.'
-                : 'Done today. It is not kept when the app closes.',
-            key: const ValueKey<String>('fs-self-check-state'),
-            style: FsText.body.copyWith(color: colors.text),
+          // Always in the tree, so a screen reader announces that it is done.
+          Semantics(
+            container: true,
+            liveRegion: true,
+            child: Text(
+              !done
+                  ? 'Three honest questions about your week. Only you can read '
+                        'your answers.'
+                  : durable
+                  ? 'Done today. Saved to your journal.'
+                  : 'Done today. It is not kept when the app closes.',
+              key: const ValueKey<String>('fs-self-check-state'),
+              style: FsText.body.copyWith(color: colors.text),
+            ),
           ),
           if (!done) ...<Widget>[
             const SizedBox(height: 10),

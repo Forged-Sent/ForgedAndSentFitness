@@ -5,9 +5,8 @@ import 'journal_entry.dart';
 /// whose answers are one private entry in his journal.
 abstract final class SelfCheck {
   /// What the entry answers, kept with it as the reading's question is with
-  /// an entry written under a reading. It is how the Journal page knows
-  /// that today's is done.
-  static const String prompt = 'Be watchful: the Sabbath self-check';
+  /// an entry written under a reading, and shown above its box.
+  static const String prompt = 'Sabbath self-check';
 
   /// The prototype's three questions (`WATCH_Q` in v254).
   static const List<String> questions = <String>[
@@ -30,7 +29,8 @@ abstract final class SelfCheck {
     return parts.isEmpty ? null : JournalText.clean(parts.join('\n\n'));
   }
 
-  /// Whether [entries] holds the self-check of [day].
-  static bool doneOn(Iterable<JournalEntry> entries, LocalDate day) =>
-      entries.any((entry) => entry.day == day && entry.prompt == prompt);
+  /// Whether [entries] holds the self-check of [day]: an entry that was
+  /// first written there, whatever he has changed in it since.
+  static bool doneOn(Iterable<JournalEntry> entries, LocalDate day) => entries
+      .any((entry) => entry.day == day && entry.source == JournalSource.watch);
 }

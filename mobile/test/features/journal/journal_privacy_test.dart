@@ -3,11 +3,14 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart' show TextField;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forged_and_sent/src/design/fs_hero_header.dart';
 import 'package:forged_and_sent/src/features/journal/presentation/journal_page.dart';
+import 'package:forged_and_sent/src/core/local_date.dart';
+import 'package:forged_and_sent/src/features/workout/domain/workout_plan.dart';
 
 import '../../support/fs_test_support.dart';
 
@@ -317,6 +320,57 @@ void main() {
         );
       },
     );
+
+    testWidgets('the Sabbath self-check sends and prints his answers nowhere '
+        'either, also when a save fails', (tester) async {
+      final carriers = <String>{};
+      final printed = <String>[];
+      final secret = utf8.encode(_marker);
+      tester.binding.defaultBinaryMessenger.allMessagesHandler =
+          (String channel, MessageHandler? handler, ByteData? message) {
+            if (_carries(message, secret)) carriers.add(channel);
+            return handler?.call(message) ?? Future<ByteData?>.value();
+          };
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.allMessagesHandler = null,
+      );
+      final journal = TestJournalRepository()..failWrites = true;
+      final store = testStore(journal: journal);
+      await tester.runAsync(
+        () => store.workouts.ensurePlan(
+          store.ownerId,
+          () => WorkoutPlan.startingFor(const LocalDate(2026, 11, 9)),
+        ),
+      );
+      late AppHarness app;
+      await _capturingPrints(printed, () async {
+        app = await pumpApp(
+          tester,
+          store: store,
+          clock: TestClock(DateTime(2026, 11, 15, 20)),
+        );
+        await openTab(tester, 'Walk');
+        await tapVisible(
+          tester,
+          find.byKey(const ValueKey<String>('fs-self-check-start')),
+        );
+        final box = find.descendant(
+          of: find.byKey(const ValueKey<String>('fs-self-check-box-1')),
+          matching: find.byType(TextField),
+        );
+        await typeInto(tester, box, 'Pulling: $_marker');
+        final save = find.byKey(const ValueKey<String>('fs-self-check-save'));
+        await tapVisible(tester, save);
+        // Back in the box: the keyboard is told what it holds, which shows
+        // that the recorder can see his words at all.
+        await tapVisible(tester, box);
+        journal.failWrites = false;
+        await tapVisible(tester, save);
+      });
+      expect((await app.savedJournal(tester)).single.text, contains(_marker));
+      expect(carriers, <String>{'flutter/textinput'});
+      expect(printed.where((line) => line.contains(_marker)), isEmpty);
+    });
 
     testWidgets('a failed save prints nothing about his words either', (
       tester,

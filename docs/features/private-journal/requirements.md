@@ -103,8 +103,10 @@ The decision it rests on is the maintainer's Q8 answer on the [Decisions](../../
 
 **The rules:**
 
-- **His Sabbath** is the weekly rest day of his stored plan (FNS-004). A man with no plan yet sees no card, and looking makes him none. The optional fourth day while it is off is not his Sabbath.
-- **The entry** holds each question he answered with his answer under it. One answer is enough; a question left empty is left out; with none, nothing is saved. It is an ordinary entry: he opens, changes and deletes it like any other. If he deletes it that day, the card is there to start again. It carries "Be watchful: the Sabbath self-check" where an entry written under a reading carries the reading's question; that is also how the card knows it is done.
+- **His Sabbath** is the weekly rest day of his stored plan (FNS-004), from the plan's start to its end. A man with no plan yet sees no card, and looking makes him none. The optional fourth day while it is off is not his Sabbath.
+- **The entry** holds each question he answered with his answer under it. One answer is enough; a question left empty is left out; with none, nothing is saved. It is an ordinary entry: he opens, changes and deletes it like any other. If he deletes it that day, the card is there to start again. It is stored as [design.md](design.md) proposed: source `watch`, question "Sabbath self-check", in columns that were already there. The source is how the card knows it is done, whatever he changes in the entry since. A build older than this one does not know that source and cannot read a journal that holds one.
+- **Each box takes 1,200 characters**, so three full answers with their questions always fit in one entry (4,000).
+- **Open on both tabs**, the second to save is told that one is saved already, keeps his answers, and can save them as well. Answers begun before midnight stay, and the entry is of the day he saves it. The page opened by its address on another day, or once today's is done, offers no boxes.
 - **The guard line only asks.** It counts nothing: the app stores nothing about his body.
 - **Private:** no share button, no score, no log line. The boxes ask the keyboard not to learn from what he types (iOS has no such setting). Leaving without saving keeps nothing, as on the entry page; a save that fails keeps his answers.
 - No tag is added: tags wait on record `2026-12-06-journal-tags-and-prayers`. No verse is shown; the record leaves that to be asked.
