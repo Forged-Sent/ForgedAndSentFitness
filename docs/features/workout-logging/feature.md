@@ -311,7 +311,7 @@ Android gave each inexact alarm a window of three quarters of the time that was 
 - With the app's process killed and "Alarms & reminders" on: measured only on 2026-11-28 with a build made to measure, not with the code as it is now.
 - The sound and the vibration themselves: the emulator's record shows the alert was posted and that the system alerted for it, not what he hears.
 - Battery saver, Doze after the phone has lain still for a long time, and a rest across a change of the phone's clock or time zone.
-- The package is pinned at 22.3.3, not the newest (23.0.4, which needs Android SDK platform 37; the workstation has up to 36). 22.3.3 lacks two later fixes: scheduling on an iPhone set to a calendar other than the Gregorian one, and a deprecated Android alarm call.
+- The package is pinned at 23.0.4 since 2026-12-12 (record `2026-12-12-rest-alert-package-23`; 22.3.3 before), which compiles against Android SDK 37, so the app's `compileSdk` is 37. On 23.0.4 the device test above ran on the Android emulator only; its fix for an iPhone set to a calendar other than the Gregorian one has not been run on iOS (NOT VERIFIED).
 
 ## Proposed addition, written after the approval: whether a set needs a weight comes from `seed/`
 
