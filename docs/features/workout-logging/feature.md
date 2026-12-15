@@ -397,7 +397,7 @@ Android gave each inexact alarm a window of three quarters of the time that was 
 **What he sees, as proposed.**
 
 1. **Calendar strip and other weeks.** Proposed: a strip of weeks, Monday to Sunday, that he swipes back to earlier weeks and forward to later ones, from the plan's first week to its last. A tap on a day shows that day as "Your week" does today: its session, "Rest day", "Sabbath", or a check if finished. An earlier day opens what is stored for it: its finished summary, or a workout begun that day and not finished, which he can go back into as the card on Train already allows; "No workout logged" only for a day with no stored session. A later day opens its plan, read-only. Only today's session can be started, as approved above, and the card for an unfinished workout stays as it is.
-2. **Move day and reset week.** Whether he can trade a day's session with another day: **BLOCKED** on record `2026-12-06-train-move-day`.
+2. **Move day and reset week.** Whether he can trade a day's session with another day: **BLOCKED** on record `2026-12-06-train-move-day`. It is built ahead on the record's choice A, in the section "trade two days of this week" below, and waits on the same answer.
 3. **Own workouts.** **BLOCKED** on record `2026-12-06-workout-add-exercise-and-own-workouts`.
 4. **Volume chart.** Proposed: pounds moved on each day of the week shown, and the week's total beside the week before, worked out on his phone from his own finished workouts by the same rule as the summary's pounds moved (so warm-up rows count only if record `2026-12-06-workout-warm-up-sets` says they do); sets not counted are left out, and no body weight is added (approved above). Nothing is scored.
 5. **"New to the gym."** Proposed: the program's own beginner's guide (the part of the `notes` in `seed/workout-themes.json` that opens "New to the gym? Here is how to read your workout."; the prototype's label for it is "New to the gym? Start here"), on a sheet from Train, read-only. Whose voice it speaks in: **BLOCKED** on record `2026-12-06-workout-coach-voice`.
@@ -411,6 +411,35 @@ Android gave each inexact alarm a window of three quarters of the time that was 
 **Planned tests:** the strip over the plan's start, its end and the turn of a year; the volume total against a hand count, warm-ups left out; each record's choice once answered, in both stores where it stores anything; widget tests with a screen reader and at text scale 1.3; golden images in dark and light.
 
 **Not verified:** nothing in this section is built or run.
+
+## Proposed addition, written after the approval: trade two days of this week
+
+**This section is not approved, and the choice it is built on is not made.** It is built ahead on Claude's pick, choice A of the open record [`2026-12-06-train-move-day`](../../decisions/2026-12-06-train-move-day.md). It may be merged only after the maintainer answers that record with the same choice.
+
+**What he can do**
+
+- **Move a day.** On Train, under "Your week", "Move" stands on each day he can trade. It opens a list of the week's other days. He picks one, and the two days change places. A day that cannot be picked says why: already past, already started, or his weekly rest day.
+- **Which days.** Today or later, with no workout started on it, and never his weekly rest day. The free day of a plan without a fourth training day can be picked, so a missed Friday can go to Saturday.
+- **For this week only**, Monday to Sunday. The next week is the plan's. His plan is not changed.
+- **Reset week** puts the plan's days back. A day that is past or has a workout on it keeps what it shows, so a trade with such a day stays. The button is there only while it would change something. It asks nothing first: he can trade again.
+- **A traded day says where its session came from**, for example "From Friday".
+
+**What follows a trade:** Train's first card, the workout page, what "Start" starts, and Today's Workout box. If today becomes a rest day the box reads "Rest day", by the rule of 2026-11-21.
+
+**How it is built**
+
+- **No change to the database.** One row in the phone's existing key and value settings table holds one week's order: for each traded day, the day whose session it shows. The row stays after the week, so a past week is not rewritten. A row that cannot be read counts as no trade.
+- **The store decides.** Which days may move is checked in the same step as the change. So a trade tapped after midnight, or after a workout was started, is refused and says so. One that cannot be stored changes nothing and says "That did not save. Try again."
+- **A change of plan sets trades aside.** The row names the plan it was made with (program, start, rest day, lifting days and fourth day) and counts only under that plan. There is no plan setup in the app yet.
+
+**Limits, stated plainly**
+
+- **A trade stays on this phone.** The section above proposes that a trade is stored as a change to the plan and syncs with it. This build does not do that. When S4a is merged, a trade would not reach his other phones until that is built.
+- The week is the calendar week Train shows. With a weekly rest day other than Sunday, that week holds days of two plan weeks, and a trade could cross between them. No member can have such a plan yet.
+
+**Tests:** `week_order_test.dart` for the rules, with every order three trades can make; both stores in `workout_repository_contract.dart`; close and reopen on a real SQLite file in `drift_workout_repository_test.dart`; `train_page_test.dart` for the screen, a save that fails, midnight, a screen reader and 3.12 times the text size on a 375 by 667 point screen. Golden images, **not approved**: `train_move_day_*` and `train_week_traded_*` are new, and `train_dark`, `train_light`, `train_week_dark` and `train_week_light` are redrawn with "Move" on the rows.
+
+**Not verified:** the device pair `integration_test/train_trade_restart_1_trade_test.dart` and `_2_verify_test.dart`, written and not run; a phone; iOS; a screen reader on a device.
 
 ## Proposed addition, written after the approval: what the S4a answers change here
 

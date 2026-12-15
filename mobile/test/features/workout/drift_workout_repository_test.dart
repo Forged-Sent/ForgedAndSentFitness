@@ -7,6 +7,7 @@ import 'package:forged_and_sent/src/app/open_local_store_native.dart';
 import 'package:forged_and_sent/src/features/today/data/drift_day_repository.dart';
 import 'package:forged_and_sent/src/features/today/domain/completion_event.dart';
 import 'package:forged_and_sent/src/features/workout/data/drift_workout_repository.dart';
+import 'package:forged_and_sent/src/features/workout/domain/week_order.dart';
 import 'package:forged_and_sent/src/features/workout/domain/workout_plan.dart';
 import 'package:forged_and_sent/src/storage/app_database.dart';
 import 'package:forged_and_sent/src/storage/native_storage.dart';
@@ -142,6 +143,23 @@ void main() {
         's1',
       );
       expect((await relaunched.workouts.watchPlan(owner).first)!.start, nov9);
+    });
+
+    test('trade two days, close the database, reopen: the week is still as '
+        'he traded it', () async {
+      final folder = await temporaryFolder();
+      final first = await openLocalStoreIn(folder, background: false);
+      final owner = first.ownerId;
+      final traded = WeekOrder.planned(
+        nov12,
+        WorkoutPlan.startingFor(nov12),
+      ).trade(nov12, nov12.addDays(2));
+      await first.workouts.changeWeekOrder(owner, nov9, (_, _) => traded);
+      await first.close();
+
+      final reopened = await openLocalStoreIn(folder, background: false);
+      addTearDown(reopened.close);
+      expect(await reopened.workouts.watchWeekOrder(owner, nov9).first, traded);
     });
 
     test('start a workout with a superset, close the database, reopen: '

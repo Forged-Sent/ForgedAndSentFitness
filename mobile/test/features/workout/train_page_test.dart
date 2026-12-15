@@ -311,6 +311,305 @@ void main() {
     handle.dispose();
   });
 
+  group('trading two days (choice A of the open record '
+      '2026-12-06-train-move-day)', () {
+    const wednesday = LocalDate(2026, 11, 11);
+    const friday = LocalDate(2026, 11, 13);
+    const saturday = LocalDate(2026, 11, 14);
+    const sunday = LocalDate(2026, 11, 15);
+    final resetWeek = find.byKey(const ValueKey<String>('fs-reset-week'));
+    final problem = find.byKey(const ValueKey<String>('fs-move-problem'));
+    Finder move(LocalDate day) =>
+        find.byKey(ValueKey<String>('fs-move-${day.iso}'));
+    Finder target(LocalDate day) =>
+        find.byKey(ValueKey<String>('fs-move-to-${day.iso}'));
+
+    Future<void> openMove(WidgetTester tester, LocalDate day) async {
+      await tapVisible(tester, move(day));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> trade(WidgetTester tester, LocalDate a, LocalDate b) async {
+      await openMove(tester, a);
+      await tapVisible(tester, target(b));
+      await tester.pumpAndSettle();
+    }
+
+    List<String> titles(WidgetTester tester) => <String>[
+      for (var i = 0; i < 7; i++) _weekRow(tester, monday.addDays(i)).title,
+    ];
+    const planned = <String>[
+      'Full Body A: Back Squat',
+      'Active Recovery: Zone 2 Cardio',
+      'Full Body B: Deadlift',
+      'Active Recovery: Zone 2 Cardio',
+      'Full Body C: Bench Press',
+      'Rest day',
+      'Sabbath',
+    ];
+
+    testWidgets('"Move" stands on today and later days, not on a past day '
+        'or his weekly rest day', (tester) async {
+      await pumpApp(tester, clock: TestClock(DateTime(2026, 11, 11, 7)));
+      await openTab(tester, 'Train');
+      expect(
+        <bool>[
+          for (var i = 0; i < 7; i++)
+            move(monday.addDays(i)).evaluate().isNotEmpty,
+        ],
+        <bool>[false, false, true, true, true, true, false],
+      );
+      expect(resetWeek, findsNothing);
+
+      await openMove(tester, friday);
+      FsChevronRow line(LocalDate day) =>
+          tester.widget<FsChevronRow>(target(day));
+      expect(line(monday).subtitle, 'Already past');
+      expect(line(monday).onTap, isNull);
+      expect(line(sunday).subtitle, 'Your weekly rest day');
+      expect(line(sunday).onTap, isNull);
+      expect(line(wednesday).onTap, isNotNull);
+      expect(line(saturday).onTap, isNotNull);
+      expect(target(friday), findsNothing);
+    });
+
+    testWidgets('the two days change places, the workout opens on its new '
+        'day, and a restart keeps it', (tester) async {
+      var app = await pumpApp(
+        tester,
+        clock: TestClock(DateTime(2026, 11, 11, 7)),
+      );
+      await openTab(tester, 'Train');
+      await trade(tester, wednesday, saturday);
+
+      void traded() {
+        expect(titles(tester), <String>[
+          ...planned.take(2),
+          'Rest day',
+          ...planned.skip(3).take(2),
+          'Full Body B: Deadlift',
+          'Sabbath',
+        ]);
+        expect(
+          _weekRow(tester, saturday).subtitle,
+          'Core · 45 min · From Wednesday',
+        );
+        // Today has become a rest day.
+        expect(_status(tester), 'REST DAY');
+        expect(trainTodayRow, findsNothing);
+      }
+
+      traded();
+      app = await relaunchApp(tester, app);
+      await showBox(tester, 't_workout');
+      expect(tester.widget<FsBoxRow>(box('t_workout')).subtitle, 'Rest day');
+      await openTab(tester, 'Train');
+      traded();
+
+      // On Saturday it is that day's workout, and it can be started.
+      app.clock.time = DateTime(2026, 11, 14, 8);
+      await backgroundAndResume(tester);
+      await openTodaysWorkout(tester);
+      expect(find.text('FULL BODY B: DEADLIFT'), findsOneWidget);
+      await startWorkout(tester);
+      final session = (await app.savedSession(tester, saturday))!;
+      expect(session.title, 'Full Body B: Deadlift');
+      expect(session.planDay, 3);
+    });
+
+    testWidgets('next week is the plan again', (tester) async {
+      final clock = TestClock(DateTime(2026, 11, 11, 7));
+      await pumpApp(tester, clock: clock);
+      await openTab(tester, 'Train');
+      await trade(tester, wednesday, saturday);
+      clock.time = DateTime(2026, 11, 16, 7);
+      await backgroundAndResume(tester);
+      expect(<String>[
+        for (var i = 7; i < 14; i++) _weekRow(tester, monday.addDays(i)).title,
+      ], planned);
+      expect(resetWeek, findsNothing);
+    });
+
+    testWidgets('"Reset week" puts the plan back, and then is gone', (
+      tester,
+    ) async {
+      final app = await pumpApp(
+        tester,
+        clock: TestClock(DateTime(2026, 11, 11, 7)),
+      );
+      await openTab(tester, 'Train');
+      await trade(tester, wednesday, saturday);
+      await tapVisible(tester, resetWeek);
+      await tester.pumpAndSettle();
+      expect(titles(tester), planned);
+      expect(resetWeek, findsNothing);
+      await relaunchApp(tester, app);
+      await openTab(tester, 'Train');
+      expect(titles(tester), planned);
+    });
+
+    testWidgets('"Reset week" is not offered once a traded day is past', (
+      tester,
+    ) async {
+      final clock = TestClock(DateTime(2026, 11, 11, 7));
+      await pumpApp(tester, clock: clock);
+      await openTab(tester, 'Train');
+      await trade(tester, wednesday, saturday);
+      expect(resetWeek, findsOneWidget);
+      clock.time = DateTime(2026, 11, 12, 7);
+      await backgroundAndResume(tester);
+      expect(resetWeek, findsNothing);
+      expect(_weekRow(tester, saturday).title, 'Full Body B: Deadlift');
+    });
+
+    testWidgets('a day whose workout is started cannot be moved', (
+      tester,
+    ) async {
+      await pumpApp(tester, clock: TestClock(liftingEvening));
+      await openTodaysWorkout(tester);
+      await startWorkout(tester);
+      await systemBack(tester);
+      expect(find.byType(TrainPage), findsOneWidget);
+      expect(move(monday), findsNothing);
+      await openMove(tester, friday);
+      final line = tester.widget<FsChevronRow>(target(monday));
+      expect(line.subtitle, 'Already started');
+      expect(line.onTap, isNull);
+    });
+
+    testWidgets('a trade that cannot be stored changes nothing and says so; '
+        'the next tap stores it', (tester) async {
+      final store = testStore();
+      final workouts = store.workouts as TestWorkoutRepository;
+      await pumpApp(
+        tester,
+        store: store,
+        clock: TestClock(DateTime(2026, 11, 11, 7)),
+      );
+      await openTab(tester, 'Train');
+      workouts.failNextWrite = true;
+      await trade(tester, wednesday, friday);
+      expect(problem, findsOneWidget);
+      expect(find.text('That did not save. Try again.'), findsOneWidget);
+      expect(titles(tester), planned);
+      await tapVisible(tester, target(friday));
+      await tester.pumpAndSettle();
+      expect(problem, findsNothing);
+      expect(_weekRow(tester, wednesday).title, 'Full Body C: Bench Press');
+
+      workouts.failNextWrite = true;
+      await tapVisible(tester, resetWeek);
+      await tester.pumpAndSettle();
+      expect(find.text('The week was not reset. Try again.'), findsOneWidget);
+      expect(_weekRow(tester, wednesday).title, 'Full Body C: Bench Press');
+    });
+
+    testWidgets('a trade tapped after midnight is refused if a day has '
+        'passed since the box opened', (tester) async {
+      final clock = TestClock(DateTime(2026, 11, 11, 23, 59));
+      await pumpApp(tester, clock: clock);
+      await openTab(tester, 'Train');
+      await openMove(tester, wednesday);
+      clock.time = DateTime(2026, 11, 12, 0, 1);
+      await tapVisible(tester, target(friday));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('One of these days can no longer be moved.'),
+        findsOneWidget,
+      );
+      expect(_weekRow(tester, friday).title, 'Full Body C: Bench Press');
+    });
+
+    testWidgets('while a trade is being stored, no second one is taken and '
+        'the box stays', (tester) async {
+      final store = testStore();
+      final workouts = store.workouts as TestWorkoutRepository;
+      await pumpApp(
+        tester,
+        store: store,
+        clock: TestClock(DateTime(2026, 11, 11, 7)),
+      );
+      await openTab(tester, 'Train');
+      await openMove(tester, wednesday);
+      workouts.hold();
+      await tester.tap(target(friday));
+      await tester.pump();
+      expect(tester.widget<FsChevronRow>(target(saturday)).onTap, isNull);
+      await systemBack(tester);
+      expect(target(friday), findsOneWidget);
+      workouts.release();
+      await tester.pumpAndSettle();
+      expect(target(friday), findsNothing);
+      expect(_weekRow(tester, wednesday).title, 'Full Body C: Bench Press');
+    });
+
+    testWidgets('a screen reader can do it all, and hears where a session '
+        'came from', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pumpApp(tester, clock: TestClock(DateTime(2026, 11, 11, 7)));
+      await openTab(tester, 'Train');
+      await tester.ensureVisible(move(friday));
+      await tester.pumpAndSettle();
+      expect(
+        tester.getSemantics(
+          find.bySemanticsLabel('Move Friday: Full Body C: Bench Press'),
+        ),
+        isSemantics(isButton: true, hasTapAction: true),
+      );
+      // The row beside it still opens the workout by its own words.
+      expect(
+        tester.getSemantics(
+          find.bySemanticsLabel(
+            'Friday, November 13: Full Body C: Bench Press. Core · 45 min',
+          ),
+        ),
+        isSemantics(isButton: true, hasTapAction: true),
+      );
+      await semanticsTap(tester, move(friday));
+      await tester.pumpAndSettle();
+      expect(
+        find.bySemanticsLabel('Sunday: Sabbath. Your weekly rest day'),
+        findsOneWidget,
+      );
+      await semanticsTap(tester, target(saturday));
+      await tester.pumpAndSettle();
+      expect(
+        find.bySemanticsLabel(
+          'Saturday, November 14: Full Body C: Bench Press. Core · 45 min. '
+          'Moved here from Friday',
+        ),
+        findsOneWidget,
+      );
+      handle.dispose();
+    });
+
+    testWidgets('it can be done at the largest text on an iPhone SE', (
+      tester,
+    ) async {
+      await pumpApp(
+        tester,
+        size: const Size(375, 667),
+        textScale: 3.12,
+        clock: TestClock(DateTime(2026, 11, 11, 7)),
+      );
+      await openTab(tester, 'Train');
+      final train = find
+          .descendant(
+            of: find.byType(TrainPage),
+            matching: find.byType(Scrollable),
+          )
+          .first;
+      await tester.scrollUntilVisible(move(friday), 200, scrollable: train);
+      await openMove(tester, friday);
+      expect(tester.takeException(), isNull);
+      await tapVisible(tester, target(saturday));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(resetWeek, 200, scrollable: train);
+      expect(tester.takeException(), isNull);
+      expect(tester.getRect(resetWeek).width, lessThanOrEqualTo(375));
+    });
+  });
+
   for (final (name, size, scale) in <(String, Size, double)>[
     ('at 1.3 times the text size', phone, 1.3),
     ('at 2.0 times the text size', phone, 2.0),
