@@ -22,9 +22,21 @@ An event that comes from another phone (a download, slice 8) can name, as the ev
 
 **A in full.** What he sees: nothing different; the box shows what it shows today. Cost: nothing. Harder later: sync (slice 6) must treat an event that waits for ever as waiting, so it never blocks or reports it. Privacy, safety and scoring: nothing.
 
+**Pros of A:** Costs nothing · R2 stays as it is.
+
+**Cons of A:** Sync must treat an event that waits for ever as waiting.
+
 **B in full.** What he sees: nothing different in the box. Cost: one rule in `rule_r2.dart`, its tests, and both pages. Harder later: R2 judges an event by something other than two held events, which every device has to do the same way. Privacy, safety and scoring: nothing.
 
+**Pros of B:** Such an event has a final state instead of waiting for ever.
+
+**Cons of B:** R2 judges an event by something other than two held events, the same way on every device · Both pages change.
+
 **C in full.** What he sees: nothing different in the box. Cost: one check in `storeArrived`, in both stores, with tests; FNS-005's design names it beside the existing check. Harder later: an event that another phone holds is missing on this one, which the download must count as refused, not lost. Privacy, safety and scoring: nothing.
+
+**Pros of C:** R2 stays as it is · Uses the check that already turns malformed ids away.
+
+**Cons of C:** An event another phone holds is missing on this one, and the download must count it as refused.
 
 ## Answer
 
