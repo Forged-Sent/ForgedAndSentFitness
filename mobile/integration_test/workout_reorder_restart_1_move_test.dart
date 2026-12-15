@@ -56,9 +56,9 @@ void main() {
     await tester.tap(reorderButton);
     await pumpUntilFound(tester, reorderDone);
     // At larger text sizes the line that says how to move an exercise can
-    // fill the list's window, and the short rows below it are not built
-    // yet: the list is moved until the first is on the screen. At the
-    // default size this does nothing, and the row is waited for as before.
+    // fill the list's window, with the short rows below it, off the screen:
+    // the list is moved until the first is on it. At the default size
+    // nothing is moved, and the row is waited for as before.
     await reachOnWorkoutPage(tester, orderBlock(0), what: 'the first row');
     await pumpUntilFound(tester, orderBlock(0));
 
