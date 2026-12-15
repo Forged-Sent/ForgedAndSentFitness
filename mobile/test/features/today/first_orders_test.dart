@@ -61,6 +61,10 @@ void main() {
           (FirstOrder.devotional, true),
           (FirstOrder.workout, false),
         ]);
+        expect(steps(workout: true), <(FirstOrder, bool)>[
+          (FirstOrder.devotional, false),
+          (FirstOrder.workout, true),
+        ]);
       },
     );
 
@@ -220,6 +224,20 @@ void main() {
       expect(_card, findsNothing);
     });
 
+    testWidgets('nor does a man who has a plan and nothing done yet', (
+      tester,
+    ) async {
+      final store = testStore(settings: MemorySettingsRepository());
+      await tester.runAsync(
+        () => store.workouts.ensurePlan(
+          store.ownerId,
+          () => WorkoutPlan.startingFor(const LocalDate(2026, 11, 2)),
+        ),
+      );
+      await pumpApp(tester, store: store, clock: TestClock(liftingEvening));
+      expect(_card, findsNothing);
+    });
+
     testWidgets('a man who read for weeks before the list existed is not new: '
         'he never sees it, though he has never trained', (tester) async {
       final store = testStore(settings: MemorySettingsRepository());
@@ -263,10 +281,16 @@ void main() {
         expect(_card, findsOneWidget);
         expect(_checked(tester, FirstOrder.devotional), isTrue);
 
+        // Monday, with room on the disk again: a day the workout step would
+        // be back for, had he not done the list.
         settings.full = false;
-        app.clock.time = DateTime(2026, 11, 15, 10);
-        await tapVisible(tester, _close);
+        app.clock.time = DateTime(2026, 11, 16, 9);
+        await backgroundAndResume(tester);
         expect(_card, findsNothing);
+        expect(
+          await tester.runAsync(() => settings.watchFirstOrdersGone().first),
+          isTrue,
+        );
       },
     );
 

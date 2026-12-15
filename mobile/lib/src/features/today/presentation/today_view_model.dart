@@ -176,12 +176,13 @@ class TodayViewModel extends AsyncNotifier<TodayView> {
 
   /// A new man's first steps, or none: gone, or not to be read.
   ///
-  /// The first time the app asks, a man with anything done on an earlier day
-  /// is not new, and never gets them. Once every step they show is done they
-  /// go for good, so a step that was left out today does not bring them back
-  /// tomorrow; where that cannot be stored they stay, all checked, and are
-  /// put away the next time Today is read. Nothing is put away on a day it is
-  /// not known whether he could train.
+  /// The first time the app asks, a man with a plan, or with anything done on
+  /// an earlier day, is not new, and never gets them. Once every step they
+  /// show is done they go for good, so a step that was left out today does
+  /// not bring them back tomorrow; where that cannot be stored they stay, all
+  /// checked, and are put away the next time Today is read, also on another
+  /// day. While it is not known whether he could train today, the workout
+  /// step is left out and nothing is put away; Today does not wait for it.
   Future<List<({FirstOrder order, bool done})>> _firstOrders(
     Map<LocalDate, Set<String>> doneByDay,
     LocalDate today,
@@ -196,7 +197,8 @@ class TodayViewModel extends AsyncNotifier<TodayView> {
           (MapEntry<LocalDate, Set<String>> day) =>
               day.value.isNotEmpty && day.key.compareTo(today) < 0,
         );
-        if (!isNew) {
+        final plan = await ref.read(storedPlanProvider.future);
+        if (!isNew || plan != null) {
           await settings.markFirstOrdersGone();
           return none;
         }
@@ -206,7 +208,8 @@ class TodayViewModel extends AsyncNotifier<TodayView> {
       return none;
     }
     if (gone ?? false) return none;
-    final canTrain = await ref.watch(canTrainTodayProvider.future);
+    if (_ordersDone && await closeFirstOrders()) return none;
+    final canTrain = ref.watch(canTrainTodayProvider).value;
     bool ever(String item) =>
         doneByDay.values.any((Set<String> items) => items.contains(item));
     final orders = firstStepsFor(
@@ -216,8 +219,13 @@ class TodayViewModel extends AsyncNotifier<TodayView> {
       workoutToday: canTrain ?? false,
     );
     if (canTrain == null || orders.any((step) => !step.done)) return orders;
+    _ordersDone = true;
     return await closeFirstOrders() ? none : orders;
   }
+
+  /// Every step the list showed is done, and putting it away has not been
+  /// stored yet.
+  bool _ordersDone = false;
 
   /// Puts the first steps away for good. False if that could not be stored.
   Future<bool> closeFirstOrders() async {
