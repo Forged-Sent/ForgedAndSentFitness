@@ -22,6 +22,7 @@ import '../../../design/fs_whole_words.dart';
 import '../../today/presentation/today_page.dart' show notSavedNotice;
 import '../application/rest_alert_keeper.dart';
 import '../data/workout_library.dart';
+import '../domain/personal_record.dart';
 import '../domain/prescription.dart';
 import '../domain/workout_session.dart';
 import 'workout_prayer_dialog.dart';
@@ -652,6 +653,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
         _LockedSummary(
           key: const ValueKey<String>('fs-workout-row-summary'),
           session: session,
+          records: view.records,
         )
       else ...<Widget>[
         ..._withSupersets(<Widget>[
@@ -1784,9 +1786,16 @@ class _RestBar extends StatelessWidget {
 /// `drawLockedSummary`, without its PR count and share button, which are
 /// later build steps, and without warm-up sets, which are not logged.
 class _LockedSummary extends StatelessWidget {
-  const _LockedSummary({super.key, required this.session});
+  const _LockedSummary({
+    super.key,
+    required this.session,
+    required this.records,
+  });
 
   final WorkoutSession session;
+
+  /// The session's personal records, by exercise id.
+  final Map<String, PersonalRecord> records;
 
   @override
   Widget build(BuildContext context) {
@@ -1853,7 +1862,7 @@ class _LockedSummary extends StatelessWidget {
         ),
         const SizedBox(height: 4),
         for (final exercise in session.exercises)
-          _SummaryExercise(exercise: exercise),
+          _SummaryExercise(exercise: exercise, record: records[exercise.id]),
       ],
     );
   }
@@ -1906,9 +1915,13 @@ class _Stat extends StatelessWidget {
 /// it was not counted and what it is missing (the maintainer's rule of
 /// 2026-11-13); a set left empty has none.
 class _SummaryExercise extends StatelessWidget {
-  const _SummaryExercise({required this.exercise});
+  const _SummaryExercise({required this.exercise, this.record});
 
   final SessionExercise exercise;
+
+  /// His personal record on this lift, if this workout made one: marked
+  /// "PR" beside the name, with the new weight and the one it beat.
+  final PersonalRecord? record;
 
   /// "Not counted: 135 lb, no reps". Null for a set that counts and for
   /// one left empty.
@@ -1976,10 +1989,20 @@ class _SummaryExercise extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            Text(
-              exercise.name,
-              style: FsWorkoutText.summaryName.copyWith(color: colors.text),
-            ),
+            if (record case final record?)
+              _RecordHead(
+                exercise: exercise,
+                record: record,
+                name: Text(
+                  exercise.name,
+                  style: FsWorkoutText.summaryName.copyWith(color: colors.text),
+                ),
+              )
+            else
+              Text(
+                exercise.name,
+                style: FsWorkoutText.summaryName.copyWith(color: colors.text),
+              ),
             if (lines.isEmpty)
               Text(
                 'Not logged',
@@ -2103,6 +2126,74 @@ class _FinishCheckDialog extends StatelessWidget {
             ),
           ),
       ],
+    );
+  }
+}
+
+/// The head of a summary exercise that holds a personal record: the name,
+/// "PR" beside it, and under them the new weight and the old one. Where the
+/// name leaves no room beside it, "PR" goes onto a line of its own; no word
+/// is broken.
+class _RecordHead extends StatelessWidget {
+  const _RecordHead({
+    required this.exercise,
+    required this.record,
+    required this.name,
+  });
+
+  final SessionExercise exercise;
+  final PersonalRecord record;
+  final Widget name;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = FsColors.of(context);
+    // "+25 lb" for load added to a bodyweight lift, as in a set's row.
+    final added = exercise.weightMode == WeightMode.required ? '' : '+';
+    final now = '$added${FsNumberField.format(record.weightLb)} lb';
+    final before = '$added${FsNumberField.format(record.beforeLb)} lb';
+    // One stop for a screen reader: the lift, then its record in words.
+    return Semantics(
+      container: true,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: <Widget>[
+              name,
+              // The line under it says it in words to a screen reader.
+              ExcludeSemantics(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    border: Border.all(color: colors.highlight),
+                    borderRadius: BorderRadius.circular(FsRadius.base),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    child: Text(
+                      'PR',
+                      key: ValueKey<String>('fs-pr-${exercise.position}'),
+                      style: FsWorkoutText.summaryLabel.copyWith(
+                        color: colors.highlight,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          Text(
+            'Heaviest set $now, was $before',
+            key: ValueKey<String>('fs-pr-line-${exercise.position}'),
+            semanticsLabel: 'Personal record. Heaviest set $now, was $before',
+            style: FsText.bodySmall.copyWith(color: colors.textMuted),
+          ),
+        ],
+      ),
     );
   }
 }

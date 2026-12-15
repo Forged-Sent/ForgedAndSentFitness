@@ -3,6 +3,7 @@ import 'dart:async';
 import '../../../core/local_date.dart';
 import '../../today/data/day_repository.dart';
 import '../../today/domain/completion_event.dart';
+import '../domain/personal_record.dart';
 import '../domain/prescription.dart';
 import '../domain/workout_plan.dart';
 import '../domain/workout_session.dart';
@@ -391,6 +392,31 @@ class MemoryWorkoutRepository implements WorkoutRepository {
       }
     }
     return found;
+  }
+
+  @override
+  Future<Map<String, double>> heaviestBefore(
+    String ownerId, {
+    required LocalDate before,
+    required Iterable<String> movementIds,
+  }) async {
+    final wanted = movementIds.toSet();
+    final heaviest = <String, double>{};
+    for (final session in _sessions) {
+      if (session.ownerId != ownerId ||
+          !session.finished ||
+          session.day.compareTo(before) >= 0) {
+        continue;
+      }
+      for (final MapEntry(key: movement, value: weight) in heaviestWorkingSets(
+        session,
+      ).entries) {
+        if (!wanted.contains(movement)) continue;
+        final best = heaviest[movement];
+        if (best == null || weight > best) heaviest[movement] = weight;
+      }
+    }
+    return heaviest;
   }
 
   WorkoutSession? _find(String ownerId, LocalDate day) {

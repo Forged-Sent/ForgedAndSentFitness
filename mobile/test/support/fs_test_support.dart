@@ -197,6 +197,23 @@ class TestWorkoutRepository extends MemoryWorkoutRepository {
     return super.readSession(ownerId, day);
   }
 
+  /// When true, the weights of earlier workouts cannot be read.
+  bool failHistoryReads = false;
+
+  @override
+  Future<Map<String, double>> heaviestBefore(
+    String ownerId, {
+    required LocalDate before,
+    required Iterable<String> movementIds,
+  }) async {
+    if (failHistoryReads) throw StateError('The test refused this read.');
+    return super.heaviestBefore(
+      ownerId,
+      before: before,
+      movementIds: movementIds,
+    );
+  }
+
   @override
   Future<WorkoutSession> startSession(NewSession session) async {
     _refuse();

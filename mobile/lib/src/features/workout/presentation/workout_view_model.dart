@@ -11,6 +11,7 @@ import '../../../core/local_date.dart';
 import '../application/rest_alert_keeper.dart';
 import '../data/workout_library.dart';
 import '../data/workout_repository.dart';
+import '../domain/personal_record.dart';
 import '../domain/prescription.dart';
 import '../domain/workout_plan.dart';
 import '../domain/workout_session.dart';
@@ -129,6 +130,7 @@ class WorkoutView {
     required this.session,
     required this.lastTimes,
     required this.durable,
+    this.records = const <String, PersonalRecord>{},
     this.supersetLabels = const <String?>[],
   });
 
@@ -152,6 +154,11 @@ class WorkoutView {
   /// What was logged the last time each movement of the session was done,
   /// by movement id.
   final Map<String, LastTime> lastTimes;
+
+  /// The personal records of a finished session, by exercise id: see
+  /// [personalRecords]. Empty while it is in progress, and where the
+  /// earlier workouts could not be read.
+  final Map<String, PersonalRecord> records;
 
   /// False where nothing is kept after the app closes (the web preview).
   final bool durable;
@@ -297,6 +304,21 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
         );
         _lastTimesSession = session.id;
       }
+      var records = const <String, PersonalRecord>{};
+      if (session.finished) {
+        try {
+          records = personalRecords(
+            session,
+            await store.workouts.heaviestBefore(
+              store.ownerId,
+              before: session.day,
+              movementIds: session.exercises.map((e) => e.movementId),
+            ),
+          );
+        } catch (_) {
+          // The summary of what he did opens without its marks.
+        }
+      }
       return WorkoutView(
         day: day,
         today: today,
@@ -304,6 +326,7 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
         planned: const <PlannedLine>[],
         session: session,
         lastTimes: _lastTimes,
+        records: records,
         durable: store.workouts.durable,
         // From the mark the session holds, not from the program.
         supersetLabels: session.supersetLabels,

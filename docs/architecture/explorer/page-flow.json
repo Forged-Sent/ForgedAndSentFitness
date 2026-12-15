@@ -3922,6 +3922,27 @@
           ]
         },
         {
+          "label": "A personal record marked on the finish summary",
+          "state": "built",
+          "blockedBy": [
+            "c-workout-prs"
+          ],
+          "note": "Built ahead on choice A of the open record, Claude's pick; not decided. No points.",
+          "work": [
+            "A personal record marked on the finish summary"
+          ],
+          "tests": [
+            {
+              "path": "mobile/test/features/workout/personal_record_test.dart",
+              "contains": "is a heaviest working set that beats every earlier day"
+            },
+            {
+              "path": "mobile/test/features/workout/workout_page_test.dart",
+              "contains": "a heavier set than on any earlier day is marked PR"
+            }
+          ]
+        },
+        {
           "label": "The phone alerts at zero, also when locked",
           "state": "built",
           "blockedBy": [

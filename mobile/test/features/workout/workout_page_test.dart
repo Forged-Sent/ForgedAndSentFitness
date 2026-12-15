@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forged_and_sent/src/core/clock.dart' show clockCheckInterval;
 import 'package:forged_and_sent/src/core/local_date.dart';
@@ -2258,6 +2259,154 @@ void main() {
       expect(await app.savedDoneDays(tester), {
         _monday: {DayItems.workout},
       });
+    });
+  });
+
+  group('a personal record on the summary (built on choice A of the open '
+      'record 2026-12-06-workout-personal-records)', () {
+    /// A workout of the week before, finished, with one squat set at 135.
+    Future<void> lastWeek(WidgetTester tester, AppHarness app) =>
+        tester.runAsync(() async {
+          final workouts = app.store.workouts;
+          await workouts.startSession(
+            newSession(
+              'earlier',
+              DateTime(2026, 11, 4, 18),
+              owner: app.ownerId,
+              exercises: <SessionExercise>[
+                exercise('e-squat', position: 0, movementId: 'Back Squat'),
+              ],
+            ),
+          );
+          await workouts.setReps('e-squat-s0', 5);
+          await workouts.setWeight('e-squat-s0', 135);
+          await workouts.finishSession('earlier', DateTime(2026, 11, 4, 19));
+        });
+
+    final mark = find.byKey(const ValueKey<String>('fs-pr-0'));
+    final line = find.byKey(const ValueKey<String>('fs-pr-line-0'));
+
+    Future<void> squat(WidgetTester tester, String weight) async {
+      await openTodaysWorkout(tester);
+      await startWorkout(tester);
+      await typeNumber(tester, repsField(0, 0), '5');
+      await typeNumber(tester, weightField(0, 0), weight);
+      expect(find.text('PR'), findsNothing);
+      await _finish(tester);
+      expect(lockedSummary, findsOneWidget);
+    }
+
+    testWidgets('a heavier set than on any earlier day is marked PR, with '
+        'the new weight and the old, and is there after closing the app', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      final app = await pumpApp(tester, clock: TestClock(liftingEvening));
+      await lastWeek(tester, app);
+      await squat(tester, '140');
+
+      await showOnWorkoutPage(tester, mark);
+      expect(mark, findsOneWidget);
+      expect(_text(tester, line), 'Heaviest set 140 lb, was 135 lb');
+      // Beside the name, on its line.
+      final name = find.text('Barbell Back Squat');
+      expect(tester.getCenter(mark).dy, closeTo(tester.getCenter(name).dy, 2));
+      expect(
+        tester.getRect(mark).left,
+        greaterThan(tester.getRect(name).right),
+      );
+      expect(
+        find.bySemanticsLabel(
+          'Barbell Back Squat\n'
+          'Personal record. Heaviest set 140 lb, was 135 lb',
+        ),
+        findsOneWidget,
+        reason: 'one stop: the lift, then its record in words, not "PR"',
+      );
+      // The other lifts have none.
+      expect(find.text('PR', skipOffstage: false), findsOneWidget);
+
+      await relaunchApp(tester, app);
+      await openTodaysWorkout(tester);
+      await showOnWorkoutPage(tester, mark);
+      expect(_text(tester, line), 'Heaviest set 140 lb, was 135 lb');
+      semantics.dispose();
+    });
+
+    testWidgets('the same weight again is not marked', (tester) async {
+      final app = await pumpApp(tester, clock: TestClock(liftingEvening));
+      await lastWeek(tester, app);
+      await squat(tester, '135');
+      expect(find.text('PR', skipOffstage: false), findsNothing);
+      expect(line, findsNothing);
+    });
+
+    testWidgets('the first time he does a lift is not marked, and the summary '
+        'is as it was', (tester) async {
+      await pumpApp(tester, clock: TestClock(liftingEvening));
+      await squat(tester, '135');
+      expect(find.text('PR', skipOffstage: false), findsNothing);
+      expect(line, findsNothing);
+    });
+
+    testWidgets('if the earlier workouts cannot be read, the summary opens '
+        'without the mark', (tester) async {
+      final app = await pumpApp(tester, clock: TestClock(liftingEvening));
+      await lastWeek(tester, app);
+      (app.store.workouts as TestWorkoutRepository).failHistoryReads = true;
+      await squat(tester, '140');
+      expect(find.text('PR', skipOffstage: false), findsNothing);
+    });
+
+    testWidgets('at the largest text size on the smallest iPhone every word '
+        'is whole', (tester) async {
+      final app = await pumpApp(
+        tester,
+        clock: TestClock(liftingEvening),
+        size: const Size(375, 667),
+        textScale: 3.12,
+      );
+      await lastWeek(tester, app);
+      final workouts = app.store.workouts;
+      await openTodaysWorkout(tester);
+      await tester.scrollUntilVisible(
+        startWorkoutButton,
+        100,
+        scrollable: workoutScrollable,
+      );
+      await startWorkout(tester);
+      // Logged and finished in the store: the summary is what is looked at.
+      await tester.runAsync(() async {
+        final session = (await workouts.readSession(app.ownerId, _monday))!;
+        final set = session.exercises.first.sets.first.id;
+        await workouts.setReps(set, 5);
+        await workouts.setWeight(set, 137.5);
+        await workouts.finishSession(
+          session.id,
+          liftingEvening.add(const Duration(minutes: 30)),
+        );
+      });
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(line, 100, scrollable: workoutScrollable);
+      await tester.pumpAndSettle();
+
+      for (final finder in <Finder>[mark, line]) {
+        final paragraph = tester.renderObject<RenderParagraph>(
+          find.descendant(of: finder, matching: find.byType(RichText)),
+        );
+        final text = paragraph.text.toPlainText();
+        for (final word in RegExp(r'\S+').allMatches(text)) {
+          final boxes = paragraph.getBoxesForSelection(
+            TextSelection(baseOffset: word.start, extentOffset: word.end),
+          );
+          expect(
+            boxes.map((TextBox box) => box.top.round()).toSet(),
+            hasLength(1),
+            reason: '"${word[0]}" of "$text" is on one line',
+          );
+        }
+      }
+      expect(tester.takeException(), isNull);
     });
   });
 
