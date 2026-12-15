@@ -128,20 +128,21 @@ void main() {
       expect(find.text('1 DAY'), findsOneWidget);
     });
 
-    testWidgets('it checks no box, for today or for the day he missed', (
-      tester,
-    ) async {
-      final app = await openAfter(tester, <int>[2]);
-      expect(_card, findsOneWidget);
-      expect(
-        await app.savedEvents(tester, _today, DayItems.devotional),
-        isEmpty,
-      );
-      expect(
-        await app.savedEvents(tester, _today.previous, DayItems.devotional),
-        isEmpty,
-      );
-    });
+    testWidgets(
+      'it checks no devotional box, for today or for the day he missed',
+      (tester) async {
+        final app = await openAfter(tester, <int>[2]);
+        expect(_card, findsOneWidget);
+        expect(
+          await app.savedEvents(tester, _today, DayItems.devotional),
+          isEmpty,
+        );
+        expect(
+          await app.savedEvents(tester, _today.previous, DayItems.devotional),
+          isEmpty,
+        );
+      },
+    );
 
     testWidgets('a new man, and a man who read yesterday, see Today as it '
         'was: the boxes stand where they stood', (tester) async {
@@ -200,6 +201,15 @@ void main() {
         find.text(ScriptureNotices.esv),
         200,
         scrollable: todayScrollable,
+      );
+      await Scrollable.ensureVisible(
+        tester.element(find.text(ScriptureNotices.esv)),
+        alignment: 1,
+      );
+      await tester.pumpAndSettle();
+      expect(
+        tester.getBottomLeft(find.text(ScriptureNotices.esv)).dy,
+        lessThanOrEqualTo(667),
       );
       expect(tester.takeException(), isNull);
     });

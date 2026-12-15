@@ -1,4 +1,7 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:forged_and_sent/src/features/devotional/data/devotional_library.dart';
 import 'package:forged_and_sent/src/features/devotional/domain/devotional.dart';
 import 'package:forged_and_sent/src/features/today/domain/grace.dart';
 import 'package:forged_and_sent/src/features/today/presentation/today_page.dart';
@@ -28,7 +31,10 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text(graceLine), findsOneWidget);
-    expect(find.textContaining(graceReference), findsOneWidget);
+    final verse = ProviderScope.containerOf(
+      tester.element(find.byType(MaterialApp)),
+    ).read(devotionalLibraryProvider).requireValue.withVerse(graceReference)!;
+    expect(find.textContaining(verse.bsbText), findsOneWidget);
     expect(find.text(ScriptureNotices.bsb), findsOneWidget);
     // ignore: avoid_print
     print('DEVICE SHOT: grace');
