@@ -27,6 +27,20 @@ final journalEntriesProvider = StreamProvider<List<JournalEntry>>((ref) {
   return store.journal.watchEntries(store.ownerId);
 }, retry: (retryCount, error) => null);
 
+/// One entry as the store holds it, for the saved card: null once it is no
+/// longer in his journal. It is asked for after the save, so its first
+/// answer is never older than that.
+final savedEntryProvider = StreamProvider.autoDispose
+    .family<JournalEntry?, String>((ref, entryId) {
+      final store = ref.watch(localStoreProvider);
+      return store.journal.watchEntries(store.ownerId).map((entries) {
+        for (final entry in entries) {
+          if (entry.id == entryId) return entry;
+        }
+        return null;
+      });
+    }, retry: (retryCount, error) => null);
+
 /// Whether what he writes survives closing the app.
 final journalDurableProvider = Provider<bool>(
   (ref) => ref.watch(localStoreProvider).journal.durable,

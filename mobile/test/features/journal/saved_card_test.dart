@@ -178,26 +178,27 @@ void main() {
     });
 
     testWidgets('deleted on the other tab before this one has heard that it '
-        'was saved: the card never shows the words', (tester) async {
-      final journal = TestJournalRepository()..gate = Completer<void>();
+        'was saved: the card says it is gone, and never shows the words', (
+      tester,
+    ) async {
+      final journal = _SlowAnswer();
       final app = await pumpApp(tester, store: testStore(journal: journal));
       await tester.tap(heroButton(FsHeroActionKind.journal));
       await tester.pumpAndSettle();
       await typeInto(tester, entryBox, 'Words he takes back.');
       await tester.ensureVisible(entrySave);
       await tester.pumpAndSettle();
+      final answer = journal.answer = Completer<void>();
       await tester.tap(entrySave);
       await tester.pump();
+      // Stored, and the page has not been told.
+      final id = (await app.savedJournal(tester)).single.id;
+      expect(_card, findsNothing);
       await tester.tap(tab('Walk'));
       await tester.pumpAndSettle();
-      // Saved, and deleted again, while he is on the Walk tab.
-      final gate = journal.gate!;
-      journal.gate = null;
-      gate.complete();
-      await tester.pump();
-      final id = journal.sent.single.entryId;
+      journal.answer = null;
       await tester.runAsync(
-        () => app.store.journal.apply(
+        () => journal.apply(
           JournalChange.delete(
             id: 'gone',
             ownerId: app.ownerId,
@@ -206,9 +207,13 @@ void main() {
           ),
         ),
       );
+      answer.complete();
+      await tester.pumpAndSettle();
       await openTab(tester, 'Today');
       expect(_card, findsOneWidget);
       expect(find.textContaining('takes back'), findsNothing);
+      expect(tester.widget<Text>(_line).data, JournalEntryText.gone);
+      expect(find.text(JournalEntryText.saved), findsNothing);
     });
 
     testWidgets('changed on the other tab, the card shows it as it is now', (
@@ -276,6 +281,19 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   });
+}
+
+/// A journal that stores a change at once and answers only when [answer]
+/// completes.
+class _SlowAnswer extends TestJournalRepository {
+  Completer<void>? answer;
+
+  @override
+  Future<JournalOutcome> apply(JournalChange change) async {
+    final outcome = await super.apply(change);
+    await answer?.future;
+    return outcome;
+  }
 }
 
 /// A journal that keeps nothing once the app closes, as in the web preview.

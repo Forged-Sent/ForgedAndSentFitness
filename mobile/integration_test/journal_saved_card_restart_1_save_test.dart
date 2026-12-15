@@ -44,10 +44,12 @@ void main() {
       );
       await waitFor(
         tester,
-        () => savedCard.evaluate().isNotEmpty,
-        what: 'the saved card',
+        () => find
+            .descendant(of: savedCard, matching: find.text(words))
+            .evaluate()
+            .isNotEmpty,
+        what: 'the saved card with the start of the entry',
       );
-      expect(find.text(words), findsOneWidget);
     }
 
     await save(savedCardFirst);

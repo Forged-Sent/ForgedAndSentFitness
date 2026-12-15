@@ -110,14 +110,10 @@ class _JournalEntryPageState extends ConsumerState<JournalEntryPage> {
   /// The id of the new entry this page has saved. While it is set the saved
   /// card stands in place of the box.
   ///
-  /// The card takes the words from the journal's own list and never from
-  /// what was typed here: he may change or delete the entry on the other
-  /// tab, also before this page has heard that it was saved.
+  /// The card takes the words from the store and never from what was typed
+  /// here: he may change or delete the entry on the other tab, also before
+  /// this page has heard that it was saved.
   String? _saved;
-
-  /// True once the list has held [_saved]: if it is then gone from the list
-  /// he deleted it somewhere else.
-  bool _savedListed = false;
 
   bool _busy = false;
   String? _message;
@@ -178,7 +174,6 @@ class _JournalEntryPageState extends ConsumerState<JournalEntryPage> {
         setState(() {
           _busy = false;
           _saved = entryId;
-          _savedListed = false;
         });
       case EntrySave.failed:
         setState(() {
@@ -258,14 +253,10 @@ class _JournalEntryPageState extends ConsumerState<JournalEntryPage> {
 
     final saved = _saved;
     if (saved != null) {
-      JournalEntry? listed;
-      for (final entry in entries.value ?? const <JournalEntry>[]) {
-        if (entry.id == saved) listed = entry;
-      }
-      if (listed != null) _savedListed = true;
+      final stored = ref.watch(savedEntryProvider(saved));
       return _SavedCard(
-        words: listed?.text,
-        gone: listed == null && _savedListed,
+        words: stored.value?.text,
+        gone: stored.hasValue && stored.value == null,
         durable: durable,
         onBack: widget.onDone,
         onWriteAnother: _writeAnother,
@@ -451,8 +442,8 @@ class _SavedCard extends StatelessWidget {
     required this.onDone,
   });
 
-  /// What the entry holds, or null until the journal's list has it, and
-  /// once it is no longer there.
+  /// What the entry holds, or null until it has been read, and once it is
+  /// no longer there.
   final String? words;
 
   /// The entry was in his journal and is not any more.
