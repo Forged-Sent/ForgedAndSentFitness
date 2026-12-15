@@ -71,6 +71,9 @@ abstract interface class WorkoutRepository {
   /// One session per owner per day: if the owner already has a session on
   /// that day, nothing is stored and the existing session is returned, so a
   /// double tap on Amen starts one workout.
+  ///
+  /// A session whose day he has traded since it was made is refused with a
+  /// [StateError] ([NewSession.isOfItsDay]).
   Future<WorkoutSession> startSession(NewSession session);
 
   /// Sets what was entered for one set. Null clears a value.

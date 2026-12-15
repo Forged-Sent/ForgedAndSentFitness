@@ -68,35 +68,58 @@ void main() {
       expect(shown(reset(order, today: wednesday)), <int>[1, 5, 3, 4, 2, 6, 7]);
     });
 
-    test('never changes a past day, however the trades hang together, and '
-        'never loses or doubles a session', () {
+    test('a trade whose one day is past stays whole, also where its other '
+        'day was traded on', () {
+      // Wednesday was traded twice. Both trades have it as a day.
+      final order = planned.trade(wednesday, friday).trade(wednesday, saturday);
+      expect(reset(order, today: thursday), order);
+      expect(reset(order, today: wednesday, started: wednesday), order);
+      expect(reset(order, today: wednesday).isPlanned, isTrue);
+    });
+
+    test('a trade stays if a past day\'s session came through it', () {
+      // Friday's session went to Saturday, and from there to Monday.
+      final order = planned.trade(friday, saturday).trade(monday, saturday);
+      expect(order.sourceOf(monday), friday);
+      expect(reset(order, today: tuesday), order);
+    });
+
+    test('never changes a past day, whatever three trades he made, never '
+        'loses or doubles a session, and leaves no trade it could undo', () {
       final days = <LocalDate>[for (var i = 0; i < 6; i++) monday.addDays(i)];
-      // Every order that three trades can make, on every day of the week.
+      final pairs = <(LocalDate, LocalDate)>[
+        for (var i = 0; i < 6; i++)
+          for (var j = i + 1; j < 6; j++) (days[i], days[j]),
+      ];
       for (final today in days) {
-        for (var n = 0; n < 15 * 15 * 15; n++) {
-          final pairs = <(int, int)>[
-            for (var i = 0; i < 6; i++)
-              for (var j = i + 1; j < 6; j++) (i, j),
-          ];
-          var order = planned;
-          var rest = n;
-          for (var k = 0; k < 3; k++) {
-            final (i, j) = pairs[rest % 15];
-            rest ~/= 15;
-            order = order.trade(days[i], days[j]);
-          }
-          final after = reset(order, today: today);
-          expect(shown(after).toSet(), hasLength(7));
-          for (final day in days) {
-            if (day.compareTo(today) < 0) {
-              expect(after.sourceOf(day), order.sourceOf(day));
-            } else if (days
-                .where((d) => d.compareTo(today) < 0)
-                .every((d) => order.sourceOf(d) != day)) {
-              expect(after.sourceOf(day), day);
+        bool canMove(LocalDate day) => day.compareTo(today) >= 0;
+        for (final first in pairs) {
+          for (final second in pairs) {
+            for (final third in pairs) {
+              var order = planned;
+              for (final (a, b) in <(LocalDate, LocalDate)>[
+                first,
+                second,
+                third,
+              ]) {
+                order = order.trade(a, b);
+              }
+              final after = order.reset(canMove);
+              expect(shown(after).toSet(), hasLength(7));
+              for (final day in days) {
+                if (!canMove(day)) {
+                  expect(after.sourceOf(day), order.sourceOf(day));
+                }
+              }
+              if (order.trades.every((t) => canMove(t.$1) && canMove(t.$2))) {
+                expect(after.isPlanned, isTrue);
+              }
+              if (order.trades.every((t) => !canMove(t.$1) || !canMove(t.$2))) {
+                expect(after, order);
+              }
+              expect(after.reset(canMove), after);
             }
           }
-          expect(reset(after, today: today), after);
         }
       }
     });
@@ -108,31 +131,38 @@ void main() {
       expect(WeekOrder.decode(monday, order.encode()), order);
     });
 
-    test('anything that is not an order of this week is not read', () {
-      String days(Map<String, String> map) =>
-          '{"plan":"x","days":{${map.entries.map((e) => '"${e.key}":"${e.value}"').join(',')}}}';
+    test('anything that is not a list of trades of this week is not read', () {
+      String trades(String list) => '{"plan":"x","trades":$list}';
       for (final text in <String>[
         '',
         'null',
         '[]',
         '{}',
-        '{"plan":1,"days":{}}',
-        days(<String, String>{'2026-11-11': 'Friday'}),
-        // One session on two days, and one on none.
-        days(<String, String>{
-          '2026-11-11': '2026-11-13',
-          '2026-11-12': '2026-11-13',
-          '2026-11-13': '2026-11-11',
-        }),
-        days(<String, String>{'2026-11-11': '2026-11-13'}),
+        '{"plan":1,"trades":[]}',
+        trades('{}'),
+        trades('[["2026-11-11","Friday"]]'),
+        trades('[["2026-11-11"]]'),
+        trades('[["2026-11-11",13]]'),
+        trades('[["2026-11-11","2026-11-11"]]'),
         // Days of another week.
-        days(<String, String>{
-          '2026-11-18': '2026-11-20',
-          '2026-11-20': '2026-11-18',
-        }),
+        trades('[["2026-11-18","2026-11-20"]]'),
+        trades('[["2026-11-11","2026-11-20"]]'),
       ]) {
         expect(WeekOrder.decode(monday, text), isNull, reason: text);
       }
+    });
+
+    test('a stored trade that touches his weekly rest day does not count', () {
+      final stored = WeekOrder.decode(
+        monday,
+        planned
+            .trade(friday, saturday)
+            .encode()
+            .replaceAll(saturday.iso, sunday.iso),
+      )!;
+      expect(stored.sourceOf(friday), sunday);
+      expect(stored.holdsUnder(plan), isFalse);
+      expect(planned.trade(friday, saturday).holdsUnder(plan), isTrue);
     });
 
     test('a change of plan that moves days gives another key; a change of '

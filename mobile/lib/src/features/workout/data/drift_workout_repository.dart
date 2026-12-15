@@ -63,6 +63,14 @@ class DriftWorkoutRepository implements WorkoutRepository {
   static String _weekOrderKey(String ownerId, LocalDate monday) =>
       'workout_week_order:$ownerId:${monday.iso}';
 
+  Future<WeekOrder?> _weekOrder(String ownerId, LocalDate monday) async {
+    final row =
+        await (_db.select(_db.appSettings)
+              ..where((t) => t.key.equals(_weekOrderKey(ownerId, monday))))
+            .getSingleOrNull();
+    return row == null ? null : WeekOrder.decode(monday, row.value);
+  }
+
   @override
   Stream<WeekOrder?> watchWeekOrder(String ownerId, LocalDate monday) {
     final query = _db.select(_db.appSettings)
@@ -80,9 +88,7 @@ class DriftWorkoutRepository implements WorkoutRepository {
   ) {
     final key = _weekOrderKey(ownerId, monday);
     return _db.transaction(() async {
-      final row = await (_db.select(
-        _db.appSettings,
-      )..where((t) => t.key.equals(key))).getSingleOrNull();
+      final stored = await _weekOrder(ownerId, monday);
       final sessions =
           await (_db.select(_db.workoutSessions)..where(
                 (t) =>
@@ -92,12 +98,9 @@ class DriftWorkoutRepository implements WorkoutRepository {
                     ]),
               ))
               .get();
-      final changed = change(
-        row == null ? null : WeekOrder.decode(monday, row.value),
-        <LocalDate>{
-          for (final session in sessions) LocalDate.parse(session.day),
-        },
-      );
+      final changed = change(stored, <LocalDate>{
+        for (final session in sessions) LocalDate.parse(session.day),
+      });
       if (changed == null) return false;
       if (changed.isPlanned) {
         await (_db.delete(
@@ -172,6 +175,10 @@ class DriftWorkoutRepository implements WorkoutRepository {
               ))
               .getSingleOrNull();
       if (existing != null) return _session(existing);
+      final order = await _weekOrder(session.ownerId, mondayOf(session.day));
+      if (!session.isOfItsDay(order)) {
+        throw StateError('The day was traded after this session was made.');
+      }
 
       await _db
           .into(_db.workoutSessions)

@@ -219,9 +219,11 @@ class _WeekCardState extends ConsumerState<_WeekCard> {
     if (!mounted) return;
     setState(() {
       _resetting = false;
-      _failed = result == WeekChange.stored
-          ? null
-          : 'The week was not reset. Try again.';
+      _failed = switch (result) {
+        WeekChange.stored => null,
+        WeekChange.refused => 'These days can no longer be put back.',
+        WeekChange.failed => 'The week was not reset. Try again.',
+      };
     });
   }
 
@@ -293,6 +295,7 @@ class _WeekCardState extends ConsumerState<_WeekCard> {
               liveRegion: true,
               child: Text(
                 _failed!,
+                key: const ValueKey<String>('fs-reset-problem'),
                 style: FsText.bodySmall.copyWith(color: colors.danger),
               ),
             ),

@@ -6,42 +6,46 @@ import 'workout_plan.dart';
 /// The Monday of the week [day] is in: the week Train shows.
 LocalDate mondayOf(LocalDate day) => day.addDays(1 - day.weekday);
 
-/// Which day's session each day of one week shows, after he has traded
-/// days (choice A of the open record `2026-12-06-train-move-day`).
+/// The trades he made in one week, and so which day's session each day of it
+/// shows (choice A of the open record `2026-12-06-train-move-day`).
 ///
-/// A trade changes nothing in his plan. It says, for one week, that a day
-/// shows what the plan holds for another day of that week. Every session of
-/// the week stays in the week, on one day.
+/// A trade changes nothing in his plan. It says, for one week, that two
+/// days show each other's session. Every session of the week stays in the
+/// week, on one day. The trades themselves are kept, not only what came of
+/// them: "Reset week" undoes whole trades.
 class WeekOrder {
   /// The plan's own order.
   WeekOrder.planned(LocalDate day, WorkoutPlan plan)
     : this._(
         mondayOf(day),
         scheduleKeyOf(plan),
-        const <LocalDate, LocalDate>{},
+        const <(LocalDate, LocalDate)>[],
       );
 
-  WeekOrder._(this.monday, this.scheduleKey, Map<LocalDate, LocalDate> from)
-    : _from = Map<LocalDate, LocalDate>.unmodifiable(<LocalDate, LocalDate>{
-        for (final entry in from.entries)
-          if (entry.key != entry.value) entry.key: entry.value,
-      });
+  WeekOrder._(
+    this.monday,
+    this.scheduleKey,
+    Iterable<(LocalDate, LocalDate)> trades,
+  ) : trades = List<(LocalDate, LocalDate)>.unmodifiable(trades),
+      _from = _orderOf(trades);
 
-  /// Reads what [encode] wrote. Null for anything that is not an order of
-  /// the days of the week of [monday]: the plan's own order is then shown.
+  /// Reads what [encode] wrote. Null for anything that is not a list of
+  /// trades in the week of [monday]: the plan's own order is then shown.
   static WeekOrder? decode(LocalDate monday, String text) {
     try {
       final map = json.decode(text) as Map<String, dynamic>;
-      final from = <LocalDate, LocalDate>{
-        for (final entry in (map['days'] as Map<String, dynamic>).entries)
-          LocalDate.parse(entry.key): LocalDate.parse(entry.value as String),
-      };
-      final days = from.keys.toSet();
-      if (days.any((day) => mondayOf(day) != monday)) return null;
-      // Each session of the days named stands on exactly one of them.
-      if (from.values.toSet().length != days.length) return null;
-      if (!days.containsAll(from.values)) return null;
-      return WeekOrder._(monday, map['plan'] as String, from);
+      final trades = <(LocalDate, LocalDate)>[];
+      for (final pair in map['trades'] as List<dynamic>) {
+        final days = (pair as List<dynamic>).cast<String>();
+        if (days.length != 2) return null;
+        final a = LocalDate.parse(days.first);
+        final b = LocalDate.parse(days.last);
+        if (a == b || mondayOf(a) != monday || mondayOf(b) != monday) {
+          return null;
+        }
+        trades.add((a, b));
+      }
+      return WeekOrder._(monday, map['plan'] as String, trades);
     } on FormatException {
       return null;
     } on TypeError {
@@ -51,9 +55,9 @@ class WeekOrder {
 
   String encode() => json.encode(<String, Object>{
     'plan': scheduleKey,
-    'days': <String, String>{
-      for (final entry in _from.entries) entry.key.iso: entry.value.iso,
-    },
+    'trades': <List<String>>[
+      for (final (a, b) in trades) <String>[a.iso, b.iso],
+    ],
   });
 
   /// What in a plan decides which session falls on which day. An order made
@@ -67,8 +71,25 @@ class WeekOrder {
     plan.fourthDay,
   ].join('|');
 
+  static Map<LocalDate, LocalDate> _orderOf(
+    Iterable<(LocalDate, LocalDate)> trades,
+  ) {
+    final from = <LocalDate, LocalDate>{};
+    for (final (a, b) in trades) {
+      final shownByA = from[a] ?? a;
+      from[a] = from[b] ?? b;
+      from[b] = shownByA;
+    }
+    from.removeWhere((day, source) => day == source);
+    return Map<LocalDate, LocalDate>.unmodifiable(from);
+  }
+
   final LocalDate monday;
   final String scheduleKey;
+
+  /// The trades, in the order he made them.
+  final List<(LocalDate, LocalDate)> trades;
+
   final Map<LocalDate, LocalDate> _from;
 
   /// The day whose session of the plan [day] shows: itself, unless traded.
@@ -77,41 +98,54 @@ class WeekOrder {
   /// Whether every day shows its own session.
   bool get isPlanned => _from.isEmpty;
 
+  /// Whether this order counts under [plan]: it was made with it, and no
+  /// trade touches his weekly rest day.
+  bool holdsUnder(WorkoutPlan plan) =>
+      scheduleKey == scheduleKeyOf(plan) &&
+      trades.every(
+        (trade) =>
+            trade.$1.weekday != plan.restWeekday &&
+            trade.$2.weekday != plan.restWeekday,
+      );
+
   /// [a] and [b] with the sessions they show now changed over.
   WeekOrder trade(LocalDate a, LocalDate b) {
-    assert(mondayOf(a) == monday && mondayOf(b) == monday);
-    return WeekOrder._(monday, scheduleKey, <LocalDate, LocalDate>{
-      ..._from,
-      a: sourceOf(b),
-      b: sourceOf(a),
-    });
+    assert(a != b && mondayOf(a) == monday && mondayOf(b) == monday);
+    final next = WeekOrder._(monday, scheduleKey, <(LocalDate, LocalDate)>[
+      ...trades,
+      (a, b),
+    ]);
+    // Back in the plan's order there is nothing left to undo.
+    return next.isPlanned
+        ? WeekOrder._(monday, scheduleKey, const <(LocalDate, LocalDate)>[])
+        : next;
   }
 
-  /// The plan's order again, as far as the days that may still change allow.
-  ///
-  /// A day for which [canMove] is false keeps what it shows. Every other
-  /// day gets its own session back, unless a kept day shows that one: then
-  /// it shows the session the kept day left over.
+  /// "Reset week": undoes each trade whose two days [canMove] still, the
+  /// latest first. A trade with a day that is past or started stays, and so
+  /// does one that such a day's session came through: a day for which
+  /// [canMove] is false always keeps what it shows.
   WeekOrder reset(bool Function(LocalDate day) canMove) {
-    final kept = <LocalDate>{
-      for (final day in _from.keys)
-        if (!canMove(day)) day,
-    };
-    final taken = <LocalDate>{for (final day in kept) sourceOf(day)};
-    final after = <LocalDate, LocalDate>{
-      for (final day in kept) day: sourceOf(day),
-    };
-    for (final day in _from.keys) {
-      if (kept.contains(day) || !taken.contains(day)) continue;
-      // Its own session is on a kept day. Follow the trades to the session
-      // that no day is getting back.
-      var source = sourceOf(day);
-      while (!kept.contains(source) && !taken.contains(source)) {
-        source = sourceOf(source);
+    final kept = <LocalDate>[
+      for (var i = 0; i < 7; i++)
+        if (!canMove(monday.addDays(i))) monday.addDays(i),
+    ];
+    var left = trades.toList();
+    for (var i = left.length - 1; i >= 0; i--) {
+      final (a, b) = left[i];
+      if (!canMove(a) || !canMove(b)) continue;
+      final without = <(LocalDate, LocalDate)>[...left]..removeAt(i);
+      final order = _orderOf(without);
+      if (kept.every((day) => (order[day] ?? day) == sourceOf(day))) {
+        left = without;
+        // A later trade may be free to go now.
+        i = left.length;
       }
-      after[day] = source;
     }
-    return WeekOrder._(monday, scheduleKey, after);
+    final after = WeekOrder._(monday, scheduleKey, left);
+    return after.isPlanned
+        ? WeekOrder._(monday, scheduleKey, const <(LocalDate, LocalDate)>[])
+        : after;
   }
 
   @override
@@ -119,11 +153,13 @@ class WeekOrder {
       other is WeekOrder &&
       other.monday == monday &&
       other.scheduleKey == scheduleKey &&
-      other._from.length == _from.length &&
-      other._from.entries.every((entry) => _from[entry.key] == entry.value);
+      other.trades.length == trades.length &&
+      <int>[
+        for (var i = 0; i < trades.length; i++) i,
+      ].every((i) => other.trades[i] == trades[i]);
 
   @override
-  int get hashCode => Object.hash(monday, scheduleKey, _from.length);
+  int get hashCode => Object.hash(monday, scheduleKey, Object.hashAll(trades));
 }
 
 /// Why a day cannot be traded.

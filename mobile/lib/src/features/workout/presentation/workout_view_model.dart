@@ -50,9 +50,10 @@ final storedWeekOrderProvider = StreamProvider.family<WeekOrder?, LocalDate>((
 });
 
 /// The order of the days of the week that holds [day] under [plan]: the
-/// [stored] one if it was made with this plan, else the plan's own.
+/// [stored] one if it counts under it ([WeekOrder.holdsUnder]), else the
+/// plan's own.
 WeekOrder weekOrderUnder(WorkoutPlan plan, LocalDate day, WeekOrder? stored) =>
-    stored != null && stored.scheduleKey == WeekOrder.scheduleKeyOf(plan)
+    stored != null && stored.holdsUnder(plan)
     ? stored
     : WeekOrder.planned(day, plan);
 
@@ -418,11 +419,8 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
     } catch (_) {
       return StartOutcome.failed;
     }
-    final planDay = library.dayFor(
-      plan,
-      day,
-      weekOrderUnder(plan, day, stored),
-    );
+    final order = weekOrderUnder(plan, day, stored);
+    final planDay = library.dayFor(plan, day, order);
     final workout = planDay.workout;
     if (!planDay.isTrain || workout == null) return StartOutcome.failed;
 
@@ -470,6 +468,7 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
           // The day's superset mark goes with the session, like the rest
           // of what the plan prescribed.
           superset: workout.superset,
+          weekOrder: order,
         ),
       );
     } catch (_) {

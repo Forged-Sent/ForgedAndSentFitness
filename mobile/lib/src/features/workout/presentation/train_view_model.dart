@@ -213,8 +213,11 @@ class TrainViewModel extends AsyncNotifier<TrainView> {
   );
 
   /// "Reset week": see [WeekOrder.reset].
-  Future<WeekChange> resetWeek() =>
-      _change((order, canMove) => order.reset(canMove));
+  /// Refused if there is nothing left it may put back.
+  Future<WeekChange> resetWeek() => _change((order, canMove) {
+    final after = order.reset(canMove);
+    return after == order ? null : after;
+  });
 
   /// Changes this week's order. Which days may still move is worked out
   /// when the store takes the change, not when the screen was drawn: the
@@ -240,6 +243,8 @@ class TrainViewModel extends AsyncNotifier<TrainView> {
         (stored, started) {
           final order = weekOrderUnder(plan, shown, stored);
           final today = LocalDate.of(clock.now());
+          // The week on the screen is not this week any more.
+          if (mondayOf(today) != mondayOf(shown)) return null;
           return change(
             order,
             (day) =>
@@ -256,7 +261,10 @@ class TrainViewModel extends AsyncNotifier<TrainView> {
           );
         },
       );
-      return stored ? WeekChange.stored : WeekChange.refused;
+      if (stored) return WeekChange.stored;
+      // The day may have turned under the page: draw the one it is.
+      if (ref.mounted) ref.read(todayDateProvider.notifier).refresh();
+      return WeekChange.refused;
     } catch (_) {
       return WeekChange.failed;
     }

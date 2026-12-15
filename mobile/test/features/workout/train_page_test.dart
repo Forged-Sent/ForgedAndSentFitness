@@ -520,6 +520,39 @@ void main() {
       expect(_weekRow(tester, friday).title, 'Full Body C: Bench Press');
     });
 
+    testWidgets('"Reset week" tapped after midnight is refused, and says so, '
+        'if a traded day has passed', (tester) async {
+      final clock = TestClock(DateTime(2026, 11, 11, 23, 59));
+      await pumpApp(tester, clock: clock);
+      await openTab(tester, 'Train');
+      await trade(tester, wednesday, saturday);
+      clock.time = DateTime(2026, 11, 12, 0, 1);
+      await tapVisible(tester, resetWeek);
+      await tester.pumpAndSettle();
+      expect(
+        find.text('These days can no longer be put back.'),
+        findsOneWidget,
+      );
+      expect(_weekRow(tester, saturday).title, 'Full Body B: Deadlift');
+    });
+
+    testWidgets('a trade tapped in a week that is no longer this week is '
+        'refused, whichever way the clock went', (tester) async {
+      final clock = TestClock(DateTime(2026, 11, 11, 12));
+      await pumpApp(tester, clock: clock);
+      await openTab(tester, 'Train');
+      await openMove(tester, wednesday);
+      clock.time = DateTime(2026, 11, 6, 12);
+      await tapVisible(tester, target(friday));
+      await tester.pumpAndSettle();
+      clock.time = DateTime(2026, 11, 11, 12);
+      await backgroundAndResume(tester);
+      expect(
+        tester.widget<FsChevronRow>(target(friday)).title,
+        'Friday: Full Body C: Bench Press',
+      );
+    });
+
     testWidgets('while a trade is being stored, no second one is taken and '
         'the box stays', (tester) async {
       final store = testStore();
@@ -546,7 +579,12 @@ void main() {
     testWidgets('a screen reader can do it all, and hears where a session '
         'came from', (tester) async {
       final handle = tester.ensureSemantics();
-      await pumpApp(tester, clock: TestClock(DateTime(2026, 11, 11, 7)));
+      final store = testStore();
+      await pumpApp(
+        tester,
+        store: store,
+        clock: TestClock(DateTime(2026, 11, 11, 7)),
+      );
       await openTab(tester, 'Train');
       await tester.ensureVisible(move(friday));
       await tester.pumpAndSettle();
@@ -580,6 +618,23 @@ void main() {
         ),
         findsOneWidget,
       );
+      await tester.ensureVisible(resetWeek);
+      await tester.pumpAndSettle();
+      (store.workouts as TestWorkoutRepository).failNextWrite = true;
+      await semanticsTap(tester, resetWeek);
+      await tester.pumpAndSettle();
+      expect(
+        tester.getSemantics(
+          find.byKey(const ValueKey<String>('fs-reset-problem')),
+        ),
+        isSemantics(
+          label: 'The week was not reset. Try again.',
+          isLiveRegion: true,
+        ),
+      );
+      await semanticsTap(tester, resetWeek);
+      await tester.pumpAndSettle();
+      expect(titles(tester), planned);
       handle.dispose();
     });
 
@@ -607,6 +662,10 @@ void main() {
       await tester.scrollUntilVisible(resetWeek, 200, scrollable: train);
       expect(tester.takeException(), isNull);
       expect(tester.getRect(resetWeek).width, lessThanOrEqualTo(375));
+      await tester.tap(resetWeek);
+      await tester.pumpAndSettle();
+      expect(resetWeek, findsNothing);
+      expect(tester.takeException(), isNull);
     });
   });
 

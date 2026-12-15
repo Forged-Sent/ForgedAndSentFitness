@@ -139,6 +139,10 @@ class MemoryWorkoutRepository implements WorkoutRepository {
   Future<WorkoutSession> startSession(NewSession session) => _inTurn(() async {
     final existing = _find(session.ownerId, session.day);
     if (existing != null) return existing;
+    final order = _weekOrders[(session.ownerId, mondayOf(session.day))];
+    if (!session.isOfItsDay(order)) {
+      throw StateError('The day was traded after this session was made.');
+    }
     final started = WorkoutSession(
       id: session.id,
       ownerId: session.ownerId,

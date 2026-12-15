@@ -384,7 +384,7 @@ Android gave each inexact alarm a window of three quarters of the time that was 
 
 ## Proposed addition, written after the approval: the rest of Train
 
-**This section is not part of what the maintainer approved on 2026-11-22, and nothing in it is built.** Drafted with the section above, in the same way and under the same rules. It covers the Atlas item `c-train`. It is **proposed** until he approves it, and each open question is decided only by its record.
+**This section is not part of what the maintainer approved on 2026-11-22, and nothing in it is built, except item 2, which is built ahead and not approved ("trade two days of this week" below).** Drafted with the section above, in the same way and under the same rules. It covers the Atlas item `c-train`. It is **proposed** until he approves it, and each open question is decided only by its record.
 
 **Already decided, or proposed elsewhere, and not asked again here**
 
@@ -410,7 +410,7 @@ Android gave each inexact alarm a window of three quarters of the time that was 
 
 **Planned tests:** the strip over the plan's start, its end and the turn of a year; the volume total against a hand count, warm-ups left out; each record's choice once answered, in both stores where it stores anything; widget tests with a screen reader and at text scale 1.3; golden images in dark and light.
 
-**Not verified:** nothing in this section is built or run.
+**Not verified:** nothing in this section is built or run, except item 2, which has its own section next.
 
 ## Proposed addition, written after the approval: trade two days of this week
 
@@ -421,16 +421,17 @@ Android gave each inexact alarm a window of three quarters of the time that was 
 - **Move a day.** On Train, under "Your week", "Move" stands on each day he can trade. It opens a list of the week's other days. He picks one, and the two days change places. A day that cannot be picked says why: already past, already started, or his weekly rest day.
 - **Which days.** Today or later, with no workout started on it, and never his weekly rest day. The free day of a plan without a fourth training day can be picked, so a missed Friday can go to Saturday.
 - **For this week only**, Monday to Sunday. The next week is the plan's. His plan is not changed.
-- **Reset week** puts the plan's days back. A day that is past or has a workout on it keeps what it shows, so a trade with such a day stays. The button is there only while it would change something. It asks nothing first: he can trade again.
+- **Reset week** undoes each trade whose two days are both still to come with no workout started on them. A trade with a day that is past or started stays, and so does a trade that such a day's session came through. The button is there only while it would change something. It asks nothing first: he can trade again.
 - **A traded day says where its session came from**, for example "From Friday".
 
 **What follows a trade:** Train's first card, the workout page, what "Start" starts, and Today's Workout box. If today becomes a rest day the box reads "Rest day", by the rule of 2026-11-21.
 
 **How it is built**
 
-- **No change to the database.** One row in the phone's existing key and value settings table holds one week's order: for each traded day, the day whose session it shows. The row stays after the week, so a past week is not rewritten. A row that cannot be read counts as no trade.
+- **No change to the database.** One row in the phone's existing key and value settings table holds one week's trades, in the order he made them. The row stays after the week, so a past week is not rewritten. A row that cannot be read, or that would move his weekly rest day, counts as no trade.
+- **A workout cannot start from an order that has changed.** If he traded the day after the workout was taken from the plan, the store starts nothing.
 - **The store decides.** Which days may move is checked in the same step as the change. So a trade tapped after midnight, or after a workout was started, is refused and says so. One that cannot be stored changes nothing and says "That did not save. Try again."
-- **A change of plan sets trades aside.** The row names the plan it was made with (program, start, rest day, lifting days and fourth day) and counts only under that plan. There is no plan setup in the app yet.
+- **A change of plan sets trades aside.** The row names the plan it was made with (program, start, rest day, lifting days and fourth day) and counts only under that plan. There is no plan setup in the app yet. Clearing the trades for good when the plan changes, as the record asks, belongs to plan setup (FNS-007) and is not built.
 
 **Limits, stated plainly**
 

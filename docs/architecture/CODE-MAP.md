@@ -366,6 +366,7 @@ flowchart LR
     N76 --> N17
     N77 --> N17
     N77 --> N74
+    N77 --> N75
     N78 --> N15
     N78 --> N17
     N78 --> N21
@@ -980,6 +981,7 @@ flowchart LR
 - fn ensurePlan()
 - fn savePlan()
 - fn _weekOrderKey()
+- fn _weekOrder()
 - fn watchWeekOrder()
 - fn changeWeekOrder()
 - fn watchSession()
@@ -1061,6 +1063,7 @@ flowchart LR
 - fn encode()
 - fn scheduleKeyOf()
 - fn isPlanned()
+- fn holdsUnder()
 - fn hashCode()
 
 ### mobile/lib/src/features/workout/domain/workout_plan.dart
@@ -1093,6 +1096,7 @@ flowchart LR
 - fn finished()
 - class SessionTotals
 - class NewSession
+- fn isOfItsDay()
 - class LastTime
 - class LastSet
 - class SetIssue

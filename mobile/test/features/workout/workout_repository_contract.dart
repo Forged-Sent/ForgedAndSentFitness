@@ -512,6 +512,53 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
       expect(told, <LocalDate>{nov9, nov12});
     });
 
+    test('a workout taken from the plan before its day was traded is not '
+        'started, and one taken after it is', () async {
+      NewSession under(WeekOrder order) {
+        final plain = newSession('s1', DateTime(2026, 11, 12, 18));
+        return NewSession(
+          id: plain.id,
+          ownerId: plain.ownerId,
+          program: plain.program,
+          planDay: plain.planDay,
+          planWeek: plain.planWeek,
+          title: plain.title,
+          sessionType: plain.sessionType,
+          minutes: plain.minutes,
+          startedAt: plain.startedAt,
+          finishEventId: plain.finishEventId,
+          exercises: plain.exercises,
+          weekOrder: order,
+        );
+      }
+
+      final before = WeekOrder.planned(nov12, plan);
+      // Both asked for in the same moment, the trade first.
+      final trading = workouts.changeWeekOrder(ownerA, nov9, (_, _) => traded);
+      await expectLater(workouts.startSession(under(before)), throwsStateError);
+      expect(await trading, isTrue);
+      expect(await session(nov12), isNull);
+
+      // And back: what was made under the trade no longer belongs here.
+      await workouts.changeWeekOrder(ownerA, nov9, (_, _) => before);
+      await expectLater(workouts.startSession(under(traded)), throwsStateError);
+      expect((await workouts.startSession(under(before))).id, 's1');
+    });
+
+    test('a trade asked for just after a start is told of it', () async {
+      final starting = workouts.startSession(
+        newSession('s1', DateTime(2026, 11, 12, 18)),
+      );
+      final trading = workouts.changeWeekOrder(
+        ownerA,
+        nov9,
+        (_, started) => started.contains(nov12) ? null : traded,
+      );
+      await starting;
+      expect(await trading, isFalse);
+      expect(await order(nov9), isNull);
+    });
+
     test('whoever listens hears of a change', () async {
       final heard = <WeekOrder?>[];
       final listening = workouts.watchWeekOrder(ownerA, nov9).listen(heard.add);

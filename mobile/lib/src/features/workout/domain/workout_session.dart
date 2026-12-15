@@ -1,5 +1,6 @@
 import '../../../core/local_date.dart';
 import 'prescription.dart';
+import 'week_order.dart';
 import 'workout_plan.dart' as plan;
 import 'workout_plan.dart' show readSupersetMark;
 
@@ -333,6 +334,7 @@ class NewSession {
     required this.finishEventId,
     required this.exercises,
     this.superset = const <int>[],
+    this.weekOrder,
   });
 
   final String id;
@@ -353,6 +355,21 @@ class NewSession {
 
   /// The plan's superset mark for the day: see [WorkoutSession.superset].
   final List<int> superset;
+
+  /// The order of the week's days this session was taken from the plan
+  /// under. If he has traded its day since, the store starts nothing: the
+  /// session belongs to another day now. Null asks for no such check.
+  final WeekOrder? weekOrder;
+
+  /// Whether the session is still this day's, given the order [stored] now.
+  bool isOfItsDay(WeekOrder? stored) {
+    final order = weekOrder;
+    if (order == null) return true;
+    final now = stored != null && stored.scheduleKey == order.scheduleKey
+        ? stored.sourceOf(day)
+        : day;
+    return now == order.sourceOf(day);
+  }
 
   LocalDate get day => LocalDate.of(startedAt);
 }
