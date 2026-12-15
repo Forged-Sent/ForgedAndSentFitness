@@ -45,8 +45,15 @@ void main() {
 
       await settings.setShowPreviewPoints(true);
       expect(await settings.restAlertAsked(), isFalse);
+      expect(await settings.watchAppearance().first, Appearance.phone);
+
+      await settings.setAppearance(Appearance.light);
+      expect(await settings.restAlertAsked(), isFalse);
+      expect(await settings.watchShowPreviewPoints().first, isTrue);
 
       await settings.markRestAlertAsked();
+      expect(await settings.watchShowPreviewPoints().first, isTrue);
+      expect(await settings.watchAppearance().first, Appearance.light);
       await settings.setShowPreviewPoints(false);
       expect(await settings.restAlertAsked(), isTrue);
       expect(await settings.watchShowPreviewPoints().first, isFalse);

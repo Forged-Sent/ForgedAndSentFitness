@@ -1,11 +1,17 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forged_and_sent/main.dart';
+import 'package:forged_and_sent/src/app/forged_sent_app.dart';
 import 'package:forged_and_sent/src/app/local_store.dart';
+import 'package:forged_and_sent/src/design/fs_button.dart';
 import 'package:forged_and_sent/src/features/settings/data/settings_repository.dart';
 import 'package:forged_and_sent/src/features/settings/domain/appearance.dart';
+import 'package:forged_and_sent/src/features/settings/presentation/appearance_card.dart';
 import 'package:forged_and_sent/src/features/settings/presentation/settings_page.dart';
 
 import '../../support/fs_test_support.dart';
@@ -20,13 +26,19 @@ class _Settings extends MemorySettingsRepository {
   bool failWrites = false;
   bool failReads = false;
 
+  /// While set, a save waits for it, and a read gives nothing.
+  Completer<void>? held;
+
   @override
-  Stream<Appearance> watchAppearance() => failReads
+  Stream<Appearance> watchAppearance() => held != null
+      ? const Stream<Appearance>.empty()
+      : failReads
       ? Stream<Appearance>.error(StateError('The test refused this read.'))
       : super.watchAppearance();
 
   @override
   Future<void> setAppearance(Appearance appearance) async {
+    await held?.future;
     if (failWrites) throw StateError('The test refused this save.');
     return super.setAppearance(appearance);
   }
@@ -94,6 +106,76 @@ void main() {
     expect(_look(tester), Brightness.light);
   });
 
+  testWidgets('tapping Dark and then Light while Dark is being saved ends on '
+      'Light', (tester) async {
+    final settings = _Settings();
+    await pumpApp(
+      tester,
+      store: _storeWith(settings),
+      themeMode: ThemeMode.system,
+    );
+    await openSettings(tester);
+    final held = settings.held = Completer<void>();
+    await tester.ensureVisible(_choice(Appearance.dark));
+    await tester.tap(_choice(Appearance.dark));
+    await tester.tap(_choice(Appearance.light));
+    await tester.pump();
+    settings.held = null;
+    held.complete();
+    await tester.pumpAndSettle();
+    expect(_look(tester), Brightness.light);
+    expect(await settings.watchAppearance().first, Appearance.light);
+  });
+
+  testWidgets('a choice made after the stored one could not be read takes '
+      'effect at once', (tester) async {
+    final settings = _Settings()..failReads = true;
+    await pumpApp(
+      tester,
+      store: _storeWith(settings),
+      themeMode: ThemeMode.system,
+    );
+    await openSettings(tester);
+    settings.failReads = false;
+    for (final (choice, look) in <(Appearance, Brightness)>[
+      (Appearance.dark, Brightness.dark),
+      (Appearance.light, Brightness.light),
+    ]) {
+      await tapVisible(tester, _choice(choice));
+      expect(_look(tester), look);
+    }
+  });
+
+  for (final (look, phoneLook, expected)
+      in <(Appearance, Brightness, Brightness)>[
+        (Appearance.dark, Brightness.light, Brightness.dark),
+        (Appearance.light, Brightness.dark, Brightness.light),
+        (Appearance.phone, Brightness.dark, Brightness.dark),
+      ]) {
+    testWidgets('the first frame is ${expected.name} when ${look.name} is '
+        'chosen on a ${phoneLook.name} phone, before the store answers', (
+      tester,
+    ) async {
+      tester.platformDispatcher.platformBrightnessTestValue = phoneLook;
+      addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+      final store = _storeWith(_Settings()..held = Completer<void>());
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            localStoreProvider.overrideWithValue(store),
+            startAppearanceProvider.overrideWithValue(look),
+          ],
+          child: const ForgedSentApp(),
+        ),
+      );
+      expect(
+        Theme.of(tester.element(find.byType(Navigator).first)).brightness,
+        expected,
+      );
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+  }
+
   test('the look is read before the first frame, and a store that cannot be '
       'read leaves the phone\'s', () async {
     final settings = _Settings(appearance: Appearance.light);
@@ -113,16 +195,26 @@ void main() {
       tester.getSemantics(_choice(Appearance.phone)),
       isSemantics(label: 'Follow the phone', isButton: true, isSelected: true),
     );
-    await semanticsTap(tester, _choice(Appearance.light));
-    await tester.pumpAndSettle();
-    expect(
-      tester.getSemantics(_choice(Appearance.light)),
-      isSemantics(label: 'Light', isButton: true, isSelected: true),
-    );
-    expect(
-      tester.getSemantics(_choice(Appearance.phone)),
-      isSemantics(label: 'Follow the phone', isSelected: false),
-    );
+    const labels = <Appearance, String>{
+      Appearance.dark: 'Dark',
+      Appearance.light: 'Light',
+      Appearance.phone: 'Follow the phone',
+    };
+    for (final chosen in labels.keys) {
+      await semanticsTap(tester, _choice(chosen));
+      for (final MapEntry(key: look, value: label) in labels.entries) {
+        expect(
+          tester.getSemantics(_choice(look)),
+          isSemantics(
+            label: label,
+            isButton: true,
+            hasTapAction: true,
+            isSelected: look == chosen,
+          ),
+          reason: '$label after $chosen',
+        );
+      }
+    }
     handle.dispose();
   });
 
@@ -137,6 +229,11 @@ void main() {
         lessThanOrEqualTo(375),
         reason: look.name,
       );
+      expect(tester.widget<FsButton>(_choice(look)).selected, isTrue);
+      final text = tester.renderObject<RenderParagraph>(
+        find.descendant(of: _choice(look), matching: find.byType(RichText)),
+      );
+      expect(text.didExceedMaxLines, isFalse, reason: look.name);
     }
     expect(tester.takeException(), isNull);
   });

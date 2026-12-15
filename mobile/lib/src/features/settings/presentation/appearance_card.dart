@@ -30,6 +30,9 @@ class AppearanceCard extends ConsumerStatefulWidget {
 }
 
 class _AppearanceCardState extends ConsumerState<AppearanceCard> {
+  /// The choice still to be stored. While one is being saved the last tap
+  /// waits here, so what he tapped last is what he gets.
+  Appearance? _next;
   bool _saving = false;
   bool _failed = false;
 
@@ -40,19 +43,29 @@ class _AppearanceCardState extends ConsumerState<AppearanceCard> {
   };
 
   Future<void> _choose(Appearance appearance) async {
+    _next = appearance;
     if (_saving) return;
-    setState(() => _saving = true);
+    _saving = true;
+    final settings = ref.read(localStoreProvider).settings;
     var saved = true;
-    try {
-      await ref.read(localStoreProvider).settings.setAppearance(appearance);
-    } catch (_) {
-      saved = false;
+    while (_next != null) {
+      final next = _next!;
+      _next = null;
+      try {
+        await settings.setAppearance(next);
+        saved = true;
+      } catch (_) {
+        saved = false;
+      }
     }
+    _saving = false;
     if (!mounted) return;
-    setState(() {
-      _saving = false;
-      _failed = !saved;
-    });
+    setState(() => _failed = !saved);
+    // A choice that could not be read before is read again now that one is
+    // stored, or the app would not follow it until it is opened again.
+    if (saved && ref.read(appearanceProvider).hasError) {
+      ref.invalidate(appearanceProvider);
+    }
   }
 
   @override
