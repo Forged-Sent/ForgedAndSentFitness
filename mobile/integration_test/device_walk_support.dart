@@ -272,14 +272,21 @@ Finder buttonLabelled(String label) => find.byWidgetPredicate(
 );
 
 /// Closes the dialog of a full day, if Today shows it: a test that checks
-/// every box he can check goes on from Today as it is under the dialog. It
-/// waits a moment for the dialog to come.
+/// every box he can check goes on from Today as it is under the dialog. On
+/// a day that is full it waits for the dialog to come; on any other it does
+/// nothing.
 Future<void> closeFullDayDialog(WidgetTester tester) async {
+  await tester.pumpAndSettle();
+  final today = ProviderScope.containerOf(
+    tester.element(find.byType(MaterialApp)),
+  ).read(todayViewModelProvider).value;
+  if (today == null || !today.fullDay) return;
   final close = find.byKey(const ValueKey<String>('fs-full-day-close'));
-  for (var i = 0; i < 20 && close.evaluate().isEmpty; i++) {
-    await tester.pump(const Duration(milliseconds: 100));
-  }
-  if (close.evaluate().isEmpty) return;
+  await waitFor(
+    tester,
+    () => close.evaluate().isNotEmpty,
+    what: 'the dialog of a full day',
+  );
   await showAndTap(tester, close);
 }
 

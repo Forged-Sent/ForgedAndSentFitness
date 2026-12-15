@@ -103,11 +103,23 @@ void main() {
 
     testWidgets('on a rest day Amen alone makes it: the line under the boxes, '
         'and once a dialog with a line and its verse', (tester) async {
-      await pumpOn(tester, sunday);
+      final app = await pumpOn(tester, sunday);
       expect(_line, findsNothing);
       expect(_dialog, findsNothing);
 
-      await completeDevotional(tester);
+      await openDevotional(tester);
+      await scrollReaderToEnd(tester);
+      await tester.tap(amenButton);
+      while (_dialog.evaluate().isEmpty) {
+        await tester.pump(const Duration(milliseconds: 10));
+      }
+      // Coming up, not yet whole: not remembered as shown.
+      expect(await app.store.settings.fullDayShownOn(), isNull);
+      await tester.pumpAndSettle();
+      expect(
+        await app.store.settings.fullDayShownOn(),
+        const LocalDate(2026, 11, 15),
+      );
 
       expect(find.byType(TodayPage), findsOneWidget);
       expect(_dialog, findsOneWidget);
@@ -231,6 +243,30 @@ void main() {
       await openTab(tester, 'Today');
       expect(_dialog, findsOneWidget);
       expect(await settings.fullDayShownOn(), const LocalDate(2026, 11, 15));
+    });
+
+    testWidgets('nor when the answer comes in the very moment he taps '
+        'another tab', (tester) async {
+      final settings = _SlowSettings();
+      final app = await pumpOn(tester, sunday, settings: settings);
+      settings.gate = Completer<void>();
+      await tester.runAsync(
+        () => app.store.days.record(
+          CompletionEvent.complete(
+            id: 'amen',
+            ownerId: app.ownerId,
+            item: DayItems.devotional,
+            tappedAt: sunday,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(tab('Train'));
+      settings.gate!.complete();
+      settings.gate = null;
+      await tester.pumpAndSettle();
+      expect(_dialog, findsNothing);
+      expect(await settings.fullDayShownOn(), isNull);
     });
 
     testWidgets('it never opens for a day that is over', (tester) async {

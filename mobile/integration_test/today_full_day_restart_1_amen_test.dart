@@ -1,7 +1,9 @@
-import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forged_and_sent/src/core/local_date.dart';
 import 'package:forged_and_sent/src/design/fs_label_caps.dart';
+import 'package:forged_and_sent/src/features/devotional/data/devotional_library.dart';
 import 'package:forged_and_sent/src/features/devotional/domain/devotional.dart';
 import 'package:forged_and_sent/src/features/today/domain/full_day.dart';
 import 'package:forged_and_sent/src/features/today/presentation/today_page.dart';
@@ -56,7 +58,19 @@ void main() {
     );
     final said = fullDayLineFor(sunday);
     expect(find.text(said.line), findsOneWidget);
-    expect(find.textContaining(said.reference), findsOneWidget);
+    final verse = readingWithVerse(
+      ProviderScope.containerOf(
+        tester.element(find.byType(MaterialApp)),
+      ).read(devotionalLibraryProvider).requireValue.all,
+      said.reference,
+    )!;
+    expect(
+      find.descendant(
+        of: fullDayDialog,
+        matching: find.textContaining(verse.bsbText),
+      ),
+      findsOneWidget,
+    );
     expect(find.text(ScriptureNotices.bsb), findsOneWidget);
     // ignore: avoid_print
     print('DEVICE SHOT: full-day-dialog');

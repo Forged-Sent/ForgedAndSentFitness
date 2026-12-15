@@ -942,6 +942,12 @@ flowchart LR
 ### mobile/lib/src/features/today/presentation/full_day_dialog.dart
 
 - fn showFullDayDialog()
+- class _FullDayDialog
+- class _FullDayDialogState
+- fn didChangeDependencies()
+- fn _status()
+- fn dispose()
+- fn build()
 
 ### mobile/lib/src/features/today/presentation/today_page.dart
 

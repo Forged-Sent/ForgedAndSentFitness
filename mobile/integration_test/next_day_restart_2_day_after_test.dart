@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forged_and_sent/src/core/date_text.dart';
 import 'package:forged_and_sent/src/core/local_date.dart';
@@ -8,6 +9,7 @@ import 'package:forged_and_sent/src/design/fs_number_field.dart';
 import 'package:forged_and_sent/src/features/devotional/presentation/devotional_page.dart';
 import 'package:forged_and_sent/src/features/today/domain/completion_event.dart';
 import 'package:forged_and_sent/src/features/today/presentation/today_page.dart';
+import 'package:forged_and_sent/src/features/today/presentation/today_view_model.dart';
 import 'package:forged_and_sent/src/features/workout/presentation/train_page.dart';
 import 'package:forged_and_sent/src/features/workout/presentation/workout_page.dart';
 import 'package:integration_test/integration_test.dart';
@@ -80,6 +82,15 @@ void main() {
       what: 'Today, after Amen was saved',
     );
     // Where the day after is a rest day, Amen alone makes it a full day.
+    await waitFor(
+      tester,
+      () =>
+          ProviderScope.containerOf(
+            tester.element(find.byType(MaterialApp)),
+          ).read(todayViewModelProvider).value?.devotionalDone ??
+          false,
+      what: 'Today to know that the reading is done',
+    );
     await closeFullDayDialog(tester);
     await showDevotionalBox(tester);
     await pumpUntil(

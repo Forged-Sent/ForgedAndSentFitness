@@ -99,6 +99,10 @@ class _TodayPageState extends ConsumerState<TodayPage> {
         _fullDayOn = day;
         return;
       }
+      // A tap on another tab, or a page, may have come a moment ago: the
+      // next frame draws it, and this page then knows it is not looked at.
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted) return;
       final view = ref.read(todayViewModelProvider).value;
       if (!_onScreen ||
           view == null ||
@@ -109,16 +113,14 @@ class _TodayPageState extends ConsumerState<TodayPage> {
         return;
       }
       _fullDayOn = day;
-      final closed = showFullDayDialog(
+      await showFullDayDialog(
         context,
         line: toShow.line,
         verse: toShow.verse,
+        // Remembered once it stands on the screen, not before: an app
+        // stopped in between shows it the next time.
+        onShown: () => unawaited(model.markFullDayShown(day)),
       );
-      // Remembered once it is on the screen, not before: an app stopped in
-      // between shows it the next time.
-      await WidgetsBinding.instance.endOfFrame;
-      unawaited(model.markFullDayShown(day));
-      await closed;
     } finally {
       _offeringFullDay = false;
     }
