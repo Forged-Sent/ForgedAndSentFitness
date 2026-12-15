@@ -77,7 +77,7 @@ The shared box is `FsTextArea` in the design system. Its length limit and the sa
 
 ## Proposed addition, written after the approval: the rest of the journal
 
-**Not part of what the maintainer approved on 2026-11-19, and not built.** The design side of the proposed section in [requirements.md](requirements.md); each open question is decided only by its record.
+**Not part of what the maintainer approved on 2026-11-19, and not built, except "On this day", built ahead as a draft (see [requirements.md](requirements.md)).** The design side of the proposed section in [requirements.md](requirements.md); each open question is decided only by its record.
 
 - **Tags, the answered date and a prayer flag** (record `2026-12-06-journal-tags-and-prayers`): part of the entry's content, written through `JournalBodyCodec` with the body, so that the encrypting codec Q8 plans covers them; a delete empties them with `body` and `prompt` in the same transaction, so a tombstone holds none of them; the change list still holds no text, and a tag change is a save like any other, with its own change id, under the same stale-save guards as the words. An answered date is set and cleared by a save, so "Undo" is a save too.
 - **Search and "On this day"** read the entries the Journal page already streams from the store and keep nothing: no full-text index, which would be a readable copy of his words beside an encrypted body.

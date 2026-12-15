@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph, SemanticsNode;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forged_and_sent/src/app/local_store.dart';
+import 'package:forged_and_sent/src/core/clock.dart' show clockCheckInterval;
 import 'package:forged_and_sent/src/core/local_date.dart';
 import 'package:forged_and_sent/src/features/journal/domain/journal_entry.dart';
 import 'package:forged_and_sent/src/features/journal/domain/on_this_day.dart';
@@ -62,7 +64,7 @@ void main() {
       );
     });
 
-    test('of several that day, the last he wrote', () {
+    test('of several that day, the one with the latest time', () {
       expect(
         back(today, <JournalEntry>[
           _entry('morning', const LocalDate(2025, 11, 10), hour: 7),
@@ -179,6 +181,27 @@ void main() {
         ),
       );
 
+      // Every label a screen reader finds in the card.
+      final spoken = <String>[];
+      void collect(SemanticsNode node) {
+        spoken.add('${node.label} ${node.value} ${node.hint}');
+        node.visitChildren((SemanticsNode child) {
+          collect(child);
+          return true;
+        });
+      }
+
+      collect(
+        tester.getSemantics(
+          find.text('On this day, one year ago, Nov 10, 2025'),
+        ),
+      );
+      collect(tester.getSemantics(_read));
+      expect(spoken.join(' '), contains('On this day'));
+      for (final word in words.split(' ').where((w) => w.length > 4)) {
+        expect(spoken.join(' '), isNot(contains(word)));
+      }
+
       await tapVisible(tester, _read);
       expect(find.byType(JournalEntryPage), findsOneWidget);
       expect(tester.widget<TextField>(entryBox).controller!.text, words);
@@ -217,8 +240,9 @@ void main() {
       final (app, _) = await withEntry(tester, DateTime(2025, 11, 10, 21));
       await openJournal(tester);
       expect(_card, findsOneWidget);
-      app.clock.time = DateTime(2026, 11, 11, 0, 5);
-      await backgroundAndResume(tester);
+      app.clock.time = DateTime(2026, 11, 11, 0, 0, 5);
+      await tester.pump(clockCheckInterval);
+      await tester.pumpAndSettle();
       expect(find.byType(JournalPage), findsOneWidget);
       expect(_card, findsNothing);
     });
@@ -255,6 +279,20 @@ void main() {
             .first,
       );
       expect(tester.takeException(), isNull);
+      // No line of the card is cut short.
+      for (final element
+          in find
+              .descendant(of: _card, matching: find.byType(RichText))
+              .evaluate()) {
+        final paragraph = element.renderObject! as RenderParagraph;
+        expect(paragraph.didExceedMaxLines, isFalse);
+        expect(
+          paragraph.size.height,
+          greaterThanOrEqualTo(
+            paragraph.getMaxIntrinsicHeight(paragraph.size.width) - 0.5,
+          ),
+        );
+      }
       await tapVisible(tester, _read);
       expect(find.byType(JournalEntryPage), findsOneWidget);
     });

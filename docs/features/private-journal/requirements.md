@@ -104,7 +104,7 @@ The decision it rests on is the maintainer's Q8 answer on the [Decisions](../../
 **The rules:**
 
 - On the Journal page only, from Today or on the Walk tab: never on Today, in a notification or anywhere else, and never a deleted entry.
-- The same day of the month. A day the month or the year before did not have, as the 31st after a month of thirty days or February 29, brings nothing back rather than another day's entry. Of several entries that day, the last he wrote.
+- The same day of the month. A day the month or the year before did not have, as the 31st after a month of thirty days or February 29, brings nothing back rather than another day's entry. Of several entries that day, the one with the latest time, as the list orders them.
 - It is found among the entries the page already holds. Nothing is stored, logged or sent. There is no setting to turn it off; the record leaves that for later.
 
 **Tests:** `on_this_day_test.dart` (month ends, February 29, January, a deleted entry, midnight, no words in the card, the largest text size). Device test: `journal_on_this_day_restart_1_write_test.dart`, `journal_on_this_day_restart_2_year_later_test.dart`; the pull request says where they ran. No schema change. **Not verified:** a real phone; Android; a screen reader on a device; golden images (none shows the card).

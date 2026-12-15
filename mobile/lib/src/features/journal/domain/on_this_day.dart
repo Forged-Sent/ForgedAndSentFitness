@@ -13,7 +13,7 @@ class OnThisDay {
 
 /// The entry the Journal page brings back on [today], or null: one he wrote
 /// one year ago today or, with none, one month ago today. Of several that
-/// day, the last he wrote.
+/// day, the one with the latest time, as the list orders them.
 ///
 /// The date is the same day of the month. A day last month or last year did
 /// not have, as the 31st after a month of thirty days or February 29,

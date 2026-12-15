@@ -29,7 +29,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey<String>('fs-entry-save')));
     await waitFor(
       tester,
-      () => journalRows.evaluate().isNotEmpty,
+      () => find.textContaining(writtenWords).evaluate().isNotEmpty,
       what: 'the entry in the list',
     );
     expect(onThisDayCard, findsNothing);
