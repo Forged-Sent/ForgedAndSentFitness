@@ -54,7 +54,7 @@ abstract interface class WorkoutRepository {
   /// double tap on Amen starts one workout.
   ///
   /// A session with a warm-up set is refused, and nothing is stored: the
-  /// database has no place for what makes the row one ([refuseWarmUpSets]).
+  /// database has no place for what makes the row one ([storableExercises]).
   Future<WorkoutSession> startSession(NewSession session);
 
   /// Sets what was entered for one set. Null clears a value.

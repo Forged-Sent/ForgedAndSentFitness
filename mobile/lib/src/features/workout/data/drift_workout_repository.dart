@@ -105,9 +105,9 @@ class DriftWorkoutRepository implements WorkoutRepository {
   }
 
   @override
-  Future<WorkoutSession> startSession(NewSession session) {
+  Future<WorkoutSession> startSession(NewSession session) async {
+    final exercises = storableExercises(session.exercises);
     return _db.transaction(() async {
-      refuseWarmUpSets(session.exercises);
       final existing =
           await (_db.select(_db.workoutSessions)..where(
                 (t) =>
@@ -140,7 +140,7 @@ class DriftWorkoutRepository implements WorkoutRepository {
           );
       await _db.batch((batch) {
         batch.insertAll(_db.workoutExercises, <WorkoutExercisesCompanion>[
-          for (final exercise in session.exercises)
+          for (final exercise in exercises)
             WorkoutExercisesCompanion.insert(
               id: exercise.id,
               sessionId: session.id,
@@ -154,7 +154,7 @@ class DriftWorkoutRepository implements WorkoutRepository {
             ),
         ]);
         batch.insertAll(_db.workoutSets, <WorkoutSetsCompanion>[
-          for (final exercise in session.exercises)
+          for (final exercise in exercises)
             for (final set in exercise.sets)
               WorkoutSetsCompanion.insert(
                 id: set.id,

@@ -123,8 +123,8 @@ void main() {
     expect(_squat(working, measure: SetMeasure.tick).canAddWarmUpSet, isFalse);
   });
 
-  test('one is removed while it is empty, like a row he added; a working set '
-      'of the plan never is', () {
+  test('one may be removed while it is empty, like a row he added; a working '
+      'set of the plan never may', () {
     final empty = _warm('w3', 2);
     final exercise = _squat(<SessionSet>[...warmUps, empty, ...working]);
     expect(exercise.canRemove(empty), isTrue);

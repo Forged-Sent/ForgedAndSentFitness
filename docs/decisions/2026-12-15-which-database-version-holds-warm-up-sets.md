@@ -25,17 +25,17 @@ The same question comes back for anything else that needs a place in the databas
 
 **Why A:** nothing that is already built and tested has to be renumbered, and no phone can meet two versions with the same number.
 
-**A in full.** He gets warm-up rows only after S4a is merged. Until then the counting rules wait on `main` with their tests, and the app refuses to store such a row. It costs nothing now. Later it is one column, its move from version 6, and the screen. No privacy, safety, scoring or licence consequence.
+**A in full.** He gets warm-up rows only after S4a is merged. Until then the counting rules wait on `main` with their tests, and the app refuses to store such a row. It costs nothing now. Later it is the column and its move from version 6, "last time" read without warm-up sets, the rows, the summary, and the tests that close and reopen the app; B and C need the same. No privacy, safety, scoring or licence consequence.
 
 **Pros of A:** Nothing to renumber · One order of versions on every phone.
 
 **Cons of A:** Warm-up sets wait for all of S4a.
 
-**B in full.** He gets warm-up rows sooner. It costs a change to four open pull requests: their versions, the tests that upgrade from every earlier version, and the stored pictures of each version, all made and reviewed again. A test phone that already ran an S4a build would hold a version 5 that means something else, and its app would have to be removed first. No privacy, safety, scoring or licence consequence.
+**B in full.** He gets warm-up rows sooner. It costs a change to four open pull requests: their versions, the tests that upgrade from every earlier version, and the stored pictures of each version, all made and reviewed again. A test phone that already ran an S4a build holds a version 5 or 6 that means something else. It would need an upgrade step of its own, not worked out here, or the app removed and installed again. **Removing the app erases everything it holds, his private journal and his workouts among it, and there is no copy anywhere else.** So it is only for a phone with nothing on it he wants to keep. No scoring or licence consequence.
 
 **Pros of B:** Warm-up sets do not wait for S4a.
 
-**Cons of B:** Four tested pull requests change · Phones that ran an S4a build must be cleared.
+**Cons of B:** Four tested pull requests change · A phone that ran an S4a build needs its own upgrade step, or loses what the app holds.
 
 **C in full.** He gets warm-up rows when S4a is merged, as in A, with the screen built by then. It costs one more pull request on the S4a stack, to be brought up to date each time a lower one changes. Later, if S4a changes its versions, this one changes too. No privacy, safety, scoring or licence consequence.
 

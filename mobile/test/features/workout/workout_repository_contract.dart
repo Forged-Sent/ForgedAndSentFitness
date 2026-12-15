@@ -479,6 +479,34 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
     expect(await session(nov12), isNull);
   });
 
+  test('what is stored is a copy: a row put in the list it was started with '
+      'does not reach the store', () async {
+    final squat = exercise('squat', position: 0, movementId: 'Back Squat');
+    final sets = squat.sets.toList();
+    final starting = workouts.startSession(
+      newSession(
+        's1',
+        DateTime(2026, 11, 12, 18, 10),
+        exercises: <SessionExercise>[squat.withSets(sets)],
+      ),
+    );
+    const warmUp = SessionSet(
+      id: 'w1',
+      position: 0,
+      target: '5',
+      kind: SetKind.warmUp,
+    );
+    sets.insert(0, warmUp);
+    await starting;
+    sets.insert(0, warmUp);
+
+    final stored = (await session(nov12))!;
+    expect(
+      stored.exercises.single.sets.map((set) => set.id),
+      squat.sets.map((set) => set.id),
+    );
+  });
+
   group('adding and removing a set', () {
     setUp(
       () => workouts.startSession(

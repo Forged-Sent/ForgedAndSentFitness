@@ -107,30 +107,32 @@ class MemoryWorkoutRepository implements WorkoutRepository {
   });
 
   @override
-  Future<WorkoutSession> startSession(NewSession session) => _inTurn(() async {
-    refuseWarmUpSets(session.exercises);
-    final existing = _find(session.ownerId, session.day);
-    if (existing != null) return existing;
-    final started = WorkoutSession(
-      id: session.id,
-      ownerId: session.ownerId,
-      day: session.day,
-      program: session.program,
-      planDay: session.planDay,
-      planWeek: session.planWeek,
-      title: session.title,
-      sessionType: session.sessionType,
-      minutes: session.minutes,
-      startedAtUtc: session.startedAt.toUtc(),
-      startUtcOffset: session.startedAt.timeZoneOffset,
-      finishEventId: session.finishEventId,
-      superset: List<int>.unmodifiable(session.superset),
-      exercises: List<SessionExercise>.unmodifiable(session.exercises),
-    );
-    _sessions.add(started);
-    _changes.add(null);
-    return started;
-  });
+  Future<WorkoutSession> startSession(NewSession session) async {
+    final exercises = storableExercises(session.exercises);
+    return _inTurn(() async {
+      final existing = _find(session.ownerId, session.day);
+      if (existing != null) return existing;
+      final started = WorkoutSession(
+        id: session.id,
+        ownerId: session.ownerId,
+        day: session.day,
+        program: session.program,
+        planDay: session.planDay,
+        planWeek: session.planWeek,
+        title: session.title,
+        sessionType: session.sessionType,
+        minutes: session.minutes,
+        startedAtUtc: session.startedAt.toUtc(),
+        startUtcOffset: session.startedAt.timeZoneOffset,
+        finishEventId: session.finishEventId,
+        superset: List<int>.unmodifiable(session.superset),
+        exercises: exercises,
+      );
+      _sessions.add(started);
+      _changes.add(null);
+      return started;
+    });
+  }
 
   @override
   Future<void> setReps(String setId, int? reps) => _inTurn(

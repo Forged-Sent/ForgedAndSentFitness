@@ -14,24 +14,29 @@ enum SetKind {
   /// "last time".
   ///
   /// The database has no place for this yet, so no store takes such a row:
-  /// see [refuseWarmUpSets].
+  /// see [storableExercises].
   warmUp,
 }
 
 /// The most warm-up sets an exercise takes.
 const int maxWarmUpSets = 4;
 
-/// Throws if [exercises] hold a warm-up set.
+/// The exercises a store keeps for a new session: a copy of [exercises]
+/// that nobody else can change, or an error if they hold a warm-up set.
 ///
 /// The database has no place to keep that a row is one. Stored without it,
 /// the row would come back as a working set and be counted, so until it has
-/// a place every store refuses the row instead.
-void refuseWarmUpSets(Iterable<SessionExercise> exercises) {
-  for (final exercise in exercises) {
-    if (exercise.warmUpSets.isNotEmpty) {
-      throw UnsupportedError('Warm-up sets cannot be stored yet.');
-    }
+/// a place every store refuses the row instead. It is a copy so that a row
+/// put in the caller's list later cannot slip past the check.
+List<SessionExercise> storableExercises(Iterable<SessionExercise> exercises) {
+  final copy = <SessionExercise>[
+    for (final exercise in exercises)
+      exercise.withSets(List<SessionSet>.unmodifiable(exercise.sets)),
+  ];
+  if (copy.any((exercise) => exercise.warmUpSets.isNotEmpty)) {
+    throw UnsupportedError('Warm-up sets cannot be stored yet.');
   }
+  return List<SessionExercise>.unmodifiable(copy);
 }
 
 /// One set of an exercise in a session.
@@ -141,6 +146,21 @@ class SessionExercise {
   /// Its rows, warm-up sets and working sets. Whatever counts sets reads
   /// [workingSets], [countedSets] or [isLogged], never this.
   final List<SessionSet> sets;
+
+  /// This exercise with [sets] in place of its own.
+  SessionExercise withSets(List<SessionSet> sets) => SessionExercise(
+    id: id,
+    position: position,
+    movementId: movementId,
+    name: name,
+    prescription: prescription,
+    measure: measure,
+    weightMode: weightMode,
+    restBaseSeconds: restBaseSeconds,
+    restEndsAtUtc: restEndsAtUtc,
+    restPausedSeconds: restPausedSeconds,
+    sets: sets,
+  );
 
   /// The sets of the plan and those he added after them.
   List<SessionSet> get workingSets => <SessionSet>[

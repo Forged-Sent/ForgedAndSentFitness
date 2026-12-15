@@ -1042,7 +1042,6 @@ flowchart LR
 
 ### mobile/lib/src/features/workout/domain/workout_session.dart
 
-- fn refuseWarmUpSets()
 - class SessionSet
 - fn isWarmUp()
 - fn isBlank()

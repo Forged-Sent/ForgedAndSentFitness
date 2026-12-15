@@ -339,7 +339,7 @@ Android gave each inexact alarm a window of three quarters of the time that was 
 
 ## Proposed addition, written after the approval: the rest of the workout page
 
-**This section is not part of what the maintainer approved on 2026-11-22, and nothing in it is built.** It was drafted by Claude in the overnight run of 2026-12-06 with prompt P08's method, as his decision D4 of 2026-12-05 asks for the areas of the app that had no contract: a proposal whose open questions are decision records. It covers the Atlas item `c-workout`, the parts of the prototype's workout page that S3 left out. It is **proposed** until he approves it, and each open question is decided only by its record. It changes no rule above; where a choice in a record would change one, the record says so, and the change is made after his answer with prompt P18.
+**This section is not part of what the maintainer approved on 2026-11-22, and nothing in it is built, except that the counting rules of item 4 are built ahead and not approved ("warm-up sets" below).** It was drafted by Claude in the overnight run of 2026-12-06 with prompt P08's method, as his decision D4 of 2026-12-05 asks for the areas of the app that had no contract: a proposal whose open questions are decision records. It covers the Atlas item `c-workout`, the parts of the prototype's workout page that S3 left out. It is **proposed** until he approves it, and each open question is decided only by its record. It changes no rule above; where a choice in a record would change one, the record says so, and the change is made after his answer with prompt P18.
 
 **Already decided, or proposed elsewhere, and not asked again here**
 
@@ -380,7 +380,7 @@ Android gave each inexact alarm a window of three quarters of the time that was 
 
 **Planned tests**, for whatever the records choose: both stores for each new row and its rules, with close and reopen on a real SQLite file; widget tests of each new control with a screen reader and at text scale 1.3; the migration from every earlier version; golden images in dark and light for each changed page.
 
-**Not verified:** nothing in this section is built or run.
+**Not verified:** nothing in this section is built or run, except the counting rules of item 4, which have tests and no screen.
 
 ## Proposed addition, written after the approval: warm-up sets
 
@@ -391,7 +391,7 @@ Android gave each inexact alarm a window of three quarters of the time that was 
 - A warm-up set is a row above the working sets, called W1 to W4. An exercise takes four at most, apart from its twelve working sets.
 - It never counts: not toward pounds moved, sets logged, a personal record or "last time". Its place is counted among warm-up sets only, so it never moves a working set out of line with last time.
 - It is removed while it is empty, like a set he added.
-- It never holds Finish up. One entered halfway is listed as not counted, by its own name; one that is whole or empty is not mentioned.
+- What is or is not entered in it never has to be put right before Finish. (A change that could not be stored still holds Finish up, as for any set.) One entered halfway is listed as not counted, by its own name; one that is whole or empty is not mentioned.
 
 **Why nothing is stored yet.** The database has no place to say that a row is a warm-up set. Which version adds it is the open record [`2026-12-15-which-database-version-holds-warm-up-sets`](../../decisions/2026-12-15-which-database-version-holds-warm-up-sets.md). Until then both stores refuse a session that holds one, so that it can never come back as a working set and be counted.
 
