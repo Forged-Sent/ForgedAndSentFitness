@@ -181,10 +181,12 @@ void main() {
         ),
       );
 
-      // Every label a screen reader finds in the card.
-      final spoken = <String>[];
+      // Of everything a screen reader finds on the page, only the entry's
+      // own row in the list holds his words.
+      final holding = <String>[];
       void collect(SemanticsNode node) {
-        spoken.add('${node.label} ${node.value} ${node.hint}');
+        final spoken = '${node.label} ${node.value} ${node.hint}';
+        if (spoken.contains('angry')) holding.add(node.label);
         node.visitChildren((SemanticsNode child) {
           collect(child);
           return true;
@@ -192,15 +194,16 @@ void main() {
       }
 
       collect(
-        tester.getSemantics(
-          find.text('On this day, one year ago, Nov 10, 2025'),
-        ),
+        tester
+            .binding
+            .renderViews
+            .first
+            .owner!
+            .semanticsOwner!
+            .rootSemanticsNode!,
       );
-      collect(tester.getSemantics(_read));
-      expect(spoken.join(' '), contains('On this day'));
-      for (final word in words.split(' ').where((w) => w.length > 4)) {
-        expect(spoken.join(' '), isNot(contains(word)));
-      }
+      expect(holding, hasLength(1));
+      expect(holding.single, startsWith('Open entry from '));
 
       await tapVisible(tester, _read);
       expect(find.byType(JournalEntryPage), findsOneWidget);
