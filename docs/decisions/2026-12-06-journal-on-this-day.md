@@ -24,9 +24,21 @@ The Journal page lists his entries newest first and brings nothing back by itsel
 
 **A in full.** He sees "On this day, one year ago, Dec 6, 2025" and "Read it", above the list; never on Today, in a notification or anywhere else, and never a deleted entry. It costs a small slice: a lookup over the entries the page already holds, the line, and tests at month ends and on February 29. Later, a setting to turn it off can be added in Settings if men ask. Privacy: nothing of his words is on the screen until he taps; on the phone only. No safety, scoring or licence consequence.
 
+**Pros of A:** Brings back a memory without showing words until he taps · Small slice.
+
+**Cons of A:** One more tap to read it.
+
 **B in full.** He sees the start of the old entry above the list. It costs A and one more thing: the words would also show in the phone's app switcher, so the preview is hidden when the app goes to the background, where the phone allows it, with a test. Later, the same. Privacy: old words show on the screen when the page opens, to him and to anyone looking. Safety: a hard memory comes back unasked. No scoring or licence consequence.
 
+**Pros of B:** Shows the start of the entry, as the prototype does.
+
+**Cons of B:** Old words appear on screen to anyone looking · A hard memory comes back unasked · Extra work to hide it in the app switcher.
+
 **C in full.** He sees what he sees today. It costs nothing. Later, it can be added. No privacy, safety, scoring or licence consequence.
+
+**Pros of C:** Costs nothing.
+
+**Cons of C:** No reminder of what God has done.
 
 ## Answer
 

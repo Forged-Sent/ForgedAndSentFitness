@@ -24,9 +24,21 @@ The prototype ranks each challenge within age brackets (under 30, 30s, 40s, 50s,
 
 **A in full.** He sees his bracket's standings. It costs a birthday field, the server's bracket, and tests. Later, in a dozen men, most brackets hold one or two, and one man alone scores the top. Privacy: his bracket is shown; his birthday is not. No safety or licence consequence. Scoring: the seed's bracket formula, still S4b's to approve.
 
+**Pros of A:** Ranked by age; his birthday stays hidden.
+
+**Cons of A:** In a dozen men, one man alone can top a bracket.
+
 **B in full.** He sees one list for the group. It costs the least: no birthday at all. Later, older men may rank lower against younger ones. Privacy: no age is held. No safety or licence consequence. Scoring: one ranking.
 
+**Pros of B:** Costs the least; no age held.
+
+**Cons of B:** Older men may rank lower than younger ones.
+
 **C in full.** He sees his bracket, merged with the next if it is too small. For example, with two men under 30 and four in their 30s, the six are one bracket; with two men aged 60 and over, they join the 50s. It costs A and the merge rule, with tests. Later, the merge rule has to be explained to the men. Privacy: as A; in a small group a bracket label still tells others his approximate age. No safety or licence consequence. Scoring: as A, with fewer empty wins.
+
+**Pros of C:** Ranked near his age without one-man brackets · His birthday never leaves the server.
+
+**Cons of C:** The merge rule has to be explained · A bracket label still hints at his age.
 
 ## Answer
 

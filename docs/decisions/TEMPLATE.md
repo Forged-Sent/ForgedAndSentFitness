@@ -31,7 +31,15 @@ What is asked, in one or two sentences, in the maintainer's terms: what a man se
 
 **A in full.** What a man sees. What it costs to build. What it makes harder later. Any privacy, safety, scoring or licence consequence.
 
+**Pros of A:** one short point · another.
+
+**Cons of A:** one short point · another.
+
 **B in full.** The same four things.
+
+**Pros of B:** one short point.
+
+**Cons of B:** one short point.
 
 Two to four choices. The rules are under "Writing an open question" in the README.
 

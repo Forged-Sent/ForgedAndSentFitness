@@ -24,9 +24,21 @@ The app computes no score yet; scores will come only from the server (ADR-0007),
 
 **A in full.** He sees the box check and his ring fill; nothing else. It costs nothing more: tests that nothing from FNS-021 reaches the scoring ledger or any server function. Later, S4b's rule set leaves steps out unless a record of its own says otherwise. Privacy: nothing of his health data leaves him for scoring. Safety: nothing pushes a man in pain or ill to walk for points. No licence consequence.
 
+**Pros of A:** The maintainer's own default · Never ranks men by their bodies or health.
+
+**Cons of A:** Walking earns no points.
+
 **B in full.** He sees what A shows; once scoring exists the box earns what S4b's rule set gives a box. It costs S4b a rule for the box and a way to send the check (not the count) to the server. Later, a check is a health-derived fact on the server. Privacy: whether he reached his goal leaves the phone for scoring, an exception to the 2026-10-27 default that this choice would make. A score his group sees shows whether he walked, so B can be built only if record `2026-12-06-health-who-sees` allows at least the check (its B); with its A, B is not built. Safety: a point for walking, which a sick man misses. Scoring: from his own word, as the box is his tap or his phone's count; it cannot be checked. Licence and store review: a check made from a count read from the health store may be used for a score others see only if the store's rules allow it, which the pull request that builds it checks.
 
+**Pros of B:** The box counts like any other, from the check alone.
+
+**Cons of B:** A health-derived fact goes to the server, against the 2026-10-27 default.
+
 **C in full.** He sees points for steps and a bonus that grows with every thousand. It is an adaptation, not the prototype: the prototype works the bonus out on the phone and has no ceiling (R6); here the server works it out, with a cap S4b sets. It costs B and a daily count on the server, a cap, and rules for a typed number. It can be built only if record `2026-12-06-health-who-sees` allows the count (its C), since standings can show it, and only with a goal that is a number (record `2026-12-06-steps-goal`, A or B): with a tap and no number there is nothing to score. The server receives the count and the check as two fields, and works out nothing about him that the visibility record does not allow. Later, the board rewards the men who walk most, and a typed number can be anything up to the cap. Privacy: his daily step count leaves the phone, an exception to Q8's rule for body data and to the 2026-10-27 default, and standings can show it. Safety: as B, and stronger. Scoring: a typed count makes it a matter of honesty. Licence and store review: as B, and stricter, since the count itself is used.
+
+**Pros of C:** Rewards walking more, as the prototype does.
+
+**Cons of C:** Ranks men by health · Needs a daily count on the server and a cap.
 
 ## Answer
 

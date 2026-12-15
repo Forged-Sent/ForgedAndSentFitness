@@ -23,9 +23,21 @@ Item 12 of [FNS-007](../features/plan-setup-and-screening/requirements.md): the 
 
 **A in full.** He sees nothing different from the journal. With his phone's backup on, his Google or iCloud backup, or a computer backup, holds his file, screening answers included, not encrypted by the app (FNS-003, item 1), and a phone restored from it has his plan and his health check. At sign-out they stay in his file, locked to his account; "Sign out and erase this phone" removes them from that phone and not from a backup (FNS-005). An export, when one is built, carries them with the rest of his data. It costs nothing now. Later, any export he sends to someone carries his health answers, and leaving them out then changes what an export holds. Privacy: the answers reach his own backup account and any file he exports, never a project server, a group or a board. Safety: on a restored phone his old answers stand until he changes them. No scoring or licence consequence.
 
+**Pros of A:** Same as the journal; restored phones keep his health check.
+
+**Cons of A:** Health answers are in his phone backup and in any export.
+
 **B in full.** Backups and sign-out as A. An export, when one is built, leaves the screening answers out and says so. It costs one rule in the export and a test that no screening answer is in it. Later, if he asks for all of his data, his health answers have to reach him another way, or the rule changes. Privacy: the answers reach his own backup account, never an export, a project server, a group or a board. Safety: as A. No scoring or licence consequence.
 
+**Pros of B:** Treats the answers as the journal is treated · Health answers never go in an exported file.
+
+**Cons of B:** If he asks for all his data, his health answers must reach him another way.
+
 **C in full.** The answers are kept in a second file on the phone that the phone backup leaves out. A phone restored from a backup has his plan but no health check, so what he sees then is what record `2026-11-24-fns-007-existing-plan-and-health-check` decides for a man with a plan and no check. At sign-out they stay on the phone, locked with his file; "Sign out and erase this phone" removes both files. No export includes them. It costs a second database file with its own migration and restart tests, a backup rule for that file on Android and on iOS, and an erase that reaches both files; FNS-007's design keeps them as a table in his one file today. Later, every migration, erase and account deletion has two files to handle. Privacy: the answers never reach a backup or an export. Safety: on a new phone his old answers do not carry over unasked. No scoring or licence consequence.
+
+**Pros of C:** Health answers never leave the phone, even in backups.
+
+**Cons of C:** A restored phone has no health check · A second file to manage.
 
 ## Answer
 

@@ -24,9 +24,21 @@ Finishing locks a workout into a summary, and nothing in a finished workout can 
 
 **A in full.** He sees the summary with no button, as today; a wrong set stays as he logged it. It costs nothing. Later, nothing that reads finished workouts has to handle a second version. No privacy, safety, scoring or licence consequence.
 
+**Pros of A:** One version of each workout for S4a and any score · Costs nothing.
+
+**Cons of A:** A typo in a set stays.
+
 **B in full.** He sees "Fix a set" on the summary on the day he finished, and the summary as it is from midnight on. It costs a medium slice: unlocking in the store (against the approved rule, which changes), locking again, PRs worked out again, and tests including close and reopen and midnight. Later, if S4a has already sent the workout, the fixed one is a second version that its record W1 has to cover, and anything scored from it on the server has to be scored again. No privacy or licence consequence.
 
+**Pros of B:** He can fix a typo the same day.
+
+**Cons of B:** Medium slice against the approved rule · A synced workout gets a second version S4a must handle.
+
 **C in full.** He sees "Unlock to edit" on every finished workout. It costs B and more, since a change can come weeks later. Later, a PR or a score worked out long ago can change, and S4a meets old versions arriving late. Scoring: once points exist, unlocking a past workout is a way to change them, so the server must score what it holds, not what the phone says. No privacy or licence consequence.
+
+**Pros of C:** Edit any time, as the prototype does.
+
+**Cons of C:** Old PRs and scores can change · Unlocking becomes a way to change points.
 
 ## Answer
 

@@ -24,9 +24,21 @@ The program carries written guidance in `seed/`: for each day's theme a brief, a
 
 **A in full.** He sees the day's guidance above the exercises, the warm-up and cool-down, "New to the gym" on Train and the cue and how-to on each exercise page, as text under plain headings. It costs a small slice per page: the cues, the how-tos and each day's warm-up list are already in the app's bundled copies of `seed/`, and the themes' text would be copied in the same way (L11). Later, a coach persona can still be added over the same text. Safety: no voice suggests supervision. No privacy, scoring or licence consequence.
 
+**Pros of A:** Shows the program's safety guidance where he trains · Small slices; the text is already bundled · Promises no coach watching him · A coach can still be added later.
+
+**Cons of A:** Less personality than the prototype.
+
 **B in full.** He sees the same text spoken by Coach Gideon, with a badge and Judges 6:12. It costs A, the badge as an image (its origin and licence recorded first, as for the hero photograph), and the verse under Q7 as a whole: bundled in BSB, which is the default, with ESV only as the alternate within Q7's limits and conditions and with Crossway's notice. Later, every new piece of guidance has to be written in his voice. Safety: a named coach reads as someone who knows him; the app has none (FNS-007). No privacy or scoring consequence.
 
+**Pros of B:** Matches the prototype's character.
+
+**Cons of B:** A named coach reads as someone who knows him, which the app is not · Needs the badge's licence and the verse handled under Q7 · All future guidance must be written in his voice.
+
 **C in full.** He sees what he sees today. It costs nothing. Later, the warm-up and the how-to, which the program wrote to keep him safe, are not on the page where he trains. No privacy, scoring or licence consequence.
+
+**Pros of C:** Costs nothing.
+
+**Cons of C:** The warm-up and how-to written to keep him safe are not on the page.
 
 ## Answer
 

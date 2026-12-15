@@ -2,12 +2,15 @@
 kind: decision
 decision_id: 2026-12-11-fns-005-k72-a-second-terms-record-refused
 title: What the terms page offers when his account's agreement record is refused for good a second time
-status: open
-decided_on:
+status: decided
+decided_on: 2026-12-12
 decided_by: maintainer
 recorded_from: the review of the change that applied the maintainer's decision D14, 2026-12-11 (known problem K72)
 affects: FNS-005
 supersedes: none
+option: A
+proposed_by: Chadillac12
+answer_number: 184
 ---
 
 ## Question
@@ -22,13 +25,27 @@ When the server refuses his account's terms record for good, his file gets a mar
 
 **A in full.** What he sees: the page, the line and "Sign out of this phone". Cost: a button the page has already (slice 2). Harder later: nothing. Privacy: nothing of his is opened or sent.
 
+**Pros of A:** He can still use the phone, signed out · Nothing of his is opened or sent · The button already exists on the page.
+
+**Cons of A:** He cannot use his account until the refusal is cleared.
+
 **B in full.** What he sees: "Try again" until it works; if the server keeps refusing, the app cannot be used. Cost: little. Harder later: a man shut out of the app. Privacy: as A.
+
+**Pros of B:** Cheap to build · Nothing of his is opened or sent.
+
+**Cons of B:** If the server keeps refusing, he is shut out of the app entirely.
 
 **C in full.** What he sees: both. Cost: A's and B's. Harder later: nothing. Privacy: as A.
 
+**Pros of C:** He can retry or sign out, whichever fits · Nothing of his is opened or sent.
+
+**Cons of C:** Costs both A and B · Retrying rarely helps a refusal that repeats.
+
 ## Answer
 
-Not answered yet.
+**A.** "Sign out of this phone", with a line that the server refused the record: he can use the phone signed out, and his file stays, closed.
+
+The maintainer's own answer, [answer 184](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/184), given on 2026-12-12.
 
 ## Consequences
 
@@ -37,3 +54,5 @@ Waits on it: what the terms page offers after a second refusal in FNS-005's desi
 ## Source
 
 The review of the change that applied the maintainer's decision D14 (pull request 168), 2026-12-11; known problem K72, whose pick named no way out after a second refusal.
+
+Recorded on 2026-12-12 by the workflow `decision-record.yml` from [answer 184](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/184), which the maintainer posted himself. It is decided only once the pull request that carries this change is merged.
