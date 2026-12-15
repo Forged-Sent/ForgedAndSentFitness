@@ -1,0 +1,313 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:forged_and_sent/src/core/local_date.dart';
+import 'package:forged_and_sent/src/design/fs_dialog.dart';
+import 'package:forged_and_sent/src/features/workout/data/seed_alternates.dart';
+import 'package:forged_and_sent/src/features/workout/domain/workout_session.dart';
+import 'package:forged_and_sent/src/features/workout/presentation/swap_dialog.dart';
+import 'package:forged_and_sent/src/features/workout/presentation/workout_view_model.dart'
+    show backToThePlan;
+
+import '../../support/fs_test_support.dart';
+import 'workout_repository_contract.dart' show exercise, newSession;
+
+const LocalDate _monday = LocalDate(2026, 11, 9);
+
+/// "Alt", beside "Add set" on the exercise at [place].
+Finder _alt(int place) => find.byKey(ValueKey<String>('fs-swap-$place'));
+
+Finder _option(int group, int lift) =>
+    find.byKey(ValueKey<String>('fs-swap-option-$group-$lift'));
+
+final Finder _keep = find.byKey(const ValueKey<String>('fs-swap-keep'));
+
+Future<void> _tapOnPage(WidgetTester tester, Finder finder) async {
+  await showOnWorkoutPage(tester, finder);
+  await tester.tap(finder);
+  await tester.pumpAndSettle();
+}
+
+/// Opens the first lift's list and picks its first alternate, the goblet
+/// squat.
+Future<void> _swapSquat(WidgetTester tester) async {
+  await _tapOnPage(tester, _alt(0));
+  await tester.ensureVisible(_option(0, 0));
+  await tester.tap(_option(0, 0));
+  await tester.pumpAndSettle();
+}
+
+Future<SessionExercise> _first(WidgetTester tester, AppHarness app) async =>
+    (await app.savedSession(tester, _monday))!.exercises.first;
+
+void main() {
+  setUpAll(loadAppFonts);
+
+  Future<AppHarness> started(WidgetTester tester) async {
+    final app = await pumpApp(tester, clock: TestClock(liftingEvening));
+    await openTodaysWorkout(tester);
+    await startWorkout(tester);
+    return app;
+  }
+
+  group('swap a lift for this session (built on choice A of the open record '
+      '2026-12-06-workout-swaps)', () {
+    testWidgets('"Alt" opens the seed\'s alternates under their reason, with '
+        'the seed\'s own line, and asks nothing about his body', (
+      tester,
+    ) async {
+      await started(tester);
+      await _tapOnPage(tester, _alt(0));
+
+      expect(find.text('NO BARBELL'), findsOneWidget);
+      expect(find.textContaining(swapDisclaimer), findsOneWidget);
+      expect(find.textContaining(swapNotCheckedNotice), findsOneWidget);
+      for (final body in <String>[
+        'KNEE',
+        'HIP',
+        'LOW BACK',
+        'SHOULDER',
+        'ELBOW OR WRIST',
+        'ANY DISCOMFORT',
+      ]) {
+        expect(find.text(body, skipOffstage: false), findsNothing);
+      }
+      // A lift he has not swapped needs no way back to the plan.
+      expect(find.text(backToThePlan.toUpperCase()), findsNothing);
+    });
+
+    testWidgets('picking one puts it in the lift\'s place and stores it; the '
+        'other lifts stay, and it is still there after closing the app', (
+      tester,
+    ) async {
+      final app = await started(tester);
+      final before = (await app.savedSession(tester, _monday))!;
+      final name = tester.widget<Text>(find.text('Barbell Back Squat')).data!;
+      expect(name, 'Barbell Back Squat');
+
+      await _swapSquat(tester);
+
+      final after = (await app.savedSession(tester, _monday))!;
+      expect(after.exercises.first.movementId, 'Goblet Squat');
+      expect(
+        after.exercises.skip(1).map((e) => e.movementId),
+        before.exercises.skip(1).map((e) => e.movementId),
+      );
+      await showOnWorkoutPage(tester, repsField(0, 0));
+      expect(find.text(after.exercises.first.name), findsOneWidget);
+      expect(find.text('Barbell Back Squat'), findsNothing);
+
+      await relaunchApp(tester, app);
+      await openTodaysWorkout(tester);
+      await showOnWorkoutPage(tester, repsField(0, 0));
+      expect(find.text(after.exercises.first.name), findsOneWidget);
+    });
+
+    testWidgets('"Keep it as it is" and Android back change nothing', (
+      tester,
+    ) async {
+      final app = await started(tester);
+      await _tapOnPage(tester, _alt(0));
+      await tester.ensureVisible(_keep);
+      await tester.tap(_keep);
+      await tester.pumpAndSettle();
+      expect(find.byType(FsDialog), findsNothing);
+      expect((await _first(tester, app)).movementId, 'Back Squat');
+
+      await _tapOnPage(tester, _alt(0));
+      await systemBack(tester);
+      expect(find.byType(FsDialog), findsNothing);
+      expect((await _first(tester, app)).movementId, 'Back Squat');
+    });
+
+    testWidgets('once he enters anything in a set "Alt" is gone, and it is '
+        'back when the set is empty again', (tester) async {
+      await started(tester);
+      await typeNumber(tester, repsField(0, 0), '5');
+      expect(_alt(0), findsNothing);
+      await typeNumber(tester, repsField(0, 0), '');
+      await showOnWorkoutPage(tester, _alt(0));
+      expect(_alt(0), findsOneWidget);
+    });
+
+    testWidgets('what he typed that did not save keeps the lift too', (
+      tester,
+    ) async {
+      final app = await started(tester);
+      final workouts = app.store.workouts as TestWorkoutRepository;
+      workouts.failWrites = true;
+      await typeNumber(tester, repsField(0, 0), '5');
+      expect(_alt(0), findsNothing);
+    });
+
+    testWidgets('"last time" is then the new lift\'s own, found by its '
+        'movement', (tester) async {
+      final app = await pumpApp(tester, clock: TestClock(liftingEvening));
+      await tester.runAsync(() async {
+        final workouts = app.store.workouts;
+        await workouts.startSession(
+          newSession(
+            'earlier',
+            DateTime(2026, 11, 4, 18),
+            owner: app.ownerId,
+            exercises: <SessionExercise>[
+              exercise('e-goblet', position: 0, movementId: 'Goblet Squat'),
+              exercise('e-squat', position: 1, movementId: 'Back Squat'),
+            ],
+          ),
+        );
+        await workouts.setReps('e-goblet-s0', 12);
+        await workouts.setWeight('e-goblet-s0', 50);
+        await workouts.setReps('e-squat-s0', 5);
+        await workouts.setWeight('e-squat-s0', 135);
+      });
+      await openTodaysWorkout(tester);
+      await startWorkout(tester);
+      final last = find.byKey(const ValueKey<String>('fs-last-0-0'));
+      await showOnWorkoutPage(tester, repsField(0, 0));
+      expect(tester.widget<Text>(last).data, '135×5');
+
+      await _swapSquat(tester);
+      await showOnWorkoutPage(tester, repsField(0, 0));
+      expect(tester.widget<Text>(last).data, '50×12');
+    });
+
+    testWidgets('he can put the plan\'s lift back', (tester) async {
+      final app = await started(tester);
+      await _swapSquat(tester);
+
+      await _tapOnPage(tester, _alt(0));
+      expect(find.text(backToThePlan.toUpperCase()), findsOneWidget);
+      await tester.tap(_option(0, 0));
+      await tester.pumpAndSettle();
+
+      final back = await _first(tester, app);
+      expect(back.movementId, 'Back Squat');
+      expect(back.name, 'Barbell Back Squat');
+    });
+
+    testWidgets('the plan is not changed: next week it brings its own lift', (
+      tester,
+    ) async {
+      final app = await started(tester);
+      await _swapSquat(tester);
+
+      app.clock.time = liftingEvening.add(const Duration(days: 7));
+      await relaunchApp(tester, app);
+      await openTodaysWorkout(tester);
+      expect(find.text('Barbell Back Squat'), findsOneWidget);
+      await startWorkout(tester);
+      final next = (await app.savedSession(
+        tester,
+        const LocalDate(2026, 11, 16),
+      ))!;
+      expect(next.exercises.first.movementId, 'Back Squat');
+      // This week's workout still holds what he did.
+      expect((await _first(tester, app)).movementId, 'Goblet Squat');
+    });
+
+    testWidgets('if the swap cannot be stored, the page says so and the lift '
+        'stays', (tester) async {
+      final app = await started(tester);
+      (app.store.workouts as TestWorkoutRepository).failNextWrite = true;
+      await _swapSquat(tester);
+      tester.state<ScrollableState>(workoutScrollable).position.jumpTo(0);
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey<String>('fs-workout-save-failed')),
+        findsOneWidget,
+      );
+      expect((await _first(tester, app)).movementId, 'Back Squat');
+    });
+
+    testWidgets('no "Alt" before the workout is started, or once it is '
+        'finished', (tester) async {
+      final app = await pumpApp(tester, clock: TestClock(liftingEvening));
+      await openTodaysWorkout(tester);
+      expect(find.text('ALT', skipOffstage: false), findsNothing);
+      await startWorkout(tester);
+      await tester.runAsync(() async {
+        final session = await app.store.workouts.readSession(
+          app.ownerId,
+          _monday,
+        );
+        await app.store.workouts.finishSession(session!.id, liftingEvening);
+      });
+      await tester.pumpAndSettle();
+      expect(lockedSummary, findsOneWidget);
+      expect(_alt(0), findsNothing);
+    });
+
+    testWidgets('"Alt" stands to the right of "Add set", which is where it '
+        'was, and nothing under them moves when it goes', (tester) async {
+      await started(tester);
+      await showOnWorkoutPage(tester, _alt(0));
+      final add = tester.getRect(addSetButton(0));
+      final alt = tester.getRect(_alt(0));
+      expect(alt.top, add.top);
+      expect(alt.left, greaterThan(add.right));
+      final rest = find.byKey(const ValueKey<String>('fs-rest-go-0'));
+      double below() =>
+          tester.getRect(rest).top - tester.getRect(addSetButton(0)).top;
+      final apart = below();
+      await typeNumber(tester, repsField(0, 0), '5');
+      await showOnWorkoutPage(tester, addSetButton(0));
+      expect(_alt(0), findsNothing);
+      expect(below(), apart);
+    });
+
+    testWidgets('a screen reader hears which lift each button is for', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await started(tester);
+      await showOnWorkoutPage(tester, _alt(0));
+      expect(
+        find.bySemanticsLabel('Alternates for Barbell Back Squat'),
+        findsOneWidget,
+      );
+      await tester.tap(_alt(0));
+      await tester.pumpAndSettle();
+      expect(
+        find.bySemanticsLabel(
+          RegExp(r'^Do .+ in place of Barbell Back Squat$'),
+        ),
+        findsWidgets,
+      );
+      semantics.dispose();
+    });
+
+    testWidgets('on the smallest iPhone at its largest text the list scrolls '
+        'to every button and nothing overflows', (tester) async {
+      final app = await pumpApp(
+        tester,
+        clock: TestClock(liftingEvening),
+        size: const Size(375, 667),
+        textScale: 3.12,
+      );
+      await openTodaysWorkout(tester);
+      await tester.scrollUntilVisible(
+        startWorkoutButton,
+        100,
+        scrollable: workoutScrollable,
+      );
+      await startWorkout(tester);
+      await tester.scrollUntilVisible(
+        _alt(0),
+        100,
+        scrollable: workoutScrollable,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(_alt(0));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(_keep);
+      await tester.pumpAndSettle();
+      expect(tester.getRect(_keep).bottom, lessThanOrEqualTo(667));
+      await tester.ensureVisible(_option(0, 1));
+      await tester.pumpAndSettle();
+      await tester.tap(_option(0, 1));
+      await tester.pumpAndSettle();
+      expect((await _first(tester, app)).movementId, 'Sumo Squat');
+      expect(tester.takeException(), isNull);
+    });
+  });
+}

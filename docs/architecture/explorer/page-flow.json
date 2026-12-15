@@ -829,6 +829,23 @@
       ]
     },
     {
+      "id": "swapped-from-schema",
+      "type": "decision",
+      "label": "Where the database change for \"Swapped from ...\" goes, beside the S4a versions",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: after the S4a stack, as version 7; on main now, renumbering the stack; or on top of its slice 4.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-15-swapped-from-schema-version.md",
+      "family": "Workout area (FNS-004 sections, FNS-020): questions open in the proposal",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-15-swapped-from-schema-version.md"
+        }
+      ]
+    },
+    {
       "id": "c-workout-prs",
       "type": "decision",
       "label": "Whether a finished workout marks a personal record, and what counts",
@@ -4045,11 +4062,32 @@
           ]
         },
         {
-          "label": "Swaps",
+          "label": "Swap a lift for this session",
+          "state": "built",
+          "blockedBy": [
+            "c-workout-swaps"
+          ],
+          "note": "Built ahead on choice A of the open record, Claude's pick; not decided.",
+          "work": [
+            "Swap a lift for this session"
+          ],
+          "tests": [
+            {
+              "path": "mobile/test/features/workout/workout_swap_test.dart",
+              "contains": "picking one puts it in the lift\\'s place and stores it; the "
+            },
+            {
+              "path": "mobile/test/features/workout/workout_alternates_test.dart",
+              "contains": "no body area and no discomfort is ever a reason"
+            }
+          ]
+        },
+        {
+          "label": "\"Swapped from ...\" on a swapped lift",
           "state": "remaining",
           "blockedBy": [
-            "c-workout",
-            "c-workout-swaps"
+            "c-workout-swaps",
+            "swapped-from-schema"
           ]
         },
         {

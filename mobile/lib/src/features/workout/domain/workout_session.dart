@@ -115,6 +115,10 @@ class SessionExercise {
   bool get canAddSet =>
       measure != SetMeasure.tick && sets.isNotEmpty && sets.length < maxSets;
 
+  /// Whether another movement can be put in this one's place: only while
+  /// nothing is entered in any of its sets.
+  bool get canSwap => sets.every((SessionSet set) => set.isBlank);
+
   /// True for a row he added during the workout, after the plan's own.
   bool isAdded(SessionSet set) =>
       measure != SetMeasure.tick && set.position >= plannedSets;
@@ -269,6 +273,11 @@ class WorkoutSession {
     readSupersetMark(superset, exercises.length),
     exercises.length,
   );
+
+  /// Every movement the session holds.
+  Set<String> get movementIds => <String>{
+    for (final exercise in exercises) exercise.movementId,
+  };
 
   bool get finished => finishedAtUtc != null;
 

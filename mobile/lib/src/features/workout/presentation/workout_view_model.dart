@@ -9,11 +9,13 @@ import '../../../core/date_text.dart';
 import '../../../core/event_id.dart';
 import '../../../core/local_date.dart';
 import '../application/rest_alert_keeper.dart';
+import '../data/workout_alternates.dart';
 import '../data/workout_library.dart';
 import '../data/workout_repository.dart';
 import '../domain/prescription.dart';
 import '../domain/workout_plan.dart';
 import '../domain/workout_session.dart';
+import '../domain/workout_swap.dart';
 
 /// The member's plan. He gets one, with the default settings, the first
 /// time a screen asks for it; after that it is his stored plan.
@@ -274,7 +276,9 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
   /// The last rest timer change made on this page, by exercise id.
   final Map<String, _Rest> _rest = <String, _Rest>{};
 
-  String? _lastTimesSession;
+  /// What [_lastTimes] was looked up for: the session and its movements. A
+  /// swap puts another movement in, whose last time is then its own.
+  String? _lastTimesFor;
   Map<String, LastTime> _lastTimes = const <String, LastTime>{};
 
   @override
@@ -288,14 +292,18 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
     // opens even when the plan or the program cannot be read.
     final session = await ref.watch(sessionForDayProvider(day).future);
     if (session != null) {
-      if (session.id != _lastTimesSession) {
-        // Looked up once per session, by movement id.
+      final lastTimesFor = <String>[
+        session.id,
+        for (final exercise in session.exercises) exercise.movementId,
+      ].join('\n');
+      if (lastTimesFor != _lastTimesFor) {
+        // Looked up once for the session's movements, by movement id.
         _lastTimes = await store.workouts.lastTimes(
           store.ownerId,
           before: session.day,
           movementIds: session.exercises.map((e) => e.movementId),
         );
-        _lastTimesSession = session.id;
+        _lastTimesFor = lastTimesFor;
       }
       return WorkoutView(
         day: day,
@@ -520,6 +528,50 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
     return removed ? SetRemoval.removed : SetRemoval.kept;
   }
 
+  /// What he can put in [exercise]'s place: the seed's alternates for it,
+  /// and, if it was swapped in, the lifts of today's plan this session no
+  /// longer holds, first. Throws if the plan or the program cannot be read.
+  Future<List<SwapGroup>> swapsFor(
+    WorkoutSession session,
+    SessionExercise exercise,
+  ) async {
+    final libraryLoading = ref.read(workoutLibraryProvider.future);
+    final planLoading = ref.read(workoutPlanProvider.future);
+    final library = await libraryLoading;
+    final equipment = (await planLoading).equipment;
+    final held = session.movementIds;
+    final planned = plannedMovements(library, session);
+    return <SwapGroup>[
+      if (!planned.contains(exercise.movementId) &&
+          planned.any((String id) => !held.contains(id)))
+        SwapGroup(
+          title: backToThePlan,
+          note: 'What the plan has today and this workout no longer does.',
+          lifts: <SwapLift>[
+            for (final id in planned)
+              if (!held.contains(id))
+                SwapLift(
+                  movementId: id,
+                  name: library.nameFor(id, equipment),
+                  weightMode: library.weightModeOf(id, equipment),
+                ),
+          ],
+        ),
+      ...alternatesFor(library, exercise.movementId, equipment, without: held),
+    ];
+  }
+
+  /// Puts [lift] in [exercise]'s place for this session only. True if the
+  /// store was reached; the store swaps nothing once something is entered
+  /// in one of the exercise's sets.
+  ///
+  /// It takes its turn behind every change already made, so what he typed a
+  /// moment before is stored first and then keeps the lift as it is.
+  Future<bool> swap(SessionExercise exercise, SwapLift lift) {
+    final workouts = _workouts;
+    return _write(() => workouts.swapExercise(exercise.id, lift));
+  }
+
   /// Where [exercise]'s rest timer stands as far as this page knows: the
   /// last change made here, or else what the store holds.
   ///
@@ -658,6 +710,20 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
     }
     return saved;
   }
+}
+
+/// The heading over the plan's own lift in the list of swaps.
+const String backToThePlan = 'Today\u2019s plan';
+
+/// The movements the bundled program has on [session]'s plan day, or none
+/// if it has no such day.
+Set<String> plannedMovements(WorkoutLibrary library, WorkoutSession session) {
+  if (session.program != WorkoutLibrary.program) return const <String>{};
+  for (final workout in library.days) {
+    if (workout.day != session.planDay) continue;
+    return <String>{for (final e in workout.exercises) e.movementId};
+  }
+  return const <String>{};
 }
 
 /// What is stored for one rest timer.

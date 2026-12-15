@@ -26,6 +26,7 @@ import 'package:forged_and_sent/src/features/today/presentation/today_page.dart'
 import 'package:forged_and_sent/src/features/workout/data/memory_workout_repository.dart';
 import 'package:forged_and_sent/src/features/workout/data/workout_library.dart';
 import 'package:forged_and_sent/src/features/workout/domain/workout_session.dart';
+import 'package:forged_and_sent/src/features/workout/domain/workout_swap.dart';
 import 'package:forged_and_sent/src/features/workout/presentation/workout_page.dart';
 
 /// The size the prototype reference screenshots were taken at.
@@ -245,6 +246,13 @@ class TestWorkoutRepository extends MemoryWorkoutRepository {
     await _held?.future;
     _refuse();
     return super.removeSet(setId);
+  }
+
+  @override
+  Future<bool> swapExercise(String exerciseId, SwapLift lift) async {
+    await _held?.future;
+    _refuse();
+    return super.swapExercise(exerciseId, lift);
   }
 
   @override

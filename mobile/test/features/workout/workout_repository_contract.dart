@@ -6,6 +6,7 @@ import 'package:forged_and_sent/src/features/workout/data/workout_repository.dar
 import 'package:forged_and_sent/src/features/workout/domain/prescription.dart';
 import 'package:forged_and_sent/src/features/workout/domain/workout_plan.dart';
 import 'package:forged_and_sent/src/features/workout/domain/workout_session.dart';
+import 'package:forged_and_sent/src/features/workout/domain/workout_swap.dart';
 
 const String ownerA = 'local-a';
 const String ownerB = 'local-b';
@@ -1073,6 +1074,97 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
       );
 
       expect(last, isEmpty);
+    });
+  });
+
+  group('swapping an exercise for this session', () {
+    const goblet = SwapLift(
+      movementId: 'Goblet Squat',
+      name: 'Dumbbell Goblet Squat',
+      weightMode: WeightMode.optional,
+    );
+
+    test('puts the new movement in its place and keeps the rest of the row, '
+        'and nothing else in the session changes', () async {
+      await workouts.startSession(
+        newSession('s1', DateTime(2026, 11, 9, 18), superset: <int>[0, 1]),
+      );
+      await workouts.addSet('s1-squat', setId: 'added');
+      await workouts.setReps('s1-plank-s0', 25);
+      final before = (await session(nov9))!;
+
+      expect(await workouts.swapExercise('s1-squat', goblet), isTrue);
+
+      final after = (await session(nov9))!;
+      final squat = after.exercises.first;
+      expect(squat.id, 's1-squat');
+      expect(squat.movementId, 'Goblet Squat');
+      expect(squat.name, 'Dumbbell Goblet Squat');
+      expect(squat.weightMode, WeightMode.optional);
+      expect(squat.prescription, before.exercises.first.prescription);
+      expect(squat.restBaseSeconds, before.exercises.first.restBaseSeconds);
+      expect(
+        squat.sets.map((s) => (s.id, s.position, s.target)),
+        before.exercises.first.sets.map((s) => (s.id, s.position, s.target)),
+      );
+      expect(after.superset, <int>[0, 1]);
+      expect(after.exercises.last.movementId, 'Plank');
+      expect(after.exercises.last.sets.first.reps, 25);
+    });
+
+    test('swaps nothing once anything is entered in one of its sets: reps, a '
+        'weight or a tick', () async {
+      await workouts.startSession(newSession('s1', DateTime(2026, 11, 9, 18)));
+      await workouts.setReps('s1-squat-s1', 5);
+      expect(await workouts.swapExercise('s1-squat', goblet), isFalse);
+      await workouts.setReps('s1-squat-s1', null);
+      await workouts.setWeight('s1-squat-s1', 135);
+      expect(await workouts.swapExercise('s1-squat', goblet), isFalse);
+      await workouts.setWeight('s1-squat-s1', null);
+      await workouts.setTicked('s1-squat-s1', ticked: true);
+      expect(await workouts.swapExercise('s1-squat', goblet), isFalse);
+      expect((await session(nov9))!.exercises.first.movementId, 'Back Squat');
+
+      // Emptied again, it can be.
+      await workouts.setTicked('s1-squat-s1', ticked: false);
+      expect(await workouts.swapExercise('s1-squat', goblet), isTrue);
+    });
+
+    test('swaps nothing in a finished workout, or for an id that is not '
+        'there', () async {
+      await workouts.startSession(newSession('s1', DateTime(2026, 11, 9, 18)));
+      await workouts.finishSession('s1', DateTime(2026, 11, 9, 19));
+      expect(await workouts.swapExercise('s1-squat', goblet), isFalse);
+      expect(await workouts.swapExercise('nothing', goblet), isFalse);
+      expect((await session(nov9))!.exercises.first.movementId, 'Back Squat');
+    });
+
+    test('what he logs after a swap is the new movement\'s "last time", not '
+        'the planned one\'s', () async {
+      await workouts.startSession(newSession('s1', DateTime(2026, 11, 9, 18)));
+      await workouts.swapExercise('s1-squat', goblet);
+      await workouts.setReps('s1-squat-s0', 10);
+      await workouts.setWeight('s1-squat-s0', 50);
+
+      final last = await workouts.lastTimes(
+        ownerA,
+        before: nov11,
+        movementIds: <String>['Back Squat', 'Goblet Squat'],
+      );
+      expect(last.keys, <String>['Goblet Squat']);
+      expect(last['Goblet Squat']!.sets.single.weightLb, 50);
+    });
+
+    test('whoever watches the session hears of it', () async {
+      await workouts.startSession(newSession('s1', DateTime(2026, 11, 9, 18)));
+      final heard = expectLater(
+        workouts
+            .watchSession(ownerA, nov9)
+            .map((s) => s!.exercises.first.movementId),
+        emitsThrough('Goblet Squat'),
+      );
+      await workouts.swapExercise('s1-squat', goblet);
+      await heard;
     });
   });
 }

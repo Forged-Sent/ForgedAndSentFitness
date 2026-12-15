@@ -21,9 +21,12 @@ import '../../../design/fs_typography_workout.dart';
 import '../../../design/fs_whole_words.dart';
 import '../../today/presentation/today_page.dart' show notSavedNotice;
 import '../application/rest_alert_keeper.dart';
+import '../data/workout_alternates.dart';
 import '../data/workout_library.dart';
 import '../domain/prescription.dart';
 import '../domain/workout_session.dart';
+import '../domain/workout_swap.dart';
+import 'swap_dialog.dart';
 import 'workout_prayer_dialog.dart';
 import 'workout_view_model.dart';
 
@@ -70,6 +73,10 @@ String _restChange(SessionExercise exercise) => 'rest:${exercise.id}';
 /// what a set holds: nothing he entered is lost if it fails, so Finish does
 /// not wait for it.
 String _rowsChange(SessionExercise exercise) => 'rows:${exercise.id}';
+
+/// Putting another lift in an exercise's place. Not a change to what a set
+/// holds: it is only done while every set is empty.
+String _swapChange(SessionExercise exercise) => 'swap:${exercise.id}';
 
 /// How the name of every change to what a set holds begins: its reps or
 /// seconds, its weight, its tick. These are what a finished workout keeps,
@@ -255,6 +262,54 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
       setState(() => _removing.remove(set.id));
     }
   }
+
+  /// Whether "Alt" is offered on [exercise]: nothing is entered in it, also
+  /// not something that did not save, and there is a lift to pick. That is
+  /// one the seed lists for it or, for a lift he swapped in, the plan's own.
+  /// [library] is null until the program is read; the workout itself never
+  /// waits for it.
+  bool _offersSwap(
+    WorkoutSession session,
+    SessionExercise exercise,
+    WorkoutLibrary? library,
+  ) {
+    if (!exercise.canSwap ||
+        exercise.sets.any((SessionSet set) => _unsavedIn(_unsaved, set))) {
+      return false;
+    }
+    final held = session.movementIds;
+    if (hasAlternates(exercise.movementId, without: held)) return true;
+    if (library == null) return false;
+    final planned = plannedMovements(library, session);
+    return !planned.contains(exercise.movementId) &&
+        planned.any((String id) => !held.contains(id));
+  }
+
+  /// Shows what he can do in place of [exercise], and puts what he picks
+  /// there, for this session only.
+  Future<void> _swap(WorkoutSession session, SessionExercise exercise) async {
+    if (_choosing) return;
+    _choosing = true;
+    try {
+      FocusManager.instance.primaryFocus?.unfocus();
+      final model = _model;
+      List<SwapGroup>? groups;
+      try {
+        groups = await model.swapsFor(session, exercise);
+      } catch (_) {
+        // The list says it could not be loaded.
+      }
+      if (!mounted || _boxesClosed(session)) return;
+      final lift = await showSwapDialog(context, exercise.name, groups);
+      if (!mounted || lift == null || _boxesClosed(session)) return;
+      _track(_swapChange(exercise), model.swap(exercise, lift));
+    } finally {
+      _choosing = false;
+    }
+  }
+
+  /// True while the list of swaps is being read or is open.
+  bool _choosing = false;
 
   Future<void> _start() async {
     if (_busy) return;
@@ -463,6 +518,10 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
     final alertsOff = ref.watch(restAlertsOffProvider).value ?? false;
     final alertsLate = ref.watch(restAlertsLateProvider).value ?? false;
     final colors = FsColors.of(context);
+    // Asked for only once a workout is in progress, and never waited for.
+    final library = (view?.live ?? false)
+        ? ref.watch(workoutLibraryProvider).value
+        : null;
 
     final bar = Padding(
       padding: const EdgeInsets.fromLTRB(FsSpacing.page, 20, FsSpacing.page, 2),
@@ -670,6 +729,9 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
               removing: _removing,
               unsaved: _unsaved,
               onRemove: _removeSet,
+              onSwap: _offersSwap(session, session.exercises[i], library)
+                  ? () => _swap(session, session.exercises[i])
+                  : null,
               closed: _boxesClosed(session),
               model: _model,
               track: _track,
@@ -1145,6 +1207,7 @@ class _LiveExercise extends StatelessWidget {
     required this.removing,
     required this.unsaved,
     required this.onRemove,
+    required this.onSwap,
     required this.closed,
     required this.model,
     required this.track,
@@ -1172,8 +1235,12 @@ class _LiveExercise extends StatelessWidget {
   /// Called with a row he tapped Remove on.
   final void Function(SessionExercise exercise, SessionSet set) onRemove;
 
+  /// Opens the list of lifts he can do in place of this one. Null where
+  /// "Alt" is not offered.
+  final VoidCallback? onSwap;
+
   /// True while the workout is being finished: the set boxes, the tick,
-  /// "Add set" and "Remove" take nothing.
+  /// "Add set", "Remove" and "Alt" take nothing.
   final bool closed;
 
   final WorkoutViewModel model;
@@ -1281,22 +1348,38 @@ class _LiveExercise extends StatelessWidget {
             _targetLine(exercise),
             style: FsText.bodySmall.copyWith(color: colors.textMuted),
           ),
-          if (exercise.canAddSet) ...<Widget>[
-            const SizedBox(height: 8),
-            _Closed(
-              closed: closed,
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: FsButton.mini(
-                  key: ValueKey<String>('fs-add-set-$index'),
-                  label: 'Add set',
-                  semanticLabel: 'Add a set to ${exercise.name}',
-                  onPressed: () =>
-                      track(_rowsChange(exercise), model.addSet(exercise)),
-                ),
+        ],
+        // "Add set" stands where it always has; "Alt" is to its right, so
+        // nothing on the page moves when it comes or goes.
+        if (exercise.canAddSet || onSwap != null) ...<Widget>[
+          const SizedBox(height: 8),
+          _Closed(
+            closed: closed,
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: <Widget>[
+                  if (exercise.canAddSet)
+                    FsButton.mini(
+                      key: ValueKey<String>('fs-add-set-$index'),
+                      label: 'Add set',
+                      semanticLabel: 'Add a set to ${exercise.name}',
+                      onPressed: () =>
+                          track(_rowsChange(exercise), model.addSet(exercise)),
+                    ),
+                  if (onSwap != null)
+                    FsButton.mini(
+                      key: ValueKey<String>('fs-swap-$index'),
+                      label: 'Alt',
+                      semanticLabel: 'Alternates for ${exercise.name}',
+                      onPressed: onSwap,
+                    ),
+                ],
               ),
             ),
-          ],
+          ),
         ],
         if (exercise.hasRestTimer)
           _RestBar(index: index, exercise: exercise, model: model, track: track)
