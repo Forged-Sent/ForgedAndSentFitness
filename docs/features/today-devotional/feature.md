@@ -151,7 +151,7 @@ Where a card above appears "on his Sabbath", that is the weekly rest day of his 
 
 **Failure and offline.** All local, as above. A box or a value that cannot be stored says "That did not save. Try again." and shows what is stored, as Today's boxes already do.
 
-**Not verified:** nothing in this section is built or run.
+**Not verified:** nothing in this section is built or run, except what "Built ahead of a decision: first orders" says of item 2.
 
 ## Built ahead of a decision: first orders
 
@@ -163,11 +163,12 @@ Where a card above appears "on his Sabbath", that is the weekly rest day of his 
 
 - **The devotional step** is done once he has said Amen on any day; **the workout step** once he has finished a workout on any day.
 - **The workout step shows only on a day he could start a workout:** a training day of his plan or, before he has one, of the plan Train would give him. On any other day it is left out, and nothing says why. Looking at Today never makes him a plan. Plan setup's health check (FNS-007) and a day of rest for pain (FNS-008) are not built; whoever builds them leaves the step out on those days.
-- **Gone is for good.** On a day with no workout the devotional is the whole list, so reading it puts the list away, and the workout step does not come later. A man who has already done both never sees the list.
-- One mark is kept, that the list is gone, in the settings table that was already there. Nothing is sent. The steps are not boxes: the ring, the counts and the streak are as they were.
+- **Who is new:** a man with nothing done on an earlier day when the app first asks. A man who used the app before this list existed never sees it.
+- **Gone is for good.** On a day with no workout the devotional is the whole list, so reading it puts the list away, and the workout step does not come later. Where the plan or the program cannot be read, the workout step is left out and the list is not put away.
+- One mark is kept, that he has the list or that it is gone, in the settings table that was already there. Nothing is sent. The steps are not boxes: the ring, the counts and the streak are as they were.
 - If closing it cannot be stored, the list stays and says "That did not save. Try again."
 
-**Tests:** `first_orders_test.dart` and `settings_repository_test.dart` on both stores. Device test: `first_orders_restart_1_first_day_test.dart`, `first_orders_restart_2_closed_test.dart`; the pull request says where they ran. The other widget tests and the golden images draw Today for a man past his first steps, so no golden image changes; none shows the list. No schema change. **Not verified:** a real phone; Android; a screen reader on a device.
+**Tests:** `first_orders_test.dart`, and `settings_repository_test.dart`, which runs on both stores. Device test: `first_orders_restart_1_first_day_test.dart`, `first_orders_restart_2_closed_test.dart`; the pull request says where they ran. The other widget tests and the golden images draw Today for a man past his first steps, so no golden image changes; none shows the list. No schema change. **Not verified:** a real phone; Android; a screen reader on a device.
 
 ## Built after the approval: the streak line at the largest text sizes
 

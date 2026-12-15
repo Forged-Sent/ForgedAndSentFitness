@@ -90,8 +90,8 @@ final dayWithoutWorkoutProvider = FutureProvider<String?>((ref) async {
 /// Whether he could start a workout today, for Today's first steps: today is
 /// a training day of his plan or, for a member with no plan yet, of the one
 /// Train gives him when he first opens it. Asking never makes him a plan.
-/// False if the plan or the program cannot be read.
-final canTrainTodayProvider = FutureProvider<bool>((ref) async {
+/// Null if the plan or the program cannot be read: then it is not known.
+final canTrainTodayProvider = FutureProvider<bool?>((ref) async {
   final today = ref.watch(todayDateProvider);
   try {
     final plan =
@@ -100,7 +100,7 @@ final canTrainTodayProvider = FutureProvider<bool>((ref) async {
     final library = await ref.watch(workoutLibraryProvider.future);
     return library.dayFor(plan, today).isTrain;
   } catch (_) {
-    return false;
+    return null;
   }
 });
 

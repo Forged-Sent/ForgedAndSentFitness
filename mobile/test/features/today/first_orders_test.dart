@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forged_and_sent/src/core/local_date.dart';
 import 'package:forged_and_sent/src/design/fs_box_row.dart';
@@ -6,8 +7,11 @@ import 'package:forged_and_sent/src/features/devotional/presentation/devotional_
 import 'package:forged_and_sent/src/features/settings/data/settings_repository.dart';
 import 'package:forged_and_sent/src/features/today/domain/completion_event.dart';
 import 'package:forged_and_sent/src/features/today/domain/first_orders.dart';
+import 'package:forged_and_sent/src/features/today/presentation/today_page.dart';
 import 'package:forged_and_sent/src/features/workout/domain/workout_plan.dart';
 import 'package:forged_and_sent/src/features/workout/presentation/train_page.dart';
+import 'package:forged_and_sent/src/features/workout/presentation/workout_view_model.dart'
+    show canTrainTodayProvider, storedPlanProvider;
 
 import '../../support/fs_test_support.dart';
 
@@ -62,6 +66,10 @@ void main() {
 
     test('no workout step on a day he could not start one', () {
       expect(steps(today: false), <(FirstOrder, bool)>[
+        (FirstOrder.devotional, false),
+      ]);
+      // Also not as one he has done.
+      expect(steps(today: false, workout: true), <(FirstOrder, bool)>[
         (FirstOrder.devotional, false),
       ]);
     });
@@ -212,6 +220,79 @@ void main() {
       expect(_card, findsNothing);
     });
 
+    testWidgets('a man who read for weeks before the list existed is not new: '
+        'he never sees it, though he has never trained', (tester) async {
+      final store = testStore(settings: MemorySettingsRepository());
+      await tester.runAsync(
+        () => store.days.record(
+          CompletionEvent.complete(
+            id: 'long-ago',
+            ownerId: store.ownerId,
+            item: DayItems.devotional,
+            tappedAt: DateTime(2026, 10, 4, 9),
+          ),
+        ),
+      );
+      await pumpApp(tester, store: store, clock: TestClock(liftingEvening));
+      expect(_card, findsNothing);
+    });
+
+    testWidgets(
+      'a new man still has it the next day, with what he did checked',
+      (tester) async {
+        final app = await newMan(tester, liftingEvening);
+        await completeDevotional(tester);
+        app.clock.time = liftingEvening.add(const Duration(days: 2));
+        await relaunchApp(tester, app);
+        expect(_checked(tester, FirstOrder.devotional), isTrue);
+        expect(_checked(tester, FirstOrder.workout), isFalse);
+      },
+    );
+
+    testWidgets(
+      'if it cannot be put away by itself, it stays, all checked, and '
+      'goes when Today is read again',
+      (tester) async {
+        final settings = _FullDisk();
+        final app = await newMan(
+          tester,
+          DateTime(2026, 11, 15, 9),
+          settings: settings,
+        );
+        await completeDevotional(tester);
+        expect(_card, findsOneWidget);
+        expect(_checked(tester, FirstOrder.devotional), isTrue);
+
+        settings.full = false;
+        app.clock.time = DateTime(2026, 11, 15, 10);
+        await tapVisible(tester, _close);
+        expect(_card, findsNothing);
+      },
+    );
+
+    testWidgets('while the plan cannot be read the list is not put away', (
+      tester,
+    ) async {
+      final app = await newMan(tester, liftingEvening);
+      final workouts = app.store.workouts as TestWorkoutRepository;
+      workouts.failPlanReads = true;
+      ProviderScope.containerOf(tester.element(find.byType(TodayPage)))
+        ..invalidate(storedPlanProvider)
+        ..invalidate(canTrainTodayProvider);
+      await record(tester, app, 'amen', DayItems.devotional, liftingEvening);
+      expect(_step(FirstOrder.workout), findsNothing);
+      expect(
+        await tester.runAsync(
+          () => app.store.settings.watchFirstOrdersGone().first,
+        ),
+        isFalse,
+      );
+
+      workouts.failPlanReads = false;
+      await relaunchApp(tester, app);
+      expect(_step(FirstOrder.workout), findsOneWidget);
+    });
+
     testWidgets('a man who has read and trained before never sees it', (
       tester,
     ) async {
@@ -247,7 +328,10 @@ void main() {
       );
       await tester.ensureVisible(_close);
       await tester.pumpAndSettle();
-      expect(find.bySemanticsLabel('Close first orders'), findsOneWidget);
+      expect(
+        tester.getSemantics(_close),
+        isSemantics(label: 'Close first orders', isButton: true),
+      );
       semantics.dispose();
     });
 

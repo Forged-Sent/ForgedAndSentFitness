@@ -37,9 +37,11 @@ void main() {
       expect(await settings.watchShowPreviewPoints().first, isFalse);
     });
 
-    test('the first orders are there on a new install, and gone for good once '
-        'marked, apart from the other settings', () async {
+    test('the first orders: not asked on a new install, then his, then gone '
+        'for good, apart from the other settings', () async {
       final settings = await create();
+      expect(await settings.watchFirstOrdersGone().first, isNull);
+      await settings.markFirstOrdersOpen();
       expect(await settings.watchFirstOrdersGone().first, isFalse);
       final heard = expectLater(
         settings.watchFirstOrdersGone(),
@@ -47,7 +49,9 @@ void main() {
       );
       await settings.markFirstOrdersGone();
       await settings.markFirstOrdersGone();
+      await settings.markFirstOrdersOpen();
       await heard;
+      expect(await settings.watchFirstOrdersGone().first, isTrue);
       expect(await settings.restAlertAsked(), isFalse);
       expect(await settings.watchShowPreviewPoints().first, isFalse);
     });

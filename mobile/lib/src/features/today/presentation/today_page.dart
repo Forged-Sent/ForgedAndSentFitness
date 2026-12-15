@@ -277,11 +277,15 @@ class _FirstOrdersCardState extends State<_FirstOrdersCard> {
           const SizedBox(height: FsSectionSpacing.rows),
           Align(
             alignment: AlignmentDirectional.centerEnd,
-            child: FsButton.mini(
-              key: const ValueKey<String>('fs-first-orders-close'),
-              label: 'Close',
-              semanticLabel: 'Close first orders',
-              onPressed: _close,
+            // A stop of its own for a screen reader, apart from the heading.
+            child: Semantics(
+              container: true,
+              child: FsButton.mini(
+                key: const ValueKey<String>('fs-first-orders-close'),
+                label: 'Close',
+                semanticLabel: 'Close first orders',
+                onPressed: _close,
+              ),
             ),
           ),
           if (_closeFailed) ...<Widget>[

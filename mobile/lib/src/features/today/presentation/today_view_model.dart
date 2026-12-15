@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/local_store.dart';
@@ -121,7 +119,7 @@ final showPreviewPointsProvider = StreamProvider<bool>(
   (ref) => ref.watch(localStoreProvider).settings.watchShowPreviewPoints(),
 );
 
-final firstOrdersGoneProvider = StreamProvider<bool>(
+final firstOrdersGoneProvider = StreamProvider<bool?>(
   (ref) => ref.watch(localStoreProvider).settings.watchFirstOrdersGone(),
   retry: (retryCount, error) => null,
 );
@@ -147,7 +145,7 @@ class TodayViewModel extends AsyncNotifier<TodayView> {
     final doneByDay = await ref.watch(doneByDayProvider.future);
     final showPoints = await ref.watch(showPreviewPointsProvider.future);
     final noWorkout = await ref.watch(dayWithoutWorkoutProvider.future);
-    final orders = await _firstOrders(doneByDay);
+    final orders = await _firstOrders(doneByDay, date);
 
     bool isDone(DayBox box) => box.item != null && record.isDone(box.item!);
 
@@ -176,30 +174,49 @@ class TodayViewModel extends AsyncNotifier<TodayView> {
     );
   }
 
-  /// A new man's first steps, or none: gone, or not to be read. Once every
-  /// step they show is done they go for good, so a step that was left out
-  /// today does not bring them back tomorrow.
+  /// A new man's first steps, or none: gone, or not to be read.
+  ///
+  /// The first time the app asks, a man with anything done on an earlier day
+  /// is not new, and never gets them. Once every step they show is done they
+  /// go for good, so a step that was left out today does not bring them back
+  /// tomorrow; where that cannot be stored they stay, all checked, and are
+  /// put away the next time Today is read. Nothing is put away on a day it is
+  /// not known whether he could train.
   Future<List<({FirstOrder order, bool done})>> _firstOrders(
     Map<LocalDate, Set<String>> doneByDay,
+    LocalDate today,
   ) async {
     const none = <({FirstOrder order, bool done})>[];
-    final bool gone;
+    final settings = ref.read(localStoreProvider).settings;
+    final bool? gone;
     try {
       gone = await ref.watch(firstOrdersGoneProvider.future);
+      if (gone == null) {
+        final isNew = !doneByDay.entries.any(
+          (MapEntry<LocalDate, Set<String>> day) =>
+              day.value.isNotEmpty && day.key.compareTo(today) < 0,
+        );
+        if (!isNew) {
+          await settings.markFirstOrdersGone();
+          return none;
+        }
+        await settings.markFirstOrdersOpen();
+      }
     } catch (_) {
       return none;
     }
+    if (gone ?? false) return none;
+    final canTrain = await ref.watch(canTrainTodayProvider.future);
     bool ever(String item) =>
         doneByDay.values.any((Set<String> items) => items.contains(item));
     final orders = firstStepsFor(
-      gone: gone,
+      gone: false,
       devotionalDone: ever(DayItems.devotional),
       workoutDone: ever(DayItems.workout),
-      workoutToday: !gone && await ref.watch(canTrainTodayProvider.future),
+      workoutToday: canTrain ?? false,
     );
-    if (orders.isEmpty || orders.any((step) => !step.done)) return orders;
-    unawaited(closeFirstOrders());
-    return none;
+    if (canTrain == null || orders.any((step) => !step.done)) return orders;
+    return await closeFirstOrders() ? none : orders;
   }
 
   /// Puts the first steps away for good. False if that could not be stored.

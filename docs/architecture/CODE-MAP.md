@@ -854,6 +854,7 @@ flowchart LR
 - fn restAlertAsked()
 - fn markRestAlertAsked()
 - fn watchFirstOrdersGone()
+- fn markFirstOrdersOpen()
 - fn markFirstOrdersGone()
 - class DriftSettingsRepository
 - class MemorySettingsRepository

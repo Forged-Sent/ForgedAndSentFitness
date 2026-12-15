@@ -30,7 +30,6 @@ List<({FirstOrder order, bool done})> firstStepsFor({
   if (gone) return const <({FirstOrder order, bool done})>[];
   return <({FirstOrder order, bool done})>[
     (order: FirstOrder.devotional, done: devotionalDone),
-    if (workoutToday || workoutDone)
-      (order: FirstOrder.workout, done: workoutDone),
+    if (workoutToday) (order: FirstOrder.workout, done: workoutDone),
   ];
 }
