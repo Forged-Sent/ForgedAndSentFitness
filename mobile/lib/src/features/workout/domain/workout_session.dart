@@ -71,6 +71,7 @@ class SessionExercise {
     required this.sets,
     this.restEndsAtUtc,
     this.restPausedSeconds,
+    this.added = false,
   });
 
   /// Client-generated.
@@ -101,6 +102,14 @@ class SessionExercise {
   final int? restPausedSeconds;
 
   final List<SessionSet> sets;
+
+  /// True for an exercise he added to the workout himself. The plan did not
+  /// ask for it, and [prescription] is what he picked.
+  final bool added;
+
+  /// Whether he can remove the exercise: only one he added, and only while
+  /// nothing is entered in any of its sets, as for an added set.
+  bool get canBeRemoved => added && sets.every((SessionSet set) => set.isBlank);
 
   /// The first exercise of a superset has no rest timer.
   bool get hasRestTimer => !isSupersetFirst(prescription);

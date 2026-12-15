@@ -829,6 +829,23 @@
       ]
     },
     {
+      "id": "c-workout-add-seconds",
+      "type": "decision",
+      "label": "When he adds an exercise, can he count its sets in seconds as well as in reps?",
+      "waitingOn": "maintainer-decision",
+      "detail": "In an open record: A: he chooses Reps or Seconds, as in the prototype (Claude's pick). B: reps only, as built ahead. C: reps only, and the list leaves out held and timed movements.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-15-added-exercise-counted-in-seconds.md",
+      "family": "Workout area (FNS-004 sections, FNS-020): questions open in the proposal",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-15-added-exercise-counted-in-seconds.md"
+        }
+      ]
+    },
+    {
       "id": "c-workout-prs",
       "type": "decision",
       "label": "Whether a finished workout marks a personal record, and what counts",
@@ -4055,9 +4072,20 @@
         {
           "label": "Add exercise",
           "state": "remaining",
+          "work": [
+            "Add an exercise to today's workout"
+          ],
           "blockedBy": [
             "c-workout",
             "c-workout-add"
+          ]
+        },
+        {
+          "label": "Added exercise counted in seconds",
+          "state": "remaining",
+          "blockedBy": [
+            "c-workout-add",
+            "c-workout-add-seconds"
           ]
         },
         {

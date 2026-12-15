@@ -22,8 +22,10 @@ import '../../../design/fs_whole_words.dart';
 import '../../today/presentation/today_page.dart' show notSavedNotice;
 import '../application/rest_alert_keeper.dart';
 import '../data/workout_library.dart';
+import '../domain/exercise_choice.dart';
 import '../domain/prescription.dart';
 import '../domain/workout_session.dart';
+import 'add_exercise_sheet.dart';
 import 'workout_prayer_dialog.dart';
 import 'workout_view_model.dart';
 
@@ -61,6 +63,10 @@ const String restAlertsOnTimeSetting = 'Alarms & reminders';
 /// and an exercise's ids are in theirs, so each is told apart.
 const String _startChange = 'start';
 const String _finishChange = 'finish';
+
+/// Opening the list he adds an exercise from. The add itself is not one:
+/// its sheet stays open until it is stored, and says so if it is not.
+const String _listChange = 'exercise-list';
 String _repsChange(SessionSet set) => '${_setChange}reps:${set.id}';
 String _weightChange(SessionSet set) => '${_setChange}weight:${set.id}';
 String _tickChange(SessionSet set) => '${_setChange}tick:${set.id}';
@@ -81,6 +87,10 @@ bool _isSetChange(String change) => change.startsWith(_setChange);
 /// be stored and has not been stored since.
 bool _unsavedIn(Set<String> unsaved, SessionSet set) =>
     unsaved.contains(_repsChange(set)) || unsaved.contains(_weightChange(set));
+
+/// The same for any set of [exercise].
+bool _unsavedInExercise(Set<String> unsaved, SessionExercise exercise) =>
+    exercise.sets.any((SessionSet set) => _unsavedIn(unsaved, set));
 
 /// The largest numbers a set accepts: the prototype's limits.
 const double _maxReps = 999;
@@ -127,6 +137,11 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
   /// typing: what he typed into it would go to a set that no longer
   /// exists, and be lost without a word.
   final Set<String> _removing = <String>{};
+
+  /// The exercises he has tapped "Remove exercise" on, by id, from the tap
+  /// until the exercise is gone or the answer is that it stays. Its sets
+  /// take no typing then, as for [_removing].
+  final Set<String> _removingExercises = <String>{};
 
   /// True from the tap on Finish until Finish fails or is given up, or
   /// the summary takes the place of the set rows. While it is true the
@@ -254,6 +269,88 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
     if (outcome != SetRemoval.removed) {
       setState(() => _removing.remove(set.id));
     }
+  }
+
+  /// Opens the list he adds an exercise from.
+  Future<void> _openAddExercise(WorkoutSession session) async {
+    if (_busy) return;
+    FocusManager.instance.primaryFocus?.unfocus();
+    // Finish waits too: the sheet is over the page, and what he adds there
+    // belongs to the workout before it is locked.
+    setState(() => _busy = true);
+    try {
+      final model = _model;
+      final List<ExerciseChoice> choices;
+      try {
+        choices = await model.exercisesToAdd(session);
+      } catch (_) {
+        if (mounted) {
+          setState(() => _mark(_listChange, saved: false));
+          _toTop();
+        }
+        return;
+      }
+      if (!mounted) return;
+      setState(() => _mark(_listChange, saved: true));
+      await showAddExerciseSheet(
+        context,
+        choices: choices,
+        onAdd:
+            ({
+              required String movementId,
+              required int sets,
+              required int reps,
+              required int restSeconds,
+            }) => model.addExercise(
+              session,
+              movementId: movementId,
+              sets: sets,
+              reps: reps,
+              restSeconds: restSeconds,
+            ),
+      );
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  /// Removes an exercise he added. As for a set ([_removeSet]), what he
+  /// typed in it a moment ago is answered for first: if that could not be
+  /// stored, the store would hold an empty exercise and remove it.
+  Future<void> _removeExercise(SessionExercise exercise) async {
+    if (_removingExercises.contains(exercise.id)) return;
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() => _removingExercises.add(exercise.id));
+
+    Future<void> answered;
+    do {
+      answered = _answered;
+      await answered;
+    } while (!identical(answered, _answered));
+    if (!mounted) return;
+    if (_unsavedInExercise(_unsaved, exercise)) {
+      setState(() => _removingExercises.remove(exercise.id));
+      return;
+    }
+
+    final removal = _model.removeExercise(exercise);
+    _track(
+      _rowsChange(exercise),
+      removal.then(
+        (ExerciseRemoval outcome) => outcome != ExerciseRemoval.failed,
+      ),
+    );
+    final outcome = await removal;
+    if (!mounted) return;
+    setState(() {
+      if (outcome == ExerciseRemoval.removed) {
+        // A rest timer that did not save is gone with the exercise: there
+        // is nothing left to try again.
+        _unsaved.remove(_restChange(exercise));
+      } else {
+        _removingExercises.remove(exercise.id);
+      }
+    });
   }
 
   Future<void> _start() async {
@@ -670,11 +767,28 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
               removing: _removing,
               unsaved: _unsaved,
               onRemove: _removeSet,
-              closed: _boxesClosed(session),
+              onRemoveExercise: _removeExercise,
+              closed:
+                  _boxesClosed(session) ||
+                  _removingExercises.contains(session.exercises[i].id),
               model: _model,
               track: _track,
             ),
         ], view.supersetLabels),
+        const SizedBox(
+          key: ValueKey<String>('fs-workout-row-add-exercise-gap'),
+          height: 4,
+        ),
+        _Closed(
+          key: const ValueKey<String>('fs-workout-row-add-exercise'),
+          closed: _boxesClosed(session),
+          child: FsButton.ghost(
+            key: const ValueKey<String>('fs-add-exercise'),
+            label: '+ Add exercise',
+            semanticLabel: 'Add exercise',
+            onPressed: _busy ? null : () => _openAddExercise(session),
+          ),
+        ),
         const SizedBox(
           key: ValueKey<String>('fs-workout-row-finish-gap'),
           height: 18,
@@ -1029,6 +1143,7 @@ class _ExerciseFrame extends StatelessWidget {
     required this.name,
     required this.prescription,
     this.supersetLabel,
+    this.above,
     this.children = const <Widget>[],
   });
 
@@ -1037,6 +1152,9 @@ class _ExerciseFrame extends StatelessWidget {
 
   /// "A1" or "A2" for an exercise of a superset: drawn before the name.
   final String? supersetLabel;
+
+  /// What stands over the name, if anything.
+  final Widget? above;
 
   final List<Widget> children;
 
@@ -1053,6 +1171,7 @@ class _ExerciseFrame extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
+            if (above != null) ...<Widget>[above!, const SizedBox(height: 6)],
             // One stop for a screen reader: the exercise and what to do.
             Semantics(
               container: true,
@@ -1145,6 +1264,7 @@ class _LiveExercise extends StatelessWidget {
     required this.removing,
     required this.unsaved,
     required this.onRemove,
+    required this.onRemoveExercise,
     required this.closed,
     required this.model,
     required this.track,
@@ -1172,8 +1292,12 @@ class _LiveExercise extends StatelessWidget {
   /// Called with a row he tapped Remove on.
   final void Function(SessionExercise exercise, SessionSet set) onRemove;
 
-  /// True while the workout is being finished: the set boxes, the tick,
-  /// "Add set" and "Remove" take nothing.
+  /// Called when he tapped "Remove exercise" on one he added.
+  final void Function(SessionExercise exercise) onRemoveExercise;
+
+  /// True while the workout is being finished, or this exercise removed:
+  /// the set boxes, the tick, "Add set" and both "Remove" buttons take
+  /// nothing.
   final bool closed;
 
   final WorkoutViewModel model;
@@ -1200,6 +1324,20 @@ class _LiveExercise extends StatelessWidget {
       name: exercise.name,
       prescription: exercise.prescription,
       supersetLabel: supersetLabel,
+      above: exercise.added
+          ? _AddedBar(
+              index: index,
+              exercise: exercise,
+              closed: closed,
+              // As the store holds it, and nothing he typed still unsaved.
+              // The store checks the first again when its turn comes.
+              onRemove:
+                  exercise.canBeRemoved &&
+                      !_unsavedInExercise(unsaved, exercise)
+                  ? () => onRemoveExercise(exercise)
+                  : null,
+            )
+          : null,
       children: <Widget>[
         if (last != null && last.sets.isNotEmpty) ...<Widget>[
           const SizedBox(height: 6),
@@ -1322,6 +1460,54 @@ class _LiveExercise extends StatelessWidget {
     return exercise.measure == SetMeasure.seconds
         ? 'Target: ${targets.first} per set'
         : 'Target: ${targets.first} reps per set';
+  }
+}
+
+/// "ADDED BY YOU" over an exercise he added, with "Remove exercise" beside
+/// it while nothing is entered in the exercise. The prototype's
+/// `.wx-addbar`.
+class _AddedBar extends StatelessWidget {
+  const _AddedBar({
+    required this.index,
+    required this.exercise,
+    required this.closed,
+    required this.onRemove,
+  });
+
+  final int index;
+  final SessionExercise exercise;
+  final bool closed;
+
+  /// Null while it cannot be removed: the button is then not there.
+  final VoidCallback? onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = FsColors.of(context);
+    return Wrap(
+      spacing: 10,
+      runSpacing: 6,
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: <Widget>[
+        FsLabelCaps(
+          'Added by you',
+          key: ValueKey<String>('fs-added-by-you-$index'),
+          style: FsWorkoutText.statLabel,
+          color: colors.highlight,
+        ),
+        if (onRemove != null)
+          _Closed(
+            closed: closed,
+            child: FsButton.mini(
+              key: ValueKey<String>('fs-remove-exercise-$index'),
+              label: 'Remove exercise',
+              semanticLabel: 'Remove ${exercise.name}, which is empty',
+              onPressed: onRemove,
+            ),
+          ),
+      ],
+    );
   }
 }
 

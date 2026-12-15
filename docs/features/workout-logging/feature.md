@@ -354,7 +354,7 @@ Android gave each inexact alarm a window of three quarters of the time that was 
 **What he sees, as proposed.** Each item is either proposed here, or waits on the open record named beside it.
 
 1. **Swaps.** "Alt" on a lift that has alternates in `seed/alternates.json`, with the seed's own line that the swaps are general guidance and not medical advice. Which reasons he may pick from (equipment and low impact only, or the body areas too): **BLOCKED** on record `2026-12-06-workout-swaps`. Proposed whatever it decides: a swap holds for that session only, and a lasting swap is plan setup's (FNS-007); on a lift where he tapped Stop · Pain (FNS-008, if built) no Alt is offered, so its two outcomes stand; the session stores the movement he did, with the planned one beside it, so "last time" follows the lift he actually did (U3); the reason he picked by is never stored; the planned movement and the fact of a swap stay on the phone, and a workout that is sent or shared carries only the movement he did.
-2. **Add an exercise.** Whether he can add one, and whether he can log a workout of his own beside his plan: **BLOCKED** on record `2026-12-06-workout-add-exercise-and-own-workouts`.
+2. **Add an exercise.** Whether he can add one, and whether he can log a workout of his own beside his plan: **BLOCKED** on record `2026-12-06-workout-add-exercise-and-own-workouts`. Adding one is built ahead on the record's choice A, in the section "add an exercise to today's workout" below, and waits on the same answer.
 3. **Warm-up and cool-down.** Proposed: the day's warm-up movements (the `warmup` list of each day in `seed/workouts.json`, already in the app's bundled copy) above the first exercise, and the theme's warm-up and cool-down text (`warmup` and `finisher` in `seed/workout-themes.json`, copied into the app the same way, L11) above and below the exercises, as an overview to read: nothing to tick, nothing stored. Each warm-up movement's name opens its exercise page. A timer for a warm-up hold is FNS-009's open item and is not proposed here. FNS-007 leaves applying his restrictions to warm-ups to a feature of its own, with no contract, so the list is shown as the program wrote it and claims nothing about his restrictions. Whose voice the text speaks in: **BLOCKED** on record `2026-12-06-workout-coach-voice`.
 4. **Warm-up sets.** Whether he can log warm-up sets, and whether they count: **BLOCKED** on record `2026-12-06-workout-warm-up-sets`. Under its pick, rows marked "W1", "W2" above the working sets never count toward pounds moved, sets logged, a PR or "last time".
 5. **Personal records.** Whether the summary marks a PR, and what counts as one: **BLOCKED** on record `2026-12-06-workout-personal-records`. Proposed whatever it decides: worked out on his phone from his own finished workouts, by movement, from working sets with reps, never warm-ups; no points.
@@ -381,6 +381,40 @@ Android gave each inexact alarm a window of three quarters of the time that was 
 **Planned tests**, for whatever the records choose: both stores for each new row and its rules, with close and reopen on a real SQLite file; widget tests of each new control with a screen reader and at text scale 1.3; the migration from every earlier version; golden images in dark and light for each changed page.
 
 **Not verified:** nothing in this section is built or run.
+
+## Proposed addition, written after the approval: add an exercise to today's workout
+
+**This section is not approved, and the choice it is built on is not made.** It is built ahead on Claude's pick, choice A of the open record [`2026-12-06-workout-add-exercise-and-own-workouts`](../../decisions/2026-12-06-workout-add-exercise-and-own-workouts.md). It may be merged only after the maintainer answers that record with the same choice. Everything above stands as written.
+
+**What he can do**
+
+- **Add an exercise.** While a workout is in progress, "+ Add exercise" stands under the last exercise. It opens the movement library as a list he can search by name, by kind of movement and by muscle. He picks one and sets three numbers: sets (1 to 12), reps per set (at least 1) and rest in seconds (15 to 600). They start at 3, 10 and 90. The exercise goes to the end of the workout.
+- **It is marked "Added by you"**, and otherwise works as any other exercise: set rows, "Add set", a rest timer, and "last time", which is found by its movement.
+- **Remove an exercise he added, while it is empty.** "Remove exercise" is there for as long as nothing is entered in any of its sets. Once anything is typed, also a zero, it is gone until he clears it. An exercise of the plan is never removed.
+- **An exercise already in the workout is not offered again.** The list shows it with "In this workout already" and it cannot be picked.
+- **The picker says what is not checked:** "An exercise you add is not checked against any injury or limit. Choose one you can do safely." FNS-007 leaves applying his restrictions to added exercises to a feature of its own.
+- **Nothing changes in a finished workout**, and it holds for this session only: his plan is as it was.
+- **No workouts of his own** and no exercise typed by name; those are choice B.
+
+**How it is built**
+
+- **The list.** Each name the library shows for his equipment is listed once, sorted, with "Rest Day" left out. Where two movements share a shown name, the one his program uses stands for it, so "last time" finds what he logged in the plan.
+- **No change to the database.** The exercise is one more row in the session's exercise table with its sets, written in one transaction. Its prescription is written as the program writes one ("3 x 10 (rest 90 sec)"), and is read back by the same code. That he added it is one row in the phone's existing key and value settings table, `workout_added_exercise:` and the exercise's id. It is removed with the exercise. It could become a column in a later version of the database, once S4a's versions 5 and 6 are merged.
+- **The store decides, not the screen.** The store adds nothing to a finished session, or a movement that is in it already; it removes an exercise only if he added it, nothing is entered in it and the session is not finished. Both changes take their turn in the session's write queue, so "Remove exercise" tapped a moment after typing removes nothing.
+- **The sheet stays open until the exercise is stored.** If it cannot be, it says "That did not save. Try again." and keeps what he picked. So an added exercise that failed never stands on the page, and has nothing to hold Finish up with. The section above proposed that it would hold Finish up.
+- **While the workout is being finished**, neither button takes a tap.
+- **The phone's clock and icons** are dark over the sheet in the light appearance, since the sheet covers the app's dark header.
+
+**Limits, stated plainly**
+
+- **Sets are counted in reps only.** Many movements in the library are stretches, holds or runs, and he can add one only as reps. Whether he can choose seconds is the open record [`2026-12-15-added-exercise-counted-in-seconds`](../../decisions/2026-12-15-added-exercise-counted-in-seconds.md).
+- The finished summary lists an added exercise like any other and does not say he added it.
+- Nothing limits how many exercises he adds. The prototype stops at 20.
+- After a removal the places of the remaining exercises can have a gap. Their order is kept.
+
+**Tests:** the rules against both stores in `workout_repository_contract.dart`; add, close and reopen on a real SQLite file in `drift_workout_repository_test.dart`; `add_exercise_test.dart` for the list, the sheet, the page, a save that fails or is held, 3.12 times the text size on a 375 by 667 point screen, and six images in dark and light, **not approved**. The device pair is `integration_test/workout_exercise_restart_1_add_test.dart` and `_2_verify_test.dart`; both passed on the Android emulator (Android 16) on 2026-12-15.
+
+**Not verified:** a phone; iOS; a screen reader on a device.
 
 ## Proposed addition, written after the approval: the rest of Train
 

@@ -11,6 +11,7 @@ import '../../../core/local_date.dart';
 import '../application/rest_alert_keeper.dart';
 import '../data/workout_library.dart';
 import '../data/workout_repository.dart';
+import '../domain/exercise_choice.dart';
 import '../domain/prescription.dart';
 import '../domain/workout_plan.dart';
 import '../domain/workout_session.dart';
@@ -233,6 +234,32 @@ enum SetRemoval {
   failed,
 }
 
+/// What asking the store to add an exercise did.
+enum ExerciseAdd {
+  /// The exercise is in the workout, and stored.
+  added,
+
+  /// The store was reached and did not take it: the workout has that
+  /// movement already, or is finished.
+  refused,
+
+  /// It could not be stored. Nothing was added.
+  failed,
+}
+
+/// What asking the store to remove an exercise he added did.
+enum ExerciseRemoval {
+  /// The exercise is gone from the store.
+  removed,
+
+  /// The store was reached and kept it: it was not one he added, or
+  /// something is entered in it, or the workout is finished.
+  kept,
+
+  /// The store could not be reached. The exercise is still there.
+  failed,
+}
+
 /// What a tap on Amen in the workout prayer did.
 enum StartOutcome {
   /// The session is started and stored.
@@ -277,6 +304,9 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
   String? _lastTimesSession;
   Map<String, LastTime> _lastTimes = const <String, LastTime>{};
 
+  /// The movements [_lastTimes] was looked up for.
+  Set<String> _lastTimesFor = const <String>{};
+
   @override
   Future<WorkoutView> build() async {
     _writes = ref.watch(workoutWritesProvider);
@@ -288,14 +318,20 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
     // opens even when the plan or the program cannot be read.
     final session = await ref.watch(sessionForDayProvider(day).future);
     if (session != null) {
-      if (session.id != _lastTimesSession) {
-        // Looked up once per session, by movement id.
+      final movements = <String>{
+        for (final exercise in session.exercises) exercise.movementId,
+      };
+      if (session.id != _lastTimesSession ||
+          !_lastTimesFor.containsAll(movements)) {
+        // Looked up once per session, by movement id, and again when he
+        // adds an exercise.
         _lastTimes = await store.workouts.lastTimes(
           store.ownerId,
           before: session.day,
-          movementIds: session.exercises.map((e) => e.movementId),
+          movementIds: movements,
         );
         _lastTimesSession = session.id;
+        _lastTimesFor = movements;
       }
       return WorkoutView(
         day: day,
@@ -518,6 +554,107 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
     });
     if (!reached) return SetRemoval.failed;
     return removed ? SetRemoval.removed : SetRemoval.kept;
+  }
+
+  /// The exercises he can add to [session], named for the equipment of his
+  /// plan. Throws if the library or the plan cannot be read.
+  Future<List<ExerciseChoice>> exercisesToAdd(WorkoutSession session) async {
+    final libraryLoading = ref.read(workoutLibraryProvider.future);
+    final planLoading = ref.read(workoutPlanProvider.future);
+    final library = await libraryLoading;
+    final plan = await planLoading;
+    return exerciseChoices(
+      <ListedMovement>[
+        for (final movement in library.movements)
+          (
+            id: movement.id,
+            name: library.nameFor(movement.id, plan.equipment),
+            pattern: movement.pattern,
+            muscles: movement.muscles,
+          ),
+      ],
+      inProgram: movementsOf(library.days),
+      inWorkout: <String>{
+        for (final exercise in session.exercises) exercise.movementId,
+      },
+    );
+  }
+
+  /// Adds one exercise under the last one of [session], with the sets, reps
+  /// and rest he picked, and says what became of it.
+  ///
+  /// The session takes its own copy of the exercise, as it does of the
+  /// plan's when it is started: the shown name, whether a set needs a
+  /// weight, and a prescription written as the program writes one.
+  ///
+  /// It takes its turn behind every change already made.
+  Future<ExerciseAdd> addExercise(
+    WorkoutSession session, {
+    required String movementId,
+    required int sets,
+    required int reps,
+    required int restSeconds,
+  }) async {
+    // All of it taken from the ref before the first wait: see [_write].
+    final workouts = _workouts;
+    final newId = ref.read(eventIdProvider);
+    final libraryLoading = ref.read(workoutLibraryProvider.future);
+    final planLoading = ref.read(workoutPlanProvider.future);
+    final WorkoutLibrary library;
+    final WorkoutPlan plan;
+    try {
+      library = await libraryLoading;
+      plan = await planLoading;
+    } catch (_) {
+      return ExerciseAdd.failed;
+    }
+    final prescription = addedPrescription(
+      sets: sets,
+      reps: reps,
+      restSeconds: restSeconds,
+    );
+    final asked = parseSets(prescription)!;
+    final exercise = SessionExercise(
+      id: newId(),
+      // The store gives it its place.
+      position: session.exercises.length,
+      movementId: movementId,
+      name: library.nameFor(movementId, plan.equipment),
+      prescription: prescription,
+      measure: asked.measure,
+      weightMode: library.weightModeOf(movementId, plan.equipment),
+      restBaseSeconds: restBaseFor(prescription),
+      sets: <SessionSet>[
+        for (var i = 0; i < asked.count; i++)
+          SessionSet(id: newId(), position: i, target: asked.targets[i]),
+      ],
+      added: true,
+    );
+    var added = false;
+    final reached = await _write(() async {
+      added = await workouts.addExercise(session.id, exercise);
+    });
+    if (!reached) return ExerciseAdd.failed;
+    return added ? ExerciseAdd.added : ExerciseAdd.refused;
+  }
+
+  /// Removes an exercise he added, if nothing is entered in it, and says
+  /// what became of it. Like [removeSet], it takes its turn behind every
+  /// change already made, and the page does not ask for it while something
+  /// he typed in the exercise could not be stored.
+  Future<ExerciseRemoval> removeExercise(SessionExercise exercise) async {
+    final workouts = _workouts;
+    final alerts = _alerts;
+    var removed = false;
+    final reached = await _write(() async {
+      removed = await workouts.removeExercise(exercise.id);
+    });
+    if (!reached) return ExerciseRemoval.failed;
+    if (!removed) return ExerciseRemoval.kept;
+    _rest.remove(exercise.id);
+    // A rest that was running for it goes with it, and its alert too.
+    unawaited(alerts.sync());
+    return ExerciseRemoval.removed;
   }
 
   /// Where [exercise]'s rest timer stands as far as this page knows: the

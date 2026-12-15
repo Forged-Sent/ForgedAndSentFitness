@@ -206,6 +206,44 @@ void main() {
       expect(await reopened.workouts.removeSet('extra-2'), isTrue);
     });
 
+    test('add two exercises, remove one, close the database, reopen: the '
+        'other is there as he left it, still marked as added', () async {
+      final folder = await temporaryFolder();
+      final first = await openLocalStoreIn(folder, background: false);
+      final owner = first.ownerId;
+      await first.workouts.startSession(
+        newSession('s1', DateTime(2026, 11, 12, 18, 10), owner: owner),
+      );
+      await first.workouts.addExercise(
+        's1',
+        exercise('curl', position: 0, movementId: 'Barbell Curl'),
+      );
+      await first.workouts.addExercise(
+        's1',
+        exercise('dips', position: 0, movementId: 'Dips'),
+      );
+      await first.workouts.setReps('dips-s0', 9);
+      await first.workouts.removeExercise('curl');
+      await first.close();
+
+      final reopened = await openLocalStoreIn(folder, background: false);
+      addTearDown(reopened.close);
+
+      final exercises =
+          (await reopened.workouts.watchSession(owner, nov12).first)!.exercises;
+      expect(exercises.map((e) => (e.id, e.added)), <(String, bool)>[
+        ('s1-squat', false),
+        ('s1-plank', false),
+        ('dips', true),
+      ]);
+      expect(exercises.last.sets.first.reps, 9);
+      // The reopened store still knows which one he added.
+      expect(await reopened.workouts.removeExercise('s1-plank'), isFalse);
+      expect(await reopened.workouts.removeExercise('dips'), isFalse);
+      await reopened.workouts.setReps('dips-s0', null);
+      expect(await reopened.workouts.removeExercise('dips'), isTrue);
+    });
+
     test('finish, close the database, reopen: finished, and the Workout '
         'box is checked', () async {
       final folder = await temporaryFolder();
