@@ -258,10 +258,14 @@ class TestWorkoutRepository extends MemoryWorkoutRepository {
   }
 
   @override
-  Future<bool> swapExercise(String exerciseId, SwapLift lift) async {
+  Future<bool> swapExercise(
+    String exerciseId,
+    SwapLift lift, {
+    required String Function() newId,
+  }) async {
     await _held?.future;
     _refuse();
-    return super.swapExercise(exerciseId, lift);
+    return super.swapExercise(exerciseId, lift, newId: newId);
   }
 
   @override

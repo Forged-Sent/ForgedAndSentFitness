@@ -456,8 +456,8 @@ The lift he picks takes the place of the other: its name, whether it needs a wei
 **The rules:**
 
 - **Only while nothing is entered in the lift.** Once a set holds reps, a weight or a tick, "Alt" is gone, and the store refuses a swap too: what he logged stays with the lift he did it on. Emptied again, "Alt" is back.
-- A lift this workout already holds is not offered, and the store refuses it, so no movement stands in it twice.
-- From his pick until the page shows the new lift, the old one's boxes take nothing.
+- A lift this workout already holds is not offered, and the store refuses it, so no movement stands in it twice. Nor is a lift of today's plan he has swapped out: it has its own place, which can always get it back.
+- From his pick until the page shows the new lift, the old one's boxes take nothing. What he typed there just before is waited for, and if it did not save the lift stays. The store gives the new lift's rows ids of their own, so a late change to the old lift's rows is never stored for the new one.
 - The sets keep the plan's words, also where the seed lists a lift that is held for a time in place of one done for reps. What they should ask for then is the open record [`2026-12-15-swap-between-reps-and-time`](../../decisions/2026-12-15-swap-between-reps-and-time.md).
 - Under "No Barbell" and "No Cable or Machine" a lift whose name in his equipment asks for what is missing takes its name with other equipment: "Dumbbell Floor Press", not "Barbell Floor Press".
 - No reason is stored. A finished workout cannot be swapped.

@@ -241,43 +241,53 @@ class MemoryWorkoutRepository implements WorkoutRepository {
   });
 
   @override
-  Future<bool> swapExercise(String exerciseId, SwapLift lift) =>
-      _inTurn(() async {
-        for (var i = 0; i < _sessions.length; i++) {
-          final session = _sessions[i];
-          // A finished session is locked.
-          if (session.finished) continue;
-          final found = session.exercises.where((e) => e.id == exerciseId);
-          if (found.isEmpty) continue;
-          if (!found.first.canSwap ||
-              session.exercises.any(
-                (e) => e.id != exerciseId && e.movementId == lift.movementId,
-              )) {
-            return false;
-          }
-          _sessions[i] = _withExercises(session, <SessionExercise>[
-            for (final exercise in session.exercises)
-              exercise.id == exerciseId
-                  ? SessionExercise(
-                      id: exercise.id,
-                      position: exercise.position,
-                      movementId: lift.movementId,
-                      name: lift.name,
-                      prescription: exercise.prescription,
-                      measure: exercise.measure,
-                      weightMode: lift.weightMode,
-                      restBaseSeconds: exercise.restBaseSeconds,
-                      restEndsAtUtc: exercise.restEndsAtUtc,
-                      restPausedSeconds: exercise.restPausedSeconds,
-                      sets: exercise.sets,
-                    )
-                  : exercise,
-          ]);
-          _changes.add(null);
-          return true;
-        }
+  Future<bool> swapExercise(
+    String exerciseId,
+    SwapLift lift, {
+    required String Function() newId,
+  }) => _inTurn(() async {
+    for (var i = 0; i < _sessions.length; i++) {
+      final session = _sessions[i];
+      // A finished session is locked.
+      if (session.finished) continue;
+      final found = session.exercises.where((e) => e.id == exerciseId);
+      if (found.isEmpty) continue;
+      if (!found.first.canSwap ||
+          session.exercises.any(
+            (e) => e.id != exerciseId && e.movementId == lift.movementId,
+          )) {
         return false;
-      });
+      }
+      _sessions[i] = _withExercises(session, <SessionExercise>[
+        for (final exercise in session.exercises)
+          exercise.id == exerciseId
+              ? SessionExercise(
+                  id: exercise.id,
+                  position: exercise.position,
+                  movementId: lift.movementId,
+                  name: lift.name,
+                  prescription: exercise.prescription,
+                  measure: exercise.measure,
+                  weightMode: lift.weightMode,
+                  restBaseSeconds: exercise.restBaseSeconds,
+                  restEndsAtUtc: exercise.restEndsAtUtc,
+                  restPausedSeconds: exercise.restPausedSeconds,
+                  sets: List<SessionSet>.unmodifiable(<SessionSet>[
+                    for (final set in exercise.sets)
+                      SessionSet(
+                        id: newId(),
+                        position: set.position,
+                        target: set.target,
+                      ),
+                  ]),
+                )
+              : exercise,
+      ]);
+      _changes.add(null);
+      return true;
+    }
+    return false;
+  });
 
   /// Gives one exercise of the session at [index] the rows [sets].
   void _replaceSets(int index, String exerciseId, List<SessionSet> sets) {

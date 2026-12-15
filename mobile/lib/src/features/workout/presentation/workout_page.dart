@@ -273,14 +273,24 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
     SessionExercise exercise,
     WorkoutLibrary? library,
   ) {
-    if (!exercise.canSwap ||
-        exercise.sets.any((SessionSet set) => _unsavedIn(_unsaved, set))) {
+    if (!exercise.canSwap || _anyUnsavedIn(exercise)) {
       return false;
     }
-    final held = session.movementIds;
-    if (hasAlternates(exercise.movementId, without: held)) return true;
+    if (hasAlternates(
+      exercise.movementId,
+      without: notOffered(library, session),
+    )) {
+      return true;
+    }
     return library != null && plannedLiftOf(library, session, exercise) != null;
   }
+
+  /// True if anything he entered in [exercise], a tick too, could not be
+  /// stored and has not been stored since.
+  bool _anyUnsavedIn(SessionExercise exercise) => exercise.sets.any(
+    (SessionSet set) =>
+        _unsavedIn(_unsaved, set) || _unsaved.contains(_tickChange(set)),
+  );
 
   /// Shows what he can do in place of [exercise], and puts what he picks
   /// there, for this session only.
@@ -299,34 +309,52 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
       if (!mounted || _boxesClosed(session)) return;
       final lift = await showSwapDialog(context, exercise.name, groups);
       if (!mounted || lift == null || _boxesClosed(session)) return;
-      // Until the page shows the lift he picked, the rows of the old one take
-      // nothing: what he typed there would be stored for the new one.
-      setState(() => _swapping[exercise.id] = lift.movementId);
-      final stored = model.swap(exercise, lift);
-      _track(_swapChange(exercise), stored);
-      unawaited(
-        stored
-            .then((bool reached) async {
-              // Kept as it was, or not stored: its rows open again. A swap that
-              // was made opens them when the page is drawn with the new lift.
-              final now = reached ? await model.storedSession() : null;
-              final swapped =
-                  now != null &&
-                  now.exercises.any(
-                    (e) =>
-                        e.id == exercise.id && e.movementId == lift.movementId,
-                  );
-              if (!swapped && mounted) {
-                setState(() => _swapping.remove(exercise.id));
-              }
-            })
-            .catchError((Object _) {
-              if (mounted) setState(() => _swapping.remove(exercise.id));
-            }),
-      );
+      await _putInPlace(exercise, lift);
     } finally {
       _choosing = false;
     }
+  }
+
+  /// Puts [lift] in [exercise]'s place. Until the page shows it, the rows of
+  /// the old lift take nothing.
+  Future<void> _putInPlace(SessionExercise exercise, SwapLift lift) async {
+    setState(() => _swapping[exercise.id] = lift.movementId);
+    // What he typed in a row a moment ago may still be on its way to the
+    // store, and may yet fail. The store would then hold an empty row, and
+    // the swap would take away the box that still shows what he typed. So
+    // the answers come first, as for a row he removes.
+    Future<void> answered;
+    do {
+      answered = _answered;
+      await answered;
+    } while (!identical(answered, _answered));
+    if (!mounted) return;
+    if (_anyUnsavedIn(exercise)) {
+      setState(() => _swapping.remove(exercise.id));
+      return;
+    }
+    final model = _model;
+    final write = model.swap(exercise, lift);
+    _track(_swapChange(exercise), write);
+    final reached = await write;
+    if (!mounted) return;
+    // Where the swap was made, the rows open when the page is drawn with
+    // the new lift. Where it could not be stored, or the store kept the
+    // lift as it is, they open again now.
+    var kept = !reached;
+    if (reached) {
+      try {
+        final now = await model.storedSession();
+        kept =
+            now == null ||
+            !now.exercises.any(
+              (e) => e.id == exercise.id && e.movementId == lift.movementId,
+            );
+      } catch (_) {
+        // Not known: the rows stay closed until the page is drawn again.
+      }
+    }
+    if (kept && mounted) setState(() => _swapping.remove(exercise.id));
   }
 
   /// The lifts on their way into an exercise's place, by exercise id: the

@@ -83,12 +83,20 @@ abstract interface class WorkoutRepository {
   /// keeps its place, its prescription, its sets' targets and its rest
   /// timer, and the plan is not touched. True if it was swapped.
   ///
+  /// Its empty rows get new ids, from [newId]. So a change to one of the old
+  /// lift's rows that is still on its way when the swap is made finds no row,
+  /// and is never stored for the new lift.
+  ///
   /// Nothing is swapped, and the answer is false, when anything is entered
   /// in one of the exercise's sets, as the store holds them at that moment:
   /// what he logged stays with the lift he did it on. Nor when another
   /// exercise of the session is that movement already, or when the session
   /// is finished or does not exist.
-  Future<bool> swapExercise(String exerciseId, SwapLift lift);
+  Future<bool> swapExercise(
+    String exerciseId,
+    SwapLift lift, {
+    required String Function() newId,
+  });
 
   /// Stores an exercise's rest timer: its full length, and either the
   /// instant it reaches zero (running), the seconds left (paused), or

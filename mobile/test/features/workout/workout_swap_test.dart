@@ -248,6 +248,66 @@ void main() {
       final first = await _first(tester, app);
       expect(first.movementId, 'Goblet Squat');
       expect(first.sets.first.reps, 10);
+      final other = (await app.savedSession(tester, _monday))!.exercises[1];
+      expect(other.sets.first.reps, 8);
+    });
+
+    testWidgets('what he typed a moment before that then does not save keeps '
+        'the lift, and Finish is not stuck', (tester) async {
+      final app = await started(tester);
+      final workouts = app.store.workouts as TestWorkoutRepository;
+      workouts.hold();
+      await typeNumber(tester, weightField(0, 0), '135');
+      workouts.failNextWrite = true;
+      // "Alt" is still offered: the store has not answered yet.
+      if (_alt(0).evaluate().isNotEmpty) await _swapSquat(tester);
+      workouts.release();
+      await tester.pumpAndSettle();
+
+      final first = await _first(tester, app);
+      expect(first.movementId, 'Back Squat');
+      // The box still shows what he typed, so he can enter it again.
+      await typeNumber(tester, weightField(0, 0), '140');
+      expect((await _first(tester, app)).sets.first.weightLb, 140);
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey<String>('fs-workout-save-failed')),
+        findsNothing,
+      );
+    });
+
+    testWidgets('a lift of today\'s plan he swapped out is not offered in '
+        'another one\'s place', (tester) async {
+      final app = await started(tester);
+      final planned = (await app.savedSession(tester, _monday))!;
+      await _swapSquat(tester);
+      for (var place = 1; place < planned.exercises.length; place++) {
+        await tester.scrollUntilVisible(
+          repsField(place, 0),
+          150,
+          scrollable: workoutScrollable,
+        );
+        if (_alt(place).evaluate().isEmpty) continue;
+        await _tapOnPage(tester, _alt(place));
+        final offered = tester
+            .widgetList<FsButton>(
+              find.byWidgetPredicate(
+                (Widget w) =>
+                    w.key is ValueKey<String> &&
+                    (w.key! as ValueKey<String>).value.startsWith(
+                      'fs-swap-option-',
+                    ),
+                skipOffstage: false,
+              ),
+            )
+            .map((b) => b.label);
+        for (final lift in planned.exercises) {
+          expect(offered, isNot(contains(lift.name)));
+        }
+        await tester.ensureVisible(_keep);
+        await tester.tap(_keep);
+        await tester.pumpAndSettle();
+      }
     });
 
     testWidgets('a swap that could not be stored opens the boxes again', (

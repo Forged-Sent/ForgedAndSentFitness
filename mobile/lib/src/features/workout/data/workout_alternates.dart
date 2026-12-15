@@ -16,8 +16,7 @@ const Map<String, (List<String> words, String setup)> _missing =
     };
 
 /// Whether the seed lists any alternate for [movementId] that is not in
-/// [without], under missing equipment or low impact. Reads no plan and no
-/// program.
+/// [without], under missing equipment or low impact.
 bool hasAlternates(String movementId, {required Set<String> without}) =>
     (swapAlternates[movementId] ?? const <String, List<String>>{}).values.any(
       (List<String> ids) => ids.any((String id) => !without.contains(id)),
@@ -25,8 +24,8 @@ bool hasAlternates(String movementId, {required Set<String> without}) =>
 
 /// What he can pick in place of [movementId]: the seed's alternates under
 /// each reason, missing equipment first, named for [equipment]. The
-/// movements in [without], which the session holds already, are left out,
-/// and so is a reason with nothing left under it.
+/// movements in [without], which the session holds already or the plan has
+/// today, are left out, and so is a reason with nothing left under it.
 List<SwapGroup> alternatesFor(
   WorkoutLibrary library,
   String movementId,

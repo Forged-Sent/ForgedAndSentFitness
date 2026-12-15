@@ -284,7 +284,11 @@ class DriftWorkoutRepository implements WorkoutRepository {
   }
 
   @override
-  Future<bool> swapExercise(String exerciseId, SwapLift lift) {
+  Future<bool> swapExercise(
+    String exerciseId,
+    SwapLift lift, {
+    required String Function() newId,
+  }) {
     return _db.transaction(() async {
       final exercise = await _exerciseInOpenSession(exerciseId);
       if (exercise == null) return false;
@@ -320,6 +324,13 @@ class DriftWorkoutRepository implements WorkoutRepository {
           weightMode: Value<String>(lift.weightMode.name),
         ),
       );
+      final rows = await (_db.select(
+        _db.workoutSets,
+      )..where((t) => t.exerciseId.equals(exerciseId))).get();
+      for (final row in rows) {
+        await (_db.update(_db.workoutSets)..where((t) => t.id.equals(row.id)))
+            .write(WorkoutSetsCompanion(id: Value<String>(newId())));
+      }
       return true;
     });
   }

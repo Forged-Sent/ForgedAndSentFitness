@@ -38,15 +38,19 @@ void main() {
     // The lift that stands first is the first one the seed lists for the
     // plan's own first lift, done in the plan's words.
     final own = library.dayFor(plan, today).workout!.exercises.first;
-    expect(lift.movementId, swapAlternates[own.movementId]!.values.first.first);
+    final plannedToday = <String>{
+      for (final e in library.dayFor(plan, today).workout!.exercises)
+        e.movementId,
+    };
+    expect(
+      lift.movementId,
+      swapAlternates[own.movementId]!.values
+          .expand((ids) => ids)
+          .firstWhere((id) => !plannedToday.contains(id)),
+    );
     expect(lift.prescription, own.prescription);
-    for (final day in <LocalDate>[today, today.addDays(7)]) {
-      final planned = library.dayFor(plan, day).workout!.exercises;
-      expect(
-        planned.map((e) => e.movementId),
-        isNot(contains(lift.movementId)),
-        reason: 'the plan of ${day.iso} holds its own lifts',
-      );
-    }
+    // Next week the same day of the plan opens on the plan's own lift.
+    final next = library.dayFor(plan, today.addDays(7)).workout!.exercises;
+    expect(next.first.movementId, own.movementId);
   });
 }

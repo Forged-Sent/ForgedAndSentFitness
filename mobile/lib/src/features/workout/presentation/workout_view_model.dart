@@ -545,7 +545,6 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
       ref.read(storedPlanProvider.future),
     ).wait.timeout(const Duration(seconds: 3));
     final equipment = plan?.equipment ?? WorkoutPlan.defaultEquipment;
-    final held = session.movementIds;
     final planned = plannedLiftOf(library, session, exercise);
     return <SwapGroup>[
       if (planned != null)
@@ -560,7 +559,12 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
             ),
           ],
         ),
-      ...alternatesFor(library, exercise.movementId, equipment, without: held),
+      ...alternatesFor(
+        library,
+        exercise.movementId,
+        equipment,
+        without: notOffered(library, session),
+      ),
     ];
   }
 
@@ -572,7 +576,8 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
   /// moment before is stored first and then keeps the lift as it is.
   Future<bool> swap(SessionExercise exercise, SwapLift lift) {
     final workouts = _workouts;
-    return _write(() => workouts.swapExercise(exercise.id, lift));
+    final newId = ref.read(eventIdProvider);
+    return _write(() => workouts.swapExercise(exercise.id, lift, newId: newId));
   }
 
   /// Where [exercise]'s rest timer stands as far as this page knows: the
@@ -717,6 +722,19 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
 
 /// The heading over the plan's own lift in the list of swaps.
 const String backToThePlan = 'Today\u2019s plan';
+
+/// The movements no swap offers in [session]: those it holds, so none stands
+/// in it twice, and those the program has on its plan day, also one he has
+/// swapped out. Each of those has its own place, which can then always get
+/// it back.
+Set<String> notOffered(WorkoutLibrary? library, WorkoutSession session) =>
+    <String>{
+      ...session.movementIds,
+      if (library != null && session.program == WorkoutLibrary.program)
+        for (final workout in library.days)
+          if (workout.day == session.planDay)
+            for (final planned in workout.exercises) planned.movementId,
+    };
 
 /// The movement the plan has where [exercise] stands now, if he swapped it
 /// in and the plan's own is not in the session; else null.
