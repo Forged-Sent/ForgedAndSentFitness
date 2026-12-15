@@ -52,10 +52,20 @@ final storedWeekOrderProvider = StreamProvider.family<WeekOrder?, LocalDate>((
 /// The order of the days of the week that holds [day] under [plan]: the
 /// [stored] one if it counts under it ([WeekOrder.holdsUnder]), else the
 /// plan's own.
-WeekOrder weekOrderUnder(WorkoutPlan plan, LocalDate day, WeekOrder? stored) =>
-    stored != null && stored.holdsUnder(plan)
-    ? stored
-    : WeekOrder.planned(day, plan);
+WeekOrder weekOrderUnder(
+  WorkoutLibrary library,
+  WorkoutPlan plan,
+  LocalDate day,
+  WeekOrder? stored,
+) {
+  bool inProgram(LocalDate day) => switch (library.dayFor(plan, day).kind) {
+    PlanDayKind.before || PlanDayKind.over => false,
+    _ => true,
+  };
+  return stored != null && stored.holdsUnder(plan, inProgram)
+      ? stored
+      : WeekOrder.planned(day, plan);
+}
 
 /// "Plan starts Monday, November 16" and the like: the prototype's
 /// `rowLabel`.
@@ -90,6 +100,9 @@ WeekOrder weekOrderUnder(WorkoutPlan plan, LocalDate day, WeekOrder? stored) =>
 /// Before the plan starts and after it ends, Train's own words for the day:
 /// "Plan starts Monday", "Plan complete".
 ///
+/// Null once a workout was started today, whatever the plan says of the day
+/// now: the box then leads to that workout.
+///
 /// Null for a member with no plan yet: nothing says which days are his.
 /// Null, too, if the plan or the program cannot be read. Today must still
 /// open then, and Train is where that failure shows.
@@ -98,6 +111,9 @@ final dayWithoutWorkoutProvider = FutureProvider<String?>((ref) async {
   try {
     final plan = await ref.watch(storedPlanProvider.future);
     if (plan == null) return null;
+    if (await ref.watch(sessionForDayProvider(today).future) != null) {
+      return null;
+    }
     final library = await ref.watch(workoutLibraryProvider.future);
     final stored = await ref.watch(
       storedWeekOrderProvider(mondayOf(today)).future,
@@ -105,7 +121,7 @@ final dayWithoutWorkoutProvider = FutureProvider<String?>((ref) async {
     final planDay = library.dayFor(
       plan,
       today,
-      weekOrderUnder(plan, today, stored),
+      weekOrderUnder(library, plan, today, stored),
     );
     if (planDay.isTrain) return null;
     return planDay.isRest ? 'Rest day' : planDayLabel(planDay, plan).title;
@@ -345,7 +361,7 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
     final planDay = library.dayFor(
       plan,
       day,
-      weekOrderUnder(plan, day, stored),
+      weekOrderUnder(library, plan, day, stored),
     );
     final plannedLabels = planDay.isTrain
         ? supersetLabels(
@@ -419,7 +435,7 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
     } catch (_) {
       return StartOutcome.failed;
     }
-    final order = weekOrderUnder(plan, day, stored);
+    final order = weekOrderUnder(library, plan, day, stored);
     final planDay = library.dayFor(plan, day, order);
     final workout = planDay.workout;
     if (!planDay.isTrain || workout == null) return StartOutcome.failed;

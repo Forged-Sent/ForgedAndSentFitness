@@ -77,6 +77,14 @@ void main() {
       expect(reset(order, today: wednesday).isPlanned, isTrue);
     });
 
+    test('two trades that cancel each other are not something to undo', () {
+      final order = planned
+          .trade(monday, tuesday)
+          .trade(wednesday, friday)
+          .trade(wednesday, friday);
+      expect(reset(order, today: tuesday), order);
+    });
+
     test('a trade stays if a past day\'s session came through it', () {
       // Friday's session went to Saturday, and from there to Monday.
       final order = planned.trade(friday, saturday).trade(monday, saturday);
@@ -118,6 +126,28 @@ void main() {
                 expect(after, order);
               }
               expect(after.reset(canMove), after);
+              // Each trade still there that he could undo would change a
+              // past day if it were undone alone, or change nothing.
+              for (var i = 0; i < after.trades.length; i++) {
+                final (a, b) = after.trades[i];
+                if (!canMove(a) || !canMove(b)) continue;
+                var without = planned;
+                for (var j = 0; j < after.trades.length; j++) {
+                  if (j == i) continue;
+                  without = without.trade(
+                    after.trades[j].$1,
+                    after.trades[j].$2,
+                  );
+                }
+                final past = days.where((day) => !canMove(day));
+                expect(
+                  past.any(
+                        (day) => without.sourceOf(day) != after.sourceOf(day),
+                      ) ||
+                      after == order,
+                  isTrue,
+                );
+              }
             }
           }
         }
@@ -161,8 +191,11 @@ void main() {
             .replaceAll(saturday.iso, sunday.iso),
       )!;
       expect(stored.sourceOf(friday), sunday);
-      expect(stored.holdsUnder(plan), isFalse);
-      expect(planned.trade(friday, saturday).holdsUnder(plan), isTrue);
+      expect(stored.holdsUnder(plan, (_) => true), isFalse);
+      final allowed = planned.trade(friday, saturday);
+      expect(allowed.holdsUnder(plan, (_) => true), isTrue);
+      // Saturday is past the program's last day.
+      expect(allowed.holdsUnder(plan, (day) => day != saturday), isFalse);
     });
 
     test('a change of plan that moves days gives another key; a change of '

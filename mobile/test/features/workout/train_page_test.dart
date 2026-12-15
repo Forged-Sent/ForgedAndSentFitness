@@ -4,6 +4,7 @@ import 'package:forged_and_sent/src/core/local_date.dart';
 import 'package:forged_and_sent/src/design/fs_box_row.dart';
 import 'package:forged_and_sent/src/design/fs_chevron_row.dart';
 import 'package:forged_and_sent/src/features/today/presentation/today_page.dart';
+import 'package:forged_and_sent/src/features/workout/domain/week_order.dart';
 import 'package:forged_and_sent/src/features/workout/presentation/train_page.dart';
 import 'package:forged_and_sent/src/features/workout/presentation/workout_page.dart';
 
@@ -422,6 +423,8 @@ void main() {
       await pumpApp(tester, clock: clock);
       await openTab(tester, 'Train');
       await trade(tester, wednesday, saturday);
+      expect(titles(tester), isNot(planned));
+      expect(resetWeek, findsOneWidget);
       clock.time = DateTime(2026, 11, 16, 7);
       await backgroundAndResume(tester);
       expect(<String>[
@@ -536,21 +539,72 @@ void main() {
       expect(_weekRow(tester, saturday).title, 'Full Body B: Deadlift');
     });
 
-    testWidgets('a trade tapped in a week that is no longer this week is '
-        'refused, whichever way the clock went', (tester) async {
-      final clock = TestClock(DateTime(2026, 11, 11, 12));
-      await pumpApp(tester, clock: clock);
+    for (final (way, then) in <(String, DateTime)>[
+      ('back', DateTime(2026, 11, 6, 12)),
+      ('forward', DateTime(2026, 11, 17, 12)),
+    ]) {
+      testWidgets('a trade tapped once the clock went $way to another week is '
+          'refused, and no week changes', (tester) async {
+        final store = testStore();
+        final clock = TestClock(DateTime(2026, 11, 11, 12));
+        await pumpApp(tester, store: store, clock: clock);
+        await openTab(tester, 'Train');
+        await openMove(tester, wednesday);
+        clock.time = then;
+        await tapVisible(tester, target(friday));
+        await tester.pumpAndSettle();
+        expect(
+          find.text('One of these days can no longer be moved.'),
+          findsOneWidget,
+        );
+        for (final week in <LocalDate>[
+          monday.addDays(-7),
+          monday,
+          monday.addDays(7),
+        ]) {
+          expect(
+            await store.workouts.watchWeekOrder(store.ownerId, week).first,
+            isNull,
+          );
+        }
+      });
+    }
+
+    testWidgets('a workout started on a traded day stays in reach if the '
+        'trade can no longer be read', (tester) async {
+      final store = testStore();
+      final clock = TestClock(DateTime(2026, 11, 11, 7));
+      final app = await pumpApp(tester, store: store, clock: clock);
       await openTab(tester, 'Train');
-      await openMove(tester, wednesday);
-      clock.time = DateTime(2026, 11, 6, 12);
-      await tapVisible(tester, target(friday));
-      await tester.pumpAndSettle();
-      clock.time = DateTime(2026, 11, 11, 12);
+      await trade(tester, wednesday, saturday);
+      clock.time = DateTime(2026, 11, 14, 7);
       await backgroundAndResume(tester);
-      expect(
-        tester.widget<FsChevronRow>(target(friday)).title,
-        'Friday: Full Body C: Bench Press',
+      await tapVisible(tester, trainTodayRow);
+      await tester.pumpAndSettle();
+      await startWorkout(tester);
+
+      // The order is lost. Saturday is the plan's free day again.
+      final plan = await store.workouts.watchPlan(store.ownerId).first;
+      await store.workouts.changeWeekOrder(
+        store.ownerId,
+        monday,
+        (_, _) => WeekOrder.planned(monday, plan!),
       );
+      await relaunchApp(tester, app);
+      final box = tester.widget<FsBoxRow>(
+        find.byKey(const ValueKey<String>('fs-box-t_wo')),
+      );
+      expect(box.subtitle, isNot('Rest day'));
+      expect(box.onTap, isNotNull);
+      await openTab(tester, 'Train');
+      expect(
+        tester.widget<FsChevronRow>(trainTodayRow).title,
+        'Full Body B: Deadlift',
+      );
+      final row = _weekRow(tester, saturday);
+      expect(row.title, 'Full Body B: Deadlift');
+      expect(row.onTap, isNotNull);
+      expect(move(saturday), findsNothing);
     });
 
     testWidgets('while a trade is being stored, no second one is taken and '

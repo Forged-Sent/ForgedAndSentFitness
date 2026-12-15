@@ -428,7 +428,7 @@ Android gave each inexact alarm a window of three quarters of the time that was 
 
 **How it is built**
 
-- **No change to the database.** One row in the phone's existing key and value settings table holds one week's trades, in the order he made them. The row stays after the week, so a past week is not rewritten. A row that cannot be read, or that would move his weekly rest day, counts as no trade.
+- **No change to the database.** One row in the phone's existing key and value settings table holds one week's trades, in the order he made them. The row stays after the week, so a past week is not rewritten. A row that cannot be read, or that would move his weekly rest day or a day outside the program, counts as no trade. A workout he has started stays in reach on Train and Today even then: the day shows the workout he started.
 - **A workout cannot start from an order that has changed.** If he traded the day after the workout was taken from the plan, the store starts nothing.
 - **The store decides.** Which days may move is checked in the same step as the change. So a trade tapped after midnight, or after a workout was started, is refused and says so. One that cannot be stored changes nothing and says "That did not save. Try again."
 - **A change of plan sets trades aside.** The row names the plan it was made with (program, start, rest day, lifting days and fourth day) and counts only under that plan. There is no plan setup in the app yet. Clearing the trades for good when the plan changes, as the record asks, belongs to plan setup (FNS-007) and is not built.

@@ -22,6 +22,7 @@ class TrainDay {
     required this.detail,
     required this.done,
     required this.isToday,
+    this.hasSession = false,
     this.movedFrom,
     this.moveBar,
   });
@@ -41,6 +42,10 @@ class TrainDay {
 
   final bool isToday;
 
+  /// Whether a workout was started on the day. It is then what the day
+  /// shows and opens, whatever the plan says of the day now.
+  final bool hasSession;
+
   /// The day whose session this is, if he traded it here.
   final LocalDate? movedFrom;
 
@@ -50,10 +55,10 @@ class TrainDay {
   bool get canMove => moveBar == null;
 
   /// A day with a session opens the workout page.
-  bool get opens => planDay.isTrain;
+  bool get opens => planDay.isTrain || hasSession;
 
   /// Nothing to do on this day: drawn muted.
-  bool get dim => !planDay.isTrain;
+  bool get dim => !opens;
 }
 
 /// Everything Train shows.
@@ -122,11 +127,18 @@ class TrainViewModel extends AsyncNotifier<TrainView> {
     final library = await ref.watch(workoutLibraryProvider.future);
     final plan = await ref.watch(workoutPlanProvider.future);
     final doneByDay = await ref.watch(doneByDayProvider.future);
-    final todaySession = await ref.watch(sessionForDayProvider(date).future);
     final carriedOver = await ref.watch(earlierOpenSessionProvider.future);
 
     final monday = mondayOf(date);
+    final sessions = <LocalDate, WorkoutSession?>{
+      for (var i = 0; i < 7; i++)
+        monday.addDays(i): await ref.watch(
+          sessionForDayProvider(monday.addDays(i)).future,
+        ),
+    };
+    final todaySession = sessions[date];
     final order = weekOrderUnder(
+      library,
       plan,
       date,
       await ref.watch(storedWeekOrderProvider(monday).future),
@@ -134,7 +146,15 @@ class TrainViewModel extends AsyncNotifier<TrainView> {
 
     TrainDay dayOf(LocalDate day) {
       final planDay = library.dayFor(plan, day, order);
-      final label = planDayLabel(planDay, plan);
+      final session = sessions[day];
+      final label = session == null
+          ? planDayLabel(planDay, plan)
+          : (
+              title: session.title,
+              detail: session.minutes > 0
+                  ? '${session.sessionType} · ${session.minutes} min'
+                  : session.sessionType,
+            );
       final done = doneByDay[day]?.contains(DayItems.workout) ?? false;
       final source = order.sourceOf(day);
       return TrainDay(
@@ -144,13 +164,14 @@ class TrainViewModel extends AsyncNotifier<TrainView> {
         detail: label.detail,
         done: done,
         isToday: day == date,
+        hasSession: session != null,
         movedFrom: source == day ? null : source,
         moveBar: moveBarOf(
           day,
           today: date,
           plan: plan,
           kind: planDay.kind,
-          started: done || (day == date && todaySession != null),
+          started: done || session != null,
         ),
       );
     }
@@ -163,10 +184,10 @@ class TrainViewModel extends AsyncNotifier<TrainView> {
     final String status;
     if (today.done) {
       status = 'Workout complete';
+    } else if (today.opens) {
+      status = 'Ready to train';
     } else if (today.planDay.isRest) {
       status = 'Rest day';
-    } else if (today.planDay.isTrain) {
-      status = 'Ready to train';
     } else {
       status = 'Nothing finished yet today';
     }
@@ -209,7 +230,15 @@ class TrainViewModel extends AsyncNotifier<TrainView> {
 
   /// Trades the sessions of two days of this week.
   Future<WeekChange> trade(LocalDate a, LocalDate b) => _change(
-    (order, canMove) => canMove(a) && canMove(b) ? order.trade(a, b) : null,
+    (order, canMove) =>
+        // A box left open while the week turned names a day of another week.
+        a != b &&
+            mondayOf(a) == order.monday &&
+            mondayOf(b) == order.monday &&
+            canMove(a) &&
+            canMove(b)
+        ? order.trade(a, b)
+        : null,
   );
 
   /// "Reset week": see [WeekOrder.reset].
@@ -241,7 +270,7 @@ class TrainViewModel extends AsyncNotifier<TrainView> {
         store.ownerId,
         mondayOf(shown),
         (stored, started) {
-          final order = weekOrderUnder(plan, shown, stored);
+          final order = weekOrderUnder(library, plan, shown, stored);
           final today = LocalDate.of(clock.now());
           // The week on the screen is not this week any more.
           if (mondayOf(today) != mondayOf(shown)) return null;
@@ -278,7 +307,7 @@ class TrainViewModel extends AsyncNotifier<TrainView> {
     ref.invalidate(workoutPlanProvider);
     ref.invalidate(storedWeekOrderProvider);
     ref.invalidate(doneByDayProvider);
-    ref.invalidate(sessionForDayProvider(ref.read(todayDateProvider)));
+    ref.invalidate(sessionForDayProvider);
     ref.invalidate(earlierOpenSessionProvider);
     ref.invalidateSelf();
     await future.then<void>((_) {}, onError: (Object _) {});

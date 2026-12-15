@@ -98,15 +98,15 @@ class WeekOrder {
   /// Whether every day shows its own session.
   bool get isPlanned => _from.isEmpty;
 
-  /// Whether this order counts under [plan]: it was made with it, and no
-  /// trade touches his weekly rest day.
-  bool holdsUnder(WorkoutPlan plan) =>
-      scheduleKey == scheduleKeyOf(plan) &&
-      trades.every(
-        (trade) =>
-            trade.$1.weekday != plan.restWeekday &&
-            trade.$2.weekday != plan.restWeekday,
-      );
+  /// Whether this order counts under [plan]: it was made with it, and every
+  /// day of every trade is one he could trade, so never his weekly rest
+  /// day, and never a day the program does not reach ([inProgram]).
+  bool holdsUnder(WorkoutPlan plan, bool Function(LocalDate day) inProgram) {
+    bool tradable(LocalDate day) =>
+        day.weekday != plan.restWeekday && inProgram(day);
+    return scheduleKey == scheduleKeyOf(plan) &&
+        trades.every((trade) => tradable(trade.$1) && tradable(trade.$2));
+  }
 
   /// [a] and [b] with the sessions they show now changed over.
   WeekOrder trade(LocalDate a, LocalDate b) {
@@ -124,7 +124,8 @@ class WeekOrder {
   /// "Reset week": undoes each trade whose two days [canMove] still, the
   /// latest first. A trade with a day that is past or started stays, and so
   /// does one that such a day's session came through: a day for which
-  /// [canMove] is false always keeps what it shows.
+  /// [canMove] is false always keeps what it shows. Where that would change
+  /// no day, the order is left as it is.
   WeekOrder reset(bool Function(LocalDate day) canMove) {
     final kept = <LocalDate>[
       for (var i = 0; i < 7; i++)
@@ -143,6 +144,11 @@ class WeekOrder {
       }
     }
     final after = WeekOrder._(monday, scheduleKey, left);
+    final changes = <int>[0, 1, 2, 3, 4, 5, 6].any((i) {
+      final day = monday.addDays(i);
+      return after.sourceOf(day) != sourceOf(day);
+    });
+    if (!changes) return this;
     return after.isPlanned
         ? WeekOrder._(monday, scheduleKey, const <(LocalDate, LocalDate)>[])
         : after;

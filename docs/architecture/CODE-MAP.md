@@ -1064,6 +1064,7 @@ flowchart LR
 - fn scheduleKeyOf()
 - fn isPlanned()
 - fn holdsUnder()
+- fn tradable()
 - fn hashCode()
 
 ### mobile/lib/src/features/workout/domain/workout_plan.dart
@@ -1208,6 +1209,7 @@ flowchart LR
 
 ### mobile/lib/src/features/workout/presentation/workout_view_model.dart
 
+- fn inProgram()
 - class PlannedLine
 - class WorkoutView
 - fn canStart()

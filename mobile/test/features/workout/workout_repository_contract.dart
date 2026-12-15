@@ -539,10 +539,37 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
       expect(await trading, isTrue);
       expect(await session(nov12), isNull);
 
-      // And back: what was made under the trade no longer belongs here.
-      await workouts.changeWeekOrder(ownerA, nov9, (_, _) => before);
-      await expectLater(workouts.startSession(under(traded)), throwsStateError);
-      expect((await workouts.startSession(under(before))).id, 's1');
+      // While the trade stands, what was made under it is started.
+      expect((await workouts.startSession(under(traded))).id, 's1');
+      expect(await order(nov9), traded);
+      expect((await session(nov12))?.id, 's1');
+    });
+
+    test('a workout taken from a trade he has put back since is not '
+        'started', () async {
+      final plain = newSession('s1', DateTime(2026, 11, 12, 18));
+      final made = NewSession(
+        id: plain.id,
+        ownerId: plain.ownerId,
+        program: plain.program,
+        planDay: plain.planDay,
+        planWeek: plain.planWeek,
+        title: plain.title,
+        sessionType: plain.sessionType,
+        minutes: plain.minutes,
+        startedAt: plain.startedAt,
+        finishEventId: plain.finishEventId,
+        exercises: plain.exercises,
+        weekOrder: traded,
+      );
+      await workouts.changeWeekOrder(ownerA, nov9, (_, _) => traded);
+      await workouts.changeWeekOrder(
+        ownerA,
+        nov9,
+        (_, _) => WeekOrder.planned(nov12, plan),
+      );
+      await expectLater(workouts.startSession(made), throwsStateError);
+      expect(await session(nov12), isNull);
     });
 
     test('a trade asked for just after a start is told of it', () async {
