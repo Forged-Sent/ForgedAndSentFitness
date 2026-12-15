@@ -1875,12 +1875,16 @@ class _LockedSummary extends ConsumerWidget {
           const SizedBox(height: 8),
           Align(
             alignment: AlignmentDirectional.centerStart,
-            child: FsButton.mini(
-              key: const ValueKey<String>('fs-pr-check-again'),
-              label: 'Check again',
-              semanticLabel: 'Check again for personal records',
-              onPressed: () =>
-                  ref.invalidate(personalRecordsProvider(session.day)),
+            // A stop of its own for a screen reader, apart from the text.
+            child: Semantics(
+              container: true,
+              child: FsButton.mini(
+                key: const ValueKey<String>('fs-pr-check-again'),
+                label: 'Check again',
+                semanticLabel: 'Check again for personal records',
+                onPressed: () =>
+                    ref.invalidate(personalRecordsProvider(session.day)),
+              ),
             ),
           ),
           const SizedBox(height: 8),

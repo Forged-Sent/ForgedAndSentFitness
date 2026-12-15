@@ -2370,11 +2370,16 @@ void main() {
       expect(find.text('PR', skipOffstage: false), findsNothing);
       expect(find.text(personalRecordsNotChecked), findsOneWidget);
 
-      workouts.failHistoryReads = false;
-      await _tapOnPage(
-        tester,
-        find.byKey(const ValueKey<String>('fs-pr-check-again')),
+      final again = find.byKey(const ValueKey<String>('fs-pr-check-again'));
+      final semantics = tester.ensureSemantics();
+      await showOnWorkoutPage(tester, again);
+      expect(
+        tester.getSemantics(again),
+        isSemantics(label: 'Check again for personal records', isButton: true),
       );
+      semantics.dispose();
+      workouts.failHistoryReads = false;
+      await _tapOnPage(tester, again);
       expect(find.text(personalRecordsNotChecked), findsNothing);
       expect(_text(tester, line), 'Heaviest set 140 lb, was 135 lb');
     });
