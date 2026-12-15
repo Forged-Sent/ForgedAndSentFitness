@@ -3,13 +3,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/clock.dart';
 import '../../../design/fs_button.dart';
+import '../../../design/fs_card.dart';
 import '../../../design/fs_colors.dart';
 import '../../../design/fs_hero_header.dart';
 import '../../../design/fs_label_caps.dart';
 import '../../../design/fs_page_bar.dart';
+import '../../../design/fs_section_head.dart';
 import '../../../design/fs_tokens.dart';
 import '../../../design/fs_typography.dart';
 import '../domain/journal_entry.dart';
+import '../domain/self_check.dart';
 import 'journal_view_model.dart';
 
 /// How many characters of an entry the list shows before "…". The
@@ -43,6 +46,7 @@ class JournalPage extends ConsumerWidget {
     required this.onBack,
     required this.onNewEntry,
     required this.onOpenEntry,
+    required this.onSelfCheck,
   });
 
   /// Where Back goes. Null on the Walk tab, where this is the tab's first
@@ -50,6 +54,9 @@ class JournalPage extends ConsumerWidget {
   final VoidCallback? onBack;
   final VoidCallback onNewEntry;
   final ValueChanged<String> onOpenEntry;
+
+  /// Opens the Sabbath self-check.
+  final VoidCallback onSelfCheck;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -83,6 +90,14 @@ class JournalPage extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
+              if (list != null && ref.watch(sabbathTodayProvider)) ...<Widget>[
+                _SelfCheckCard(
+                  done: SelfCheck.doneOn(list, today),
+                  durable: durable,
+                  onStart: onSelfCheck,
+                ),
+                const SizedBox(height: 14),
+              ],
               Align(
                 alignment: Alignment.centerLeft,
                 child: FsButton.ghost(
@@ -135,6 +150,60 @@ class JournalPage extends ConsumerWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// "Be watchful", at the top of the Journal page on his Sabbath: it opens
+/// the self-check, or says that today's is done.
+class _SelfCheckCard extends StatelessWidget {
+  const _SelfCheckCard({
+    required this.done,
+    required this.durable,
+    required this.onStart,
+  });
+
+  final bool done;
+  final bool durable;
+  final VoidCallback onStart;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = FsColors.of(context);
+    return FsCard(
+      key: const ValueKey<String>('fs-self-check-card'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          const FsSectionHead(title: 'Be watchful'),
+          const SizedBox(height: 8),
+          Text(
+            !done
+                ? 'Three honest questions about your week. Only you can read '
+                      'your answers.'
+                : durable
+                ? 'Done today. Saved to your journal.'
+                : 'Done today. It is not kept when the app closes.',
+            key: const ValueKey<String>('fs-self-check-state'),
+            style: FsText.body.copyWith(color: colors.text),
+          ),
+          if (!done) ...<Widget>[
+            const SizedBox(height: 10),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Semantics(
+                container: true,
+                child: FsButton.mini(
+                  key: const ValueKey<String>('fs-self-check-start'),
+                  label: 'Start',
+                  semanticLabel: 'Start the Sabbath self-check',
+                  onPressed: onStart,
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
     );
   }
 }

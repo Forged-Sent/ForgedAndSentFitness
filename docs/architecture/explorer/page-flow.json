@@ -4908,10 +4908,19 @@
         },
         {
           "label": "Sabbath self-check, 'Be watchful'",
-          "state": "remaining",
+          "state": "built",
           "blockedBy": [
-            "c-journal",
             "c-journal-watch"
+          ],
+          "note": "Built ahead on choice A of the open record, Claude's pick; not decided. No share button.",
+          "work": [
+            "The Sabbath self-check in the journal"
+          ],
+          "tests": [
+            {
+              "path": "mobile/test/features/journal/self_check_test.dart",
+              "contains": "the card opens three questions; his answers are one private "
+            }
           ]
         },
         {
