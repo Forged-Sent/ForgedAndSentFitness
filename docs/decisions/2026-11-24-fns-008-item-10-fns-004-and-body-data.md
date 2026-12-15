@@ -23,9 +23,21 @@ Item 10 of [FNS-008](../features/session-check-in-and-pain/requirements.md): the
 
 **A in full.** He sees the check, the rest and lighter screens and Stop Pain as FNS-008 describes them. In the same pull request as the code, FNS-004's line is changed to say what is kept: for each session his four answers, whether he skipped the check and what he chose; for each Stop Pain tap the lift, the time and whether he skipped or ended; and nothing else about his body. It costs no more than FNS-008 already plans: two tables of their own in his database file, apart from the workout tables, with a migration and a test that no sync request carries them. Later, the amendment and the code are approved by one merge. Privacy: health-related answers are kept on the phone, in his own file, never on the project's servers and never in scoring; whether the phone's own backup copies them waits on record `2026-12-06-fns-008-phone-backups`. No safety, scoring or licence consequence.
 
+**Pros of A:** One approval, with the code.
+
+**Cons of A:** Keeps all four answers and stop times.
+
 **B in full.** He sees what A gives him, and the same is kept. It costs one more small pull request that changes only FNS-004's page, before FNS-008 is built; because nothing is built then, the page has to call the storage planned, not existing, until the build merges. Later, two approvals instead of one, and a page that describes planned storage between them. Privacy as A. No safety, scoring or licence consequence.
 
+**Pros of B:** The contract change is approved before any code.
+
+**Cons of B:** Two approvals · A page describing planned storage in between.
+
 **C in full.** He sees the same screens. Once he has chosen, the phone keeps what the check led to (rest, the lighter suggestion, or as written), what he chose, and which lifts he stopped in that workout; his answers on sleep, soreness, pain and drive, and the time of a stop, are not kept. FNS-004 is amended to say exactly that. If he taps "Change my answer" after choosing, the check starts empty rather than with his earlier answers. It costs about what A costs, with smaller tables, a change to FNS-008's design, which lists the answers as kept, and a test that they are gone once he has chosen. Later, if the maintainer ever wants a man to see his own check-ins over time, or to set the pilot's numbers from them, nothing earlier is there. Privacy: the least about his body is kept on the phone, and so the least can reach a backup, whatever record `2026-12-06-fns-008-phone-backups` decides. No safety, scoring or licence consequence.
+
+**Pros of C:** Keeps the least about his body · Same screens.
+
+**Cons of C:** Tapping "Change my answer" starts the check again.
 
 ## Answer
 

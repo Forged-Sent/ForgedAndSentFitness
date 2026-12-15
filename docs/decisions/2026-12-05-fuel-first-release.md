@@ -25,11 +25,27 @@ The Fuel tab is a titled placeholder. The prototype's Fuel has water, a fasting 
 
 **A in full.** He sees a water bar with +8, -8 and a typed amount, and his total for the day. It costs one small slice: a table, a migration, the page and tests. Later, fasting and food are added to a page that exists. Privacy: water totals are nutrition and stay on the phone. No safety, scoring or licence consequence.
 
+**Pros of A:** One small slice · Stays on the phone.
+
+**Cons of A:** No fasting or food at first.
+
 **B in full.** He sees A, and a switch that marks today as a fast day for himself. It costs A and a little more: one row per date and its tests. Later, the "ask the brothers to pray" action is added when S4b builds groups (FNS-006, B8). Privacy: a fast is private (Q3) and stays on the phone. Scoring: none. No licence consequence. Safety: the switch says nothing about how to fast. Whether Fuel ever shows text about fasting safely is not asked here; if he wants such text, it becomes a record of its own, because it is health advice.
+
+**Pros of B:** What Q3 and the Hydrate box already point to, all on the phone · Small slice · Leaves food, the most sensitive part, for its own decision.
+
+**Cons of B:** No food log at first.
 
 **C in full.** He sees B, and meals he logs with their calories and macros, adding up for the day. It costs a medium slice more: food tables, entry and edit, totals, export, and tests, plus whatever the food-source record chooses. Later, the food-source, targets and food-mode records have to be answered before it is built. Privacy: a food log is private nutrition data; it stays on the phone and in his export unless the food-source record sends searches out. Scoring: none. Safety: totals invite targets; see the targets record. Licence: none if he types the numbers; a food service brings its own terms.
 
+**Pros of C:** Adds a private food log with daily totals.
+
+**Cons of C:** Medium slice more · Needs the food source, targets and mode records answered first.
+
 **D in full.** He sees C, with bars against his targets, a way to copy an earlier day, and a chart of the last seven days. It costs a slice more than C, and the targets record has to be answered for the bars. Later, every view adds private data to what export and erase must cover. Privacy as C. Scoring: none may come from eating less. Safety: a chart of calories against a target invites eating less; how targets are set is the targets record. Licence as C.
+
+**Pros of D:** The fullest Fuel page.
+
+**Cons of D:** More cost than C · A calories-against-target chart invites eating less.
 
 In every choice, meal ideas shared with the group, photos of meals, voice entry and planned fast days are left for later, each with its own record before it is built.
 

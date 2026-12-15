@@ -24,9 +24,21 @@ Today has a Rally Call box ("Post in the thread today"), not active yet. In the 
 
 **A in full.** He posts or replies, and the box checks once the server has the post. It costs a server function that marks the day for him when his first post of the day arrives, rules that let only it write the mark, and tests including a deleted post. Later, a post removed by review leaves the box checked too, unless that is changed. Privacy: the mark is on his own Today; whether any box is ever seen by his group is S4b's. Scoring: the box counts toward his Today ring; whether the server mark ever feeds a score is S4b's to decide. No safety or licence consequence.
 
+**Pros of A:** The box matches what it asks for · The server decides, not the phone.
+
+**Cons of A:** Needs a server function, rules and tests · A post later removed by review leaves the box checked.
+
 **B in full.** He taps the box himself, like the devotional's. It costs a small change to Today. Later, the box no longer reflects the room. Privacy: none. Scoring: his own tap changes his Today ring only; nothing passes to any score unless S4b decides it. No safety or licence consequence.
 
+**Pros of B:** Small change to Today.
+
+**Cons of B:** The box no longer reflects the room.
+
 **C in full.** He sees the box check only when he writes something himself. It costs A and a server check of the post's kind. Later, every new kind of post needs a rule for whether it counts; whether shared challenge cards or the "Own it" post exist at all is for their own areas. Privacy and scoring as A. No safety or licence consequence; the rule looks at the kind of post, never at the quality of the words (`AGENTS.md`).
+
+**Pros of C:** Only his own words count.
+
+**Cons of C:** Costs A plus a check of the post's kind · Every new kind of post needs a rule.
 
 ## Answer
 

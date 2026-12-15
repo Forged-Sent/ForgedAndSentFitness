@@ -23,9 +23,21 @@ FNS-008 (check-in and pain, proposed in pull request #109) keeps each check-in a
 
 **A in full.** Nothing changes for him; on a new phone restored from a backup his check-ins are there. It costs nothing beyond FNS-008 as drafted. Later, the answers are in whatever cloud the phone backs up to, under the phone maker's protection and not the app's. Privacy: health-related answers leave the phone inside the backup, as the journal does. No safety, scoring or licence consequence.
 
+**Pros of A:** Costs nothing; a restored phone keeps his check-ins.
+
+**Cons of A:** Health answers leave the phone inside the backup.
+
 **B in full.** On a new phone his past check-ins are gone, and the lighter-session rule starts again from nothing. It costs a second database file with its own migration and tests, the platform settings that keep it out of the backup, and a check on Android and iOS that a backup and restore leaves it out. Later, two files to keep in step, and the drop-in-reps rule reads from both. Privacy: the strongest; the answers never leave the phone. No safety, scoring or licence consequence.
 
+**Pros of B:** Check-ins never leave this phone.
+
+**Cons of B:** Lost on a new phone · A second database file to build and keep in step.
+
 **C in full.** He sees what A or B gives, whichever the screening record chooses. It costs nothing until that record is answered, then A or B. Later, a change of rule for one changes both. Privacy as the chosen one. No safety, scoring or licence consequence.
+
+**Pros of C:** One rule for all health answers, easier to understand.
+
+**Cons of C:** Waits on the screening record's answer.
 
 ## Answer
 

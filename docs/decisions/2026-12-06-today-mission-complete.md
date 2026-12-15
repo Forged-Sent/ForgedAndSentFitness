@@ -25,11 +25,27 @@ Today's ring counts the boxes that are active that day: a box drawn as "Not acti
 
 **A in full.** He sees "Every box checked today." under his boxes and, the first time each day the last box is checked, a dialog with a line and its verse and a button to close it. It costs a small slice: the rule (the program's boxes the ring counts, without habits or Sabbath body boxes), the line, the dialog, a mark on the phone that it was shown that day so a restart does not show it again, and tests on a rest day, a day with boxes not yet active, and after a restart; the verses from bundled scripture under Q7 as a whole (BSB by default, the ESV tab within Q7's limits and with its notice), never typed. Later, as boxes become active, a full day asks more of him. Privacy: none; nothing is sent. Scoring: a full day changes no streak and earns nothing. Licence: as Q7.
 
+**Pros of A:** Marks a full day once, with scripture · Keeps private habits and his body out of what makes a day complete.
+
+**Cons of A:** Small slice, plus a daily mark and tests.
+
 **B in full.** He sees A, and an unchecked habit keeps the day from being full. It carries over the prototype's counting of habits and leaves out its Sabbath weigh-in and photos, which the prototype also requires on the Sabbath. It costs A and the habits in the rule, with tests for a day with one habit unchecked and a day with none named. Later, a habit he named privately decides whether Today celebrates. Privacy: none beyond the habits record. Scoring and licence as A.
+
+**Pros of B:** Counts his own habits too, as the prototype does.
+
+**Cons of B:** A private habit decides whether Today celebrates.
 
 **C in full.** He sees the line only. It costs less than A: no dialog, no verses, no daily mark. Later, a dialog can be added. No privacy, safety, scoring or licence consequence.
 
+**Pros of C:** Cheaper: just a line.
+
+**Cons of C:** No celebration moment.
+
 **D in full.** He sees nothing new. It costs nothing. Later, it can be added. No privacy, safety, scoring or licence consequence.
+
+**Pros of D:** Costs nothing.
+
+**Cons of D:** A full day goes unmarked.
 
 ## Answer
 

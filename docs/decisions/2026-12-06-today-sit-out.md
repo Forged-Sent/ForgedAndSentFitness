@@ -24,9 +24,21 @@ The streak is consecutive days with the devotional done (Q6), and nothing holds 
 
 **A in full.** He sees what he sees today; a week away ends his streak. It costs nothing. Later, a sit-out can be added. No privacy, safety, scoring or licence consequence.
 
+**Pros of A:** Costs nothing; Q6's streak is unchanged.
+
+**Cons of A:** A week away, sick or travelling, ends his streak.
+
 **B in full.** He sees "Sit out a week" under Today's boxes, a page with the dates it covers, and while it runs a card "Sitting out through Dec 13" with a way to say he is back. It costs a small slice: the spans stored on the phone, the limit, the streak rule changed to step over a span, the card, and tests at the week's ends, at the limit and with an early end, including close and reopen. It changes Q6's streak, which is the maintainer's to change, after the answer with prompt P18. A sit-out and a grace reset day (record `2026-12-06-today-grace-reset`) never cover the same day. Later, any shared streak (S4b) has to say how a sit-out counts. Privacy: the spans stay on the phone: never in a group read, on a profile or in what S4a sends (FNS-005), and nobody sees that he is away. Scoring: none. Licence: the verse the prototype shows, if kept, follows Q7 as a whole.
 
+**Pros of B:** A sick or travelling man keeps his streak · The limit keeps the exception small; only he knows.
+
+**Cons of B:** Changes the decided streak rule (Q6) · Small slice with limit and date tests.
+
 **C in full.** He sees B with no limit. It costs B, less the limit. Later, back-to-back weeks can hold a streak with no devotional at all, so the streak no longer means what Q6 says. Privacy as B. Scoring: none. Licence as B.
+
+**Pros of C:** No limit to explain.
+
+**Cons of C:** Back-to-back weeks can hold a streak with no devotional at all · Changes Q6 more than B.
 
 ## Answer
 

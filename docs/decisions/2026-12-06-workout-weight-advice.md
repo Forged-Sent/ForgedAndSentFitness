@@ -26,9 +26,21 @@ B and C are built only with that progression feature's own contract, and if FNS-
 
 **A in full.** He sees last time beside each set and decides the weight himself. It costs nothing. Later, progression is designed once, with the check-in of FNS-008, not twice. No privacy, safety, scoring or licence consequence.
 
+**Pros of A:** Costs nothing · Avoids load advice with no coach watching · Progression is designed once, with FNS-008.
+
+**Cons of A:** He decides the weight himself.
+
 **B in full.** He sees one line under last time with a weight to try. It costs a small slice: a rule by movement over his own finished workouts, which lifts are lower-body (a field the seed does not have yet), the line and tests. Later, FNS-008's lighter session (proposed) has to agree with it, and a missed set has to be told apart from a set he left empty. Safety: the app tells a man to add weight with nobody watching his form; a jump of 10 lb is large on a light lift. Privacy: it reads his own workouts only. No scoring or licence consequence.
 
+**Pros of B:** A clear weight to try, from his own log.
+
+**Cons of B:** The app tells him to add weight with nobody watching his form · Must agree with FNS-008's lighter session.
+
 **C in full.** He sees B, and one row of answers after the last set of a lift. It costs B and the answer stored with the set. Later, every lift has one more question to answer. The prototype also used his after-workout answers about form and pain; they are in no choice here: FNS-004 as approved stores nothing about his body, FNS-008 (proposed) leaves the after-workout check out, and using them would be a question of its own. Safety as B. Privacy: an effort answer is about the lift, not his body; it stays on the phone, and whether it ever travels with a sent workout is FNS-005's question, not settled here. No scoring or licence consequence.
+
+**Pros of C:** The suggestion follows how hard it felt.
+
+**Cons of C:** Costs B plus a question after every lift · Same safety concern as B.
 
 ## Answer
 

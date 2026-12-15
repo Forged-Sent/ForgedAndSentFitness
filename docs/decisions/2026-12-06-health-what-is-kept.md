@@ -24,9 +24,21 @@ The app stores nothing about his body (FNS-004, approved); a step count, typed o
 
 **A in full.** He sees the box checked on days he reached his goal, and no chart. It costs a small slice: a small store of its own, outside the main database file, marked so the phone does not back it up (on iOS a flag on the file, on Android the app's backup rules), the box's check kept there and not as one of Today's completion events, and tests that the S4a outbox never holds it. Later, a chart needs B. When he turns reading off or takes the permission back, nothing read is kept beyond the checks, and he can erase those with his data. Privacy: a check a day, on this phone only, not in its backup; erased with his data. No safety, scoring or licence consequence.
 
+**Pros of A:** Keeps the least: one check a day · Not backed up, not sent, erased with his data · Small slice.
+
+**Cons of A:** No steps chart.
+
 **B in full.** He sees the box and, on Train, a chart of his steps this week against his goal and last week. It costs A and one number per date in the same store, with its source (typed or read). Later, the counts are in an export only if an export record says so (the journal export record, `2026-12-06-journal-export`, in pull request #134, leaves them out in its pick), they are erased with his data, and a new phone starts with no step history, since nothing was backed up. Typed and read counts are kept apart, so erasing one never loses the other. "Erase steps read from the phone", on the steps page and beside the Settings switch, works on both platforms; when he turns reading off in the app he is offered it. On Android, Health Connect tells the app when the permission was taken back, and the page offers it then too; on iOS the app cannot tell a refusal from a day with no steps, so nothing is erased or asked by itself, and the page says how to erase. Typed counts stay until he erases his data. Privacy: on this phone only, not in its backup, never in a group read, a log line, a score or what S4a sends. No safety, scoring or licence consequence.
 
+**Pros of B:** Gives him the steps chart · Still kept apart from backups and sync.
+
+**Cons of B:** Keeps a daily count on the phone · A new phone starts with no step history.
+
 **C in full.** He sees B, and on a second phone the same chart. It costs B, an explicit exception to Q8 from the maintainer, and an approved change to FNS-005, which as proposed sends completion events and not day records: a private place on the server for a daily count, its owner, its rules, how long it is kept, how it is deleted, and how two phones agree. Later, health data on the project's servers is data to secure, keep and delete on request. Privacy: a daily step count leaves the phone, against Q8's rule that body data stays on the phone for the pilot, which taking C would change. No safety or scoring consequence. Licence: the stores' rules on keeping health data on a server apply.
+
+**Pros of C:** The chart follows him to a second phone.
+
+**Cons of C:** Health data leaves the phone, against Q8 · Needs a change to FNS-005 and server storage to secure and delete · Store rules on health data apply.
 
 ## Answer
 
