@@ -2547,6 +2547,44 @@ void main() {
       expect(stored.$2!.exercises.first.sets.first.weightLb, isNull);
     });
 
+    testWidgets('after "Fix it" the page stays on the workout he is fixing '
+        'when a later workout of the day arrives only then', (tester) async {
+      final app = await pumpApp(tester, clock: TestClock(liftingEvening));
+      await openTodaysWorkout(tester);
+      await startWorkout(tester);
+      final workouts = app.store.workouts as TestWorkoutRepository;
+      final shown = (await app.savedSession(tester, _monday))!;
+      await tester.runAsync(() async {
+        await _logEverySet(workouts, shown);
+        await workouts.setWeight(shown.exercises.first.sets.first.id, null);
+      });
+      await tester.pumpAndSettle();
+      await _tapOnPage(tester, finishWorkoutButton);
+      await tester.tap(find.byKey(const ValueKey<String>('fs-finish-fix')));
+      await tester.pumpAndSettle();
+
+      await tester.runAsync(
+        () => workouts.storeOtherWorkout(_laterWorkoutOfTheDay(shown.ownerId)),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('The later lift', skipOffstage: false), findsNothing);
+      await showOnWorkoutPage(tester, weightField(0, 0));
+      expect(tester.widget<FsNumberField>(weightField(0, 0)).invalid, isTrue);
+      await typeNumber(tester, weightField(0, 0), '135');
+      await _finish(tester);
+      // The summary is the fixed workout's, and stays.
+      expect(lockedSummary, findsOneWidget);
+      final stored = await tester.runAsync(
+        () async => (
+          await workouts.readSessionById(shown.id),
+          await workouts.readSessionById('w-later'),
+        ),
+      );
+      expect(stored!.$1!.finished, isTrue);
+      expect(stored.$2!.finished, isFalse);
+    });
+
     testWidgets('the finish time is the moment Finish was tapped, not the '
         'moment the slow saves before it are done', (tester) async {
       final clock = TestClock(liftingEvening);

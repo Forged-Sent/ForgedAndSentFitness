@@ -114,15 +114,23 @@ class WorkoutPage extends ConsumerStatefulWidget {
 }
 
 class _WorkoutPageState extends ConsumerState<WorkoutPage> {
-  /// The workout this page shows: the one it was opened by, or the one
-  /// "Fix it" closed onto, or else the one the day shows.
-  WorkoutKey get _key => WorkoutKey(widget.day, widget.sessionId ?? _fixing);
+  /// The workout this page shows: the one it was opened by, or the one the
+  /// day shows, or, once [_onlyFixing] is true, the one he is fixing.
+  WorkoutKey get _key => WorkoutKey(
+    widget.day,
+    widget.sessionId ?? (_onlyFixing ? _fixing : null),
+  );
 
-  /// The id of the workout "Fix it" closed onto, when the day shows another
-  /// by then: a later workout of the day can reach the page while the check
-  /// is open. From then on the page shows the workout he is to fix, with
-  /// its sets outlined. Null while the day still shows that workout.
+  /// The id of the workout "Fix it" closed onto: the one he tapped Finish
+  /// on. Null until then.
   String? _fixing;
+
+  /// True once the day shows another workout than [_fixing]: a later
+  /// workout of the day reached the page while the check was open, or after.
+  /// From then on the page asks for [_fixing] by its id, so he stays on the
+  /// workout whose sets are outlined. While the day shows that workout
+  /// itself, the page is as it was.
+  bool _onlyFixing = false;
 
   bool _busy = false;
 
@@ -401,12 +409,10 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
         builder: (BuildContext context) => _FinishCheckDialog(check: check),
       );
       if (!mounted) return;
-      // Read now and not from what is drawn: see [_finish].
-      final shown = ref.read(workoutViewModelProvider(_key)).value?.session;
       setState(() {
         _busy = false;
         _needsFixing = <String>{for (final issue in check.fixes) issue.setId};
-        if (shown?.id != tappedOn) _fixing = tappedOn;
+        _fixing = tappedOn;
       });
       return;
     }
@@ -488,7 +494,15 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
 
   @override
   Widget build(BuildContext context) {
-    final state = ref.watch(workoutViewModelProvider(_key));
+    var state = ref.watch(workoutViewModelProvider(_key));
+    final ofTheDay = state.value?.session;
+    if (_fixing != null &&
+        !_onlyFixing &&
+        ofTheDay != null &&
+        ofTheDay.id != _fixing) {
+      _onlyFixing = true;
+      state = ref.watch(workoutViewModelProvider(_key));
+    }
     final view = state.value;
     final alertsOff = ref.watch(restAlertsOffProvider).value ?? false;
     final alertsLate = ref.watch(restAlertsLateProvider).value ?? false;
