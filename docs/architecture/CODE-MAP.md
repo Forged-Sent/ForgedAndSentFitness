@@ -276,6 +276,7 @@ flowchart LR
     N57 --> N16
     N57 --> N17
     N57 --> N53
+    N57 --> N54
     N58 --> N14
     N58 --> N16
     N58 --> N21
@@ -285,7 +286,6 @@ flowchart LR
     N58 --> N39
     N58 --> N41
     N58 --> N42
-    N58 --> N53
     N58 --> N54
     N58 --> N57
     N59 --> N21
@@ -854,15 +854,16 @@ flowchart LR
 - fn save()
 - fn discard()
 - class JournalActions
+- fn hasSelfCheck()
 - fn delete()
 
 ### mobile/lib/src/features/journal/presentation/self_check_page.dart
 
 - class SelfCheckPage
 - class _SelfCheckPageState
+- fn _begun()
 - fn dispose()
 - fn _save()
-- fn _doneToday()
 - fn _leave()
 - fn build()
 - fn _plain()

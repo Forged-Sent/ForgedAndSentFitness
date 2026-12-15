@@ -10,6 +10,7 @@ import '../../workout/domain/workout_plan.dart' show PlanDayKind;
 import '../../workout/presentation/workout_view_model.dart'
     show storedPlanProvider;
 import '../domain/journal_entry.dart';
+import '../domain/self_check.dart';
 
 /// What every journal screen says where nothing is kept after the app
 /// closes (the web preview).
@@ -349,6 +350,22 @@ class JournalActions {
       };
     } catch (_) {
       return EntrySave.failed;
+    }
+  }
+
+  /// Whether the store holds a self-check of [day] now, other than the entry
+  /// [besides]. False if it cannot be read: a save that can be made is not
+  /// held up by that.
+  Future<bool> hasSelfCheck(LocalDate day, {required String? besides}) async {
+    try {
+      // Read again, not the list as it was last heard.
+      final entries = await _ref.refresh(journalEntriesProvider.future);
+      return SelfCheck.doneOn(
+        entries.where((JournalEntry entry) => entry.id != besides),
+        day,
+      );
+    } catch (_) {
+      return false;
     }
   }
 

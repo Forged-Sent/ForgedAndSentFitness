@@ -1,12 +1,15 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forged_and_sent/src/core/local_date.dart';
 import 'package:forged_and_sent/src/features/journal/domain/journal_entry.dart';
 import 'package:forged_and_sent/src/features/journal/domain/self_check.dart';
 import 'package:forged_and_sent/src/features/journal/presentation/journal_entry_page.dart';
 import 'package:forged_and_sent/src/features/journal/presentation/journal_page.dart';
+import 'package:forged_and_sent/src/features/journal/presentation/journal_view_model.dart'
+    show journalEntriesProvider;
 import 'package:forged_and_sent/src/features/journal/presentation/self_check_page.dart';
 import 'package:forged_and_sent/src/features/workout/domain/workout_plan.dart';
 import 'package:go_router/go_router.dart';
@@ -237,8 +240,62 @@ void main() {
         await tapVisible(tester, _save);
         final entry = (await app.savedJournal(tester)).single;
         expect(entry.day, const LocalDate(2026, 11, 16));
+        // No card on a Monday to say so: the page says it.
+        expect(find.text(SelfCheckText.saved), findsOneWidget);
+        expect(_save, findsNothing);
       },
     );
+
+    testWidgets('boxes he never touched are gone once his Sabbath is over', (
+      tester,
+    ) async {
+      final app = await open(tester, DateTime(2026, 11, 15, 23, 58));
+      await tapVisible(tester, _start);
+      expect(_save, findsOneWidget);
+      app.clock.time = DateTime(2026, 11, 16, 0, 4);
+      await backgroundAndResume(tester);
+      expect(_save, findsNothing);
+      expect(find.text(SelfCheckText.notToday), findsOneWidget);
+    });
+
+    testWidgets('a first save that failed does not hide that he has saved one '
+        'on the other tab since', (tester) async {
+      final journal = TestJournalRepository()..failWrites = true;
+      final app = await open(tester, _sunday, journal: journal);
+      await tapVisible(tester, _start);
+      await typeInto(tester, _box(0), 'On Walk.');
+      await tapVisible(tester, _save);
+      expect(tester.widget<Text>(_message).data, SelfCheckText.failed);
+
+      journal.failWrites = false;
+      await openTab(tester, 'Today');
+      await openJournal(tester);
+      await tapVisible(tester, _start);
+      await typeInto(tester, _box(0), 'Under Today.');
+      await tapVisible(tester, _save);
+
+      await openTab(tester, 'Walk');
+      await tapVisible(tester, _save);
+      expect(tester.widget<Text>(_message).data, SelfCheckText.another);
+      expect(await app.savedJournal(tester), hasLength(1));
+    });
+
+    testWidgets('opened by its address before the journal is read, it waits '
+        'and then says today\'s is done', (tester) async {
+      final app = await open(tester, _sunday);
+      await tapVisible(tester, _start);
+      await typeInto(tester, _box(0), 'My temper.');
+      await tapVisible(tester, _save);
+      final page = tester.element(find.byType(JournalPage));
+      ProviderScope.containerOf(page).invalidate(journalEntriesProvider);
+      GoRouter.of(page).go('/walk/be-watchful');
+      await tester.pump();
+      expect(_save, findsNothing);
+      await tester.pumpAndSettle();
+      expect(_save, findsNothing);
+      expect(find.text(SelfCheckText.doneToday), findsOneWidget);
+      expect(await app.savedJournal(tester), hasLength(1));
+    });
 
     testWidgets('a save stored after all, its answer lost, is one entry', (
       tester,
