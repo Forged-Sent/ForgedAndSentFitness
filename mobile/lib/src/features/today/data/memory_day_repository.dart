@@ -39,13 +39,17 @@ class MemoryDayRepository implements DayRepository {
   }
 
   @override
-  Future<RecordOutcome> record(CompletionEvent event) async {
+  Future<RecordOutcome> record(
+    CompletionEvent event, {
+    bool alsoInState = false,
+  }) async {
     final key = (event.ownerId, event.day, event.item);
     final current = _states[key];
     final outcome = decideOutcome(
       event: event,
       idAlreadyStored: _held(event.id) != null,
       current: current,
+      alsoInState: alsoInState,
     );
     if (outcome != RecordOutcome.applied) return outcome;
     // An id an event already held names as replaced is not new here (see

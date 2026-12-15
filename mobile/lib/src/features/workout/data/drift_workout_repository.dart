@@ -531,6 +531,9 @@ class DriftWorkoutRepository implements WorkoutRepository {
       // The same database and the same transaction: the session is never
       // finished without its completion, or the reverse. The box belongs
       // to the day the session started on, whatever day it is now.
+      // A second workout of the day is finished too: its own event is
+      // stored although the box is checked already, or it could never be
+      // sent.
       await _days.record(
         CompletionEvent(
           id: row.finishEventId,
@@ -541,6 +544,7 @@ class DriftWorkoutRepository implements WorkoutRepository {
           tappedAtUtc: now.toUtc(),
           utcOffset: now.timeZoneOffset,
         ),
+        alsoInState: true,
       );
       return FinishOutcome.finished;
     });

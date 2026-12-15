@@ -102,10 +102,13 @@ class TestDayRepository extends MemoryDayRepository {
   bool get durable => true;
 
   @override
-  Future<RecordOutcome> record(CompletionEvent event) {
+  Future<RecordOutcome> record(
+    CompletionEvent event, {
+    bool alsoInState = false,
+  }) {
     saveAttempts++;
     if (failWrites) throw StateError('The test refused this save.');
-    return super.record(event);
+    return super.record(event, alsoInState: alsoInState);
   }
 }
 

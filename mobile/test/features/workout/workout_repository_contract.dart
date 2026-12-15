@@ -1451,6 +1451,38 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
       expect((await workouts.readSession(ownerA, nov12))!.id, 'c');
     });
 
+    test('finishing both workouts of one day stores the finish event of each, '
+        'so each can be sent; the box stays checked', () async {
+      await workouts.storeOtherWorkout(other('o1', DateTime(2026, 11, 12, 6)));
+      await workouts.storeOtherWorkout(other('o2', DateTime(2026, 11, 12, 7)));
+      final ids = <String>[
+        for (final id in <String>['o1', 'o2'])
+          (await workouts.readSessionById(id))!.finishEventId,
+      ];
+      expect(
+        await workouts.finishSession('o1', DateTime(2026, 11, 12, 8)),
+        FinishOutcome.finished,
+      );
+      expect(
+        await workouts.finishSession('o2', DateTime(2026, 11, 12, 9)),
+        FinishOutcome.finished,
+      );
+      final events = await days.eventsFor(ownerA, nov12, DayItems.workout);
+      expect(events.map((e) => e.id), unorderedEquals(ids));
+      expect(events.every((e) => e.done), isTrue);
+      expect(await workoutBox(nov12), isTrue);
+
+      // Finishing either again stores nothing more.
+      expect(
+        await workouts.finishSession('o1', DateTime(2026, 11, 12, 10)),
+        FinishOutcome.alreadyFinished,
+      );
+      expect(
+        await days.eventsFor(ownerA, nov12, DayItems.workout),
+        hasLength(2),
+      );
+    });
+
     test('a second start that day is still refused: the one the day shows is '
         'returned and nothing is stored', () async {
       await workouts.storeOtherWorkout(

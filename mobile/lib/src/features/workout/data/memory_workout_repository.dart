@@ -310,6 +310,9 @@ class MemoryWorkoutRepository implements WorkoutRepository {
         // unfinished, as the Drift store's transaction leaves it. Nothing
         // else can change the session while this waits: every change
         // takes its turn in the queue.
+        // A second workout of the day is finished too: its own event is
+        // stored although the box is checked already, or it could never be
+        // sent.
         await _days.record(
           CompletionEvent(
             id: session.finishEventId,
@@ -320,6 +323,7 @@ class MemoryWorkoutRepository implements WorkoutRepository {
             tappedAtUtc: now.toUtc(),
             utcOffset: now.timeZoneOffset,
           ),
+          alsoInState: true,
         );
         _sessions[index] = WorkoutSession(
           id: session.id,

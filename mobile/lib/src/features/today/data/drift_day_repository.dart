@@ -49,7 +49,10 @@ class DriftDayRepository implements DayRepository {
   }
 
   @override
-  Future<RecordOutcome> record(CompletionEvent event) {
+  Future<RecordOutcome> record(
+    CompletionEvent event, {
+    bool alsoInState = false,
+  }) {
     return _db.transaction(() async {
       final stored = await _row(event.id);
       final current = await _stateRow(event.ownerId, event.day, event.item);
@@ -58,6 +61,7 @@ class DriftDayRepository implements DayRepository {
         event: event,
         idAlreadyStored: stored != null,
         current: current == null ? null : _state(current),
+        alsoInState: alsoInState,
       );
       if (outcome != RecordOutcome.applied) return outcome;
       // An id an event already held names as replaced is not new here: a
