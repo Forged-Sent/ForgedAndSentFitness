@@ -38,6 +38,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(WorkoutPrayerDialog), findsNothing);
     await pumpUntilFound(tester, workoutClock);
+    // At larger text sizes the first set's box is below the screen.
+    await reachOnWorkoutPage(
+      tester,
+      repsField(0, 0),
+      what: "the first set's reps box",
+    );
     await pumpUntilFound(tester, repsField(0, 0));
 
     // Two sets of the first lift.

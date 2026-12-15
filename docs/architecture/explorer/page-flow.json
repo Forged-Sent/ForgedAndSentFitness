@@ -2122,7 +2122,8 @@
       "work": [
         "S0 Design foundation",
         "The phone's status bar can be read on the brand bar",
-        "Words fit at the largest text sizes"
+        "Words fit at the largest text sizes",
+        "Page titles in whole words"
       ],
       "prompts": [
         "p04",
@@ -7334,7 +7335,8 @@
             "p16"
           ],
           "work": [
-            "S0 to S3 run on an iPhone simulator"
+            "S0 to S3 run on an iPhone simulator",
+            "Device tests at larger text sizes"
           ]
         },
         {
@@ -7563,6 +7565,7 @@
     }
   ],
   "tooling": [
+    "Decide page: every open question, fully explained, most urgent first",
     "The Decide page's check takes an apostrophe in a choice",
     "Seven questions written as open records",
     "Tell the team when a question waits",

@@ -24,9 +24,21 @@ The prototype offers three ways to track food: in the app, somewhere else (anoth
 
 **A in full.** He sees the food log as one more part of Fuel, never a requirement. It costs nothing beyond the food log. Later, a mode can be added if Today ever asks about food. Privacy: none beyond the food log's. Safety: nothing nudges him to count. No scoring or licence consequence.
 
+**Pros of A:** Nothing nudges him to count · Costs nothing beyond the food log · A mode can be added later.
+
+**Cons of A:** No way to tell the app how he tracks.
+
 **B in full.** He picks how he tracks, and the Calories box and its words follow. It costs a setting, three behaviors for one box and their tests. Later, every rule about the Calories box has three cases. Privacy: "somewhere else" means he reports a result from another app; nothing is fetched from it. Safety: the prototype words it with care for a man for whom counting has harmed him. No scoring consequence while boxes earn no points.
 
+**Pros of B:** Matches the prototype · Worded with care for a man counting has harmed.
+
+**Cons of B:** Three behaviors for one box, and three cases for every Calories rule.
+
 **C in full.** He chooses to count or not; not counting hides the Calories box. It costs a setting and Today's rules for a hidden box. Later, two cases for every Calories rule. Privacy as A. Safety as B. No scoring or licence consequence.
+
+**Pros of C:** A man who does not count never sees the Calories box.
+
+**Cons of C:** A setting and a hidden-box rule to build · Two cases for every Calories rule.
 
 ## Answer
 

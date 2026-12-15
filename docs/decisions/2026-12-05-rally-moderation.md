@@ -24,9 +24,21 @@ In the prototype, the group owner sees reported posts in his own tools and keeps
 
 **A in full.** He taps Report, gives a reason, and later sees "kept" or "removed". The owner sees a short queue. It costs report intake on the server, a reason field, the owner queue, and rules tests. Later, a report about the owner reaches only the owner. Privacy: the owner sees who reported. Safety: nothing happens if the owner does not act. No scoring or licence consequence.
 
+**Pros of A:** Simple: one queue for the owner.
+
+**Cons of A:** A report about the owner reaches only the owner · Nothing happens if the owner does not act.
+
 **B in full.** He sees what A shows. The maintainer sees reports the owner cannot or does not handle. It costs A, a role for the maintainer across groups (named in ADR-0008 and not designed) that can read a reported post and nothing else of the group, its screen, and a three-day timer on the server. Later, that role reads posts of any group it reviews, which has to be said in the Terms. Privacy: someone outside the group can read a reported post. Safety: the most robust of the three. No scoring or licence consequence.
 
+**Pros of B:** A report about the owner still reaches someone · No report waits on one man.
+
+**Cons of B:** A cross-group role to design · Someone outside the group can read a reported post.
+
 **C in full.** He sees what A shows, and a post may disappear before anyone reviews it. It costs A and a hidden state with its rules. Later, in a group of a dozen men, three reports can silence a man. Privacy as A. Safety: fast against a harmful post, open to a few men ganging up. No scoring or licence consequence.
+
+**Pros of C:** Fast against a harmful post.
+
+**Cons of C:** Three reports can silence a man in a small group.
 
 ## Answer
 

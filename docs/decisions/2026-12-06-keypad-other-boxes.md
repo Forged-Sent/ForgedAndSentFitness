@@ -23,9 +23,21 @@ FNS-009 (set timer and keypad, proposed in pull request #109) opens the app's ow
 
 **A in full.** He gets the app's keypad in a workout and the phone's number keyboard everywhere else. It costs nothing beyond FNS-009. Later, a contract that wants the keypad for its box has to reopen this. No privacy, safety, scoring or licence consequence: a keypad changes how a number is typed, not where it is kept.
 
+**Pros of A:** Costs nothing beyond FNS-009.
+
+**Cons of A:** A contract that wants the keypad must reopen this.
+
 **B in full.** Every number he types in the app is typed the same way, with shortcuts that fit the box (a glass of water, a step count). It costs the keypad built as a shared part with a set of shortcuts per box, and tests for each box, in each of those contracts. Later, every new number box needs its shortcuts chosen. No privacy consequence on its own: a weigh-in stays as private as its contract keeps it. No safety, scoring or licence consequence.
 
+**Pros of B:** Every number typed the same way.
+
+**Cons of B:** A shared keypad with shortcuts per box to build and test.
+
 **C in full.** FNS-009 builds the keypad for reps and weight, and the contracts for Fuel, steps and a weigh-in each say whether their box uses it. It costs nothing now. Later, each of those contracts carries one more line. No privacy, safety, scoring or licence consequence.
+
+**Pros of C:** Each contract decides what its own numbers need · Costs nothing now.
+
+**Cons of C:** One more line in each later contract.
 
 ## Answer
 

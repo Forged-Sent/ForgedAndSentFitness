@@ -23,9 +23,21 @@ FNS-009 (set timer and keypad, proposed in pull request #109) gives every timed 
 
 **A in full.** When warm-ups are shown he reads each line and times a hold himself; the workout's timed sets keep their Start. It costs nothing beyond FNS-009. Later, a timer can still be added to warm-ups by reusing the set timer, with a change to the warm-up screen. No privacy, safety, scoring or licence consequence.
 
+**Pros of A:** Costs nothing; a timer can be added later.
+
+**Cons of A:** He times warm-up holds himself.
+
 **B in full.** He taps Start on a warm-up hold and gets the count, the countdown and the chime; nothing is stored and no rest timer follows. It costs a warm-up screen first, which no contract plans yet, and a timer mode that logs nothing, with its own tests. Later, every warm-up line written in seconds has to be read as a timed hold, and a line such as "1 x 8 slow reps (or 30 sec hold)" is either one, so the row also needs a tick without the timer, as timed rounds have. No privacy, safety, scoring or licence consequence: sound is never the only signal, as for sets.
 
+**Pros of B:** Timed warm-up holds.
+
+**Cons of B:** Needs a warm-up screen no contract plans yet · Every timed line must be read as a hold.
+
 **C in full.** FNS-009 says it does not cover warm-ups, and the question returns when a contract first shows them. It costs nothing now. Later, one more question at that time, with the warm-up screen in view. No privacy, safety, scoring or licence consequence.
+
+**Pros of C:** Costs nothing now; asked with the warm-up screen in view.
+
+**Cons of C:** The question comes back later.
 
 ## Answer
 

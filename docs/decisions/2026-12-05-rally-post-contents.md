@@ -24,9 +24,21 @@ In the prototype a post is up to 1,000 characters with up to four photos or vide
 
 **A in full.** He writes words; there is no attach button. What a shared workout card shows is the workout page's contract. It costs nothing for media: no storage rules, no limits, no lifecycle. Later, photos are added as their own step. No privacy, safety, scoring or licence consequence from media.
 
+**Pros of A:** Opens the room without storing pictures · No media cost.
+
+**Cons of A:** No photos at first.
+
 **B in full.** He can attach up to four photos (the prototype's limit, proposed; answering B approves four photos at 2,048 px and 2 MB each unless the answer says otherwise). It costs storage rules under the group path, size and type checks, the keeping record's lifecycle, removal with his account, and moderation of images. Later, video is a further step. Privacy: photos show faces, homes and bodies, and his group sees them. Safety: an image can break the group's standards, so the moderation record matters more. Licence: he may only post what he may share. Scoring: none.
 
+**Pros of B:** Photos in posts.
+
+**Cons of B:** Storage, limits and image moderation · Photos show faces, homes and bodies.
+
 **C in full.** He can attach photos and videos as the prototype allows. It costs B and more: video size and length limits, storage cost, and moderation of video. Later, more storage and more to review than photos, since a video holds more than a picture. Privacy and licence as B, with more in a video than a photo. Safety: more to moderate, and harder to review quickly. Scoring: none.
+
+**Pros of C:** Everything the prototype allows.
+
+**Cons of C:** Costs B and more · Video is harder to moderate quickly.
 
 ## Answer
 

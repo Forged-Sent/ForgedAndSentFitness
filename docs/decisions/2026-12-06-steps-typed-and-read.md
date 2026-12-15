@@ -24,9 +24,21 @@ If the app reads his steps from the phone's health store (record `2026-12-06-hea
 
 **A in full.** He sees the phone's count with "From Apple Health" (or Health Connect); a box to type appears only when the phone has nothing for the day or reading is off. It costs a small slice: the rule, the label, and tests including a refresh after he typed on a day the phone later fills. Later, a man whose steps the phone misses cannot add them that day. No privacy, safety, scoring or licence consequence beyond the other records.
 
+**Pros of A:** One source a day is easy to trust · The phone's count cannot be nudged.
+
+**Cons of A:** Steps the phone misses cannot be added that day.
+
 **B in full.** He sees the higher number and where it came from. It costs the rule and tests, including a refresh that brings a higher phone count. Later, a typed number can only raise a day, never lower it. Scoring: if anything ever counts, the higher of two numbers is the easier to inflate. No privacy, safety or licence consequence.
 
+**Pros of B:** He never loses steps the phone missed.
+
+**Cons of B:** The easiest to inflate if anything ever counts.
+
 **C in full.** He sees his typed number marked as typed, and "Use the phone count" to go back. It costs a small slice: the rule, the label, the way back, and tests that a refresh never overwrites a typed count. Later, the count is his word whenever he chooses. Scoring: as B. No privacy, safety or licence consequence.
+
+**Pros of C:** He can correct a wrong phone count.
+
+**Cons of C:** The count is his word whenever he chooses · As easy to inflate as B.
 
 ## Answer
 
