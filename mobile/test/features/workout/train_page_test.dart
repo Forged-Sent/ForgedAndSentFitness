@@ -288,7 +288,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      tester.getSemantics(wednesday),
+      tester.getSemantics(
+        find.bySemanticsLabel(RegExp('^Wednesday, November 11')),
+      ),
       isSemantics(
         label: 'Wednesday, November 11: Full Body B: Deadlift. Core · 45 min',
         isButton: true,

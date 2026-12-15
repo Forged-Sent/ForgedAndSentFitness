@@ -47,6 +47,7 @@ class FsChevronRow extends StatelessWidget {
     this.emphasis = FsRowEmphasis.outlined,
     this.dim = false,
     this.semanticLabel,
+    this.action,
   });
 
   final String title;
@@ -67,6 +68,11 @@ class FsChevronRow extends StatelessWidget {
 
   /// What a screen reader says. Defaults to the title and the subtitle.
   final String? semanticLabel;
+
+  /// A control of its own on the row, beside what [onTap] opens: at the
+  /// right, or below the text where large text needs the whole width. It
+  /// has its own tap and its own words for a screen reader.
+  final Widget? action;
 
   @override
   Widget build(BuildContext context) {
@@ -143,7 +149,7 @@ class FsChevronRow extends StatelessWidget {
       minHeight = 60;
     }
 
-    return Semantics(
+    final row = Semantics(
       container: true,
       button: onTap != null,
       label:
@@ -152,8 +158,9 @@ class FsChevronRow extends StatelessWidget {
       excludeSemantics: true,
       onTap: onTap,
       child: Material(
-        color: background,
-        shape: shape,
+        // With an action beside it, the row's ground is drawn around both.
+        color: action == null ? background : const Color(0x00000000),
+        shape: action == null ? shape : null,
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
@@ -170,6 +177,30 @@ class FsChevronRow extends StatelessWidget {
           ),
         ),
       ),
+    );
+    if (action == null) return row;
+    final large = MediaQuery.textScalerOf(context).scale(10) > 13;
+    return Material(
+      color: background,
+      shape: shape,
+      clipBehavior: Clip.antiAlias,
+      child: large
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                row,
+                Padding(
+                  padding: EdgeInsets.only(left: padding.left, bottom: 8),
+                  child: action,
+                ),
+              ],
+            )
+          : Row(
+              children: <Widget>[
+                Expanded(child: row),
+                action!,
+              ],
+            ),
     );
   }
 }

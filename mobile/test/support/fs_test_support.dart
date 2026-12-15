@@ -25,6 +25,7 @@ import 'package:forged_and_sent/src/features/today/domain/completion_event.dart'
 import 'package:forged_and_sent/src/features/today/presentation/today_page.dart';
 import 'package:forged_and_sent/src/features/workout/data/memory_workout_repository.dart';
 import 'package:forged_and_sent/src/features/workout/data/workout_library.dart';
+import 'package:forged_and_sent/src/features/workout/domain/week_order.dart';
 import 'package:forged_and_sent/src/features/workout/domain/workout_session.dart';
 import 'package:forged_and_sent/src/features/workout/presentation/workout_page.dart';
 
@@ -195,6 +196,17 @@ class TestWorkoutRepository extends MemoryWorkoutRepository {
   Future<WorkoutSession?> readSession(String ownerId, LocalDate day) async {
     if (failSessionReads) throw StateError('The test refused this read.');
     return super.readSession(ownerId, day);
+  }
+
+  @override
+  Future<bool> changeWeekOrder(
+    String ownerId,
+    LocalDate monday,
+    WeekOrder? Function(WeekOrder? stored, Set<LocalDate> started) change,
+  ) async {
+    await _held?.future;
+    _refuse();
+    return super.changeWeekOrder(ownerId, monday, change);
   }
 
   @override

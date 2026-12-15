@@ -7,6 +7,7 @@ import '../../../core/local_date.dart';
 import '../../today/domain/completion_event.dart';
 import '../../today/presentation/today_view_model.dart' show doneByDayProvider;
 import '../data/workout_library.dart';
+import '../domain/week_order.dart';
 import '../domain/workout_plan.dart';
 import '../domain/workout_session.dart';
 import 'workout_view_model.dart';
@@ -21,6 +22,8 @@ class TrainDay {
     required this.detail,
     required this.done,
     required this.isToday,
+    this.movedFrom,
+    this.moveBar,
   });
 
   final LocalDate date;
@@ -37,6 +40,14 @@ class TrainDay {
   final bool done;
 
   final bool isToday;
+
+  /// The day whose session this is, if he traded it here.
+  final LocalDate? movedFrom;
+
+  /// Why the day cannot be traded with another, or null if it can.
+  final MoveBar? moveBar;
+
+  bool get canMove => moveBar == null;
 
   /// A day with a session opens the workout page.
   bool get opens => planDay.isTrain;
@@ -55,6 +66,7 @@ class TrainView {
     required this.todaySession,
     required this.carriedOver,
     required this.durable,
+    this.canReset = false,
   });
 
   /// Today's line: also the first card on the page.
@@ -80,6 +92,20 @@ class TrainView {
 
   /// False where nothing is kept after the app closes (the web preview).
   final bool durable;
+
+  /// Whether "Reset week" would put any day back.
+  final bool canReset;
+}
+
+/// What came of a trade, or of "Reset week".
+enum WeekChange {
+  stored,
+
+  /// A day can no longer be moved: it is past, or its workout was started.
+  refused,
+
+  /// It could not be stored, and nothing changed.
+  failed,
 }
 
 /// Presentation state for the Train tab: loading, an error, or the view.
@@ -99,21 +125,40 @@ class TrainViewModel extends AsyncNotifier<TrainView> {
     final todaySession = await ref.watch(sessionForDayProvider(date).future);
     final carriedOver = await ref.watch(earlierOpenSessionProvider.future);
 
+    final monday = mondayOf(date);
+    final order = weekOrderUnder(
+      plan,
+      date,
+      await ref.watch(storedWeekOrderProvider(monday).future),
+    );
+
     TrainDay dayOf(LocalDate day) {
-      final planDay = library.dayFor(plan, day);
+      final planDay = library.dayFor(plan, day, order);
       final label = planDayLabel(planDay, plan);
+      final done = doneByDay[day]?.contains(DayItems.workout) ?? false;
+      final source = order.sourceOf(day);
       return TrainDay(
         date: day,
         planDay: planDay,
         title: label.title,
         detail: label.detail,
-        done: doneByDay[day]?.contains(DayItems.workout) ?? false,
+        done: done,
         isToday: day == date,
+        movedFrom: source == day ? null : source,
+        moveBar: moveBarOf(
+          day,
+          today: date,
+          plan: plan,
+          kind: planDay.kind,
+          started: done || (day == date && todaySession != null),
+        ),
       );
     }
 
     final today = dayOf(date);
-    final monday = date.addDays(1 - date.weekday);
+    final week = <TrainDay>[
+      for (var i = 0; i < 7; i++) dayOf(monday.addDays(i)),
+    ];
 
     final String status;
     if (today.done) {
@@ -150,11 +195,71 @@ class TrainViewModel extends AsyncNotifier<TrainView> {
       today: today,
       status: status,
       message: message,
-      week: <TrainDay>[for (var i = 0; i < 7; i++) dayOf(monday.addDays(i))],
+      week: week,
       todaySession: todaySession,
       carriedOver: carriedOver,
       durable: store.workouts.durable,
+      canReset:
+          order.reset(
+            (day) => week.firstWhere((line) => line.date == day).canMove,
+          ) !=
+          order,
     );
+  }
+
+  /// Trades the sessions of two days of this week.
+  Future<WeekChange> trade(LocalDate a, LocalDate b) => _change(
+    (order, canMove) => canMove(a) && canMove(b) ? order.trade(a, b) : null,
+  );
+
+  /// "Reset week": see [WeekOrder.reset].
+  Future<WeekChange> resetWeek() =>
+      _change((order, canMove) => order.reset(canMove));
+
+  /// Changes this week's order. Which days may still move is worked out
+  /// when the store takes the change, not when the screen was drawn: the
+  /// day may have turned since, or a workout been started.
+  Future<WeekChange> _change(
+    WeekOrder? Function(WeekOrder order, bool Function(LocalDate) canMove)
+    change,
+  ) async {
+    // Taken from the ref before the first wait: he may leave the page.
+    final store = ref.read(localStoreProvider);
+    final clock = ref.read(clockProvider);
+    final shown = ref.read(todayDateProvider);
+    final libraryLoading = ref.read(workoutLibraryProvider.future);
+    final planLoading = ref.read(workoutPlanProvider.future);
+    final doneLoading = ref.read(doneByDayProvider.future);
+    try {
+      final library = await libraryLoading;
+      final plan = await planLoading;
+      final doneByDay = await doneLoading;
+      final stored = await store.workouts.changeWeekOrder(
+        store.ownerId,
+        mondayOf(shown),
+        (stored, started) {
+          final order = weekOrderUnder(plan, shown, stored);
+          final today = LocalDate.of(clock.now());
+          return change(
+            order,
+            (day) =>
+                moveBarOf(
+                  day,
+                  today: today,
+                  plan: plan,
+                  kind: library.dayFor(plan, day, order).kind,
+                  started:
+                      started.contains(day) ||
+                      (doneByDay[day]?.contains(DayItems.workout) ?? false),
+                ) ==
+                null,
+          );
+        },
+      );
+      return stored ? WeekChange.stored : WeekChange.refused;
+    } catch (_) {
+      return WeekChange.failed;
+    }
   }
 
   /// Loads again after an error: everything [build] reads is read again,
@@ -163,6 +268,7 @@ class TrainViewModel extends AsyncNotifier<TrainView> {
   Future<void> retry() async {
     ref.invalidate(workoutLibraryProvider);
     ref.invalidate(workoutPlanProvider);
+    ref.invalidate(storedWeekOrderProvider);
     ref.invalidate(doneByDayProvider);
     ref.invalidate(sessionForDayProvider(ref.read(todayDateProvider)));
     ref.invalidate(earlierOpenSessionProvider);

@@ -67,6 +67,42 @@ void main() {
       );
     }, skip: skip);
 
+    testWidgets('the days he can trade with, $name', (tester) async {
+      await pumpApp(tester, themeMode: themeMode, clock: clock());
+      await openTab(tester, 'Train');
+      await tapVisible(
+        tester,
+        find.byKey(const ValueKey<String>('fs-move-2026-11-13')),
+      );
+      await tester.pumpAndSettle();
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('goldens/train_move_day_$name.png'),
+      );
+    }, skip: skip);
+
+    testWidgets('a week with two days traded, $name', (tester) async {
+      await pumpApp(tester, themeMode: themeMode, clock: clock());
+      await openTab(tester, 'Train');
+      await tapVisible(
+        tester,
+        find.byKey(const ValueKey<String>('fs-move-2026-11-13')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const ValueKey<String>('fs-move-to-2026-11-14')),
+      );
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(
+        find.byKey(const ValueKey<String>('fs-reset-week')),
+      );
+      await tester.pumpAndSettle();
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('goldens/train_week_traded_$name.png'),
+      );
+    }, skip: skip);
+
     testWidgets('the workout before it is started, $name', (tester) async {
       await pumpApp(tester, themeMode: themeMode, clock: clock());
       await openTodaysWorkout(tester);

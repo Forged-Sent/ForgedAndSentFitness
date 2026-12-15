@@ -1,4 +1,5 @@
 import '../../../core/local_date.dart';
+import '../domain/week_order.dart';
 import '../domain/workout_plan.dart';
 import '../domain/workout_session.dart';
 
@@ -24,6 +25,24 @@ abstract interface class WorkoutRepository {
   /// Replaces the owner's plan. Sessions already started are not touched:
   /// each carries its own copy of what it was started with.
   Future<void> savePlan(String ownerId, WorkoutPlan plan);
+
+  /// The order he gave the days of the week that starts on [monday], or
+  /// null while he has traded none: the current value at once, then again
+  /// after every change. What cannot be read as an order counts as none.
+  Stream<WeekOrder?> watchWeekOrder(String ownerId, LocalDate monday);
+
+  /// Changes the order of the days of the week that starts on [monday].
+  ///
+  /// [change] is given the stored order and the days of that week on which
+  /// the owner has started or finished a workout, as the store holds them
+  /// at that moment, and answers with the new order. If it answers null
+  /// nothing is stored, and this returns false. The look and the change are
+  /// one step: no workout can be started in between.
+  Future<bool> changeWeekOrder(
+    String ownerId,
+    LocalDate monday,
+    WeekOrder? Function(WeekOrder? stored, Set<LocalDate> started) change,
+  );
 
   /// The session the owner started on [day], with its exercises and sets:
   /// the current value at once, then again after every change. Null if he
