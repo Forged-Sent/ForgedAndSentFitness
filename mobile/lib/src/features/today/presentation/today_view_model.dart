@@ -11,6 +11,7 @@ import '../../workout/presentation/workout_view_model.dart'
 import '../data/today_content.dart';
 import '../domain/completion_event.dart';
 import '../domain/day_box.dart';
+import '../domain/grace.dart';
 import '../domain/streak.dart';
 
 /// One of the day's boxes together with whether it is checked.
@@ -44,6 +45,7 @@ class TodayView {
     required this.streakDays,
     required this.showPreviewPoints,
     required this.durable,
+    this.graceVerse,
   });
 
   final LocalDate date;
@@ -59,6 +61,11 @@ class TodayView {
 
   /// Decision Q6: consecutive days with the devotional done.
   final int streakDays;
+
+  /// Set on a day after one he missed, until he has read today's: the
+  /// bundled reading whose verse stands under the line of grace. See
+  /// [graceForYesterday].
+  final Devotional? graceVerse;
 
   /// Decision Q5: false unless the member turned the preview switch on.
   final bool showPreviewPoints;
@@ -158,6 +165,14 @@ class TodayViewModel extends AsyncNotifier<TodayView> {
       ),
       showPreviewPoints: showPoints,
       durable: store.days.durable,
+      graceVerse:
+          graceForYesterday(
+            rule: StreakRule.devotional,
+            doneByDay: doneByDay,
+            today: date,
+          )
+          ? library.withVerse(graceReference)
+          : null,
     );
   }
 

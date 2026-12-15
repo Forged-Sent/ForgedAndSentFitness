@@ -13,6 +13,8 @@ import '../../../design/fs_progress_ring.dart';
 import '../../../design/fs_section_head.dart';
 import '../../../design/fs_tokens.dart';
 import '../../../design/fs_typography.dart';
+import '../../devotional/domain/devotional.dart';
+import '../../devotional/presentation/verse_in_two_translations.dart';
 import '../domain/completion_event.dart';
 import '../domain/day_box.dart';
 import 'today_view_model.dart';
@@ -23,6 +25,9 @@ const String notSavedNotice = 'Nothing you check here is saved.';
 
 /// What stands beside point values wherever they are shown (decision Q5).
 const String previewPointsNotice = 'Points: preview, not official';
+
+/// The line of grace on a day after one he missed.
+const String graceLine = 'Grace for yesterday. Today is a new start.';
 
 /// "+2 pts", "+1 pt".
 String pointsLabel(int points) => '+$points ${points == 1 ? 'pt' : 'pts'}';
@@ -106,10 +111,19 @@ class TodayPage extends ConsumerWidget {
             FsSpacing.pageBottom,
           ),
           child: view != null
-              ? _BoxesCard(
-                  view: view,
-                  onOpenDevotional: onOpenDevotional,
-                  onOpenTrain: onOpenTrain,
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    if (view.graceVerse case final verse?) ...<Widget>[
+                      _GraceCard(verse: verse),
+                      const SizedBox(height: FsSpacing.block),
+                    ],
+                    _BoxesCard(
+                      view: view,
+                      onOpenDevotional: onOpenDevotional,
+                      onOpenTrain: onOpenTrain,
+                    ),
+                  ],
                 )
               : state.hasError
               ? _LoadFailedCard(
@@ -191,6 +205,33 @@ class _ProgressPanel extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Above the boxes on a day after one he missed: a line of grace and a
+/// verse. It asks nothing of him and changes no count.
+class _GraceCard extends StatelessWidget {
+  const _GraceCard({required this.verse});
+
+  /// The bundled reading the verse is from.
+  final Devotional verse;
+
+  @override
+  Widget build(BuildContext context) {
+    return FsCard(
+      key: const ValueKey<String>('fs-grace'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Text(
+            graceLine,
+            style: FsText.body.copyWith(color: FsColors.of(context).text),
+          ),
+          const SizedBox(height: 10),
+          VerseInTwoTranslations(reading: verse),
+        ],
       ),
     );
   }
