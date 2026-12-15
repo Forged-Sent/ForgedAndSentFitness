@@ -37,6 +37,7 @@ Groups, teams, scoring and the board: a man joins a group, the server turns his 
 | Q5, points on screen | Hidden until server scoring exists |
 | The ordering rule | R2, decided 2026-11-19; see S4a |
 | Standing rules | Group and role authorization is enforced server-side. Scoreboards are server-authoritative. No scoring of spiritual quality and no points for eating less (`AGENTS.md`) |
+| Where owner work is done (S4b-Q1) | "A page in the app, reached from Settings and shown only to an account the server marks as owner, where every action is checked on the server." Decided 2026-12-12, option A (record [`2026-12-06-owner-tools-in-the-app`](../../decisions/2026-12-06-owner-tools-in-the-app.md)). What an owner may do and see stays parked (B5) |
 
 ## Parked questions
 
@@ -93,15 +94,15 @@ These come from the reviews of the earlier single draft and of the Phase 0 recor
 
 ## Proposed addition, 2026-12-06: owner tools
 
-**This section is proposed, not approved, and nothing in it is built.** Added with the section above, for the Atlas item `c-owner`.
+**This section is proposed, not approved, and nothing in it is built.** Added with the section above, for the Atlas item `c-owner`. Its one question, where owner work is done, was answered by the maintainer on 2026-12-12 (S4b-Q1, choice A); the answer is in item 2 below.
 
 **What the prototype does** (v254; described, not decided): a Settings row "Owner tools", shown only when a flag on the phone says he is the owner, opens the Paul and Timothy pairs, the reports of Rally posts (keep or remove the post), the campaign settings (sign-up and start dates, the weekly double, team names) and a test date.
 
 **Proposed acceptance:**
 
 1. **The owner role is granted and checked on the server.** No owner action is allowed because a phone says so; a man who is not an owner is refused by the server rules, not only shown nothing (the Atlas item "A non-owner is refused by server rules, not only hidden"). An owner acts only on what the server says he is owner of: an owner from another group is refused, and a rules test shows it, keeping any exception Rally's moderation record approves. What an owner may do and see, and any other role, wait on B5.
-2. **Where owner work is done** follows record `2026-12-06-owner-tools-in-the-app`.
-3. **Reports** are reviewed as record `2026-12-05-rally-moderation` decides.
+2. **Where owner work is done.** Decided 2026-12-12 (record [`2026-12-06-owner-tools-in-the-app`](../../decisions/2026-12-06-owner-tools-in-the-app.md), S4b-Q1, choice A): a page in the app, reached from Settings and shown only to an account the server marks as owner, where every action is checked on the server.
+3. **Reports**: who reviews them and what happens to them are as record `2026-12-05-rally-moderation` decides. An owner who reviews one does it on this page (item 2); where any other reviewer that record names does it is left to that record.
 4. **Campaign settings** wait on B2, B3 and B18; the page proposes none of its own.
 5. **No test date in a release.** The prototype's test date is a development aid; as proposed, no build a man installs carries it.
 6. **Out of scope:** the Paul and Timothy pairs (archived, D3a of 2026-11-30).
@@ -113,7 +114,6 @@ These come from the reviews of the earlier single draft and of the Phase 0 recor
 | Question | Record | What waits on it |
 |---|---|---|
 | How does a team get its name and banner? | `2026-12-06-team-names` | Raise a team |
-| Where do the people who run Forged & Sent do their owner work? | `2026-12-06-owner-tools-in-the-app` | The Owner tools page |
 
 ## Evidence and traceability
 
