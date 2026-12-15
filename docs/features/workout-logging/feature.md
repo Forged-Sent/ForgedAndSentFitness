@@ -175,7 +175,7 @@ Not done in this step: the challenge point values, which differed and are scorin
 - **Add a set.** Under the rows of an exercise whose sets are counted there is "Add set". A tap adds one row at the end with the same target as the set before it. An exercise takes twelve rows at most, the limit a prescription already has; at twelve the button is gone. An exercise that is only marked done ("Done?") has no button.
 - **Remove a set he added, while it is empty.** A row he added shows "Remove" under it for as long as nothing is entered in it. Once anything is typed in the row, reps or a weight, also a zero, the button is gone: he clears the row first. The rows after a removed row move up by one.
 - **A row from the plan is never removed.** Leaving it empty already means it is not counted.
-- **Nothing changes in a finished workout.** The summary has no buttons, and the store refuses both changes for a finished session. An empty row he added and left is kept as it stood, and is not counted.
+- **Nothing changes in a finished workout.** The summary has no button that changes anything, and the store refuses both changes for a finished session. An empty row he added and left is kept as it stood, and is not counted.
 - **"Last time" still lines up by position.** An added set is found the next time beside the set in the same place, once he adds a row there.
 
 **How it is built**
@@ -456,7 +456,7 @@ Android gave each inexact alarm a window of three quarters of the time that was 
 
 **A limit.** The comparison is by movement, whatever equipment he used. Today every member has the full gym. When plan setup (FNS-007) lets him change his equipment, the same movement can be a barbell lift one day and a dumbbell lift the next, and their weights do not compare; that has to be settled there.
 
-**Tests:** `personal_record_test.dart` (the rule), the store contract ("the heaviest working set before a day", run on Drift and in memory), and six widget tests in `workout_page_test.dart` ("a personal record on the summary"), one at 3.12 times the text size on a 375 by 667 screen. Device test: `workout_pr_restart_1_first_test.dart`, `workout_pr_restart_2_heavier_test.dart`, `workout_pr_restart_3_reopen_test.dart`; the pull request says where they ran. **Not verified:** a real phone; Android; golden images (none shows a record).
+**Tests:** `personal_record_test.dart` (the rule), the store contract ("the heaviest working set before a day", run on Drift and in memory), and seven widget tests in `workout_page_test.dart` ("a personal record on the summary"), one at 3.12 times the text size on a 375 by 667 screen. Device test: `workout_pr_restart_1_first_test.dart`, `workout_pr_restart_2_heavier_test.dart`, `workout_pr_restart_3_reopen_test.dart`; the pull request says where they ran. **Not verified:** a real phone; Android; golden images (none shows a record).
 
 ## Boundaries and evidence
 

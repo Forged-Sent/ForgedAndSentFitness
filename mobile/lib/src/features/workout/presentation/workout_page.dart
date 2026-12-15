@@ -1800,7 +1800,11 @@ class _LockedSummary extends ConsumerWidget {
     // The marks come when the earlier workouts have been read; the summary
     // does not wait for them.
     final checked = ref.watch(personalRecordsProvider(session.day));
-    final records = checked.value ?? const <String, PersonalRecord>{};
+    // Where the last reading failed, what an earlier one found no longer
+    // holds.
+    final records = checked.hasError
+        ? const <String, PersonalRecord>{}
+        : checked.value ?? const <String, PersonalRecord>{};
     final totals = session.totals;
     final finishedAt = session.finishedAtWallClock;
 

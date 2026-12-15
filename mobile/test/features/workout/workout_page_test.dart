@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
+import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forged_and_sent/src/core/clock.dart' show clockCheckInterval;
 import 'package:forged_and_sent/src/core/local_date.dart';
@@ -16,6 +17,8 @@ import 'package:forged_and_sent/src/features/workout/domain/workout_session.dart
 import 'package:forged_and_sent/src/features/workout/presentation/train_page.dart';
 import 'package:forged_and_sent/src/features/workout/presentation/workout_page.dart';
 import 'package:forged_and_sent/src/features/workout/presentation/workout_prayer_dialog.dart';
+import 'package:forged_and_sent/src/features/workout/presentation/workout_view_model.dart'
+    show personalRecordsProvider;
 
 import '../../support/fs_test_support.dart';
 import 'workout_repository_contract.dart' show exercise, newSession;
@@ -2374,6 +2377,24 @@ void main() {
       );
       expect(find.text(personalRecordsNotChecked), findsNothing);
       expect(_text(tester, line), 'Heaviest set 140 lb, was 135 lb');
+    });
+
+    testWidgets('a mark goes when a later look at the earlier workouts '
+        'fails', (tester) async {
+      final app = await pumpApp(tester, clock: TestClock(liftingEvening));
+      await lastWeek(tester, app);
+      await squat(tester, '140');
+      await showOnWorkoutPage(tester, mark);
+      expect(mark, findsOneWidget);
+
+      (app.store.workouts as TestWorkoutRepository).failHistoryReads = true;
+      ProviderScope.containerOf(
+        tester.element(find.byType(WorkoutPage)),
+      ).invalidate(personalRecordsProvider(_monday));
+      await tester.pumpAndSettle();
+      expect(find.text('PR', skipOffstage: false), findsNothing);
+      await showOnWorkoutPage(tester, find.text(personalRecordsNotChecked));
+      expect(find.text(personalRecordsNotChecked), findsOneWidget);
     });
 
     testWidgets('the summary does not wait for the earlier workouts', (
