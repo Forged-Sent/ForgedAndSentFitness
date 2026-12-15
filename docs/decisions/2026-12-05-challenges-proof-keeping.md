@@ -24,9 +24,21 @@ The prototype's Terms say "Rally and challenge-proof photos and videos are delet
 
 **A in full.** He sees his proof for about a month after the week, then the result without it. It costs a storage lifecycle rule and a placeholder for an expired video. Later, a doubtful result older than that cannot be looked into. Privacy: videos do not stay. No safety, scoring or licence consequence.
 
+**Pros of A:** Long enough to check a doubtful result · Videos do not stay.
+
+**Cons of A:** Older doubtful results cannot be looked into.
+
 **B in full.** He sees his proof until the season closes. It costs a lifecycle rule tied to the season's end, which S4b's board period (B18) defines. Later, more video kept longer. Privacy: up to a season of his videos are stored. No safety, scoring or licence consequence.
 
+**Pros of B:** A whole season's standings can be checked.
+
+**Cons of B:** Up to a season of his videos are stored.
+
 **C in full.** He sees every proof he ever sent. It costs deletion by him and with his account. Later, the most stored, longest. Privacy: kept until he acts. No safety, scoring or licence consequence.
+
+**Pros of C:** He keeps every proof he sent.
+
+**Cons of C:** Stores the most, the longest.
 
 ## Answer
 

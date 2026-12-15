@@ -23,9 +23,21 @@ Item 6 of [FNS-008](../features/session-check-in-and-pain/requirements.md): Stop
 
 **A in full.** He sees the lift he stopped marked skipped, with nothing counted for it, and the rest of the workout as written. The Stop screen has already told him to put the weight down, not to push through pain, and to talk with his doctor if it does not ease. It costs the least: a skipped mark on one lift, kept in FNS-008's own table so the finished workout carries no mark of pain, and its tests. Later, nothing more to keep in step. Safety: nothing after the stop is made lighter, so a later lift that loads the same place is shown in full; he relies on the screen's words and on Stop Pain. No privacy, scoring or licence consequence beyond FNS-008's own: the skip stays on the phone.
 
+**Pros of A:** Costs the least · He decides lift by lift, with Stop Pain one tap away.
+
+**Cons of A:** Later lifts are not lightened automatically.
+
 **B in full.** He sees the lift he stopped marked skipped, and every later lift with fewer sets, by the table decided for the lighter session (3 to 2, 4 to 3, 5 to 3, 6 to 4), asking for three or more reps left. It applies to this session only and does not start the three-session lighter run. It costs more: the lighter rule applied partway through a started session to rows already stored, a rule for sets he has already logged past the cut, and tests for each prescription shape. Later, a lift written outside the table follows whatever record `2026-12-06-fns-008-lighter-outside-table` decides, here too, and any change to the lighter rule reaches this path. Safety: everything after the stop is lighter, but lighter is not the same as safe for the sore place: a lift that loads it is still shown, with fewer sets. Privacy as A. No scoring or licence consequence.
 
+**Pros of B:** The rest of the session goes lighter.
+
+**Cons of B:** Costs more: changing rows already stored · Cuts lifts that may not load the sore place.
+
 **C in full.** He sees the rest of the workout as written, and above each later lift one short fixed line in the Stop screen's own terms: do not push through pain, and Stop Pain is there. It costs little: one fixed line, its screen-reader label, and a test that it shows only after a stop in that session. Later, one more piece of safety text to keep in step with the Stop screen, where the maintainer kept the words few and cut the stop-rule list as too detailed; a line on every lift may read to him as a nag. Safety: a reminder at each lift after he felt pain, which still says nothing about which lift is safe. No privacy, scoring or licence consequence.
+
+**Pros of C:** Costs little; a reminder above each lift.
+
+**Cons of C:** One more safety text to keep in step.
 
 ## Answer
 

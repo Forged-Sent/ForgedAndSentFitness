@@ -24,9 +24,21 @@ The prototype closes a week's challenges on Sunday at 8:00 in the morning, Arizo
 
 **A in full.** He sees "Closes Sunday 8:00 AM Arizona time" and, after it, a plain refusal. It costs a server check against the server's clock, and a test with the phone's clock set back. Later, a group in another time zone gets an odd hour. No privacy, safety or licence consequence. Scoring: a late attempt is not scored.
 
+**Pros of A:** One clear time, checked by the server · As the prototype already uses.
+
+**Cons of A:** Groups in other time zones get an odd hour.
+
 **B in full.** He sees his group's own closing time. It costs a setting for the owner and its rules. Later, groups close at different times, which matters if groups are ever compared. No privacy, safety or licence consequence.
 
+**Pros of B:** Each group picks its own time.
+
+**Cons of B:** A setting and rules to build · Groups close at different times.
+
 **C in full.** He sees A, and an attempt that arrives in the hour after the close still counts, by the server's clock. It costs A and a second time in the server check. Later, the real close is an hour later than the one shown. No privacy or licence consequence. Scoring: a little more room for a man with a weak signal.
+
+**Pros of C:** A little room for a weak signal.
+
+**Cons of C:** The real close is an hour after the one shown.
 
 ## Answer
 

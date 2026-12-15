@@ -24,9 +24,21 @@ Today's Steps box reads "Not active yet" (FNS-002). In the prototype it checks i
 
 **A in full.** He sees, the first time, "Your daily step goal" with a box for a number, and then the box checks when his steps reach it. It costs a small slice: one setting on the phone, the first-time page, and tests. Later, a man who sets a low goal checks it easily: under the scoring record's pick nothing is scored and it is his own business, but if that record lets the box count, or record `2026-12-06-health-who-sees` lets his group see it, a goal he sets himself makes the box easy to earn and a poor thing to compare; a changed goal applies from that day on, and each change is kept with its date so past checks and chart lines stay as they were. Privacy: the goal is a setting on his phone and never leaves it. Safety: no number is pushed on a man in pain or with a red flag. Scoring: none under the scoring record's pick. No licence consequence.
 
+**Pros of A:** The right number differs from man to man · Small slice.
+
+**Cons of A:** A low goal makes the box easy to earn and a poor thing to compare if it is ever shared or scored.
+
 **B in full.** He sees the box check at 10,000 (7,000 on his Sabbath). It costs the least. Later, every man has the same goal whatever his body or his week, which is fair to compare if the box is ever shared or scored. Privacy: the goal says nothing about him; the check is as the other records keep it. Safety: 10,000 steps may be too much for a man whose plan stopped at a red flag; the app has no way to know. No licence consequence.
 
+**Pros of B:** Costs the least · The same goal for everyone is fair to compare.
+
+**Cons of B:** 10,000 may be too much for some men, and the app cannot know.
+
 **C in full.** He sees a box he checks himself, like the devotional's, with no number. It costs the least; the box needs no health reading, though a count may still be read or typed for the chart if the other records keep one. Later, the box is his word alone: if record `2026-12-06-health-who-sees` lets his group see it, they see a check he gave himself, and scoring C of record `2026-12-06-health-scoring` cannot be built on it. Privacy: the check is kept as the kept record says. No safety or licence consequence; scoring as those records say.
+
+**Pros of C:** Costs the least; no health reading needed.
+
+**Cons of C:** The box is his word alone · Rules out scoring choice C of the health scoring record.
 
 ## Answer
 

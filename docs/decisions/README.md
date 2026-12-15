@@ -25,6 +25,7 @@ An open record asks one question, in the maintainer's terms: what a man would se
 2. Two to four lettered choices, one line each: `- **A.** what a man sees.` Exactly one ends with `Claude's pick.`, which marks it as recommended and decides nothing. A choice that is only what the HTML prototype does says so.
 3. One line, `**Why A:** ...`, with the reason for the pick in one sentence.
 4. One paragraph per choice, `**A in full.** ...`, that says what a man sees, what it costs to build, what it makes harder later, and any privacy, safety, scoring or licence consequence.
+5. Under each choice's paragraph, two lines: `**Pros of A:** ...` and `**Cons of A:** ...`, each a short list in plain words with its items separated by ` · `. The Decide page shows them as lists under the choice. They sum up the paragraph above in plain words, for a reader who will not read all of it.
 
 `affects` names the contracts the answer changes. Consequences names what waits on it: the screens, tasks or board rows, and what the record does not decide. Source says which pull request, contract or review found it. When the question was written for an item in the Atlas, `atlas_item` names that item, so the card and the Atlas agree.
 

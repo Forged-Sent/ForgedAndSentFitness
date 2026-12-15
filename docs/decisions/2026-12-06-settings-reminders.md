@@ -24,9 +24,21 @@ Prototype v254's Settings has "Daily reminders": a morning devotional time and a
 
 **A in full.** Settings has no reminders section. It costs nothing. Later, adding a reminder adds a permission prompt and a settings section then. No privacy, safety, scoring or licence consequence.
 
+**Pros of A:** Costs nothing · No notification prompt.
+
+**Cons of A:** No nudge toward the daily reading.
+
 **B in full.** In Settings he turns on "Morning devotional" and picks a time; each day at that time his phone shows a notification that opens today's reading. It costs a daily notification scheduled on the phone, with no server; the notification permission, which the built rest-timer alert already asks for the first time he starts a rest (its package and permissions are still proposed in ADR-0011), so turning the reminder on checks the phone's current permission and asks only if it has not been given; a setting kept on the phone, and tests for a change of time zone, a change of clock time, and turning it off. Later, a second phone has its own setting, and words for the notification are written with the build. Privacy: the notification shows on a locked screen, so it says nothing from his journal or his day. Licence: as proposed it quotes no scripture, so the ESV notice rules do not reach it. No safety or scoring consequence: a reminder checks nothing.
 
+**Pros of B:** Serves the daily reading the app is built around · Off until he turns it on · No server needed.
+
+**Cons of B:** A schedule, a setting and tests to build · Uses the notification permission.
+
 **C in full.** As B, and an evening notification at the time he sets, reminding him of the day's boxes. It costs B and a second schedule and setting, with its tests. Later, an evening reminder of what is not done can read as pressure, and its words have to follow the boxes as they change. Privacy: as B, and the evening notification never lists what he has or has not done. No safety, scoring or licence consequence beyond B's.
+
+**Pros of C:** Matches both prototype reminders.
+
+**Cons of C:** Costs B plus a second schedule · An evening reminder of what is undone can feel like pressure.
 
 ## Answer
 
