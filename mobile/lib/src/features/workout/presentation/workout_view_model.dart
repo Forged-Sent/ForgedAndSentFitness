@@ -120,6 +120,27 @@ class PlannedLine {
   final String? supersetLabel;
 }
 
+/// The personal records of the finished workout of a day, by exercise id:
+/// see [personalRecords]. Read apart from the workout itself, so the
+/// summary opens whether or not his earlier workouts can be read. Fails if
+/// they cannot.
+final personalRecordsProvider = FutureProvider.autoDispose
+    .family<Map<String, PersonalRecord>, LocalDate>((ref, day) async {
+      final store = ref.watch(localStoreProvider);
+      final session = await ref.watch(sessionForDayProvider(day).future);
+      if (session == null || !session.finished) {
+        return const <String, PersonalRecord>{};
+      }
+      return personalRecords(
+        session,
+        await store.workouts.heaviestBefore(
+          store.ownerId,
+          before: session.day,
+          movementIds: session.exercises.map((e) => e.movementId),
+        ),
+      );
+    }, retry: (retryCount, error) => null);
+
 /// Everything the workout page shows for one local day.
 class WorkoutView {
   const WorkoutView({
@@ -130,7 +151,6 @@ class WorkoutView {
     required this.session,
     required this.lastTimes,
     required this.durable,
-    this.records = const <String, PersonalRecord>{},
     this.supersetLabels = const <String?>[],
   });
 
@@ -154,11 +174,6 @@ class WorkoutView {
   /// What was logged the last time each movement of the session was done,
   /// by movement id.
   final Map<String, LastTime> lastTimes;
-
-  /// The personal records of a finished session, by exercise id: see
-  /// [personalRecords]. Empty while it is in progress, and where the
-  /// earlier workouts could not be read.
-  final Map<String, PersonalRecord> records;
 
   /// False where nothing is kept after the app closes (the web preview).
   final bool durable;
@@ -295,7 +310,9 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
     // opens even when the plan or the program cannot be read.
     final session = await ref.watch(sessionForDayProvider(day).future);
     if (session != null) {
-      if (session.id != _lastTimesSession) {
+      // A finished workout shows none of last time's values, so its summary
+      // does not wait for them.
+      if (!session.finished && session.id != _lastTimesSession) {
         // Looked up once per session, by movement id.
         _lastTimes = await store.workouts.lastTimes(
           store.ownerId,
@@ -304,21 +321,6 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
         );
         _lastTimesSession = session.id;
       }
-      var records = const <String, PersonalRecord>{};
-      if (session.finished) {
-        try {
-          records = personalRecords(
-            session,
-            await store.workouts.heaviestBefore(
-              store.ownerId,
-              before: session.day,
-              movementIds: session.exercises.map((e) => e.movementId),
-            ),
-          );
-        } catch (_) {
-          // The summary of what he did opens without its marks.
-        }
-      }
       return WorkoutView(
         day: day,
         today: today,
@@ -326,7 +328,6 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
         planned: const <PlannedLine>[],
         session: session,
         lastTimes: _lastTimes,
-        records: records,
         durable: store.workouts.durable,
         // From the mark the session holds, not from the program.
         supersetLabels: session.supersetLabels,

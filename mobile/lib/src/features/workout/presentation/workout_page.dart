@@ -58,6 +58,11 @@ const String restAlertsLateNotice =
 /// setting, which it opens.
 const String restAlertsOnTimeSetting = 'Alarms & reminders';
 
+/// What the summary says where his earlier workouts could not be read, so
+/// that a missing "PR" never passes for "no record".
+const String personalRecordsNotChecked =
+    'Personal records could not be checked.';
+
 /// The names the page keeps a change by while it is not stored. A set's
 /// and an exercise's ids are in theirs, so each is told apart.
 const String _startChange = 'start';
@@ -653,7 +658,6 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
         _LockedSummary(
           key: const ValueKey<String>('fs-workout-row-summary'),
           session: session,
-          records: view.records,
         )
       else ...<Widget>[
         ..._withSupersets(<Widget>[
@@ -1785,21 +1789,18 @@ class _RestBar extends StatelessWidget {
 /// logged set as text. Nothing here can be edited. The prototype's
 /// `drawLockedSummary`, without its PR count and share button, which are
 /// later build steps, and without warm-up sets, which are not logged.
-class _LockedSummary extends StatelessWidget {
-  const _LockedSummary({
-    super.key,
-    required this.session,
-    required this.records,
-  });
+class _LockedSummary extends ConsumerWidget {
+  const _LockedSummary({super.key, required this.session});
 
   final WorkoutSession session;
 
-  /// The session's personal records, by exercise id.
-  final Map<String, PersonalRecord> records;
-
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final colors = FsColors.of(context);
+    // The marks come when the earlier workouts have been read; the summary
+    // does not wait for them.
+    final checked = ref.watch(personalRecordsProvider(session.day));
+    final records = checked.value ?? const <String, PersonalRecord>{};
     final totals = session.totals;
     final finishedAt = session.finishedAtWallClock;
 
@@ -1861,6 +1862,25 @@ class _LockedSummary extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 4),
+        if (checked.hasError && !checked.isLoading) ...<Widget>[
+          Text(
+            personalRecordsNotChecked,
+            key: const ValueKey<String>('fs-pr-not-checked'),
+            style: FsText.bodySmall.copyWith(color: colors.textMuted),
+          ),
+          const SizedBox(height: 8),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: FsButton.mini(
+              key: const ValueKey<String>('fs-pr-check-again'),
+              label: 'Check again',
+              semanticLabel: 'Check again for personal records',
+              onPressed: () =>
+                  ref.invalidate(personalRecordsProvider(session.day)),
+            ),
+          ),
+          const SizedBox(height: 8),
+        ],
         for (final exercise in session.exercises)
           _SummaryExercise(exercise: exercise, record: records[exercise.id]),
       ],

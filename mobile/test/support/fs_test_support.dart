@@ -200,12 +200,26 @@ class TestWorkoutRepository extends MemoryWorkoutRepository {
   /// When true, the weights of earlier workouts cannot be read.
   bool failHistoryReads = false;
 
+  /// When set, reading the weights of earlier workouts waits for it.
+  Completer<void>? historyGate;
+
+  @override
+  Future<Map<String, LastTime>> lastTimes(
+    String ownerId, {
+    required LocalDate before,
+    required Iterable<String> movementIds,
+  }) async {
+    if (failHistoryReads) throw StateError('The test refused this read.');
+    return super.lastTimes(ownerId, before: before, movementIds: movementIds);
+  }
+
   @override
   Future<Map<String, double>> heaviestBefore(
     String ownerId, {
     required LocalDate before,
     required Iterable<String> movementIds,
   }) async {
+    await historyGate?.future;
     if (failHistoryReads) throw StateError('The test refused this read.');
     return super.heaviestBefore(
       ownerId,

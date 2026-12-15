@@ -339,7 +339,7 @@ Android gave each inexact alarm a window of three quarters of the time that was 
 
 ## Proposed addition, written after the approval: the rest of the workout page
 
-**This section is not part of what the maintainer approved on 2026-11-22, and nothing in it is built.** It was drafted by Claude in the overnight run of 2026-12-06 with prompt P08's method, as his decision D4 of 2026-12-05 asks for the areas of the app that had no contract: a proposal whose open questions are decision records. It covers the Atlas item `c-workout`, the parts of the prototype's workout page that S3 left out. It is **proposed** until he approves it, and each open question is decided only by its record. It changes no rule above; where a choice in a record would change one, the record says so, and the change is made after his answer with prompt P18.
+**This section is not part of what the maintainer approved on 2026-11-22, and nothing in it is built, except item 5's choice A, which is built ahead as a draft (see "Built ahead of a decision: a personal record on the summary").** It was drafted by Claude in the overnight run of 2026-12-06 with prompt P08's method, as his decision D4 of 2026-12-05 asks for the areas of the app that had no contract: a proposal whose open questions are decision records. It covers the Atlas item `c-workout`, the parts of the prototype's workout page that S3 left out. It is **proposed** until he approves it, and each open question is decided only by its record. It changes no rule above; where a choice in a record would change one, the record says so, and the change is made after his answer with prompt P18.
 
 **Already decided, or proposed elsewhere, and not asked again here**
 
@@ -451,12 +451,12 @@ Android gave each inexact alarm a window of three quarters of the time that was 
 - A working set is one that counts as logged, on a lift done for reps, with a weight above zero. Timed sets, exercises only marked done, sets entered halfway and sets with no weight are left out. The app has no warm-up sets.
 - It is compared with the heaviest such set of the same movement, by its movement id, in every **finished** workout of an earlier day. A workout he never finished does not count.
 - The same weight again is not a record. The first time he does a lift is not one either: there is no old weight to beat, and the record asks for the new and the old.
-- Nothing is stored. The mark is worked out when the summary is opened, so it can go if he later finishes a workout of an earlier day with a heavier set. If the earlier workouts cannot be read, the summary opens without marks.
+- Nothing is stored. The mark is worked out when the summary is opened, so it can go if he later finishes a workout of an earlier day with a heavier set. The summary opens without waiting for it; if the earlier workouts cannot be read, the summary says "Personal records could not be checked." with a "Check again" button.
 - No points, and nobody else sees it.
 
 **A limit.** The comparison is by movement, whatever equipment he used. Today every member has the full gym. When plan setup (FNS-007) lets him change his equipment, the same movement can be a barbell lift one day and a dumbbell lift the next, and their weights do not compare; that has to be settled there.
 
-**Tests:** `personal_record_test.dart` (the rule), the store contract ("the heaviest working set before a day", run on Drift and in memory), and five widget tests in `workout_page_test.dart` ("a personal record on the summary"), one at 3.12 times the text size on a 375 by 667 screen. Device test: `workout_pr_restart_1_first_test.dart`, `workout_pr_restart_2_heavier_test.dart`, `workout_pr_restart_3_reopen_test.dart`; the pull request says where they ran. **Not verified:** a real phone; Android; golden images (none shows a record).
+**Tests:** `personal_record_test.dart` (the rule), the store contract ("the heaviest working set before a day", run on Drift and in memory), and six widget tests in `workout_page_test.dart` ("a personal record on the summary"), one at 3.12 times the text size on a 375 by 667 screen. Device test: `workout_pr_restart_1_first_test.dart`, `workout_pr_restart_2_heavier_test.dart`, `workout_pr_restart_3_reopen_test.dart`; the pull request says where they ran. **Not verified:** a real phone; Android; golden images (none shows a record).
 
 ## Boundaries and evidence
 

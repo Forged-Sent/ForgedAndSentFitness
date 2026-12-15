@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
@@ -2341,25 +2343,59 @@ void main() {
       expect(line, findsNothing);
     });
 
-    testWidgets('the first time he does a lift is not marked, and the summary '
-        'is as it was', (tester) async {
+    testWidgets('the first time he does a lift is not marked', (tester) async {
       await pumpApp(tester, clock: TestClock(liftingEvening));
       await squat(tester, '135');
       expect(find.text('PR', skipOffstage: false), findsNothing);
       expect(line, findsNothing);
     });
 
-    testWidgets('if the earlier workouts cannot be read, the summary opens '
-        'without the mark', (tester) async {
+    testWidgets('if the earlier workouts cannot be read, the summary opens, '
+        'says the records were not checked, and checks again when asked', (
+      tester,
+    ) async {
       final app = await pumpApp(tester, clock: TestClock(liftingEvening));
       await lastWeek(tester, app);
-      (app.store.workouts as TestWorkoutRepository).failHistoryReads = true;
       await squat(tester, '140');
+      // Opened again after the app was closed, with the history unreadable.
+      final workouts = app.store.workouts as TestWorkoutRepository;
+      workouts.failHistoryReads = true;
+      await relaunchApp(tester, app);
+      await openTodaysWorkout(tester);
+
+      expect(lockedSummary, findsOneWidget);
       expect(find.text('PR', skipOffstage: false), findsNothing);
+      expect(find.text(personalRecordsNotChecked), findsOneWidget);
+
+      workouts.failHistoryReads = false;
+      await _tapOnPage(
+        tester,
+        find.byKey(const ValueKey<String>('fs-pr-check-again')),
+      );
+      expect(find.text(personalRecordsNotChecked), findsNothing);
+      expect(_text(tester, line), 'Heaviest set 140 lb, was 135 lb');
     });
 
-    testWidgets('at the largest text size on the smallest iPhone every word '
-        'is whole', (tester) async {
+    testWidgets('the summary does not wait for the earlier workouts', (
+      tester,
+    ) async {
+      final app = await pumpApp(tester, clock: TestClock(liftingEvening));
+      await lastWeek(tester, app);
+      final workouts = app.store.workouts as TestWorkoutRepository;
+      final gate = workouts.historyGate = Completer<void>();
+      await squat(tester, '140');
+      expect(lockedSummary, findsOneWidget);
+      expect(find.text('PR', skipOffstage: false), findsNothing);
+      expect(find.text(personalRecordsNotChecked), findsNothing);
+
+      gate.complete();
+      await tester.pumpAndSettle();
+      await showOnWorkoutPage(tester, mark);
+      expect(_text(tester, line), 'Heaviest set 140 lb, was 135 lb');
+    });
+
+    testWidgets('at the largest text size on the smallest iPhone the words '
+        'of the mark are whole', (tester) async {
       final app = await pumpApp(
         tester,
         clock: TestClock(liftingEvening),
