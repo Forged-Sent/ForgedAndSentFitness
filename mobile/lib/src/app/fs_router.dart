@@ -85,7 +85,7 @@ GoRouter buildFsRouter({
                         context.go(ShellDestinations.settingsPath),
                     onOpenTrain: () => context.go(ShellDestinations.trainPath),
                     onNewJournalEntry: () =>
-                        context.go(ShellDestinations.journalNewPath),
+                        context.go(ShellDestinations.journalNewFromTodayPath),
                   );
                 },
                 routes: <RouteBase>[
@@ -238,7 +238,16 @@ GoRoute _journalRoute({
       GoRoute(
         path: 'new',
         builder: (BuildContext context, GoRouterState state) {
-          return JournalEntryPage(onDone: () => context.go(location));
+          return JournalEntryPage(
+            onDone: () => context.go(location),
+            // "Done" after a save: back to Today from its pen, and to the
+            // Journal page from "New entry".
+            onFinished: () => context.go(
+              state.uri.queryParameters['from'] == 'today'
+                  ? ShellDestinations.todayPath
+                  : location,
+            ),
+          );
         },
       ),
       GoRoute(

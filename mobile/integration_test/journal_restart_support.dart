@@ -126,3 +126,19 @@ Future<void> backToToday(WidgetTester tester) async {
 /// The words in the field of the entry that is open.
 String openEntryWords(WidgetTester tester) =>
     tester.widget<EditableText>(fieldIn('fs-entry-box')).controller.text;
+
+/// After a new entry is saved: waits for its saved card and taps "My
+/// journal" on it.
+Future<void> leaveSavedCard(WidgetTester tester) async {
+  final open = find.byKey(const ValueKey<String>('fs-entry-saved-journal'));
+  for (var i = 0; i < 100 && open.evaluate().isEmpty; i++) {
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+  await tester.ensureVisible(open);
+  await tester.pumpAndSettle();
+  await tester.tap(open);
+  await tester.pumpAndSettle();
+}
+
+/// The saved card itself.
+final Finder savedCard = find.byKey(const ValueKey<String>('fs-entry-saved'));

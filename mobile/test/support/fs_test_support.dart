@@ -294,6 +294,18 @@ final Finder entryMessage = find.byKey(
   const ValueKey<String>('fs-entry-message'),
 );
 
+/// The saved card's "My journal", after a new entry is saved.
+final Finder savedOpenJournal = find.byKey(
+  const ValueKey<String>('fs-entry-saved-journal'),
+);
+
+/// Saves the open new entry, and goes on from its saved card to the Journal
+/// page.
+Future<void> saveNewEntry(WidgetTester tester) async {
+  await tapVisible(tester, entrySave);
+  await tapVisible(tester, savedOpenJournal);
+}
+
 /// Types [text] into [field], scrolling it into view first.
 Future<void> typeInto(WidgetTester tester, Finder field, String text) async {
   await tester.ensureVisible(field);

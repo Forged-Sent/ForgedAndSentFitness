@@ -73,6 +73,10 @@ abstract final class ShellDestinations {
   /// A new journal entry.
   static const String journalNewPath = '/today/journal/new';
 
+  /// A new journal entry from the pen in Today's header: "Done" after it is
+  /// saved goes back to Today.
+  static const String journalNewFromTodayPath = '$journalNewPath?from=today';
+
   /// One journal entry, open to be changed.
   static String journalEntryPath(String entryId) =>
       '/today/journal/entry/${Uri.encodeComponent(entryId)}';

@@ -242,6 +242,7 @@ flowchart LR
     N54 --> N15
     N54 --> N16
     N54 --> N21
+    N54 --> N22
     N54 --> N24
     N54 --> N28
     N54 --> N31
@@ -805,12 +806,14 @@ flowchart LR
 - class _JournalEntryPageState
 - fn dispose()
 - fn _save()
+- fn _writeAnother()
 - fn _goOnAsNewEntry()
 - fn _hasUnsavedWords()
 - fn _delete()
 - fn build()
 - fn _leave()
 - fn _plain()
+- class _SavedCard
 
 ### mobile/lib/src/features/journal/presentation/journal_page.dart
 
