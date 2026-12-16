@@ -442,6 +442,71 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
     });
   });
 
+  test('a session with a warm-up set is refused whole: the database cannot '
+      'say yet that a row is one, and it must not come back as a working '
+      'set', () async {
+    final squat = exercise('squat', position: 0, movementId: 'Back Squat');
+    await expectLater(
+      workouts.startSession(
+        newSession(
+          's1',
+          DateTime(2026, 11, 12, 18, 10),
+          exercises: <SessionExercise>[
+            SessionExercise(
+              id: squat.id,
+              position: squat.position,
+              movementId: squat.movementId,
+              name: squat.name,
+              prescription: squat.prescription,
+              measure: squat.measure,
+              weightMode: squat.weightMode,
+              restBaseSeconds: squat.restBaseSeconds,
+              sets: <SessionSet>[
+                const SessionSet(
+                  id: 'w1',
+                  position: 0,
+                  target: '5',
+                  kind: SetKind.warmUp,
+                ),
+                ...squat.sets,
+              ],
+            ),
+          ],
+        ),
+      ),
+      throwsUnsupportedError,
+    );
+    expect(await session(nov12), isNull);
+  });
+
+  test('what is stored is a copy: a row put in the list it was started with '
+      'does not reach the store', () async {
+    final squat = exercise('squat', position: 0, movementId: 'Back Squat');
+    final sets = squat.sets.toList();
+    final starting = workouts.startSession(
+      newSession(
+        's1',
+        DateTime(2026, 11, 12, 18, 10),
+        exercises: <SessionExercise>[squat.withSets(sets)],
+      ),
+    );
+    const warmUp = SessionSet(
+      id: 'w1',
+      position: 0,
+      target: '5',
+      kind: SetKind.warmUp,
+    );
+    sets.insert(0, warmUp);
+    await starting;
+    sets.insert(0, warmUp);
+
+    final stored = (await session(nov12))!;
+    expect(
+      stored.exercises.single.sets.map((set) => set.id),
+      squat.sets.map((set) => set.id),
+    );
+  });
+
   group('adding and removing a set', () {
     setUp(
       () => workouts.startSession(

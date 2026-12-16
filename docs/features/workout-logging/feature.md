@@ -339,7 +339,7 @@ Android gave each inexact alarm a window of three quarters of the time that was 
 
 ## Proposed addition, written after the approval: the rest of the workout page
 
-**This section is not part of what the maintainer approved on 2026-11-22, and nothing in it is built.** It was drafted by Claude in the overnight run of 2026-12-06 with prompt P08's method, as his decision D4 of 2026-12-05 asks for the areas of the app that had no contract: a proposal whose open questions are decision records. It covers the Atlas item `c-workout`, the parts of the prototype's workout page that S3 left out. It is **proposed** until he approves it, and each open question is decided only by its record. It changes no rule above; where a choice in a record would change one, the record says so, and the change is made after his answer with prompt P18.
+**This section is not part of what the maintainer approved on 2026-11-22, and nothing in it is built, except that the counting rules of item 4 are built ahead and not approved ("warm-up sets" below).** It was drafted by Claude in the overnight run of 2026-12-06 with prompt P08's method, as his decision D4 of 2026-12-05 asks for the areas of the app that had no contract: a proposal whose open questions are decision records. It covers the Atlas item `c-workout`, the parts of the prototype's workout page that S3 left out. It is **proposed** until he approves it, and each open question is decided only by its record. It changes no rule above; where a choice in a record would change one, the record says so, and the change is made after his answer with prompt P18.
 
 **Already decided, or proposed elsewhere, and not asked again here**
 
@@ -356,7 +356,7 @@ Android gave each inexact alarm a window of three quarters of the time that was 
 1. **Swaps.** "Alt" on a lift that has alternates in `seed/alternates.json`, with the seed's own line that the swaps are general guidance and not medical advice. Which reasons he may pick from (equipment and low impact only, or the body areas too): **BLOCKED** on record `2026-12-06-workout-swaps`. Proposed whatever it decides: a swap holds for that session only, and a lasting swap is plan setup's (FNS-007); on a lift where he tapped Stop · Pain (FNS-008, if built) no Alt is offered, so its two outcomes stand; the session stores the movement he did, with the planned one beside it, so "last time" follows the lift he actually did (U3); the reason he picked by is never stored; the planned movement and the fact of a swap stay on the phone, and a workout that is sent or shared carries only the movement he did.
 2. **Add an exercise.** Whether he can add one, and whether he can log a workout of his own beside his plan: **BLOCKED** on record `2026-12-06-workout-add-exercise-and-own-workouts`.
 3. **Warm-up and cool-down.** Proposed: the day's warm-up movements (the `warmup` list of each day in `seed/workouts.json`, already in the app's bundled copy) above the first exercise, and the theme's warm-up and cool-down text (`warmup` and `finisher` in `seed/workout-themes.json`, copied into the app the same way, L11) above and below the exercises, as an overview to read: nothing to tick, nothing stored. Each warm-up movement's name opens its exercise page. A timer for a warm-up hold is FNS-009's open item and is not proposed here. FNS-007 leaves applying his restrictions to warm-ups to a feature of its own, with no contract, so the list is shown as the program wrote it and claims nothing about his restrictions. Whose voice the text speaks in: **BLOCKED** on record `2026-12-06-workout-coach-voice`.
-4. **Warm-up sets.** Whether he can log warm-up sets, and whether they count: **BLOCKED** on record `2026-12-06-workout-warm-up-sets`. Under its pick, rows marked "W1", "W2" above the working sets never count toward pounds moved, sets logged, a PR or "last time".
+4. **Warm-up sets.** Whether he can log warm-up sets, and whether they count: **BLOCKED** on record `2026-12-06-workout-warm-up-sets`. The counting rules of its pick are built ahead, with no screen and nothing stored: see "warm-up sets" below. Under its pick, rows marked "W1", "W2" above the working sets never count toward pounds moved, sets logged, a PR or "last time".
 5. **Personal records.** Whether the summary marks a PR, and what counts as one: **BLOCKED** on record `2026-12-06-workout-personal-records`. Proposed whatever it decides: worked out on his phone from his own finished workouts, by movement, from working sets with reps, never warm-ups; no points.
 6. **Weight advice.** Whether the page suggests a weight for today: **BLOCKED** on record `2026-12-06-workout-weight-advice`. In no choice does advice use anything about his body.
 7. **Lift notes and history.** A note per lift for next time: **BLOCKED** on record `2026-12-06-workout-lift-notes`. Proposed and not waiting on it: "History" under a lift's "last time" opens every earlier day he logged that movement, newest first, with each working set as logged and warm-up rows marked; read from his own store, nothing to change.
@@ -380,7 +380,24 @@ Android gave each inexact alarm a window of three quarters of the time that was 
 
 **Planned tests**, for whatever the records choose: both stores for each new row and its rules, with close and reopen on a real SQLite file; widget tests of each new control with a screen reader and at text scale 1.3; the migration from every earlier version; golden images in dark and light for each changed page.
 
-**Not verified:** nothing in this section is built or run.
+**Not verified:** nothing in this section is built or run, except the counting rules of item 4, which have tests and no screen.
+
+## Proposed addition, written after the approval: warm-up sets
+
+**This section is not approved, and the choice it is built on is not made.** Its rules are built ahead on Claude's pick, choice A of the open record [`2026-12-06-workout-warm-up-sets`](../../decisions/2026-12-06-workout-warm-up-sets.md), and may be merged only after the maintainer answers that record with the same choice. **He sees nothing new yet:** there is no button, no row and nothing stored.
+
+**The rules, held by tests**
+
+- A warm-up set is a row above the working sets, called W1 to W4. An exercise takes four at most, apart from its twelve working sets.
+- It never counts: not toward pounds moved, sets logged, a personal record or "last time". Its place is counted among warm-up sets only, so it never moves a working set out of line with last time.
+- It is removed while it is empty, like a set he added.
+- What is or is not entered in it never has to be put right before Finish. (A change that could not be stored still holds Finish up, as for any set.) One entered halfway is listed as not counted, by its own name; one that is whole or empty is not mentioned.
+
+**Why nothing is stored yet.** The database has no place to say that a row is a warm-up set. Which version adds it is the open record [`2026-12-15-which-database-version-holds-warm-up-sets`](../../decisions/2026-12-15-which-database-version-holds-warm-up-sets.md). Until then both stores refuse a session that holds one, so that it can never come back as a working set and be counted.
+
+**Still to build after both answers:** the column and its upgrade from every earlier version; the store's "last time", which reads the sets in the database itself and has to leave these out there; "Add warm-up set" and its rows; and the summary that lists them apart.
+
+**Tests:** `warm_up_sets_test.dart` for each rule, and the refusal against both stores in `workout_repository_contract.dart`.
 
 ## Proposed addition, written after the approval: the rest of Train
 
