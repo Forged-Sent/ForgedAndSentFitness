@@ -536,11 +536,12 @@ void main() {
       'utc_offset_minutes, body, body_format, source, prompt, '
       'edited_at_utc_ms, deleted_at_utc_ms, revision) VALUES '
       "('j1', '$owner', '2026-11-19', 1795089600000, -420, "
-      "'Written before the workout tables.', 'plain', 'pen', '', NULL, NULL, 1)",
+      "'Written before the workout tables.', 'plain-v1', 'pen', '', NULL, NULL, 1)",
     );
     await old.close();
 
     final store = await openLocalStoreIn(folder, background: false);
+    addTearDown(store.close);
     const nov12 = LocalDate(2026, 11, 12);
     expect(
       (await store.journal.watchEntries(owner).first).single.text,
