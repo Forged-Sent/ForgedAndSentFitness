@@ -291,7 +291,10 @@ class _WeekCardState extends ConsumerState<_WeekCard> {
           ],
           if (_failed != null) ...<Widget>[
             const SizedBox(height: 8),
+            // Its own stop for a screen reader: joined to the page's, the
+            // whole page would be what is said.
             Semantics(
+              container: true,
               liveRegion: true,
               child: Text(
                 _failed!,

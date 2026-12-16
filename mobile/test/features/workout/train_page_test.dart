@@ -562,10 +562,10 @@ void main() {
           monday,
           monday.addDays(7),
         ]) {
-          expect(
-            await store.workouts.watchWeekOrder(store.ownerId, week).first,
-            isNull,
+          final order = await tester.runAsync(
+            () => store.workouts.watchWeekOrder(store.ownerId, week).first,
           );
+          expect(order, isNull);
         }
       });
     }
@@ -584,15 +584,18 @@ void main() {
       await startWorkout(tester);
 
       // The order is lost. Saturday is the plan's free day again.
-      final plan = await store.workouts.watchPlan(store.ownerId).first;
+      final plan = await tester.runAsync(
+        () => store.workouts.watchPlan(store.ownerId).first,
+      );
       await store.workouts.changeWeekOrder(
         store.ownerId,
         monday,
         (_, _) => WeekOrder.planned(monday, plan!),
       );
       await relaunchApp(tester, app);
+      await showBox(tester, 't_workout');
       final box = tester.widget<FsBoxRow>(
-        find.byKey(const ValueKey<String>('fs-box-t_wo')),
+        find.byKey(const ValueKey<String>('fs-box-t_workout')),
       );
       expect(box.subtitle, isNot('Rest day'));
       expect(box.onTap, isNotNull);
@@ -716,7 +719,7 @@ void main() {
       await tester.scrollUntilVisible(resetWeek, 200, scrollable: train);
       expect(tester.takeException(), isNull);
       expect(tester.getRect(resetWeek).width, lessThanOrEqualTo(375));
-      await tester.tap(resetWeek);
+      await tapVisible(tester, resetWeek);
       await tester.pumpAndSettle();
       expect(resetWeek, findsNothing);
       expect(tester.takeException(), isNull);

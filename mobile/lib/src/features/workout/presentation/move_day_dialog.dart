@@ -114,6 +114,8 @@ class _MoveDayDialogState extends ConsumerState<_MoveDayDialog> {
             Padding(
               padding: const EdgeInsets.only(top: 10),
               child: Semantics(
+                // Its own stop for a screen reader, as on Train.
+                container: true,
                 liveRegion: true,
                 child: Text(
                   _problem!,
