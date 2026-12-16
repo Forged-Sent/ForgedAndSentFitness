@@ -257,6 +257,9 @@ class _JournalEntryPageState extends ConsumerState<JournalEntryPage> {
       return _SavedCard(
         words: stored.value?.text,
         gone: stored.hasValue && stored.value == null,
+        // Where the journal cannot be read, the store's own answer to the
+        // save still stands.
+        asked: stored.hasValue || stored.hasError,
         durable: durable,
         onBack: widget.onDone,
         onWriteAnother: _writeAnother,
@@ -435,6 +438,7 @@ class _SavedCard extends StatelessWidget {
   const _SavedCard({
     required this.words,
     required this.gone,
+    required this.asked,
     required this.durable,
     required this.onBack,
     required this.onWriteAnother,
@@ -448,6 +452,10 @@ class _SavedCard extends StatelessWidget {
 
   /// The entry was in his journal and is not any more.
   final bool gone;
+
+  /// The journal has answered. Until then the card says nothing of the
+  /// entry.
+  final bool asked;
 
   final bool durable;
   final VoidCallback onBack;
@@ -481,7 +489,9 @@ class _SavedCard extends StatelessWidget {
                   container: true,
                   liveRegion: true,
                   child: Text(
-                    gone
+                    !asked
+                        ? ''
+                        : gone
                         ? JournalEntryText.gone
                         : durable
                         ? JournalEntryText.saved

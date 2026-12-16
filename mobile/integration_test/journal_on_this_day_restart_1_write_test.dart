@@ -27,6 +27,7 @@ void main() {
       find.byKey(const ValueKey<String>('fs-entry-save')),
     );
     await tester.tap(find.byKey(const ValueKey<String>('fs-entry-save')));
+    await leaveSavedCard(tester);
     await waitFor(
       tester,
       () => find

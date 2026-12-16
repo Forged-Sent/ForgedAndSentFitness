@@ -4968,6 +4968,10 @@
         "mobile/test/features/journal/journal_golden_test.dart",
         "mobile/test/features/journal/drift_journal_repository_test.dart",
         "mobile/test/features/journal/journal_privacy_test.dart",
+        "mobile/test/features/journal/on_this_day_test.dart",
+        "mobile/test/features/journal/saved_card_test.dart",
+        "mobile/test/features/journal/self_check_test.dart",
+        "mobile/test/features/journal/journal_features_together_test.dart",
         "mobile/integration_test/journal_restart_1_write_test.dart",
         "mobile/integration_test/journal_restart_2_verify_test.dart"
       ],
@@ -4996,6 +5000,16 @@
           "kind": "page",
           "label": "Journal page",
           "path": "mobile/lib/src/features/journal/presentation/journal_page.dart"
+        },
+        {
+          "kind": "page",
+          "label": "Sabbath self-check page (draft), be-watchful under the journal",
+          "path": "mobile/lib/src/features/journal/presentation/self_check_page.dart"
+        },
+        {
+          "kind": "rules",
+          "label": "On this day (draft)",
+          "path": "mobile/lib/src/features/journal/domain/on_this_day.dart"
         },
         {
           "kind": "view-model",
@@ -6719,6 +6733,18 @@
           "after": "path: 'entry/:entryId'",
           "contains": "onDone: () => context.go(location)",
           "label": "Existing-entry return"
+        }
+      ]
+    },
+    {
+      "from": "journal-entry",
+      "to": "today",
+      "label": "Done on the saved card, from Today's pen (draft)",
+      "state": "implemented",
+      "evidence": [
+        {
+          "path": "mobile/lib/src/app/fs_router.dart",
+          "contains": "onFinished:"
         }
       ]
     },

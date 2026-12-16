@@ -280,6 +280,58 @@ void main() {
       expect(await app.savedJournal(tester), hasLength(1));
     });
 
+    testWidgets('where the journal cannot be read again before the save, '
+        'nothing is saved unseen: his answers stay, and the next try says '
+        'that today\'s is saved already', (tester) async {
+      final journal = TestJournalRepository();
+      final app = await open(tester, _sunday, journal: journal);
+      await tapVisible(tester, _start);
+      await typeInto(tester, _box(0), 'On Walk.');
+      await openTab(tester, 'Today');
+      await openJournal(tester);
+      await tapVisible(tester, _start);
+      await typeInto(tester, _box(0), 'Under Today.');
+      await tapVisible(tester, _save);
+      expect(await app.savedJournal(tester), hasLength(1));
+
+      await openTab(tester, 'Walk');
+      journal.failReads = true;
+      await tapVisible(tester, _save);
+      expect(tester.widget<Text>(_message).data, SelfCheckText.failed);
+      expect(tester.widget<TextField>(_box(0)).controller!.text, 'On Walk.');
+      expect(journal.sent, hasLength(1));
+
+      journal.failReads = false;
+      await tapVisible(tester, _save);
+      expect(tester.widget<Text>(_message).data, SelfCheckText.another);
+      expect(journal.sent, hasLength(1));
+    });
+
+    testWidgets('a tap on Save just before midnight is Sunday\'s, also when '
+        'the journal answers after it', (tester) async {
+      final journal = TestJournalRepository();
+      final app = await open(
+        tester,
+        DateTime(2026, 11, 15, 23, 59),
+        journal: journal,
+      );
+      await tapVisible(tester, _start);
+      await typeInto(tester, _box(0), 'My temper.');
+      await tester.ensureVisible(_save);
+      await tester.pumpAndSettle();
+      final gate = journal.readGate = Completer<void>();
+      await tester.tap(_save);
+      await tester.pump();
+      app.clock.time = DateTime(2026, 11, 16, 0, 1);
+      journal.readGate = null;
+      gate.complete();
+      await tester.pumpAndSettle();
+      expect(
+        (await app.savedJournal(tester)).single.day,
+        const LocalDate(2026, 11, 15),
+      );
+    });
+
     testWidgets('opened by its address before the journal is read, it waits '
         'and then says today\'s is done', (tester) async {
       final app = await open(tester, _sunday);

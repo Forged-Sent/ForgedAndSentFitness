@@ -216,6 +216,26 @@ void main() {
       expect(find.text(JournalEntryText.saved), findsNothing);
     });
 
+    testWidgets('until the journal has answered, the card says nothing of the '
+        'entry, neither saved nor gone', (tester) async {
+      final journal = TestJournalRepository();
+      await pumpApp(tester, store: testStore(journal: journal));
+      await tester.tap(heroButton(FsHeroActionKind.journal));
+      await tester.pumpAndSettle();
+      await typeInto(tester, entryBox, 'On its way.');
+      final gate = journal.readGate = Completer<void>();
+      await tapVisible(tester, entrySave);
+      expect(_card, findsOneWidget);
+      expect(tester.widget<Text>(_line).data, isEmpty);
+      expect(_words, findsNothing);
+
+      journal.readGate = null;
+      gate.complete();
+      await tester.pumpAndSettle();
+      expect(tester.widget<Text>(_line).data, JournalEntryText.saved);
+      expect(tester.widget<Text>(_words).data, 'On its way.');
+    });
+
     testWidgets('changed on the other tab, the card shows it as it is now', (
       tester,
     ) async {

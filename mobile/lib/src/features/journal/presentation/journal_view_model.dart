@@ -368,9 +368,8 @@ class JournalActions {
   }
 
   /// Whether the store holds a self-check of [day] now, other than the entry
-  /// [besides]. False if it cannot be read: a save that can be made is not
-  /// held up by that.
-  Future<bool> hasSelfCheck(LocalDate day, {required String? besides}) async {
+  /// [besides]. Null if it cannot be read: then it is not known.
+  Future<bool?> hasSelfCheck(LocalDate day, {required String? besides}) async {
     try {
       // Read again, not the list as it was last heard.
       final entries = await _ref.refresh(journalEntriesProvider.future);
@@ -379,7 +378,7 @@ class JournalActions {
         day,
       );
     } catch (_) {
-      return false;
+      return null;
     }
   }
 

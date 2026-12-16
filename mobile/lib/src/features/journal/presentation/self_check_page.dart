@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/clock.dart';
+import '../../../core/local_date.dart';
 import '../../../core/event_id.dart';
 import '../../../design/fs_button.dart';
 import '../../../design/fs_colors.dart';
@@ -108,6 +109,9 @@ class _SelfCheckPageState extends ConsumerState<SelfCheckPage> {
       setState(() => _message = SelfCheckText.empty);
       return;
     }
+    // The moment of his tap, taken before anything is waited for: the entry
+    // is of that day (Q9), also when midnight passes meanwhile.
+    final at = _at ??= ref.read(clockProvider).now();
     if (!_toldOfAnother) {
       // Asked of the store and not of the list this page last heard: the
       // other tab may have saved one a moment ago. One that this page stored
@@ -115,20 +119,23 @@ class _SelfCheckPageState extends ConsumerState<SelfCheckPage> {
       setState(() => _busy = true);
       final another = await ref
           .read(journalActionsProvider)
-          .hasSelfCheck(ref.read(todayDateProvider), besides: _entryId);
+          .hasSelfCheck(LocalDate.of(at), besides: _entryId);
       if (!mounted) return;
       setState(() => _busy = false);
-      if (another) {
+      if (another ?? true) {
         setState(() {
-          _toldOfAnother = true;
-          _message = SelfCheckText.another;
+          // Where the journal could not be read, whether he has saved one is
+          // not known: nothing is saved unseen, and he can try again.
+          _toldOfAnother = another != null;
+          _message = another == null
+              ? SelfCheckText.failed
+              : SelfCheckText.another;
         });
         return;
       }
     }
     final newId = ref.read(eventIdProvider);
     final entryId = _entryId ??= newId();
-    final at = _at ??= ref.read(clockProvider).now();
     final attempt = _attempt?.text == text
         ? _attempt!
         : (changeId: newId(), text: text);
