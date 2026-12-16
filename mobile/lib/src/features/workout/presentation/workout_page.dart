@@ -471,11 +471,14 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
     _opening = true;
     try {
       Future<void> answered;
+      var frames = 0;
+      bool settling() => _reordering && _dropping != null && frames < 60;
       do {
         // A row he let go of moves once it has settled in its place, a
         // quarter of a second later. Not waited on for ever: Flutter ends
         // a cancelled drag without telling the page.
-        for (var i = 0; _reordering && _dropping != null && i < 60; i++) {
+        while (settling()) {
+          frames++;
           await WidgetsBinding.instance.endOfFrame;
           if (!mounted) return;
         }
@@ -485,7 +488,8 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
         // on its way would be undone by one made from the order before it.
         if (!mounted) return;
         await _model.flush();
-      } while (!identical(answered, _answered));
+        // He may have let go of another row meanwhile.
+      } while (!identical(answered, _answered) || settling());
     } finally {
       _opening = false;
     }

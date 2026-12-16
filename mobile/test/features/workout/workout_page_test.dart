@@ -1857,6 +1857,37 @@ void main() {
       _expectCard(repsField(1, 0), 'Barbell Back Squat');
     });
 
+    testWidgets('"Done" tapped while a move is being stored also keeps a row '
+        'he lets go of meanwhile', (tester) async {
+      final app = await pumpApp(tester, clock: TestClock(liftingEvening));
+      await openTodaysWorkout(tester);
+      await startWorkout(tester);
+      final workouts = app.store.workouts as TestWorkoutRepository;
+      await _openReorder(tester);
+      workouts.hold();
+      await _screenReader(tester, _orderBlock(2), 'Move up');
+      await showOnWorkoutPage(tester, _orderBlock(1));
+      tester.widget<FsButton>(_reorderDone).onPressed!();
+      await tester.pump();
+
+      final step = tester.getSize(_orderBlock(1)).height * 0.75;
+      await tester.timedDrag(
+        _orderHandle(0),
+        Offset(0, step),
+        const Duration(milliseconds: 600),
+      );
+      await tester.pump(const Duration(milliseconds: 20));
+      workouts.release();
+      await tester.pumpAndSettle();
+
+      expect(_reorderDone, findsNothing);
+      expect((await _storedOrder(tester, app)).take(3), <String>[
+        'Barbell Bent-Over Row',
+        'Barbell Back Squat',
+        'Dumbbell Bench Press',
+      ]);
+    });
+
     testWidgets('a drag that starts near a corner of the handle\'s box moves '
         'the row, not only one on the drawn lines', (tester) async {
       final app = await pumpApp(tester, clock: TestClock(liftingEvening));
