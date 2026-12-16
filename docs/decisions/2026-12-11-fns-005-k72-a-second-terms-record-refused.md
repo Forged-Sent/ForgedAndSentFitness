@@ -51,6 +51,8 @@ The maintainer's own answer, [answer 184](https://github.com/Forged-Sent/ForgedA
 
 Waits on it: what the terms page offers after a second refusal in FNS-005's design, its test on the tasks page, and P19's slice 2. Until it is answered the pages describe A, marked proposed.
 
+This answer stands on K73's choice A (record `2026-12-11-fns-005-k73-sync-after-a-terms-record-refused-for-good`, the same day): sync stays held while the mark is there (K93). Applied with S4a's slice 2 on 2026-12-16.
+
 ## Source
 
 The review of the change that applied the maintainer's decision D14 (pull request 168), 2026-12-11; known problem K72, whose pick named no way out after a second refusal.

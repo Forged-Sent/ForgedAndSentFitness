@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../app/active_store.dart';
 import '../../../app/local_store.dart';
 import '../../terms/application/terms_gate.dart';
+import 'send_gate.dart';
 import 'session.dart';
 
 /// One way in: one of the repository's sign-in calls.
@@ -56,8 +57,9 @@ class SessionActions {
   /// anything is opened or recorded: he is where he was. A session that changed while the sign-in finished
   /// throws [SessionProblem.unknown]: whoever the session now names is the
   /// one shown. A record the server refuses for good does not undo the
-  /// sign-in: the note is taken away and the terms page asks him, and says
-  /// why (see [AccountAgreementState.refused]).
+  /// sign-in: a mark that he must agree again takes the note's place and
+  /// the terms page asks him, and says why (see
+  /// [AccountAgreementState.refused]).
   Future<SignedIn> signIn(SignInAttempt attempt) async {
     if (!_ref.read(signInAssentProvider)) {
       throw const SessionFailure(SessionProblem.termsNotAgreed);
@@ -84,7 +86,7 @@ class SessionActions {
       }
       final version = _ref.read(termsVersionProvider);
       await _stores.hold(store, () async {
-        await store.settings.setOwedAgreement(version);
+        await _noteOwed(store, version);
         final result = await _record(store, signedIn.uid, version);
         await _settleState(store, signedIn.uid, version, result);
       });
@@ -104,8 +106,8 @@ class SessionActions {
   /// takes the note away once it is made. The phone's own copy is kept
   /// last, so an app killed before it asks again at the next start, and
   /// agreeing again records nothing twice. A record the server refuses for
-  /// good is not taken as made: the note is taken away, the phone's copy is
-  /// not kept, and this throws. Signed out, only the phone's copy is kept:
+  /// good is not taken as made: a mark that he must agree again takes the
+  /// note's place, the phone's copy is not kept, and this throws. Signed out, only the phone's copy is kept:
   /// an agreement made on the phone is never sent, and an account makes its
   /// own at its sign-in.
   Future<void> agreeToCurrentTerms() async {
@@ -117,7 +119,7 @@ class SessionActions {
         throw const SessionFailure(SessionProblem.unknown);
       }
       final result = await _stores.hold(store, () async {
-        await store.settings.setOwedAgreement(version);
+        await _noteOwed(store, version);
         final result = await _record(store, session.uid, version);
         await _settleState(store, session.uid, version, result);
         return result;
@@ -142,8 +144,10 @@ class SessionActions {
   /// reach the server the note is left as it is, and he goes on. A file that
   /// cannot be read shows nothing of his, and the app offers to try again.
   ///
-  /// Which part of the app holds the sync worker back until this is done is
-  /// known problem K36 of FNS-005: no sync worker exists yet.
+  /// A mark that he must agree again comes before what else the file shows:
+  /// the terms page asks him, also where the phone's agreement and his
+  /// file's are current (K78). Until a record is made, [SendGate] holds back
+  /// everything of his.
   Future<void> settleOwedAgreement() {
     final session = _ref.read(currentSessionProvider);
     if (session is! SignedIn) {
@@ -175,10 +179,24 @@ class SessionActions {
             await _settleState(store, uid, version, result);
             return;
           }
-          // An older version refused for good is not sent again.
+          // An older version refused for good is not sent again; his
+          // account must agree anew all the same.
           if (result == AgreementRecord.refused) {
-            await store.settings.clearOwedAgreement(owed);
+            await store.settings.markAgreementRefused(owed);
           }
+        }
+        if (await store.settings.mustAgreeAgain() &&
+            await store.settings.owedAgreement() == null) {
+          if (!_stores.isShownAndReady(store)) return;
+          // Told already that it was refused a second time: coming back to
+          // the app does not offer a third try. The next start asks.
+          final shown = _ref.read(accountAgreementProvider);
+          if (shown.uid == uid &&
+              shown.state == AccountAgreementState.refusedAgain) {
+            return;
+          }
+          _setState(AccountAgreement(uid, AccountAgreementState.refused));
+          return;
         }
         final recorded = await store.settings.recordedAgreement();
         if (!_stores.isShownAndReady(store)) return;
@@ -205,8 +223,10 @@ class SessionActions {
   Future<void> signOut() => _ref.read(sessionRepositoryProvider).signOut();
 
   /// What [result] of the record of [version] leaves for the terms page,
-  /// once his file is in step with it. A refusal for good takes the note
-  /// away from his own file, whichever store is shown by then.
+  /// once his file is in step with it. A refusal for good puts the mark that
+  /// he must agree again in place of the note in his own file, whichever
+  /// store is shown by then. If the mark was there already, he had agreed
+  /// again and was refused again.
   Future<void> _settleState(
     LocalStore store,
     String uid,
@@ -214,9 +234,17 @@ class SessionActions {
     AgreementRecord result,
   ) async {
     if (result == AgreementRecord.refused) {
-      await store.settings.clearOwedAgreement(version);
+      final again = await store.settings.mustAgreeAgain();
+      await store.settings.markAgreementRefused(version);
       if (!_stores.isShownAndReady(store)) return;
-      _setState(AccountAgreement(uid, AccountAgreementState.refused));
+      _setState(
+        AccountAgreement(
+          uid,
+          again
+              ? AccountAgreementState.refusedAgain
+              : AccountAgreementState.refused,
+        ),
+      );
       return;
     }
     if (!_stores.isShownAndReady(store)) return;
@@ -229,6 +257,12 @@ class SessionActions {
       ),
     );
   }
+
+  /// Notes in his file that the record of [version] is owed, through the
+  /// send gate: nothing of his is let through after it.
+  Future<void> _noteOwed(LocalStore store, String version) => _ref
+      .read(sendGateProvider)
+      .close(store, () => store.settings.setOwedAgreement(version));
 
   void _setState(AccountAgreement agreement) =>
       _ref.read(accountAgreementProvider.notifier).set(agreement);

@@ -86,7 +86,12 @@ class _TermsPageState extends ConsumerState<TermsPage> {
         phone != null &&
         phone.covers(ref.watch(termsVersionProvider));
     final updated = phone != null && !forAccount;
-    final refused = account.state == AccountAgreementState.refused && !_failed;
+    // He agreed again and was refused again: nothing here settles it, so the
+    // page offers only to sign out (K72, choice A).
+    final refusedAgain = account.state == AccountAgreementState.refusedAgain;
+    final refused =
+        refusedAgain ||
+        (account.state == AccountAgreementState.refused && !_failed);
     // Signed in, with his own file not open and ready (no file could be
     // opened at start, or his would not open): agreeing would need that
     // file, so he can always leave his account here and agree for the phone
@@ -139,20 +144,22 @@ class _TermsPageState extends ConsumerState<TermsPage> {
                     const SizedBox(height: 4),
                     Text(termsPlaceholder, style: note),
                     const SizedBox(height: FsSpacing.block),
-                    FsCheckboxRow(
-                      key: const ValueKey<String>('fs-terms-box'),
-                      value: _ticked,
-                      enabled: !_saving,
-                      label: termsBoxLabel,
-                      onChanged: (bool value) =>
-                          setState(() => _ticked = value),
-                    ),
-                    const SizedBox(height: 12),
-                    FsButton(
-                      key: const ValueKey<String>('fs-terms-agree'),
-                      label: 'I agree',
-                      onPressed: _ticked && !_saving ? _agree : null,
-                    ),
+                    if (!refusedAgain) ...<Widget>[
+                      FsCheckboxRow(
+                        key: const ValueKey<String>('fs-terms-box'),
+                        value: _ticked,
+                        enabled: !_saving,
+                        label: termsBoxLabel,
+                        onChanged: (bool value) =>
+                            setState(() => _ticked = value),
+                      ),
+                      const SizedBox(height: 12),
+                      FsButton(
+                        key: const ValueKey<String>('fs-terms-agree'),
+                        label: 'I agree',
+                        onPressed: _ticked && !_saving ? _agree : null,
+                      ),
+                    ],
                     if (account.asksForTerms || ownFileOut) ...<Widget>[
                       // His account's record is asked for here; if the
                       // server will not take it, he can still leave his
@@ -169,8 +176,14 @@ class _TermsPageState extends ConsumerState<TermsPage> {
                       Semantics(
                         liveRegion: true,
                         child: Text(
-                          'The server refused the record of your agreement. '
-                          'Try again later.',
+                          refusedAgain
+                              ? 'The server refused the record of your '
+                                    'agreement again. Sign out to use this '
+                                    'phone without your account. What you '
+                                    'saved in it stays on this phone.'
+                              : 'The server refused the record of your '
+                                    'agreement. Agree again to send it once '
+                                    'more.',
                           key: const ValueKey<String>('fs-terms-refused'),
                           style: FsText.bodySmall.copyWith(
                             color: colors.danger,
@@ -178,7 +191,7 @@ class _TermsPageState extends ConsumerState<TermsPage> {
                         ),
                       ),
                     ],
-                    if (_failed) ...<Widget>[
+                    if (_failed && !refusedAgain) ...<Widget>[
                       const SizedBox(height: 8),
                       Semantics(
                         liveRegion: true,

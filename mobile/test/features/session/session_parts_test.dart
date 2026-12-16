@@ -7,6 +7,7 @@ import 'package:forged_and_sent/main.dart';
 import 'package:forged_and_sent/src/app/active_store.dart';
 import 'package:forged_and_sent/src/app/local_store.dart';
 import 'package:forged_and_sent/src/app/open_local_store_native.dart';
+import 'package:forged_and_sent/src/features/session/application/send_gate.dart';
 import 'package:forged_and_sent/src/features/session/application/session.dart';
 import 'package:forged_and_sent/src/features/session/application/session_actions.dart';
 import 'package:forged_and_sent/src/features/session/domain/password_rules.dart';
@@ -525,17 +526,201 @@ void main() {
     });
 
     test('an owed record of the current version the server refuses for '
-        'good: the note is taken away and the terms page asks again, '
-        'saying why', () async {
+        'good: a mark that his account must agree again takes the note\'s '
+        'place, and the terms page asks again, saying why', () async {
       await man1.settings.setOwedAgreement(currentTermsVersion);
       sessions.refuseRecords = true;
       await container.read(sessionActionsProvider).settleOwedAgreement();
       expect(await man1.settings.owedAgreement(), isNull);
+      expect(await man1.settings.mustAgreeAgain(), isTrue);
       expect(
         container.read(accountAgreementProvider).state,
         AccountAgreementState.refused,
       );
       expect(container.read(termsAgreedProvider), isFalse);
+    });
+
+    test('an owed record of an older version refused for good leaves the '
+        'same mark', () async {
+      await man1.settings.setOwedAgreement('placeholder-0');
+      await man1.settings.setRecordedAgreement(currentTermsVersion);
+      sessions.refuseRecords = true;
+      await container.read(sessionActionsProvider).settleOwedAgreement();
+      expect(await man1.settings.owedAgreement(), isNull);
+      expect(await man1.settings.mustAgreeAgain(), isTrue);
+      expect(
+        container.read(accountAgreementProvider).state,
+        AccountAgreementState.refused,
+      );
+    });
+
+    test('a start with the mark asks him though the phone\'s agreement and '
+        'his file\'s are current, and asks the server nothing until he '
+        'agrees (K78)', () async {
+      await man1.settings.setRecordedAgreement(currentTermsVersion);
+      await man1.settings.markAgreementRefused(currentTermsVersion);
+      final actions = container.read(sessionActionsProvider);
+      await actions.settleOwedAgreement();
+      expect(
+        container.read(accountAgreementProvider).state,
+        AccountAgreementState.refused,
+      );
+      expect(container.read(termsAgreedProvider), isFalse);
+      expect(sessions.recordCalls, 0);
+
+      // He agrees, and the server takes it: the mark is gone.
+      await actions.agreeToCurrentTerms();
+      expect(await man1.settings.mustAgreeAgain(), isFalse);
+      expect(container.read(termsAgreedProvider), isTrue);
+    });
+
+    test('he agrees again with the server out of reach: the mark stays '
+        'beside the note until the record is made', () async {
+      await man1.settings.markAgreementRefused(currentTermsVersion);
+      sessions.reachable = false;
+      final actions = container.read(sessionActionsProvider);
+      await actions.agreeToCurrentTerms();
+      expect(await man1.settings.mustAgreeAgain(), isTrue);
+      expect(await man1.settings.owedAgreement(), currentTermsVersion);
+      expect(
+        container.read(accountAgreementProvider).state,
+        AccountAgreementState.owed,
+      );
+
+      sessions.reachable = true;
+      await actions.settleOwedAgreement();
+      expect(await man1.settings.mustAgreeAgain(), isFalse);
+      expect(await man1.settings.owedAgreement(), isNull);
+    });
+
+    test('refused for good again: the mark stays, and coming back to the app '
+        'does not offer to agree a third time (K72, choice A)', () async {
+      await man1.settings.markAgreementRefused(currentTermsVersion);
+      sessions.refuseRecords = true;
+      final actions = container.read(sessionActionsProvider);
+      await expectLater(
+        actions.agreeToCurrentTerms(),
+        throwsA(isA<SessionFailure>()),
+      );
+      expect(await man1.settings.mustAgreeAgain(), isTrue);
+      expect(await man1.settings.owedAgreement(), isNull);
+      expect(
+        container.read(accountAgreementProvider).state,
+        AccountAgreementState.refusedAgain,
+      );
+      await actions.settleOwedAgreement();
+      expect(
+        container.read(accountAgreementProvider).state,
+        AccountAgreementState.refusedAgain,
+      );
+    });
+
+    group('the send gate', () {
+      late SendGate gate;
+      late List<String> sent;
+      Future<bool> send(String name, {LocalStore? store}) =>
+          gate.admit(store ?? man1, () async => sent.add(name));
+
+      setUp(() {
+        gate = container.read(sendGateProvider);
+        sent = <String>[];
+      });
+
+      test('is open once his account\'s agreement is on record', () async {
+        await man1.settings.markAgreementRecorded(currentTermsVersion);
+        expect(await send('a'), isTrue);
+        expect(sent, <String>['a']);
+      });
+
+      test('is closed while his file shows no recorded agreement, while one '
+          'is owed, and while he must agree again (K73, choice A)', () async {
+        expect(await send('no agreement'), isFalse);
+        await man1.settings.markAgreementRecorded(currentTermsVersion);
+        await man1.settings.setOwedAgreement('placeholder-2');
+        expect(await send('owed'), isFalse);
+        await man1.settings.markAgreementRefused('placeholder-2');
+        expect(await send('must agree again'), isFalse);
+        await man1.settings.markAgreementRecorded('placeholder-2');
+        expect(await send('agreed again'), isTrue);
+        expect(sent, <String>['agreed again']);
+      });
+
+      test('is closed for a file that cannot be read, and for a man who is '
+          'not the one signed in', () async {
+        final unreadable = _UnreadableSettings();
+        await unreadable.setRecordedAgreement(currentTermsVersion);
+        final plain = testStore(ownerId: 'man1');
+        expect(
+          await send(
+            'unreadable',
+            store: LocalStore(
+              ownerId: 'man1',
+              days: plain.days,
+              journal: plain.journal,
+              settings: unreadable,
+              workouts: plain.workouts,
+              close: plain.close,
+            ),
+          ),
+          isFalse,
+        );
+        final other = testStore(ownerId: 'man2');
+        await other.settings.setRecordedAgreement(currentTermsVersion);
+        expect(await send('another man', store: other), isFalse);
+        expect(sent, isEmpty);
+      });
+
+      test('a new version agreed offline after the worker looked, before its '
+          'send is admitted, stops that send (K71, K90)', () async {
+        await man1.settings.markAgreementRecorded(currentTermsVersion);
+        sessions.reachable = false;
+        final agreeing = container
+            .read(sessionActionsProvider)
+            .agreeToCurrentTerms();
+        final admitted = send('late');
+        await agreeing;
+        expect(await admitted, isFalse);
+        expect(await send('later'), isFalse);
+        expect(sent, isEmpty);
+      });
+
+      test('a note waits for a send already admitted to be handed off, and '
+          'no later send is admitted (K71, K90)', () async {
+        await man1.settings.markAgreementRecorded(currentTermsVersion);
+        sessions.reachable = false;
+        final started = Completer<void>();
+        final handOff = Completer<void>();
+        final admitted = gate.admit(man1, () async {
+          started.complete();
+          await handOff.future;
+          sent.add('admitted');
+        });
+        await started.future;
+        final agreeing = container
+            .read(sessionActionsProvider)
+            .agreeToCurrentTerms();
+        await pumpEventQueue();
+        expect(await man1.settings.owedAgreement(), isNull);
+
+        handOff.complete();
+        expect(await admitted, isTrue);
+        await agreeing;
+        expect(await man1.settings.owedAgreement(), currentTermsVersion);
+        expect(await send('later'), isFalse);
+        expect(sent, <String>['admitted']);
+      });
+
+      test(
+        'a hand-off that fails says so and leaves the gate working',
+        () async {
+          await man1.settings.markAgreementRecorded(currentTermsVersion);
+          await expectLater(
+            gate.admit(man1, () async => throw StateError('not handed off')),
+            throwsStateError,
+          );
+          expect(await send('next'), isTrue);
+        },
+      );
     });
 
     test('an owed record the server cannot be reached for: he goes on, and '

@@ -44,6 +44,8 @@ The maintainer's own answer, [answer 186](https://github.com/Forged-Sent/ForgedA
 
 Waits on it: the sync worker's hold after a refused terms record in FNS-005's design, its tests on the tasks page, and P19's slices 2, 6 and 7. Until it is answered the pages describe A, marked proposed, and K73 stays listed under Known problems.
 
+What the page offers after a second refusal is K72's question, answered in its own record (`2026-12-11-fns-005-k72-a-second-terms-record-refused`) the same day; this record settles only that sync stays held (K93). Applied with S4a's slice 2 on 2026-12-16.
+
 ## Source
 
 Known problem K73 of FNS-005, found by the fresh review of the change that applied D13, 2026-12-10; asked for as an open record by the maintainer's decision D14 of 2026-12-11; branch `claude/s4a-known-problems` (pull request 168).

@@ -40,8 +40,20 @@ abstract interface class SettingsRepository {
   /// Marks [version] as recorded on his account.
   Future<void> setRecordedAgreement(String version);
 
+  /// Whether his account must agree again: the server refused a record of
+  /// his agreement for good, and none has been made since (FNS-005, K59 and
+  /// K73). While this is so the terms page asks at every start and nothing
+  /// of his is sent.
+  Future<bool> mustAgreeAgain();
+
+  /// The server refused the record of [version] for good: takes away the
+  /// note that it is owed, if it names [version], and marks that his account
+  /// must agree again, in one step.
+  Future<void> markAgreementRefused(String version);
+
   /// Marks [version] as recorded on his account and takes away the note
-  /// that it is owed, if it names [version], in one step: a file closed or
+  /// that it is owed, if it names [version], and the mark that he must agree
+  /// again, in one step: a file closed or
   /// a phone that dies in between keeps both or neither.
   Future<void> markAgreementRecorded(String version);
 }
@@ -53,6 +65,7 @@ class DriftSettingsRepository implements SettingsRepository {
   static const String _restAlertAsked = 'rest_alert_asked';
   static const String _owedAgreement = 'agreement_owed';
   static const String _recordedAgreement = 'agreement_recorded';
+  static const String _agreeAgain = 'agreement_agree_again';
 
   final AppDatabase _db;
 
@@ -123,10 +136,31 @@ class DriftSettingsRepository implements SettingsRepository {
           .go();
 
   @override
+  Future<bool> mustAgreeAgain() async {
+    final query = _db.select(_db.appSettings)
+      ..where((t) => t.key.equals(_agreeAgain));
+    return (await query.getSingleOrNull())?.value == 'true';
+  }
+
+  @override
+  Future<void> markAgreementRefused(String version) =>
+      _db.transaction(() async {
+        await _db
+            .into(_db.appSettings)
+            .insertOnConflictUpdate(
+              AppSettingsCompanion.insert(key: _agreeAgain, value: 'true'),
+            );
+        await clearOwedAgreement(version);
+      });
+
+  @override
   Future<void> markAgreementRecorded(String version) =>
       _db.transaction(() async {
         await setRecordedAgreement(version);
         await clearOwedAgreement(version);
+        await (_db.delete(
+          _db.appSettings,
+        )..where((t) => t.key.equals(_agreeAgain))).go();
       });
 }
 
@@ -185,9 +219,21 @@ class MemorySettingsRepository implements SettingsRepository {
   Future<void> setRecordedAgreement(String version) async =>
       _recorded = version;
 
+  bool _agreeAgain = false;
+
+  @override
+  Future<bool> mustAgreeAgain() async => _agreeAgain;
+
+  @override
+  Future<void> markAgreementRefused(String version) async {
+    _agreeAgain = true;
+    if (_owed == version) _owed = null;
+  }
+
   @override
   Future<void> markAgreementRecorded(String version) async {
     _recorded = version;
+    _agreeAgain = false;
     if (_owed == version) _owed = null;
   }
 }

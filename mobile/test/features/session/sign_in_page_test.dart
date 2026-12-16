@@ -465,17 +465,81 @@ void main() {
       final own = app.accountStores['appleUid1']!;
       expect(await tester.runAsync(own.settings.owedAgreement), isNull);
 
-      // Still refused: the page says so, and stays.
-      await tapVisible(tester, byKey('fs-terms-box'));
-      await tapVisible(tester, byKey('fs-terms-agree'));
-      expect(find.byType(TermsPage), findsOneWidget);
+      expect(await tester.runAsync(own.settings.mustAgreeAgain), isTrue);
 
       sessions.refuseRecords = false;
+      await tapVisible(tester, byKey('fs-terms-box'));
       await tapVisible(tester, byKey('fs-terms-agree'));
       expect(find.byType(TodayPage), findsOneWidget);
       expect(sessions.agreements, <(String, String)>[
         ('appleUid1', currentTermsVersion),
       ]);
+      expect(await tester.runAsync(own.settings.mustAgreeAgain), isFalse);
+    });
+
+    testWidgets('refused for good, then the app is killed and started again: '
+        'the terms page still asks, before Today, and agreeing then opens it '
+        '(K59, K78)', (tester) async {
+      final sessions = FakeSessionRepository()..refuseRecords = true;
+      final app = await openSignIn(tester, sessions: sessions);
+      await tapVisible(tester, signInBox);
+      await tapVisible(tester, appleButton);
+      expect(find.byType(TermsPage), findsOneWidget);
+
+      await relaunchApp(tester, app);
+      expect(find.byType(TermsPage), findsOneWidget);
+      expect(find.byType(TodayPage), findsNothing);
+      expect(byKey('fs-terms-refused'), findsOneWidget);
+
+      sessions.refuseRecords = false;
+      await tapVisible(tester, byKey('fs-terms-box'));
+      await tapVisible(tester, byKey('fs-terms-agree'));
+      expect(find.byType(TodayPage), findsOneWidget);
+    });
+
+    testWidgets('refused for good a second time: the page offers only to sign '
+        'out, says why, and asks again at the next start; signing in anew '
+        'settles it (K72, choice A; K92)', (tester) async {
+      final sessions = FakeSessionRepository()..refuseRecords = true;
+      var app = await openSignIn(tester, sessions: sessions);
+      await tapVisible(tester, signInBox);
+      await tapVisible(tester, appleButton);
+      await tapVisible(tester, byKey('fs-terms-box'));
+      await tapVisible(tester, byKey('fs-terms-agree'));
+      expect(find.byType(TermsPage), findsOneWidget);
+      expect(byKey('fs-terms-agree'), findsNothing);
+      expect(byKey('fs-terms-box'), findsNothing);
+      expect(
+        tester.widget<Text>(byKey('fs-terms-refused')).data,
+        contains('refused the record of your agreement again'),
+      );
+
+      app = await relaunchApp(tester, app);
+      expect(find.byType(TermsPage), findsOneWidget);
+      expect(byKey('fs-terms-agree'), findsOneWidget);
+
+      await tapVisible(tester, byKey('fs-terms-box'));
+      await tapVisible(tester, byKey('fs-terms-agree'));
+      await tapVisible(tester, byKey('fs-terms-sign-out'));
+      expect(sessions.current, const SignedOut());
+      expect(find.byType(TodayPage), findsOneWidget);
+
+      // A new session, which the server accepts, makes the record.
+      sessions.refuseRecords = false;
+      await openSettings(tester);
+      await tapVisible(tester, byKey('fs-settings-sign-in'));
+      await tapVisible(tester, signInBox);
+      await tapVisible(tester, appleButton);
+      expect(find.byType(TermsPage), findsNothing);
+      expect(sessions.agreements, <(String, String)>[
+        ('appleUid1', currentTermsVersion),
+      ]);
+      expect(
+        await tester.runAsync(
+          app.accountStores['appleUid1']!.settings.mustAgreeAgain,
+        ),
+        isFalse,
+      );
     });
 
     testWidgets('a session restored with a file that shows no agreement of '

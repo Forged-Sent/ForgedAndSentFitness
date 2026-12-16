@@ -64,9 +64,15 @@ enum AccountAgreementState {
   /// taken for his: the terms page asks him.
   needed,
 
-  /// The server refused the record of his agreement for good. The terms
-  /// page asks him again, and says so.
+  /// The server refused the record of his agreement for good, and his file
+  /// marks that he must agree again. The terms page asks him, and says so,
+  /// now and at every start until a record is made (K59, K73 and K78).
   refused,
+
+  /// He agreed again, and the server refused that for good too. The terms
+  /// page says so and offers to sign out of this phone (K72, choice A). The
+  /// mark stays in his file, so the next start asks him again.
+  refusedAgain,
 }
 
 /// [AccountAgreementState] for one account.
@@ -85,7 +91,8 @@ class AccountAgreement {
   /// Whether the terms page must ask before the app goes on.
   bool get asksForTerms =>
       state == AccountAgreementState.needed ||
-      state == AccountAgreementState.refused;
+      state == AccountAgreementState.refused ||
+      state == AccountAgreementState.refusedAgain;
 
   /// Whether his file shows that [uid] agreed (recorded or owed): only then
   /// may the app show anything of his.
