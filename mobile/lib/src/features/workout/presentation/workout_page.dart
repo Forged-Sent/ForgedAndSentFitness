@@ -276,6 +276,10 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
   /// told about. Then "Finish now", if it opened the page.
   void _loaded(WorkoutView? view) {
     final session = view?.session;
+    if ((session?.finished ?? false) && _unsaved.remove(_finishChange)) {
+      // Finished after all, perhaps from an earlier opening.
+      if (_opened && mounted) setState(() {});
+    }
     if (session != null && session.id != _failuresTakenFor) {
       _failuresTakenFor = session.id;
       final earlier = _writes.failed(session.id).difference(_unsaved);
@@ -586,11 +590,16 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
     // would be lost for good. And the check below is made on the session
     // read from the store after his last change. The copy this page draws
     // from is redrawn a moment after a write, so it can be a change behind.
+    final tapped = _sessionId;
     WorkoutSession? session;
     Future<void> answered;
     do {
       final stored = await _setChangesStored();
-      if (!mounted) return;
+      if (!mounted) {
+        // He left before it was finished: the next opening says so.
+        _writes.failedFor(tapped, _finishChange);
+        return;
+      }
       if (!stored) {
         // He is taken to the notice, and the box he was typing in goes
         // back to what is stored, as it does when he leaves it.
@@ -604,6 +613,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
         session = await _model.storedSession();
       } catch (_) {
         // What would be locked could not be read, so nothing is finished.
+        _writes.failedFor(tapped, _finishChange);
         if (!mounted) return;
         setState(() {
           _busy = false;
@@ -612,7 +622,10 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
         _toTop();
         return;
       }
-      if (!mounted) return;
+      if (!mounted) {
+        _writes.failedFor(tapped, _finishChange);
+        return;
+      }
       // He typed while the store was being read: wait for that too.
     } while (!identical(answered, _answered));
     if (session == null ||

@@ -999,6 +999,53 @@ void main() {
       }
     });
 
+    testWidgets('a finish given up after he left, because the workout could '
+        'not be read, is said on the next page he opens', (tester) async {
+      final app = await _withMondayLeftOpen(tester, log: _everySet);
+      final workouts = app.store.workouts as TestWorkoutRepository;
+      await tapVisible(tester, _card);
+      workouts.hold();
+      await typeNumber(tester, repsField(0, 0), '9');
+      await showOnWorkoutPage(tester, finishWorkoutButton);
+      await tester.tap(finishWorkoutButton);
+      await tester.pump();
+      await _backToTrain(tester);
+      workouts.failSingleSessionReads = true;
+      workouts.release();
+      await tester.pumpAndSettle();
+      workouts.failSingleSessionReads = false;
+      expect((await app.savedSession(tester, _monday))!.finished, isFalse);
+      await tapVisible(tester, _card);
+      expect(find.text(workoutSaveFailedNotice), findsOneWidget);
+    });
+
+    testWidgets('once the workout is finished after all, from another opening, '
+        'the page no longer says that it did not save', (tester) async {
+      final app = await _withMondayLeftOpen(tester, log: _everySet);
+      final writes = ProviderScope.containerOf(
+        tester.element(find.byType(TrainPage)),
+      ).read(workoutWritesProvider);
+      final retry = Completer<void>();
+      for (final write in <Future<void> Function()>[
+        () => Future<void>.error(StateError('refused')),
+        () async {
+          await retry.future;
+          await app.store.workouts.finishSession('mon', _tuesdayMorning);
+        },
+      ]) {
+        unawaited(
+          writes.add(_monday, write, change: finishChange, sessionId: 'mon'),
+        );
+      }
+      await tester.pump();
+      await tapVisible(tester, _card);
+      expect(find.text(workoutSaveFailedNotice), findsOneWidget);
+      retry.complete();
+      await tester.pumpAndSettle();
+      expect(lockedSummary, findsOneWidget);
+      expect(find.text(workoutSaveFailedNotice), findsNothing);
+    });
+
     testWidgets('one he was told about on the page is forgotten when he '
         'leaves it, as before: the page then shows and finishes what is '
         'stored', (tester) async {

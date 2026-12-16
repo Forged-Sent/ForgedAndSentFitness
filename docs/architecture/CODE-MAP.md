@@ -1184,6 +1184,7 @@ flowchart LR
 - class WorkoutWrites
 - fn add()
 - fn Function()
+- fn failedFor()
 - fn settled()
 - fn forget()
 - fn forgetTold()

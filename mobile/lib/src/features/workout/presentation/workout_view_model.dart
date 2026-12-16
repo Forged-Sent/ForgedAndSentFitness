@@ -247,6 +247,13 @@ class WorkoutWrites {
     return result;
   }
 
+  /// Keeps [change] as one that did not happen in [sessionId], though no
+  /// write of it was ever asked for: a finish given up before its turn.
+  void failedFor(String? sessionId, String change) {
+    if (sessionId == null) return;
+    _failed.putIfAbsent(sessionId, () => <String, int>{})[change] = ++_failures;
+  }
+
   /// Completes once every change made so far to the session of [day] has
   /// had its turn, whichever page made it.
   Future<void> settled(LocalDate day) => _waiting[day] ?? Future<void>.value();
