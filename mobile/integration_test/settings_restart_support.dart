@@ -30,9 +30,14 @@ final Finder pointsNotice = find.byWidgetPredicate(
 bool switchIsOn(WidgetTester tester) =>
     tester.widget<Switch>(pointsSwitch).value;
 
-/// The point value drawn on each of Today's boxes; null where none is.
+/// The point value drawn on each of Today's boxes; null where none is. A new
+/// man's first orders are rows too, and not boxes.
 List<String?> shownPoints(WidgetTester tester) => tester
     .widgetList<FsBoxRow>(find.byType(FsBoxRow))
+    .where((FsBoxRow row) {
+      final key = row.key;
+      return key is ValueKey<String> && key.value.startsWith('fs-box-');
+    })
     .map((FsBoxRow row) => row.points)
     .toList();
 

@@ -79,6 +79,14 @@ class DevotionalLibrary {
 
   Iterable<Devotional> get all => _byKey.values;
 
+  /// The first reading whose verse is [reference], or null.
+  Devotional? withVerse(String reference) {
+    for (final reading in _byKey.values) {
+      if (reading.reference == reference) return reading;
+    }
+    return null;
+  }
+
   /// The reading for [date], or null if the file has none for it.
   Devotional? forDate(LocalDate date) => _byKey[readingKeyFor(date)];
 }

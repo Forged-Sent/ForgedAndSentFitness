@@ -25,6 +25,7 @@ import 'package:forged_and_sent/src/features/today/domain/completion_event.dart'
 import 'package:forged_and_sent/src/features/today/presentation/today_page.dart';
 import 'package:forged_and_sent/src/features/workout/data/memory_workout_repository.dart';
 import 'package:forged_and_sent/src/features/workout/data/workout_library.dart';
+import 'package:forged_and_sent/src/features/workout/domain/workout_plan.dart';
 import 'package:forged_and_sent/src/features/workout/domain/workout_session.dart';
 import 'package:forged_and_sent/src/features/workout/presentation/workout_page.dart';
 
@@ -158,6 +159,14 @@ class TestWorkoutRepository extends MemoryWorkoutRepository {
   /// listen to fails, and so does a single read, as they would on a broken
   /// database file.
   bool failSessionReads = false;
+
+  /// When true, the plan cannot be read.
+  bool failPlanReads = false;
+
+  @override
+  Stream<WorkoutPlan?> watchPlan(String ownerId) => failPlanReads
+      ? Stream<WorkoutPlan?>.error(StateError('The test refused this read.'))
+      : super.watchPlan(ownerId);
 
   Completer<void>? _held;
 
@@ -340,13 +349,15 @@ Future<void> writeItDown(WidgetTester tester, String text) async {
 LocalStore testStore({
   TestDayRepository? days,
   TestJournalRepository? journal,
+  SettingsRepository? settings,
 }) {
   final dayStore = days ?? TestDayRepository();
   return LocalStore(
     ownerId: 'local-test',
     days: dayStore,
     journal: journal ?? TestJournalRepository(),
-    settings: MemorySettingsRepository(),
+    // A man past his first steps, unless the test is about them.
+    settings: settings ?? MemorySettingsRepository(firstOrdersGone: true),
     workouts: TestWorkoutRepository(dayStore),
     close: () async {},
   );
@@ -641,6 +652,7 @@ Future<AppHarness> pumpApp(
   TestClock? clock,
   DevotionalLibrary? library,
   RestAlerts? restAlerts,
+  Future<WorkoutLibrary> Function()? program,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -669,7 +681,7 @@ Future<AppHarness> pumpApp(
           (ref) async => loadBundledTodayContent(),
         ),
         workoutLibraryProvider.overrideWith(
-          (ref) async => loadBundledWorkoutLibrary(),
+          (ref) async => program?.call() ?? loadBundledWorkoutLibrary(),
         ),
       ],
       child: ForgedSentApp(

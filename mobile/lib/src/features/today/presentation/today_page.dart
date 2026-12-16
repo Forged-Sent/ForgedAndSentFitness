@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/clock.dart';
 import '../../../core/date_text.dart';
+import '../../../core/local_date.dart';
 import '../../../design/fs_box_row.dart';
 import '../../../design/fs_button.dart';
 import '../../../design/fs_card.dart';
@@ -13,8 +16,12 @@ import '../../../design/fs_progress_ring.dart';
 import '../../../design/fs_section_head.dart';
 import '../../../design/fs_tokens.dart';
 import '../../../design/fs_typography.dart';
+import '../../devotional/domain/devotional.dart';
+import '../../devotional/presentation/verse_in_two_translations.dart';
 import '../domain/completion_event.dart';
 import '../domain/day_box.dart';
+import '../domain/first_orders.dart';
+import 'full_day_dialog.dart';
 import 'today_view_model.dart';
 
 /// What every screen says where nothing is kept after the app closes: the
@@ -23,6 +30,14 @@ const String notSavedNotice = 'Nothing you check here is saved.';
 
 /// What stands beside point values wherever they are shown (decision Q5).
 const String previewPointsNotice = 'Points: preview, not official';
+
+/// The line under the boxes once every box he could check today is. It says
+/// "open today", because the ring and the list also hold boxes that are not
+/// active yet.
+const String fullDayNotice = 'Every box open today is checked.';
+
+/// The line of grace on a day after one he missed.
+const String graceLine = 'Grace for yesterday. Today is a new start.';
 
 /// "+2 pts", "+1 pt".
 String pointsLabel(int points) => '+$points ${points == 1 ? 'pt' : 'pts'}';
@@ -40,7 +55,7 @@ String streakLine(int days) => days > 0
 /// workout is finished there. On a day his plan holds no workout the
 /// workout box says so ("Rest day", "Plan starts Monday", "Plan complete")
 /// and is not a to-do.
-class TodayPage extends ConsumerWidget {
+class TodayPage extends ConsumerStatefulWidget {
   const TodayPage({
     super.key,
     required this.onOpenDevotional,
@@ -59,12 +74,79 @@ class TodayPage extends ConsumerWidget {
   final VoidCallback onNewJournalEntry;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<TodayPage> createState() => _TodayPageState();
+}
+
+class _TodayPageState extends ConsumerState<TodayPage> {
+  /// The day the full-day dialog was shown on, or was found to have been,
+  /// since this page was opened.
+  LocalDate? _fullDayOn;
+
+  /// True while it is asked whether to show it, and while it is open.
+  bool _offeringFullDay = false;
+
+  /// Whether Today is what he is looking at, as the page was last built:
+  /// false while another tab is open, or a page or a dialog over this one.
+  /// Either change builds the page again.
+  bool _onScreen = false;
+
+  /// Shows the full-day dialog, once a day, while he is looking at Today: he
+  /// checks the last box on another page, the reading or a workout, and the
+  /// dialog waits until he is back. If he has gone on to another page by the
+  /// time the answer is there, it is not shown there, and waits again.
+  Future<void> _offerFullDay(LocalDate day) async {
+    if (_offeringFullDay || _fullDayOn == day) return;
+    _offeringFullDay = true;
+    try {
+      final model = ref.read(todayViewModelProvider.notifier);
+      final toShow = await model.fullDayToShow(day);
+      if (!mounted) return;
+      if (toShow == null) {
+        _fullDayOn = day;
+        return;
+      }
+      // A tap on another tab, or a page, may have come a moment ago: the
+      // next frame draws it, and this page then knows it is not looked at.
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted) return;
+      final view = ref.read(todayViewModelProvider).value;
+      if (!_onScreen ||
+          view == null ||
+          view.date != day ||
+          !view.fullDay ||
+          // The clock itself: the page hears of midnight a moment later.
+          LocalDate.of(ref.read(clockProvider).now()) != day) {
+        return;
+      }
+      _fullDayOn = day;
+      await showFullDayDialog(
+        context,
+        line: toShow.line,
+        verse: toShow.verse,
+        // Remembered once it stands on the screen, not before: an app
+        // stopped in between shows it the next time.
+        onShown: () => unawaited(model.markFullDayShown(day)),
+      );
+    } finally {
+      _offeringFullDay = false;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final date = ref.watch(todayDateProvider);
     final state = ref.watch(todayViewModelProvider);
+    _onScreen =
+        TickerMode.valuesOf(context).enabled &&
+        (ModalRoute.isCurrentOf(context) ?? true);
     // While a new value is on its way (a box was just checked, or midnight
     // passed) the last one stays on screen instead of a loading card.
     final view = state.value;
+    if (view != null && view.date == date && view.fullDay && _onScreen) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(_offerFullDay(view.date));
+      });
+    }
 
     return ListView(
       padding: EdgeInsets.zero,
@@ -87,13 +169,13 @@ class TodayPage extends ConsumerWidget {
             FsHeroAction(
               FsHeroActionKind.journal,
               label: 'New journal entry',
-              onPressed: onNewJournalEntry,
+              onPressed: widget.onNewJournalEntry,
             ),
             const FsHeroAction(FsHeroActionKind.tags, label: 'Tags'),
             FsHeroAction(
               FsHeroActionKind.profile,
               label: 'Settings',
-              onPressed: onOpenSettings,
+              onPressed: widget.onOpenSettings,
             ),
           ],
         ),
@@ -106,10 +188,35 @@ class TodayPage extends ConsumerWidget {
             FsSpacing.pageBottom,
           ),
           child: view != null
-              ? _BoxesCard(
-                  view: view,
-                  onOpenDevotional: onOpenDevotional,
-                  onOpenTrain: onOpenTrain,
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    if (view.graceVerse case final verse?) ...<Widget>[
+                      // A new day's card is a new one: its verse opens in
+                      // the BSB again.
+                      KeyedSubtree(
+                        key: ValueKey<LocalDate>(view.date),
+                        child: _GraceCard(verse: verse),
+                      ),
+                      const SizedBox(height: FsSpacing.block),
+                    ],
+                    if (view.firstOrders.isNotEmpty) ...<Widget>[
+                      _FirstOrdersCard(
+                        steps: view.firstOrders,
+                        onOpenDevotional: widget.onOpenDevotional,
+                        onOpenTrain: widget.onOpenTrain,
+                        onClose: () => ref
+                            .read(todayViewModelProvider.notifier)
+                            .closeFirstOrders(),
+                      ),
+                      const SizedBox(height: FsSpacing.block),
+                    ],
+                    _BoxesCard(
+                      view: view,
+                      onOpenDevotional: widget.onOpenDevotional,
+                      onOpenTrain: widget.onOpenTrain,
+                    ),
+                  ],
                 )
               : state.hasError
               ? _LoadFailedCard(
@@ -196,6 +303,125 @@ class _ProgressPanel extends StatelessWidget {
   }
 }
 
+/// Above the boxes on a day after one he missed: a line of grace and a
+/// verse. It asks nothing of him and changes no count.
+class _GraceCard extends StatelessWidget {
+  const _GraceCard({required this.verse});
+
+  /// The bundled reading the verse is from.
+  final Devotional verse;
+
+  @override
+  Widget build(BuildContext context) {
+    return FsCard(
+      key: const ValueKey<String>('fs-grace'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Text(
+            graceLine,
+            style: FsText.body.copyWith(color: FsColors.of(context).text),
+          ),
+          const SizedBox(height: 10),
+          VerseInTwoTranslations(reading: verse),
+        ],
+      ),
+    );
+  }
+}
+
+/// "First orders": what a new man can do first, above his boxes. Each step
+/// opens its place and checks itself when it is done. He can close the list,
+/// and it goes by itself when every step it shows is done.
+class _FirstOrdersCard extends StatefulWidget {
+  const _FirstOrdersCard({
+    required this.steps,
+    required this.onOpenDevotional,
+    required this.onOpenTrain,
+    required this.onClose,
+  });
+
+  final List<({FirstOrder order, bool done})> steps;
+  final VoidCallback onOpenDevotional;
+  final VoidCallback onOpenTrain;
+
+  /// Puts the list away for good. False if that could not be stored.
+  final Future<bool> Function() onClose;
+
+  @override
+  State<_FirstOrdersCard> createState() => _FirstOrdersCardState();
+}
+
+class _FirstOrdersCardState extends State<_FirstOrdersCard> {
+  bool _closeFailed = false;
+
+  Future<void> _close() async {
+    final closed = await widget.onClose();
+    if (mounted && closed == _closeFailed) {
+      setState(() => _closeFailed = !closed);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = FsColors.of(context);
+    return FsCard(
+      key: const ValueKey<String>('fs-first-orders'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          const FsSectionHead(title: 'First orders'),
+          for (final (:order, :done) in widget.steps) ...<Widget>[
+            const SizedBox(height: FsSectionSpacing.rows),
+            FsBoxRow(
+              key: ValueKey<String>('fs-first-order-${order.name}'),
+              command: order.command,
+              title: order.title,
+              subtitle: done
+                  ? 'Done'
+                  : switch (order) {
+                      FirstOrder.devotional => 'Tap to open today’s reading',
+                      FirstOrder.workout => 'Tap to open Train',
+                    },
+              checked: done,
+              showChevron: true,
+              onTap: switch (order) {
+                FirstOrder.devotional => widget.onOpenDevotional,
+                FirstOrder.workout => widget.onOpenTrain,
+              },
+            ),
+          ],
+          const SizedBox(height: FsSectionSpacing.rows),
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            // A stop of its own for a screen reader, apart from the heading.
+            child: Semantics(
+              container: true,
+              child: FsButton.mini(
+                key: const ValueKey<String>('fs-first-orders-close'),
+                label: 'Close',
+                semanticLabel: 'Close first orders',
+                onPressed: _close,
+              ),
+            ),
+          ),
+          if (_closeFailed) ...<Widget>[
+            const SizedBox(height: 8),
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                'That did not save. Try again.',
+                key: const ValueKey<String>('fs-first-orders-failed'),
+                style: FsText.bodySmall.copyWith(color: colors.danger),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
 class _BoxesCard extends StatelessWidget {
   const _BoxesCard({
     required this.view,
@@ -245,6 +471,14 @@ class _BoxesCard extends StatelessWidget {
           for (var i = 0; i < view.boxes.length; i++) ...<Widget>[
             if (i > 0) const SizedBox(height: FsSectionSpacing.rows),
             _row(view.boxes[i], reading?.reference),
+          ],
+          if (view.fullDay) ...<Widget>[
+            const SizedBox(height: FsSectionSpacing.rows),
+            Text(
+              fullDayNotice,
+              key: const ValueKey<String>('fs-full-day'),
+              style: FsText.body.copyWith(color: colors.highlight),
+            ),
           ],
         ],
       ),
