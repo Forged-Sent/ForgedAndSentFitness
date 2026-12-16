@@ -5,6 +5,7 @@ import 'package:forged_and_sent/src/app/tab_pages.dart';
 import 'package:forged_and_sent/src/design/fs_button.dart';
 import 'package:forged_and_sent/src/design/fs_dialog.dart';
 import 'package:forged_and_sent/src/features/devotional/presentation/devotional_page.dart';
+import 'package:forged_and_sent/src/features/fuel/presentation/fuel_page.dart';
 import 'package:forged_and_sent/src/features/journal/presentation/journal_entry_page.dart';
 import 'package:forged_and_sent/src/features/journal/presentation/journal_page.dart';
 import 'package:forged_and_sent/src/features/settings/presentation/settings_page.dart';
@@ -302,8 +303,11 @@ Future<void> _walk(WidgetTester tester) async {
     shots: false,
   );
 
-  // The three tabs that are not built yet.
-  for (final label in <String>['Fuel', 'Board', 'Rally']) {
+  await openTab('Fuel');
+  await auditPage(tester, 'tab-fuel', scrollable: pageScroller(FuelPage));
+
+  // The two tabs that are not built yet.
+  for (final label in <String>['Board', 'Rally']) {
     await openTab(label);
     expect(find.byType(TabPlaceholderPage), findsOneWidget);
     await auditPage(
