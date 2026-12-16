@@ -171,6 +171,21 @@ Where a card above appears "on his Sabbath", that is the weekly rest day of his 
 
 **Tests:** `full_day_test.dart` (the lines, the rule, the dialog once, the ESV tab, the largest text size) and `settings_repository_test.dart` on both stores. Device test: `today_full_day_restart_1_amen_test.dart`, `today_full_day_restart_2_reopen_test.dart`; the pull request says where they ran. No schema change. **Not verified:** a real phone; Android; a screen reader on a device.
 
+## Built ahead of a decision: a line of grace after a missed day
+
+**Not approved, and not decided.** Built on 2026-12-15 on Claude's pick, choice A, of the open record [`2026-12-06-today-grace-reset`](../../decisions/2026-12-06-today-grace-reset.md), because the maintainer asked for features to be built ahead as drafts. The record stays open. The pull request that adds this section may merge only after he decides the record with choice A; another answer changes or removes what this section says.
+
+**What he sees.** On a day after one he missed, a card above Today's boxes: "Grace for yesterday. Today is a new start." and Lamentations 3:22–23. It goes when he has read today's devotional. It asks nothing of him, and offers no way to keep the streak.
+
+**The rules:**
+
+- A missed day is one with no devotional done, as the streak counts (Q6). The card shows when yesterday was missed, some day before it was not, and today's devotional is still to do. A man who has never read is new, not late, and sees nothing; a man away for a week sees it too.
+- The streak, its line in the header and every count are as they were.
+- The verse is that of the bundled reading of January 2, never typed, under Q7 as a whole: the BSB every time, a BSB and ESV tab, and the translation's notice.
+- Nothing is stored: the card is worked out from the days he has read. Nothing is sent.
+
+**Tests:** `grace_test.dart` (the rule, the card, the ESV tab, the largest text size). Device test: `today_grace_restart_1_read_test.dart`, `today_grace_restart_2_missed_test.dart`; the pull request says where they ran. No schema change. **Not verified:** a real phone; Android; a screen reader on a device.
+
 ## Built after the approval: the streak line at the largest text sizes
 
 **This section is not part of what the maintainer approved on 2026-11-19.** It says what was built on his decision of 2026-12-10 (Workout-Q21, record [`2026-12-09-text-that-does-not-fit-at-the-largest-sizes`](../../decisions/2026-12-09-text-that-does-not-fit-at-the-largest-sizes.md), choice A), in the pull request that records that decision; the record is decided only once he merges it. None of this page's approved words is changed: this page promises nothing about text size.

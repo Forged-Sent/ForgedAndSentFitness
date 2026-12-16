@@ -2421,11 +2421,20 @@
           ]
         },
         {
-          "label": "Grace card, and the 'Own it' reset it opens",
-          "state": "remaining",
+          "label": "A line of grace after a missed day",
+          "state": "built",
           "blockedBy": [
-            "c-today",
             "c-today-grace"
+          ],
+          "note": "Built ahead on choice A of the open record, Claude's pick; not decided. No reset of the streak.",
+          "work": [
+            "A line of grace after a missed day"
+          ],
+          "tests": [
+            {
+              "path": "mobile/test/features/today/grace_test.dart",
+              "contains": "the day after a missed day: the line with its verse, BSB "
+            }
           ]
         },
         {
