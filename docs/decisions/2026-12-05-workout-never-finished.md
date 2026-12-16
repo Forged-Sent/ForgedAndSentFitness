@@ -11,6 +11,7 @@ supersedes: none
 atlas_item: never-finished
 code: Workout-Q7
 option: A
+updated: FNS-004, FNS-005, FNS-002, P07, docs/knowledge/WORK.md
 proposed_by: Chadillac12
 answer_number: 194
 ---
