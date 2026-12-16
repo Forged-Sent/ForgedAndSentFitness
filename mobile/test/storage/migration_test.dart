@@ -6,10 +6,12 @@ import 'package:drift_dev/api/migrations_native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forged_and_sent/src/app/open_local_store_native.dart';
 import 'package:forged_and_sent/src/core/local_date.dart';
+import 'package:forged_and_sent/src/features/today/data/drift_day_repository.dart';
 import 'package:forged_and_sent/src/features/today/domain/completion_event.dart';
 import 'package:forged_and_sent/src/features/workout/domain/workout_plan.dart';
 import 'package:forged_and_sent/src/storage/app_database.dart';
 import 'package:forged_and_sent/src/storage/native_storage.dart';
+import 'package:sqlite3/sqlite3.dart' show sqlite3;
 
 import '../features/workout/workout_repository_contract.dart';
 import 'generated_migrations/schema.dart';
@@ -511,30 +513,171 @@ void main() {
     expect(shown.isDone(DayItems.workout), isTrue);
   });
 
-  test('a migrated file opens again without migrating twice', () async {
-    final folder = await Directory.systemTemp.createTemp('fs-s3-migrate-');
-    addTearDown(() async {
-      if (await folder.exists()) await folder.delete(recursive: true);
-    });
-    final owner = await loadOrCreateLocalProfileId(folder);
-    final old = v1.DatabaseAtV1(NativeDatabase(databaseFileFor(folder, owner)));
-    await writeS1Rows(old, owner: owner);
+  test(
+    'a migrated file opens again and keeps its workout and events',
+    () async {
+      final folder = await Directory.systemTemp.createTemp('fs-s3-migrate-');
+      addTearDown(() async {
+        if (await folder.exists()) await folder.delete(recursive: true);
+      });
+      final owner = await loadOrCreateLocalProfileId(folder);
+      final old = v1.DatabaseAtV1(
+        NativeDatabase(databaseFileFor(folder, owner)),
+      );
+      await writeS1Rows(old, owner: owner);
+      await old.close();
+
+      final first = await openLocalStoreIn(folder, background: false);
+      await first.workouts.startSession(
+        newSession('s1', DateTime(2026, 11, 12, 18, 10), owner: owner),
+      );
+      await first.close();
+
+      final second = await openLocalStoreIn(folder, background: false);
+      addTearDown(second.close);
+      expect(
+        (await second.workouts.watchSession(owner, nov12).first)!.id,
+        's1',
+      );
+      expect(
+        await second.days.eventsFor(owner, nov12, DayItems.devotional),
+        hasLength(2),
+      );
+    },
+  );
+
+  /// A version 4 file with one box of [done] events in a row, e1 first,
+  /// each naming the one before it.
+  Future<File> version4File(Directory folder, List<bool> done) async {
+    final file = File('${folder.path}${Platform.pathSeparator}db.sqlite');
+    final old = v4.DatabaseAtV4(NativeDatabase(file));
+    for (var i = 1; i <= done.length; i++) {
+      await old
+          .into(old.completionEvents)
+          .insert(
+            v4.CompletionEventsCompanion.insert(
+              id: 'e$i',
+              ownerId: 'local-a',
+              day: '2026-12-10',
+              item: 'devotional',
+              done: done[i - 1] ? 1 : 0,
+              counter: i,
+              tappedAtUtcMs: 1794560000000 + i,
+              utcOffsetMinutes: -420,
+              replacesEventId: Value(i == 1 ? null : 'e${i - 1}'),
+            ),
+          );
+    }
     await old.close();
+    return file;
+  }
 
-    final first = await openLocalStoreIn(folder, background: false);
-    await first.workouts.startSession(
-      newSession('s1', DateTime(2026, 11, 12, 18, 10), owner: owner),
+  test('a file updated to version 5 is not filled again when it is opened '
+      'later: two events from elsewhere that replace the same one keep their '
+      'links', () async {
+    final folder = await Directory.systemTemp.createTemp('fs-v5-branches-');
+    addTearDown(() => folder.delete(recursive: true));
+    final file = await version4File(folder, <bool>[true, false]);
+    const day = LocalDate(2026, 12, 10);
+    String uuid(String end) => '00000000-0000-4000-8000-00000000000$end';
+    CompletionEvent branch(String end) => CompletionEvent(
+      id: uuid(end),
+      ownerId: 'local-a',
+      day: day,
+      item: DayItems.devotional,
+      done: true,
+      tappedAtUtc: DateTime.utc(2026, 12, 10, 12),
+      utcOffset: Duration.zero,
+      replacesEventId: 'e2',
+      chainLength: 3,
     );
-    await first.close();
 
-    final second = await openLocalStoreIn(folder, background: false);
-    addTearDown(second.close);
-    expect((await second.workouts.watchSession(owner, nov12).first)!.id, 's1');
+    var database = AppDatabase(NativeDatabase(file));
     expect(
-      await second.days.eventsFor(owner, nov12, DayItems.devotional),
-      hasLength(2),
+      await DriftDayRepository(
+        database,
+      ).storeArrived('local-a', [branch('b'), branch('c')]),
+      2,
     );
+    await database.close();
+
+    for (var launch = 0; launch < 2; launch++) {
+      database = AppDatabase(NativeDatabase(file));
+      final days = DriftDayRepository(database);
+      final events = await days.eventsFor('local-a', day, DayItems.devotional);
+      expect(
+        events.map((e) => (e.id, e.chainLength, e.replacesEventId)),
+        <(String, int?, String?)>[
+          ('e1', 1, null),
+          ('e2', 2, 'e1'),
+          (uuid('b'), 3, 'e2'),
+          (uuid('c'), 3, 'e2'),
+        ],
+      );
+      final record = await days.watchDay('local-a', day).first;
+      expect(record.items[DayItems.devotional]!.latestEventId, uuid('c'));
+      await database.close();
+    }
   });
+
+  test('a failure in the middle of the update to version 5 leaves the file as '
+      'it was, and the next start finishes it', () async {
+    final folder = await Directory.systemTemp.createTemp('fs-v5-failure-');
+    addTearDown(() => folder.delete(recursive: true));
+    final file = await version4File(folder, <bool>[true, false, true]);
+    // The third event refuses to be changed; the first two are done by then.
+    var raw = sqlite3.open(file.path);
+    raw.execute(
+      'CREATE TRIGGER stop BEFORE UPDATE ON completion_events '
+      "WHEN OLD.id = 'e3' BEGIN SELECT RAISE(ABORT, 'stopped'); END",
+    );
+    // A link the update puts right, to see whether a change was kept.
+    raw.execute(
+      "UPDATE completion_events SET replaces_event_id = NULL WHERE id = 'e2'",
+    );
+    raw.close();
+
+    final failing = AppDatabase(NativeDatabase(file));
+    await expectLater(
+      failing.select(failing.completionEvents).get(),
+      throwsA(
+        predicate<Object>((error) => error.toString().contains('stopped')),
+      ),
+    );
+    await failing.close();
+
+    raw = sqlite3.open(file.path);
+    expect(raw.select('PRAGMA user_version').single.values.single, 4);
+    expect(
+      raw.select(
+        "SELECT name FROM pragma_table_info('completion_events') "
+        "WHERE name = 'chain_length'",
+      ),
+      isEmpty,
+    );
+    expect(
+      raw
+          .select(
+            'SELECT replaces_event_id FROM completion_events ORDER BY counter',
+          )
+          .map((row) => row.values.single),
+      <String?>[null, null, 'e2'],
+    );
+    raw.execute('DROP TRIGGER stop');
+    raw.close();
+
+    final database = AppDatabase(NativeDatabase(file));
+    addTearDown(database.close);
+    final rows = await (database.select(
+      database.completionEvents,
+    )..orderBy([(t) => OrderingTerm.asc(t.counter)])).get();
+    expect(rows.map((r) => (r.id, r.chainLength, r.replacesEventId)), [
+      ('e1', 1, null),
+      ('e2', 2, 'e1'),
+      ('e3', 3, 'e2'),
+    ]);
+  });
+
   test('version 4 migrates to version 5 with exactly the frozen schema, and '
       'each event gets the chain length its links imply, with two items '
       'written in turn on one day (S4a slice 3)', () async {

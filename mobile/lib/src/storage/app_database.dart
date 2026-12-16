@@ -25,9 +25,10 @@ class CompletionEvents extends Table {
   /// The state the tap asked for.
   BoolColumn get done => boolean()();
 
-  /// This event's place in this database's order of events. The highest
-  /// counter for a box is its latest event; the phone's clock is never
-  /// used for that.
+  /// This event's place in the order in which this database stored its
+  /// events. It does not say which event sets a box: rule R2 does, from the
+  /// chains, since an event from another phone can be stored after one that
+  /// replaces it.
   IntColumn get counter => integer().unique()();
 
   /// When the tap happened: a UTC instant, and the phone's offset from UTC
@@ -40,8 +41,8 @@ class CompletionEvents extends Table {
 
   /// Rule R2's chain length (schema version 5, S4a slice 3): 1 when the
   /// event replaces nothing, otherwise one more than that of the event it
-  /// replaces. A file from before version 5 has it filled by the migration
-  /// from the replacement links within each owner, date and item.
+  /// replaces. A file from before version 5 has it filled by the migration,
+  /// which also links each event to the one before it in its box.
   IntColumn get chainLength => integer().withDefault(const Constant(1))();
 
   @override
@@ -462,7 +463,9 @@ final _upgradeSteps = migrationSteps(
   // one's, so R2 gives every box the state the file already shows. The
   // file-wide counter is not copied: it counts every event, across all
   // boxes. Filling it again after a step that was cut off gives the same
-  // numbers and links.
+  // numbers and links. FNS-005's design says the links are followed as they
+  // are; that this puts them right first is an open question to the
+  // maintainer (2026-12-16-fns-005-k102-links-from-before-version-5).
   from4To5: (Migrator m, Schema5 schema) async {
     final events = schema.completionEvents;
     if (!await _hasColumn(

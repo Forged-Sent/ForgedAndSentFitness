@@ -262,6 +262,9 @@ void main() {
       "AND type IN ('table', 'index') AND name NOT LIKE 'sqlite_%'",
     );
     expect(workoutParts, hasLength(7));
+    // Without what later versions added, as version 3 left it.
+    cut.execute('ALTER TABLE completion_events DROP COLUMN chain_length');
+    cut.execute('ALTER TABLE workout_sessions DROP COLUMN superset_places');
     cut.execute('PRAGMA user_version = 2');
     cut.close();
 
@@ -312,6 +315,8 @@ void main() {
       ),
       hasLength(1),
     );
+    // Without what version 5 added, as version 4 left it.
+    cut.execute('ALTER TABLE completion_events DROP COLUMN chain_length');
     cut.execute('PRAGMA user_version = 3');
     cut.close();
 

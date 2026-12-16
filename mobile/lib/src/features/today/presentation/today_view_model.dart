@@ -226,7 +226,9 @@ class TodayViewModel extends AsyncNotifier<TodayView> {
 
   Future<bool> _record(CompletionEvent event) async {
     try {
-      await ref.read(localStoreProvider).days.record(event);
+      final outcome = await ref.read(localStoreProvider).days.record(event);
+      // Not stored: he is told, and his next tap has another id.
+      if (outcome == RecordOutcome.idNamed) return false;
     } catch (_) {
       return false;
     }

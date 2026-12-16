@@ -68,7 +68,7 @@ class DriftDayRepository implements DayRepository {
                 ..where((t) => t.replacesEventId.equals(event.id))
                 ..limit(1))
               .getSingleOrNull();
-      if (named != null) return RecordOutcome.duplicate;
+      if (named != null) return RecordOutcome.idNamed;
 
       // The tap replaces the event that sets the box at the moment of this
       // write, whatever it was prepared against, and its chain is one

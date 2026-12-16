@@ -196,6 +196,12 @@ enum RecordOutcome {
   /// An event with this id is already stored. Nothing changed.
   duplicate,
 
+  /// No event with this id is stored, but one that is names it as the event
+  /// it replaces, so this tap could be superseded at once. Nothing was
+  /// stored; the tap has to be made again, with an id of its own. The phone
+  /// draws each id at random, so only a forged event brings this about.
+  idNamed,
+
   /// The box already had the state the event asked for, so nothing was
   /// stored. This is what makes a double tap on Amen harmless.
   alreadyInState,

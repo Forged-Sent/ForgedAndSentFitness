@@ -51,7 +51,7 @@ class MemoryDayRepository implements DayRepository {
     // An id an event already held names as replaced is not new here (see
     // the Drift store).
     if (_events.any((held) => held.replacesEventId == event.id)) {
-      return RecordOutcome.duplicate;
+      return RecordOutcome.idNamed;
     }
 
     // The event that sets the box at the moment of the write, whatever the
