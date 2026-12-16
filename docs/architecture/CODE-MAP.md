@@ -1238,6 +1238,7 @@ flowchart LR
 - fn forget()
 - fn discarded()
 - fn waiting()
+- fn swapChange()
 - fn reps()
 - fn weight()
 - fn tick()

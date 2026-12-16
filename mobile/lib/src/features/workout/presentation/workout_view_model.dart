@@ -275,6 +275,11 @@ class WorkoutWrites {
   int get waiting => _waiting.length;
 }
 
+/// The name a swap of the exercise with this id is known by while it is not
+/// stored, as a set's changes are by theirs ([SetChange]). It holds nothing
+/// up: nothing he entered is missing.
+String swapChange(String exerciseId) => 'swap:$exerciseId';
+
 /// The names a change to what a set holds is known by while it is not
 /// stored: its reps or seconds, its weight, its tick. They are the same on
 /// every opening of the workout page, so a failure one page saw happen is
@@ -686,7 +691,7 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
     final reached = await _write(() async {
       if (writes.failed(sessionId).any(entered.contains)) return;
       swapped = await workouts.swapExercise(exercise.id, lift, newId: newId);
-    });
+    }, change: swapChange(exercise.id));
     if (!swapped) {
       writes.swapping.value = <String, String>{...writes.swapping.value}
         ..remove(exercise.id);

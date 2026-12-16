@@ -326,6 +326,41 @@ void main() {
       expect((await _first(tester, app)).sets.first.weightLb, 135);
     });
 
+    for (final entered in <bool>[true, false]) {
+      testWidgets(
+        entered
+            ? 'he typed, picked a lift, left and came back, and only then the '
+                  'typing fails: the lift stays, and the page he is on says so'
+            : 'a swap that fails after he left: the page he opens next says so',
+        (tester) async {
+          final app = await started(tester);
+          final workouts = app.store.workouts as TestWorkoutRepository;
+          workouts.hold();
+          if (entered) await typeNumber(tester, weightField(0, 0), '135');
+          await _swapSquat(tester);
+          await tester.tap(find.text('‹ BACK'));
+          await tester.pumpAndSettle();
+          if (entered) {
+            await tester.tap(trainTodayRow);
+            await tester.pumpAndSettle();
+          }
+          workouts.failNextWrite = true;
+          workouts.release();
+          await tester.pumpAndSettle();
+          if (!entered) {
+            await tester.tap(trainTodayRow);
+            await tester.pumpAndSettle();
+          }
+
+          expect((await _first(tester, app)).movementId, 'Back Squat');
+          expect(
+            find.byKey(const ValueKey<String>('fs-workout-save-failed')),
+            findsOneWidget,
+          );
+        },
+      );
+    }
+
     testWidgets('a swap the store refuses opens the rows again, also where '
         'the workout cannot be read after it', (tester) async {
       final app = await started(tester);
@@ -333,7 +368,7 @@ void main() {
       workouts.hold();
       // Stored before the swap has its turn, so the store keeps the lift.
       await typeNumber(tester, repsField(0, 0), '5');
-      if (_alt(0).evaluate().isNotEmpty) await _swapSquat(tester);
+      await _swapSquat(tester);
       workouts.failSingleSessionReads = true;
       workouts.release();
       await tester.pumpAndSettle();
@@ -351,7 +386,7 @@ void main() {
       await typeNumber(tester, weightField(0, 0), '135');
       workouts.failNextWrite = true;
       // "Alt" is still offered: the store has not answered yet.
-      if (_alt(0).evaluate().isNotEmpty) await _swapSquat(tester);
+      await _swapSquat(tester);
       workouts.release();
       await tester.pumpAndSettle();
 

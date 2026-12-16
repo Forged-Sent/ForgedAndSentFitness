@@ -76,7 +76,7 @@ String _rowsChange(SessionExercise exercise) => 'rows:${exercise.id}';
 
 /// Putting another lift in an exercise's place. Not a change to what a set
 /// holds: it is only done while every set is empty.
-String _swapChange(SessionExercise exercise) => 'swap:${exercise.id}';
+String _swapChange(SessionExercise exercise) => swapChange(exercise.id);
 
 /// How the name of every change to what a set holds begins: its reps or
 /// seconds, its weight, its tick. These are what a finished workout keeps,
@@ -330,7 +330,11 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
 
   /// A swap began or was answered, on this page or on an earlier opening.
   void _swappingChanged() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    setState(() {});
+    // Answered on an earlier opening, perhaps because something he typed
+    // there did not save: this page is the one that can say so.
+    _takeEarlierFailures();
   }
 
   @override
