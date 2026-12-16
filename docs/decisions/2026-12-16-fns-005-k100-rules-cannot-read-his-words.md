@@ -23,16 +23,19 @@ A finished workout carries a few words of the program: its title and type, each 
 **A in full.** What he sees: nothing. Cost: one test in the slice that sends workouts and the plan (P19, slice 7), for both: what is sent equals the program's words, and nothing from his journal, notes or health answers. Harder later: nothing. Privacy: the promise "no words of his are sent" rests on the app and its test, not on the server.
 
 **Pros of A:** nothing to change · workouts still read right after the program changes
+
 **Cons of A:** the server cannot prove the promise
 
 **B in full.** What he sees: nothing at first. If the program's words change later, an old workout shows the new words, unless every old version is kept in the app. Cost: the table, the rules, the download and the phone's storage change, and the contract is reviewed again. Harder later: an exercise he adds himself has no id to look up. Privacy: the server holds no words at all, if the rules also hold each id to a fixed form; today a movement's id is its name.
 
 **Pros of B:** no words on the server, so none can be private
+
 **Cons of B:** a change to the approved contract · a movement needs an id that is not its name · old workouts depend on old lists
 
 **C in full.** What he sees: nothing, until the program changes before the rules do: then his workouts are refused and stay on the phone. Cost: a generated list in the rules and a check that keeps it equal to the program. Harder later: every program change needs the rules released first. Privacy: as B, for the listed fields.
 
 **Pros of C:** the server enforces the promise
+
 **Cons of C:** a rules release for every program change · a late release stops workouts from being stored
 
 ## Answer
