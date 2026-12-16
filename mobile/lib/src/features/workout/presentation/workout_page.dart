@@ -260,7 +260,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
 
   /// Removes a row he added. See [_removing].
   Future<void> _removeSet(SessionExercise exercise, SessionSet set) async {
-    if (_removing.contains(set.id)) return;
+    if (_removing.contains(set.id) || _leaving.contains(set.id)) return;
     // Every box goes back to showing what is stored: the rows after this
     // one move up.
     FocusManager.instance.primaryFocus?.unfocus();
@@ -425,11 +425,22 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
     });
     try {
       await _finishNow();
+    } catch (_) {
+      // Nothing was finished, and nothing said why.
+      if (mounted) {
+        setState(() => _mark(_finishChange, saved: false));
+        _toTop();
+      }
     } finally {
       // Whichever way it ended. After a finish that was stored the boxes
       // stay closed until the page is redrawn with the summary: see
       // [_boxesClosed].
-      if (mounted) setState(() => _finishing = false);
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _finishing = false;
+        });
+      }
     }
   }
 
@@ -507,7 +518,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
       }
     }
     final finishing = session.id;
-    final saved = await _model.finish();
+    final saved = await _model.finish(sessionId: finishing);
     if (!mounted) return;
     setState(() {
       _busy = false;
@@ -579,6 +590,20 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
     final alertsLate = ref.watch(restAlertsLateProvider).value ?? false;
     _leaving = ref.watch(exercisesLeavingProvider);
     _finishingElsewhere = ref.watch(workoutsFinishingProvider);
+    // A finish asked for on an earlier opening that was not stored: this
+    // page is the one that can say so.
+    ref.listen(workoutsFinishingProvider, (Set<String>? before, after) {
+      final open = ref
+          .read(workoutViewModelProvider(widget.day))
+          .value
+          ?.session
+          ?.id;
+      if (_finishing || open == null) return;
+      if ((before?.contains(open) ?? false) && !after.contains(open)) {
+        setState(() => _mark(_finishChange, saved: false));
+        _toTop();
+      }
+    });
     final colors = FsColors.of(context);
 
     final bar = Padding(
@@ -785,7 +810,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
                   : null,
               lastTime: view.lastTimes[session.exercises[i].movementId],
               needsFixing: _needsFixing,
-              removing: _removing,
+              removing: <String>{..._removing, ..._leaving},
               unsaved: _unsaved,
               onRemove: _removeSet,
               onRemoveExercise: _removeExercise,

@@ -717,7 +717,14 @@ void main() {
         final session = (await app.savedSession(tester, _monday))!;
         expect(session.finished, stored);
         expect(session.exercises.first.sets[1].reps, isNull);
+        final locked = find.byKey(const ValueKey<String>('fs-workout-locked'));
+        if (stored) expect(locked, findsOneWidget);
         if (!stored) {
+          // This opening of the page says so, though it did not ask.
+          expect(
+            find.byKey(const ValueKey<String>('fs-workout-save-failed')),
+            findsOneWidget,
+          );
           await typeNumber(tester, repsField(0, 1), '4');
           expect(
             (await app.savedSession(
@@ -726,6 +733,16 @@ void main() {
             ))!.exercises.first.sets[1].reps,
             4,
           );
+          (app.store.days as TestDayRepository).failWrites = false;
+          await typeNumber(tester, weightField(0, 1), '135');
+          await showOnWorkoutPage(tester, finishWorkoutButton);
+          await tester.tap(finishWorkoutButton);
+          await tester.pumpAndSettle();
+          await tester.tap(
+            find.byKey(const ValueKey<String>('fs-finish-anyway')),
+          );
+          await tester.pumpAndSettle();
+          expect(locked, findsOneWidget);
         }
       });
     }

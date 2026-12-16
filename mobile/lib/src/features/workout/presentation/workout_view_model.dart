@@ -204,8 +204,9 @@ class WorkoutWrites {
     return result;
   }
 
-  /// As [add], for the [field] of the set [setId]. While it is on its way
-  /// [lastFor] has its answer, on whichever page he made it.
+  /// As [add], for the [field] of the set [setId]. [lastFor] has its answer
+  /// while it is on its way, on whichever page he made it, and after that
+  /// if it could not be stored.
   Future<bool> addToSet(
     LocalDate day,
     String setId,
@@ -216,8 +217,8 @@ class WorkoutWrites {
     final key = (setId, field);
     _sets[key] = result;
     unawaited(
-      result.then((_) {
-        if (identical(_sets[key], result)) _sets.remove(key);
+      result.then((bool saved) {
+        if (saved && identical(_sets[key], result)) _sets.remove(key);
       }),
     );
     return result;
@@ -226,12 +227,20 @@ class WorkoutWrites {
   final Map<(String, String), Future<bool>> _sets =
       <(String, String), Future<bool>>{};
 
-  /// The answers still to come for the last change to each box of the sets
-  /// [setIds].
+  /// The answers for the last change to each box of the sets [setIds] that
+  /// is still on its way, or that was not stored.
   List<Future<bool>> lastFor(Set<String> setIds) => <Future<bool>>[
     for (final MapEntry(key: (id, _), value: answer) in _sets.entries)
       if (setIds.contains(id)) answer,
   ];
+
+  /// Whether one of [answers], from [lastFor], was not stored. He is told
+  /// once, so they are forgotten with that.
+  Future<bool> anyLost(List<Future<bool>> answers) async {
+    final lost = (await Future.wait(answers)).contains(false);
+    if (lost) _sets.removeWhere((_, answer) => answers.contains(answer));
+    return lost;
+  }
 
   /// Completes once every change made so far to the session of [day] has
   /// had its turn, whichever page made it.
@@ -250,9 +259,9 @@ final workoutWritesProvider = Provider<WorkoutWrites>((ref) {
   return WorkoutWrites();
 });
 
-/// The exercises he has asked to remove, by id, from the tap until the
-/// answer is that they stay. One that was removed keeps its place here: its
-/// id is never used again.
+/// The exercises and sets he has asked to remove, by id, from the tap until
+/// the answer is that they stay. One that was removed keeps its place here:
+/// its id is never used again.
 ///
 /// Like [WorkoutWrites] it outlives the workout page. He can leave the page
 /// and open it again while the removal is still waiting its turn, and what
@@ -639,14 +648,23 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
   /// in the row a moment before, that is stored first, the store then
   /// finds the row is not empty, and nothing is removed. What the store
   /// cannot know is a change to the row that failed to be stored: the
-  /// page knows that, and does not ask for the removal then.
+  /// page knows that, and does not ask for the removal then. One made on an
+  /// earlier opening of the page is asked after here, as in
+  /// [removeExercise].
   Future<SetRemoval> removeSet(String setId) async {
     final workouts = _workouts;
+    final writes = _writes;
+    final leaving = ref.read(exercisesLeavingProvider.notifier);
+    leaving._add(setId);
+    final typed = writes.lastFor(<String>{setId});
     var removed = false;
+    var lost = false;
     final reached = await _write(() async {
-      removed = await workouts.removeSet(setId);
+      lost = await writes.anyLost(typed);
+      if (!lost) removed = await workouts.removeSet(setId);
     });
-    if (!reached) return SetRemoval.failed;
+    if (!removed) leaving._stays(setId);
+    if (!reached || lost) return SetRemoval.failed;
     return removed ? SetRemoval.removed : SetRemoval.kept;
   }
 
@@ -735,9 +753,9 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
   /// comes, and if it says no the exercise is kept.
   ///
   /// The page forgets what he typed when he leaves it. So a change made on
-  /// an earlier opening and still on its way at the tap is asked after
-  /// here: if it could not be stored, the exercise is kept and the answer
-  /// is [ExerciseRemoval.failed], so that he is told.
+  /// an earlier opening is asked after here: if it could not be stored, the
+  /// exercise is kept and the answer is [ExerciseRemoval.failed], so that he
+  /// is told.
   Future<ExerciseRemoval> removeExercise(
     SessionExercise exercise, {
     required Future<bool> Function() nothingUnsaved,
@@ -746,18 +764,16 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
     final alerts = _alerts;
     final leaving = ref.read(exercisesLeavingProvider.notifier);
     leaving._add(exercise.id);
-    final onTheirWay = _writes.lastFor(<String>{
+    final writes = _writes;
+    final typed = writes.lastFor(<String>{
       for (final set in exercise.sets) set.id,
     });
     var removed = false;
     var lost = false;
     final reached = await _write(() async {
       if (!await nothingUnsaved()) return;
-      if ((await Future.wait(onTheirWay)).contains(false)) {
-        lost = true;
-        return;
-      }
-      removed = await workouts.removeExercise(exercise.id);
+      lost = await writes.anyLost(typed);
+      if (!lost) removed = await workouts.removeExercise(exercise.id);
     });
     if (!removed) leaving._stays(exercise.id);
     if (!reached || lost) return ExerciseRemoval.failed;
@@ -889,9 +905,13 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
   /// `workout_page.dart`). The page is what knows which boxes he typed in,
   /// and it forgets them when he leaves, as the boxes then show what is
   /// stored.
-  Future<bool> finish() async {
+  ///
+  /// [sessionId] is the workout the page checked. If another one is open by
+  /// now, nothing is finished.
+  Future<bool> finish({String? sessionId}) async {
     final session = state.value?.session;
     if (session == null) return false;
+    if (sessionId != null && session.id != sessionId) return false;
     // The finish time is the moment of the tap, not the moment its turn
     // comes behind the writes still queued.
     final workouts = _workouts;

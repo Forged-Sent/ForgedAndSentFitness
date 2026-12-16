@@ -1221,6 +1221,7 @@ flowchart LR
 - fn add()
 - fn addToSet()
 - fn Function()
+- fn anyLost()
 - fn settled()
 - fn waiting()
 - class ExercisesLeaving

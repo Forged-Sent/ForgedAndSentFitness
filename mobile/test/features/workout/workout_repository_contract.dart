@@ -865,7 +865,11 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
     test('an exercise of the plan is never removed, empty or not', () async {
       expect(await workouts.removeExercise('s1-squat'), isFalse);
       expect(await workouts.removeExercise('no-such-exercise'), isFalse);
-      expect((await session(nov12))!.exercises, hasLength(2));
+      await workouts.setReps('s1-squat-s0', 5);
+      expect(await workouts.removeExercise('s1-squat'), isFalse);
+      final exercises = (await session(nov12))!.exercises;
+      expect(exercises, hasLength(2));
+      expect(exercises.first.sets.first.reps, 5);
     });
 
     test('removing the first of two leaves the other in its place, and the '
@@ -886,6 +890,7 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
         'curl-2',
       ]);
       expect(exercises[2].sets.first.reps, 9);
+      expect(exercises.map((e) => e.position), <int>[0, 1, 3, 4]);
     });
 
     test('a finished session takes no exercise and gives none up', () async {
