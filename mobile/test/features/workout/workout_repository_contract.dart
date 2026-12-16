@@ -1165,6 +1165,162 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
     });
   });
 
+  group('discarding a workout in progress (record '
+      '2026-12-05-workout-never-finished, choice A)', () {
+    test('deletes the session with every exercise and set, and checks no '
+        'box', () async {
+      await workouts.startSession(
+        newSession('s1', DateTime(2026, 11, 12, 18, 10)),
+      );
+      await workouts.setReps('s1-squat-s0', 5);
+      await workouts.setWeight('s1-squat-s0', 135);
+      await workouts.setReps('s1-plank-s0', 25);
+      expect(await workouts.addSet('s1-squat', setId: 'extra-1'), isTrue);
+
+      expect(await workouts.discardSession('s1'), isTrue);
+
+      expect(await session(nov12), isNull);
+      expect(await workouts.readSession(ownerA, nov12), isNull);
+      expect(await workouts.watchOpenSession(ownerA).first, isNull);
+      expect(await workoutBox(nov12), isFalse);
+      expect(await days.eventsFor(ownerA, nov12, DayItems.workout), isEmpty);
+      // Nothing he logged in it is "last time" any more.
+      expect(
+        await workouts.lastTimes(
+          ownerA,
+          before: nov13,
+          movementIds: <String>['Back Squat'],
+        ),
+        isEmpty,
+      );
+      // A change that comes for one of its sets afterwards finds nothing.
+      await workouts.setReps('s1-squat-s1', 4);
+      expect(await session(nov12), isNull);
+    });
+
+    test(
+      'the open session is then the one started before it, or none',
+      () async {
+        await workouts.startSession(
+          newSession('s1', DateTime(2026, 11, 11, 18, 10)),
+        );
+        await workouts.startSession(
+          newSession('s2', DateTime(2026, 11, 12, 18, 10)),
+        );
+
+        expect(await workouts.discardSession('s2'), isTrue);
+        expect((await workouts.watchOpenSession(ownerA).first)!.id, 's1');
+        expect(
+          (await workouts.watchOpenSession(ownerA, before: nov13).first)!.id,
+          's1',
+        );
+
+        expect(await workouts.discardSession('s1'), isTrue);
+        expect(await workouts.watchOpenSession(ownerA).first, isNull);
+      },
+    );
+
+    test(
+      'a finished workout is never discarded: it and its box are kept',
+      () async {
+        await workouts.startSession(
+          newSession('s1', DateTime(2026, 11, 12, 18, 10)),
+        );
+        await workouts.setReps('s1-squat-s0', 5);
+        await workouts.setWeight('s1-squat-s0', 135);
+        await workouts.finishSession('s1', DateTime(2026, 11, 12, 18, 52));
+
+        expect(await workouts.discardSession('s1'), isFalse);
+
+        final stored = (await session(nov12))!;
+        expect(stored.finished, isTrue);
+        expect(stored.exercises.first.sets[0].reps, 5);
+        expect(stored.exercises.first.sets[0].weightLb, 135);
+        expect(await workoutBox(nov12), isTrue);
+        expect(
+          await days.eventsFor(ownerA, nov12, DayItems.workout),
+          hasLength(1),
+        );
+      },
+    );
+
+    test('a session that does not exist is not discarded, and asking twice '
+        'deletes once', () async {
+      await workouts.startSession(
+        newSession('s1', DateTime(2026, 11, 12, 18, 10)),
+      );
+
+      expect(await workouts.discardSession('nothing'), isFalse);
+      expect((await session(nov12))!.id, 's1');
+
+      expect(await workouts.discardSession('s1'), isTrue);
+      expect(await workouts.discardSession('s1'), isFalse);
+    });
+
+    test('only that session goes: another day\'s and another owner\'s are '
+        'kept, with their sets', () async {
+      await workouts.startSession(
+        newSession('s11', DateTime(2026, 11, 11, 18, 10)),
+      );
+      await workouts.setReps('s11-squat-s0', 6);
+      await workouts.startSession(
+        newSession('s12', DateTime(2026, 11, 12, 18, 10)),
+      );
+      await workouts.startSession(
+        newSession('b12', DateTime(2026, 11, 12, 18, 10), owner: ownerB),
+      );
+      await workouts.setReps('b12-squat-s0', 7);
+
+      expect(await workouts.discardSession('s12'), isTrue);
+
+      expect(await session(nov12), isNull);
+      final kept = (await session(nov11))!;
+      expect(kept.id, 's11');
+      expect(kept.exercises.first.sets[0].reps, 6);
+      expect(kept.exercises.map((e) => e.sets.length), <int>[3, 2]);
+      final other = (await session(nov12, owner: ownerB))!;
+      expect(other.id, 'b12');
+      expect(other.exercises.first.sets[0].reps, 7);
+    });
+
+    test(
+      'a rest left running goes with it, so no alert waits for it',
+      () async {
+        await workouts.startSession(
+          newSession('s1', DateTime(2026, 11, 12, 18, 10)),
+        );
+        await workouts.setRest(
+          's1-squat',
+          baseSeconds: 120,
+          endsAtUtc: DateTime.utc(2026, 11, 13, 1, 30),
+        );
+        expect(await workouts.restEnds(ownerA), hasLength(1));
+
+        await workouts.discardSession('s1');
+
+        expect(await workouts.restEnds(ownerA), isEmpty);
+      },
+    );
+
+    test('whoever is watching the session hears that it is gone', () async {
+      await workouts.startSession(
+        newSession('s1', DateTime(2026, 11, 12, 18, 10)),
+      );
+      final heard = <String?>[];
+      final listening = workouts
+          .watchSession(ownerA, nov12)
+          .listen((s) => heard.add(s?.id));
+      addTearDown(listening.cancel);
+      await pumpEventQueue();
+      expect(heard, <String?>['s1']);
+
+      await workouts.discardSession('s1');
+      await pumpEventQueue();
+
+      expect(heard.last, isNull);
+    });
+  });
+
   group('the open session', () {
     test('is the one most recently started and not finished', () async {
       await workouts.startSession(

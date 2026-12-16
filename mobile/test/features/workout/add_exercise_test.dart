@@ -711,7 +711,7 @@ void main() {
 
     testWidgets('a set he added: he types in it, leaves, comes back and '
         'removes it before that is stored, and it fails: the set is kept, '
-        'takes nothing meanwhile, and he is told', (tester) async {
+        'and he is told', (tester) async {
       final (app, index) = await _withCurl(tester);
       await showOnWorkoutPage(tester, _key('fs-add-set-$index'));
       await tester.tap(_key('fs-add-set-$index'));
@@ -724,20 +724,38 @@ void main() {
       await showOnWorkoutPage(tester, removeSetButton(index, 3));
       await tester.tap(removeSetButton(index, 3));
       await tester.pump();
-      // Also on a page he opens after that.
+
+      workouts.failNextWrite = true;
+      workouts.release();
+      await tester.pumpAndSettle();
+      expect((await _stored(app, tester)).last.sets, hasLength(4));
+      tester.state<ScrollableState>(workoutScrollable).position.jumpTo(0);
+      await tester.pumpAndSettle();
+      expect(_saveFailed, findsOneWidget);
+      await typeNumber(tester, repsField(index, 3), '10');
+      expect((await _stored(app, tester)).last.sets.last.reps, 10);
+    });
+
+    testWidgets('a set he is removing takes nothing on a page he opens '
+        'meanwhile either', (tester) async {
+      final (app, index) = await _withCurl(tester);
+      await showOnWorkoutPage(tester, _key('fs-add-set-$index'));
+      await tester.tap(_key('fs-add-set-$index'));
+      await tester.pumpAndSettle();
+      final workouts = app.store.workouts as TestWorkoutRepository;
+      await showOnWorkoutPage(tester, removeSetButton(index, 3));
+      workouts.hold();
+      await tester.tap(removeSetButton(index, 3));
+      await tester.pump();
       await systemBack(tester);
       await openTodaysWorkout(tester);
       await showOnWorkoutPage(tester, repsField(index, 3));
       await tester.tap(repsField(index, 3), warnIfMissed: false);
       await tester.pump();
       expect(tester.testTextInput.isVisible, isFalse);
-
-      workouts.failNextWrite = true;
       workouts.release();
       await tester.pumpAndSettle();
-      expect((await _stored(app, tester)).last.sets, hasLength(4));
-      await typeNumber(tester, repsField(index, 3), '10');
-      expect((await _stored(app, tester)).last.sets.last.reps, 10);
+      expect((await _stored(app, tester)).last.sets, hasLength(3));
     });
 
     testWidgets('he types in it, leaves, comes back and removes it before '
@@ -765,7 +783,9 @@ void main() {
       await tester.pumpAndSettle();
       expect(_saveFailed, findsOneWidget);
 
-      // Told of it, he can still remove it: nothing of his is on its way.
+      // Told of it, he leaves and comes back: he can remove it now.
+      await systemBack(tester);
+      await openTodaysWorkout(tester);
       await showOnWorkoutPage(tester, _removeExercise(index));
       await tester.tap(_removeExercise(index));
       await tester.pumpAndSettle();
