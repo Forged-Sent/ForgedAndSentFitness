@@ -427,6 +427,33 @@ class DriftWorkoutRepository implements WorkoutRepository {
   }
 
   @override
+  Future<bool> discardSession(String sessionId) {
+    return _db.transaction(() async {
+      final row = await (_db.select(
+        _db.workoutSessions,
+      )..where((t) => t.id.equals(sessionId))).getSingleOrNull();
+      // A finished workout is locked here, not just on the screen: it is
+      // never deleted, and its box stays checked.
+      if (row == null || row.finishedAtUtcMs != null) return false;
+      // Sets first, then exercises, then the session: each row refers to
+      // the one after it, and SQLite checks those references.
+      final exercisesOfSession = _db.selectOnly(_db.workoutExercises)
+        ..addColumns(<Expression<Object>>[_db.workoutExercises.id])
+        ..where(_db.workoutExercises.sessionId.equals(sessionId));
+      await (_db.delete(
+        _db.workoutSets,
+      )..where((t) => t.exerciseId.isInQuery(exercisesOfSession))).go();
+      await (_db.delete(
+        _db.workoutExercises,
+      )..where((t) => t.sessionId.equals(sessionId))).go();
+      await (_db.delete(
+        _db.workoutSessions,
+      )..where((t) => t.id.equals(sessionId))).go();
+      return true;
+    });
+  }
+
+  @override
   Future<Map<String, LastTime>> lastTimes(
     String ownerId, {
     required LocalDate before,
