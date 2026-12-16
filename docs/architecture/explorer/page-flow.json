@@ -2516,6 +2516,10 @@
         "mobile/test/features/today/today_golden_test.dart",
         "mobile/test/features/today/streak_test.dart",
         "mobile/test/features/today/drift_day_repository_test.dart",
+        "mobile/test/features/today/full_day_test.dart",
+        "mobile/test/features/today/grace_test.dart",
+        "mobile/test/features/today/first_orders_test.dart",
+        "mobile/test/features/today/today_features_together_test.dart",
         "mobile/integration_test/restart_1_complete_test.dart",
         "mobile/integration_test/restart_2_verify_test.dart",
         "mobile/test/app/largest_text_sizes_test.dart"
@@ -2546,6 +2550,21 @@
           "kind": "rules",
           "label": "Streak rule",
           "path": "mobile/lib/src/features/today/domain/streak.dart"
+        },
+        {
+          "kind": "rules",
+          "label": "Full day (draft)",
+          "path": "mobile/lib/src/features/today/domain/full_day.dart"
+        },
+        {
+          "kind": "rules",
+          "label": "Line of grace (draft)",
+          "path": "mobile/lib/src/features/today/domain/grace.dart"
+        },
+        {
+          "kind": "rules",
+          "label": "First orders (draft)",
+          "path": "mobile/lib/src/features/today/domain/first_orders.dart"
         },
         {
           "kind": "rules",

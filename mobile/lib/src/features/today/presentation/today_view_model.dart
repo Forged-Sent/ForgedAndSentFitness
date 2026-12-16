@@ -235,7 +235,7 @@ class TodayViewModel extends AsyncNotifier<TodayView> {
   /// show is done they go for good, so a step that was left out today does
   /// not bring them back tomorrow; where that cannot be stored they stay, all
   /// checked, and are put away the next time Today is read, also on another
-  /// day. While it is not known whether he could train today, the workout
+  /// day, as long as the app has not been stopped in between. While it is not known whether he could train today, the workout
   /// step is left out and nothing is put away; Today does not wait for it.
   Future<List<({FirstOrder order, bool done})>> _firstOrders(
     Map<LocalDate, Set<String>> doneByDay,

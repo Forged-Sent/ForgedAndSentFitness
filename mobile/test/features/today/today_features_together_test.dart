@@ -18,6 +18,10 @@ final Finder _grace = find.byKey(
   const ValueKey<String>('fs-grace'),
   skipOffstage: false,
 );
+final Finder _fullDayLine = find.byKey(
+  const ValueKey<String>('fs-full-day'),
+  skipOffstage: false,
+);
 final Finder _dialog = find.byKey(const ValueKey<String>('fs-full-day-dialog'));
 final Finder _closeDialog = find.byKey(
   const ValueKey<String>('fs-full-day-close'),
@@ -50,9 +54,60 @@ void main() {
 
     await _amen(tester);
     expect(_dialog, findsNothing);
+    expect(_fullDayLine, findsNothing);
     expect(_orders, findsNothing);
     expect(_grace, findsNothing);
   });
+
+  for (final (size, scale) in <(Size, double)>[
+    (phone, 1),
+    (const Size(375, 667), 3.12),
+  ]) {
+    testWidgets('a man who read on his first day, trained on none, and missed '
+        'the next: the line of grace above what is left of his first orders; '
+        'Amen takes the line away and leaves the workout step, at $scale times '
+        'the text size', (tester) async {
+      final wednesday = DateTime(2026, 11, 11, 9);
+      final settings = MemorySettingsRepository();
+      final store = testStore(settings: settings);
+      await tester.runAsync(() async {
+        await store.days.record(
+          CompletionEvent.complete(
+            id: 'monday',
+            ownerId: store.ownerId,
+            item: DayItems.devotional,
+            tappedAt: wednesday.subtract(const Duration(days: 2)),
+          ),
+        );
+        await settings.markFirstOrdersOpen();
+      });
+      await pumpApp(
+        tester,
+        store: store,
+        clock: TestClock(wednesday),
+        size: size,
+        textScale: scale,
+      );
+      expect(tester.takeException(), isNull);
+      await tester.scrollUntilVisible(
+        _orders,
+        100,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      expect(_grace, findsOneWidget);
+      expect(
+        tester.getBottomLeft(_grace).dy,
+        lessThan(tester.getTopLeft(_orders).dy),
+      );
+
+      await _amen(tester);
+      expect(_dialog, findsNothing);
+      expect(_grace, findsNothing);
+      expect(_orders, findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets('a man back on his rest day after a missed day: the line of '
       'grace and no first orders; Amen takes the line away and brings the '

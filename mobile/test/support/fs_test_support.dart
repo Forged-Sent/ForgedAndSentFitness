@@ -643,6 +643,7 @@ Future<AppHarness> pumpApp(
   TestClock? clock,
   DevotionalLibrary? library,
   RestAlerts? restAlerts,
+  Future<WorkoutLibrary> Function()? program,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -671,7 +672,7 @@ Future<AppHarness> pumpApp(
           (ref) async => loadBundledTodayContent(),
         ),
         workoutLibraryProvider.overrideWith(
-          (ref) async => loadBundledWorkoutLibrary(),
+          (ref) async => program?.call() ?? loadBundledWorkoutLibrary(),
         ),
       ],
       child: ForgedSentApp(

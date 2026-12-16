@@ -1,13 +1,17 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forged_and_sent/src/core/local_date.dart';
 import 'package:forged_and_sent/src/design/fs_box_row.dart';
+import 'package:forged_and_sent/src/design/fs_progress_ring.dart';
 import 'package:forged_and_sent/src/features/devotional/presentation/devotional_page.dart';
 import 'package:forged_and_sent/src/features/settings/data/settings_repository.dart';
 import 'package:forged_and_sent/src/features/today/domain/completion_event.dart';
 import 'package:forged_and_sent/src/features/today/domain/first_orders.dart';
 import 'package:forged_and_sent/src/features/today/presentation/today_page.dart';
+import 'package:forged_and_sent/src/features/workout/data/workout_library.dart';
 import 'package:forged_and_sent/src/features/workout/domain/workout_plan.dart';
 import 'package:forged_and_sent/src/features/workout/presentation/train_page.dart';
 import 'package:forged_and_sent/src/features/workout/presentation/workout_view_model.dart'
@@ -293,6 +297,26 @@ void main() {
         );
       },
     );
+
+    testWidgets('Today does not wait for the program to be read: the boxes and '
+        'the reading step are there, and the workout step comes after', (
+      tester,
+    ) async {
+      final program = Completer<WorkoutLibrary>();
+      await pumpApp(
+        tester,
+        store: testStore(settings: MemorySettingsRepository()),
+        clock: TestClock(liftingEvening),
+        program: () => program.future,
+      );
+      expect(find.byType(FsProgressRing), findsOneWidget);
+      expect(_step(FirstOrder.devotional), findsOneWidget);
+      expect(_step(FirstOrder.workout), findsNothing);
+
+      program.complete(loadBundledWorkoutLibrary());
+      await tester.pumpAndSettle();
+      expect(_step(FirstOrder.workout), findsOneWidget);
+    });
 
     testWidgets('while the plan cannot be read the list is not put away', (
       tester,

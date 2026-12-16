@@ -155,7 +155,7 @@ Where a card above appears "on his Sabbath", that is the weekly rest day of his 
 
 ## Built ahead of a decision: a full day
 
-**The three sections below are one pull request,** because all three change the same page. Together: a new man has first orders and no line of grace; a man who missed a day has the line of grace and no first orders; on a full day the dialog opens over whichever of them stands there. A new man with no plan yet has no rest day, so on his first Sunday Amen ends his first orders and brings no dialog. `today_features_together_test.dart` holds this. Each is its own commits and can be taken out alone.
+**The three sections below are one pull request,** because all three change the same page. Together: a man on his first day has first orders and no line of grace. A man who read on his first day, has not trained and then missed a day has both, the line of grace above the first orders. Amen takes the line of grace away, so on a full day the dialog opens over Today without it. A new man with no plan yet has no rest day, so on his first Sunday Amen ends his first orders and brings no dialog. `today_features_together_test.dart` holds this. Each is its own commits and can be taken out alone.
 
 **Not approved, and not decided.** Built on 2026-12-15 on Claude's pick, choice A, of the open record [`2026-12-06-today-mission-complete`](../../decisions/2026-12-06-today-mission-complete.md), because the maintainer asked for features to be built ahead as drafts. The record stays open. The pull request that adds this section holds three features and may merge only after he decides the record of each with choice A; another answer changes or removes what this section says.
 
@@ -199,7 +199,7 @@ Where a card above appears "on his Sabbath", that is the weekly rest day of his 
 - **The devotional step** is done once he has said Amen on any day; **the workout step** once he has finished a workout on any day.
 - **The workout step shows only on a day he could start a workout:** a training day of his plan or, before he has one, of the plan Train would give him. On any other day it is left out, and nothing says why. Looking at Today never makes him a plan. Plan setup's health check (FNS-007) and a day of rest for pain (FNS-008) are not built; whoever builds them leaves the step out on those days.
 - **Who is new:** a man who, when the app first asks, has no plan and nothing done on an earlier day. So a man who trained or read before this list existed never sees it; one who had only written in his journal does.
-- **Gone is for good.** On a day with no workout the devotional is the whole list, so reading it puts the list away, and the workout step does not come later. Where the plan or the program cannot be read, the workout step is left out and the list is not put away.
+- **Gone is for good.** On a day with no workout the devotional is the whole list, so reading it puts the list away, and the workout step does not come later. Where the plan or the program cannot be read, the workout step is left out and the list is not put away. A list that is done but could not be put away, because the phone had no room, is put away the next time Today is read; if the app was stopped before that, it can come back with the workout step.
 - One mark is kept, that he has the list or that it is gone, in the settings table that was already there. Nothing is sent. The steps are not boxes: the ring, the counts and the streak are as they were.
 - If closing it cannot be stored, the list stays and says "That did not save. Try again."
 
