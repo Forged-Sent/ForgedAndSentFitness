@@ -19,11 +19,11 @@ import {
   Timestamp, collection, collectionGroup, deleteDoc, doc, getDoc, getDocs, query,
   serverTimestamp, setDoc, updateDoc, where, writeBatch,
 } from 'firebase/firestore';
-import { deleteObject, getBytes, getMetadata, listAll, ref, uploadBytes } from 'firebase/storage';
+import { deleteObject, getBytes, getMetadata, listAll, ref, updateMetadata, uploadBytes } from 'firebase/storage';
 import {
   BUCKET, agreementData, asServer, changeData, commitPlan, commitWorkout, eventData, exerciseData,
   newId, newUid, nowSeconds, openEnvironment, planData, planOf, rulesText,
-  setData, setDeletionMarker, setSignOutEverywhere, signedIn, signedInStorage, signedOut,
+  sessionData, setData, setDeletionMarker, setSignOutEverywhere, signedIn, signedInStorage, signedOut,
   statePath, storageRulesText, without, withoutSmokePath, workoutIds, workoutIdsWithSets, workoutOf,
 } from './support/s4a.mjs';
 
@@ -106,6 +106,19 @@ describe('S4a rules (FNS-005, slice 1)', () => {
     test('he creates an event that replaces another, with the next chain length', async () => {
       const uid = newUid();
       const db = signedIn(env, uid, { provider: 'apple.com' });
+      const first = newId();
+      const second = newId();
+      await assertSucceeds(setDoc(eventAt(db, uid, first), eventData(uid, first)));
+      await assertSucceeds(setDoc(eventAt(db, uid, second),
+        eventData(uid, second, { done: false, replaces: first, chainLength: 2 })));
+    });
+
+    // The rules do not look the named event up. An event that names one of
+    // another box is stored, and the phone rejects it (R2; design, "The three
+    // states").
+    test('an event that replaces one of another item is stored: rejecting it is the phone\'s work', async () => {
+      const uid = newUid();
+      const db = signedIn(env, uid);
       const first = newId();
       const second = newId();
       await assertSucceeds(setDoc(eventAt(db, uid, first), eventData(uid, first)));
@@ -241,7 +254,34 @@ describe('S4a rules (FNS-005, slice 1)', () => {
       await assertSucceeds(commitWorkout(db, uid, workout));
     });
 
+    // A session sent alone: no exercise and no set is there to refuse it for
+    // another reason, so only its own checks can.
+    test('refused: a session alone with another man\'s uid in owner, or that names no exercise; accepted without that fault', async () => {
+      for (const [fault, sound] of [
+        [{ owner: newUid() }, {}],
+        [{ exerciseCount: 0, setCount: 0 }, { exerciseCount: 1, setCount: 0 }],
+      ]) {
+        const uid = newUid();
+        const db = signedIn(env, uid);
+        const id = newId();
+        await assertFails(commitWorkout(db, uid, { session: { id, data: sessionData(uid, id, fault) } }));
+        await assertSucceeds(commitWorkout(db, uid, { session: { id, data: sessionData(uid, id, sound) } }));
+      }
+    });
+
+    // Known problem K101: the rules bound all the sets of a session, twelve
+    // for each exercise it names, and cannot count those of one exercise.
+    test('thirteen sets of one exercise are stored when the session names two: the rules cannot count them', async () => {
+      const uid = newUid();
+      const db = signedIn(env, uid);
+      const ids = workoutIds(2, 0);
+      ids.exercises[0].sets = Array.from({ length: 13 }, () => newId());
+      await assertSucceeds(commitWorkout(db, uid, workoutOf(uid, ids)));
+    });
+
     // Each entry breaks one thing in a sound workout of two exercises, three sets each.
+    // An uppercase or malformed id of a session, exercise or set is refused by
+    // more than one rule: a piece must also name a session of the same write.
     const faults = [
       ['whose session document id differs from its id', (w) => { w.session.data.id = newId(); }],
       ['whose session id is in uppercase', (w) => {
@@ -629,13 +669,23 @@ describe('S4a rules (FNS-005, slice 1)', () => {
       beside.set(doc(db, 'users', uid, 'workoutPlan', 'next'), spare.plan);
       beside.set(changeAt(db, uid, spare.change.id), spare.change.data);
       await assertFails(beside.commit());
+      // Alone, and beside a sound change of his plan: refused too, and that
+      // change is accepted once nothing stands beside it.
+      await assertFails(setDoc(doc(db, 'users', uid, 'workoutPlan', 'next'), planData(uid, first.change.id)));
+      const both = writeBatch(db);
+      both.set(planAt(db, uid), spare.plan);
+      both.set(changeAt(db, uid, spare.change.id), spare.change.data);
+      both.set(doc(db, 'users', uid, 'workoutPlan', 'next'), spare.plan);
+      await assertFails(both.commit());
       await assertSucceeds(commitPlan(db, uid, spare));
       await assertFails(getDoc(doc(db, 'users', uid, 'workoutPlan', 'next')));
       // His one plan is read by its path; the rules allow no listing beside it.
       await assertFails(getDocs(collection(db, 'users', uid, 'workoutPlan')));
     });
 
-    test('refused: the record of a change whose id is not a lowercase UUID, or that carries another field, also when it is sent alone', async () => {
+    // Sent alone, a record is refused for more than one reason: no plan takes
+    // on its change. Each fault on its own is in the list above, with a plan.
+    test('refused: the record of a change sent without its plan, whatever its id or fields', async () => {
       const uid = newUid();
       const db = signedIn(env, uid);
       const sound = newId();
@@ -643,6 +693,7 @@ describe('S4a rules (FNS-005, slice 1)', () => {
         await assertFails(setDoc(changeAt(db, uid, id), changeData(uid, id)));
       }
       await assertFails(setDoc(changeAt(db, uid, sound), { ...changeData(uid, sound), program: 'Forged' }));
+      await assertFails(setDoc(changeAt(db, uid, sound), changeData(uid, sound)));
       // The same record, sound, is accepted with its plan.
       await assertSucceeds(commitPlan(db, uid, planOf(uid, sound)));
     });
@@ -976,6 +1027,23 @@ describe('S4a rules (FNS-005, slice 1)', () => {
         await assertSucceeds(commitWorkout(db, uid, sessionAlone(uid)), `${provider}: a session alone`);
       }
     });
+
+    // FNS-005: an address he has not confirmed yet holds back nothing.
+    test('an email account uses S4a whether its address is confirmed or not, and neither reaches another man\'s', async () => {
+      const man = await manWithEverything();
+      for (const verified of [true, false]) {
+        const uid = newUid();
+        const db = signedIn(env, uid, { provider: 'password', verified });
+        const eventId = newId();
+        await assertSucceeds(setDoc(eventAt(db, uid, eventId), eventData(uid, eventId)));
+        await assertSucceeds(commitWorkout(db, uid, workoutOf(uid, workoutIds(1, 1))));
+        await assertSucceeds(commitPlan(db, uid, planOf(uid)));
+        assert.equal((await assertSucceeds(getDocs(events(db, uid)))).size, 1);
+        await assertFails(getDocs(events(db, man.uid)));
+        const other = newId();
+        await assertFails(setDoc(eventAt(db, man.uid, other), eventData(man.uid, other)));
+      }
+    });
   });
 
   describe('a token with a claim missing', () => {
@@ -1044,6 +1112,30 @@ describe('S4a rules (FNS-005, slice 1)', () => {
     // Everything a session of his may do, tried once: used for sessions that
     // must pass and for sessions that must be refused.
     async function tryEverything(db, uid, check, label) {
+      // One of each is on his account already, so that a read that passes
+      // finds something and a read that is refused is refused for his session.
+      const held = { eventId: newId(), ids: workoutIds(1, 1), changeId: newId(), decisionId: newId() };
+      const there = workoutOf(uid, held.ids);
+      await asServer(env, async (server) => {
+        const at = everyDocumentOf(server, { uid, ...held });
+        await setDoc(at.event, eventData(uid, held.eventId));
+        await setDoc(at.session, there.session.data);
+        await setDoc(at.exercise, there.exercises[0].data);
+        await setDoc(at.set, there.sets[0].data);
+        await setDoc(at.planChange, changeData(uid, held.changeId));
+        await setDoc(at.agreement, agreementData(uid, 'v1'));
+      });
+      const his = everyDocumentOf(db, { uid, ...held });
+      for (const name of ['event', 'session', 'exercise', 'set', 'planChange', 'agreement']) {
+        const read = getDoc(his[name]);
+        await check(read, `${label}: read his ${name}`);
+        if (check === assertSucceeds) assert.ok((await read).exists(), `${label}: his ${name} is there`);
+      }
+      // Taken away again, so that what is there afterwards came from him.
+      await asServer(env, async (server) => {
+        const at = everyDocumentOf(server, { uid, ...held });
+        for (const name of ['event', 'session', 'exercise', 'set', 'planChange', 'agreement']) await deleteDoc(at[name]);
+      });
       const eventId = newId();
       await check(setDoc(eventAt(db, uid, eventId), eventData(uid, eventId)), `${label}: create an event`);
       await check(getDocs(events(db, uid)), `${label}: list his events`);
@@ -1058,7 +1150,6 @@ describe('S4a rules (FNS-005, slice 1)', () => {
       await check(getDoc(eventAt(db, uid, eventId)), `${label}: read one event`);
       await check(getDocs(collection(db, 'users', uid, 'workoutExercises')), `${label}: list his exercises`);
       await check(getDocs(collection(db, 'users', uid, 'workoutSets')), `${label}: list his sets`);
-      await check(getDoc(changeAt(db, uid, newId())), `${label}: read the record of a change`);
       await check(getDocs(collection(db, 'users', uid, 'workoutPlanChanges')), `${label}: list the records of his changes`);
       await check(getDoc(agreementAt(db, uid, version)), `${label}: read an agreement`);
       await check(getDocs(collection(db, 'users', uid, 'agreements')), `${label}: list his agreements`);
@@ -1210,7 +1301,14 @@ describe('S4a rules (FNS-005, slice 1)', () => {
         const storage = signedInStorage(env, uid, { provider });
         await assertFails(getMetadata(ref(storage, HEALTH_CHECK(uid))));
         await assertFails(getBytes(ref(storage, HEALTH_CHECK(uid))));
+        await assertFails(uploadBytes(ref(storage, HEALTH_CHECK(uid)), new Uint8Array([9])));
+        await assertFails(updateMetadata(ref(storage, HEALTH_CHECK(uid)), { contentType: 'text/plain' }));
+        await assertFails(deleteObject(ref(storage, HEALTH_CHECK(uid))));
       }
+      await env.withSecurityRulesDisabled(async (context) => {
+        const still = await getBytes(ref(context.storage(BUCKET), HEALTH_CHECK(uid)));
+        assert.deepEqual([...new Uint8Array(still)], [1, 2, 3], 'it is as it was stored');
+      });
       // Another man's object of that name, not there, still answers "not
       // found" to its own owner.
       const other = newUid();

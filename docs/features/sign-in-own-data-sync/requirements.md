@@ -78,7 +78,7 @@ The split, and every answer this contract rests on that the maintainer gave in c
 
 ## Outcome to approve
 
-Nothing in this section is approved yet. It is what the maintainer is asked to approve.
+This section is what the maintainer was asked to approve, and approved with the contract on 2026-12-16 (decision D15).
 
 **What a man can see when S4a is done**
 
@@ -304,7 +304,7 @@ Record [`2026-11-30-s4a-w3-workout-plan-sync`](../../decisions/2026-11-30-s4a-w3
 
 ## Proposed addition, 2026-12-06: the terms outside sign-in
 
-**This section is proposed, not approved, and nothing in it is built.** It was added by the overnight run of 2026-12-06 for the Atlas item `c-legal`, after the reviews listed below and apart from them; FNS-005 as a whole is still proposed. It says what S4a's terms box leaves open about the terms, and asked the one question that belongs to it. The maintainer answered that question on 2026-12-08 (S4a-Q1, choice A); the answer is in item 1 below, and in the [design](design.md#sign-in-and-the-session) and the [tasks](tasks.md).
+**This section is proposed, not approved, and nothing in it is built.** It was added by the overnight run of 2026-12-06 for the Atlas item `c-legal`, after the reviews listed below and apart from them; FNS-005 as a whole was approved on 2026-12-16 (decision D15), whose record does not name this section. It says what S4a's terms box leaves open about the terms, and asked the one question that belongs to it. The maintainer answered that question on 2026-12-08 (S4a-Q1, choice A); the answer is in item 1 below, and in the [design](design.md#sign-in-and-the-session) and the [tasks](tasks.md).
 
 **Already decided around it:** sign-in is behind the 18+ terms checkbox, the agreement is recorded on the server with its version and time, and a new version asks again (the [sign-in design](../../design/sign-in.md), approved 2026-11-28); S4a shows marked placeholder text and runs in the emulator only until the text exists (record `2026-11-28-s4a-o5-terms-placeholder`); a man may use the app before he signs in (Q10).
 
@@ -466,6 +466,8 @@ K68 to K84 were found by the fresh review of the change that applied D13. On the
 | K88 | Medium | **The phone's step 4 still removes the record on a stored refusal given again**, without sending it through step 3's handler when that answer says a deletion has since begun. From the fresh review of D14's change, 2026-12-11 | Route every matching refusal in step 4 through step 3, and scope the restart test to a definite refusal that says no deletion is under way |
 | K89 | Medium | **Two failure rows still promise too much**: "refused once is refused on every later send" covers the clock-ahead answer, which stores nothing, and "every later send the same decision" survives a swept refusal. From the fresh review of D14's change, 2026-12-11 | Limit both to a stored refusal, and say a swept refusal can be followed by a new stored "too old" one |
 | K97 | Low | **P19's slices 9 and 10 leave K79's separate Function cases implicit.** From the fresh review of D14's change, 2026-12-11 | Name the stale-session refusal in slice 9, and the step 1 refusal and the kept-decision and join answers in slice 10 |
+| K100 | High | **The rules cannot tell the program's words from his own.** The title, names, prescriptions, targets, program and equipment are held to a length and nothing else, as the rules table says, so a faulty or altered phone of his could store private words there, on his own path. From the fresh review of slice 1, 2026-12-16 | Open record `2026-12-16-fns-005-k100-rules-cannot-read-his-words`; its pick, A, keeps the table as it is and tests on the phone what is sent |
+| K101 | Medium | **Twelve sets for each exercise is checked only as a total.** The rules bound a session's sets at twelve for each exercise it names, so thirteen sets of one exercise pass when it names two. The download checks do not name the limit either. From the fresh review of slice 1, 2026-12-16 | As K24: the rules cannot count. The phone checks it before a workout is sent (P19, slice 7) and when one is downloaded (slice 8) |
 
 ## Evidence and traceability
 

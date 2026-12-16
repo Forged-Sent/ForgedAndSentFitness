@@ -1,6 +1,6 @@
 # S4a tasks: sign-in, his own data on his account, sign-out, account deletion
 
-Tasks for [FNS-005](requirements.md), to be carried out once the maintainer approves the contract. **Nothing here is started.** The [design](design.md) says how; the maintainer's answers to W1 to W3 are on the [requirements page](requirements.md#workout-logs-and-his-plan-what-is-decided).
+Tasks for [FNS-005](requirements.md), approved by the maintainer on 2026-12-16 (decision D15). They are built slice by slice, as P19 cuts them, each in a pull request of its own; a box below is ticked when its slice is merged. The [design](design.md) says how; the maintainer's answers to W1 to W3 are on the [requirements page](requirements.md#workout-logs-and-his-plan-what-is-decided).
 
 ## Before any code
 

@@ -61,12 +61,15 @@ export const nowSeconds = () => Math.floor(Date.now() / 1000);
 // A test token for a man signed in as S4a signs him in. `began` is the second
 // his session began (the token's auth_time); `issued` is when this token was
 // made, which moves on every refresh while `began` stays.
+// `verified` is whether his email address is confirmed; left out, the token
+// does not say.
 // `omit` leaves a claim out of the token altogether: 'provider' or 'auth_time'.
-function tokenOf({ provider = 'password', began, issued, omit = [] } = {}) {
+function tokenOf({ provider = 'password', began, issued, verified, omit = [] } = {}) {
   const authTime = began ?? nowSeconds() - 60;
   return {
     // A key that is undefined is dropped when the token is written out.
     auth_time: omit.includes('auth_time') ? undefined : authTime,
+    email_verified: verified,
     iat: issued ?? Math.max(authTime, nowSeconds() - 30),
     firebase: omit.includes('provider')
       ? { identities: {} }
