@@ -25,7 +25,7 @@ Each tap on a box is stored, with a link to the tap it replaces. From S4a on, th
 
 **Cons of A:** the stored links of old taps are changed · the design's sentence has to change
 
-**B in full.** What he sees: some old boxes can go from checked to not checked, and a streak can break. Cost: the update and its tests are changed back. Harder later: such a box stays wrong until he taps it again. Privacy, safety: nothing. Scoring: a point he earned could be missing.
+**B in full.** What he sees: some old boxes can go from checked to not checked, and a streak can break. Cost: the update and its tests are changed back, and the update also has to work out again what each box shows; without that, his next tap on such a box could be dropped. Harder later: such a box stays wrong until he taps it again. Privacy, safety: nothing. Scoring: nothing now; when points are built later, one he earned could be missing.
 
 **Pros of B:** does what the approved design says · no stored link is changed
 
