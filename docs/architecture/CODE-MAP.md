@@ -1191,6 +1191,8 @@ flowchart LR
 - class _BeingRemoved
 - class _Closed
 - class _LastTimeLine
+- class _BoxKey
+- fn hashCode()
 - class _SetRow
 - fn _ramp()
 - class _LoggedMark
@@ -1217,11 +1219,14 @@ flowchart LR
 - fn locked()
 - class WorkoutWrites
 - fn add()
+- fn addToSet()
+- fn Function()
 - fn settled()
 - fn waiting()
 - class ExercisesLeaving
 - fn _add()
 - fn _stays()
+- class WorkoutsFinishing
 - class WorkoutViewModel
 - fn build()
 - fn retry()
