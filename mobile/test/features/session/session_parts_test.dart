@@ -642,7 +642,7 @@ void main() {
       late SendGate gate;
       late List<String> sent;
       Future<bool> send(String name, {LocalStore? store}) =>
-          gate.admit(store ?? man1, () async => sent.add(name));
+          gate.admit(store ?? man1, () => sent.add(name));
 
       setUp(() {
         gate = container.read(sendGateProvider);
@@ -716,30 +716,32 @@ void main() {
         expect(sent, <String>['before']);
       });
 
-      test('a note waits for a send already admitted to be handed off, and '
-          'no later send is admitted (K71, K90)', () async {
+      test('a send the server never answers holds up no note, and the note '
+          'stops every later send (K71, K90)', () async {
         await man1.settings.markAgreementRecorded(currentTermsVersion);
+        final answer = Completer<void>();
+        expect(
+          await gate.admit(man1, () {
+            sent.add('admitted');
+            unawaited(answer.future);
+          }),
+          isTrue,
+        );
         sessions.reachable = false;
-        final started = Completer<void>();
-        final handOff = Completer<void>();
-        final admitted = gate.admit(man1, () async {
-          started.complete();
-          await handOff.future;
-          sent.add('admitted');
-        });
-        await started.future;
-        final agreeing = container
-            .read(sessionActionsProvider)
-            .agreeToCurrentTerms();
-        await pumpEventQueue();
-        expect(await man1.settings.owedAgreement(), isNull);
-
-        handOff.complete();
-        expect(await admitted, isTrue);
-        await agreeing;
+        await container.read(sessionActionsProvider).agreeToCurrentTerms();
         expect(await man1.settings.owedAgreement(), currentTermsVersion);
         expect(await send('later'), isFalse);
         expect(sent, <String>['admitted']);
+      });
+
+      test('is closed for an old handle on his file, which the app no longer '
+          'shows', () async {
+        await man1.settings.markAgreementRecorded(currentTermsVersion);
+        final old = testStore(ownerId: 'man1');
+        await old.settings.markAgreementRecorded(currentTermsVersion);
+        expect(await send('old handle', store: old), isFalse);
+        expect(await send('shown'), isTrue);
+        expect(sent, <String>['shown']);
       });
 
       test(
@@ -747,7 +749,7 @@ void main() {
         () async {
           await man1.settings.markAgreementRecorded(currentTermsVersion);
           await expectLater(
-            gate.admit(man1, () async => throw StateError('not handed off')),
+            gate.admit(man1, () => throw StateError('not handed off')),
             throwsStateError,
           );
           expect(await send('next'), isTrue);

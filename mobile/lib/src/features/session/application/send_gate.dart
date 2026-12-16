@@ -12,9 +12,10 @@ import 'session.dart';
 /// slice 6; it reads no agreement and no note itself.
 final sendGateProvider = Provider<SendGate>(SendGate.new);
 
-/// Open only while his own file shows that his account's agreement to the
-/// current terms is on record and nothing of it is outstanding: no note that a record is owed,
-/// and no mark that his account must agree again (record
+/// Open only while his own file, the one the app shows, says that his
+/// account's agreement to the current terms is on record and nothing of it
+/// is outstanding: no note that a record is owed, and no mark that his
+/// account must agree again (record
 /// `2026-12-11-fns-005-k73-sync-after-a-terms-record-refused-for-good`,
 /// choice A). It is read afresh for every send.
 ///
@@ -32,13 +33,14 @@ class SendGate {
       Map<LocalStore, Future<void>>.identity();
 
   /// Runs [handOff], which gives one send of the owner of [store] to
-  /// Firestore, if the gate is open, and says whether it ran. [handOff]
-  /// ends when the send is handed over, not when the server answers: the
-  /// gate stays shut to notes until then. What it throws is thrown here.
-  Future<bool> admit(LocalStore store, Future<void> Function() handOff) =>
+  /// Firestore, if the gate is open, and says whether it ran. [handOff] is
+  /// not waited for: it starts the send and returns, and the worker follows
+  /// the server's answer itself. So a send that is never answered holds up
+  /// no note and keeps no file open. What it throws is thrown here.
+  Future<bool> admit(LocalStore store, void Function() handOff) =>
       _inTurn(store, () async {
         if (!await _isOpen(store)) return false;
-        await handOff();
+        handOff();
         return true;
       });
 
@@ -59,9 +61,13 @@ class SendGate {
       // A file that cannot be read shows no agreement.
       return false;
     }
-    // Asked last: the session may have changed while his file was read.
+    // Asked last: the session, or the file the app shows, may have changed
+    // while this one was read.
     final now = _ref.read(sessionRepositoryProvider).current;
-    return clear && now is SignedIn && now.uid == store.ownerId;
+    return clear &&
+        now is SignedIn &&
+        now.uid == store.ownerId &&
+        _ref.read(activeStoreProvider.notifier).isShownAndReady(store);
   }
 
   Future<T> _inTurn<T>(LocalStore store, Future<T> Function() work) {
