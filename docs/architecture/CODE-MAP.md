@@ -359,6 +359,7 @@ flowchart LR
     N76 --> N17
     N76 --> N74
     N77 --> N12
+    N77 --> N14
     N77 --> N15
     N77 --> N17
     N77 --> N18
@@ -366,18 +367,21 @@ flowchart LR
     N77 --> N22
     N77 --> N23
     N77 --> N24
+    N77 --> N25
     N77 --> N26
     N77 --> N28
     N77 --> N35
     N77 --> N41
     N77 --> N42
     N77 --> N43
+    N77 --> N76
     N77 --> N78
     N78 --> N8
     N78 --> N14
     N78 --> N15
     N78 --> N17
     N78 --> N64
+    N78 --> N69
     N78 --> N72
     N78 --> N75
     N78 --> N76
@@ -971,6 +975,7 @@ flowchart LR
 - fn removeSet()
 - fn setRest()
 - fn finishSession()
+- fn discardSession()
 - fn emit()
 - fn _session()
 
@@ -993,6 +998,7 @@ flowchart LR
 - fn _replaceSets()
 - fn setRest()
 - fn finishSession()
+- fn discardSession()
 - fn _changeSet()
 
 ### mobile/lib/src/features/workout/data/workout_library.dart
@@ -1017,6 +1023,7 @@ flowchart LR
 - fn removeSet()
 - fn setRest()
 - fn finishSession()
+- fn discardSession()
 
 ### mobile/lib/src/features/workout/domain/prescription.dart
 
@@ -1069,6 +1076,12 @@ flowchart LR
 - class TrainPage
 - fn build()
 - class _CarriedOverCard
+- class _CarriedOverCardState
+- fn _finishNow()
+- fn _discard()
+- class _SideBySideOrStacked
+- fn _oneLine()
+- class _DiscardDialog
 - class _TodayCard
 - class _WeekCard
 - class _Weekday
@@ -1081,8 +1094,11 @@ flowchart LR
 - fn opens()
 - fn dim()
 - class TrainView
+- class WorkoutBeingDiscarded
+- fn set()
 - class TrainViewModel
 - fn build()
+- fn discard()
 - fn retry()
 
 ### mobile/lib/src/features/workout/presentation/workout_page.dart
@@ -1094,9 +1110,14 @@ flowchart LR
 - fn _rowsChange()
 - fn _isSetChange()
 - fn _unsavedIn()
+- class FinishNowRequest
+- fn claim()
 - class WorkoutPage
 - class _WorkoutPageState
 - fn initState()
+- fn _loaded()
+- fn _takeEarlierFailures()
+- fn _finishOnceLoaded()
 - fn dispose()
 - fn _flush()
 - fn _mark()
@@ -1159,8 +1180,14 @@ flowchart LR
 - fn locked()
 - class WorkoutWrites
 - fn add()
+- fn Function()
 - fn settled()
+- fn forget()
+- fn discarded()
 - fn waiting()
+- fn reps()
+- fn weight()
+- fn tick()
 - class WorkoutViewModel
 - fn build()
 - fn retry()
