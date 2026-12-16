@@ -17,7 +17,10 @@ class MemoryDayRepository implements DayRepository {
   final Map<String, int> _counters = <String, int>{};
   final Map<(String, LocalDate, String), ItemState> _states =
       <(String, LocalDate, String), ItemState>{};
-  final StreamController<void> _changes = StreamController<void>.broadcast();
+  // Told at once, so each change is read as it is made and not after the next.
+  final StreamController<void> _changes = StreamController<void>.broadcast(
+    sync: true,
+  );
   int _counter = 0;
 
   @override

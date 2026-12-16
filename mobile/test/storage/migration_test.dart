@@ -513,6 +513,63 @@ void main() {
     expect(shown.isDone(DayItems.workout), isTrue);
   });
 
+  test('an ordinary version 2 file on disk opens in this build as the app '
+      'opens it, with its journal and its box, and takes a workout', () async {
+    final folder = await Directory.systemTemp.createTemp('fs-v2-start-');
+    addTearDown(() async {
+      if (await folder.exists()) await folder.delete(recursive: true);
+    });
+    final owner = await loadOrCreateLocalProfileId(folder);
+    final file = databaseFileFor(folder, owner);
+    final old = v2.DatabaseAtV2(NativeDatabase(file));
+    await old.customStatement(
+      'INSERT INTO completion_events VALUES '
+      "('e1', '$owner', '2026-11-12', 'devotional', 1, 1, 1794483000000, "
+      '-300, NULL)',
+    );
+    await old.customStatement(
+      'INSERT INTO day_states VALUES '
+      "('$owner', '2026-11-12', 'devotional', 1, 'e1', 1)",
+    );
+    await old.customStatement(
+      'INSERT INTO journal_entries (id, owner_id, day, created_at_utc_ms, '
+      'utc_offset_minutes, body, body_format, source, prompt, '
+      'edited_at_utc_ms, deleted_at_utc_ms, revision) VALUES '
+      "('j1', '$owner', '2026-11-19', 1795089600000, -420, "
+      "'Written before the workout tables.', 'plain', 'pen', '', NULL, NULL, 1)",
+    );
+    await old.close();
+
+    final store = await openLocalStoreIn(folder, background: false);
+    const nov12 = LocalDate(2026, 11, 12);
+    expect(
+      (await store.journal.watchEntries(owner).first).single.text,
+      'Written before the workout tables.',
+    );
+    expect(
+      (await store.days.watchDay(owner, nov12).first).isDone(
+        DayItems.devotional,
+      ),
+      isTrue,
+    );
+    expect(
+      (await store.days.eventsFor(
+        owner,
+        nov12,
+        DayItems.devotional,
+      )).single.chainLength,
+      1,
+    );
+    await store.workouts.startSession(
+      newSession('s1', DateTime(2026, 11, 12, 18, 10), owner: owner),
+    );
+    expect((await store.workouts.watchSession(owner, nov12).first)!.id, 's1');
+    await store.close();
+    final check = sqlite3.open(file.path);
+    addTearDown(check.close);
+    expect(check.select('PRAGMA user_version').single.values.single, 5);
+  });
+
   test(
     'a migrated file opens again and keeps its workout and events',
     () async {
@@ -679,8 +736,9 @@ void main() {
   });
 
   test('version 4 migrates to version 5 with exactly the frozen schema, and '
-      'each event gets the chain length its links imply, with two items '
-      'written in turn on one day (S4a slice 3)', () async {
+      'each event is linked to the one before it in its box and one longer, '
+      'with two items written in turn and old links missing or stale (S4a '
+      'slice 3)', () async {
     final schema = await verifier.schemaAt(4);
     final old = v4.DatabaseAtV4(schema.newConnection());
     Future<void> event(

@@ -137,8 +137,8 @@ void dayRepositoryContract(Future<DayRepository> Function() create) {
     },
   );
 
-  test('two taps at once, the second before the first is stored: one takes '
-      'effect, for a completion and for an undo', () async {
+  test('two taps one after the other, the second not waiting for the '
+      'first: one takes effect, for a completion and for an undo', () async {
     final done = await Future.wait(<Future<RecordOutcome>>[
       repository.record(amen('e1', DateTime(2026, 11, 12, 6, 30))),
       repository.record(amen('e2', DateTime(2026, 11, 12, 6, 30))),
@@ -520,8 +520,8 @@ void dayRepositoryContract(Future<DayRepository> Function() create) {
       expect(await day(nov12), before);
     });
 
-    test('a forged chain length is rejected, and so is what replaces it; '
-        'the box keeps the event before it', () async {
+    test('a forged chain length, and what replaces it, change nothing: the '
+        'box keeps the event before it', () async {
       expect(
         await repository.storeArrived(ownerA, [
           arrived('a', 1, true),
@@ -560,6 +560,7 @@ void dayRepositoryContract(Future<DayRepository> Function() create) {
         chainLength: 1,
       );
       expect(await repository.storeArrived(ownerA, [bad]), 0);
+      expect(await repository.eventsFor(ownerA, nov12, devotional), isEmpty);
       expect((await day(nov12)).items, isEmpty);
     });
 

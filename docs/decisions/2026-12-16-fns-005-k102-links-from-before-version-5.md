@@ -37,7 +37,7 @@ Not answered yet.
 
 ## Consequences
 
-Waits on it: whether pull request 175 (slice 3) may merge as it is. With A, the "Migration" line under "Day state" in FNS-005's design is changed to say that each event is linked to the one before it in its box. It is listed as known problem K102 of FNS-005.
+Waits on it: whether pull request 175 (slice 3) may merge as it is. With A, the "Migration" line under "Day state" in FNS-005's design is changed to say that each event is linked to the one before it in its box, and so are the [architecture page](../reviews/2026-11-10-prototype-to-flutter/07-ARCHITECTURE.md)'s paragraph on the migration and the test it lists. It is listed as known problem K102 of FNS-005.
 
 ## Source
 
