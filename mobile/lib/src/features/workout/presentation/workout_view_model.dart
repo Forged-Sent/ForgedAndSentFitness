@@ -301,6 +301,11 @@ class WorkoutWrites {
   int get waiting => _waiting.length;
 }
 
+/// The name the finish of a workout is known by while it is not stored, as
+/// a set's changes are by theirs ([SetChange]). It holds nothing up: nothing
+/// he entered is missing.
+const String finishChange = 'finish';
+
 /// The names a change to what a set holds is known by while it is not
 /// stored: its reps or seconds, its weight, its tick. They are the same on
 /// every opening of the workout page, so a failure one page saw happen is
@@ -774,7 +779,12 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
     final now = at ?? ref.read(clockProvider).now();
     final finishing = _writes.finishing;
     finishing.value = <String>{...finishing.value, session.id};
-    final saved = await _write(() => workouts.finishSession(session.id, now));
+    // Known by name, so a finish that fails after he left the page is said
+    // on the next one.
+    final saved = await _write(
+      () => workouts.finishSession(session.id, now),
+      change: finishChange,
+    );
     if (!saved) {
       finishing.value = finishing.value.difference(<String>{session.id});
     }

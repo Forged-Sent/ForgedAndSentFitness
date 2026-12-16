@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart'
@@ -62,7 +61,7 @@ const String restAlertsOnTimeSetting = 'Alarms & reminders';
 /// The names the page keeps a change by while it is not stored. A set's
 /// and an exercise's ids are in theirs, so each is told apart.
 const String _startChange = 'start';
-const String _finishChange = 'finish';
+const String _finishChange = finishChange;
 String _repsChange(SessionSet set) => SetChange.reps(set.id);
 String _weightChange(SessionSet set) => SetChange.weight(set.id);
 String _tickChange(SessionSet set) => SetChange.tick(set.id);
@@ -300,6 +299,9 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
   /// Remove, which must not go past one.
   void _takeEarlierFailures() {
     if (!mounted) return;
+    // Also where the names are the same as before: a second failure of a
+    // change is one to be told of by itself.
+    _checkTold();
     final failed = _writes.failed(_sessionId);
     final earlier = failed.difference(_unsaved);
     // One taken from an earlier opening may have been stored since, by a
@@ -394,12 +396,19 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
   void _checkTold() {
     if (_unsaved.isEmpty || _checkingTold) return;
     _checkingTold = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _checkingTold = false;
-      if (!mounted || !_failedLineInSight) return;
-      _told.addAll(_writes.failures(_sessionId));
-    });
+    WidgetsBinding.instance
+      ..addPostFrameCallback((_) {
+        _checkingTold = false;
+        if (!mounted || !_onScreen || !_failedLineInSight) return;
+        _told.addAll(_writes.failures(_sessionId));
+      })
+      ..ensureVisualUpdate();
   }
+
+  /// Whether this page is the one he looks at, and not kept behind another
+  /// tab or under another page. As the last build found it, and it is built
+  /// again when that changes.
+  bool _onScreen = true;
 
   bool _checkingTold = false;
 
@@ -411,10 +420,10 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
     final list = view as RenderBox;
     final seen = (line.localToGlobal(Offset.zero, ancestor: list) & line.size)
         .intersect(Offset.zero & list.size);
-    // Half a point for rounding. A line taller than the list, at the
-    // largest text sizes with the keyboard open, is seen when it fills it.
-    return seen.width > 0 &&
-        seen.height >= math.min(line.size.height, list.size.height) - 0.5;
+    // Half a point for rounding. A line taller than the list, as with the
+    // keyboard open at the largest text sizes, is not seen whole, and so
+    // not counted: he hears of it again.
+    return seen.width > 0 && seen.height >= line.size.height - 0.5;
   }
 
   /// A finish of this workout began or failed, on this page or on an
@@ -705,6 +714,10 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
   Widget build(BuildContext context) {
     final state = ref.watch(workoutViewModelProvider(widget.day));
     final view = state.value;
+    _onScreen =
+        TickerMode.valuesOf(context).enabled &&
+        (ModalRoute.isCurrentOf(context) ?? true);
+    _checkTold();
     final alertsOff = ref.watch(restAlertsOffProvider).value ?? false;
     final alertsLate = ref.watch(restAlertsLateProvider).value ?? false;
     final colors = FsColors.of(context);

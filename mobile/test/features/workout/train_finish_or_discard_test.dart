@@ -906,6 +906,99 @@ void main() {
       expect(removeSetButton(0, 3), findsOneWidget);
     });
 
+    testWidgets('one that fails while he is on another tab was never seen, '
+        'though its line stands at the head of the page there', (tester) async {
+      final app = await _withMondayLeftOpen(tester, log: _everySet);
+      final workouts = app.store.workouts as TestWorkoutRepository;
+      await tapVisible(tester, _card);
+      workouts.hold();
+      await typeNumber(tester, repsField(0, 0), '9');
+      await tester.drag(workoutScrollable, const Offset(0, 3000));
+      await tester.pumpAndSettle();
+      await openTab(tester, 'Today');
+      workouts.failNextWrite = true;
+      workouts.release();
+      await tester.pumpAndSettle();
+
+      // Back to Train by Today's Workout box, not to the page.
+      await showBox(tester, 't_workout');
+      await tester.tap(box('t_workout'));
+      await tester.pumpAndSettle();
+      expect(find.byType(TrainPage), findsOneWidget);
+      await tapVisible(tester, _finishNow);
+      await tester.pumpAndSettle();
+      expect((await app.savedSession(tester, _monday))!.finished, isFalse);
+      expect(find.text(workoutSaveFailedNotice), findsOneWidget);
+    });
+
+    testWidgets('a second try from the earlier opening that fails while he '
+        'looks at the line is one he was told about: it holds nothing up '
+        'afterwards', (tester) async {
+      final app = await _withMondayLeftOpen(tester, log: _everySet);
+      final writes = ProviderScope.containerOf(
+        tester.element(find.byType(TrainPage)),
+      ).read(workoutWritesProvider);
+      final set = (await app.savedSession(
+        tester,
+        _monday,
+      ))!.exercises.first.sets.first;
+      final second = Completer<void>();
+      for (final write in <Future<void> Function()>[
+        () => Future<void>.error(StateError('refused')),
+        () => second.future,
+      ]) {
+        unawaited(
+          writes.add(
+            _monday,
+            write,
+            change: SetChange.reps(set.id),
+            sessionId: 'mon',
+          ),
+        );
+      }
+      await tester.pump();
+      await tapVisible(tester, _card);
+      expect(find.text(workoutSaveFailedNotice), findsOneWidget);
+      second.completeError(StateError('refused'));
+      await tester.pumpAndSettle();
+      expect(find.text(workoutSaveFailedNotice), findsOneWidget);
+      await tester.tap(find.text('‹ BACK'));
+      await tester.pumpAndSettle();
+
+      await tapVisible(tester, _finishNow);
+      await tester.pumpAndSettle();
+      expect((await app.savedSession(tester, _monday))!.finished, isTrue);
+    });
+
+    testWidgets('a finish that fails after he left the page: the page he has '
+        'opened again says so, and so does the next one he opens', (
+      tester,
+    ) async {
+      for (final reopened in <bool>[true, false]) {
+        final app = await _withMondayLeftOpen(tester, log: _everySet);
+        final workouts = app.store.workouts as TestWorkoutRepository;
+        workouts.hold();
+        await tapVisible(tester, _finishNow);
+        await tester.pump();
+        await _backToTrain(tester);
+        if (reopened) await tapVisible(tester, _card);
+        (app.store.days as TestDayRepository).failWrites = true;
+        workouts.release();
+        await tester.pumpAndSettle();
+        (app.store.days as TestDayRepository).failWrites = false;
+        if (!reopened) await tapVisible(tester, _card);
+        expect((await app.savedSession(tester, _monday))!.finished, isFalse);
+        expect(find.text(workoutSaveFailedNotice), findsOneWidget);
+
+        // Nothing he entered is missing, so Finish goes on.
+        await showOnWorkoutPage(tester, finishWorkoutButton);
+        await tester.tap(finishWorkoutButton);
+        await tester.pumpAndSettle();
+        expect(lockedSummary, findsOneWidget);
+        expect(find.text(workoutSaveFailedNotice), findsNothing);
+      }
+    });
+
     testWidgets('one he was told about on the page is forgotten when he '
         'leaves it, as before: the page then shows and finishes what is '
         'stored', (tester) async {
