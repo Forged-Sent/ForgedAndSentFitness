@@ -14,6 +14,7 @@
 // of a path nobody may use has no such twin, and says so.
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
 import {
   Timestamp, collection, collectionGroup, deleteDoc, doc, getDoc, getDocs, query,
@@ -28,6 +29,8 @@ import {
 } from './support/s4a.mjs';
 
 let env;
+
+const SEED = new URL('../../../seed/workouts.json', import.meta.url);
 
 // A time the phone chose, where the server's own time belongs.
 const PHONE_TIME = Timestamp.fromDate(new Date('2020-01-01T00:00:00Z'));
@@ -73,7 +76,7 @@ function everyDocumentOf(db, man) {
     set: doc(db, 'users', uid, 'workoutSets', man.ids.exercises[0].sets[0]),
     plan: planAt(db, uid),
     planChange: changeAt(db, uid, man.changeId),
-    agreement: agreementAt(db, uid, 'v1'),
+    agreement: agreementAt(db, uid, man.version ?? 'v1'),
     accountState: statePath(db, uid),
     deletionDecision: decisionAt(db, uid, man.decisionId),
   };
@@ -148,7 +151,9 @@ describe('S4a rules (FNS-005, slice 1)', () => {
       ['whose tap time is a number', ({ id, data }) => ({ id, data: { ...data, tappedAtUtc: 1765199100000 } })],
       ['whose UTC offset is over 840 minutes', ({ id, data }) => ({ id, data: { ...data, utcOffsetMinutes: 841 } })],
       ['whose UTC offset is under -840 minutes', ({ id, data }) => ({ id, data: { ...data, utcOffsetMinutes: -841 } })],
-      ['whose item is longer than its bound', ({ id, data }) => ({ id, data: { ...data, item: 'a'.repeat(41) } })],
+      ['whose item is fasting, which stays on the phone', ({ id, data }) => ({ id, data: { ...data, item: 'fasting' } })],
+      ['whose item is water, which stays on the phone', ({ id, data }) => ({ id, data: { ...data, item: 'water' } })],
+      ['whose item is no box of the app', ({ id, data }) => ({ id, data: { ...data, item: 'stretching' } })],
       ['whose item is a sentence', ({ id, data }) => ({ id, data: { ...data, item: 'read and prayed' } })],
       ['whose item is empty', ({ id, data }) => ({ id, data: { ...data, item: '' } })],
       ['whose local date is not a date', ({ id, data }) => ({ id, data: { ...data, localDate: '2026-13-08' } })],
@@ -223,11 +228,35 @@ describe('S4a rules (FNS-005, slice 1)', () => {
     });
 
     // Known problem K28, fixed in the contract: no workout the app can make
-    // today comes near 250. The largest in seed/workouts.json has 8 exercises.
-    test('the largest workout the app can make today, 8 exercises of 12 sets, 105 documents, is accepted in one write', async () => {
+    // today comes near 250. The largest is read from seed/workouts.json, with
+    // the words it holds there; so is the longest of each kind of text.
+    test('the largest workout in the seed, 8 exercises, with 12 sets each, 105 documents, is accepted in one write', async () => {
       const uid = newUid();
       const db = signedIn(env, uid);
-      const workout = workoutOf(uid, workoutIds(8, 12));
+      const days = Object.entries(JSON.parse(readFileSync(SEED, 'utf8')))
+        .flatMap(([program, all]) => all.map((day) => ({ program, ...day })))
+        .filter((day) => Array.isArray(day.exercises));
+      const largest = days.reduce((a, b) => (b.exercises.length > a.exercises.length ? b : a));
+      assert.equal(largest.exercises.length, 8);
+      const longest = (texts) => texts.reduce((a, b) => (b.length > a.length ? b : a));
+      const all = days.flatMap((day) => day.exercises);
+      const workout = workoutOf(uid, workoutIds(largest.exercises.length, 12));
+      Object.assign(workout.session.data, {
+        program: longest(days.map((day) => day.program)),
+        planDay: largest.day,
+        planWeek: largest.week,
+        title: longest(days.map((day) => day.title)),
+        sessionType: longest(days.map((day) => day.sessionType)),
+        minutes: largest.minutes,
+        supersetPlaces: largest.superset.join(','),
+      });
+      largest.exercises.forEach(([name, prescription], place) =>
+        Object.assign(workout.exercises[place].data, { movementId: name, name, prescription }));
+      Object.assign(workout.exercises[0].data, {
+        movementId: longest(all.map(([name]) => name)),
+        name: longest(all.map(([name]) => name)),
+        prescription: longest(all.map(([, prescription]) => prescription)),
+      });
       assert.equal(1 + workout.exercises.length + workout.sets.length, 105);
       await assertSucceeds(commitWorkout(db, uid, workout));
       const sets = await assertSucceeds(getDocs(collection(db, 'users', uid, 'workoutSets')));
@@ -256,10 +285,11 @@ describe('S4a rules (FNS-005, slice 1)', () => {
 
     // A session sent alone: no exercise and no set is there to refuse it for
     // another reason, so only its own checks can.
-    test('refused: a session alone with another man\'s uid in owner, or that names no exercise; accepted without that fault', async () => {
+    test('refused: a session alone with another man\'s uid in owner, that names no exercise, or whose finish time is a number; accepted without that fault', async () => {
       for (const [fault, sound] of [
         [{ owner: newUid() }, {}],
         [{ exerciseCount: 0, setCount: 0 }, { exerciseCount: 1, setCount: 0 }],
+        [{ finishedAtUtc: 1765202280000 }, {}],
       ]) {
         const uid = newUid();
         const db = signedIn(env, uid);
@@ -1105,6 +1135,24 @@ describe('S4a rules (FNS-005, slice 1)', () => {
       await assertFails(uploadBytes(ref(storage, `users/${uid}/photo.txt`), new Uint8Array([1])));
       await assertFails(getMetadata(ref(storage, `users/${uid}/photo.txt`)));
       await assertFails(uploadBytes(ref(storage, 'groups/group-1/proof.txt'), new Uint8Array([1])));
+      // And what is there already, whoever asks.
+      const path = `users/${uid}/kept.txt`;
+      await env.withSecurityRulesDisabled(async (context) => {
+        await uploadBytes(ref(context.storage(BUCKET), path), new Uint8Array([1, 2, 3]));
+      });
+      for (const [who, other] of [
+        ['its owner', storage],
+        ['another man', signedInStorage(env, newUid())],
+        ['a signed-out phone', env.unauthenticatedContext().storage(BUCKET)],
+      ]) {
+        const kept = ref(other, path);
+        await assertFails(getMetadata(kept), `${who} reads its details`);
+        await assertFails(getBytes(kept), `${who} downloads it`);
+        await assertFails(uploadBytes(kept, new Uint8Array([9])), `${who} writes over it`);
+        await assertFails(updateMetadata(kept, { contentType: 'text/plain' }), `${who} changes its details`);
+        await assertFails(deleteObject(kept), `${who} deletes it`);
+        await assertFails(listAll(ref(other, `users/${uid}`)), `${who} lists it`);
+      }
     });
   });
 
@@ -1114,7 +1162,7 @@ describe('S4a rules (FNS-005, slice 1)', () => {
     async function tryEverything(db, uid, check, label) {
       // One of each is on his account already, so that a read that passes
       // finds something and a read that is refused is refused for his session.
-      const held = { eventId: newId(), ids: workoutIds(1, 1), changeId: newId(), decisionId: newId() };
+      const held = { eventId: newId(), ids: workoutIds(1, 1), changeId: newId(), decisionId: newId(), version: `v-${newId()}` };
       const there = workoutOf(uid, held.ids);
       await asServer(env, async (server) => {
         const at = everyDocumentOf(server, { uid, ...held });
@@ -1123,7 +1171,7 @@ describe('S4a rules (FNS-005, slice 1)', () => {
         await setDoc(at.exercise, there.exercises[0].data);
         await setDoc(at.set, there.sets[0].data);
         await setDoc(at.planChange, changeData(uid, held.changeId));
-        await setDoc(at.agreement, agreementData(uid, 'v1'));
+        await setDoc(at.agreement, agreementData(uid, held.version));
       });
       const his = everyDocumentOf(db, { uid, ...held });
       for (const name of ['event', 'session', 'exercise', 'set', 'planChange', 'agreement']) {
@@ -1173,6 +1221,32 @@ describe('S4a rules (FNS-005, slice 1)', () => {
       await tryEverything(refreshed, uid, assertFails, 'refreshed after the cutoff');
     });
 
+    test('a session that began before the cutoff cannot replace a plan that is there; a later one can', async () => {
+      const man = await manWithEverything();
+      const cutoff = nowSeconds() - 600;
+      await setSignOutEverywhere(env, man.uid, cutoff * 1000);
+      const next = planOf(man.uid);
+      await assertFails(commitPlan(signedIn(env, man.uid, { began: cutoff - 3600 }), man.uid, next));
+      await asServer(env, async (server) => {
+        assert.equal((await getDoc(planAt(server, man.uid))).data().changeId, man.changeId);
+        assert.equal((await getDoc(changeAt(server, man.uid, next.change.id))).exists(), false);
+      });
+      await assertSucceeds(commitPlan(signedIn(env, man.uid, { began: cutoff + 60 }), man.uid, next));
+    });
+
+    test('a token whose session began at a fraction of a second is refused: it could pass a cutoff in that second', async () => {
+      const uid = newUid();
+      const cutoff = nowSeconds() - 600;
+      await setSignOutEverywhere(env, uid, cutoff * 1000 + 250);
+      await tryEverything(signedIn(env, uid, { began: cutoff + 0.5 }), uid, assertFails, 'half a second');
+      // On the smoke path too, in the session the health check makes.
+      const smoke = { provider: 'anonymous', began: cutoff + 0.5 };
+      await assertFails(getDoc(doc(signedIn(env, uid, smoke), 'developer_smoke', uid)));
+      await assertFails(getMetadata(ref(
+        signedInStorage(env, uid, smoke), `developer_smoke/${uid}/__healthcheck_missing__.txt`)));
+      await assertSucceeds(getDoc(doc(signedIn(env, uid, { ...smoke, began: cutoff + 1 }), 'developer_smoke', uid)));
+    });
+
     test('a session that began in the same second as the cutoff is refused; the next second passes', async () => {
       const uid = newUid();
       const cutoff = nowSeconds() - 600;
@@ -1212,6 +1286,9 @@ describe('S4a rules (FNS-005, slice 1)', () => {
         assert.equal((await getDocs(events(server, man.uid))).size, 1);
         assert.equal((await getDocs(collection(server, 'users', man.uid, 'workoutSessions'))).size, 1);
         assert.equal((await getDocs(collection(server, 'developer_smoke', man.uid, 'docs'))).size, 0);
+        const agreements = await getDocs(collection(server, 'users', man.uid, 'agreements'));
+        assert.deepEqual(agreements.docs.map((one) => one.id), ['v1']);
+        assert.equal((await getDoc(planAt(server, man.uid))).data().changeId, man.changeId);
       });
     });
 
@@ -1254,6 +1331,23 @@ describe('S4a rules (FNS-005, slice 1)', () => {
         await assertSucceeds(getDoc(doc(db, 'developer_smoke', uid)));
         await assertSucceeds(deleteDoc(doc(db, 'developer_smoke', uid, 'docs', provider)));
       }
+      const smoke = (db) => doc(db, 'developer_smoke', uid, 'docs', 'kept');
+      const list = (db) => getDocs(collection(db, 'developer_smoke', uid, 'docs'));
+      const owner = signedIn(env, uid);
+      await assertSucceeds(setDoc(smoke(owner), { marker: 'one' }));
+      for (const [who, db] of [['another man', signedIn(env, newUid())], ['a signed-out phone', signedOut(env)]]) {
+        await assertFails(updateDoc(smoke(db), { marker: 'two' }), `${who} changes it`);
+        await assertFails(list(db), `${who} lists it`);
+        await assertFails(deleteDoc(smoke(db)), `${who} deletes it`);
+      }
+      await assertSucceeds(updateDoc(smoke(owner), { marker: 'two' }));
+      assert.ok((await assertSucceeds(list(owner))).size >= 1);
+      await setSignOutEverywhere(env, uid, (nowSeconds() + 60) * 1000);
+      await assertFails(updateDoc(smoke(owner), { marker: 'three' }));
+      await assertFails(list(owner));
+      await assertFails(deleteDoc(smoke(owner)));
+      await setSignOutEverywhere(env, uid, 1000);
+      await assertSucceeds(deleteDoc(smoke(owner)));
       const other = signedIn(env, newUid());
       await assertFails(getDoc(doc(other, 'developer_smoke', uid)));
       await assertFails(setDoc(doc(other, 'developer_smoke', uid, 'docs', 'x'), { marker: 'x' }));
