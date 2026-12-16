@@ -6,6 +6,7 @@ import '../../today/domain/completion_event.dart';
 import '../domain/prescription.dart';
 import '../domain/workout_plan.dart';
 import '../domain/workout_session.dart';
+import '../domain/workout_swap.dart';
 import 'workout_repository.dart';
 
 /// The member's plan and sessions held in memory only. Everything is gone
@@ -235,6 +236,55 @@ class MemoryWorkoutRepository implements WorkoutRepository {
         ]);
         return true;
       }
+    }
+    return false;
+  });
+
+  @override
+  Future<bool> swapExercise(
+    String exerciseId,
+    SwapLift lift, {
+    required String Function() newId,
+  }) => _inTurn(() async {
+    for (var i = 0; i < _sessions.length; i++) {
+      final session = _sessions[i];
+      // A finished session is locked.
+      if (session.finished) continue;
+      final found = session.exercises.where((e) => e.id == exerciseId);
+      if (found.isEmpty) continue;
+      if (!found.first.canSwap ||
+          session.exercises.any(
+            (e) => e.id != exerciseId && e.movementId == lift.movementId,
+          )) {
+        return false;
+      }
+      _sessions[i] = _withExercises(session, <SessionExercise>[
+        for (final exercise in session.exercises)
+          exercise.id == exerciseId
+              ? SessionExercise(
+                  id: exercise.id,
+                  position: exercise.position,
+                  movementId: lift.movementId,
+                  name: lift.name,
+                  prescription: exercise.prescription,
+                  measure: exercise.measure,
+                  weightMode: lift.weightMode,
+                  restBaseSeconds: exercise.restBaseSeconds,
+                  restEndsAtUtc: exercise.restEndsAtUtc,
+                  restPausedSeconds: exercise.restPausedSeconds,
+                  sets: List<SessionSet>.unmodifiable(<SessionSet>[
+                    for (final set in exercise.sets)
+                      SessionSet(
+                        id: newId(),
+                        position: set.position,
+                        target: set.target,
+                      ),
+                  ]),
+                )
+              : exercise,
+      ]);
+      _changes.add(null);
+      return true;
     }
     return false;
   });

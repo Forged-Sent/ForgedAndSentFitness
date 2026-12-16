@@ -21,9 +21,12 @@ import '../../../design/fs_typography_workout.dart';
 import '../../../design/fs_whole_words.dart';
 import '../../today/presentation/today_page.dart' show notSavedNotice;
 import '../application/rest_alert_keeper.dart';
+import '../data/workout_alternates.dart';
 import '../data/workout_library.dart';
 import '../domain/prescription.dart';
 import '../domain/workout_session.dart';
+import '../domain/workout_swap.dart';
+import 'swap_dialog.dart';
 import 'workout_prayer_dialog.dart';
 import 'workout_view_model.dart';
 
@@ -70,6 +73,10 @@ String _restChange(SessionExercise exercise) => 'rest:${exercise.id}';
 /// what a set holds: nothing he entered is lost if it fails, so Finish does
 /// not wait for it.
 String _rowsChange(SessionExercise exercise) => 'rows:${exercise.id}';
+
+/// Putting another lift in an exercise's place. Not a change to what a set
+/// holds: it is only done while every set is empty.
+String _swapChange(SessionExercise exercise) => swapChange(exercise.id);
 
 /// How the name of every change to what a set holds begins: its reps or
 /// seconds, its weight, its tick. These are what a finished workout keeps,
@@ -246,6 +253,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
     super.initState();
     _openedOn = ref.read(todayDateProvider);
     _writes = ref.read(workoutWritesProvider);
+    _writes.swapping.addListener(_swappingChanged);
     _lifecycle;
     ref.listenManual<AsyncValue<WorkoutView>>(
       workoutViewModelProvider(widget.day),
@@ -320,8 +328,18 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
     });
   }
 
+  /// A swap began or was answered, on this page or on an earlier opening.
+  void _swappingChanged() {
+    if (!mounted) return;
+    setState(() {});
+    // Answered on an earlier opening, perhaps because something he typed
+    // there did not save: this page is the one that can say so.
+    _takeEarlierFailures();
+  }
+
   @override
   void dispose() {
+    _writes.swapping.removeListener(_swappingChanged);
     // What this page said did not save is forgotten as he leaves it.
     _writes.forget(_unsaved);
     _lifecycle.dispose();
@@ -366,7 +384,9 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
     // One of those may have failed after that page was left: it holds
     // Finish up here as it would have there, and the page says so.
     _takeEarlierFailures();
-    return !_unsaved.any(_isSetChange);
+    // A swap he asked for too: the workout would be locked with the lift he
+    // did not do.
+    return !_unsaved.any((c) => _isSetChange(c) || isSwapChange(c));
   }
 
   /// Removes a row he added. See [_removing].
@@ -419,6 +439,74 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
     _writes.forget(gone);
     setState(() => _unsaved.removeAll(gone));
   }
+
+  /// Whether "Alt" is offered on [exercise]: nothing is entered in it, also
+  /// not something that did not save, and there is a lift to pick. That is
+  /// one the seed lists for it or, for a lift he swapped in, the plan's own.
+  /// [library] is null until the program is read; the workout itself never
+  /// waits for it.
+  bool _offersSwap(
+    WorkoutSession session,
+    SessionExercise exercise,
+    WorkoutLibrary? library,
+  ) {
+    if (!exercise.canSwap || _anyUnsavedIn(exercise)) {
+      return false;
+    }
+    if (hasAlternates(
+      exercise.movementId,
+      without: notOffered(library, session),
+    )) {
+      return true;
+    }
+    return library != null && plannedLiftOf(library, session, exercise) != null;
+  }
+
+  /// True if anything he entered in [exercise], a tick too, could not be
+  /// stored and has not been stored since.
+  bool _anyUnsavedIn(SessionExercise exercise) => exercise.sets.any(
+    (SessionSet set) =>
+        _unsavedIn(_unsaved, set) || _unsaved.contains(_tickChange(set)),
+  );
+
+  /// Shows what he can do in place of [exercise], and puts what he picks
+  /// there, for this session only.
+  Future<void> _swap(WorkoutSession session, SessionExercise exercise) async {
+    if (_choosing) return;
+    _choosing = true;
+    try {
+      FocusManager.instance.primaryFocus?.unfocus();
+      final model = _model;
+      List<SwapGroup>? groups;
+      try {
+        groups = await model.swapsFor(session, exercise);
+      } catch (_) {
+        // The list says it could not be loaded.
+      }
+      if (!mounted || _boxesClosed(session)) return;
+      final lift = await showSwapDialog(context, exercise.name, groups);
+      if (!mounted || lift == null || _boxesClosed(session)) return;
+      // Until the page shows it, the rows of the old lift take nothing.
+      final write = _model.swap(exercise, lift);
+      _track(_swapChange(exercise), write);
+      await write;
+      // Where something he typed before did not save, on this page or on an
+      // earlier opening of it, the lift was kept for it: the page says so.
+      _takeEarlierFailures();
+    } finally {
+      _choosing = false;
+    }
+  }
+
+  /// True from his pick until the page shows the lift he picked in
+  /// [exercise]'s place, or the answer is that it was not swapped.
+  bool _swapPending(SessionExercise exercise) {
+    final picked = _writes.swapping.value[exercise.id];
+    return picked != null && picked != exercise.movementId;
+  }
+
+  /// True while the list of swaps is being read or is open.
+  bool _choosing = false;
 
   Future<void> _start() async {
     if (_busy) return;
@@ -633,6 +721,10 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
     final alertsOff = ref.watch(restAlertsOffProvider).value ?? false;
     final alertsLate = ref.watch(restAlertsLateProvider).value ?? false;
     final colors = FsColors.of(context);
+    // Asked for only once a workout is in progress, and never waited for.
+    final library = (view?.live ?? false)
+        ? ref.watch(workoutLibraryProvider).value
+        : null;
 
     final bar = Padding(
       padding: const EdgeInsets.fromLTRB(FsSpacing.page, 20, FsSpacing.page, 2),
@@ -840,7 +932,11 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
               removing: _removing,
               unsaved: _unsaved,
               onRemove: _removeSet,
-              closed: _boxesClosed(session),
+              onSwap: _offersSwap(session, session.exercises[i], library)
+                  ? () => _swap(session, session.exercises[i])
+                  : null,
+              closed:
+                  _boxesClosed(session) || _swapPending(session.exercises[i]),
               model: _model,
               track: _track,
             ),
@@ -1315,6 +1411,7 @@ class _LiveExercise extends StatelessWidget {
     required this.removing,
     required this.unsaved,
     required this.onRemove,
+    required this.onSwap,
     required this.closed,
     required this.model,
     required this.track,
@@ -1342,8 +1439,13 @@ class _LiveExercise extends StatelessWidget {
   /// Called with a row he tapped Remove on.
   final void Function(SessionExercise exercise, SessionSet set) onRemove;
 
-  /// True while the workout is being finished: the set boxes, the tick,
-  /// "Add set" and "Remove" take nothing.
+  /// Opens the list of lifts he can do in place of this one. Null where
+  /// "Alt" is not offered.
+  final VoidCallback? onSwap;
+
+  /// True while the workout is being finished, or another lift is on its
+  /// way into this one's place: the set boxes, the tick,
+  /// "Add set", "Remove" and "Alt" take nothing.
   final bool closed;
 
   final WorkoutViewModel model;
@@ -1451,22 +1553,38 @@ class _LiveExercise extends StatelessWidget {
             _targetLine(exercise),
             style: FsText.bodySmall.copyWith(color: colors.textMuted),
           ),
-          if (exercise.canAddSet) ...<Widget>[
-            const SizedBox(height: 8),
-            _Closed(
-              closed: closed,
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: FsButton.mini(
-                  key: ValueKey<String>('fs-add-set-$index'),
-                  label: 'Add set',
-                  semanticLabel: 'Add a set to ${exercise.name}',
-                  onPressed: () =>
-                      track(_rowsChange(exercise), model.addSet(exercise)),
-                ),
+        ],
+        // "Add set" stands where it always has; "Alt" is to its right, so
+        // nothing on the page moves when it comes or goes.
+        if (exercise.canAddSet || onSwap != null) ...<Widget>[
+          const SizedBox(height: 8),
+          _Closed(
+            closed: closed,
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: <Widget>[
+                  if (exercise.canAddSet)
+                    FsButton.mini(
+                      key: ValueKey<String>('fs-add-set-$index'),
+                      label: 'Add set',
+                      semanticLabel: 'Add a set to ${exercise.name}',
+                      onPressed: () =>
+                          track(_rowsChange(exercise), model.addSet(exercise)),
+                    ),
+                  if (onSwap != null)
+                    FsButton.mini(
+                      key: ValueKey<String>('fs-swap-$index'),
+                      label: 'Alt',
+                      semanticLabel: 'Alternates for ${exercise.name}',
+                      onPressed: onSwap,
+                    ),
+                ],
               ),
             ),
-          ],
+          ),
         ],
         if (exercise.hasRestTimer)
           _RestBar(index: index, exercise: exercise, model: model, track: track)

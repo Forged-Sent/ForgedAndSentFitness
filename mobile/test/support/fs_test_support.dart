@@ -25,7 +25,9 @@ import 'package:forged_and_sent/src/features/today/domain/completion_event.dart'
 import 'package:forged_and_sent/src/features/today/presentation/today_page.dart';
 import 'package:forged_and_sent/src/features/workout/data/memory_workout_repository.dart';
 import 'package:forged_and_sent/src/features/workout/data/workout_library.dart';
+import 'package:forged_and_sent/src/features/workout/domain/workout_plan.dart';
 import 'package:forged_and_sent/src/features/workout/domain/workout_session.dart';
+import 'package:forged_and_sent/src/features/workout/domain/workout_swap.dart';
 import 'package:forged_and_sent/src/features/workout/presentation/workout_page.dart';
 
 /// The size the prototype reference screenshots were taken at.
@@ -159,6 +161,18 @@ class TestWorkoutRepository extends MemoryWorkoutRepository {
   /// database file.
   bool failSessionReads = false;
 
+  /// When true, only a single read fails; the stream the screens listen to
+  /// goes on.
+  bool failSingleSessionReads = false;
+
+  /// When true, the plan cannot be read.
+  bool failPlanReads = false;
+
+  @override
+  Stream<WorkoutPlan?> watchPlan(String ownerId) => failPlanReads
+      ? Stream<WorkoutPlan?>.error(StateError('The test refused this read.'))
+      : super.watchPlan(ownerId);
+
   Completer<void>? _held;
 
   /// From now on a change to a set waits, as it would behind a slow disk,
@@ -193,7 +207,9 @@ class TestWorkoutRepository extends MemoryWorkoutRepository {
 
   @override
   Future<WorkoutSession?> readSession(String ownerId, LocalDate day) async {
-    if (failSessionReads) throw StateError('The test refused this read.');
+    if (failSessionReads || failSingleSessionReads) {
+      throw StateError('The test refused this read.');
+    }
     return super.readSession(ownerId, day);
   }
 
@@ -254,6 +270,17 @@ class TestWorkoutRepository extends MemoryWorkoutRepository {
     await _held?.future;
     _refuse();
     return super.discardSession(sessionId);
+  }
+
+  @override
+  Future<bool> swapExercise(
+    String exerciseId,
+    SwapLift lift, {
+    required String Function() newId,
+  }) async {
+    await _held?.future;
+    _refuse();
+    return super.swapExercise(exerciseId, lift, newId: newId);
   }
 
   @override

@@ -9,6 +9,7 @@ import '../../today/domain/completion_event.dart';
 import '../domain/prescription.dart';
 import '../domain/workout_plan.dart';
 import '../domain/workout_session.dart';
+import '../domain/workout_swap.dart';
 import 'workout_repository.dart';
 
 /// The member's plan and workout sessions in his SQLite file, through
@@ -278,6 +279,58 @@ class DriftWorkoutRepository implements WorkoutRepository {
         updates: {_db.workoutSets},
         updateKind: UpdateKind.update,
       );
+      return true;
+    });
+  }
+
+  @override
+  Future<bool> swapExercise(
+    String exerciseId,
+    SwapLift lift, {
+    required String Function() newId,
+  }) {
+    return _db.transaction(() async {
+      final exercise = await _exerciseInOpenSession(exerciseId);
+      if (exercise == null) return false;
+      final entered =
+          await (_db.select(_db.workoutSets)
+                ..where(
+                  (t) =>
+                      t.exerciseId.equals(exerciseId) &
+                      (t.reps.isNotNull() |
+                          t.weightLb.isNotNull() |
+                          t.ticked.equals(true)),
+                )
+                ..limit(1))
+              .get();
+      if (entered.isNotEmpty) return false;
+      final same =
+          await (_db.select(_db.workoutExercises)
+                ..where(
+                  (t) =>
+                      t.sessionId.equals(exercise.sessionId) &
+                      t.id.equals(exerciseId).not() &
+                      t.movementId.equals(lift.movementId),
+                )
+                ..limit(1))
+              .get();
+      if (same.isNotEmpty) return false;
+      await (_db.update(
+        _db.workoutExercises,
+      )..where((t) => t.id.equals(exerciseId))).write(
+        WorkoutExercisesCompanion(
+          movementId: Value<String>(lift.movementId),
+          name: Value<String>(lift.name),
+          weightMode: Value<String>(lift.weightMode.name),
+        ),
+      );
+      final rows = await (_db.select(
+        _db.workoutSets,
+      )..where((t) => t.exerciseId.equals(exerciseId))).get();
+      for (final row in rows) {
+        await (_db.update(_db.workoutSets)..where((t) => t.id.equals(row.id)))
+            .write(WorkoutSetsCompanion(id: Value<String>(newId())));
+      }
       return true;
     });
   }

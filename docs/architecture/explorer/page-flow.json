@@ -861,6 +861,40 @@
       ]
     },
     {
+      "id": "swap-reps-and-time",
+      "type": "decision",
+      "label": "What a swapped lift's sets ask for when one is done for reps and the other for time",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: such a lift is not offered; it is offered with the plan's words, as the prototype; or its sets ask for a time or reps of their own.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-15-swap-between-reps-and-time.md",
+      "family": "Workout area (FNS-004 sections, FNS-020): questions open in the proposal",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-15-swap-between-reps-and-time.md"
+        }
+      ]
+    },
+    {
+      "id": "swapped-from-schema",
+      "type": "decision",
+      "label": "Where the database change for \"Swapped from ...\" goes, beside the S4a versions",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: after the S4a stack, as version 7; on main now, renumbering the stack; or on top of its slice 4.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-15-swapped-from-schema-version.md",
+      "family": "Workout area (FNS-004 sections, FNS-020): questions open in the proposal",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-15-swapped-from-schema-version.md"
+        }
+      ]
+    },
+    {
       "id": "c-workout-prs",
       "type": "decision",
       "label": "Whether a finished workout marks a personal record, and what counts",
@@ -3727,7 +3761,7 @@
       "group": "train",
       "availability": "implemented",
       "outcome": "Log sets, rest, and finish into a summary that stays.",
-      "gap": "Fixes named under its remaining items are ready to build. The rest alert and three additions to the contract await approval, 28 names' weight settings await a decision, and it has never run on a phone. Swaps, warm-ups, coaching and history are not built.",
+      "gap": "Fixes named under its remaining items are ready to build. The rest alert and three additions to the contract await approval, 28 names' weight settings await a decision, and it has never run on a phone. A swap for one session is built ahead of its decision. Warm-ups, coaching and history are not built.",
       "nextAction": "Answer the open record 'Which doubtful names change their weight setting?' (2026-12-05): Band Pull-Apart is the one a pilot man meets, from plan day 57.",
       "waitingOn": "maintainer-decision",
       "items": [
@@ -4123,11 +4157,33 @@
           ]
         },
         {
-          "label": "Swaps",
+          "label": "Swap a lift for this session",
+          "state": "built",
+          "blockedBy": [
+            "c-workout-swaps",
+            "swap-reps-and-time"
+          ],
+          "note": "Built ahead on choice A of the open record, Claude's pick; not decided.",
+          "work": [
+            "Swap a lift for this session"
+          ],
+          "tests": [
+            {
+              "path": "mobile/test/features/workout/workout_swap_test.dart",
+              "contains": "picking one puts it in the lift\\'s place and stores it; the "
+            },
+            {
+              "path": "mobile/test/features/workout/workout_alternates_test.dart",
+              "contains": "no body area and no discomfort is ever a reason"
+            }
+          ]
+        },
+        {
+          "label": "\"Swapped from ...\" on a swapped lift",
           "state": "remaining",
           "blockedBy": [
-            "c-workout",
-            "c-workout-swaps"
+            "c-workout-swaps",
+            "swapped-from-schema"
           ]
         },
         {

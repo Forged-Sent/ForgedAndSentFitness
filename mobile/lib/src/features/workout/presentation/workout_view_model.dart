@@ -9,11 +9,13 @@ import '../../../core/date_text.dart';
 import '../../../core/event_id.dart';
 import '../../../core/local_date.dart';
 import '../application/rest_alert_keeper.dart';
+import '../data/workout_alternates.dart';
 import '../data/workout_library.dart';
 import '../data/workout_repository.dart';
 import '../domain/prescription.dart';
 import '../domain/workout_plan.dart';
 import '../domain/workout_session.dart';
+import '../domain/workout_swap.dart';
 
 /// The member's plan. He gets one, with the default settings, the first
 /// time a screen asks for it; after that it is his stored plan.
@@ -257,6 +259,14 @@ class WorkoutWrites {
     });
   }
 
+  /// The lifts on their way into an exercise's place, by exercise id: the
+  /// movement he picked. From his pick until the page shows that lift there,
+  /// or the answer is that it was not swapped, the exercise's rows take
+  /// nothing, on whichever opening of the page: the swap gives them new
+  /// rows, and what he typed in the old ones would be dropped.
+  final ValueNotifier<Map<String, String>> swapping =
+      ValueNotifier<Map<String, String>>(const <String, String>{});
+
   /// The session [sessionId] was discarded: nothing of it is waited on.
   void discarded(String sessionId) => _failed.remove(sessionId);
 
@@ -264,6 +274,13 @@ class WorkoutWrites {
   @visibleForTesting
   int get waiting => _waiting.length;
 }
+
+/// The name a swap of the exercise with this id is known by while it is not
+/// stored, as a set's changes are by theirs ([SetChange]). It holds Finish
+/// up, as they do, until it is stored or he leaves the page that said so.
+String swapChange(String exerciseId) => 'swap:$exerciseId';
+
+bool isSwapChange(String change) => change.startsWith('swap:');
 
 /// The names a change to what a set holds is known by while it is not
 /// stored: its reps or seconds, its weight, its tick. They are the same on
@@ -340,7 +357,9 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
   /// The last rest timer change made on this page, by exercise id.
   final Map<String, _Rest> _rest = <String, _Rest>{};
 
-  String? _lastTimesSession;
+  /// What [_lastTimes] was looked up for: the session and its movements. A
+  /// swap puts another movement in, whose last time is then its own.
+  String? _lastTimesFor;
   Map<String, LastTime> _lastTimes = const <String, LastTime>{};
 
   @override
@@ -354,14 +373,18 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
     // opens even when the plan or the program cannot be read.
     final session = await ref.watch(sessionForDayProvider(day).future);
     if (session != null) {
-      if (session.id != _lastTimesSession) {
-        // Looked up once per session, by movement id.
+      final lastTimesFor = <String>[
+        session.id,
+        for (final exercise in session.exercises) exercise.movementId,
+      ].join('\n');
+      if (lastTimesFor != _lastTimesFor) {
+        // Looked up once for the session's movements, by movement id.
         _lastTimes = await store.workouts.lastTimes(
           store.ownerId,
           before: session.day,
           movementIds: session.exercises.map((e) => e.movementId),
         );
-        _lastTimesSession = session.id;
+        _lastTimesFor = lastTimesFor;
       }
       return WorkoutView(
         day: day,
@@ -601,6 +624,83 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
     return removed ? SetRemoval.removed : SetRemoval.kept;
   }
 
+  /// What he can put in [exercise]'s place: the seed's alternates for it,
+  /// and, if it was swapped in, the lifts of today's plan this session no
+  /// longer holds, first. Throws if the plan or the program cannot be read
+  /// within three seconds.
+  Future<List<SwapGroup>> swapsFor(
+    WorkoutSession session,
+    SessionExercise exercise,
+  ) async {
+    // Waited for together, so a failure of either is answered here, and not
+    // for long: a plan that cannot be read is tried again for a while before
+    // it is given up, and he has tapped a button.
+    final (library, plan) = await (
+      ref.read(workoutLibraryProvider.future),
+      // As it is stored: reading it here never makes him one.
+      ref.read(storedPlanProvider.future),
+    ).wait.timeout(const Duration(seconds: 3));
+    final equipment = plan?.equipment ?? WorkoutPlan.defaultEquipment;
+    final planned = plannedLiftOf(library, session, exercise);
+    return <SwapGroup>[
+      if (planned != null)
+        SwapGroup(
+          title: backToThePlan,
+          note: 'The lift the plan has here today.',
+          lifts: <SwapLift>[
+            SwapLift(
+              movementId: planned,
+              name: library.nameFor(planned, equipment),
+              weightMode: library.weightModeOf(planned, equipment),
+            ),
+          ],
+        ),
+      ...alternatesFor(
+        library,
+        exercise.movementId,
+        equipment,
+        without: notOffered(library, session),
+      ),
+    ];
+  }
+
+  /// Puts [lift] in [exercise]'s place for this session only. True unless
+  /// the store could not be reached.
+  ///
+  /// It takes its turn behind every change already made, on this page or on
+  /// an earlier opening of it. Each of those has its answer by then: what he
+  /// typed a moment before is stored, and then keeps the lift as it is; or
+  /// it could not be stored, and keeps the lift too, since its row would go
+  /// and what he typed with it. [WorkoutWrites.swapping] closes the rows
+  /// until then.
+  Future<bool> swap(SessionExercise exercise, SwapLift lift) async {
+    final workouts = _workouts;
+    final writes = _writes;
+    final newId = ref.read(eventIdProvider);
+    final sessionId = state.value?.session?.id;
+    writes.swapping.value = <String, String>{
+      ...writes.swapping.value,
+      exercise.id: lift.movementId,
+    };
+    final entered = <String>{
+      for (final set in exercise.sets) ...<String>[
+        SetChange.reps(set.id),
+        SetChange.weight(set.id),
+        SetChange.tick(set.id),
+      ],
+    };
+    var swapped = false;
+    final reached = await _write(() async {
+      if (writes.failed(sessionId).any(entered.contains)) return;
+      swapped = await workouts.swapExercise(exercise.id, lift, newId: newId);
+    }, change: swapChange(exercise.id));
+    if (!swapped) {
+      writes.swapping.value = <String, String>{...writes.swapping.value}
+        ..remove(exercise.id);
+    }
+    return reached;
+  }
+
   /// Where [exercise]'s rest timer stands as far as this page knows: the
   /// last change made here, or else what the store holds.
   ///
@@ -745,6 +845,54 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
     }
     return saved;
   }
+}
+
+/// The heading over the plan's own lift in the list of swaps.
+const String backToThePlan = 'Today\u2019s plan';
+
+/// The movements no swap offers in [session]: those it holds, so none stands
+/// in it twice, and those the program has on its plan day, also one he has
+/// swapped out. Each of those has its own place, which can then always get
+/// it back.
+Set<String> notOffered(WorkoutLibrary? library, WorkoutSession session) =>
+    <String>{
+      ...session.movementIds,
+      if (library != null && session.program == WorkoutLibrary.program)
+        for (final workout in library.days)
+          if (workout.day == session.planDay)
+            for (final planned in workout.exercises) planned.movementId,
+    };
+
+/// The movement the plan has where [exercise] stands now, if he swapped it
+/// in and the plan's own is not in the session; else null.
+///
+/// The session does not keep which lift was swapped, so it is worked out
+/// from the bundled program: a lift of the session's plan day that the
+/// session no longer holds and that was prescribed in the very words this
+/// exercise still carries. Where more than one fits, it is the one at this
+/// exercise's place; where none of them is, nothing is offered rather than
+/// another exercise's lift.
+String? plannedLiftOf(
+  WorkoutLibrary library,
+  WorkoutSession session,
+  SessionExercise exercise,
+) {
+  if (session.program != WorkoutLibrary.program) return null;
+  final held = session.movementIds;
+  for (final workout in library.days) {
+    if (workout.day != session.planDay) continue;
+    final planned = workout.exercises;
+    if (planned.any((e) => e.movementId == exercise.movementId)) return null;
+    bool fits(PlannedExercise e) =>
+        !held.contains(e.movementId) && e.prescription == exercise.prescription;
+    final fitting = planned.where(fits).toList();
+    if (fitting.length == 1) return fitting.single.movementId;
+    final place = exercise.position;
+    return place < planned.length && fits(planned[place])
+        ? planned[place].movementId
+        : null;
+  }
+  return null;
 }
 
 /// What is stored for one rest timer.
