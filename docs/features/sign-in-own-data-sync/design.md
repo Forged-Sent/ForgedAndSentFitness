@@ -338,16 +338,16 @@ One contract for the whole of S4 was drafted and reviewed on 2026-11-19, and nev
 
 ## Not verified in this design
 
-- No rule, Function or app code exists. The rules table has not been written as rules or run against the emulator.
+- This section was written before anything was built. Since then slice 1 wrote the rules table as `firebase/firestore.rules`, and the tests in `tooling/firebase/tests/` run it in the emulator. No Function exists.
 - The cursor's overlap is a design choice, not a measured one.
 - How the common-password check is done was not designed.
 - Whether a scheduled sweep can be exercised in the emulator the way step 6 of account deletion needs was not checked.
 - Apple and Google sign-in against the real providers cannot be exercised until a cloud project exists. The emulator accepts mock ID tokens for both (checked in the documentation, not run).
 - The bounds on workout fields are proposals, not checked against every program in `seed/`.
 - How many writes and reads a workout costs on a real project was not measured.
-- The write of a whole workout was probed once in the Firestore emulator on 2026-12-08, with scratch rules (requirements page, under Evidence). It has not been written as this contract's rules. Until a workout of the most documents the bounds allow (250) passes the rules as built (task 1), 250 documents is a proposed limit and not a verified one; the largest seeded workout, 105 documents, is a separate test (K28) and does not verify it; if the built rules cannot evaluate that write, the limit is lowered in that pull request, and the phone's check with it. On a cloud project, the limits on one batched write and on the documents the rules may read for it are the documentation's, and were not run.
+- The write of a whole workout was probed once in the Firestore emulator on 2026-12-08, with scratch rules (requirements page, under Evidence). Slice 1 has since written it as this contract's rules, and a workout of the most documents the bounds allow (250) passes them in the emulator (task 1), as does the largest seeded workout, 105 documents, in a test of its own (K28). On a cloud project, the limits on one batched write and on the documents the rules may read for it are the documentation's, and were not run.
 - How the scheduled sweep finds its candidates (proposed: a query over every `deletionDecisions` collection for refusals given more than two hours ago, which a Function may run and no client may) was not run. The query only finds candidates: before it deletes one, the sweep checks, in the transaction that deletes it, that refusal's own end, two hours after the later of the time it was given and the time its id carries (K33), and that no deletion marker is there (K47).
 - Where the app keeps the agreement made on the phone before sign-in (a small file of its own) and how its start-up puts the terms page first were not built or run.
-- Whether the rules can check the lifting weekdays as the store writes them (text such as `1,3,5`) was not checked; the implementing pull request may send them as a list instead.
+- Whether the rules can check the lifting weekdays as the store writes them (text such as `1,3,5`) was not checked when this was written. Slice 1's rules check them as text, and its tests cover it.
 - How the phone writes a plan the app made only when the document is absent (a transaction that reads first) was not run against the emulator.
 - The rest alert keeper merged with #106 was built before sign-in exists: it serves one owner for the life of the app and has no change of owner. Taking back a signed-out owner's alerts is new work, not read from its code.
