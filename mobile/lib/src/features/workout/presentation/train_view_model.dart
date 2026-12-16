@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/local_store.dart';
@@ -6,6 +8,7 @@ import '../../../core/date_text.dart';
 import '../../../core/local_date.dart';
 import '../../today/domain/completion_event.dart';
 import '../../today/presentation/today_view_model.dart' show doneByDayProvider;
+import '../application/rest_alert_keeper.dart';
 import '../data/workout_library.dart';
 import '../domain/week_order.dart';
 import '../domain/workout_plan.dart';
@@ -111,6 +114,23 @@ enum WeekChange {
 
   /// It could not be stored, and nothing changed.
   failed,
+}
+
+/// The day of the workout being discarded, from his "Discard" in the
+/// question until the store answers; null at any other time. Train opens
+/// nothing of that workout meanwhile: neither the card's row nor its day
+/// in "Your week".
+final workoutBeingDiscardedProvider =
+    NotifierProvider<WorkoutBeingDiscarded, LocalDate?>(
+      WorkoutBeingDiscarded.new,
+    );
+
+class WorkoutBeingDiscarded extends Notifier<LocalDate?> {
+  @override
+  LocalDate? build() => null;
+
+  // ignore: use_setters_to_change_properties
+  void set(LocalDate? day) => state = day;
 }
 
 /// Presentation state for the Train tab: loading, an error, or the view.
@@ -251,9 +271,9 @@ class TrainViewModel extends AsyncNotifier<TrainView> {
     return after == order ? null : after;
   });
 
-  /// Changes the order of the week that holds [shown]. Which days may still move is worked out
-  /// when the store takes the change, not when the screen was drawn: the
-  /// day may have turned since, or a workout been started.
+  /// Changes the order of the week that holds [shown]. Which days may still
+  /// move is worked out when the store takes the change, not when the screen
+  /// was drawn: the day may have turned since, or a workout been started.
   Future<WeekChange> _change(
     LocalDate shown,
     WeekOrder? Function(WeekOrder order, bool Function(LocalDate) canMove)
@@ -299,6 +319,37 @@ class TrainViewModel extends AsyncNotifier<TrainView> {
       return WeekChange.refused;
     } catch (_) {
       return WeekChange.failed;
+    }
+  }
+
+  /// Discards [session], a workout begun on an earlier day and not
+  /// finished, once he has confirmed it on the "Workout in progress" card
+  /// (record `2026-12-05-workout-never-finished`, choice A): it is deleted
+  /// with every set of it, and no box changes. True if the store was
+  /// reached; the store deletes nothing of a workout that is finished.
+  ///
+  /// It takes its turn behind every change to that session still on its
+  /// way to the store, as a change made on the workout page does, so no
+  /// change he made there comes after it. A rest left running in it goes
+  /// with it, and the phone's alert follows.
+  Future<bool> discard(WorkoutSession session) async {
+    // Taken from the ref before the first wait, as the workout page does.
+    final workouts = ref.read(localStoreProvider).workouts;
+    final writes = ref.read(workoutWritesProvider);
+    final alerts = ref.read(restAlertKeeperProvider);
+    final discarding = ref.read(workoutBeingDiscardedProvider.notifier);
+    discarding.set(session.day);
+    try {
+      final saved = await writes.add(session.day, () async {
+        // What of it could not be stored is gone with it.
+        if (await workouts.discardSession(session.id)) {
+          writes.discarded(session.id);
+        }
+      });
+      unawaited(alerts.sync());
+      return saved;
+    } finally {
+      discarding.set(null);
     }
   }
 

@@ -256,6 +256,105 @@ void main() {
       );
     });
 
+    test('discard, close the database, reopen: the session, its exercises '
+        'and its sets are gone from the file, and the other day\'s are kept '
+        '(record 2026-12-05-workout-never-finished)', () async {
+      final folder = await temporaryFolder();
+      final first = await openLocalStoreIn(folder, background: false);
+      final owner = first.ownerId;
+      await first.workouts.startSession(
+        newSession('s11', DateTime(2026, 11, 11, 18, 10), owner: owner),
+      );
+      await first.workouts.startSession(
+        newSession('s12', DateTime(2026, 11, 12, 18, 10), owner: owner),
+      );
+      await first.workouts.setReps('s12-squat-s0', 5);
+      await first.workouts.setWeight('s12-squat-s0', 135);
+      expect(await first.workouts.discardSession('s12'), isTrue);
+      await first.close();
+
+      // The file itself: one session left, with its own rows only.
+      final file = openAppDatabase(
+        databaseFileFor(folder, owner),
+        background: false,
+      );
+      final sessions = await file.select(file.workoutSessions).get();
+      expect(sessions.map((s) => s.id), <String>['s11']);
+      final exercises = await file.select(file.workoutExercises).get();
+      expect(exercises.map((e) => e.sessionId).toSet(), <String>{'s11'});
+      final sets = await file.select(file.workoutSets).get();
+      expect(sets, hasLength(5));
+      expect(
+        sets.map((s) => s.exerciseId).toSet(),
+        exercises.map((e) => e.id).toSet(),
+      );
+      await file.close();
+
+      final reopened = await openLocalStoreIn(folder, background: false);
+      addTearDown(reopened.close);
+
+      expect(await reopened.workouts.watchSession(owner, nov12).first, isNull);
+      expect(
+        (await reopened.workouts.watchOpenSession(owner).first)!.id,
+        's11',
+      );
+      final kept = (await reopened.workouts.watchSession(owner, nov11).first)!;
+      expect(kept.exercises.map((e) => e.sets.length), <int>[3, 2]);
+      expect(
+        await reopened.days.eventsFor(owner, nov12, DayItems.workout),
+        isEmpty,
+      );
+    });
+
+    test('a session and its exercises and sets are deleted together', () async {
+      final folder = await temporaryFolder();
+      final database = openAppDatabase(
+        File('${folder.path}/discard.sqlite'),
+        background: false,
+      );
+      addTearDown(database.close);
+      final workouts = DriftWorkoutRepository(
+        database,
+        DriftDayRepository(database),
+      );
+      await workouts.startSession(
+        newSession('s1', DateTime(2026, 11, 12, 18, 10)),
+      );
+      await workouts.startSession(
+        newSession('s2', DateTime(2026, 11, 13, 18, 10)),
+      );
+      // The session's own row cannot be deleted: the sets and exercises
+      // deleted before it in the same transaction come back.
+      await database.customStatement(
+        'CREATE TRIGGER refuse_session_delete BEFORE DELETE ON '
+        "workout_sessions BEGIN SELECT RAISE(ABORT, 'refused by the test'); "
+        'END;',
+      );
+
+      await expectLater(workouts.discardSession('s1'), throwsA(anything));
+
+      final session = (await workouts.watchSession(ownerA, nov12).first)!;
+      expect(session.exercises.map((e) => e.sets.length), <int>[3, 2]);
+      expect(
+        await database.select(database.workoutExercises).get(),
+        hasLength(4),
+      );
+      expect(await database.select(database.workoutSets).get(), hasLength(10));
+
+      // Without the trigger, the rows go, and only that session's.
+      await database.customStatement('DROP TRIGGER refuse_session_delete');
+      expect(await workouts.discardSession('s1'), isTrue);
+      expect(
+        await database.select(database.workoutSessions).get(),
+        hasLength(1),
+      );
+      expect(
+        await database.select(database.workoutExercises).get(),
+        hasLength(2),
+      );
+      expect(await database.select(database.workoutSets).get(), hasLength(5));
+    });
+
     test('if the Workout box cannot be checked, the session is not '
         'finished either', () async {
       final folder = await temporaryFolder();
