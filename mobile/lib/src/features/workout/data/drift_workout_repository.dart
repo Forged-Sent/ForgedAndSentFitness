@@ -456,6 +456,40 @@ class DriftWorkoutRepository implements WorkoutRepository {
     };
   }
 
+  @override
+  Future<Map<String, double>> heaviestBefore(
+    String ownerId, {
+    required LocalDate before,
+    required Iterable<String> movementIds,
+  }) async {
+    final ids = movementIds.toSet();
+    if (ids.isEmpty) return const <String, double>{};
+    final sets = _db.workoutSets;
+    final exercises = _db.workoutExercises;
+    final sessions = _db.workoutSessions;
+    final heaviest = sets.weightLb.max();
+    final query =
+        _db.selectOnly(sets).join(<Join>[
+            innerJoin(exercises, exercises.id.equalsExp(sets.exerciseId)),
+            innerJoin(sessions, sessions.id.equalsExp(exercises.sessionId)),
+          ])
+          ..addColumns(<Expression<Object>>[exercises.movementId, heaviest])
+          ..where(
+            sessions.ownerId.equals(ownerId) &
+                sessions.finishedAtUtcMs.isNotNull() &
+                sessions.day.isSmallerThanValue(before.iso) &
+                exercises.movementId.isIn(ids) &
+                exercises.measure.equals(SetMeasure.reps.name) &
+                sets.reps.isBiggerThanValue(0) &
+                sets.weightLb.isBiggerThanValue(0),
+          )
+          ..groupBy(<Expression<Object>>[exercises.movementId]);
+    return <String, double>{
+      for (final row in await query.get())
+        row.read(exercises.movementId)!: row.read(heaviest)!,
+    };
+  }
+
   /// The value of [read] at once, then again after every change to a
   /// workout table. Reads run one after another, so an older read can
   /// never arrive after a newer one.

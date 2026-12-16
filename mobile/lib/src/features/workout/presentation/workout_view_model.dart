@@ -11,6 +11,7 @@ import '../../../core/local_date.dart';
 import '../application/rest_alert_keeper.dart';
 import '../data/workout_library.dart';
 import '../data/workout_repository.dart';
+import '../domain/personal_record.dart';
 import '../domain/prescription.dart';
 import '../domain/workout_plan.dart';
 import '../domain/workout_session.dart';
@@ -118,6 +119,27 @@ class PlannedLine {
   /// "A1" or "A2" for an exercise of the day's superset, else null.
   final String? supersetLabel;
 }
+
+/// The personal records of the finished workout of a day, by exercise id:
+/// see [personalRecords]. Read apart from the workout itself, so the
+/// summary opens whether or not his earlier workouts can be read. Fails if
+/// they cannot.
+final personalRecordsProvider = FutureProvider.autoDispose
+    .family<Map<String, PersonalRecord>, LocalDate>((ref, day) async {
+      final store = ref.watch(localStoreProvider);
+      final session = await ref.watch(sessionForDayProvider(day).future);
+      if (session == null || !session.finished) {
+        return const <String, PersonalRecord>{};
+      }
+      return personalRecords(
+        session,
+        await store.workouts.heaviestBefore(
+          store.ownerId,
+          before: session.day,
+          movementIds: session.exercises.map((e) => e.movementId),
+        ),
+      );
+    }, retry: (retryCount, error) => null);
 
 /// Everything the workout page shows for one local day.
 class WorkoutView {
@@ -354,7 +376,9 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
     // opens even when the plan or the program cannot be read.
     final session = await ref.watch(sessionForDayProvider(day).future);
     if (session != null) {
-      if (session.id != _lastTimesSession) {
+      // A finished workout shows none of last time's values, so its summary
+      // does not wait for them.
+      if (!session.finished && session.id != _lastTimesSession) {
         // Looked up once per session, by movement id.
         _lastTimes = await store.workouts.lastTimes(
           store.ownerId,
