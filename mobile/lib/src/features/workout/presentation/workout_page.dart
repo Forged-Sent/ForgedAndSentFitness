@@ -22,6 +22,7 @@ import '../../../design/fs_whole_words.dart';
 import '../../today/presentation/today_page.dart' show notSavedNotice;
 import '../application/rest_alert_keeper.dart';
 import '../data/workout_library.dart';
+import '../domain/exercise_order.dart';
 import '../domain/prescription.dart';
 import '../domain/workout_session.dart';
 import 'workout_prayer_dialog.dart';
@@ -70,6 +71,10 @@ String _restChange(SessionExercise exercise) => 'rest:${exercise.id}';
 /// what a set holds: nothing he entered is lost if it fails, so Finish does
 /// not wait for it.
 String _rowsChange(SessionExercise exercise) => 'rows:${exercise.id}';
+
+/// A new order of the exercises. Not a change to what a set holds either:
+/// nothing he entered is lost if it fails, so Finish does not wait for it.
+const String _orderChange = 'order';
 
 /// How the name of every change to what a set holds begins: its reps or
 /// seconds, its weight, its tick. These are what a finished workout keeps,
@@ -190,6 +195,31 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
   /// typing: what he typed into it would go to a set that no longer
   /// exists, and be lost without a word.
   final Set<String> _removing = <String>{};
+
+  /// True while he puts the exercises in another order: the exercises are
+  /// one short row each, an exercise or a superset, which he drags by its
+  /// handle. From the tap on "Reorder" until "Done".
+  bool _reordering = false;
+
+  /// The first exercise of the block he picked up by its handle, and where
+  /// it stood then, from the start of a drag until it is dropped. A drop
+  /// moves this block, wherever it stands by then: while he drags, a move
+  /// that could not be stored can put the rows back in the order the store
+  /// holds, and the place he picked it up from may then hold another.
+  String? _pickedUp;
+  int? _pickedUpAt;
+
+  /// The block a drop is about to move: [_pickedUp], from the moment the
+  /// drag ends with a move to follow until that move is made. Only a drop
+  /// sets it, so a screen reader's action, which picks nothing up, always
+  /// moves its own row, also after a drag that was cancelled: Flutter ends
+  /// a cancelled drag without telling the page.
+  String? _dropping;
+
+  /// True from a tap on "Reorder" or "Done" until the short rows open or
+  /// close, or it is decided they do not. A second tap in that time does
+  /// nothing.
+  bool _opening = false;
 
   /// True from the tap on Finish until Finish fails or is given up, or
   /// the summary takes the place of the set rows. While it is true the
@@ -418,6 +448,94 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
     ];
     _writes.forget(gone);
     setState(() => _unsaved.removeAll(gone));
+  }
+
+  /// True if something he entered in a set on this page could not be
+  /// stored and has not been stored since. Its box still holds what he
+  /// typed, and the set rows stay until it is stored: "Reorder" takes them
+  /// away, and what he typed with them.
+  bool get _setUnsaved => _unsaved.any(_isSetChange);
+
+  /// Opens the short rows he reorders, or closes them and brings the set
+  /// rows back.
+  ///
+  /// Before they open or close, every change still on its way to the store
+  /// has its answer: if a set he typed in did not save, the set rows stay,
+  /// with what he typed, and the page says it did not save.
+  ///
+  /// What may have changed while it waited is looked at again after: the
+  /// short rows open only on a workout still in progress, that he is not
+  /// finishing, with no set left unsaved.
+  Future<void> _toggleReorder() async {
+    if (_opening) return;
+    _opening = true;
+    try {
+      Future<void> answered;
+      var frames = 0;
+      bool settling() => _reordering && _dropping != null && frames < 60;
+      do {
+        // A row he let go of moves once it has settled in its place, a
+        // quarter of a second later. Not waited on for ever: Flutter ends
+        // a cancelled drag without telling the page.
+        while (settling()) {
+          frames++;
+          await WidgetsBinding.instance.endOfFrame;
+          if (!mounted) return;
+        }
+        answered = _answered;
+        await answered;
+        // And those made on an earlier opening of this page: an order still
+        // on its way would be undone by one made from the order before it.
+        if (!mounted) return;
+        await _model.flush();
+        // He may have let go of another row meanwhile.
+      } while (!identical(answered, _answered) || settling());
+    } finally {
+      _opening = false;
+    }
+    if (!mounted) return;
+    if (_reordering) {
+      // Every move has its answer. One that was refused has put the rows
+      // back by now, and not under his hands after the boxes are open.
+      _forgetPickedUp();
+      setState(() => _reordering = false);
+      return;
+    }
+    final session = ref
+        .read(workoutViewModelProvider(widget.day))
+        .value
+        ?.session;
+    if (_setUnsaved ||
+        _busy ||
+        session == null ||
+        session.finished ||
+        _boxesClosed(session)) {
+      return;
+    }
+    // A box he was typing in goes, with the rows it was in.
+    FocusManager.instance.primaryFocus?.unfocus();
+    _forgetPickedUp();
+    setState(() => _reordering = true);
+  }
+
+  /// Nothing is picked up any more.
+  void _forgetPickedUp() {
+    _pickedUp = null;
+    _pickedUpAt = null;
+    _dropping = null;
+  }
+
+  /// Moves the block at [from] to [to], places among the short rows. The
+  /// page shows the new order at once; if it cannot be stored, the page
+  /// says so and goes back to the order the store holds.
+  ///
+  /// A drop moves the block he picked up ([_dropping]); a screen reader's
+  /// action, which picks nothing up, moves the block at [from].
+  void _moveBlock(int from, int to) {
+    final pickedUp = _dropping;
+    _forgetPickedUp();
+    if (from == to && pickedUp == null) return;
+    _track(_orderChange, _model.moveBlock(from, to, pickedUp: pickedUp));
   }
 
   Future<void> _start() async {
@@ -688,6 +806,12 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
       title = 'No workout on this day.';
     }
 
+    // The blocks he can move: each exercise, and the superset as one.
+    final blocks = session == null || session.finished
+        ? const <List<SessionExercise>>[]
+        : exerciseBlocks(session);
+    final reordering = _reordering && view.live && blocks.length > 1;
+
     // Every row of the list has a key of its own. A line that comes or
     // goes above the set rows ("That did not save", "It is a new day")
     // then moves the rows under it, and they keep their boxes: the box he
@@ -824,40 +948,80 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
           session: session,
         )
       else ...<Widget>[
-        ..._withSupersets(<Widget>[
-          for (var i = 0; i < session.exercises.length; i++)
-            _LiveExercise(
+        if (blocks.length > 1) ...<Widget>[
+          Align(
+            key: const ValueKey<String>('fs-workout-row-reorder'),
+            alignment: AlignmentDirectional.centerEnd,
+            child: FsButton.mini(
               key: ValueKey<String>(
-                'fs-workout-row-exercise-${session.exercises[i].id}',
+                reordering ? 'fs-reorder-done' : 'fs-reorder-exercises',
               ),
-              index: i,
-              exercise: session.exercises[i],
-              supersetLabel: i < view.supersetLabels.length
-                  ? view.supersetLabels[i]
-                  : null,
-              lastTime: view.lastTimes[session.exercises[i].movementId],
-              needsFixing: _needsFixing,
-              removing: _removing,
-              unsaved: _unsaved,
-              onRemove: _removeSet,
-              closed: _boxesClosed(session),
-              model: _model,
-              track: _track,
+              label: reordering ? 'Done' : 'Reorder',
+              semanticLabel: reordering
+                  ? 'Done, back to the sets'
+                  : 'Reorder the exercises',
+              onPressed: _boxesClosed(session) || (!reordering && _setUnsaved)
+                  ? null
+                  : _toggleReorder,
             ),
-        ], view.supersetLabels),
-        const SizedBox(
-          key: ValueKey<String>('fs-workout-row-finish-gap'),
-          height: 18,
-        ),
-        ConstrainedBox(
-          key: const ValueKey<String>('fs-workout-row-finish'),
-          constraints: const BoxConstraints(minHeight: 56),
-          child: FsButton(
-            key: const ValueKey<String>('fs-finish-workout'),
-            label: 'Finish workout',
-            onPressed: _busy ? null : _finish,
           ),
-        ),
+          const SizedBox(
+            key: ValueKey<String>('fs-workout-row-reorder-gap'),
+            height: 8,
+          ),
+        ],
+        if (reordering)
+          Padding(
+            key: const ValueKey<String>('fs-reorder-help'),
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Text(
+              'Drag a handle to move an exercise. A superset moves as one. '
+              'This order is for today; next week the plan’s order comes '
+              'back.',
+              semanticsLabel:
+                  'Each exercise has the actions Move up and Move down. A '
+                  'superset moves as one. This order is for today; next '
+                  'week the plan’s order comes back.',
+              style: FsText.bodySmall.copyWith(color: colors.textMuted),
+            ),
+          )
+        else
+          ..._withSupersets(<Widget>[
+            for (var i = 0; i < session.exercises.length; i++)
+              _LiveExercise(
+                key: ValueKey<String>(
+                  'fs-workout-row-exercise-${session.exercises[i].id}',
+                ),
+                index: i,
+                exercise: session.exercises[i],
+                supersetLabel: i < view.supersetLabels.length
+                    ? view.supersetLabels[i]
+                    : null,
+                lastTime: view.lastTimes[session.exercises[i].movementId],
+                needsFixing: _needsFixing,
+                removing: _removing,
+                unsaved: _unsaved,
+                onRemove: _removeSet,
+                closed: _boxesClosed(session),
+                model: _model,
+                track: _track,
+              ),
+          ], view.supersetLabels),
+        if (!reordering) ...<Widget>[
+          const SizedBox(
+            key: ValueKey<String>('fs-workout-row-finish-gap'),
+            height: 18,
+          ),
+          ConstrainedBox(
+            key: const ValueKey<String>('fs-workout-row-finish'),
+            constraints: const BoxConstraints(minHeight: 56),
+            child: FsButton(
+              key: const ValueKey<String>('fs-finish-workout'),
+              label: 'Finish workout',
+              onPressed: _busy ? null : _finish,
+            ),
+          ),
+        ],
       ],
     ];
 
@@ -933,7 +1097,16 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
                       FsSpacing.page,
                       FsSpacing.pageBottom,
                     ),
-                    sliver: SliverList(delegate: SliverChildListDelegate(rows)),
+                    sliver: reordering
+                        ? SliverMainAxisGroup(
+                            slivers: <Widget>[
+                              SliverList(
+                                delegate: SliverChildListDelegate(rows),
+                              ),
+                              _orderList(blocks, colors),
+                            ],
+                          )
+                        : SliverList(delegate: SliverChildListDelegate(rows)),
                   ),
                 ],
               ),
@@ -941,6 +1114,43 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
           ],
         );
       },
+    );
+  }
+
+  /// The short rows he reorders: one for each block, dragged by its
+  /// handle. Each row also has the actions a screen reader offers for a
+  /// list in an order: Move up, Move down, Move to the start and Move to
+  /// the end.
+  Widget _orderList(List<List<SessionExercise>> blocks, FsColors colors) {
+    return SliverReorderableList(
+      itemCount: blocks.length,
+      onReorderStart: (int place) {
+        _forgetPickedUp();
+        _pickedUp = blocks[place].first.id;
+        _pickedUpAt = place;
+      },
+      onReorderEnd: (int insertAt) {
+        // A move follows unless it was dropped where it was picked up.
+        final at = _pickedUpAt;
+        final moves = at != null && insertAt != at && insertAt != at + 1;
+        final picked = _pickedUp;
+        _forgetPickedUp();
+        if (moves) _dropping = picked;
+      },
+      onReorderItem: _moveBlock,
+      proxyDecorator: (Widget child, int index, Animation<double> animation) =>
+          Material(
+            color: colors.surfaceRaised,
+            elevation: 6,
+            shadowColor: colors.background,
+            child: child,
+          ),
+      itemBuilder: (BuildContext context, int place) => _OrderBlock(
+        key: ValueKey<String>('fs-order-block-${blocks[place].first.id}'),
+        place: place,
+        count: blocks.length,
+        block: blocks[place],
+      ),
     );
   }
 
@@ -981,6 +1191,169 @@ class _RenderReportsHeight extends RenderProxyBox {
     super.performLayout();
     onHeight(size.height);
   }
+}
+
+/// One short row of the list he reorders: an exercise, or the two lifts
+/// of the superset as one block, with the handle he drags it by. A screen
+/// reader hears its names and its place, and the actions the list gives
+/// it.
+class _OrderBlock extends StatelessWidget {
+  const _OrderBlock({
+    super.key,
+    required this.place,
+    required this.count,
+    required this.block,
+  });
+
+  /// Where the block stands among the blocks, from 0.
+  final int place;
+  final int count;
+
+  /// One exercise, or the superset's lifts in their own order.
+  final List<SessionExercise> block;
+
+  bool get _superset => block.length > 1;
+
+  String get _spoken {
+    final names = _superset
+        ? 'Superset: ${block.map((e) => e.name).join(', then ')}'
+        : block.single.name;
+    return '$names, ${place + 1} of $count';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = FsColors.of(context);
+    final nameStyle = FsWorkoutText.exerciseName.copyWith(color: colors.text);
+    return Semantics(
+      key: ValueKey<String>('fs-order-$place'),
+      label: _spoken,
+      child: ExcludeSemantics(
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            border: Border(
+              top: BorderSide(color: colors.hairline),
+              left: _superset
+                  ? BorderSide(color: colors.accent, width: 3)
+                  : BorderSide.none,
+            ),
+          ),
+          child: Padding(
+            padding: EdgeInsets.only(left: _superset ? 10 : 0),
+            child: Row(
+              children: <Widget>[
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        if (_superset) ...<Widget>[
+                          FsLabelCaps(
+                            'Superset',
+                            style: FsWorkoutText.statLabel,
+                            color: colors.accent,
+                          ),
+                          const SizedBox(height: 6),
+                        ],
+                        for (var i = 0; i < block.length; i++) ...<Widget>[
+                          if (i > 0) const SizedBox(height: 6),
+                          if (_superset)
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: <Widget>[
+                                DecoratedBox(
+                                  decoration: BoxDecoration(
+                                    border: Border.all(color: colors.accent),
+                                    borderRadius: BorderRadius.circular(
+                                      FsRadius.base,
+                                    ),
+                                  ),
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 6,
+                                      vertical: 2,
+                                    ),
+                                    child: Text(
+                                      'A${i + 1}',
+                                      style: FsWorkoutText.setLabel.copyWith(
+                                        color: colors.accent,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(block[i].name, style: nameStyle),
+                                ),
+                              ],
+                            )
+                          else
+                            Text(block[i].name, style: nameStyle),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                // The handle starts a drag at a touch, with no wait,
+                // anywhere in its box, not only on the lines drawn in it.
+                ReorderableDragStartListener(
+                  key: ValueKey<String>('fs-order-handle-$place'),
+                  index: place,
+                  child: ColoredBox(
+                    color: const Color(0x00000000),
+                    child: SizedBox.square(
+                      dimension: FsSizes.buttonHeight,
+                      child: Center(
+                        child: _HandleMark(color: colors.textMuted),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The three short lines of a drag handle.
+class _HandleMark extends StatelessWidget {
+  const _HandleMark({required this.color});
+
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return CustomPaint(
+      size: const Size(22, 16),
+      painter: _HandlePainter(color: color),
+    );
+  }
+}
+
+class _HandlePainter extends CustomPainter {
+  const _HandlePainter({required this.color});
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = 2
+      ..strokeCap = StrokeCap.round;
+    for (final y in <double>[1, size.height / 2, size.height - 1]) {
+      canvas.drawLine(Offset(1, y), Offset(size.width - 1, y), paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_HandlePainter oldDelegate) => oldDelegate.color != color;
 }
 
 /// A small line under the title that says where things stand.
@@ -1399,9 +1772,10 @@ class _LiveExercise extends StatelessWidget {
           )
         else ...<Widget>[
           for (var i = 0; i < exercise.sets.length; i++) ...<Widget>[
-            // Keyed by the set, as the Remove under it is: a row then
-            // keeps its boxes, and the keyboard he has open in one,
-            // when a Remove above it comes or goes.
+            // Keyed by the set, as the Remove under it is, and so are the
+            // boxes in it: a row then keeps its boxes, and the keyboard he
+            // has open in one, when a Remove above it comes or goes or the
+            // exercise moves to another place.
             _Closed(
               key: ValueKey<String>('fs-set-row-${exercise.sets[i].id}'),
               closed: closed,
@@ -1410,7 +1784,6 @@ class _LiveExercise extends StatelessWidget {
                 // keyboard focus and no screen-reader action.
                 removing: removing.contains(exercise.sets[i].id),
                 child: _SetRow(
-                  key: ValueKey<String>('fs-set-$index-$i'),
                   exerciseIndex: index,
                   setIndex: i,
                   exercise: exercise,
@@ -1586,7 +1959,6 @@ class _LastTimeLine extends StatelessWidget {
 /// fills once the set is logged. The prototype's `.setrow`.
 class _SetRow extends StatelessWidget {
   const _SetRow({
-    super.key,
     required this.exerciseIndex,
     required this.setIndex,
     required this.exercise,
@@ -1665,7 +2037,8 @@ class _SetRow extends StatelessWidget {
           const SizedBox(width: 6),
           Expanded(
             child: FsNumberField(
-              key: ValueKey<String>('fs-reps-$exerciseIndex-$setIndex'),
+              key: ValueKey<String>('fs-reps-${set.id}'),
+              place: 'fs-reps-$exerciseIndex-$setIndex',
               value: set.reps?.toDouble(),
               onChanged: onReps,
               semanticLabel: '$label ${timed ? 'seconds' : 'reps'}',
@@ -1682,7 +2055,8 @@ class _SetRow extends StatelessWidget {
           Expanded(
             child: switch (exercise.weightMode) {
               WeightMode.required => FsNumberField(
-                key: ValueKey<String>('fs-weight-$exerciseIndex-$setIndex'),
+                key: ValueKey<String>('fs-weight-${set.id}'),
+                place: 'fs-weight-$exerciseIndex-$setIndex',
                 value: set.weightLb,
                 onChanged: onWeight,
                 semanticLabel: '$label weight in pounds',
@@ -1692,7 +2066,8 @@ class _SetRow extends StatelessWidget {
                 invalid: needsFixing && set.weightLb == null,
               ),
               WeightMode.optional => FsNumberField(
-                key: ValueKey<String>('fs-weight-$exerciseIndex-$setIndex'),
+                key: ValueKey<String>('fs-weight-${set.id}'),
+                place: 'fs-weight-$exerciseIndex-$setIndex',
                 value: set.weightLb,
                 onChanged: onWeight,
                 semanticLabel:

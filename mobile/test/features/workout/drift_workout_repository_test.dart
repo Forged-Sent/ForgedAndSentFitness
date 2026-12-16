@@ -8,6 +8,7 @@ import 'package:forged_and_sent/src/features/today/data/drift_day_repository.dar
 import 'package:forged_and_sent/src/features/today/domain/completion_event.dart';
 import 'package:forged_and_sent/src/features/workout/data/drift_workout_repository.dart';
 import 'package:forged_and_sent/src/features/workout/domain/workout_plan.dart';
+import 'package:forged_and_sent/src/features/workout/domain/workout_session.dart';
 import 'package:forged_and_sent/src/storage/app_database.dart';
 import 'package:forged_and_sent/src/storage/native_storage.dart';
 
@@ -167,6 +168,62 @@ void main() {
           .first)!;
       expect(session.superset, <int>[0, 1]);
       expect(session.supersetLabels, <String?>['A1', 'A2']);
+    });
+
+    test('reorder the exercises, close the database, reopen: the new order '
+        'and the superset mark at its new places are still with the session '
+        '(decision 2026-12-05-reorder-exercises, A)', () async {
+      final folder = await temporaryFolder();
+      final first = await openLocalStoreIn(folder, background: false);
+      final owner = first.ownerId;
+      await first.workouts.startSession(
+        newSession(
+          's1',
+          DateTime(2026, 11, 12, 18, 10),
+          owner: owner,
+          superset: <int>[0, 1],
+          exercises: <SessionExercise>[
+            exercise(
+              's1-curl',
+              position: 0,
+              movementId: 'Cable Curl',
+              prescription: 'Superset A1: 3 x 12 (RIR 3). Go straight to A2',
+            ),
+            exercise(
+              's1-triceps',
+              position: 1,
+              movementId: 'Overhead Triceps Extension',
+              prescription: 'Superset A2: 3 x 12 (RIR 3). Rest 45 to 60 sec',
+            ),
+            exercise('s1-squat', position: 2, movementId: 'Back Squat'),
+          ],
+        ),
+      );
+      await first.workouts.setReps('s1-squat-s0', 5);
+      expect(
+        await first.workouts.reorderExercises('s1', <String>[
+          's1-squat',
+          's1-curl',
+          's1-triceps',
+        ]),
+        isTrue,
+      );
+      await first.close();
+
+      final reopened = await openLocalStoreIn(folder, background: false);
+      addTearDown(reopened.close);
+
+      final session = (await reopened.workouts
+          .watchSession(owner, nov12)
+          .first)!;
+      expect(session.exercises.map((e) => (e.id, e.position)), <(String, int)>[
+        ('s1-squat', 0),
+        ('s1-curl', 1),
+        ('s1-triceps', 2),
+      ]);
+      expect(session.exercises.first.sets.first.reps, 5);
+      expect(session.superset, <int>[1, 2]);
+      expect(session.supersetLabels, <String?>[null, 'A1', 'A2']);
     });
 
     test('add two sets, remove one, close the database, reopen: the rows '

@@ -346,7 +346,7 @@
       "type": "decision",
       "label": "Reordering exercises: for that session only, and do the two lifts of a superset move as one?",
       "waitingOn": "maintainer-decision",
-      "detail": "Asked for on 2026-11-21. In an open record: A: that session only, a superset moves as one (Claude's pick). B: that session only, each lift alone. C: kept in the plan for later weeks.",
+      "detail": "Decided 2026-12-12: A, a new order holds for that session only, and the two lifts of a superset move together as one block; next week the plan's order comes back. The other choices were B, each lift moves alone and a split superset stops being one, and C, the new order kept in the plan for later weeks. Asked for on 2026-11-21.",
       "prompts": [
         "p17"
       ],
@@ -355,6 +355,22 @@
       "evidence": [
         {
           "path": "docs/decisions/2026-12-05-reorder-exercises.md"
+        }
+      ]
+    },
+    {
+      "id": "reorder-later-weeks",
+      "type": "decision",
+      "label": "Can he keep a new order of a workout's exercises for the same workout in later weeks, and when?",
+      "waitingOn": "maintainer-decision",
+      "detail": "From the maintainer's note with his answer to reorder. In an open record: A: after plan setup (FNS-007) is built, he can keep the order and the same workout opens in his order later; until then it holds for that session only (Claude's pick). B: built now, kept on the phone apart from his plan, with a schema change. C: never.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-12-keep-a-new-exercise-order-for-later-weeks.md",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-12-keep-a-new-exercise-order-for-later-weeks.md"
         }
       ]
     },
@@ -4074,12 +4090,35 @@
         },
         {
           "label": "Reorder exercises",
-          "state": "remaining",
+          "state": "built",
+          "source": "mobile/lib/src/features/workout/domain/exercise_order.dart",
           "work": [
             "Reorder exercises within a workout"
           ],
+          "tests": [
+            {
+              "path": "mobile/test/features/workout/exercise_order_test.dart",
+              "contains": "the superset moves as one block, in its own order"
+            },
+            {
+              "path": "mobile/test/features/workout/workout_page_test.dart",
+              "contains": "a screen reader moves an exercise with Move up and Move"
+            },
+            {
+              "path": "mobile/test/features/workout/workout_page_test.dart",
+              "contains": "he drags an exercise by its handle to another place"
+            },
+            {
+              "path": "mobile/test/features/workout/drift_workout_repository_test.dart",
+              "contains": "reorder the exercises, close the database, reopen"
+            }
+          ]
+        },
+        {
+          "label": "Keep a new order of the exercises for later weeks",
+          "state": "remaining",
           "blockedBy": [
-            "reorder"
+            "reorder-later-weeks"
           ]
         },
         {
