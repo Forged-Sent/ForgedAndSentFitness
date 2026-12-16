@@ -61,7 +61,11 @@ class MemoryDayRepository implements DayRepository {
     // The event that sets the box at the moment of the write, whatever the
     // tap was prepared against: a tap prepared against an older state
     // still replaces the winner, and so always takes effect.
-    final replaces = current?.latestEventId;
+    // A box that is done already and finished again ([DayRepository.record]'s
+    // alsoInState) has nothing to replace: the event starts its own chain.
+    final replaces = (current?.done ?? false) == event.done
+        ? null
+        : current?.latestEventId;
     final previous = replaces == null ? null : _held(replaces);
     _store(
       event.withChain(

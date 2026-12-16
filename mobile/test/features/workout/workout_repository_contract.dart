@@ -3,6 +3,7 @@ import 'package:forged_and_sent/src/core/local_date.dart';
 import 'package:forged_and_sent/src/core/send_state.dart';
 import 'package:forged_and_sent/src/features/today/data/day_repository.dart';
 import 'package:forged_and_sent/src/features/today/domain/completion_event.dart';
+import 'package:forged_and_sent/src/features/today/domain/rule_r2.dart';
 import 'package:forged_and_sent/src/features/workout/data/workout_repository.dart';
 import 'package:forged_and_sent/src/features/workout/domain/prescription.dart';
 import 'package:forged_and_sent/src/features/workout/domain/workout_plan.dart';
@@ -1471,6 +1472,17 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
       expect(events.map((e) => e.id), unorderedEquals(ids));
       expect(events.every((e) => e.done), isTrue);
       expect(await workoutBox(nov12), isTrue);
+      // Rule R2 confirms both, whichever of them another phone gets first.
+      final byId = <String, CompletionEvent>{for (final e in events) e.id: e};
+      expect(
+        standingsOf(events, (String id) => byId[id]).values,
+        everyElement(EventStanding.confirmed),
+      );
+      for (final event in events) {
+        expect(standingsOf(<CompletionEvent>[event], (_) => null).values, [
+          EventStanding.confirmed,
+        ]);
+      }
 
       // Finishing either again stores nothing more.
       expect(

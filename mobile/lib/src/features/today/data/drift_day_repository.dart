@@ -77,7 +77,11 @@ class DriftDayRepository implements DayRepository {
       // The tap replaces the event that sets the box at the moment of this
       // write, whatever it was prepared against, and its chain is one
       // longer (rule R2), so it is the box's winner and always takes effect.
-      final replaces = current?.latestEventId;
+      // A box that is done already and finished again ([DayRepository.record]'s
+      // alsoInState) has nothing to replace: the event starts its own chain.
+      final replaces = (current?.done ?? false) == event.done
+          ? null
+          : current?.latestEventId;
       final previous = replaces == null ? null : await _row(replaces);
       await _insert(
         event.withChain(
