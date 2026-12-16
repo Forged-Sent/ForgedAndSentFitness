@@ -52,10 +52,11 @@ Proposed acceptance, for whatever the first release holds:
 - **Fasting today** is one switch for the day. It checks no box, is never scored, and the app says nothing about how to fast. "Ask the brothers to pray" (Q3) waits on S4b.
 - **Calories** still reads "Not active yet".
 - **After midnight**, a tap on yesterday's page is saved on neither day. The page moves to the new day and says so, as Amen does. If the day turns while he taps nothing, the page shows the new day without a notice. While the new day is being read, neither Today nor Fuel shows yesterday's numbers.
+- **Private** means the app sends it nowhere. The phone's own backup may hold a copy of the app's database, as [FNS-002](../today-devotional/feature.md) says of the whole of it.
 - **Stored** in the settings table the phone already has, so the database does not change: one row for a day's water, one for a fast, one for the goal. The tables the design page proposes are not added.
 - **Hydrate records no completion event.** Completion events are what S4a sends to his account, and Hydrate comes from private totals. So Today works it out from Fuel each time, and an earlier day's Hydrate is shown nowhere.
 - **Today's contract.** FNS-002 as approved says Hydrate is not active yet. If the boxes record is answered with A, that line changes with it, before this is merged.
-- **A stored row that holds something the app could not have written** counts as nothing, and the next change writes over it. He is not told. If Fuel or his goal cannot be read at all, Today, Fuel and Settings say so.
+- **A stored row that holds something the app could not have written** counts as nothing, and the next change writes over it. He is not told. If the day's water or his goal cannot be read at all, Hydrate on Today and Fuel say so; Settings says so for the goal, which is all it shows. The rest of Today does not wait for Fuel.
 - **Not built:** the manual export, which does not exist yet for any data.
 
 **Tests:** `mobile/test/features/fuel/`: both stores by one contract, close and reopen on a real SQLite file, the page, Settings' goal, Today's box, privacy, a screen reader, and 1.3 and 3.12 times the text size. Golden images of Fuel, **not approved**, are in its `goldens/` folder.

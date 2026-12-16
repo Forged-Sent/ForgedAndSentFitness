@@ -22,6 +22,7 @@ class BoxView {
     required this.done,
     this.noWorkout,
     this.water,
+    this.waterLoading = false,
   });
 
   final DayBox box;
@@ -36,9 +37,10 @@ class BoxView {
   /// and for a box that is checked.
   final String? noWorkout;
 
-  /// For Hydrate only: today's water and his goal, or null if Fuel could
-  /// not be read.
+  /// For Hydrate only: today's water and his goal, or null while they are
+  /// being read ([waterLoading]) and if they could not be.
   final ({int waterOz, int? goalOz})? water;
+  final bool waterLoading;
 
   /// Whether the day asks for this box.
   bool get toDo => noWorkout == null;
@@ -146,7 +148,8 @@ class TodayViewModel extends AsyncNotifier<TodayView> {
     final showPoints = await ref.watch(showPreviewPointsProvider.future);
     final noWorkout = await ref.watch(dayWithoutWorkoutProvider.future);
 
-    final water = await ref.watch(hydrateProvider.future);
+    final hydrate = ref.watch(hydrateProvider);
+    final water = hydrate.value;
 
     bool isDone(DayBox box) => box.fromWater
         ? water != null &&
@@ -165,6 +168,7 @@ class TodayViewModel extends AsyncNotifier<TodayView> {
                 ? noWorkout
                 : null,
             water: box.fromWater ? water : null,
+            waterLoading: box.fromWater && hydrate.isLoading,
           ),
       ],
       record: record,

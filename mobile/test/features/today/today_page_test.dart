@@ -169,7 +169,7 @@ void main() {
   ) async {
     await pumpApp(tester);
 
-    for (final id in <String>['t_devo', ..._inactive]) {
+    for (final id in <String>['t_devo', 't_water', ..._inactive]) {
       expect(_row(tester, id).points, isNull, reason: id);
     }
     expect(find.textContaining('PTS'), findsNothing);

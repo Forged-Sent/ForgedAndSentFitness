@@ -299,6 +299,8 @@ class _BoxesCard extends StatelessWidget {
         title: box.title,
         subtitle: boxView.done
             ? 'Water goal met'
+            : boxView.waterLoading
+            ? 'Loading…'
             : water == null
             ? 'Your water could not be read. Tap to open Fuel'
             : goal == null

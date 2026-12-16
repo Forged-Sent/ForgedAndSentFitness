@@ -28,12 +28,16 @@ class _WaterGoalCardState extends ConsumerState<WaterGoalCard> {
   /// A new, empty box after each goal saved.
   int _stored = 0;
 
+  /// The store the card last showed: another one is another man's, and what
+  /// was typed for the first is not carried over.
+  LocalStore? _store;
+
   Future<void> _save(int? goalOz) async {
     final typed = _typed;
     final saved = await ref.read(waterGoalSaveProvider.notifier).save(goalOz);
-    // Only what was in the box when he tapped is cleared, not what he has
-    // typed since.
-    if (!mounted || !saved || _typed != typed) return;
+    // Only the goal that was saved is cleared from the box: not what he has
+    // typed since, nor what stands there when he removes the old goal.
+    if (!mounted || !saved || goalOz == null || _typed != typed) return;
     setState(() {
       _typed = null;
       _stored++;
@@ -43,9 +47,16 @@ class _WaterGoalCardState extends ConsumerState<WaterGoalCard> {
   @override
   Widget build(BuildContext context) {
     final colors = FsColors.of(context);
+    final store = ref.watch(localStoreProvider);
+    if (!identical(store, _store)) {
+      _store = store;
+      _typed = null;
+      _stored++;
+    }
     final goal = ref.watch(waterGoalProvider);
-    final goalOz = goal.value;
-    final known = goal.hasValue && !goal.hasError;
+    // A goal kept from before a new reading may be another man's.
+    final known = goal.hasValue && !goal.hasError && !goal.isLoading;
+    final goalOz = known ? goal.value : null;
     final (:saving, :failed) = ref.watch(waterGoalSaveProvider);
     final typed = _typed?.round() ?? 0;
     return FsCard(
@@ -57,7 +68,7 @@ class _WaterGoalCardState extends ConsumerState<WaterGoalCard> {
           Text(
             goal.hasError
                 ? 'Your goal could not be read on this phone.'
-                : goal.isLoading && !goal.hasValue
+                : goal.isLoading
                 ? 'Loading…'
                 : goalOz == null
                 ? 'No daily goal set.'
@@ -123,7 +134,7 @@ class _WaterGoalCardState extends ConsumerState<WaterGoalCard> {
             ),
           ],
           const SizedBox(height: 8),
-          if (!ref.watch(localStoreProvider).days.durable) ...<Widget>[
+          if (!store.days.durable) ...<Widget>[
             Text(
               notSavedNotice,
               style: FsText.bodySmall.copyWith(color: colors.danger),
@@ -133,7 +144,7 @@ class _WaterGoalCardState extends ConsumerState<WaterGoalCard> {
           Text(
             'The number is yours: the app suggests none. Hydrate on Today '
             'checks itself when your water in Fuel reaches it. Private, and '
-            'it stays on this phone.',
+            'the app sends it nowhere.',
             style: FsText.bodySmall.copyWith(color: colors.textMuted),
           ),
         ],

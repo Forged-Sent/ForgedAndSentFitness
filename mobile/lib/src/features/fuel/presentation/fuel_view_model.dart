@@ -19,30 +19,35 @@ final waterGoalProvider = StreamProvider<int?>((ref) {
 }, retry: (retryCount, error) => null);
 
 /// What Today's Hydrate box is worked out from: today's total and his goal.
-/// Null if Fuel cannot be read. Today must still open then, and Fuel is
-/// where that failure shows.
-final hydrateProvider = FutureProvider<({int waterOz, int? goalOz})?>((
+/// It is not waited for: while Fuel is being read, or cannot be, the rest
+/// of Today stands. Fuel is where a failure shows.
+final hydrateProvider = Provider<AsyncValue<({int waterOz, int? goalOz})>>((
   ref,
-) async {
-  final today = ref.watch(todayDateProvider);
-  try {
-    final day = await ref.watch(fuelDayProvider(today).future);
-    final goal = await ref.watch(waterGoalProvider.future);
-    return (waterOz: day.waterOz, goalOz: goal);
-  } catch (_) {
-    return null;
-  }
+) {
+  final day = ref.watch(fuelDayProvider(ref.watch(todayDateProvider)));
+  final goal = ref.watch(waterGoalProvider);
+  // A value kept from before a new reading may be another man's.
+  if (day.isLoading || goal.isLoading) return const AsyncLoading();
+  return switch ((day, goal)) {
+    (AsyncData(value: final day), AsyncData(value: final goalOz)) => AsyncData((
+      waterOz: day.waterOz,
+      goalOz: goalOz,
+    )),
+    _ => AsyncError(StateError('Fuel could not be read.'), StackTrace.empty),
+  };
 });
 
 /// Everything the Fuel tab shows.
 class FuelView {
   const FuelView({
+    required this.ownerId,
     required this.date,
     required this.day,
     required this.goalOz,
     required this.durable,
   });
 
+  final String ownerId;
   final LocalDate date;
   final FuelDay day;
   final int? goalOz;
@@ -76,6 +81,7 @@ class FuelViewModel extends AsyncNotifier<FuelView> {
     final date = ref.watch(todayDateProvider);
     final store = ref.watch(localStoreProvider);
     return FuelView(
+      ownerId: store.ownerId,
       date: date,
       day: await ref.watch(fuelDayProvider(date).future),
       goalOz: await ref.watch(waterGoalProvider.future),

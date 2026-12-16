@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../app/local_store.dart';
 import '../../../core/clock.dart';
 import '../../../core/local_date.dart';
 import '../../../design/fs_button.dart';
@@ -52,6 +53,14 @@ class _FuelPageState extends ConsumerState<FuelPage> {
   double? _typed;
   LocalDate? _typedOn;
 
+  /// Which typing the amount in the box is: one more each time he types, and
+  /// after it is added. An "Add" of an earlier one does nothing.
+  int _draft = 0;
+
+  /// The store the page last showed. Another one is another man's: what was
+  /// typed and said for the first is not carried over.
+  LocalStore? _store;
+
   /// Counts the amounts added from the box: a new box, empty, after each.
   int _added = 0;
 
@@ -60,38 +69,48 @@ class _FuelPageState extends ConsumerState<FuelPage> {
   int _pending = 0;
   bool get _saving => _pending > 0;
 
-  /// What went wrong, and on which card, or null. It stays until a change
-  /// made after it is saved.
-  ({bool water, String text})? _problem;
+  /// What went wrong with his water, and with his fast, or null. Each stays
+  /// until a change of the same kind made after it is saved.
+  String? _waterProblem;
+  String? _fastProblem;
+
+  /// How many changes have gone wrong.
+  int _failures = 0;
 
   Future<void> _change(
     Future<FuelChange> Function(FuelViewModel fuel) change, {
     required bool water,
-    int? typed,
+    int? draft,
   }) async {
     // The amount in the box is added once, however fast he taps "Add".
-    if (typed != null && _saving) return;
-    // What this tap may clear: not a failure of one still on its way.
-    final before = _problem;
+    if (draft != null && (_saving || draft != _draft)) return;
+    final store = _store;
+    final failures = _failures;
     setState(() => _pending++);
     final result = await change(ref.read(fuelViewModelProvider.notifier));
-    if (!mounted) return;
+    if (!mounted || !identical(store, _store)) return;
     setState(() {
       _pending--;
-      switch (result) {
-        case FuelChange.saved:
-          if (identical(_problem, before)) _problem = null;
-        case FuelChange.newDay:
-          _problem = (water: water, text: fuelNewDayNotice);
-        case FuelChange.failed:
-          _problem = (water: water, text: fuelNotSavedNotice);
+      final problem = switch (result) {
+        FuelChange.saved => null,
+        FuelChange.newDay => fuelNewDayNotice,
+        FuelChange.failed => fuelNotSavedNotice,
+      };
+      if (problem != null) _failures++;
+      // A saved change clears what went wrong before he made it, not what
+      // went wrong since.
+      if (problem != null || failures == _failures) {
+        if (water) {
+          _waterProblem = problem;
+        } else {
+          _fastProblem = problem;
+        }
       }
       // Only what was added is cleared, not what he has typed since.
-      if (result == FuelChange.saved && typed != null) {
-        if (_typed?.round() == typed) {
-          _typed = null;
-          _added++;
-        }
+      if (result == FuelChange.saved && draft == _draft) {
+        _typed = null;
+        _added++;
+        _draft++;
       }
     });
   }
@@ -101,8 +120,22 @@ class _FuelPageState extends ConsumerState<FuelPage> {
     final state = ref.watch(fuelViewModelProvider);
     // While a change is on its way the last view stays on screen, but never
     // into the next day: his water yesterday is not today's.
+    // Nor is another man's: with another store the page starts afresh.
+    final store = ref.watch(localStoreProvider);
+    if (!identical(store, _store)) {
+      _store = store;
+      _typed = null;
+      _draft++;
+      _added++;
+      _pending = 0;
+      _waterProblem = _fastProblem = null;
+    }
     final last = state.value;
-    final view = last?.date == ref.watch(todayDateProvider) ? last : null;
+    final view =
+        last?.date == ref.watch(todayDateProvider) &&
+            last?.ownerId == store.ownerId
+        ? last
+        : null;
     return ListView(
       padding: EdgeInsets.zero,
       children: <Widget>[
@@ -144,17 +177,15 @@ class _FuelPageState extends ConsumerState<FuelPage> {
   }
 
   Widget _problemLine(BuildContext context, {required bool water}) {
-    final problem = _problem;
-    if (problem == null || problem.water != water) {
-      return const SizedBox.shrink();
-    }
+    final problem = water ? _waterProblem : _fastProblem;
+    if (problem == null) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Semantics(
         container: true,
         liveRegion: true,
         child: Text(
-          problem.text,
+          problem,
           key: const ValueKey<String>('fs-fuel-problem'),
           style: FsText.bodySmall.copyWith(color: FsColors.of(context).danger),
         ),
@@ -169,6 +200,7 @@ class _FuelPageState extends ConsumerState<FuelPage> {
     final goal = view.goalOz;
     final draft = _typedOn == view.date ? _typed : null;
     final typed = draft?.round() ?? 0;
+    final shownDraft = _draft;
     return FsCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -255,6 +287,7 @@ class _FuelPageState extends ConsumerState<FuelPage> {
                   onChanged: (double? value) => setState(() {
                     _typed = value;
                     _typedOn = view.date;
+                    _draft++;
                   }),
                   semanticLabel: 'Ounces to add',
                   hint: 'oz',
@@ -269,7 +302,7 @@ class _FuelPageState extends ConsumerState<FuelPage> {
                     ? null
                     : () => _change(
                         water: true,
-                        typed: typed,
+                        draft: shownDraft,
                         (fuel) => fuel.changeWater(view.date, typed),
                       ),
               ),
@@ -332,8 +365,8 @@ class _FuelPageState extends ConsumerState<FuelPage> {
           ),
           _problemLine(context, water: false),
           Text(
-            'Private. It stays on this phone, is never scored and checks no '
-            'box on Today.',
+            'Private. The app sends it nowhere, never scores it, and it '
+            'checks no box on Today.',
             style: FsText.bodySmall.copyWith(color: colors.textMuted),
           ),
         ],

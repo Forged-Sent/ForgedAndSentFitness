@@ -40,6 +40,7 @@ void main() {
         for (final key in <String>[
           'fuel_water:a:${_today.iso}',
           'fuel_water_goal:a',
+          'fuel_fast:a:${_today.iso}',
         ]) {
           await database
               .into(database.appSettings)
@@ -54,7 +55,13 @@ void main() {
         );
         expect(await fuel.watchWaterGoal('a').first, isNull, reason: damaged);
         await fuel.changeWater('a', _today, 8);
-        expect((await fuel.watchDay('a', _today).first).waterOz, 8);
+        await fuel.setFasting('a', _today, true);
+        expect(
+          await fuel.watchDay('a', _today).first,
+          const FuelDay(waterOz: 8, fasting: true),
+        );
+        await fuel.setWaterGoal('a', 64);
+        expect(await fuel.watchWaterGoal('a').first, 64);
       }
     });
   });
