@@ -595,6 +595,46 @@ void main() {
       expect(_saveFailed, findsNothing);
     });
 
+    testWidgets('he types in a later exercise while it is being removed: his '
+        'keyboard stays and so does what he typed', (tester) async {
+      final (app, index) = await _withCurl(tester);
+      await _openSheet(tester);
+      await _pick(tester, 'goblet', 'Goblet Squat');
+      await tapVisible(tester, _add);
+      final workouts = app.store.workouts as TestWorkoutRepository;
+      workouts.hold();
+      await typeNumber(tester, repsField(0, 0), '5');
+      await showOnWorkoutPage(tester, _removeExercise(index));
+      await tester.tap(_removeExercise(index));
+      await tester.pump();
+      await typeNumber(tester, repsField(index + 1, 0), '1');
+      tester.testTextInput.enterText('12');
+      await tester.pump();
+
+      workouts.release();
+      for (var i = 0; i < 20; i++) {
+        await tester.pump(const Duration(milliseconds: 20));
+        expect(tester.testTextInput.isVisible, isTrue, reason: 'frame $i');
+        expect(
+          tester
+              .widget<EditableText>(
+                find.byWidgetPredicate(
+                  (Widget w) => w is EditableText && w.focusNode.hasFocus,
+                ),
+              )
+              .controller
+              .text,
+          '12',
+          reason: 'frame $i',
+        );
+      }
+      await tester.pumpAndSettle();
+      final exercises = await _stored(app, tester);
+      expect(exercises, hasLength(index + 1));
+      expect(exercises.last.movementId, 'Goblet Squat');
+      expect(exercises.last.sets.first.reps, 12);
+    });
+
     testWidgets('he leaves while it waits behind another change: it is '
         'removed all the same, and the page he comes back to keeps it closed '
         'until then', (tester) async {
@@ -648,6 +688,38 @@ void main() {
       expect((await _stored(app, tester)).last.sets.first.reps, 10);
     });
 
+    testWidgets('he types in it, leaves, comes back and removes it before '
+        'what he typed is stored, and that fails: it is kept, and he is told', (
+      tester,
+    ) async {
+      final (app, index) = await _withCurl(tester);
+      final workouts = app.store.workouts as TestWorkoutRepository;
+      workouts.hold();
+      await typeNumber(tester, repsField(index, 0), '10');
+      tester.state<ScrollableState>(workoutScrollable).position.jumpTo(0);
+      await tester.pump();
+      await tester.tap(find.text('‹ BACK'));
+      await tester.pumpAndSettle();
+      await openTodaysWorkout(tester);
+      await showOnWorkoutPage(tester, _removeExercise(index));
+      await tester.tap(_removeExercise(index));
+      await tester.pump();
+
+      workouts.failNextWrite = true;
+      workouts.release();
+      await tester.pumpAndSettle();
+      expect(await _stored(app, tester), hasLength(index + 1));
+      tester.state<ScrollableState>(workoutScrollable).position.jumpTo(0);
+      await tester.pumpAndSettle();
+      expect(_saveFailed, findsOneWidget);
+
+      // Told of it, he can still remove it: nothing of his is on its way.
+      await showOnWorkoutPage(tester, _removeExercise(index));
+      await tester.tap(_removeExercise(index));
+      await tester.pumpAndSettle();
+      expect(await _stored(app, tester), hasLength(index));
+    });
+
     testWidgets('a removal that failed is still said after a set is added '
         'to it, and no longer once he enters something', (tester) async {
       final (app, index) = await _withCurl(tester);
@@ -693,6 +765,8 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     workouts.release();
     await tester.pumpAndSettle();
+    // Nothing was asked of the store: it was the page that took nothing.
+    expect(workouts.exerciseRemovals, 0);
     expect(_key('fs-workout-locked'), findsOneWidget);
     expect(await _stored(app, tester), hasLength(index + 1));
   });
@@ -768,13 +842,22 @@ void main() {
     await tester.pumpAndSettle();
     tester.semantics.tap(find.semantics.byLabel(RegExp('^Barbell Curl')));
     await tester.pumpAndSettle();
-    for (final name in <String>['Sets', 'Reps per set', 'Rest in seconds']) {
-      expect(find.bySemanticsLabel(RegExp('^$name')), findsOneWidget);
+    for (final (name, text) in <(String, String)>[
+      ('Sets', '2'),
+      ('Reps per set', '12'),
+      ('Rest in seconds', '120'),
+    ]) {
+      tester.semantics.tap(find.semantics.byLabel(RegExp('^$name')));
+      await tester.pump();
+      tester.testTextInput.enterText(text);
+      await tester.pumpAndSettle();
     }
     tester.semantics.tap(find.semantics.byLabel('Add to workout'));
     await tester.pumpAndSettle();
     expect(_sheet, findsNothing);
-    expect((await _stored(app, tester)).last.name, 'Barbell Curl');
+    final added = (await _stored(app, tester)).last;
+    expect(added.name, 'Barbell Curl');
+    expect(added.prescription, '2 x 12 (rest 120 sec)');
   });
 
   testWidgets('while the workout is being finished, Add exercise takes '

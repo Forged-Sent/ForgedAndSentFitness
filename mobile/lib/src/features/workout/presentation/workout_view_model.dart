@@ -204,6 +204,35 @@ class WorkoutWrites {
     return result;
   }
 
+  /// As [add], for the [field] of the set [setId]. While it is on its way
+  /// [lastFor] has its answer, on whichever page he made it.
+  Future<bool> addToSet(
+    LocalDate day,
+    String setId,
+    String field,
+    Future<void> Function() write,
+  ) {
+    final result = add(day, write);
+    final key = (setId, field);
+    _sets[key] = result;
+    unawaited(
+      result.then((_) {
+        if (identical(_sets[key], result)) _sets.remove(key);
+      }),
+    );
+    return result;
+  }
+
+  final Map<(String, String), Future<bool>> _sets =
+      <(String, String), Future<bool>>{};
+
+  /// The answers still to come for the last change to each box of the sets
+  /// [setIds].
+  List<Future<bool>> lastFor(Set<String> setIds) => <Future<bool>>[
+    for (final MapEntry(key: (id, _), value: answer) in _sets.entries)
+      if (setIds.contains(id)) answer,
+  ];
+
   /// Completes once every change made so far to the session of [day] has
   /// had its turn, whichever page made it.
   Future<void> settled(LocalDate day) => _waiting[day] ?? Future<void>.value();
@@ -246,6 +275,30 @@ class ExercisesLeaving extends Notifier<Set<String>> {
 final exercisesLeavingProvider =
     NotifierProvider<ExercisesLeaving, Set<String>>(ExercisesLeaving.new);
 
+/// The sessions he has confirmed Finish for, by id, from then until the
+/// answer is that one was not finished. One that was keeps its place here.
+///
+/// Like [ExercisesLeaving] it outlives the workout page: he can leave and
+/// open it again while the finish waits its turn, and the finished workout
+/// would drop what he typed then.
+class WorkoutsFinishing extends Notifier<Set<String>> {
+  @override
+  Set<String> build() {
+    ref.watch(localStoreProvider);
+    return const <String>{};
+  }
+
+  void _add(String id) => state = <String>{...state, id};
+
+  void _stays(String id) => state = <String>{
+    for (final other in state)
+      if (other != id) other,
+  };
+}
+
+final workoutsFinishingProvider =
+    NotifierProvider<WorkoutsFinishing, Set<String>>(WorkoutsFinishing.new);
+
 /// What asking the store to remove a set did.
 enum SetRemoval {
   /// The row is gone from the store.
@@ -281,7 +334,8 @@ enum ExerciseRemoval {
   /// something is entered in it, or the workout is finished.
   kept,
 
-  /// The store could not be reached. The exercise is still there.
+  /// The store could not be reached, or could not store what he had just
+  /// typed in the exercise. The exercise is still there.
   failed,
 }
 
@@ -538,17 +592,32 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
 
   Future<bool> setReps(String setId, int? reps) {
     final workouts = _workouts;
-    return _write(() => workouts.setReps(setId, reps));
+    return _writes.addToSet(
+      day,
+      setId,
+      'reps',
+      () => workouts.setReps(setId, reps),
+    );
   }
 
   Future<bool> setWeight(String setId, double? weightLb) {
     final workouts = _workouts;
-    return _write(() => workouts.setWeight(setId, weightLb));
+    return _writes.addToSet(
+      day,
+      setId,
+      'weight',
+      () => workouts.setWeight(setId, weightLb),
+    );
   }
 
   Future<bool> setTicked(String setId, {required bool ticked}) {
     final workouts = _workouts;
-    return _write(() => workouts.setTicked(setId, ticked: ticked));
+    return _writes.addToSet(
+      day,
+      setId,
+      'tick',
+      () => workouts.setTicked(setId, ticked: ticked),
+    );
   }
 
   /// Adds one set under [exercise]'s rows, with the same target as its
@@ -664,6 +733,11 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
   /// in the exercise could not be stored: it would find it empty and take
   /// away the place for it. So [nothingUnsaved] is asked when the turn
   /// comes, and if it says no the exercise is kept.
+  ///
+  /// The page forgets what he typed when he leaves it. So a change made on
+  /// an earlier opening and still on its way at the tap is asked after
+  /// here: if it could not be stored, the exercise is kept and the answer
+  /// is [ExerciseRemoval.failed], so that he is told.
   Future<ExerciseRemoval> removeExercise(
     SessionExercise exercise, {
     required Future<bool> Function() nothingUnsaved,
@@ -672,13 +746,21 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
     final alerts = _alerts;
     final leaving = ref.read(exercisesLeavingProvider.notifier);
     leaving._add(exercise.id);
+    final onTheirWay = _writes.lastFor(<String>{
+      for (final set in exercise.sets) set.id,
+    });
     var removed = false;
+    var lost = false;
     final reached = await _write(() async {
       if (!await nothingUnsaved()) return;
+      if ((await Future.wait(onTheirWay)).contains(false)) {
+        lost = true;
+        return;
+      }
       removed = await workouts.removeExercise(exercise.id);
     });
     if (!removed) leaving._stays(exercise.id);
-    if (!reached) return ExerciseRemoval.failed;
+    if (!reached || lost) return ExerciseRemoval.failed;
     if (!removed) return ExerciseRemoval.kept;
     _rest.remove(exercise.id);
     // A rest that was running for it goes with it, and its alert too.
@@ -815,7 +897,10 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
     final workouts = _workouts;
     final alerts = _alerts;
     final now = ref.read(clockProvider).now();
+    final finishing = ref.read(workoutsFinishingProvider.notifier);
+    finishing._add(session.id);
     final saved = await _write(() => workouts.finishSession(session.id, now));
+    if (!saved) finishing._stays(session.id);
     // A rest left running stops with the workout, and its alert with it.
     unawaited(alerts.sync());
     if (saved && ref.mounted) {

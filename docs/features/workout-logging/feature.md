@@ -339,7 +339,7 @@ Android gave each inexact alarm a window of three quarters of the time that was 
 
 ## Proposed addition, written after the approval: the rest of the workout page
 
-**This section is not part of what the maintainer approved on 2026-11-22, and nothing in it is built.** It was drafted by Claude in the overnight run of 2026-12-06 with prompt P08's method, as his decision D4 of 2026-12-05 asks for the areas of the app that had no contract: a proposal whose open questions are decision records. It covers the Atlas item `c-workout`, the parts of the prototype's workout page that S3 left out. It is **proposed** until he approves it, and each open question is decided only by its record. It changes no rule above; where a choice in a record would change one, the record says so, and the change is made after his answer with prompt P18.
+**This section is not part of what the maintainer approved on 2026-11-22, and nothing in it is built, apart from item 2, which is built ahead of its answer and has its own section next.** It was drafted by Claude in the overnight run of 2026-12-06 with prompt P08's method, as his decision D4 of 2026-12-05 asks for the areas of the app that had no contract: a proposal whose open questions are decision records. It covers the Atlas item `c-workout`, the parts of the prototype's workout page that S3 left out. It is **proposed** until he approves it, and each open question is decided only by its record. It changes no rule above; where a choice in a record would change one, the record says so, and the change is made after his answer with prompt P18.
 
 **Already decided, or proposed elsewhere, and not asked again here**
 

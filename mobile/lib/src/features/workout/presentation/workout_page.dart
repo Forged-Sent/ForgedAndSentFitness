@@ -151,6 +151,10 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
   /// them from [exercisesLeavingProvider].
   Set<String> _leaving = const <String>{};
 
+  /// The sessions whose finish is on its way, also from an earlier opening
+  /// of this page: see [WorkoutsFinishing].
+  Set<String> _finishingElsewhere = const <String>{};
+
   /// True from the tap on Finish until Finish fails or is given up, or
   /// the summary takes the place of the set rows. While it is true the
   /// set boxes and ticks take nothing.
@@ -435,7 +439,9 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
 
   /// Whether the set boxes and ticks of [session] take nothing now.
   bool _boxesClosed(WorkoutSession session) =>
-      _finishing || _finished == session.id;
+      _finishing ||
+      _finished == session.id ||
+      _finishingElsewhere.contains(session.id);
 
   Future<void> _finishNow() async {
     // A workout is locked as the store holds it, so two things come first.
@@ -572,6 +578,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
     final alertsOff = ref.watch(restAlertsOffProvider).value ?? false;
     final alertsLate = ref.watch(restAlertsLateProvider).value ?? false;
     _leaving = ref.watch(exercisesLeavingProvider);
+    _finishingElsewhere = ref.watch(workoutsFinishingProvider);
     final colors = FsColors.of(context);
 
     final bar = Padding(
@@ -770,6 +777,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
               key: ValueKey<String>(
                 'fs-workout-row-exercise-${session.exercises[i].id}',
               ),
+              page: this,
               index: i,
               exercise: session.exercises[i],
               supersetLabel: i < view.supersetLabels.length
@@ -806,7 +814,9 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
             key: const ValueKey<String>('fs-add-exercise'),
             label: '+ Add exercise',
             semanticLabel: 'Add exercise',
-            onPressed: _busy ? null : () => _openAddExercise(session),
+            onPressed: _busy || _boxesClosed(session)
+                ? null
+                : () => _openAddExercise(session),
           ),
         ),
         const SizedBox(
@@ -819,7 +829,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
           child: FsButton(
             key: const ValueKey<String>('fs-finish-workout'),
             label: 'Finish workout',
-            onPressed: _busy ? null : _finish,
+            onPressed: _busy || _boxesClosed(session) ? null : _finish,
           ),
         ),
       ],
@@ -1276,6 +1286,7 @@ String _setText(int reps, double? weightLb, {required bool loaded}) {
 class _LiveExercise extends StatelessWidget {
   const _LiveExercise({
     super.key,
+    required this.page,
     required this.index,
     required this.exercise,
     required this.lastTime,
@@ -1293,6 +1304,9 @@ class _LiveExercise extends StatelessWidget {
 
   /// The exercise's place on the page, for the keys tests find rows by.
   final int index;
+
+  /// The open page: see [_BoxKey].
+  final Object page;
 
   final SessionExercise exercise;
 
@@ -1404,6 +1418,7 @@ class _LiveExercise extends StatelessWidget {
                 removing: removing.contains(exercise.sets[i].id),
                 child: _SetRow(
                   key: ValueKey<String>('fs-set-$index-$i'),
+                  page: page,
                   exerciseIndex: index,
                   setIndex: i,
                   exercise: exercise,
@@ -1626,12 +1641,37 @@ class _LastTimeLine extends StatelessWidget {
   }
 }
 
+/// Names one number box by its set. The names that hold a place in the
+/// list change when an exercise above is removed, and a box that is made
+/// anew closes the keyboard he is typing with. This one moves the box along.
+///
+/// It is of one open [page]: while he leaves the page and opens it again,
+/// both can be on screen for a moment, each with its own boxes.
+class _BoxKey extends GlobalKey {
+  const _BoxKey(this.page, this.setId, this.box) : super.constructor();
+
+  final Object page;
+  final String setId;
+  final String box;
+
+  @override
+  bool operator ==(Object other) =>
+      other is _BoxKey &&
+      identical(other.page, page) &&
+      other.setId == setId &&
+      other.box == box;
+
+  @override
+  int get hashCode => Object.hash(identityHashCode(page), setId, box);
+}
+
 /// One set: its number with last time's value under it, a box for reps or
 /// seconds, a box for the weight where the lift takes one, and a mark that
 /// fills once the set is logged. The prototype's `.setrow`.
 class _SetRow extends StatelessWidget {
   const _SetRow({
     super.key,
+    required this.page,
     required this.exerciseIndex,
     required this.setIndex,
     required this.exercise,
@@ -1642,6 +1682,8 @@ class _SetRow extends StatelessWidget {
     required this.onWeight,
   });
 
+  /// The open page: see [_BoxKey].
+  final Object page;
   final int exerciseIndex;
   final int setIndex;
   final SessionExercise exercise;
@@ -1709,8 +1751,9 @@ class _SetRow extends StatelessWidget {
           ),
           const SizedBox(width: 6),
           Expanded(
+            key: ValueKey<String>('fs-reps-$exerciseIndex-$setIndex'),
             child: FsNumberField(
-              key: ValueKey<String>('fs-reps-$exerciseIndex-$setIndex'),
+              key: _BoxKey(page, set.id, 'reps'),
               value: set.reps?.toDouble(),
               onChanged: onReps,
               semanticLabel: '$label ${timed ? 'seconds' : 'reps'}',
@@ -1725,9 +1768,12 @@ class _SetRow extends StatelessWidget {
           ),
           const SizedBox(width: 6),
           Expanded(
+            key: exercise.weightMode == WeightMode.none
+                ? null
+                : ValueKey<String>('fs-weight-$exerciseIndex-$setIndex'),
             child: switch (exercise.weightMode) {
               WeightMode.required => FsNumberField(
-                key: ValueKey<String>('fs-weight-$exerciseIndex-$setIndex'),
+                key: _BoxKey(page, set.id, 'weight'),
                 value: set.weightLb,
                 onChanged: onWeight,
                 semanticLabel: '$label weight in pounds',
@@ -1737,7 +1783,7 @@ class _SetRow extends StatelessWidget {
                 invalid: needsFixing && set.weightLb == null,
               ),
               WeightMode.optional => FsNumberField(
-                key: ValueKey<String>('fs-weight-$exerciseIndex-$setIndex'),
+                key: _BoxKey(page, set.id, 'weight'),
                 value: set.weightLb,
                 onChanged: onWeight,
                 semanticLabel:

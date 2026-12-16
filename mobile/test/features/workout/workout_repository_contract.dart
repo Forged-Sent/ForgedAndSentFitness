@@ -29,8 +29,10 @@ SessionExercise exercise(
   SetMeasure measure = SetMeasure.reps,
   WeightMode weightMode = WeightMode.required,
   int sets = 3,
+  bool added = false,
 }) => SessionExercise(
   id: tag,
+  added: added,
   position: position,
   movementId: movementId,
   name: name ?? movementId,
@@ -824,7 +826,13 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
 
     test('what a session is started with is the plan\'s, also if the caller '
         'says it was added', () async {
-      final claimed = curl('claimed');
+      final claimed = exercise(
+        'claimed',
+        position: 0,
+        movementId: 'Barbell Curl',
+        added: true,
+      );
+      expect(claimed.canBeRemoved, isTrue);
       await workouts.startSession(
         newSession('s2', DateTime(2026, 11, 13, 18), exercises: [claimed]),
       );
