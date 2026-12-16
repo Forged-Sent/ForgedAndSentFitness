@@ -83,9 +83,9 @@
     {
       "id": "s4a",
       "type": "contract",
-      "label": "S4a contract (FNS-005) is proposed, not approved",
-      "waitingOn": "maintainer-approval",
-      "detail": "Sign-in, his days, his finished workouts and his plan on his account, sync, sign-out and account deletion. Revised with the answers of 2026-11-28 (PR #108) and brought into line on 2026-12-07 with the answers to W1, W2 and W3 (A, A and B; the proposal now includes his plan), and on 2026-12-08 with the decisions of that day: its known problems K1 to K7 are fixed as their picks say, and a man agrees to the terms before anything else at first launch (S4a-Q1, A). On 2026-12-09, by the decision D5, K8 to K28 are fixed as their picks say, apart from K12 and K24, which are accepted limits. On 2026-12-10, by the decision D8, K29 to K43 are fixed as their picks say; by D9, K45 is fixed; by D10, K46 is kept as an accepted limit and M3 (K58) is fixed. By D13, K44, K47 to K57 and K59 to K67 are fixed as their picks say. By D14, K68 to K84 are fixed as their picks say, apart from K73 and K72's way out, each an open record. It still reads proposed, and lists K72, K73 and K85 to K99: three High (K85, K86, K87). Approve it or change it. A build prompt replaces P09 only after approval.",
+      "label": "S4a contract (FNS-005) is approved; S4a is not built",
+      "waitingOn": "agent-build",
+      "detail": "Sign-in, his days, his finished workouts and his plan on his account, sync, sign-out and account deletion. Revised with the answers of 2026-11-28 (PR #108) and brought into line on 2026-12-07 with the answers to W1, W2 and W3 (A, A and B; the proposal now includes his plan), and on 2026-12-08 with the decisions of that day: its known problems K1 to K7 are fixed as their picks say, and a man agrees to the terms before anything else at first launch (S4a-Q1, A). On 2026-12-09, by the decision D5, K8 to K28 are fixed as their picks say, apart from K12 and K24, which are accepted limits. On 2026-12-10, by the decision D8, K29 to K43 are fixed as their picks say; by D9, K45 is fixed; by D10, K46 is kept as an accepted limit and M3 (K58) is fixed. By D13, K44, K47 to K57 and K59 to K67 are fixed as their picks say. By D14, K68 to K84 are fixed as their picks say, apart from K73 and K72's way out, each an open record. K72 and K73 were answered on 2026-12-12 (A each). On 2026-12-16, by the decision D15, the contract is approved, and K85 to K99 are set aside from the approval and fixed as their picks say by the slices that touch them (K85: send before signing out). P19 builds it in ten slices; it replaces P09.",
       "prompts": [
         "p17",
         "p08",
@@ -297,7 +297,7 @@
       "type": "decision",
       "label": "How long a started workout may stay open, and what happens to it then",
       "waitingOn": "maintainer-decision",
-      "detail": "A started session stays open with no limit; the only way to clear it is to finish it. In an open record: A: he ends it himself, Finish now or Discard (Claude's pick). B: it closes by itself the next day, kept as not finished. C: no limit.",
+      "detail": "Decided 2026-12-12: A, he ends it himself: the Workout in progress card on Train gets Finish now, which counts it on the day he started, and Discard, which deletes it with its sets after he confirms. The other choices were B, it closes by itself the next day, kept as not finished, and C, no limit.",
       "prompts": [
         "p17"
       ],
@@ -306,6 +306,38 @@
       "evidence": [
         {
           "path": "docs/decisions/2026-12-05-workout-never-finished.md"
+        }
+      ]
+    },
+    {
+      "id": "workout-left-open-reminder",
+      "type": "decision",
+      "label": "Whether he is reminded of a workout in progress that has had no change for some time",
+      "waitingOn": "maintainer-decision",
+      "detail": "Asked with the answer to never-finished. In an open record: A: no reminder, the card on Train only. B: one reminder from the phone two hours after his last change, only if he allowed the rest alert (Claude's pick). C: the same, asking for the permission at Amen. D: a push from a server, against W1.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-12-reminder-for-a-workout-left-open.md",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-12-reminder-for-a-workout-left-open.md"
+        }
+      ]
+    },
+    {
+      "id": "workout-length",
+      "type": "decision",
+      "label": "Whether he may change how long a workout lasted, and within what limits",
+      "waitingOn": "maintainer-decision",
+      "detail": "Asked with the answer to never-finished. In an open record: A: no, Amen to Finish. B: before it is locked, he may make it shorter, never under one minute a set (Claude's pick). C: at any time on the locked summary.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-12-change-a-workouts-length.md",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-12-change-a-workouts-length.md"
         }
       ]
     },
@@ -1857,7 +1889,7 @@
       "path": "docs/reviews/2026-11-10-prototype-to-flutter/prompts/P19-build-s4a.md",
       "kind": "implement",
       "workItem": "Build S4a: waits on FNS-005's approval",
-      "note": "For S4a, once FNS-005 reads approved: ten slices, one pull request each, tests first, in the emulator only. It stops at its first step while the contract is proposed. It replaces P09 for S4a."
+      "note": "For S4a, from FNS-005, approved on 2026-12-16 (decision D15): ten slices, one pull request each, tests first, in the emulator only. It replaces P09 for S4a."
     },
     {
       "id": "p15",
@@ -4006,13 +4038,59 @@
           ]
         },
         {
-          "label": "A workout that is never finished does not stay 'in progress' for good",
-          "state": "remaining",
+          "label": "Finish now and Discard on Train's Workout in progress card",
+          "state": "built",
+          "source": "mobile/lib/src/features/workout/presentation/train_page.dart",
           "work": [
             "A workout that is never finished"
           ],
+          "tests": [
+            {
+              "path": "mobile/test/features/workout/train_finish_or_discard_test.dart",
+              "contains": "has \"Finish now\" and \"Discard\" under the way back into the "
+            },
+            {
+              "path": "mobile/test/features/workout/train_finish_or_discard_test.dart",
+              "contains": "asks first; \"Keep it\" and Android back keep the workout"
+            },
+            {
+              "path": "mobile/test/features/workout/train_finish_or_discard_test.dart",
+              "contains": "once he confirms, deletes the workout with its sets and "
+            },
+            {
+              "path": "mobile/test/features/workout/train_finish_or_discard_test.dart",
+              "contains": "goes through the workout page\\'s own Finish: blank sets are "
+            },
+            {
+              "path": "mobile/test/features/workout/train_finish_or_discard_test.dart",
+              "contains": "a set that must be fixed first finishes nothing: the page "
+            },
+            {
+              "path": "mobile/test/features/workout/train_finish_or_discard_test.dart",
+              "contains": "at 3.12 times on an iPhone SE every word on the card and in "
+            },
+            {
+              "path": "mobile/test/features/workout/train_finish_or_discard_test.dart",
+              "contains": "at the default size the buttons take their own room under "
+            },
+            {
+              "path": "mobile/test/features/workout/drift_workout_repository_test.dart",
+              "contains": "discard, close the database, reopen: the session, its exercises "
+            }
+          ]
+        },
+        {
+          "label": "A reminder of a workout left in progress",
+          "state": "remaining",
           "blockedBy": [
-            "never-finished"
+            "workout-left-open-reminder"
+          ]
+        },
+        {
+          "label": "Change how long a workout lasted",
+          "state": "remaining",
+          "blockedBy": [
+            "workout-length"
           ]
         },
         {

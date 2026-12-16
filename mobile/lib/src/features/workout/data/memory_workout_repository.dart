@@ -353,6 +353,17 @@ class MemoryWorkoutRepository implements WorkoutRepository {
       });
 
   @override
+  Future<bool> discardSession(String sessionId) => _inTurn(() async {
+    final index = _sessions.indexWhere((s) => s.id == sessionId);
+    // A finished session is locked: it is never deleted.
+    if (index < 0 || _sessions[index].finished) return false;
+    // Its exercises and sets are part of it, and go with it.
+    _sessions.removeAt(index);
+    _changes.add(null);
+    return true;
+  });
+
+  @override
   Future<Map<String, LastTime>> lastTimes(
     String ownerId, {
     required LocalDate before,
