@@ -19,7 +19,7 @@ verification: none
 
 This contract covers the Atlas item `c-settings`: the sections of Settings that are not built. Settings today is built under FNS-002 (Today and the devotional) and holds the preview points switch (Q5), the way into the journal (FNS-003), the scripture credits and the way to Build status. Those stay as FNS-002 and FNS-003 describe them; this contract does not change them.
 
-**Why a contract of its own.** Most of the prototype's sections serve features that have, or will have, contracts of their own: sign-in and deleting an account (FNS-005), the profile (FNS-014, proposed), Fuel (FNS-011), the weekly challenges (FNS-013), Rally (FNS-012), plan setup (FNS-007, proposed), the workout (FNS-004). This contract says which section belongs to which, proposes how the page grows as they are built, and asks the three questions that belong to Settings itself. FNS-002 is not the place: it is about Today and the reading.
+**Why a contract of its own.** Most of the prototype's sections serve features that have, or will have, contracts of their own: sign-in and deleting an account (FNS-005), the profile (FNS-014, proposed), Fuel (FNS-011), the weekly challenges (FNS-013), Rally (FNS-012), plan setup (FNS-007, proposed), the workout (FNS-004). This contract says which section belongs to which, proposes how the page grows as they are built, and asks the four questions that belong to Settings itself. FNS-002 is not the place: it is about Today and the reading.
 
 ## What is already decided
 

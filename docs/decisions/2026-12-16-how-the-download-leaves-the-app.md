@@ -15,7 +15,7 @@ atlas_item: c-settings-export-sheet
 
 What may the app use to hand his downloaded data to the phone's share sheet?
 
-Whether Settings has "Download my data" at all is the open record `2026-12-06-settings-download-my-data`. Its choice A ends with the phone's save or share sheet. Flutter has no way of its own to open that sheet, and none of the app's packages opens it. A new package is the maintainer's decision (`AGENTS.md`, working agreement 3). His decision `2026-12-08-d4-packages-s4a-may-add` covers sign-in only, and only packages published by Google or Flutter.
+Whether Settings has "Download my data" at all is the open record `2026-12-06-settings-download-my-data`. Its choice A ends with the phone's save or share sheet. Flutter has no way of its own to open that sheet, and none of the app's packages opens it. A new package is the maintainer's decision (`AGENTS.md`, working agreement 3). His decision `2026-12-08-d4-packages-s4a-may-add` covers the sign-in and sync work (S4a) only, and there only packages published by Google or Flutter. It does not allow a package for this.
 
 Checked on pub.dev on 2026-12-16: Flutter's own `file_selector` 1.1.0 cannot save a file on Android or iPhone. `share_plus` 13.3.1 opens the share sheet on both; its publisher is Flutter Community (fluttercommunity.dev), not Google or Flutter, and its licence is BSD-3-Clause.
 
@@ -23,11 +23,11 @@ The same sheet is needed by the journal's export (record `2026-12-06-journal-exp
 
 - **A.** Add the package `share_plus`, pinned to one version, behind the app's own small interface. Claude's pick.
 - **B.** Write the few lines that open the sheet ourselves, in Kotlin for Android and in Swift for iPhone.
-- **C.** Not now: no download until a phone-wide way to share is needed for something else too.
+- **C.** Put this choice off: nothing is built now, and it is asked again before the pilot starts. His decision Q8, a manual export for the pilot, stands.
 
 **Why A:** it is widely used, both phones are covered by one call, and keeping it behind our own interface means it can be replaced by B later without touching a page.
 
-**A in full.** He taps "Download my data", reads that the file holds private things, and the phone's own sheet opens: Save to Files, AirDrop, Drive, mail. It costs one new package, with those it brings with it, and a file of his data kept in the app's private folder until the sheet is closed, then deleted. Later, the package has to be kept up to date with Flutter. Privacy: the package hands the file to the phone and the phone to the app he picks; on Android it may keep a copy in the app's cache folder, which the slice must clear. No safety or scoring consequence. Licence: BSD-3-Clause, which the app may use with its notice.
+**A in full.** He taps "Download my data", reads that the file holds private things, and the phone's own sheet opens: Save to Files, AirDrop, Drive, mail. It costs one new package, with those it brings with it, and a file of his data kept in the app's private folder for as long as the sheet needs it, then deleted. Later, the package has to be kept up to date with Flutter. Privacy: the package hands the file to the phone and the phone to the app he picks; on Android it may keep a copy in the app's cache folder, which the slice must clear. The copy the other app takes is out of our hands. No safety or scoring consequence. Licence: BSD-3-Clause, which the app may use with its notice.
 
 **Pros of A:** One call for both phones · Widely used and kept up · The journal's export and sharing a workout can use it too.
 
@@ -39,11 +39,13 @@ The same sheet is needed by the journal's export (record `2026-12-06-journal-exp
 
 **Cons of B:** Two pieces of phone code to write, test and keep · The app has no phone code of its own today.
 
-**C in full.** He sees no download in Settings. It costs nothing now. Later, his decision Q8, a manual export for the pilot, stays unbuilt. Privacy: nothing leaves the app. No safety, scoring or licence consequence.
+**C in full.** He sees no download in Settings for now. It costs nothing now. Later, Q8's export still has to be built before the pilot, and this question is asked again then, with less time to test it. Privacy: nothing leaves the app until then. No safety, scoring or licence consequence.
 
-**Pros of C:** Nothing to build or keep.
+**Pros of C:** Nothing to build or keep yet.
 
-**Cons of C:** A man who loses or changes his phone without an account has no copy of anything · The export Q8 asks for is not there.
+**Cons of C:** Until then he has no copy he can make himself: what comes back on a new phone depends on the phone's own backup, which has not been tested · The pilot's export is built late.
+
+**With A and with B**, the slice has to show three things before it is done, and neither is known yet: when the other app has finished reading, so that our copy is not deleted too early; that a failed hand-over is told; and that no half-written file is handed on.
 
 ## Answer
 
