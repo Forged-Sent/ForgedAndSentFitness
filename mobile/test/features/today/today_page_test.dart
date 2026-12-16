@@ -14,7 +14,6 @@ import '../../support/fs_test_support.dart';
 const List<String> _inactive = <String>[
   't_motto',
   't_comms',
-  't_water',
   't_cal',
   't_steps',
 ];
@@ -170,7 +169,7 @@ void main() {
   ) async {
     await pumpApp(tester);
 
-    for (final id in <String>['t_devo', ..._inactive]) {
+    for (final id in <String>['t_devo', 't_water', ..._inactive]) {
       expect(_row(tester, id).points, isNull, reason: id);
     }
     expect(find.textContaining('PTS'), findsNothing);

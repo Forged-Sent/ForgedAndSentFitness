@@ -46,6 +46,7 @@ class TodayPage extends ConsumerWidget {
     required this.onOpenDevotional,
     required this.onOpenSettings,
     required this.onOpenTrain,
+    required this.onOpenFuel,
     required this.onNewJournalEntry,
   });
 
@@ -55,6 +56,9 @@ class TodayPage extends ConsumerWidget {
   /// Opens the Train tab, where a workout is started and finished.
   final VoidCallback onOpenTrain;
 
+  /// Opens the Fuel tab, where he logs his water.
+  final VoidCallback onOpenFuel;
+
   /// Opens a new private journal entry, from the pen in the header.
   final VoidCallback onNewJournalEntry;
 
@@ -62,9 +66,11 @@ class TodayPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final date = ref.watch(todayDateProvider);
     final state = ref.watch(todayViewModelProvider);
-    // While a new value is on its way (a box was just checked, or midnight
-    // passed) the last one stays on screen instead of a loading card.
-    final view = state.value;
+    // While a new value is on its way (a box was just checked) the last one
+    // stays on screen instead of a loading card, but never into the next
+    // day: yesterday's boxes do not stand under today's date.
+    final last = state.value;
+    final view = last?.date == date ? last : null;
 
     return ListView(
       padding: EdgeInsets.zero,
@@ -110,6 +116,7 @@ class TodayPage extends ConsumerWidget {
                   view: view,
                   onOpenDevotional: onOpenDevotional,
                   onOpenTrain: onOpenTrain,
+                  onOpenFuel: onOpenFuel,
                 )
               : state.hasError
               ? _LoadFailedCard(
@@ -201,11 +208,13 @@ class _BoxesCard extends StatelessWidget {
     required this.view,
     required this.onOpenDevotional,
     required this.onOpenTrain,
+    required this.onOpenFuel,
   });
 
   final TodayView view;
   final VoidCallback onOpenDevotional;
   final VoidCallback onOpenTrain;
+  final VoidCallback onOpenFuel;
 
   @override
   Widget build(BuildContext context) {
@@ -278,6 +287,29 @@ class _BoxesCard extends StatelessWidget {
         subtitle: noWorkout,
         checked: false,
         onTap: null,
+      );
+    }
+    if (box.fromWater) {
+      // The prototype's "auto" box, like the workout's: a tap leads to Fuel.
+      final water = boxView.water;
+      final goal = water?.goalOz;
+      return FsBoxRow(
+        key: ValueKey<String>('fs-box-${box.id}'),
+        command: box.command,
+        title: box.title,
+        subtitle: boxView.done
+            ? 'Water goal met'
+            : boxView.waterLoading
+            ? 'Loading…'
+            : water == null
+            ? 'Your water could not be read. Tap to open Fuel'
+            : goal == null
+            ? 'Log your water in Fuel'
+            : '${water.waterOz} of $goal oz. Log it in Fuel',
+        checked: boxView.done,
+        points: points,
+        showChevron: true,
+        onTap: onOpenFuel,
       );
     }
     if (box.item == DayItems.workout) {

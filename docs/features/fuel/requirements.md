@@ -15,9 +15,9 @@ verification: none
 
 # Fuel: water, fasting and food, kept private
 
-**Proposed, not approved, and not built.** Drafted by Claude in the overnight run of 2026-12-05 with prompt P08's method, as the maintainer's decision D4 of that day asks: a proposal whose open questions are decision records. Companion pages: [design](design.md) and [tasks](tasks.md). Nothing here is decided until the maintainer approves this contract; each open question is decided only by its record.
+**Proposed and not approved. Water and "Fasting today" are built ahead, on choices that are not made** (see "Built ahead of the answers" below); the rest is not built. Drafted by Claude in the overnight run of 2026-12-05 with prompt P08's method, as the maintainer's decision D4 of that day asks: a proposal whose open questions are decision records. Companion pages: [design](design.md) and [tasks](tasks.md). Nothing here is decided until the maintainer approves this contract; each open question is decided only by its record.
 
-This contract covers the Atlas item `c-fuel`: the Fuel tab (today a titled placeholder), and Today's Hydrate and Calories boxes, which read "Not active yet".
+This contract covers the Atlas item `c-fuel`: the Fuel tab, and Today's Hydrate and Calories boxes. As approved today, the tab is a titled placeholder and both boxes read "Not active yet"; what is built ahead of the answers, and not approved, is listed below.
 
 ## What is already decided
 
@@ -42,6 +42,27 @@ Proposed acceptance, for whatever the first release holds:
 5. **Not in the first release, whatever is chosen:** meal ideas shared with the group, photos of meals, voice entry and planned fast days. They are in the finished app's inventory (the maintainer's decision of 2026-11-30), and each is written as an open record before it is built (sharing and moderation for meal ideas also wait on S4b and on Rally's report and block). **Never in scope:** anything that places a fast, a food total or a water total where anyone but he can see it.
 6. **Food modes** (whether he may choose not to count calories): **BLOCKED** on record `2026-12-05-fuel-food-mode`, which matters only if there is a food log.
 
+## Built ahead of the answers
+
+**None of this is approved.** It is built on Claude's picks of three open records: choice B of `2026-12-05-fuel-first-release`, choice A of `2026-12-05-fuel-water-goal` and choice A of `2026-12-05-fuel-today-boxes`. On the first record the maintainer answered "None of these" on 2026-12-07, and asked in the same note for B to be built as the first slice while the rest is researched. So how far the first release goes is still open, and this is only that first slice. It may be merged only after he says that this slice may go in, and answers the other two records with the same choices.
+
+- **Water.** Today's total in ounces, with "+8 oz", "-8 oz" and an amount he types and adds. From 0 to 999.
+- **His goal** is a number he types in Settings, in a card between Points and My journal, which moves the cards below it down. "Set a goal in Settings" on Fuel first shows a journal entry he left on Today while it is being saved, instead of closing it. The app suggests none. Until he sets one, Fuel shows only the total, with no bar to fill.
+- **Hydrate** on Today opens Fuel when tapped, and checks itself when the total reaches his goal. If he takes water back, it is unchecked again. Without a goal it is never checked. A goal he changes counts for today at once.
+- **Fasting today** is one switch for the day. It checks no box, is never scored, and the app says nothing about how to fast. "Ask the brothers to pray" (Q3) waits on S4b.
+- **Calories** still reads "Not active yet".
+- **After midnight**, a tap on yesterday's page is saved on neither day. The page moves to the new day and says so, as Amen does. If the day turns while he taps nothing, the page shows the new day without a notice. While the new day is being read, neither Today nor Fuel shows yesterday's numbers.
+- **Private** means the app sends it nowhere. The phone's own backup may hold a copy of the app's database, as [FNS-002](../today-devotional/feature.md) says of the whole of it.
+- **Stored** in the settings table the phone already has, so the database does not change: one row for a day's water, one for a fast, one for the goal. The tables the design page proposes are not added.
+- **Hydrate records no completion event.** Completion events are what S4a sends to his account, and Hydrate comes from private totals. So Today works it out from Fuel each time, and an earlier day's Hydrate is shown nowhere.
+- **Today's contract.** FNS-002 as approved says Hydrate is not active yet. If the boxes record is answered with A, that line changes with it, before this is merged.
+- **A stored row that holds something the app could not have written** counts as nothing, and the next change writes over it. He is not told. If the day's water or his goal cannot be read at all, Hydrate on Today and Fuel say so; Settings says so for the goal, which is all it shows. The rest of Today does not wait for Fuel.
+- **Not built:** the manual export, which does not exist yet for any data.
+
+**Tests:** `mobile/test/features/fuel/`: both stores by one contract, close and reopen on a real SQLite file, the page, Settings' goal, Today's box, privacy, a screen reader, and 1.3 and 3.12 times the text size. Golden images of Fuel, **not approved**, are in its `goldens/` folder.
+
+**Not verified:** any device or emulator, iOS, and a screen reader on a device.
+
 ## Authorization, privacy and data ownership
 
 - **Actor and resource:** the man, his own Fuel data on his own phone. No other actor reads or writes it.
@@ -65,7 +86,7 @@ Proposed acceptance, for whatever the first release holds:
 - The Atlas: screen `fuel` and the items blocked by `c-fuel` (Today's Hydrate and Calories boxes, Settings' food mode) in `docs/architecture/explorer/page-flow.json`.
 - The parity row "Fuel" in `docs/knowledge/PROTOTYPE-PARITY.md`; `docs/reviews/2026-11-10-prototype-to-flutter/06-SCREENS-AND-UI.md` (acceptance "Water total survives restart; nothing private appears in any shared read").
 - The prototype v254 (`versions/app-v254.html` on branch `app/v241-bold`): `drawFuel`, `drawFast`, `derive`, `CAL_WINDOWS`, `B.searchFoods`, `calcPlan`, `drawIdeas`. Described, not decided; see the design page for what not to copy.
-- NOT VERIFIED: nothing here is built or run.
+- NOT VERIFIED: nothing here has run on a device or an emulator.
 
 ## Open questions
 

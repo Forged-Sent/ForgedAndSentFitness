@@ -61,6 +61,7 @@ class TodayContent {
             'workout' => DayItems.workout,
             _ => null,
           },
+          fromWater: kind == 'water',
         ),
       );
     }

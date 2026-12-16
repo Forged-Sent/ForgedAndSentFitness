@@ -1,6 +1,6 @@
 # Fuel design (proposed)
 
-Design page for [FNS-011](requirements.md). **Proposed, not approved, and not built.** Everything here is a proposal for the implementing pull requests to confirm or change in review. The open questions and their records are on the requirements page.
+Design page for [FNS-011](requirements.md). **Proposed and not approved.** Water and "Fasting today" are built ahead; what is built, and where it differs from this page, is on the requirements page. Everything here is a proposal for the implementing pull requests to confirm or change in review. The open questions and their records are on the requirements page.
 
 ## Shape
 

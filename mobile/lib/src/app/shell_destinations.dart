@@ -90,6 +90,15 @@ abstract final class ShellDestinations {
     actions: _standardActions,
   );
 
+  static const ShellDestination fuel = ShellDestination(
+    label: 'Fuel',
+    path: '/fuel',
+    icon: FsIcons.fuel,
+    title: 'Fuel',
+    kicker: 'Stewardship of the body',
+    actions: _standardActions,
+  );
+
   static const String trainPath = '/train';
 
   /// The workout page of one local day, under Train. [isoDay] is the day as
@@ -107,14 +116,7 @@ abstract final class ShellDestinations {
 
   static const List<ShellDestination> all = <ShellDestination>[
     today,
-    ShellDestination(
-      label: 'Fuel',
-      path: '/fuel',
-      icon: FsIcons.fuel,
-      title: 'Fuel',
-      kicker: 'Stewardship of the body',
-      actions: _standardActions,
-    ),
+    fuel,
     train,
     ShellDestination(
       label: 'Walk',

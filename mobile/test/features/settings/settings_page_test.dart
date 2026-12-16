@@ -7,6 +7,7 @@ import 'package:forged_and_sent/src/app/local_store.dart';
 import 'package:forged_and_sent/src/design/fs_box_row.dart';
 import 'package:forged_and_sent/src/design/fs_hero_header.dart';
 import 'package:forged_and_sent/src/features/devotional/domain/devotional.dart';
+import 'package:forged_and_sent/src/features/fuel/data/memory_fuel_repository.dart';
 import 'package:forged_and_sent/src/features/settings/data/settings_repository.dart';
 import 'package:forged_and_sent/src/features/settings/presentation/settings_page.dart';
 import 'package:forged_and_sent/src/features/today/presentation/today_page.dart';
@@ -58,6 +59,7 @@ LocalStore _storeWith(_TestSettings settings) {
   return LocalStore(
     ownerId: 'local-test',
     days: days,
+    fuel: MemoryFuelRepository(),
     journal: TestJournalRepository(),
     settings: settings,
     workouts: TestWorkoutRepository(days),

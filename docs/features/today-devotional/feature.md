@@ -122,7 +122,7 @@ One deliberate difference: the prototype works out the day of the year from elap
 **Already decided, or proposed elsewhere, and not asked again here**
 
 - **Q5** (point values hidden until server scoring, with the preview switch), **Q6** (the streak counts devotional days), **Q7** (BSB by default, ESV within its limits and with its notice), **Q8** (journal and body data on the phone for the pilot, with a manual export) and **Q9** (the day boundary).
-- **The Hydrate and Calories boxes** are the proposed Fuel contract FNS-011 and its records; **the Rally Call box** is the proposed Rally contract FNS-012 and its record `2026-12-05-rally-call-box`; **the Steps box** waits on steps and health data, the Atlas item `c-steps`; **the campaign card** waits on teams and S4b (`c-team`). The Workout box is FNS-004's, and what a rest day may hold is the open record `2026-12-05-rest-day-activity`.
+- **The Hydrate and Calories boxes** are the proposed Fuel contract FNS-011 and its records (Hydrate is built ahead there and not approved: it opens Fuel, and checks itself when his water reaches a goal he sets); **the Rally Call box** is the proposed Rally contract FNS-012 and its record `2026-12-05-rally-call-box`; **the Steps box** waits on steps and health data, the Atlas item `c-steps`; **the campaign card** waits on teams and S4b (`c-team`). The Workout box is FNS-004's, and what a rest day may hold is the open record `2026-12-05-rest-day-activity`.
 - **Out of every proposal here:** Bold Step (left out until scoring is decided, Q1), and the legacy log, the family report and the junior challenge (archived, D3a of 2026-11-30).
 
 **What he sees, as proposed.** Each item is either proposed here, or waits on the open record named beside it.
@@ -204,7 +204,7 @@ The six tab labels at the foot of every page, which no feature contract covers, 
 
 **What follows here:**
 
-- Proposed: Settings gains the switch "Show my lift numbers to the group", off by default, once there is a group to show lift numbers to and a profile another man can open. Neither exists before groups (S4b, FNS-006) and the profile (the Atlas item `c-profile`), so nothing is built yet, and Settings as built is unchanged: the preview points switch, the scripture credits and the build status.
+- Proposed: Settings gains the switch "Show my lift numbers to the group", off by default, once there is a group to show lift numbers to and a profile another man can open. Neither exists before groups (S4b, FNS-006) and the profile (the Atlas item `c-profile`), so nothing is built yet, and this answer changes nothing in Settings as built. (Fuel's Water goal card there is built ahead and not approved: see [Fuel](../fuel/requirements.md).)
 - Where the switch is kept, and how another man's view of his profile is held to it, belong to the contract that builds the profile, with the answer's own test: "another man's profile never shows a private field". Group reads are authorized on the server (`AGENTS.md`), so a switch kept only on his phone could not hold another man's view to it. Proposed, beside the answer's test: with the switch on, a man outside his group still cannot read his lift numbers.
 
 **Not verified:** nothing in this section is built or run.

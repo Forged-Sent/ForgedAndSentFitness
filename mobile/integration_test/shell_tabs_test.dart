@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:forged_and_sent/src/app/tab_pages.dart';
 import 'package:forged_and_sent/src/core/date_text.dart';
 import 'package:forged_and_sent/src/core/local_date.dart';
 import 'package:forged_and_sent/src/design/fs_colors.dart';
 import 'package:forged_and_sent/src/design/fs_shell.dart';
 import 'package:forged_and_sent/src/features/devotional/presentation/devotional_page.dart';
+import 'package:forged_and_sent/src/features/fuel/presentation/fuel_page.dart';
 import 'package:forged_and_sent/src/features/journal/presentation/journal_entry_page.dart';
 import 'package:forged_and_sent/src/features/journal/presentation/journal_page.dart';
 import 'package:forged_and_sent/src/features/settings/presentation/settings_page.dart';
@@ -78,9 +78,8 @@ void main() {
     // Each tab opens its page.
     await tester.tap(tabNamed('Fuel'));
     await tester.pumpAndSettle();
-    expect(find.byType(TabPlaceholderPage), findsOneWidget);
+    expect(find.byType(FuelPage), findsOneWidget);
     expect(heroOf(tester).title, 'Fuel');
-    expect(find.text('Fuel arrives in a later step.'), findsOneWidget);
 
     await tester.tap(tabNamed('Train'));
     await tester.pumpAndSettle();
