@@ -112,6 +112,10 @@ void main() {
     // Start it. The first lift is the same movement as last week's.
     await tester.tap(trainTodayRow);
     await tester.pumpAndSettle();
+    // At larger text sizes the page's top can fill the screen, and the list
+    // has not built the button below it: brought onto the screen first, as
+    // openTodaysWorkout does. At the default size this does nothing.
+    await reachStartAtLargerText(tester);
     await pumpUntilFound(tester, startWorkoutButton);
     await showAndTap(tester, startWorkoutButton);
     await showAndTap(tester, prayerAmenButton);
