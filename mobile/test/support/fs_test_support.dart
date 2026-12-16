@@ -130,6 +130,26 @@ class TestJournalRepository extends MemoryJournalRepository {
   /// at the screen while a save is on its way.
   Completer<void>? gate;
 
+  /// When true, the entries cannot be read from now on.
+  bool failReads = false;
+
+  /// When set, entries asked for from now on come once it completes.
+  Completer<void>? readGate;
+
+  @override
+  Stream<List<JournalEntry>> watchEntries(String ownerId) {
+    if (failReads) {
+      return Stream<List<JournalEntry>>.error(
+        StateError('The test refused this read.'),
+      );
+    }
+    final gate = readGate;
+    if (gate == null) return super.watchEntries(ownerId);
+    return Stream<void>.fromFuture(
+      gate.future,
+    ).asyncExpand((_) => super.watchEntries(ownerId));
+  }
+
   @override
   bool get durable => true;
 
@@ -302,6 +322,18 @@ final Finder entryDelete = find.byKey(
 final Finder entryMessage = find.byKey(
   const ValueKey<String>('fs-entry-message'),
 );
+
+/// The saved card's "My journal", after a new entry is saved.
+final Finder savedOpenJournal = find.byKey(
+  const ValueKey<String>('fs-entry-saved-journal'),
+);
+
+/// Saves the open new entry, and goes on from its saved card to the Journal
+/// page.
+Future<void> saveNewEntry(WidgetTester tester) async {
+  await tapVisible(tester, entrySave);
+  await tapVisible(tester, savedOpenJournal);
+}
 
 /// Types [text] into [field], scrolling it into view first.
 Future<void> typeInto(WidgetTester tester, Finder field, String text) async {

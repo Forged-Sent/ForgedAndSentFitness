@@ -8,7 +8,7 @@ source_ref: claude/s2-private-journal
 source_sha: 1c1339b25dad47a5760ea7b7eb4ab12fb260c4c4
 approved_by: Chad (GitHub Chadillac12), 2026-11-19, https://github.com/Forged-Sent/ForgedAndSentFitness/pull/77#issuecomment-7030503692
 test_plan: journal store rules against the Drift and in-memory stores, close and reopen on a real SQLite file, a forced save failure and its retry, schema migration from version 1, the box under the reading, the Journal page and the entry page as widget tests, a privacy test that records every platform message and every printed line, golden images at 390x844 in dark and light, one Android emulator run of write, kill, relaunch
-verified_tests: mobile/test/features/journal/journal_entry_test.dart, mobile/test/features/journal/drift_journal_repository_test.dart, mobile/test/features/journal/memory_journal_repository_test.dart, mobile/test/features/journal/write_it_down_test.dart, mobile/test/features/journal/journal_page_test.dart, mobile/test/features/journal/journal_privacy_test.dart, mobile/test/features/journal/journal_golden_test.dart, mobile/test/storage/schema_migration_test.dart, mobile/integration_test/journal_restart_1_write_test.dart, mobile/integration_test/journal_restart_2_verify_test.dart, mobile/integration_test/keyboard_journal_test.dart, mobile/integration_test/journal_edit_restart_1_change_test.dart, mobile/integration_test/journal_edit_restart_2_delete_test.dart, mobile/integration_test/journal_edit_restart_3_gone_test.dart, mobile/integration_test/shell_tabs_test.dart, mobile/integration_test/screens_audit_test.dart, mobile/test/app/largest_text_sizes_test.dart
+verified_tests: mobile/test/features/journal/journal_entry_test.dart, mobile/test/features/journal/drift_journal_repository_test.dart, mobile/test/features/journal/memory_journal_repository_test.dart, mobile/test/features/journal/write_it_down_test.dart, mobile/test/features/journal/journal_page_test.dart, mobile/test/features/journal/on_this_day_test.dart, mobile/test/features/journal/saved_card_test.dart, mobile/test/features/journal/self_check_test.dart, mobile/test/features/journal/journal_features_together_test.dart, mobile/test/features/journal/journal_privacy_test.dart, mobile/test/features/journal/journal_golden_test.dart, mobile/test/storage/schema_migration_test.dart, mobile/integration_test/journal_restart_1_write_test.dart, mobile/integration_test/journal_restart_2_verify_test.dart, mobile/integration_test/keyboard_journal_test.dart, mobile/integration_test/journal_edit_restart_1_change_test.dart, mobile/integration_test/journal_edit_restart_2_delete_test.dart, mobile/integration_test/journal_edit_restart_3_gone_test.dart, mobile/integration_test/shell_tabs_test.dart, mobile/integration_test/screens_audit_test.dart, mobile/test/app/largest_text_sizes_test.dart
 implementation_paths: mobile/lib/src/features/journal, mobile/lib/src/storage/app_database.dart, mobile/drift_schemas, mobile/lib/src/design/fs_text_area.dart, mobile/lib/src/app/local_store.dart, mobile/lib/src/app/fs_router.dart
 verification: see the pull request that adds this page for the commands and their output; for the device tests added on 2026-12-09, `mobile/README.md` under "The device tests that walk the built screens" says what each shows and where it ran
 ---
@@ -95,9 +95,59 @@ The decision it rests on is the maintainer's Q8 answer on the [Decisions](../../
 
 **Not verified:** a phone; Android; the golden images, compared on Windows only (no image file changed); a hint longer than the box's twelve lines, which no screen has.
 
+## Built ahead of a decision: "On this day"
+
+**The three sections below are one pull request,** because all three change the journal's pages. Together: on his Sabbath "Be watchful" stands first and "On this day" under it; the self-check keeps its own way of saying it is saved, on its card, and shows no saved card; a self-check he wrote a year ago is named by "On this day" like any entry, by its date and none of its words. `journal_features_together_test.dart` holds this.
+
+**Not approved, and not decided.** Built on 2026-12-15 on Claude's pick, choice A, of the open record [`2026-12-06-journal-on-this-day`](../../decisions/2026-12-06-journal-on-this-day.md), because the maintainer asked for features to be built ahead as drafts. The record stays open. The pull request that adds this section holds three features and may merge only after he decides the record of each with choice A; another answer changes or removes what this section says.
+
+**What he sees.** When he wrote an entry one year ago today or, with none, one month ago today, a card above the list on the Journal page says "On this day, one year ago, Nov 10, 2025", with "Read it", which opens the entry. The card shows none of his words, drawn or to a screen reader. The entry's own row in the list shows its start as every row does.
+
+**The rules:**
+
+- On the Journal page only, from Today or on the Walk tab: never on Today, in a notification or anywhere else, and never a deleted entry.
+- The same day of the month. A day the month or the year before did not have, as the 31st after a month of thirty days or February 29, brings nothing back rather than another day's entry. Of several entries that day, the one with the latest time, as the list orders them.
+- It is found among the entries the page already holds. Nothing is stored, logged or sent. There is no setting to turn it off; the record leaves that for later.
+
+**Tests:** `on_this_day_test.dart` (month ends, February 29, January, a deleted entry, midnight, no words in the card, the largest text size). Device test: `journal_on_this_day_restart_1_write_test.dart`, `journal_on_this_day_restart_2_year_later_test.dart`; the pull request says where they ran. No schema change. **Not verified:** a real phone; Android; a screen reader on a device; golden images (none shows the card).
+
+## Built ahead of a decision: the saved card
+
+**Not approved, and not decided.** Built on 2026-12-15 on Claude's pick, choice A, of the open record [`2026-12-06-journal-after-a-save`](../../decisions/2026-12-06-journal-after-a-save.md), because the maintainer asked for features to be built ahead as drafts. The record stays open. The pull request that adds this section holds three features and may merge only after he decides the record of each with choice A; another answer changes or removes what this section says. It changes an approved step above: today a save from the pen or from "New entry" goes to the Journal page. The approved words are not edited; with choice A they are, with prompt P18.
+
+**What he sees.** After he saves a new entry from the pen or from "New entry", a card in place of the box: "Saved to your journal.", the start of what he wrote (as much as the list shows, 220 characters), and "Only you can read it." Under it:
+
+- **Done** goes back to the page he came from: Today from its pen, the Journal page from "New entry".
+- **Write another** gives an empty box, and what he writes there is an entry of its own.
+- **My journal** goes to the Journal page, with the entry at its top. "‹ Back" and Android back do the same.
+
+**What stays as approved:** the box under the reading and its own line; an entry he changes, which goes back to the Journal page with no card; a save that fails, which keeps his words in the box; and, where nothing is kept after the app closes, a line that does not say "Saved". The prototype's line about Praying for waits on record `2026-12-06-journal-tags-and-prayers`.
+
+**Privacy:** the card shows his own words on his own phone and sends them nowhere. A screen reader is told that the entry is saved; his words are read only when he moves to them. The card takes the words from the journal itself, so an entry he changed on the other tab shows as it is now, and one he deleted there shows nothing of it.
+
+**Tests:** `saved_card_test.dart`, and the privacy test in `journal_privacy_test.dart` now goes through the card. Device test: `journal_saved_card_restart_1_save_test.dart`, `journal_saved_card_restart_2_verify_test.dart`; the pull request says where they ran. No schema change. **Not verified:** a real phone; Android; a screen reader on a device; golden images (none shows the card).
+
+## Built ahead of a decision: the Sabbath self-check
+
+**Not approved, and not decided.** Built on 2026-12-15 on Claude's pick, choice A, of the open record [`2026-12-06-journal-sabbath-self-check`](../../decisions/2026-12-06-journal-sabbath-self-check.md), because the maintainer asked for features to be built ahead as drafts. The record stays open. The pull request that adds this section holds three features and may merge only after he decides the record of each with choice A; another answer changes or removes what this section says.
+
+**What he sees.** On his Sabbath a card "Be watchful" stands at the top of the Journal page, under Today and on the Walk tab. "Start" opens a page with three questions and a box under each: "Where was I weak this week?", "What is pulling at me?" and "Where did I see God?". Under them "Guard yourself this week" asks where he needs a hedge. "Save privately" makes one entry in his journal, and the card then says "Done today. Saved to your journal."
+
+**The rules:**
+
+- **His Sabbath** is the weekly rest day of his stored plan (FNS-004), from the plan's start to its end. A man with no plan yet sees no card, and looking makes him none. The optional fourth day while it is off is not his Sabbath.
+- **The entry** holds each question he answered with his answer under it. One answer is enough; a question left empty is left out; with none, nothing is saved. It is an ordinary entry: he opens, changes and deletes it like any other. If he deletes it that day, the card is there to start again. It is stored as [design.md](design.md) proposed: source `watch`, question "Sabbath self-check", in columns that were already there. The source is how the card knows it is done, whatever he changes in the entry since. A build older than this one does not know that source and cannot read a journal that holds one.
+- **Each box takes 1,200 characters**, so three full answers with their questions always fit in one entry (4,000).
+- **Open on both tabs**, the second to save is told that one is saved already, keeps his answers, and can save them as well. Where the journal cannot be read to look, nothing is saved, his answers stay and he can try again. Two saves made in the very same moment on both tabs can still both be stored. Answers begun before midnight stay, and the entry is of the day he first taps Save; boxes he never touched go. The page opened by its address on another day, or once today's is done, offers no boxes.
+- **The guard line only asks.** It counts nothing: the app stores nothing about his body.
+- **Private:** no share button, no score, no log line. The boxes ask the keyboard not to learn from what he types (iOS has no such setting). Leaving without saving keeps nothing, as on the entry page; a save that fails keeps his answers.
+- No tag is added: tags wait on record `2026-12-06-journal-tags-and-prayers`. No verse is shown; the record leaves that to be asked.
+
+**Tests:** `self_check_test.dart` (the day it shows, the entry, retries, deletion, the keyboard, the largest text size). Device test: `sabbath_self_check_restart_1_answer_test.dart`, `sabbath_self_check_restart_2_verify_test.dart`; the pull request says where they ran. No schema change. **Not verified:** a real phone; Android; a screen reader on a device; golden images (none shows the card or the page).
+
 ## Proposed addition, written after the approval: the rest of the journal
 
-**This section is not part of what the maintainer approved on 2026-11-19, and nothing in it is built.** It was drafted by Claude in the overnight run of 2026-12-06 with prompt P08's method, as his decision D4 of 2026-12-05 asks for the areas of the app that had no contract: a proposal whose open questions are decision records. It covers the Atlas item `c-journal`, the parts of the prototype's journal that S2 left out (prompt P06 put tags, prayer tabs, search, export, sync and sharing out of scope). It is **proposed** until he approves it, and each open question is decided only by its record. It changes nothing approved above; the [design](design.md) and [tasks](tasks.md) pages carry its proposed parts too.
+**This section is not part of what the maintainer approved on 2026-11-19, and nothing in it is built, except choice A of items 3, 4 and 7, each built ahead as a draft (see the three sections "Built ahead of a decision" above).** It was drafted by Claude in the overnight run of 2026-12-06 with prompt P08's method, as his decision D4 of 2026-12-05 asks for the areas of the app that had no contract: a proposal whose open questions are decision records. It covers the Atlas item `c-journal`, the parts of the prototype's journal that S2 left out (prompt P06 put tags, prayer tabs, search, export, sync and sharing out of scope). It is **proposed** until he approves it, and each open question is decided only by its record. It changes nothing approved above; the [design](design.md) and [tasks](tasks.md) pages carry its proposed parts too.
 
 **Already decided, or proposed elsewhere, and not asked again here**
 
@@ -127,4 +177,4 @@ The decision it rests on is the maintainer's Q8 answer on the [Decisions](../../
 
 **Failure and offline.** All local, as above. A tag or "Mark answered" that cannot be stored says "That did not save. Try again." and keeps the entry as it was; an export that cannot be written says so and leaves nothing half written behind.
 
-**Not verified:** nothing in this section is built or run.
+**Not verified:** nothing in this section is built or run, except items 3, 4 and 7, as the three sections "Built ahead of a decision" say.

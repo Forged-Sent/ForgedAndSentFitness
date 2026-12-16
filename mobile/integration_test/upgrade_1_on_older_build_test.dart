@@ -96,6 +96,23 @@ void main() {
     await tester.ensureVisible(entrySaveButton);
     await tester.pumpAndSettle();
     await tester.tap(entrySaveButton);
+    // A build that has the saved card shows it first; an older one goes to
+    // the Journal page by itself.
+    for (
+      var i = 0;
+      i < 100 &&
+          find.byType(JournalPage).evaluate().isEmpty &&
+          savedCard.evaluate().isEmpty;
+      i++
+    ) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    if (savedCard.evaluate().isNotEmpty) {
+      await tester.ensureVisible(savedCardOpenJournal);
+      await tester.pumpAndSettle();
+      await tester.tap(savedCardOpenJournal);
+      await tester.pumpAndSettle();
+    }
     for (
       var i = 0;
       i < 100 && find.byType(JournalEntryPage).evaluate().isNotEmpty;
