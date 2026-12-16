@@ -384,7 +384,9 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
     // One of those may have failed after that page was left: it holds
     // Finish up here as it would have there, and the page says so.
     _takeEarlierFailures();
-    return !_unsaved.any(_isSetChange);
+    // A swap he asked for too: the workout would be locked with the lift he
+    // did not do.
+    return !_unsaved.any((c) => _isSetChange(c) || isSwapChange(c));
   }
 
   /// Removes a row he added. See [_removing].

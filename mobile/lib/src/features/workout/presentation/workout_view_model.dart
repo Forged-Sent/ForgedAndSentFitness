@@ -276,9 +276,11 @@ class WorkoutWrites {
 }
 
 /// The name a swap of the exercise with this id is known by while it is not
-/// stored, as a set's changes are by theirs ([SetChange]). It holds nothing
-/// up: nothing he entered is missing.
+/// stored, as a set's changes are by theirs ([SetChange]). It holds Finish
+/// up, as they do, until it is stored or he leaves the page that said so.
 String swapChange(String exerciseId) => 'swap:$exerciseId';
+
+bool isSwapChange(String change) => change.startsWith('swap:');
 
 /// The names a change to what a set holds is known by while it is not
 /// stored: its reps or seconds, its weight, its tick. They are the same on

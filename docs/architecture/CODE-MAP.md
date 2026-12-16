@@ -1239,6 +1239,7 @@ flowchart LR
 - fn discarded()
 - fn waiting()
 - fn swapChange()
+- fn isSwapChange()
 - fn reps()
 - fn weight()
 - fn tick()

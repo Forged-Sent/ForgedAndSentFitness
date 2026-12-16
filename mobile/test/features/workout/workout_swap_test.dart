@@ -361,6 +361,26 @@ void main() {
       );
     }
 
+    testWidgets('a swap that did not save holds Finish up until it is stored', (
+      tester,
+    ) async {
+      final app = await started(tester);
+      await typeNumber(tester, repsField(1, 0), '8');
+      await typeNumber(tester, weightField(1, 0), '50');
+      (app.store.workouts as TestWorkoutRepository).failNextWrite = true;
+      await _swapSquat(tester);
+      await _tapOnPage(tester, finishWorkoutButton);
+      expect(find.byType(FsDialog), findsNothing);
+      expect((await app.savedSession(tester, _monday))!.finished, isFalse);
+
+      await _swapSquat(tester);
+      await _tapOnPage(tester, finishWorkoutButton);
+      await tester.tap(find.byKey(const ValueKey<String>('fs-finish-anyway')));
+      await tester.pumpAndSettle();
+      expect(lockedSummary, findsOneWidget);
+      expect((await _first(tester, app)).movementId, 'Goblet Squat');
+    });
+
     testWidgets('a swap the store refuses opens the rows again, also where '
         'the workout cannot be read after it', (tester) async {
       final app = await started(tester);
