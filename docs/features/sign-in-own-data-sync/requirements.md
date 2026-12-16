@@ -466,6 +466,8 @@ K68 to K84 were found by the fresh review of the change that applied D13. On the
 | K97 | Low | **P19's slices 9 and 10 leave K79's separate Function cases implicit.** From the fresh review of D14's change, 2026-12-11 | Name the stale-session refusal in slice 9, and the step 1 refusal and the kept-decision and join answers in slice 10 |
 | K98 | Low | **D13's record title and its first consequence still say K59 was fixed as its pick says.** From the fresh review of D14's change, 2026-12-11 | Qualify them, keeping the quoted answer |
 | K99 | Low | **Two places attribute the held sync after a refused record to K59 without saying it waits on K73's choice A.** From the fresh review of D14's change, 2026-12-11 | Mark both as proposed under K73's A |
+| K100 | High | **The rules cannot tell the program's words from his own.** The title, names, prescriptions, targets, program and equipment are held to a length and nothing else, as the rules table says, so a faulty or altered phone of his could store private words there, on his own path. From the fresh review of slice 1, 2026-12-16 | Open record `2026-12-16-fns-005-k100-rules-cannot-read-his-words`; its pick, A, keeps the table as it is and tests on the phone what is sent |
+| K101 | Medium | **Twelve sets for each exercise is checked only as a total.** The rules bound a session's sets at twelve for each exercise it names, so thirteen sets of one exercise pass when it names two. The download checks do not name the limit either. From the fresh review of slice 1, 2026-12-16 | As K24: the rules cannot count. The phone checks it before a workout is sent (P19, slice 7) and when one is downloaded (slice 8) |
 
 ## Evidence and traceability
 
