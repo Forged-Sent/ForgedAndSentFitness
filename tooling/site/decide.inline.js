@@ -39,25 +39,30 @@
     copied: 'Copied',
     copyFailed: 'Could not copy. Open the Atlas and copy P18 from its prompt list.',
     posted: 'Opened in a new tab. Press the green button there, then come back to this tab: you are still here.',
-    mine: 'You posted an answer to this one from this device. It shows under the question within a few minutes.',
+    mine: 'You opened the answer form for this one from this device. Once posted, your answer shows under the question within a few minutes.',
     next: 'Next question nobody has answered',
     back: 'You were last answering this question.'
   };
   // Which cards he posted from, on this device only, so he finds his place again when he comes back.
   var STORE = 'decide-posted', KEEP_DAYS = 30, RETURN_HOURS = 2;
+  // Only that the form was opened is known here, never that it was sent: the page says no more than that.
   function readPosted() {
-    try {
-      var saved = JSON.parse(window.localStorage.getItem(STORE) || '{}');
-      return saved && typeof saved === 'object' ? saved : {};
-    } catch (error) { return {}; }
-  }
-  function remember(question) {
-    var saved = readPosted(), now = Date.now(), kept = {};
+    var saved, now = Date.now(), kept = {};
+    try { saved = JSON.parse(window.localStorage.getItem(STORE) || '{}'); } catch (error) { saved = {}; }
+    if (!saved || typeof saved !== 'object') saved = {};
     Object.keys(saved).forEach(function (key) {
       if (typeof saved[key] === 'number' && now - saved[key] < KEEP_DAYS * 864e5) kept[key] = saved[key];
     });
-    kept[question] = now;
+    if (Object.keys(kept).length !== Object.keys(saved).length) save(kept);
+    return kept;
+  }
+  function save(kept) {
     try { window.localStorage.setItem(STORE, JSON.stringify(kept)); } catch (error) { /* private browsing: nothing kept */ }
+  }
+  function remember(question) {
+    var kept = readPosted();
+    kept[question] = Date.now();
+    save(kept);
   }
   var posted = readPosted();
 
@@ -146,7 +151,7 @@
     form.appendChild(post); form.appendChild(status); form.appendChild(el('p', 'decide-hint', TEXT.hint));
     form.appendChild(el('p', 'decide-hint', TEXT.shared));
     host.replaceChildren(form);
-    if (typeof posted[question] === 'number') { entry.posted = true; section.classList.add('decide-done'); form.appendChild(mineNote); }
+    if (typeof posted[question] === 'number') { section.classList.add('decide-done'); form.appendChild(mineNote); }
 
     function update() {
       var chosen = radios.filter(function (r) { return r.checked; })[0];

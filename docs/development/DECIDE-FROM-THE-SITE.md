@@ -12,7 +12,7 @@ You need a GitHub account, and Chad has to add you to the project once. You do n
 2. Read the card. **What an answer changes** on the card says what is waiting on it.
 3. Pick a choice. Add a note if you want to say why. Where a card has no written choices yet, the note is your answer.
 4. Press **Post my answer**. GitHub opens in a new tab with a form already filled in. Sign in if it asks.
-5. Press the green button at the bottom of that form. You are done. Come back to the page's tab: you are still on the same card, it says you posted from this device, and a link takes you to the next question nobody has answered. If your phone reloaded the page meanwhile, the page goes back to the card you answered last (for two hours). Which cards you posted from is kept only in your own browser, for 30 days. Whether posting should skip GitHub's tab altogether is an open question (record `2026-12-16-answer-from-the-site-without-opening-github`).
+5. Press the green button at the bottom of that form. You are done. Come back to the page's tab: you are still on the same card, it says you opened its form from this device, and a link takes you to the next question nobody has answered. If your phone reloaded the page meanwhile, the page goes back to the card you answered last (for two hours). Which cards you opened the form for is kept only in your own browser, for 30 days; the page cannot tell whether you then pressed the green button. Whether posting should skip GitHub's tab altogether is an open question (record `2026-12-16-answer-from-the-site-without-opening-github`).
 
 Within a few minutes a reply appears under your answer on GitHub, and your answer shows on the card under **What people think**.
 
