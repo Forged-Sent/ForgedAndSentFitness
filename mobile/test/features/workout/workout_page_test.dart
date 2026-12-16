@@ -1794,6 +1794,69 @@ void main() {
       expect(_typed(tester, repsField(0, 0)), '9');
     });
 
+    testWidgets('a move stored after he opened the page again does not take '
+        'the box he types in from him', (tester) async {
+      final app = await pumpApp(tester, clock: TestClock(liftingEvening));
+      await openTodaysWorkout(tester);
+      await startWorkout(tester);
+      final workouts = app.store.workouts as TestWorkoutRepository;
+      await _openReorder(tester);
+      workouts.hold();
+      await _screenReader(tester, _orderBlock(0), 'Move down');
+      await tester.tap(find.text('‹ BACK'));
+      await tester.pumpAndSettle();
+      await tester.tap(trainTodayRow);
+      await tester.pumpAndSettle();
+
+      // The squat is still first in the store; he types in its first box.
+      await typeNumber(tester, repsField(0, 0), '9');
+      _expectCard(repsField(0, 0), 'Barbell Back Squat');
+      final typing = FocusManager.instance.primaryFocus;
+
+      // The move is stored, and his change after it is refused.
+      workouts.failSets = true;
+      workouts.release();
+      await tester.pumpAndSettle();
+      workouts.failSets = false;
+      _expectCard(repsField(1, 0), 'Barbell Back Squat');
+      expect(_typed(tester, repsField(1, 0)), '9');
+      expect(FocusManager.instance.primaryFocus, same(typing));
+      expect(tester.testTextInput.isVisible, isTrue);
+      tester.state<ScrollableState>(workoutScrollable).position.jumpTo(0);
+      await tester.pumpAndSettle();
+      expect(_saveFailedNotice, findsOneWidget);
+      expect((await _storedOrder(tester, app)).take(2), <String>[
+        'Dumbbell Bench Press',
+        'Barbell Back Squat',
+      ]);
+    });
+
+    testWidgets('"Done" tapped while a row he let go of still settles keeps '
+        'the move', (tester) async {
+      final app = await pumpApp(tester, clock: TestClock(liftingEvening));
+      await openTodaysWorkout(tester);
+      await startWorkout(tester);
+      await _openReorder(tester);
+      await showOnWorkoutPage(tester, _orderBlock(1));
+      final step = tester.getSize(_orderBlock(1)).height * 0.75;
+      await tester.timedDrag(
+        _orderHandle(0),
+        Offset(0, step),
+        const Duration(milliseconds: 600),
+      );
+      await tester.pump(const Duration(milliseconds: 20));
+      expect(await _storedOrder(tester, app), _mondayOrder);
+      tester.widget<FsButton>(_reorderDone).onPressed!();
+      await tester.pumpAndSettle();
+
+      expect(_reorderDone, findsNothing);
+      expect((await _storedOrder(tester, app)).take(2), <String>[
+        'Dumbbell Bench Press',
+        'Barbell Back Squat',
+      ]);
+      _expectCard(repsField(1, 0), 'Barbell Back Squat');
+    });
+
     testWidgets('a drag that starts near a corner of the handle\'s box moves '
         'the row, not only one on the drawn lines', (tester) async {
       final app = await pumpApp(tester, clock: TestClock(liftingEvening));

@@ -9,6 +9,7 @@ import 'package:forged_and_sent/src/core/clock.dart';
 import 'package:forged_and_sent/src/core/local_date.dart';
 import 'package:forged_and_sent/src/design/fs_box_row.dart';
 import 'package:forged_and_sent/src/design/fs_chevron_row.dart';
+import 'package:forged_and_sent/src/design/fs_number_field.dart';
 import 'package:forged_and_sent/src/features/today/presentation/today_page.dart';
 import 'package:forged_and_sent/src/features/workout/domain/workout_session.dart';
 import 'package:forged_and_sent/src/features/workout/presentation/train_page.dart';
@@ -103,10 +104,16 @@ final Finder workoutBox = find.byKey(
   const ValueKey<String>('fs-box-t_workout'),
 );
 
-Finder repsField(int exercise, int set) =>
-    find.byKey(ValueKey<String>('fs-reps-$exercise-$set'));
+/// A number box by where it stands on the page, not by its key, which is
+/// the set's own: the box keeps it when its exercise moves.
+Finder _numberBox(String place) => find.byWidgetPredicate(
+  (Widget widget) => widget is FsNumberField && widget.place == place,
+  description: 'the number box at $place',
+);
+
+Finder repsField(int exercise, int set) => _numberBox('fs-reps-$exercise-$set');
 Finder weightField(int exercise, int set) =>
-    find.byKey(ValueKey<String>('fs-weight-$exercise-$set'));
+    _numberBox('fs-weight-$exercise-$set');
 
 /// The two exercises of a superset, drawn as one group.
 final Finder supersetGroup = find.byKey(
