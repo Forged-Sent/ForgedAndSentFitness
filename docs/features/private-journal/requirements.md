@@ -109,6 +109,22 @@ The decision it rests on is the maintainer's Q8 answer on the [Decisions](../../
 
 **Tests:** `on_this_day_test.dart` (month ends, February 29, January, a deleted entry, midnight, no words in the card, the largest text size). Device test: `journal_on_this_day_restart_1_write_test.dart`, `journal_on_this_day_restart_2_year_later_test.dart`; the pull request says where they ran. No schema change. **Not verified:** a real phone; Android; a screen reader on a device; golden images (none shows the card).
 
+## Built ahead of a decision: the saved card
+
+**Not approved, and not decided.** Built on 2026-12-15 on Claude's pick, choice A, of the open record [`2026-12-06-journal-after-a-save`](../../decisions/2026-12-06-journal-after-a-save.md), because the maintainer asked for features to be built ahead as drafts. The record stays open. The pull request that adds this section may merge only after he decides the record with choice A; another answer changes or removes what this section says. It changes an approved step above: today a save from the pen or from "New entry" goes to the Journal page. The approved words are not edited; with choice A they are, with prompt P18.
+
+**What he sees.** After he saves a new entry from the pen or from "New entry", a card in place of the box: "Saved to your journal.", the start of what he wrote (as much as the list shows, 220 characters), and "Only you can read it." Under it:
+
+- **Done** goes back to the page he came from: Today from its pen, the Journal page from "New entry".
+- **Write another** gives an empty box, and what he writes there is an entry of its own.
+- **My journal** goes to the Journal page, with the entry at its top. "‹ Back" and Android back do the same.
+
+**What stays as approved:** the box under the reading and its own line; an entry he changes, which goes back to the Journal page with no card; a save that fails, which keeps his words in the box; and, where nothing is kept after the app closes, a line that does not say "Saved". The prototype's line about Praying for waits on record `2026-12-06-journal-tags-and-prayers`.
+
+**Privacy:** the card shows his own words on his own phone and sends them nowhere. A screen reader is told that the entry is saved; his words are read only when he moves to them. The card takes the words from the journal itself, so an entry he changed on the other tab shows as it is now, and one he deleted there shows nothing of it.
+
+**Tests:** `saved_card_test.dart`, and the privacy test in `journal_privacy_test.dart` now goes through the card. Device test: `journal_saved_card_restart_1_save_test.dart`, `journal_saved_card_restart_2_verify_test.dart`; the pull request says where they ran. No schema change. **Not verified:** a real phone; Android; a screen reader on a device; golden images (none shows the card).
+
 ## Proposed addition, written after the approval: the rest of the journal
 
 **This section is not part of what the maintainer approved on 2026-11-19, and nothing in it is built, except item 3's choice A, which is built ahead as a draft (see "Built ahead of a decision: 'On this day'").** It was drafted by Claude in the overnight run of 2026-12-06 with prompt P08's method, as his decision D4 of 2026-12-05 asks for the areas of the app that had no contract: a proposal whose open questions are decision records. It covers the Atlas item `c-journal`, the parts of the prototype's journal that S2 left out (prompt P06 put tags, prayer tabs, search, export, sync and sharing out of scope). It is **proposed** until he approves it, and each open question is decided only by its record. It changes nothing approved above; the [design](design.md) and [tasks](tasks.md) pages carry its proposed parts too.

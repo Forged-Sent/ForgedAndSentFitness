@@ -285,7 +285,8 @@ void main() {
           await tester.tap(heroButton(FsHeroActionKind.journal));
           await tester.pumpAndSettle();
           await typeInto(tester, entryBox, 'Pen: $_marker');
-          await tapVisible(tester, entrySave);
+          // Through the saved card, which shows the start of his words.
+          await saveNewEntry(tester);
           await tester.tap(
             find.byKey(ValueKey<String>('fs-journal-entry-$id')),
           );

@@ -4901,10 +4901,19 @@
         },
         {
           "label": "Saved card with its shortcuts",
-          "state": "remaining",
+          "state": "built",
           "blockedBy": [
-            "c-journal",
             "c-journal-saved"
+          ],
+          "note": "Built ahead on choice A of the open record, Claude's pick; not decided.",
+          "work": [
+            "The saved card in the journal"
+          ],
+          "tests": [
+            {
+              "path": "mobile/test/features/journal/saved_card_test.dart",
+              "contains": "after a save from the pen it says the entry is saved, shows "
+            }
           ]
         },
         {
