@@ -202,15 +202,17 @@ enum RecordOutcome {
 }
 
 /// Decides what to do with [event], given whether its id is already stored
-/// and the box's [current] state. Both stores use this, so the rule exists
-/// once.
+/// and the box's [current] state. With [alsoInState] an event that asks for
+/// done is applied also when the box is done already. Both stores use this,
+/// so the rule exists once.
 RecordOutcome decideOutcome({
   required CompletionEvent event,
   required bool idAlreadyStored,
   required ItemState? current,
+  bool alsoInState = false,
 }) {
   if (idAlreadyStored) return RecordOutcome.duplicate;
-  if ((current?.done ?? false) == event.done) {
+  if ((current?.done ?? false) == event.done && !(alsoInState && event.done)) {
     return RecordOutcome.alreadyInState;
   }
   return RecordOutcome.applied;

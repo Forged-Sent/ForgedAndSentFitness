@@ -142,6 +142,11 @@ GoRouter buildFsRouter({
                       return TrainPage(
                         onOpenWorkout: (LocalDate day) =>
                             context.go(ShellDestinations.workoutPath(day.iso)),
+                        onOpenSession: (LocalDate day, String sessionId) =>
+                            context.go(
+                              '${ShellDestinations.workoutPath(day.iso)}'
+                              '?session=${Uri.encodeQueryComponent(sessionId)}',
+                            ),
                       );
                     },
                     routes: <RouteBase>[
@@ -160,11 +165,17 @@ GoRouter buildFsRouter({
                           final day = LocalDate.parse(
                             state.pathParameters['day']!,
                           );
+                          final sessionId =
+                              state.uri.queryParameters['session'];
                           return WorkoutPage(
-                            // One page per day: its state never carries over
-                            // to another day's workout.
-                            key: ValueKey<String>('workout-${day.iso}'),
+                            // One page per day and workout: its state never
+                            // carries over to another workout.
+                            key: ValueKey<(String, String?)>((
+                              day.iso,
+                              sessionId,
+                            )),
                             day: day,
+                            sessionId: sessionId,
                             onBack: () =>
                                 context.go(ShellDestinations.trainPath),
                           );

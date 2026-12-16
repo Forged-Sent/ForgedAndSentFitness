@@ -39,13 +39,17 @@ class MemoryDayRepository implements DayRepository {
   }
 
   @override
-  Future<RecordOutcome> record(CompletionEvent event) async {
+  Future<RecordOutcome> record(
+    CompletionEvent event, {
+    bool alsoInState = false,
+  }) async {
     final key = (event.ownerId, event.day, event.item);
     final current = _states[key];
     final outcome = decideOutcome(
       event: event,
       idAlreadyStored: _held(event.id) != null,
       current: current,
+      alsoInState: alsoInState,
     );
     if (outcome != RecordOutcome.applied) return outcome;
     // An id an event already held names as replaced is not new here (see
@@ -57,7 +61,11 @@ class MemoryDayRepository implements DayRepository {
     // The event that sets the box at the moment of the write, whatever the
     // tap was prepared against: a tap prepared against an older state
     // still replaces the winner, and so always takes effect.
-    final replaces = current?.latestEventId;
+    // A box that is done already and finished again ([DayRepository.record]'s
+    // alsoInState) has nothing to replace: the event starts its own chain.
+    final replaces = (current?.done ?? false) == event.done
+        ? null
+        : current?.latestEventId;
     final previous = replaces == null ? null : _held(replaces);
     _store(
       event.withChain(

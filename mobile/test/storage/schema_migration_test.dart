@@ -46,26 +46,26 @@ void main() {
 
     setUpAll(() => verifier = SchemaVerifier(GeneratedHelper()));
 
-    test('version 1 migrates to exactly the frozen version 5', () async {
+    test('version 1 migrates to exactly the frozen version 6', () async {
       final connection = await verifier.startAt(1);
       final database = AppDatabase(connection);
       addTearDown(database.close);
 
-      await verifier.migrateAndValidate(database, 5);
+      await verifier.migrateAndValidate(database, 6);
     });
 
     test(
-      'a new install is created at version 5 with the same schema',
+      'a new install is created at version 6 with the same schema',
       () async {
         final database = AppDatabase(NativeDatabase.memory());
         addTearDown(database.close);
 
-        await verifier.migrateAndValidate(database, 5);
+        await verifier.migrateAndValidate(database, 6);
 
         final version = await database
             .customSelect('PRAGMA user_version')
             .getSingle();
-        expect(version.read<int>('user_version'), 5);
+        expect(version.read<int>('user_version'), 6);
       },
     );
 
@@ -112,7 +112,7 @@ void main() {
 
       final database = AppDatabase(schema.newConnection());
       addTearDown(database.close);
-      await verifier.migrateAndValidate(database, 5);
+      await verifier.migrateAndValidate(database, 6);
 
       final event =
           (await database.select(database.completionEvents).get()).single;
@@ -163,7 +163,7 @@ void main() {
     // Read before this build touches the file again: the older build did
     // not lower the version it could not handle.
     final afterOlder = sqlite3.open(databaseFileFor(folder, ownerId).path);
-    expect(afterOlder.select('PRAGMA user_version').single.values.single, 5);
+    expect(afterOlder.select('PRAGMA user_version').single.values.single, 6);
     afterOlder.close();
 
     // This build opens the file again and finds everything.
@@ -229,7 +229,7 @@ void main() {
 
     final check = sqlite3.open(file.path);
     addTearDown(check.close);
-    expect(check.select('PRAGMA user_version').single.values.single, 5);
+    expect(check.select('PRAGMA user_version').single.values.single, 6);
   });
 
   test('an update to version 3 that was cut off before the new version '
@@ -261,7 +261,9 @@ void main() {
       "SELECT name FROM sqlite_master WHERE name LIKE 'workout_%' "
       "AND type IN ('table', 'index') AND name NOT LIKE 'sqlite_%'",
     );
-    expect(workoutParts, hasLength(7));
+    // Four tables and four indexes, the sessions' (owner, day) one
+    // since version 6.
+    expect(workoutParts, hasLength(8));
     cut.execute('PRAGMA user_version = 2');
     cut.close();
 
@@ -277,7 +279,7 @@ void main() {
 
     final check = sqlite3.open(file.path);
     addTearDown(check.close);
-    expect(check.select('PRAGMA user_version').single.values.single, 5);
+    expect(check.select('PRAGMA user_version').single.values.single, 6);
   });
 
   test('an update to version 4 that was cut off before the new version '
@@ -328,7 +330,7 @@ void main() {
 
     final check = sqlite3.open(file.path);
     addTearDown(check.close);
-    expect(check.select('PRAGMA user_version').single.values.single, 5);
+    expect(check.select('PRAGMA user_version').single.values.single, 6);
   });
 
   test(
@@ -395,7 +397,7 @@ void main() {
 
       final check = sqlite3.open(file.path);
       addTearDown(check.close);
-      expect(check.select('PRAGMA user_version').single.values.single, 5);
+      expect(check.select('PRAGMA user_version').single.values.single, 6);
     },
   );
 }

@@ -28,7 +28,18 @@ abstract interface class DayRepository {
   /// write, whatever [CompletionEvent.replacesEventId] it was prepared with,
   /// and its chain length is one more than that event's, or 1 (rule R2),
   /// so it is the box's winner and takes effect.
-  Future<RecordOutcome> record(CompletionEvent event);
+  ///
+  /// With [alsoInState] an event that asks for done is stored too when the
+  /// box is done already. It then replaces nothing and starts a chain of its
+  /// own: under R2 an event that replaces one asking for the same thing is
+  /// rejected, and a first event that asks for done is confirmed. It is for
+  /// the finish of a workout: a day can hold more than one, each is sent
+  /// only once its own finish event is, and an event that was never stored
+  /// would hold it back for good.
+  Future<RecordOutcome> record(
+    CompletionEvent event, {
+    bool alsoInState = false,
+  });
 
   /// Stores [events] that came from elsewhere (his other phones, through
   /// the download S4a slice 8 builds), each with the chain length it

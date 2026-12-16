@@ -263,6 +263,8 @@ void main() {
 
       final session = (await workouts.watchSession(ownerA, nov12).first)!;
       expect(session.finished, isFalse);
+      // Nothing went into the workout outbox either.
+      expect(session.sendState, isNull);
       expect(await database.select(database.completionEvents).get(), isEmpty);
       expect(await database.select(database.dayStates).get(), isEmpty);
     });
@@ -312,5 +314,91 @@ void main() {
         throwsA(anything),
       );
     });
+  });
+  group('DriftWorkoutRepository, what sync needs on the phone (S4a slice 4)', () {
+    late AppDatabase database;
+    late DriftDayRepository days;
+    late DriftWorkoutRepository workouts;
+    setUp(() {
+      database = AppDatabase(NativeDatabase.memory());
+      addTearDown(database.close);
+      days = DriftDayRepository(database);
+      workouts = DriftWorkoutRepository(database, days);
+    });
+
+    test('two starts of one day begun together store one workout', () async {
+      final at = DateTime(2026, 11, 12, 6);
+      final results = await Future.wait([
+        workouts.startSession(newSession('s1', at)),
+        workouts.startSession(
+          newSession('s2', at.add(const Duration(seconds: 1))),
+        ),
+      ]);
+      expect(results[0].id, results[1].id);
+      final rows = await database.select(database.workoutSessions).get();
+      expect(rows, hasLength(1));
+    });
+
+    test('every event is pending in the outbox, with no reason', () async {
+      await days.record(
+        CompletionEvent.complete(
+          id: 'e1',
+          ownerId: ownerA,
+          item: DayItems.devotional,
+          tappedAt: DateTime(2026, 11, 12, 6),
+        ),
+      );
+      final row = await database.select(database.completionEvents).getSingle();
+      expect(row.sendState, 'pending');
+      expect(row.refusalReason, isNull);
+    });
+
+    test(
+      'a plan the app made is marked so, with nothing to send; a plan he '
+      'set is pending, with a change id, and a new one at each change',
+      () async {
+        final plan = WorkoutPlan.startingFor(nov9);
+        await workouts.ensurePlan(ownerA, () => plan);
+        var row = await database.select(database.workoutPlans).getSingle();
+        expect(row.madeByApp, isTrue);
+        expect(row.sendState, 'none');
+        expect(row.latestChangeId, isNull);
+
+        await workouts.savePlan(ownerA, plan);
+        row = await database.select(database.workoutPlans).getSingle();
+        expect(row.madeByApp, isFalse);
+        expect(row.sendState, 'pending');
+        final first = row.latestChangeId!;
+        expect(
+          RegExp(
+            r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$',
+          ).hasMatch(first),
+          isTrue,
+        );
+        await workouts.savePlan(ownerA, plan);
+        row = await database.select(database.workoutPlans).getSingle();
+        expect(row.latestChangeId, isNot(first));
+      },
+    );
+
+    test(
+      'the database lets a day hold two workouts: no key of one per day',
+      () async {
+        await workouts.startSession(
+          newSession('s1', DateTime(2026, 11, 12, 6)),
+        );
+        await database.customStatement(
+          "INSERT INTO workout_sessions (id, owner_id, day, program, plan_day, "
+          "plan_week, title, session_type, minutes, started_at_utc_ms, "
+          "start_utc_offset_minutes, finish_event_id) VALUES ('s2', '$ownerA', "
+          "'2026-11-12', 'Forged', 1, 1, 'Second', 'Core', 45, 1794560000000, "
+          "-420, 's2-finish')",
+        );
+        expect(
+          await workouts.watchSessionsOn(ownerA, nov12).first,
+          hasLength(2),
+        );
+      },
+    );
   });
 }

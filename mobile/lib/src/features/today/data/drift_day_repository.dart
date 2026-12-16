@@ -49,7 +49,10 @@ class DriftDayRepository implements DayRepository {
   }
 
   @override
-  Future<RecordOutcome> record(CompletionEvent event) {
+  Future<RecordOutcome> record(
+    CompletionEvent event, {
+    bool alsoInState = false,
+  }) {
     return _db.transaction(() async {
       final stored = await _row(event.id);
       final current = await _stateRow(event.ownerId, event.day, event.item);
@@ -58,6 +61,7 @@ class DriftDayRepository implements DayRepository {
         event: event,
         idAlreadyStored: stored != null,
         current: current == null ? null : _state(current),
+        alsoInState: alsoInState,
       );
       if (outcome != RecordOutcome.applied) return outcome;
       // An id an event already held names as replaced is not new here: a
@@ -73,7 +77,11 @@ class DriftDayRepository implements DayRepository {
       // The tap replaces the event that sets the box at the moment of this
       // write, whatever it was prepared against, and its chain is one
       // longer (rule R2), so it is the box's winner and always takes effect.
-      final replaces = current?.latestEventId;
+      // A box that is done already and finished again ([DayRepository.record]'s
+      // alsoInState) has nothing to replace: the event starts its own chain.
+      final replaces = (current?.done ?? false) == event.done
+          ? null
+          : current?.latestEventId;
       final previous = replaces == null ? null : await _row(replaces);
       await _insert(
         event.withChain(
