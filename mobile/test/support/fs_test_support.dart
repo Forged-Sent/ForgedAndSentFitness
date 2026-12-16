@@ -249,6 +249,15 @@ class TestWorkoutRepository extends MemoryWorkoutRepository {
     return super.removeSet(setId);
   }
 
+  /// Discarding waits behind a slow disk, and is refused by [failWrites],
+  /// like a change to a set.
+  @override
+  Future<bool> discardSession(String sessionId) async {
+    await _held?.future;
+    _refuse();
+    return super.discardSession(sessionId);
+  }
+
   @override
   Future<void> setRest(
     String exerciseId, {

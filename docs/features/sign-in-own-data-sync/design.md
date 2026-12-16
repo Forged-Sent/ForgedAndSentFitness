@@ -1,6 +1,6 @@
 # S4a design: sign-in, his own data on his account, sign-out, account deletion
 
-Design for [FNS-005](requirements.md). **Proposed, not approved, and not built.** The canonical metadata, the decisions, the maintainer's answers to W1 to W3 and to S4a-Q1, and what changed when the known problems K1 to K7 were fixed on 2026-12-08, are on the [requirements page](requirements.md). Work order and tests are in [tasks](tasks.md).
+Design for [FNS-005](requirements.md). **Approved on 2026-12-16 (decision D15), not built.** The canonical metadata, the decisions, the maintainer's answers to W1 to W3 and to S4a-Q1, and what changed when the known problems K1 to K7 were fixed on 2026-12-08, are on the [requirements page](requirements.md). Work order and tests are in [tasks](tasks.md).
 
 Everything below is a proposal unless it says "decided". Paths, field names and Function names are proposals for the implementing pull requests to confirm or change in review; the boundaries they express are the contract. Where a part depends on a question that is still open, it says so.
 
