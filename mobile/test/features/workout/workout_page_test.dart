@@ -1762,6 +1762,38 @@ void main() {
       expect(_saveFailedNotice, findsNothing);
     });
 
+    testWidgets('"Done" waits until the new order is stored or refused, so a '
+        'box he types in never moves under him and loses what he typed', (
+      tester,
+    ) async {
+      final app = await pumpApp(tester, clock: TestClock(liftingEvening));
+      await openTodaysWorkout(tester);
+      await startWorkout(tester);
+      final workouts = app.store.workouts as TestWorkoutRepository;
+      await _openReorder(tester);
+
+      workouts.hold();
+      await _screenReader(tester, _orderBlock(0), 'Move down');
+      await showOnWorkoutPage(tester, _reorderDone);
+      await tester.tap(_reorderDone);
+      await tester.pumpAndSettle();
+      // The order is still on its way: no box to type in yet.
+      expect(repsField(0, 0), findsNothing);
+      expect(_reorderDone, findsOneWidget);
+
+      workouts.failNextWrite = true;
+      workouts.release();
+      await tester.pumpAndSettle();
+      // Refused: the boxes come in the order the store holds, and the next
+      // change that fails keeps what he typed in its box.
+      expect(_reorderDone, findsNothing);
+      expect(_saveFailedNotice, findsOneWidget);
+      expect(await _storedOrder(tester, app), _mondayOrder);
+      workouts.failNextWrite = true;
+      await typeNumber(tester, repsField(0, 0), '9');
+      expect(_typed(tester, repsField(0, 0)), '9');
+    });
+
     testWidgets('a drag that starts near a corner of the handle\'s box moves '
         'the row, not only one on the drawn lines', (tester) async {
       final app = await pumpApp(tester, clock: TestClock(liftingEvening));

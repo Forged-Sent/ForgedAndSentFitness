@@ -153,8 +153,9 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
   /// a cancelled drag without telling the page.
   String? _dropping;
 
-  /// True from a tap on "Reorder" until the short rows open or it is
-  /// decided they do not. A second tap in that time does nothing.
+  /// True from a tap on "Reorder" or "Done" until the short rows open or
+  /// close, or it is decided they do not. A second tap in that time does
+  /// nothing.
   bool _opening = false;
 
   /// True from the tap on Finish until Finish fails or is given up, or
@@ -294,7 +295,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
   /// Opens the short rows he reorders, or closes them and brings the set
   /// rows back.
   ///
-  /// Before they open, every change still on its way to the store has its
+  /// Before they open or close, every change still on its way to the store has its
   /// answer: if a set he typed in did not save, the set rows stay, with
   /// what he typed, and the page says it did not save.
   ///
@@ -302,11 +303,6 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
   /// short rows open only on a workout still in progress, that he is not
   /// finishing, with no set left unsaved.
   Future<void> _toggleReorder() async {
-    if (_reordering) {
-      _forgetPickedUp();
-      setState(() => _reordering = false);
-      return;
-    }
     if (_opening) return;
     _opening = true;
     try {
@@ -314,11 +310,23 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
       do {
         answered = _answered;
         await answered;
+        // And those made on an earlier opening of this page: an order still
+        // on its way would be undone by one made from the order before it.
+        if (!mounted) return;
+        await _model.flush();
       } while (!identical(answered, _answered));
     } finally {
       _opening = false;
     }
     if (!mounted) return;
+    if (_reordering) {
+      // Every move has its answer. One that was refused has put the rows
+      // back by now, and not after the boxes are open: a box that moved then
+      // would lose what he had typed in it.
+      _forgetPickedUp();
+      setState(() => _reordering = false);
+      return;
+    }
     final session = ref
         .read(workoutViewModelProvider(widget.day))
         .value
