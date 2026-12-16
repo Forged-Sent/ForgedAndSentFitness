@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'dart:ui' show BoxHeightStyle;
 
 import 'package:flutter/material.dart';
@@ -695,6 +697,213 @@ void main() {
       expect(find.byType(FsDialog), findsNothing);
       expect(lockedSummary, findsNothing);
       expect((await app.savedSession(tester, _monday))!.finished, isFalse);
+    });
+
+    testWidgets('one that fails in the moment he taps Back was never seen: '
+        '"Finish now" locks nothing', (tester) async {
+      final app = await _withMondayLeftOpen(tester, log: _everySet);
+      final workouts = app.store.workouts as TestWorkoutRepository;
+      await tapVisible(tester, _card);
+      workouts.hold();
+      await typeNumber(tester, repsField(0, 0), '9');
+      await tester.drag(workoutScrollable, const Offset(0, 3000));
+      await tester.pumpAndSettle();
+      // The write fails after the tap and before the next frame: the page
+      // is still there to hear of it, and is gone before it could say so.
+      await tester.tap(find.text('‹ BACK'));
+      workouts.failNextWrite = true;
+      workouts.release();
+      await tester.idle();
+      expect(find.byType(WorkoutPage, skipOffstage: false), findsOneWidget);
+      await tester.pumpAndSettle();
+      expect(find.byType(TrainPage), findsOneWidget);
+
+      await tapVisible(tester, _finishNow);
+      await tester.pumpAndSettle();
+      expect((await app.savedSession(tester, _monday))!.finished, isFalse);
+      expect(find.text(workoutSaveFailedNotice), findsOneWidget);
+    });
+
+    testWidgets('a page opened again while the finish is still on its way '
+        'takes no change, which the finished workout would drop; if the '
+        'finish fails it takes them again', (tester) async {
+      for (final fails in <bool>[false, true]) {
+        final app = await _withMondayLeftOpen(tester, log: _everySet);
+        final workouts = app.store.workouts as TestWorkoutRepository;
+        workouts.hold();
+        await tapVisible(tester, _finishNow);
+        await tester.pump();
+        await _backToTrain(tester);
+        await tapVisible(tester, _card);
+        await showOnWorkoutPage(tester, repsField(0, 0));
+        final before = (await app.savedSession(
+          tester,
+          _monday,
+        ))!.exercises.first.sets.first.reps;
+        await tester.tap(repsField(0, 0), warnIfMissed: false);
+        await tester.pump();
+        expect(tester.testTextInput.isVisible, isFalse);
+
+        if (fails) (app.store.days as TestDayRepository).failWrites = true;
+        workouts.release();
+        await tester.pumpAndSettle();
+        final stored = (await app.savedSession(tester, _monday))!;
+        expect(stored.finished, !fails);
+        expect(stored.exercises.first.sets.first.reps, before);
+        if (fails) {
+          await typeNumber(tester, repsField(0, 0), '9');
+          expect(
+            (await app.savedSession(
+              tester,
+              _monday,
+            ))!.exercises.first.sets.first.reps,
+            9,
+          );
+        } else {
+          expect(lockedSummary, findsOneWidget);
+        }
+      }
+    });
+
+    testWidgets('two changes of one box made before he left, the first failed '
+        'and the second stored: nothing holds Finish up', (tester) async {
+      final app = await _withMondayLeftOpen(tester, log: _everySet);
+      final workouts = app.store.workouts as TestWorkoutRepository;
+      final writes = ProviderScope.containerOf(
+        tester.element(find.byType(TrainPage)),
+      ).read(workoutWritesProvider);
+      final set = (await app.savedSession(
+        tester,
+        _monday,
+      ))!.exercises.first.sets.first;
+      final second = Completer<void>();
+      unawaited(
+        writes.add(
+          _monday,
+          () => Future<void>.error(StateError('refused')),
+          change: SetChange.reps(set.id),
+          sessionId: 'mon',
+        ),
+      );
+      unawaited(
+        writes.add(
+          _monday,
+          () async {
+            await second.future;
+            await workouts.setReps(set.id, 9);
+          },
+          change: SetChange.reps(set.id),
+          sessionId: 'mon',
+        ),
+      );
+      await tester.pump();
+      // Opened between the two answers: it takes the failure of the first.
+      await tapVisible(tester, _card);
+      expect(find.text(workoutSaveFailedNotice), findsOneWidget);
+      second.complete();
+      await tester.pumpAndSettle();
+
+      await showOnWorkoutPage(tester, finishWorkoutButton);
+      await tester.tap(finishWorkoutButton);
+      await tester.pumpAndSettle();
+      expect(find.text(workoutSaveFailedNotice), findsNothing);
+      final stored = (await app.savedSession(tester, _monday))!;
+      expect(stored.finished, isTrue);
+      expect(stored.exercises.first.sets.first.reps, 9);
+    });
+
+    testWidgets('one that fails while the line about it is scrolled out of '
+        'sight was never seen: "Finish now" locks nothing', (tester) async {
+      final app = await _withMondayLeftOpen(tester, log: _everySet);
+      final workouts = app.store.workouts as TestWorkoutRepository;
+      await tapVisible(tester, _card);
+      await showOnWorkoutPage(tester, repsField(1, 1));
+      await tester.drag(workoutScrollable, const Offset(0, -3000));
+      await tester.pumpAndSettle();
+      workouts.failNextWrite = true;
+      await typeNumber(tester, repsField(1, 1), '40');
+      await tester.pumpAndSettle();
+      // The line is at the head of the list, above what is on the screen.
+      expect(find.text(workoutSaveFailedNotice).hitTestable(), findsNothing);
+      await tester.tap(find.text('‹ BACK'));
+      await tester.pumpAndSettle();
+      expect(find.byType(TrainPage), findsOneWidget);
+
+      await tapVisible(tester, _finishNow);
+      await tester.pumpAndSettle();
+      expect((await app.savedSession(tester, _monday))!.finished, isFalse);
+      expect(find.text(workoutSaveFailedNotice), findsOneWidget);
+    });
+
+    testWidgets('one he was told about, tried again, and failing again in the '
+        'moment he taps Back: he never heard of the second, and "Finish now" '
+        'locks nothing', (tester) async {
+      final app = await _withMondayLeftOpen(tester, log: _everySet);
+      final workouts = app.store.workouts as TestWorkoutRepository;
+      await tapVisible(tester, _card);
+      workouts.failNextWrite = true;
+      await typeNumber(tester, repsField(0, 0), '9');
+      await tester.drag(workoutScrollable, const Offset(0, 3000));
+      await tester.pumpAndSettle();
+      expect(find.text(workoutSaveFailedNotice).hitTestable(), findsOneWidget);
+
+      workouts.hold();
+      await typeNumber(tester, repsField(0, 0), '8');
+      await tester.drag(workoutScrollable, const Offset(0, 3000));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('‹ BACK'));
+      workouts.failNextWrite = true;
+      workouts.release();
+      await tester.idle();
+      expect(find.byType(WorkoutPage, skipOffstage: false), findsOneWidget);
+      await tester.pumpAndSettle();
+      expect(find.byType(TrainPage), findsOneWidget);
+
+      await tapVisible(tester, _finishNow);
+      await tester.pumpAndSettle();
+      expect((await app.savedSession(tester, _monday))!.finished, isFalse);
+      expect(find.text(workoutSaveFailedNotice), findsOneWidget);
+    });
+
+    testWidgets('one the reopened page took from an earlier opening, stored '
+        'since by a later try: the line goes, and Remove is back, with no '
+        'tap of his', (tester) async {
+      final app = await _withMondayLeftOpen(tester, log: _everySet);
+      await tapVisible(tester, _card);
+      await showOnWorkoutPage(tester, addSetButton(0));
+      await tester.tap(addSetButton(0));
+      await tester.pumpAndSettle();
+      final added = (await app.savedSession(
+        tester,
+        _monday,
+      ))!.exercises.first.sets.last;
+      await _backToTrain(tester);
+      final writes = ProviderScope.containerOf(
+        tester.element(find.byType(TrainPage)),
+      ).read(workoutWritesProvider);
+      final second = Completer<void>();
+      for (final write in <Future<void> Function()>[
+        () => Future<void>.error(StateError('refused')),
+        () => second.future,
+      ]) {
+        unawaited(
+          writes.add(
+            _monday,
+            write,
+            change: SetChange.reps(added.id),
+            sessionId: 'mon',
+          ),
+        );
+      }
+      await tester.pump();
+      await tapVisible(tester, _card);
+      expect(find.text(workoutSaveFailedNotice), findsOneWidget);
+
+      second.complete();
+      await tester.pumpAndSettle();
+      expect(find.text(workoutSaveFailedNotice), findsNothing);
+      await showOnWorkoutPage(tester, removeSetButton(0, 3));
+      expect(removeSetButton(0, 3), findsOneWidget);
     });
 
     testWidgets('one he was told about on the page is forgotten when he '
