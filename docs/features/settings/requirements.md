@@ -70,7 +70,7 @@ Proposed acceptance:
 - It is read before the first frame, so the app does not open in the other look first. If it cannot be read, the app follows the phone.
 - It is one row in the settings table the phone already has. The database does not change. The app sends it nowhere, so a new install starts at Follow the phone, unless the phone's own backup puts the old data back; that was not tried.
 
-**Tests:** `mobile/test/features/settings/appearance_test.dart` and `settings_repository_test.dart`: the three choices on a dark and on a light phone, close and reopen on a real SQLite file, a save that fails, a screen reader and 3.12 times the text size. Golden images `settings_dark.png` and `settings_light.png`, **not approved**.
+**Tests:** `mobile/test/features/settings/appearance_test.dart` and `settings_repository_test.dart`: the three choices on a dark and on a light phone, close and reopen on a real SQLite file, a save that fails, what a screen reader is given (names, selection and actions; what one says aloud is not checked) and 3.12 times the text size. Golden images `settings_dark.png` and `settings_light.png`, **not approved**.
 
 **Not verified:** any device or emulator, iOS, and the launch screen before the app draws, which follows the phone.
 

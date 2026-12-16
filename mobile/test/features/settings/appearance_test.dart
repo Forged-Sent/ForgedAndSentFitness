@@ -26,6 +26,9 @@ class _Settings extends MemorySettingsRepository {
   bool failWrites = false;
   bool failReads = false;
 
+  /// The one look it refuses to save.
+  Appearance? failOnly;
+
   /// How many saves were asked for.
   int saves = 0;
 
@@ -45,7 +48,8 @@ class _Settings extends MemorySettingsRepository {
   Future<void> setAppearance(Appearance appearance) async {
     saves++;
     await held?.future;
-    if (failWrites) throw StateError('The test refused this save.');
+    if (failWrites || appearance == failOnly)
+      throw StateError('The test refused this save.');
     return super.setAppearance(appearance);
   }
 }
@@ -87,12 +91,25 @@ void main() {
         app = await relaunchApp(tester, app, themeMode: ThemeMode.system);
         await openSettings(tester);
         expect(_look(tester), expected, reason: '$choice, opened again');
+        // Only "Follow the phone" goes along when the phone changes.
+        final other = phoneLook == Brightness.dark
+            ? Brightness.light
+            : Brightness.dark;
+        tester.platformDispatcher.platformBrightnessTestValue = other;
+        await tester.pumpAndSettle();
+        expect(
+          _look(tester),
+          choice == Appearance.phone ? other : expected,
+          reason: '$choice, after the phone changed',
+        );
+        tester.platformDispatcher.platformBrightnessTestValue = phoneLook;
+        await tester.pumpAndSettle();
       }
     });
   }
 
-  testWidgets('a choice that cannot be saved changes nothing and says so, '
-      'until one is saved', (tester) async {
+  testWidgets('a choice that cannot be saved changes nothing and says so; '
+      'one saved after it leaves no notice', (tester) async {
     final settings = _Settings(appearance: Appearance.dark)..failWrites = true;
     await pumpApp(
       tester,
@@ -210,6 +227,54 @@ void main() {
     held.complete();
     await tester.pumpAndSettle();
     expect(problem, findsOneWidget);
+  });
+
+  testWidgets('a try that fails at once is told again: the notice is a new '
+      'one', (tester) async {
+    final handle = tester.ensureSemantics();
+    final settings = _Settings()..failWrites = true;
+    await pumpApp(
+      tester,
+      store: _storeWith(settings),
+      themeMode: ThemeMode.system,
+    );
+    await openSettings(tester);
+    final problem = find.byKey(
+      const ValueKey<String>('fs-appearance-not-saved'),
+    );
+    await tapVisible(tester, _choice(Appearance.dark));
+    final first = tester.getSemantics(problem).id;
+    await tester.tap(_choice(Appearance.dark));
+    await tester.pumpAndSettle();
+    expect(problem, findsOneWidget);
+    expect(tester.getSemantics(problem).id, isNot(first));
+    handle.dispose();
+  });
+
+  testWidgets('Dark saved and Light after it not, when his choice could not '
+      'be read before: the app is dark and says so', (tester) async {
+    final settings = _Settings()..failReads = true;
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.light;
+    addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+    await pumpApp(
+      tester,
+      store: _storeWith(settings),
+      themeMode: ThemeMode.system,
+    );
+    await openSettings(tester);
+    settings
+      ..failReads = false
+      ..failOnly = Appearance.light;
+    await tester.ensureVisible(_choice(Appearance.dark));
+    await tester.tap(_choice(Appearance.dark));
+    await tester.tap(_choice(Appearance.light));
+    await tester.pumpAndSettle();
+    expect(settings.saves, 2);
+    expect(_look(tester), Brightness.dark);
+    expect(
+      find.byKey(const ValueKey<String>('fs-appearance-not-saved')),
+      findsOneWidget,
+    );
   });
 
   testWidgets('if his choice can be read at the start and not after it, the '
