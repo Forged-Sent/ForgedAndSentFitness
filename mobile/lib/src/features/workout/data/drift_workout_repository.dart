@@ -37,6 +37,14 @@ class DriftWorkoutRepository implements WorkoutRepository {
   }
 
   @override
+  Future<WorkoutPlan?> readPlan(String ownerId) async {
+    final row = await (_db.select(
+      _db.workoutPlans,
+    )..where((t) => t.ownerId.equals(ownerId))).getSingleOrNull();
+    return row == null ? null : _plan(row);
+  }
+
+  @override
   Future<WorkoutPlan> ensurePlan(
     String ownerId,
     WorkoutPlan Function() create,
@@ -328,7 +336,11 @@ class DriftWorkoutRepository implements WorkoutRepository {
   }
 
   @override
-  Future<FinishOutcome> finishSession(String sessionId, DateTime now) {
+  Future<FinishOutcome> finishSession(
+    String sessionId,
+    DateTime now, {
+    bool restDay = false,
+  }) {
     return _db.transaction(() async {
       final row = await (_db.select(
         _db.workoutSessions,
@@ -355,6 +367,8 @@ class DriftWorkoutRepository implements WorkoutRepository {
           restPausedSeconds: Value(null),
         ),
       );
+      // On a rest day the box is left as it is.
+      if (restDay) return FinishOutcome.finished;
       // The same database and the same transaction: the session is never
       // finished without its completion, or the reverse. The box belongs
       // to the day the session started on, whatever day it is now.

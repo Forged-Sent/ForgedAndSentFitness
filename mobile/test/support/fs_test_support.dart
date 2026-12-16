@@ -214,9 +214,13 @@ class TestWorkoutRepository extends MemoryWorkoutRepository {
   /// [failWrites]: a finish fails when the day's box cannot be checked,
   /// which the day store decides.
   @override
-  Future<FinishOutcome> finishSession(String sessionId, DateTime now) async {
+  Future<FinishOutcome> finishSession(
+    String sessionId,
+    DateTime now, {
+    bool restDay = false,
+  }) async {
     await _held?.future;
-    return super.finishSession(sessionId, now);
+    return super.finishSession(sessionId, now, restDay: restDay);
   }
 
   @override

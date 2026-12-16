@@ -956,6 +956,7 @@ flowchart LR
 - class DriftWorkoutRepository
 - fn durable()
 - fn watchPlan()
+- fn readPlan()
 - fn ensurePlan()
 - fn savePlan()
 - fn watchSession()
@@ -979,6 +980,7 @@ flowchart LR
 - class MemoryWorkoutRepository
 - fn durable()
 - fn watchPlan()
+- fn readPlan()
 - fn ensurePlan()
 - fn savePlan()
 - fn watchSession()
@@ -1004,6 +1006,7 @@ flowchart LR
 ### mobile/lib/src/features/workout/data/workout_repository.dart
 
 - fn watchPlan()
+- fn readPlan()
 - fn ensurePlan()
 - fn savePlan()
 - fn watchSession()
@@ -1040,6 +1043,7 @@ flowchart LR
 - class PlanDay
 - fn isTrain()
 - fn isRest()
+- fn startable()
 
 ### mobile/lib/src/features/workout/domain/workout_session.dart
 
@@ -1054,6 +1058,7 @@ flowchart LR
 - fn canRemove()
 - fn isLogged()
 - class WorkoutSession
+- fn fourthDayWorkout()
 - fn finished()
 - class SessionTotals
 - class NewSession
@@ -1079,6 +1084,7 @@ flowchart LR
 
 - class TrainDay
 - fn opens()
+- fn optionalOff()
 - fn dim()
 - class TrainView
 - class TrainViewModel
@@ -1155,6 +1161,7 @@ flowchart LR
 - class PlannedLine
 - class WorkoutView
 - fn canStart()
+- fn restDay()
 - fn live()
 - fn locked()
 - class WorkoutWrites

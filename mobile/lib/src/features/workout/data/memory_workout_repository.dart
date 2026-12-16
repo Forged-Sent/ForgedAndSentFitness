@@ -65,6 +65,10 @@ class MemoryWorkoutRepository implements WorkoutRepository {
       _watch(() => _plans[ownerId]);
 
   @override
+  Future<WorkoutPlan?> readPlan(String ownerId) =>
+      _inTurn(() async => _plans[ownerId]);
+
+  @override
   Future<WorkoutPlan> ensurePlan(
     String ownerId,
     WorkoutPlan Function() create,
@@ -296,60 +300,65 @@ class MemoryWorkoutRepository implements WorkoutRepository {
       };
 
   @override
-  Future<FinishOutcome> finishSession(String sessionId, DateTime now) =>
-      _inTurn(() async {
-        final index = _sessions.indexWhere((s) => s.id == sessionId);
-        if (index < 0) {
-          throw StateError('There is no workout session with this id.');
-        }
-        final session = _sessions[index];
-        if (session.finished) return FinishOutcome.alreadyFinished;
+  Future<FinishOutcome> finishSession(
+    String sessionId,
+    DateTime now, {
+    bool restDay = false,
+  }) => _inTurn(() async {
+    final index = _sessions.indexWhere((s) => s.id == sessionId);
+    if (index < 0) {
+      throw StateError('There is no workout session with this id.');
+    }
+    final session = _sessions[index];
+    if (session.finished) return FinishOutcome.alreadyFinished;
 
-        // The completion first: if it cannot be stored, the session stays
-        // unfinished, as the Drift store's transaction leaves it. Nothing
-        // else can change the session while this waits: every change
-        // takes its turn in the queue.
-        await _days.record(
-          CompletionEvent(
-            id: session.finishEventId,
-            ownerId: session.ownerId,
-            day: session.day,
-            item: DayItems.workout,
-            done: true,
-            tappedAtUtc: now.toUtc(),
-            utcOffset: now.timeZoneOffset,
-          ),
-        );
-        _sessions[index] = WorkoutSession(
-          id: session.id,
+    // The completion first: if it cannot be stored, the session stays
+    // unfinished, as the Drift store's transaction leaves it. Nothing
+    // else can change the session while this waits: every change
+    // takes its turn in the queue. On a rest day there is none.
+    if (!restDay) {
+      await _days.record(
+        CompletionEvent(
+          id: session.finishEventId,
           ownerId: session.ownerId,
           day: session.day,
-          program: session.program,
-          planDay: session.planDay,
-          planWeek: session.planWeek,
-          title: session.title,
-          sessionType: session.sessionType,
-          minutes: session.minutes,
-          startedAtUtc: session.startedAtUtc,
-          startUtcOffset: session.startUtcOffset,
-          finishedAtUtc: now.toUtc(),
-          finishUtcOffset: now.timeZoneOffset,
-          finishEventId: session.finishEventId,
-          superset: List<int>.unmodifiable(session.superset),
-          exercises: List<SessionExercise>.unmodifiable(<SessionExercise>[
-            // A rest timer left running stops with the workout.
-            for (final exercise in session.exercises)
-              _copyExercise(
-                exercise,
-                restBaseSeconds: exercise.restBaseSeconds,
-                restEndsAtUtc: null,
-                restPausedSeconds: null,
-              ),
-          ]),
-        );
-        _changes.add(null);
-        return FinishOutcome.finished;
-      });
+          item: DayItems.workout,
+          done: true,
+          tappedAtUtc: now.toUtc(),
+          utcOffset: now.timeZoneOffset,
+        ),
+      );
+    }
+    _sessions[index] = WorkoutSession(
+      id: session.id,
+      ownerId: session.ownerId,
+      day: session.day,
+      program: session.program,
+      planDay: session.planDay,
+      planWeek: session.planWeek,
+      title: session.title,
+      sessionType: session.sessionType,
+      minutes: session.minutes,
+      startedAtUtc: session.startedAtUtc,
+      startUtcOffset: session.startUtcOffset,
+      finishedAtUtc: now.toUtc(),
+      finishUtcOffset: now.timeZoneOffset,
+      finishEventId: session.finishEventId,
+      superset: List<int>.unmodifiable(session.superset),
+      exercises: List<SessionExercise>.unmodifiable(<SessionExercise>[
+        // A rest timer left running stops with the workout.
+        for (final exercise in session.exercises)
+          _copyExercise(
+            exercise,
+            restBaseSeconds: exercise.restBaseSeconds,
+            restEndsAtUtc: null,
+            restPausedSeconds: null,
+          ),
+      ]),
+    );
+    _changes.add(null);
+    return FinishOutcome.finished;
+  });
 
   @override
   Future<Map<String, LastTime>> lastTimes(

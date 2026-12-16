@@ -35,6 +35,12 @@ const String workoutNewDayNotice =
 /// What the page says when a change could not be stored.
 const String workoutSaveFailedNotice = 'That did not save. Try again.';
 
+/// What the page says above the small start button on the optional fourth
+/// day while it is off (record `2026-12-05-rest-day-activity`, choice A).
+const String workoutRestDayNotice =
+    'Rest day. This workout is optional, and it does not check the '
+    'Workout box.';
+
 /// What the page says, quietly, while a workout is in progress and the
 /// phone does not allow the rest timer's alert: he was asked once and said
 /// no, or turned the app's notifications off. The timer itself works as
@@ -288,7 +294,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
   }
 
   /// Midnight passed between opening the page and Amen (FNS-004): the page
-  /// was opened on its own day, a lifting day, that day is over, and
+  /// was opened on its own day, a day with a workout, that day is over, and
   /// nothing was started. Whether midnight came before he tapped Start,
   /// while the prayer was open, or while the page was still loading, the
   /// page says it is a new day. Read from what is true now, not kept: if
@@ -299,7 +305,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
       _openedOn == widget.day &&
       view.today.compareTo(widget.day) > 0 &&
       view.session == null &&
-      (view.planDay?.isTrain ?? false);
+      (view.planDay?.startable ?? false);
 
   Future<void> _finish() async {
     if (_busy) return;
@@ -510,7 +516,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
     if (session != null) {
       meta = _meta(session.planWeek, session.planDay, session.minutes);
       title = session.title;
-    } else if (planDay != null && planDay.isTrain && workout != null) {
+    } else if (planDay != null && planDay.startable && workout != null) {
       meta = _meta(workout.week, workout.day, workout.minutes);
       title = workout.title;
     } else {
@@ -568,7 +574,28 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
           color: colors.danger,
           live: true,
         ),
-      if (view.canStart) ...<Widget>[
+      if (view.canStart && view.restDay) ...<Widget>[
+        // The optional fourth day while it is off: the start is offered
+        // quietly, with the app's small button, under one muted line.
+        _Notice(
+          workoutRestDayNotice,
+          key: const ValueKey<String>('fs-workout-rest-day'),
+          color: colors.textMuted,
+        ),
+        const SizedBox(
+          key: ValueKey<String>('fs-workout-row-start-gap'),
+          height: 8,
+        ),
+        Align(
+          key: const ValueKey<String>('fs-workout-row-start'),
+          alignment: AlignmentDirectional.centerStart,
+          child: FsButton.mini(
+            key: const ValueKey<String>('fs-start-workout'),
+            label: 'Pray, then train',
+            onPressed: _busy ? null : _start,
+          ),
+        ),
+      ] else if (view.canStart) ...<Widget>[
         const SizedBox(
           key: ValueKey<String>('fs-workout-row-start-gap'),
           height: 14,
@@ -585,7 +612,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
           ),
         ),
       ] else if (session == null &&
-          (planDay?.isTrain ?? false) &&
+          (planDay?.startable ?? false) &&
           // The new-day line says this already, and what to do.
           !_isNewDay(view))
         _Notice(

@@ -331,7 +331,7 @@
       "type": "decision",
       "label": "What a rest-day activity is, and whether it checks a box on Today",
       "waitingOn": "maintainer-decision",
-      "detail": "Asked for on 2026-11-21. In an open record: A: the fourth day's workout or his own activity, and neither checks the box (Claude's pick). B: the same, and either checks the box. C: only the plan's optional fourth day.",
+      "detail": "Decided 2026-12-12: A, on the optional fourth day while it is off he can still start that day's workout, and on any rest day he can log his own activity in a few words; neither checks the Workout box, which stays \"Rest day\". The other choices were B, the same and either checks the box, and C, only the plan's optional fourth day.",
       "prompts": [
         "p17"
       ],
@@ -340,6 +340,40 @@
       "evidence": [
         {
           "path": "docs/decisions/2026-12-05-rest-day-activity.md"
+        }
+      ]
+    },
+    {
+      "id": "rest-day-note-schema",
+      "type": "decision",
+      "label": "Where the database change for a rest-day activity note goes, beside the S4a stack's versions",
+      "waitingOn": "maintainer-decision",
+      "detail": "The note of his own activity on a rest day needs a new schema version. In an open record: A: added once the S4a stack is merged, as version 7 (Claude's pick). B: added on main now as version 5, and the S4a stack renumbered. C: built on top of slice 4 as version 7, in the S4a stack.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-13-rest-day-note-schema-version.md",
+      "work": "An optional or extra activity on a rest day",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-13-rest-day-note-schema-version.md"
+        }
+      ]
+    },
+    {
+      "id": "rest-day-workout-on-his-account",
+      "type": "decision",
+      "label": "Whether a workout finished on a rest day, which checks no box, reaches his account in S4a",
+      "waitingOn": "maintainer-decision",
+      "detail": "S4a's design sends a finished workout only after its finish event is uploaded, and a rest day's workout has none. In an open record: A: it is sent like any finished workout, without waiting for an event (Claude's pick). B: it stays on the phone it was done on.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-13-rest-day-workout-on-his-account.md",
+      "work": "An optional or extra activity on a rest day",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-13-rest-day-workout-on-his-account.md"
         }
       ]
     },
@@ -743,7 +777,7 @@
       "type": "decision",
       "label": "The rest of Train: a proposed section of FNS-004, not approved",
       "waitingOn": "maintainer-approval",
-      "detail": "Proposed section of FNS-004 for what S3 left out of Train. Two questions of its own are open records: moving a day, and 'Ready to protect'; own workouts and 'New to the gym' share records with the workout page. Proposed without a question: the calendar strip and other weeks, where later days are read-only, an unfinished earlier workout can still be opened and only today's session can be started, and a volume chart from his own workouts. Plan setup is FNS-007 in #109, the alternate-day choice the open record on rest-day activity; the steps chart waits on c-steps, and the weight chart on whether the app records body weight at all (c-today). Approve the section or change it once they are answered.",
+      "detail": "Proposed section of FNS-004 for what S3 left out of Train. Two questions of its own are open records: moving a day, and 'Ready to protect'; own workouts and 'New to the gym' share records with the workout page. Proposed without a question: the calendar strip and other weeks, where later days are read-only, an unfinished earlier workout can still be opened and only today's session can be started, and a volume chart from his own workouts. Plan setup is FNS-007 in #109; what a rest day offers is decided (record 2026-12-05-rest-day-activity, A): the fourth day's workout is built, and the note of his own activity waits on the open record about its database version; the steps chart waits on c-steps, and the weight chart on whether the app records body weight at all (c-today). Approve the section or change it once they are answered.",
       "prompts": [
         "p17",
         "p15"
@@ -3466,13 +3500,35 @@
           ]
         },
         {
-          "label": "An optional or extra activity on a rest day",
+          "label": "The optional fourth day's workout, started the quiet way while the day is off",
+          "state": "built",
+          "source": "mobile/lib/src/features/workout/presentation/train_page.dart",
+          "work": [
+            "An optional or extra activity on a rest day"
+          ],
+          "tests": [
+            {
+              "path": "mobile/test/features/workout/rest_day_workout_test.dart",
+              "contains": "the card still says \"Rest day\", and a small button under"
+            },
+            {
+              "path": "mobile/test/features/workout/rest_day_workout_test.dart",
+              "contains": "he starts it the quiet way, through the prayer, and"
+            },
+            {
+              "path": "mobile/test/features/workout/drift_workout_repository_test.dart",
+              "contains": "finish a rest day\\'s workout, close the database, reopen:"
+            }
+          ]
+        },
+        {
+          "label": "His own activity on a rest day, in a few words",
           "state": "remaining",
           "work": [
             "An optional or extra activity on a rest day"
           ],
           "blockedBy": [
-            "rest-day-activity"
+            "rest-day-note-schema"
           ]
         },
         {
@@ -4232,7 +4288,7 @@
           "evidence": [
             {
               "path": "mobile/lib/src/features/workout/presentation/workout_page.dart",
-              "contains": "label: 'Pray, then train'"
+              "contains": "v254's words for it (decision Q1)"
             }
           ]
         },

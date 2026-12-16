@@ -136,14 +136,15 @@ class _TodayCard extends StatelessWidget {
     final today = view.today;
     final session = view.todaySession;
 
-    final String detail;
+    final String state;
     if (session != null && session.finished) {
-      detail = '${today.detail} · Finished · Tap to view';
+      state = 'Finished · Tap to view';
     } else if (session != null) {
-      detail = '${today.detail} · In progress · Tap to continue';
+      state = 'In progress · Tap to continue';
     } else {
-      detail = '${today.detail} · Tap to open';
+      state = 'Tap to open';
     }
+    final detail = '${today.detail} · $state';
 
     return FsCard(
       child: Column(
@@ -186,6 +187,38 @@ class _TodayCard extends StatelessWidget {
               key: const ValueKey<String>('fs-train-message'),
               style: FsText.bodySmall.copyWith(color: colors.textMuted),
             ),
+          // The optional fourth day while it is off (record
+          // `2026-12-05-rest-day-activity`, choice A): the card still says
+          // "Rest day" and its line; under the line, the day's workout is
+          // offered quietly, and once started it is the row to go back in.
+          if (today.optionalOff && session == null) ...<Widget>[
+            const SizedBox(height: 8),
+            // A node of its own, so a screen reader offers the button by
+            // itself and not the whole card as one button.
+            Semantics(
+              container: true,
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: FsButton.mini(
+                  key: const ValueKey<String>('fs-train-optional-workout'),
+                  label: 'Do the optional workout',
+                  onPressed: onOpen,
+                ),
+              ),
+            ),
+          ] else if (today.optionalOff) ...<Widget>[
+            const SizedBox(height: 12),
+            FsChevronRow(
+              key: const ValueKey<String>('fs-train-today'),
+              title: session!.title,
+              // The session's own kind and length: the plan's line for
+              // the day says only that the day is off.
+              subtitle:
+                  '${session.sessionType} · ${session.minutes} min · $state',
+              mark: FsRowMark.chevron,
+              onTap: onOpen,
+            ),
+          ],
         ],
       ),
     );

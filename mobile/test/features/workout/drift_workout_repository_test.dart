@@ -4,6 +4,7 @@ import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forged_and_sent/src/app/open_local_store_native.dart';
+import 'package:forged_and_sent/src/core/local_date.dart';
 import 'package:forged_and_sent/src/features/today/data/drift_day_repository.dart';
 import 'package:forged_and_sent/src/features/today/domain/completion_event.dart';
 import 'package:forged_and_sent/src/features/workout/data/drift_workout_repository.dart';
@@ -235,6 +236,41 @@ void main() {
       expect(
         await reopened.days.eventsFor(owner, nov12, DayItems.workout),
         hasLength(1),
+      );
+    });
+
+    test('finish a rest day\'s workout, close the database, reopen: '
+        'finished, and the Workout box is still not checked', () async {
+      const nov14 = LocalDate(2026, 11, 14);
+      final folder = await temporaryFolder();
+      final first = await openLocalStoreIn(folder, background: false);
+      final owner = first.ownerId;
+      await first.workouts.startSession(
+        newSession('opt', DateTime(2026, 11, 14, 9, 10), owner: owner),
+      );
+      await first.workouts.finishSession(
+        'opt',
+        DateTime(2026, 11, 14, 9, 52),
+        restDay: true,
+      );
+      await first.close();
+
+      final reopened = await openLocalStoreIn(folder, background: false);
+      addTearDown(reopened.close);
+
+      final session = (await reopened.workouts
+          .watchSession(owner, nov14)
+          .first)!;
+      expect(session.finished, isTrue);
+      expect(
+        (await reopened.days.watchDay(owner, nov14).first).isDone(
+          DayItems.workout,
+        ),
+        isFalse,
+      );
+      expect(
+        await reopened.days.eventsFor(owner, nov14, DayItems.workout),
+        isEmpty,
       );
     });
 

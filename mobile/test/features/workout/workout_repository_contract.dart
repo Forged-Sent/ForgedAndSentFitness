@@ -138,6 +138,24 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
 
       expect(await workouts.watchPlan(ownerB).first, isNull);
     });
+
+    test('one read gives the plan as it is stored, per owner, and makes '
+        'none', () async {
+      expect(await workouts.readPlan(ownerA), isNull);
+      // Reading made no plan.
+      expect(await workouts.watchPlan(ownerA).first, isNull);
+
+      final made = await workouts.ensurePlan(
+        ownerA,
+        () => WorkoutPlan.startingFor(nov12),
+      );
+      expect(await workouts.readPlan(ownerA), made);
+      expect(await workouts.readPlan(ownerB), isNull);
+
+      final changed = made.copyWith(fourthDay: true);
+      await workouts.savePlan(ownerA, changed);
+      expect(await workouts.readPlan(ownerA), changed);
+    });
   });
 
   group('starting a session', () {
@@ -687,6 +705,73 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
       );
       expect(await workoutBox(nov12), isTrue);
       expect(await workouts.watchOpenSession(ownerA).first, isNull);
+    });
+
+    test('on a rest day it finishes the session and checks no box: the '
+        'Workout box stays as it was, and no completion is recorded '
+        '(record 2026-12-05-rest-day-activity, A)', () async {
+      // Saturday, November 14: the optional fourth day while it is off.
+      const nov14 = LocalDate(2026, 11, 14);
+      await workouts.startSession(
+        newSession('opt', DateTime(2026, 11, 14, 9, 10)),
+      );
+
+      final outcome = await workouts.finishSession(
+        'opt',
+        DateTime(2026, 11, 14, 9, 52),
+        restDay: true,
+      );
+
+      expect(outcome, FinishOutcome.finished);
+      final stored = (await session(nov14))!;
+      expect(stored.finished, isTrue);
+      expect(stored.finishedAtUtc, DateTime(2026, 11, 14, 9, 52).toUtc());
+      expect(await workoutBox(nov14), isFalse);
+      expect(await days.eventsFor(ownerA, nov14, DayItems.workout), isEmpty);
+      expect(await days.watchDoneByDay(ownerA).first, isEmpty);
+      expect(await workouts.watchOpenSession(ownerA).first, isNull);
+
+      // Finishing again changes nothing, and still checks no box.
+      final again = await workouts.finishSession(
+        'opt',
+        DateTime(2026, 11, 14, 10, 30),
+        restDay: true,
+      );
+      expect(again, FinishOutcome.alreadyFinished);
+      expect(
+        (await session(nov14))!.finishedAtUtc,
+        DateTime(2026, 11, 14, 9, 52).toUtc(),
+      );
+      expect(await days.eventsFor(ownerA, nov14, DayItems.workout), isEmpty);
+    });
+
+    test('a rest day\'s workout leaves a box checked another way as it '
+        'is', () async {
+      // Not reachable through the screens: nothing else checks the box.
+      // The store only leaves the box alone; it never clears it.
+      const nov14 = LocalDate(2026, 11, 14);
+      await days.record(
+        CompletionEvent.complete(
+          id: 'checked-before',
+          ownerId: ownerA,
+          item: DayItems.workout,
+          tappedAt: DateTime(2026, 11, 14, 8),
+        ),
+      );
+      await workouts.startSession(
+        newSession('opt', DateTime(2026, 11, 14, 9, 10)),
+      );
+
+      await workouts.finishSession(
+        'opt',
+        DateTime(2026, 11, 14, 9, 52),
+        restDay: true,
+      );
+
+      expect((await session(nov14))!.finished, isTrue);
+      expect(await workoutBox(nov14), isTrue);
+      final events = await days.eventsFor(ownerA, nov14, DayItems.workout);
+      expect(events.map((e) => e.id), <String>['checked-before']);
     });
 
     test('twice records one completion (P07 acceptance 2)', () async {
