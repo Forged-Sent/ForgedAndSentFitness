@@ -14,7 +14,7 @@ code: Workout-Q8
 
 ## Question
 
-Train shows this week of his plan: each lifting, recovery and rest day falls where his stored plan puts it, and only today's session can be started (FNS-004, approved). In the prototype "Move" on a day trades its session with another day of the same week that is not past, not logged and not his Sabbath, and "Reset week" puts the plan's days back. Choosing his lifting days and rest day for good is plan setup, FNS-007 (proposed in pull request #109). Whether a plan syncs is the S4a open record `2026-11-30-s4a-w3-workout-plan-sync`. Can he move a day's workout to another day of the week?
+Train shows this week of his plan: each lifting, recovery and rest day falls where his stored plan puts it, and only today's session can be started (FNS-004, approved). In the prototype "Move" on a day trades its session with another day of the same week that is not past, not logged and not his Sabbath, and "Reset week" puts the plan's days back. Choosing his lifting days and rest day for good is plan setup, FNS-007 (proposed in pull request #109). Whether a plan syncs is the S4a record `2026-11-30-s4a-w3-workout-plan-sync`, decided 2026-12-07. Can he move a day's workout to another day of the week?
 
 - **A.** He can trade the sessions of two days of this week, both today or later and with nothing logged, never his weekly rest day; it holds for this week only, and "Reset week" puts the plan back. Claude's pick.
 - **B.** No moving: he changes his lifting days in plan setup (FNS-007), and they hold from then on.
@@ -54,4 +54,4 @@ This record does not decide plan setup (FNS-007), whether a plan syncs (W3), or 
 
 ## Source
 
-FNS-004 (the plan schedule, "Only today can be started", the rest-day rule of 2026-11-21); FNS-007 in pull request #109; the S4a open record W3; the prototype v254 (`openMoveDay`, `moveDays` in `versions/app-v254.html` on branch `app/v241-bold`), described here and not decided. Written as an open record by the overnight run of 2026-12-06 (decisions D1 and D4 of 2026-12-05), branch `claude/contract-workout-area`.
+FNS-004 (the plan schedule, "Only today can be started", the rest-day rule of 2026-11-21); FNS-007 in pull request #109; the S4a record W3 (decided 2026-12-07); the prototype v254 (`openMoveDay`, `moveDays` in `versions/app-v254.html` on branch `app/v241-bold`), described here and not decided. Written as an open record by the overnight run of 2026-12-06 (decisions D1 and D4 of 2026-12-05), branch `claude/contract-workout-area`.

@@ -7,6 +7,7 @@ import '../../../storage/app_database.dart';
 import '../../today/data/day_repository.dart';
 import '../../today/domain/completion_event.dart';
 import '../domain/prescription.dart';
+import '../domain/week_order.dart';
 import '../domain/workout_plan.dart';
 import '../domain/workout_session.dart';
 import 'workout_repository.dart';
@@ -56,6 +57,65 @@ class DriftWorkoutRepository implements WorkoutRepository {
   Future<void> savePlan(String ownerId, WorkoutPlan plan) => _db
       .into(_db.workoutPlans)
       .insertOnConflictUpdate(_planRow(ownerId, plan));
+
+  /// The settings row that holds one week's order. It is kept after the
+  /// week, so the days of a past week stay as he traded them.
+  static String _weekOrderKey(String ownerId, LocalDate monday) =>
+      'workout_week_order:$ownerId:${monday.iso}';
+
+  Future<WeekOrder?> _weekOrder(String ownerId, LocalDate monday) async {
+    final row =
+        await (_db.select(_db.appSettings)
+              ..where((t) => t.key.equals(_weekOrderKey(ownerId, monday))))
+            .getSingleOrNull();
+    return row == null ? null : WeekOrder.decode(monday, row.value);
+  }
+
+  @override
+  Stream<WeekOrder?> watchWeekOrder(String ownerId, LocalDate monday) {
+    final query = _db.select(_db.appSettings)
+      ..where((t) => t.key.equals(_weekOrderKey(ownerId, monday)));
+    return query.watchSingleOrNull().map(
+      (row) => row == null ? null : WeekOrder.decode(monday, row.value),
+    );
+  }
+
+  @override
+  Future<bool> changeWeekOrder(
+    String ownerId,
+    LocalDate monday,
+    WeekOrder? Function(WeekOrder? stored, Set<LocalDate> started) change,
+  ) {
+    final key = _weekOrderKey(ownerId, monday);
+    return _db.transaction(() async {
+      final stored = await _weekOrder(ownerId, monday);
+      final sessions =
+          await (_db.select(_db.workoutSessions)..where(
+                (t) =>
+                    t.ownerId.equals(ownerId) &
+                    t.day.isIn(<String>[
+                      for (var i = 0; i < 7; i++) monday.addDays(i).iso,
+                    ]),
+              ))
+              .get();
+      final changed = change(stored, <LocalDate>{
+        for (final session in sessions) LocalDate.parse(session.day),
+      });
+      if (changed == null) return false;
+      if (changed.isPlanned) {
+        await (_db.delete(
+          _db.appSettings,
+        )..where((t) => t.key.equals(key))).go();
+      } else {
+        await _db
+            .into(_db.appSettings)
+            .insertOnConflictUpdate(
+              AppSettingsCompanion.insert(key: key, value: changed.encode()),
+            );
+      }
+      return true;
+    });
+  }
 
   @override
   Stream<WorkoutSession?> watchSession(String ownerId, LocalDate day) =>
@@ -115,6 +175,10 @@ class DriftWorkoutRepository implements WorkoutRepository {
               ))
               .getSingleOrNull();
       if (existing != null) return _session(existing);
+      final order = await _weekOrder(session.ownerId, mondayOf(session.day));
+      if (!session.isOfItsDay(order)) {
+        throw StateError('The day was traded after this session was made.');
+      }
 
       await _db
           .into(_db.workoutSessions)

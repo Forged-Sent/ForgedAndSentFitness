@@ -19,6 +19,7 @@ import '../../../design/fs_typography.dart';
 import '../../../design/fs_typography_workout.dart';
 import '../../today/presentation/today_page.dart' show notSavedNotice;
 import '../domain/workout_session.dart';
+import 'move_day_dialog.dart';
 import 'train_view_model.dart';
 import 'workout_page.dart' show FinishNowRequest;
 
@@ -415,8 +416,9 @@ class _TodayCard extends StatelessWidget {
 }
 
 /// "Your week": one row per day, Monday to Sunday. The prototype's
-/// `drawWeek`.
-class _WeekCard extends StatelessWidget {
+/// `drawWeek`, with "Move" on each day he can trade and "Reset week" while
+/// there is a trade to put back.
+class _WeekCard extends ConsumerStatefulWidget {
   const _WeekCard({
     required this.view,
     required this.onOpenWorkout,
@@ -431,7 +433,45 @@ class _WeekCard extends StatelessWidget {
   final LocalDate? discarding;
 
   @override
+  ConsumerState<_WeekCard> createState() => _WeekCardState();
+}
+
+class _WeekCardState extends ConsumerState<_WeekCard> {
+  bool _resetting = false;
+  String? _failed;
+  final GlobalKey _failedLine = GlobalKey();
+
+  Future<void> _reset() async {
+    setState(() {
+      _resetting = true;
+      _failed = null;
+    });
+    final result = await ref
+        .read(trainViewModelProvider.notifier)
+        .resetWeek(widget.view.week.first.date);
+    if (!mounted) return;
+    setState(() {
+      _resetting = false;
+      _failed = switch (result) {
+        WeekChange.stored => null,
+        WeekChange.refused => 'These days can no longer be put back.',
+        WeekChange.failed => 'The week was not reset. Try again.',
+      };
+    });
+    if (_failed != null) bringIntoView(_failedLine);
+  }
+
+  void _move(TrainDay day) {
+    setState(() => _failed = null);
+    showMoveDayDialog(context, day.date);
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final view = widget.view;
+    final onOpenWorkout = widget.onOpenWorkout;
+    final colors = FsColors.of(context);
+    final movable = view.week.where((day) => day.canMove).length;
     return FsCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -449,6 +489,8 @@ class _WeekCard extends StatelessWidget {
               subtitle: <String>[
                 if (day.isToday) 'Today',
                 if (day.detail.isNotEmpty) day.detail,
+                if (day.movedFrom != null)
+                  'From ${weekdayName(day.movedFrom!)}',
               ].join(' · '),
               dim: day.dim,
               mark: day.done
@@ -459,12 +501,47 @@ class _WeekCard extends StatelessWidget {
               semanticLabel: <String>[
                 '${heroDateLine(day.date)}: ${day.title}',
                 if (day.detail.isNotEmpty) day.detail,
+                if (day.movedFrom != null)
+                  'Moved here from ${weekdayName(day.movedFrom!)}',
                 if (day.done) 'Workout complete',
               ].join('. '),
-              onTap: day.opens && day.date != discarding
+              onTap: day.opens && day.date != widget.discarding
                   ? () => onOpenWorkout(day.date)
                   : null,
+              // With no other day to trade with there is nothing to pick.
+              action: day.canMove && movable > 1
+                  ? FsButton.mini(
+                      key: ValueKey<String>('fs-move-${day.date.iso}'),
+                      label: 'Move',
+                      semanticLabel:
+                          'Move ${weekdayName(day.date)}: ${day.title}',
+                      onPressed: _resetting ? null : () => _move(day),
+                    )
+                  : null,
             ),
+          if (view.canReset) ...<Widget>[
+            const SizedBox(height: 12),
+            FsButton.ghost(
+              key: const ValueKey<String>('fs-reset-week'),
+              label: 'Reset week',
+              onPressed: _resetting ? null : _reset,
+            ),
+          ],
+          if (_failed != null) ...<Widget>[
+            const SizedBox(height: 8),
+            // Its own stop for a screen reader: joined to the page's, the
+            // whole page would be what is said.
+            Semantics(
+              key: _failedLine,
+              container: true,
+              liveRegion: true,
+              child: Text(
+                _failed!,
+                key: const ValueKey<String>('fs-reset-problem'),
+                style: FsText.bodySmall.copyWith(color: colors.danger),
+              ),
+            ),
+          ],
         ],
       ),
     );

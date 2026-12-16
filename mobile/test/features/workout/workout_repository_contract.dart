@@ -4,6 +4,7 @@ import 'package:forged_and_sent/src/features/today/data/day_repository.dart';
 import 'package:forged_and_sent/src/features/today/domain/completion_event.dart';
 import 'package:forged_and_sent/src/features/workout/data/workout_repository.dart';
 import 'package:forged_and_sent/src/features/workout/domain/prescription.dart';
+import 'package:forged_and_sent/src/features/workout/domain/week_order.dart';
 import 'package:forged_and_sent/src/features/workout/domain/workout_plan.dart';
 import 'package:forged_and_sent/src/features/workout/domain/workout_session.dart';
 
@@ -439,6 +440,160 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
       expect(await workouts.restEnds(ownerA), <String, DateTime>{
         's1-squat': endsAt,
       });
+    });
+  });
+
+  group('the order of a week\'s days', () {
+    final plan = WorkoutPlan.startingFor(nov12);
+    final traded = WeekOrder.planned(
+      nov12,
+      plan,
+    ).trade(nov12, nov12.addDays(2));
+
+    Future<WeekOrder?> order(LocalDate monday, {String owner = ownerA}) =>
+        workouts.watchWeekOrder(owner, monday).first;
+
+    test('is none until he trades, and comes back as it was stored', () async {
+      expect(await order(nov9), isNull);
+      expect(
+        await workouts.changeWeekOrder(ownerA, nov9, (stored, started) {
+          expect(stored, isNull);
+          expect(started, isEmpty);
+          return traded;
+        }),
+        isTrue,
+      );
+      expect(await order(nov9), traded);
+      await workouts.changeWeekOrder(ownerA, nov9, (stored, _) {
+        expect(stored, traded);
+        return stored;
+      });
+    });
+
+    test('belongs to one week and one owner', () async {
+      await workouts.changeWeekOrder(ownerA, nov9, (_, _) => traded);
+      expect(await order(nov9.addDays(7)), isNull);
+      expect(await order(nov9, owner: ownerB), isNull);
+    });
+
+    test('a change answered with null stores nothing and says so', () async {
+      await workouts.changeWeekOrder(ownerA, nov9, (_, _) => traded);
+      expect(
+        await workouts.changeWeekOrder(ownerA, nov9, (_, _) => null),
+        isFalse,
+      );
+      expect(await order(nov9), traded);
+    });
+
+    test('back in the plan\'s order, nothing is kept', () async {
+      await workouts.changeWeekOrder(ownerA, nov9, (_, _) => traded);
+      await workouts.changeWeekOrder(
+        ownerA,
+        nov9,
+        (_, _) => WeekOrder.planned(nov9, plan),
+      );
+      expect(await order(nov9), isNull);
+    });
+
+    test('the change is told each day of that week with a workout on it, '
+        'started or finished, and no other', () async {
+      await workouts.startSession(newSession('s0', DateTime(2026, 11, 8, 18)));
+      await workouts.startSession(newSession('s1', DateTime(2026, 11, 9, 18)));
+      await workouts.finishSession('s1', DateTime(2026, 11, 9, 19));
+      await workouts.startSession(newSession('s2', DateTime(2026, 11, 12, 18)));
+      await workouts.startSession(
+        newSession('s3', DateTime(2026, 11, 11, 18), owner: ownerB),
+      );
+      late Set<LocalDate> told;
+      await workouts.changeWeekOrder(ownerA, nov9, (_, started) {
+        told = started;
+        return null;
+      });
+      expect(told, <LocalDate>{nov9, nov12});
+    });
+
+    test('a workout taken from the plan before its day was traded is not '
+        'started, and one taken after it is', () async {
+      NewSession under(WeekOrder order) {
+        final plain = newSession('s1', DateTime(2026, 11, 12, 18));
+        return NewSession(
+          id: plain.id,
+          ownerId: plain.ownerId,
+          program: plain.program,
+          planDay: plain.planDay,
+          planWeek: plain.planWeek,
+          title: plain.title,
+          sessionType: plain.sessionType,
+          minutes: plain.minutes,
+          startedAt: plain.startedAt,
+          finishEventId: plain.finishEventId,
+          exercises: plain.exercises,
+          weekOrder: order,
+        );
+      }
+
+      final before = WeekOrder.planned(nov12, plan);
+      // Both asked for in the same moment, the trade first.
+      final trading = workouts.changeWeekOrder(ownerA, nov9, (_, _) => traded);
+      await expectLater(workouts.startSession(under(before)), throwsStateError);
+      expect(await trading, isTrue);
+      expect(await session(nov12), isNull);
+
+      // While the trade stands, what was made under it is started.
+      expect((await workouts.startSession(under(traded))).id, 's1');
+      expect(await order(nov9), traded);
+      expect((await session(nov12))?.id, 's1');
+    });
+
+    test('a workout taken from a trade he has put back since is not '
+        'started', () async {
+      final plain = newSession('s1', DateTime(2026, 11, 12, 18));
+      final made = NewSession(
+        id: plain.id,
+        ownerId: plain.ownerId,
+        program: plain.program,
+        planDay: plain.planDay,
+        planWeek: plain.planWeek,
+        title: plain.title,
+        sessionType: plain.sessionType,
+        minutes: plain.minutes,
+        startedAt: plain.startedAt,
+        finishEventId: plain.finishEventId,
+        exercises: plain.exercises,
+        weekOrder: traded,
+      );
+      await workouts.changeWeekOrder(ownerA, nov9, (_, _) => traded);
+      await workouts.changeWeekOrder(
+        ownerA,
+        nov9,
+        (_, _) => WeekOrder.planned(nov12, plan),
+      );
+      await expectLater(workouts.startSession(made), throwsStateError);
+      expect(await session(nov12), isNull);
+    });
+
+    test('a trade asked for just after a start is told of it', () async {
+      final starting = workouts.startSession(
+        newSession('s1', DateTime(2026, 11, 12, 18)),
+      );
+      final trading = workouts.changeWeekOrder(
+        ownerA,
+        nov9,
+        (_, started) => started.contains(nov12) ? null : traded,
+      );
+      await starting;
+      expect(await trading, isFalse);
+      expect(await order(nov9), isNull);
+    });
+
+    test('whoever listens hears of a change', () async {
+      final heard = <WeekOrder?>[];
+      final listening = workouts.watchWeekOrder(ownerA, nov9).listen(heard.add);
+      addTearDown(listening.cancel);
+      await pumpEventQueue();
+      await workouts.changeWeekOrder(ownerA, nov9, (_, _) => traded);
+      await pumpEventQueue();
+      expect(heard, <WeekOrder?>[null, traded]);
     });
   });
 

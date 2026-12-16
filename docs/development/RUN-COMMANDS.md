@@ -334,6 +334,8 @@ The two sets that had no Mac recipe, the added-set pair and the superset test:
 ```bash
 flutter test integration_test/workout_sets_restart_1_add_test.dart -d $SIM --no-uninstall
 flutter test integration_test/workout_sets_restart_2_verify_test.dart -d $SIM
+flutter test integration_test/train_trade_restart_1_trade_test.dart -d $SIM --no-uninstall
+flutter test integration_test/train_trade_restart_2_verify_test.dart -d $SIM
 
 flutter test integration_test/workout_superset_test.dart -d $SIM
 ```
@@ -558,6 +560,8 @@ Added set: a set he added during a workout survives.
 ```powershell
 & $fsFlutter test integration_test/workout_sets_restart_1_add_test.dart -d emulator-5554 --no-uninstall
 & $fsFlutter test integration_test/workout_sets_restart_2_verify_test.dart -d emulator-5554
+& $fsFlutter test integration_test/train_trade_restart_1_trade_test.dart -d emulator-5554 --no-uninstall
+& $fsFlutter test integration_test/train_trade_restart_2_verify_test.dart -d emulator-5554
 ```
 
 Journal, changing and deleting an entry (three files):

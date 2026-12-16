@@ -4,6 +4,7 @@ import '../../../core/local_date.dart';
 import '../../today/data/day_repository.dart';
 import '../../today/domain/completion_event.dart';
 import '../domain/prescription.dart';
+import '../domain/week_order.dart';
 import '../domain/workout_plan.dart';
 import '../domain/workout_session.dart';
 import 'workout_repository.dart';
@@ -23,6 +24,8 @@ class MemoryWorkoutRepository implements WorkoutRepository {
   final DayRepository _days;
   final Map<String, WorkoutPlan> _plans = <String, WorkoutPlan>{};
   final List<WorkoutSession> _sessions = <WorkoutSession>[];
+  final Map<(String, LocalDate), WeekOrder> _weekOrders =
+      <(String, LocalDate), WeekOrder>{};
   final StreamController<void> _changes = StreamController<void>.broadcast();
 
   /// Completes when the change being made now is done. Null when no change
@@ -84,6 +87,31 @@ class MemoryWorkoutRepository implements WorkoutRepository {
   });
 
   @override
+  Stream<WeekOrder?> watchWeekOrder(String ownerId, LocalDate monday) =>
+      _watch(() => _weekOrders[(ownerId, monday)]);
+
+  @override
+  Future<bool> changeWeekOrder(
+    String ownerId,
+    LocalDate monday,
+    WeekOrder? Function(WeekOrder? stored, Set<LocalDate> started) change,
+  ) => _inTurn(() async {
+    final changed = change(_weekOrders[(ownerId, monday)], <LocalDate>{
+      for (final session in _sessions)
+        if (session.ownerId == ownerId && mondayOf(session.day) == monday)
+          session.day,
+    });
+    if (changed == null) return false;
+    if (changed.isPlanned) {
+      _weekOrders.remove((ownerId, monday));
+    } else {
+      _weekOrders[(ownerId, monday)] = changed;
+    }
+    _changes.add(null);
+    return true;
+  });
+
+  @override
   Stream<WorkoutSession?> watchSession(String ownerId, LocalDate day) =>
       _watch(() => _find(ownerId, day));
 
@@ -111,6 +139,10 @@ class MemoryWorkoutRepository implements WorkoutRepository {
   Future<WorkoutSession> startSession(NewSession session) => _inTurn(() async {
     final existing = _find(session.ownerId, session.day);
     if (existing != null) return existing;
+    final order = _weekOrders[(session.ownerId, mondayOf(session.day))];
+    if (!session.isOfItsDay(order)) {
+      throw StateError('The day was traded after this session was made.');
+    }
     final started = WorkoutSession(
       id: session.id,
       ownerId: session.ownerId,

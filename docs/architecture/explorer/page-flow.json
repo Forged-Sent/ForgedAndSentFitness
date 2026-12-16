@@ -3541,6 +3541,9 @@
         {
           "label": "Move day and reset week",
           "state": "remaining",
+          "work": [
+            "Trade two days of this week"
+          ],
           "blockedBy": [
             "c-train",
             "c-train-move"
