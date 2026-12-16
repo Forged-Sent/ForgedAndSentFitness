@@ -3082,6 +3082,9 @@
         {
           "label": "Appearance",
           "state": "remaining",
+          "work": [
+            "Settings: light or dark"
+          ],
           "blockedBy": [
             "c-settings",
             "c-settings-appearance"

@@ -1,0 +1,467 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:forged_and_sent/main.dart';
+import 'package:forged_and_sent/src/app/forged_sent_app.dart';
+import 'package:forged_and_sent/src/app/local_store.dart';
+import 'package:forged_and_sent/src/design/fs_button.dart';
+import 'package:forged_and_sent/src/features/settings/data/settings_repository.dart';
+import 'package:forged_and_sent/src/features/settings/domain/appearance.dart';
+import 'package:forged_and_sent/src/features/settings/presentation/appearance_card.dart';
+import 'package:forged_and_sent/src/features/settings/presentation/settings_page.dart';
+
+import '../../support/fs_test_support.dart';
+
+Finder _choice(Appearance look) =>
+    find.byKey(ValueKey<String>('fs-appearance-${look.name}'));
+
+/// A settings store that can refuse to save, and to be read.
+class _Settings extends MemorySettingsRepository {
+  _Settings({super.appearance});
+
+  bool failWrites = false;
+  bool failReads = false;
+
+  /// The one look it refuses to save.
+  Appearance? failOnly;
+
+  /// How many saves were asked for.
+  int saves = 0;
+
+  /// While set, a save waits for it, and so does a read.
+  Completer<void>? held;
+
+  @override
+  Stream<Appearance> watchAppearance() => held != null
+      ? Stream<void>.fromFuture(
+          held!.future,
+        ).asyncExpand((_) => super.watchAppearance())
+      : failReads
+      ? Stream<Appearance>.error(StateError('The test refused this read.'))
+      : super.watchAppearance();
+
+  @override
+  Future<void> setAppearance(Appearance appearance) async {
+    saves++;
+    await held?.future;
+    if (failWrites || appearance == failOnly)
+      throw StateError('The test refused this save.');
+    return super.setAppearance(appearance);
+  }
+}
+
+LocalStore _storeWith(_Settings settings) {
+  final days = TestDayRepository();
+  return LocalStore(
+    ownerId: 'local-test',
+    days: days,
+    journal: TestJournalRepository(),
+    settings: settings,
+    workouts: TestWorkoutRepository(days),
+    close: () async {},
+  );
+}
+
+/// The look on the screen now.
+Brightness _look(WidgetTester tester) =>
+    Theme.of(tester.element(find.byType(SettingsPage))).brightness;
+
+void main() {
+  setUpAll(loadAppFonts);
+
+  for (final phoneLook in Brightness.values) {
+    testWidgets('on a ${phoneLook.name} phone: dark, light and the phone\'s '
+        'own look, each at once and after the app is closed', (tester) async {
+      tester.platformDispatcher.platformBrightnessTestValue = phoneLook;
+      addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+      var app = await pumpApp(tester, themeMode: ThemeMode.system);
+      await openSettings(tester);
+      expect(_look(tester), phoneLook);
+      for (final (choice, expected) in <(Appearance, Brightness)>[
+        (Appearance.dark, Brightness.dark),
+        (Appearance.light, Brightness.light),
+        (Appearance.phone, phoneLook),
+      ]) {
+        await tapVisible(tester, _choice(choice));
+        expect(_look(tester), expected, reason: '$choice');
+        app = await relaunchApp(tester, app, themeMode: ThemeMode.system);
+        await openSettings(tester);
+        expect(_look(tester), expected, reason: '$choice, opened again');
+        // Only "Follow the phone" goes along when the phone changes.
+        final other = phoneLook == Brightness.dark
+            ? Brightness.light
+            : Brightness.dark;
+        tester.platformDispatcher.platformBrightnessTestValue = other;
+        await tester.pumpAndSettle();
+        expect(
+          _look(tester),
+          choice == Appearance.phone ? other : expected,
+          reason: '$choice, after the phone changed',
+        );
+        tester.platformDispatcher.platformBrightnessTestValue = phoneLook;
+        await tester.pumpAndSettle();
+      }
+    });
+  }
+
+  testWidgets('a choice that cannot be saved changes nothing and says so; '
+      'one saved after it leaves no notice', (tester) async {
+    final settings = _Settings(appearance: Appearance.dark)..failWrites = true;
+    await pumpApp(
+      tester,
+      store: _storeWith(settings),
+      themeMode: ThemeMode.system,
+    );
+    await openSettings(tester);
+    final problem = find.byKey(
+      const ValueKey<String>('fs-appearance-not-saved'),
+    );
+    await tapVisible(tester, _choice(Appearance.light));
+    expect(problem, findsOneWidget);
+    expect(_look(tester), Brightness.dark);
+    settings.failWrites = false;
+    await tapVisible(tester, _choice(Appearance.light));
+    expect(problem, findsNothing);
+    expect(_look(tester), Brightness.light);
+  });
+
+  testWidgets('tapping Dark and then Light while Dark is being saved ends on '
+      'Light', (tester) async {
+    final settings = _Settings();
+    await pumpApp(
+      tester,
+      store: _storeWith(settings),
+      themeMode: ThemeMode.system,
+    );
+    await openSettings(tester);
+    final held = settings.held = Completer<void>();
+    await tester.ensureVisible(_choice(Appearance.dark));
+    await tester.tap(_choice(Appearance.dark));
+    await tester.tap(_choice(Appearance.light));
+    await tester.pump();
+    settings.held = null;
+    held.complete();
+    await tester.pumpAndSettle();
+    expect(_look(tester), Brightness.light);
+    expect(
+      await tester.runAsync(() => settings.watchAppearance().first),
+      Appearance.light,
+    );
+  });
+
+  testWidgets('the same choice tapped twice is saved once', (tester) async {
+    final settings = _Settings();
+    await pumpApp(
+      tester,
+      store: _storeWith(settings),
+      themeMode: ThemeMode.system,
+    );
+    await openSettings(tester);
+    final held = settings.held = Completer<void>();
+    await tester.ensureVisible(_choice(Appearance.dark));
+    await tester.tap(_choice(Appearance.dark));
+    await tester.tap(_choice(Appearance.dark));
+    await tester.pump();
+    settings.held = null;
+    held.complete();
+    await tester.pumpAndSettle();
+    expect(settings.saves, 1);
+    expect(_look(tester), Brightness.dark);
+  });
+
+  testWidgets('a choice that fails to save after he left Settings is told '
+      'when he is back, and a newer choice made there wins', (tester) async {
+    final settings = _Settings();
+    await pumpApp(
+      tester,
+      store: _storeWith(settings),
+      themeMode: ThemeMode.system,
+    );
+    await openSettings(tester);
+    var held = settings.held = Completer<void>();
+    settings.failWrites = true;
+    await tapVisible(tester, _choice(Appearance.dark));
+    await systemBack(tester);
+    held.complete();
+    await tester.pumpAndSettle();
+    await openSettings(tester);
+    final problem = find.byKey(
+      const ValueKey<String>('fs-appearance-not-saved'),
+    );
+    expect(problem, findsOneWidget);
+
+    settings.failWrites = false;
+    held = settings.held = Completer<void>();
+    await tapVisible(tester, _choice(Appearance.dark));
+    await systemBack(tester);
+    await openSettings(tester);
+    await tapVisible(tester, _choice(Appearance.light));
+    settings.held = null;
+    held.complete();
+    await tester.pumpAndSettle();
+    expect(_look(tester), Brightness.light);
+    expect(problem, findsNothing);
+  });
+
+  testWidgets('a second failure is told again: the notice goes while he tries '
+      'and comes back', (tester) async {
+    final settings = _Settings()..failWrites = true;
+    await pumpApp(
+      tester,
+      store: _storeWith(settings),
+      themeMode: ThemeMode.system,
+    );
+    await openSettings(tester);
+    final problem = find.byKey(
+      const ValueKey<String>('fs-appearance-not-saved'),
+    );
+    await tapVisible(tester, _choice(Appearance.dark));
+    expect(problem, findsOneWidget);
+    final held = settings.held = Completer<void>();
+    await tapVisible(tester, _choice(Appearance.dark));
+    expect(problem, findsNothing);
+    held.complete();
+    await tester.pumpAndSettle();
+    expect(problem, findsOneWidget);
+  });
+
+  testWidgets('a try that fails at once is told again: the notice is a new '
+      'one', (tester) async {
+    final handle = tester.ensureSemantics();
+    final settings = _Settings()..failWrites = true;
+    await pumpApp(
+      tester,
+      store: _storeWith(settings),
+      themeMode: ThemeMode.system,
+    );
+    await openSettings(tester);
+    final problem = find.byKey(
+      const ValueKey<String>('fs-appearance-not-saved'),
+    );
+    await tapVisible(tester, _choice(Appearance.dark));
+    final first = tester.getSemantics(problem).id;
+    await tester.tap(_choice(Appearance.dark));
+    await tester.pumpAndSettle();
+    expect(problem, findsOneWidget);
+    expect(tester.getSemantics(problem).id, isNot(first));
+    handle.dispose();
+  });
+
+  testWidgets('Dark saved and Light after it not, when his choice could not '
+      'be read before: the app is dark and says so', (tester) async {
+    final settings = _Settings()..failReads = true;
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.light;
+    addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+    await pumpApp(
+      tester,
+      store: _storeWith(settings),
+      themeMode: ThemeMode.system,
+    );
+    await openSettings(tester);
+    settings
+      ..failReads = false
+      ..failOnly = Appearance.light;
+    await tester.ensureVisible(_choice(Appearance.dark));
+    await tester.tap(_choice(Appearance.dark));
+    await tester.tap(_choice(Appearance.light));
+    await tester.pumpAndSettle();
+    expect(settings.saves, 2);
+    expect(_look(tester), Brightness.dark);
+    expect(
+      find.byKey(const ValueKey<String>('fs-appearance-not-saved')),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('if his choice can be read at the start and not after it, the '
+      'app follows the phone', (tester) async {
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.light;
+    addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          localStoreProvider.overrideWithValue(
+            _storeWith(_Settings()..failReads = true),
+          ),
+          startAppearanceProvider.overrideWithValue(Appearance.dark),
+        ],
+        child: const ForgedSentApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      Theme.of(tester.element(find.byType(Navigator).first)).brightness,
+      Brightness.light,
+    );
+  });
+
+  testWidgets('the app draws nothing until his choice is read, and its first '
+      'frame is in that look', (tester) async {
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+    addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+    final held = Completer<void>();
+    final settings = _Settings(appearance: Appearance.light)..held = held;
+    // Started in real time: the store answers outside the test's clock.
+    late Future<void> started;
+    await tester.runAsync(() async {
+      started = startApp(
+        openStore: () async =>
+            (store: _storeWith(settings), storageFailed: false),
+      );
+      await pumpEventQueue();
+    });
+    await tester.pump();
+    expect(find.byType(ForgedSentApp), findsNothing);
+    await tester.runAsync(() async {
+      settings.held = null;
+      held.complete();
+      await started;
+    });
+    await tester.pump();
+    expect(
+      Theme.of(tester.element(find.byType(Navigator).first)).brightness,
+      Brightness.light,
+    );
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('a choice made after the stored one could not be read takes '
+      'effect at once', (tester) async {
+    final settings = _Settings()..failReads = true;
+    await pumpApp(
+      tester,
+      store: _storeWith(settings),
+      themeMode: ThemeMode.system,
+    );
+    await openSettings(tester);
+    settings.failReads = false;
+    for (final (choice, look) in <(Appearance, Brightness)>[
+      (Appearance.dark, Brightness.dark),
+      (Appearance.light, Brightness.light),
+    ]) {
+      await tapVisible(tester, _choice(choice));
+      expect(_look(tester), look);
+    }
+  });
+
+  for (final (look, phoneLook, expected)
+      in <(Appearance, Brightness, Brightness)>[
+        (Appearance.dark, Brightness.light, Brightness.dark),
+        (Appearance.light, Brightness.dark, Brightness.light),
+        (Appearance.phone, Brightness.dark, Brightness.dark),
+      ]) {
+    testWidgets('the first frame is ${expected.name} when ${look.name} is '
+        'chosen on a ${phoneLook.name} phone, before the store answers', (
+      tester,
+    ) async {
+      tester.platformDispatcher.platformBrightnessTestValue = phoneLook;
+      addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+      final store = _storeWith(_Settings()..held = Completer<void>());
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            localStoreProvider.overrideWithValue(store),
+            startAppearanceProvider.overrideWithValue(look),
+          ],
+          child: const ForgedSentApp(),
+        ),
+      );
+      expect(
+        Theme.of(tester.element(find.byType(Navigator).first)).brightness,
+        expected,
+      );
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+  }
+
+  test('the look is read before the first frame, and a store that cannot be '
+      'read leaves the phone\'s', () async {
+    final settings = _Settings(appearance: Appearance.light);
+    expect(await startAppearance(_storeWith(settings)), Appearance.light);
+    settings.failReads = true;
+    expect(await startAppearance(_storeWith(settings)), Appearance.phone);
+  });
+
+  testWidgets('a screen reader hears which look is chosen and can change it', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await pumpApp(tester);
+    await openSettings(tester);
+    await tester.ensureVisible(_choice(Appearance.light));
+    expect(
+      tester.getSemantics(_choice(Appearance.phone)),
+      isSemantics(label: 'Follow the phone', isButton: true, isSelected: true),
+    );
+    const labels = <Appearance, String>{
+      Appearance.dark: 'Dark',
+      Appearance.light: 'Light',
+      Appearance.phone: 'Follow the phone',
+    };
+    for (final chosen in labels.keys) {
+      await semanticsTap(tester, _choice(chosen));
+      for (final MapEntry(key: look, value: label) in labels.entries) {
+        expect(
+          tester.getSemantics(_choice(look)),
+          isSemantics(
+            label: label,
+            isButton: true,
+            hasTapAction: true,
+            isSelected: look == chosen,
+          ),
+          reason: '$label after $chosen',
+        );
+      }
+    }
+    handle.dispose();
+  });
+
+  testWidgets('at 3.12 times the text size on a 375 by 667 screen all three '
+      'are in reach', (tester) async {
+    await pumpApp(tester, size: const Size(375, 667), textScale: 3.12);
+    await openSettings(tester);
+    for (final look in Appearance.values) {
+      await tapVisible(tester, _choice(look));
+      expect(
+        tester.getRect(_choice(look)).right,
+        lessThanOrEqualTo(375),
+        reason: look.name,
+      );
+      expect(tester.widget<FsButton>(_choice(look)).selected, isTrue);
+      final text = tester.renderObject<RenderParagraph>(
+        find.descendant(of: _choice(look), matching: find.byType(RichText)),
+      );
+      expect(text.didExceedMaxLines, isFalse, reason: look.name);
+    }
+    expect(tester.takeException(), isNull);
+  });
+
+  // NOT APPROVED. Built ahead on an open record: these record what the
+  // screen looks like, not what it should look like. Windows only.
+  for (final (look, phoneLook) in <(Appearance, Brightness)>[
+    (Appearance.dark, Brightness.light),
+    (Appearance.light, Brightness.dark),
+  ]) {
+    testWidgets('golden: Settings, ${look.name} chosen on a '
+        '${phoneLook.name} phone', (tester) async {
+      tester.platformDispatcher.platformBrightnessTestValue = phoneLook;
+      addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+      await pumpApp(
+        tester,
+        store: _storeWith(_Settings(appearance: look)),
+        themeMode: ThemeMode.system,
+      );
+      await openSettings(tester);
+      await loadHeroPhoto(tester);
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('goldens/settings_${look.name}.png'),
+      );
+    }, skip: !Platform.isWindows);
+  }
+}

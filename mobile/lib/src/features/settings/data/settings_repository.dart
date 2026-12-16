@@ -1,8 +1,9 @@
 import 'dart:async';
 
 import '../../../storage/app_database.dart';
+import '../domain/appearance.dart';
 
-/// Device-only settings: one switch, and one thing the app remembers.
+/// Device-only settings: two choices of his, and one thing the app remembers.
 abstract interface class SettingsRepository {
   /// Decision Q5: point values are hidden until the server scores them.
   /// This switch, off by default, shows the prototype's values, labelled
@@ -10,6 +11,11 @@ abstract interface class SettingsRepository {
   Stream<bool> watchShowPreviewPoints();
 
   Future<void> setShowPreviewPoints(bool show);
+
+  /// Dark, light, or as the phone is set, which it is until he chooses.
+  Stream<Appearance> watchAppearance();
+
+  Future<void> setAppearance(Appearance appearance);
 
   /// Whether he has been asked, once, to allow the rest timer's alert.
   /// False until [markRestAlertAsked]. The app asks only while this is
@@ -25,6 +31,7 @@ class DriftSettingsRepository implements SettingsRepository {
 
   static const String _showPreviewPoints = 'show_preview_points';
   static const String _restAlertAsked = 'rest_alert_asked';
+  static const String _appearance = 'appearance';
 
   final AppDatabase _db;
 
@@ -43,6 +50,20 @@ class DriftSettingsRepository implements SettingsRepository {
           key: _showPreviewPoints,
           value: show ? 'true' : 'false',
         ),
+      );
+
+  @override
+  Stream<Appearance> watchAppearance() {
+    final query = _db.select(_db.appSettings)
+      ..where((t) => t.key.equals(_appearance));
+    return query.watchSingleOrNull().map((row) => Appearance.named(row?.value));
+  }
+
+  @override
+  Future<void> setAppearance(Appearance appearance) => _db
+      .into(_db.appSettings)
+      .insertOnConflictUpdate(
+        AppSettingsCompanion.insert(key: _appearance, value: appearance.name),
       );
 
   @override
@@ -65,12 +86,15 @@ class MemorySettingsRepository implements SettingsRepository {
   MemorySettingsRepository({
     bool showPreviewPoints = false,
     bool restAlertAsked = false,
+    Appearance appearance = Appearance.phone,
   }) : _show = showPreviewPoints,
+       _appearance = appearance,
        _asked = restAlertAsked;
 
   final StreamController<void> _changes = StreamController<void>.broadcast();
   bool _show;
   bool _asked;
+  Appearance _appearance;
 
   @override
   Stream<bool> watchShowPreviewPoints() {
@@ -84,6 +108,23 @@ class MemorySettingsRepository implements SettingsRepository {
   @override
   Future<void> setShowPreviewPoints(bool show) async {
     _show = show;
+    _changes.add(null);
+  }
+
+  @override
+  Stream<Appearance> watchAppearance() {
+    return Stream<Appearance>.multi((controller) {
+      controller.add(_appearance);
+      final changes = _changes.stream.listen(
+        (_) => controller.add(_appearance),
+      );
+      controller.onCancel = changes.cancel;
+    });
+  }
+
+  @override
+  Future<void> setAppearance(Appearance appearance) async {
+    _appearance = appearance;
     _changes.add(null);
   }
 
