@@ -6,7 +6,7 @@ risk: high
 owner: maintainer
 source_ref: claude/s4a-contract-revision
 source_sha: d99a4737c0028384f4bd4d58d2c4e614c56600bd
-approved_by: Chad (GitHub Chadillac12), 2026-12-16, decision D15, record 2026-12-16-d15-fns-005-approved-k85-to-k99-fixed-in-the-slices
+approved_by: maintainer, 2026-12-16, decision D15, record 2026-12-16-d15-fns-005-approved-k85-to-k99-fixed-in-the-slices
 test_plan: emulator rules tests for every row of the rules table with the negative cases listed under Negative tests, outbox tests for send-once and retry and replay and server read-back for events and for finished workouts, a finished workout checked whole on the phone and sent in one write including one whose clock moved back, a sync worker that carries on after a restart, a downloaded workout refused for repeated positions, plan tests for a change confirmed by its id read back from the server and for the change the server receives last winning on two phones and for a plan the app makes never replacing the plan his account holds, ordering rule R2 tests on the phone including an event of another box that waits for a late arrival, adoption tests with the second tap on No and with two workouts in progress on one day, sign-out and erase and account-switch tests on a real SQLite file, account deletion tests with a request id including a retry that reaches the server before the first request and a request accepted after more refusals than one document could hold, an account deletion test that lists every owned path, one two-device run on emulators with a box, a finished workout and a plan change, first-launch terms tests that the app does not go past the page until he agrees and that the agreement made there is never sent
 verified_tests: none
 implementation_paths: none

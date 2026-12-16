@@ -9,7 +9,7 @@ recorded_from: the maintainer's answer of 2026-12-16 in the Claude project threa
 affects: FNS-005
 supersedes: none
 option: note
-updated: FNS-005, docs/knowledge/WORK.md
+updated: FNS-005, docs/knowledge/WORK.md, docs/architecture/explorer/page-flow.json
 ---
 
 ## Question
