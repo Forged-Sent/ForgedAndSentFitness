@@ -115,6 +115,15 @@ SetPlan? parseSets(String prescription) {
 /// after them is one he added during the workout.
 int plannedSetCount(String prescription) => parseSets(prescription)?.count ?? 1;
 
+/// The prescription of an exercise he adds himself: [sets] sets of [reps]
+/// reps with [restSeconds] of rest, written as the program writes its own,
+/// so it is read by the same rules ([parseSets], [restBaseFor]).
+String addedPrescription({
+  required int sets,
+  required int reps,
+  required int restSeconds,
+}) => '$sets x $reps (rest $restSeconds sec)';
+
 final RegExp _rest = RegExp(
   r'\brest\s+(\d+(?:\.\d+)?)(?:\s*(?:to|-)\s*(\d+(?:\.\d+)?))?\s*(sec|min)',
   caseSensitive: false,

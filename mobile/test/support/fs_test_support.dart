@@ -203,6 +203,9 @@ class TestWorkoutRepository extends MemoryWorkoutRepository {
     return super.startSession(session);
   }
 
+  /// How often the store was asked to remove an exercise.
+  int exerciseRemovals = 0;
+
   @override
   Future<void> setReps(String setId, int? reps) async {
     await _held?.future;
@@ -254,6 +257,21 @@ class TestWorkoutRepository extends MemoryWorkoutRepository {
     await _held?.future;
     _refuse();
     return super.discardSession(sessionId);
+  }
+
+  @override
+  Future<bool> addExercise(String sessionId, SessionExercise exercise) async {
+    await _held?.future;
+    _refuse();
+    return super.addExercise(sessionId, exercise);
+  }
+
+  @override
+  Future<bool> removeExercise(String exerciseId) async {
+    exerciseRemovals++;
+    await _held?.future;
+    _refuse();
+    return super.removeExercise(exerciseId);
   }
 
   @override

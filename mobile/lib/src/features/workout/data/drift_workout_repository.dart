@@ -282,6 +282,123 @@ class DriftWorkoutRepository implements WorkoutRepository {
     });
   }
 
+  /// The settings row that marks an exercise as one he added. There is one
+  /// for each such exercise and none for an exercise of the plan.
+  ///
+  /// The exercise's own table has no column for this, and no other column
+  /// is made to carry it. The row is written and deleted in the same
+  /// transaction as the exercise, so neither is ever there alone.
+  static String _addedKey(String exerciseId) =>
+      'workout_added_exercise:$exerciseId';
+
+  /// Which of [exerciseIds] he added.
+  Future<Set<String>> _addedAmong(Iterable<String> exerciseIds) async {
+    final keys = <String, String>{
+      for (final id in exerciseIds) _addedKey(id): id,
+    };
+    final rows = await (_db.select(
+      _db.appSettings,
+    )..where((t) => t.key.isIn(keys.keys))).get();
+    return <String>{for (final row in rows) keys[row.key]!};
+  }
+
+  @override
+  Future<bool> addExercise(String sessionId, SessionExercise exercise) {
+    return _db.transaction(() async {
+      final session = await (_db.select(
+        _db.workoutSessions,
+      )..where((t) => t.id.equals(sessionId))).getSingleOrNull();
+      // A finished session is locked.
+      if (session == null || session.finishedAtUtcMs != null) return false;
+      if (exercise.sets.isEmpty || exercise.sets.length > maxSets) {
+        return false;
+      }
+      final others = await (_db.select(
+        _db.workoutExercises,
+      )..where((t) => t.sessionId.equals(sessionId))).get();
+      if (others.any((e) => e.movementId == exercise.movementId)) return false;
+      // An id is the only key of an exercise, and of a set.
+      final setIds = <String>{for (final set in exercise.sets) set.id};
+      if (setIds.length != exercise.sets.length) return false;
+      final sameExercise = await (_db.select(
+        _db.workoutExercises,
+      )..where((t) => t.id.equals(exercise.id))).get();
+      final sameSets = await (_db.select(
+        _db.workoutSets,
+      )..where((t) => t.id.isIn(setIds))).get();
+      if (sameExercise.isNotEmpty || sameSets.isNotEmpty) return false;
+
+      var position = 0;
+      for (final other in others) {
+        if (other.position >= position) position = other.position + 1;
+      }
+      await _db
+          .into(_db.workoutExercises)
+          .insert(
+            WorkoutExercisesCompanion.insert(
+              id: exercise.id,
+              sessionId: sessionId,
+              position: position,
+              movementId: exercise.movementId,
+              name: exercise.name,
+              prescription: exercise.prescription,
+              measure: exercise.measure.name,
+              weightMode: exercise.weightMode.name,
+              restBaseSeconds: exercise.restBaseSeconds,
+            ),
+          );
+      for (var i = 0; i < exercise.sets.length; i++) {
+        await _db
+            .into(_db.workoutSets)
+            .insert(
+              WorkoutSetsCompanion.insert(
+                id: exercise.sets[i].id,
+                exerciseId: exercise.id,
+                position: i,
+                target: exercise.sets[i].target,
+              ),
+            );
+      }
+      await _db
+          .into(_db.appSettings)
+          .insertOnConflictUpdate(
+            AppSettingsCompanion.insert(
+              key: _addedKey(exercise.id),
+              value: 'true',
+            ),
+          );
+      return true;
+    });
+  }
+
+  @override
+  Future<bool> removeExercise(String exerciseId) {
+    return _db.transaction(() async {
+      final exercise = await _exerciseInOpenSession(exerciseId);
+      if (exercise == null) return false;
+      if ((await _addedAmong(<String>[exerciseId])).isEmpty) return false;
+      final sets = await (_db.select(
+        _db.workoutSets,
+      )..where((t) => t.exerciseId.equals(exerciseId))).get();
+      // Anything entered keeps the exercise: he clears it first.
+      if (sets.any(
+        (set) => set.reps != null || set.weightLb != null || set.ticked,
+      )) {
+        return false;
+      }
+      await (_db.delete(
+        _db.workoutSets,
+      )..where((t) => t.exerciseId.equals(exerciseId))).go();
+      await (_db.delete(
+        _db.workoutExercises,
+      )..where((t) => t.id.equals(exerciseId))).go();
+      await (_db.delete(
+        _db.appSettings,
+      )..where((t) => t.key.equals(_addedKey(exerciseId)))).go();
+      return true;
+    });
+  }
+
   @override
   Future<void> setRest(
     String exerciseId, {
@@ -501,6 +618,7 @@ class DriftWorkoutRepository implements WorkoutRepository {
               ..where((t) => t.exerciseId.isIn(exerciseRows.map((e) => e.id)))
               ..orderBy([(t) => OrderingTerm.asc(t.position)]))
             .get();
+    final added = await _addedAmong(exerciseRows.map((e) => e.id));
     final setsByExercise = <String, List<SessionSet>>{};
     for (final set in setRows) {
       setsByExercise
@@ -564,6 +682,7 @@ class DriftWorkoutRepository implements WorkoutRepository {
             sets: List<SessionSet>.unmodifiable(
               setsByExercise[exercise.id] ?? const <SessionSet>[],
             ),
+            added: added.contains(exercise.id),
           ),
       ]),
     );

@@ -206,6 +206,44 @@ void main() {
       expect(await reopened.workouts.removeSet('extra-2'), isTrue);
     });
 
+    test('add two exercises, remove one, close the database, reopen: the '
+        'other is there as he left it, still marked as added', () async {
+      final folder = await temporaryFolder();
+      final first = await openLocalStoreIn(folder, background: false);
+      final owner = first.ownerId;
+      await first.workouts.startSession(
+        newSession('s1', DateTime(2026, 11, 12, 18, 10), owner: owner),
+      );
+      await first.workouts.addExercise(
+        's1',
+        exercise('curl', position: 0, movementId: 'Barbell Curl'),
+      );
+      await first.workouts.addExercise(
+        's1',
+        exercise('dips', position: 0, movementId: 'Dips'),
+      );
+      await first.workouts.setReps('dips-s0', 9);
+      await first.workouts.removeExercise('curl');
+      await first.close();
+
+      final reopened = await openLocalStoreIn(folder, background: false);
+      addTearDown(reopened.close);
+
+      final exercises =
+          (await reopened.workouts.watchSession(owner, nov12).first)!.exercises;
+      expect(exercises.map((e) => (e.id, e.added)), <(String, bool)>[
+        ('s1-squat', false),
+        ('s1-plank', false),
+        ('dips', true),
+      ]);
+      expect(exercises.last.sets.first.reps, 9);
+      // The reopened store still knows which one he added.
+      expect(await reopened.workouts.removeExercise('s1-plank'), isFalse);
+      expect(await reopened.workouts.removeExercise('dips'), isFalse);
+      await reopened.workouts.setReps('dips-s0', null);
+      expect(await reopened.workouts.removeExercise('dips'), isTrue);
+    });
+
     test('finish, close the database, reopen: finished, and the Workout '
         'box is checked', () async {
       final folder = await temporaryFolder();
@@ -364,6 +402,57 @@ void main() {
       expect(session.finished, isFalse);
       expect(await database.select(database.completionEvents).get(), isEmpty);
       expect(await database.select(database.dayStates).get(), isEmpty);
+    });
+
+    test('adding an exercise and removing one are each done whole or not at '
+        'all, and a removed one leaves nothing behind', () async {
+      final folder = await temporaryFolder();
+      final database = openAppDatabase(
+        File('${folder.path}/added.sqlite'),
+        background: false,
+      );
+      addTearDown(database.close);
+      final workouts = DriftWorkoutRepository(
+        database,
+        DriftDayRepository(database),
+      );
+      await workouts.startSession(
+        newSession('s1', DateTime(2026, 11, 12, 18, 10)),
+      );
+      Future<(int, int, int)> rows() async => (
+        (await database.select(database.workoutExercises).get()).length,
+        (await database.select(database.workoutSets).get()).length,
+        (await database.select(database.appSettings).get())
+            .where((row) => row.key.startsWith('workout_added_exercise:'))
+            .length,
+      );
+      final curl = exercise('curl', position: 0, movementId: 'Barbell Curl');
+      final before = await rows();
+
+      // The mark cannot be written: neither are the exercise and its sets.
+      await database.customStatement(
+        'CREATE TRIGGER refuse_mark BEFORE INSERT ON app_settings '
+        "BEGIN SELECT RAISE(ABORT, 'refused by the test'); END;",
+      );
+      await expectLater(workouts.addExercise('s1', curl), throwsA(anything));
+      expect(await rows(), before);
+      await database.customStatement('DROP TRIGGER refuse_mark');
+
+      expect(await workouts.addExercise('s1', curl), isTrue);
+      final added = await rows();
+      expect(added, (before.$1 + 1, before.$2 + curl.sets.length, 1));
+
+      // The mark cannot be deleted: the exercise and its sets stay.
+      await database.customStatement(
+        'CREATE TRIGGER keep_mark BEFORE DELETE ON app_settings '
+        "BEGIN SELECT RAISE(ABORT, 'refused by the test'); END;",
+      );
+      await expectLater(workouts.removeExercise('curl'), throwsA(anything));
+      expect(await rows(), added);
+      await database.customStatement('DROP TRIGGER keep_mark');
+
+      expect(await workouts.removeExercise('curl'), isTrue);
+      expect(await rows(), before);
     });
 
     test('a session and its exercises and sets are stored together', () async {
