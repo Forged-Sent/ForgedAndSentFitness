@@ -124,7 +124,10 @@ void main() {
     held.complete();
     await tester.pumpAndSettle();
     expect(_look(tester), Brightness.light);
-    expect(await settings.watchAppearance().first, Appearance.light);
+    expect(
+      await tester.runAsync(() => settings.watchAppearance().first),
+      Appearance.light,
+    );
   });
 
   testWidgets('a choice made after the stored one could not be read takes '
