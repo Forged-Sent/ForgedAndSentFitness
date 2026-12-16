@@ -205,8 +205,18 @@ GoRouter buildFsRouter({
                             title: destination.title,
                             kicker: destination.kicker,
                             actions: destination.actions,
-                            onSetGoal: () =>
-                                context.go(ShellDestinations.settingsPath),
+                            onSetGoal: () {
+                              final shell = StatefulNavigationShell.of(context);
+                              // A page on Today that is holding him is shown,
+                              // not closed.
+                              if (_topPageHoldsHim(
+                                shell.route.branches.first.navigatorKey,
+                              )) {
+                                shell.goBranch(0);
+                              } else {
+                                context.go(ShellDestinations.settingsPath);
+                              }
+                            },
                           );
                         }
                         return TabPlaceholderPage(destination: destination);

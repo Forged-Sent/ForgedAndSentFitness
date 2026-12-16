@@ -8,6 +8,7 @@ import '../../../design/fs_colors.dart';
 import '../../../design/fs_number_field.dart';
 import '../../../design/fs_section_head.dart';
 import '../../../design/fs_typography.dart';
+import '../../today/presentation/today_page.dart' show notSavedNotice;
 import '../domain/fuel_day.dart';
 import 'fuel_page.dart' show fuelNotSavedNotice;
 import 'fuel_view_model.dart';
@@ -26,29 +27,16 @@ class _WaterGoalCardState extends ConsumerState<WaterGoalCard> {
 
   /// A new, empty box after each goal saved.
   int _stored = 0;
-  bool _saving = false;
-  bool _failed = false;
 
   Future<void> _save(int? goalOz) async {
-    if (_saving) return;
-    setState(() => _saving = true);
-    final store = ref.read(localStoreProvider);
-    var saved = true;
-    try {
-      await store.fuel.setWaterGoal(store.ownerId, goalOz);
-    } catch (_) {
-      saved = false;
-    }
-    if (!mounted) return;
+    final typed = _typed;
+    final saved = await ref.read(waterGoalSaveProvider.notifier).save(goalOz);
+    // Only what was in the box when he tapped is cleared, not what he has
+    // typed since.
+    if (!mounted || !saved || _typed != typed) return;
     setState(() {
-      _saving = false;
-      _failed = !saved;
-      // Only the goal that was saved is cleared, not what he has typed
-      // since.
-      if (saved && (goalOz == null || _typed?.round() == goalOz)) {
-        _typed = null;
-        _stored++;
-      }
+      _typed = null;
+      _stored++;
     });
   }
 
@@ -58,6 +46,7 @@ class _WaterGoalCardState extends ConsumerState<WaterGoalCard> {
     final goal = ref.watch(waterGoalProvider);
     final goalOz = goal.value;
     final known = goal.hasValue && !goal.hasError;
+    final (:saving, :failed) = ref.watch(waterGoalSaveProvider);
     final typed = _typed?.round() ?? 0;
     return FsCard(
       child: Column(
@@ -109,7 +98,7 @@ class _WaterGoalCardState extends ConsumerState<WaterGoalCard> {
                 label: 'Save goal',
                 // Not while the goal he has is unknown: he would replace
                 // it unseen.
-                onPressed: _saving || typed == 0 || !known
+                onPressed: saving || typed == 0 || !known
                     ? null
                     : () => _save(typed),
               ),
@@ -117,11 +106,11 @@ class _WaterGoalCardState extends ConsumerState<WaterGoalCard> {
                 FsButton.ghost(
                   key: const ValueKey<String>('fs-water-goal-clear'),
                   label: 'Remove goal',
-                  onPressed: _saving ? null : () => _save(null),
+                  onPressed: saving || !known ? null : () => _save(null),
                 ),
             ],
           ),
-          if (_failed) ...<Widget>[
+          if (failed) ...<Widget>[
             const SizedBox(height: 8),
             Semantics(
               container: true,
@@ -134,6 +123,13 @@ class _WaterGoalCardState extends ConsumerState<WaterGoalCard> {
             ),
           ],
           const SizedBox(height: 8),
+          if (!ref.watch(localStoreProvider).days.durable) ...<Widget>[
+            Text(
+              notSavedNotice,
+              style: FsText.bodySmall.copyWith(color: colors.danger),
+            ),
+            const SizedBox(height: 6),
+          ],
           Text(
             'The number is yours: the app suggests none. Hydrate on Today '
             'checks itself when your water in Fuel reaches it. Private, and '

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/clock.dart';
 import '../../../core/local_date.dart';
 import '../../../design/fs_button.dart';
 import '../../../design/fs_card.dart';
@@ -68,6 +69,8 @@ class _FuelPageState extends ConsumerState<FuelPage> {
     required bool water,
     int? typed,
   }) async {
+    // The amount in the box is added once, however fast he taps "Add".
+    if (typed != null && _saving) return;
     // What this tap may clear: not a failure of one still on its way.
     final before = _problem;
     setState(() => _pending++);
@@ -96,8 +99,10 @@ class _FuelPageState extends ConsumerState<FuelPage> {
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(fuelViewModelProvider);
-    // While a change is on its way the last view stays on screen.
-    final view = state.value;
+    // While a change is on its way the last view stays on screen, but never
+    // into the next day: his water yesterday is not today's.
+    final last = state.value;
+    final view = last?.date == ref.watch(todayDateProvider) ? last : null;
     return ListView(
       padding: EdgeInsets.zero,
       children: <Widget>[

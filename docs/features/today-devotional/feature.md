@@ -204,7 +204,7 @@ The six tab labels at the foot of every page, which no feature contract covers, 
 
 **What follows here:**
 
-- Proposed: Settings gains the switch "Show my lift numbers to the group", off by default, once there is a group to show lift numbers to and a profile another man can open. Neither exists before groups (S4b, FNS-006) and the profile (the Atlas item `c-profile`), so nothing is built yet, and Settings as built is unchanged: the preview points switch, the scripture credits and the build status.
+- Proposed: Settings gains the switch "Show my lift numbers to the group", off by default, once there is a group to show lift numbers to and a profile another man can open. Neither exists before groups (S4b, FNS-006) and the profile (the Atlas item `c-profile`), so nothing is built yet, and this answer changes nothing in Settings as built. (Fuel's Water goal card there is built ahead and not approved: see [Fuel](../fuel/requirements.md).)
 - Where the switch is kept, and how another man's view of his profile is held to it, belong to the contract that builds the profile, with the answer's own test: "another man's profile never shows a private field". Group reads are authorized on the server (`AGENTS.md`), so a switch kept only on his phone could not hold another man's view to it. Proposed, beside the answer's test: with the switch on, a man outside his group still cannot read his lift numbers.
 
 **Not verified:** nothing in this section is built or run.

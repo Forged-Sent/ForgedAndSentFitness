@@ -122,3 +122,37 @@ class FuelViewModel extends AsyncNotifier<FuelView> {
     await future.then<void>((_) {}, onError: (Object _) {});
   }
 }
+
+/// The saving of his water goal. It outlives the Settings page, so a save
+/// that fails after he has left is told when he is back.
+final waterGoalSaveProvider =
+    NotifierProvider<WaterGoalSave, ({bool saving, bool failed})>(
+      WaterGoalSave.new,
+    );
+
+class WaterGoalSave extends Notifier<({bool saving, bool failed})> {
+  @override
+  ({bool saving, bool failed}) build() {
+    // Another store is another man's goal.
+    ref.watch(localStoreProvider);
+    return (saving: false, failed: false);
+  }
+
+  /// Saves [goalOz], or removes the goal, and says whether it is stored.
+  /// One at a time: while one is being saved, another is not taken.
+  Future<bool> save(int? goalOz) async {
+    if (state.saving) return false;
+    final store = ref.read(localStoreProvider);
+    state = (saving: true, failed: state.failed);
+    var saved = true;
+    try {
+      await store.fuel.setWaterGoal(store.ownerId, goalOz);
+    } catch (_) {
+      saved = false;
+    }
+    if (ref.mounted && identical(store, ref.read(localStoreProvider))) {
+      state = (saving: false, failed: !saved);
+    }
+    return saved;
+  }
+}

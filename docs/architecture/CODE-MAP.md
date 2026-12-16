@@ -249,6 +249,7 @@ flowchart LR
     N51 --> N17
     N51 --> N50
     N51 --> N52
+    N53 --> N14
     N53 --> N17
     N53 --> N21
     N53 --> N22
@@ -872,6 +873,8 @@ flowchart LR
 - fn _change()
 - fn Function()
 - fn retry()
+- class WaterGoalSave
+- fn save()
 
 ### mobile/lib/src/features/fuel/presentation/water_goal_card.dart
 

@@ -9,4 +9,6 @@ Tasks for [FNS-011](requirements.md), to be carried out once the maintainer appr
 5. **Export and erase** for each later table, in the pull request that adds it.
 6. Each step updates the parity row, this contract's status fields and the Atlas items in the same pull request.
 
-Rollback: each step adds tables and a page; turning the tab back into its placeholder hides them, and the data stays on the phone until he erases it.
+Rollback of the part built ahead: it adds no table. Take out the Fuel page, Settings' Water goal card and Hydrate's part on Today together; the rows it wrote stay in the settings table and nothing reads them.
+
+Rollback of the rest: each step adds tables and a page; turning the tab back into its placeholder hides them, and the data stays on the phone until he erases it.

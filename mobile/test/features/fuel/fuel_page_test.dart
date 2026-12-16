@@ -1,12 +1,23 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:forged_and_sent/src/app/local_store.dart';
 import 'package:forged_and_sent/src/core/local_date.dart';
 import 'package:forged_and_sent/src/design/fs_box_row.dart';
 import 'package:forged_and_sent/src/design/fs_button.dart';
+import 'package:forged_and_sent/src/design/fs_hero_header.dart';
+import 'package:forged_and_sent/src/design/fs_progress_ring.dart';
+import 'package:forged_and_sent/src/design/fs_section_head.dart';
 import 'package:forged_and_sent/src/features/fuel/domain/fuel_day.dart';
 import 'package:forged_and_sent/src/features/fuel/presentation/fuel_page.dart';
+import 'package:forged_and_sent/src/features/fuel/presentation/fuel_view_model.dart';
+import 'package:forged_and_sent/src/features/fuel/presentation/water_goal_card.dart';
+import 'package:forged_and_sent/src/features/journal/presentation/journal_entry_page.dart';
 import 'package:forged_and_sent/src/features/settings/presentation/settings_page.dart';
 import 'package:forged_and_sent/src/features/today/data/day_repository.dart';
+import 'package:forged_and_sent/src/features/today/presentation/today_page.dart';
 
 import '../../support/fs_test_support.dart';
 
@@ -28,6 +39,11 @@ Finder _field(String label) => find.descendant(
 
 const LocalDate _today = LocalDate(2026, 11, 10);
 
+/// How many boxes Today's ring says are done.
+int ringCount(WidgetTester tester) => tester
+    .widget<FsProgressRing>(find.byType(FsProgressRing, skipOffstage: false))
+    .done;
+
 void main() {
   setUpAll(loadAppFonts);
 
@@ -47,6 +63,7 @@ void main() {
     await openTab(tester, 'Fuel');
     expect(find.text('0 oz'), findsOneWidget);
     expect(find.text('Goal met'), findsNothing);
+    expect(find.byType(FsMeter), findsNothing);
 
     await tapVisible(tester, _more);
     await tapVisible(tester, _more);
@@ -96,6 +113,7 @@ void main() {
     await showBox(tester, 't_water');
     expect(hydrate().checked, isFalse);
     expect(hydrate().subtitle, '0 of 16 oz. Log it in Fuel');
+    expect(ringCount(tester), 0);
 
     await openTab(tester, 'Fuel');
     await tapVisible(tester, _more);
@@ -106,12 +124,14 @@ void main() {
     await showBox(tester, 't_water');
     expect(hydrate().checked, isTrue);
     expect(hydrate().subtitle, 'Water goal met');
+    expect(ringCount(tester), 1);
 
     await openTab(tester, 'Fuel');
     await tapVisible(tester, _less);
     await openTab(tester, 'Today');
     await showBox(tester, 't_water');
     expect(hydrate().checked, isFalse);
+    expect(ringCount(tester), 0);
 
     // Completions are what a later build sends to his account. Hydrate
     // comes from private totals, so there is none, under any name.
@@ -139,6 +159,8 @@ void main() {
       expect(tester.widget<FsBoxRow>(box(id)).checked, isFalse, reason: id);
     }
     expect(tester.widget<FsBoxRow>(box('t_cal')).subtitle, 'Not active yet');
+    expect(ringCount(tester), 0);
+    expect((app.store.days as TestDayRepository).saveAttempts, 0);
 
     await relaunchApp(tester, app);
     await openTab(tester, 'Fuel');
@@ -168,6 +190,118 @@ void main() {
     await tapVisible(tester, _more);
     expect(find.text('8 oz'), findsOneWidget);
     expect(_problem, findsNothing);
+  });
+
+  testWidgets('while the new day is still being read, neither Today nor Fuel '
+      'shows yesterday\'s water', (tester) async {
+    final clock = TestClock(DateTime(2026, 11, 10, 23, 59));
+    final app = await pumpApp(tester, clock: clock);
+    await setGoal(tester, '8');
+    await openTab(tester, 'Fuel');
+    await tapVisible(tester, _more);
+    expect(find.text('Goal met'), findsOneWidget);
+    fuelOf(app).slowFrom = _today.addDays(1);
+    clock.time = DateTime(2026, 11, 11, 0, 1);
+    // The store never answers, so the app is not waited for.
+    await backgroundAndResume(tester);
+    expect(find.text('8 of 8 oz'), findsNothing);
+    expect(find.text('Loading…'), findsOneWidget);
+    await tester.tap(tab('Today'));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(box('t_water'), findsNothing);
+    expect(find.byType(FsProgressRing), findsNothing);
+  });
+
+  testWidgets('"Add" tapped twice at once adds what he typed once', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    await openTab(tester, 'Fuel');
+    await typeInto(tester, _field('Ounces to add'), '20');
+    final add = tester.widget<FsButton>(_key('fs-water-add-amount')).onPressed!;
+    add();
+    add();
+    await tester.pumpAndSettle();
+    expect(find.text('20 oz'), findsOneWidget);
+  });
+
+  testWidgets('"Set a goal in Settings" leaves a journal entry open while it '
+      'is being saved, and shows it', (tester) async {
+    final journal = TestJournalRepository();
+    await pumpApp(tester, store: testStore(journal: journal));
+    await tapVisible(tester, heroButton(FsHeroActionKind.journal));
+    await typeInto(tester, entryBox, 'Held words');
+    await tester.ensureVisible(entrySave);
+    await tester.pumpAndSettle();
+    final held = journal.gate = Completer<void>();
+    await tester.tap(entrySave);
+    await tester.pump();
+    await openTab(tester, 'Fuel');
+    await tapVisible(tester, _key('fs-water-set-goal'));
+    expect(find.byType(JournalEntryPage), findsOneWidget);
+    expect(find.byType(SettingsPage), findsNothing);
+    journal.failWrites = true;
+    held.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('Held words'), findsOneWidget);
+  });
+
+  testWidgets('a goal that fails to save after he left Settings is told when '
+      'he is back', (tester) async {
+    final app = await pumpApp(tester);
+    await openSettings(tester);
+    await typeInto(tester, _field('Daily water goal in ounces'), '64');
+    fuelOf(app)
+      ..hold()
+      ..failWrites = true;
+    await tester.tap(_saveGoal);
+    await tester.pump();
+    await systemBack(tester);
+    fuelOf(app).release();
+    await tester.pumpAndSettle();
+    await openSettings(tester);
+    expect(_key('fs-water-goal-not-saved'), findsOneWidget);
+  });
+
+  testWidgets('a goal typed while the old one is being removed stays, and one '
+      'he cannot see cannot be removed', (tester) async {
+    final store = testStore();
+    final fuel = store.fuel as TestFuelRepository;
+    await fuel.setWaterGoal(store.ownerId, 64);
+    await pumpApp(tester, store: store);
+    await openSettings(tester);
+    fuel.hold();
+    await tester.ensureVisible(_key('fs-water-goal-clear'));
+    await tester.tap(_key('fs-water-goal-clear'));
+    await tester.pump();
+    await tester.enterText(_field('Daily water goal in ounces'), '90');
+    fuel.release();
+    await tester.pumpAndSettle();
+    expect(find.text('No daily goal set.'), findsOneWidget);
+    expect(
+      tester
+          .widget<TextField>(_field('Daily water goal in ounces'))
+          .controller!
+          .text,
+      '90',
+    );
+    await tapVisible(tester, _saveGoal);
+    expect(find.text('90 oz a day'), findsOneWidget);
+    fuel.failGoalReads = true;
+    ProviderScope.containerOf(
+      tester.element(find.byType(SettingsPage)),
+    ).invalidate(waterGoalProvider);
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Your goal could not be read on this phone.'),
+      findsOneWidget,
+    );
+    final remove = _key('fs-water-goal-clear');
+    expect(
+      remove.evaluate().isEmpty ||
+          tester.widget<FsButton>(remove).onPressed == null,
+      isTrue,
+    );
   });
 
   testWidgets('a save that fails keeps the number he had and what he typed, '
@@ -296,6 +430,21 @@ void main() {
     expect(find.text('64 oz a day'), findsOneWidget);
   });
 
+  testWidgets('where nothing is kept after the app closes, the goal says so', (
+    tester,
+  ) async {
+    await pumpApp(tester, store: LocalStore.inMemory());
+    await openSettings(tester);
+    await tester.ensureVisible(_saveGoal);
+    expect(
+      find.descendant(
+        of: find.byType(WaterGoalCard),
+        matching: find.text(notSavedNotice),
+      ),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('a goal raised above today\'s water unchecks Hydrate, and one '
       'lowered to it checks it again', (tester) async {
     final app = await pumpApp(tester);
@@ -357,11 +506,26 @@ void main() {
   ]) {
     testWidgets('at $scale times the text size on ${size.width.round()} points '
         'everything is in reach and nothing overflows', (tester) async {
-      final app = await pumpApp(tester, size: size, textScale: scale);
-      await app.store.fuel.setWaterGoal(app.store.ownerId, 101);
+      await pumpApp(tester, size: size, textScale: scale);
       await openTab(tester, 'Fuel');
+      await tapVisible(tester, _key('fs-water-set-goal'));
+      final goal = _field('Daily water goal in ounces');
+      await typeInto(tester, goal, '101');
+      await tapVisible(tester, _saveGoal);
+      expect(find.text('101 oz a day'), findsOneWidget);
+      await tapVisible(tester, _key('fs-water-goal-clear'));
+      expect(find.text('No daily goal set.'), findsOneWidget);
+      await typeInto(tester, goal, '101');
+      await tapVisible(tester, _saveGoal);
+      await openTab(tester, 'Fuel');
+      await typeInto(tester, _field('Ounces to add'), '100');
+      await tapVisible(tester, _key('fs-water-add-amount'));
+      expect(find.text('100 of 101 oz'), findsOneWidget);
+      for (var i = 0; i < 12; i++) {
+        await tapVisible(tester, _less);
+      }
       await tapVisible(tester, _more);
-      expect(find.text('8 of 101 oz'), findsOneWidget);
+      expect(find.text('12 of 101 oz'), findsOneWidget);
       await tapVisible(tester, _less);
       await tapVisible(tester, _fast);
       expect(tester.widget<Switch>(_fast).value, isTrue);
