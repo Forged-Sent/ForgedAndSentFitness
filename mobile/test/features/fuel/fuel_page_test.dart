@@ -116,11 +116,13 @@ void main() {
     // Completions are what a later build sends to his account. Hydrate
     // comes from private totals, so there is none, under any name.
     final DayRepository days = app.store.days;
-    final done = await days.watchDoneByDay(app.store.ownerId).first;
+    final done = await tester.runAsync(
+      () => days.watchDoneByDay(app.store.ownerId).first,
+    );
     expect(done, isEmpty);
     expect((days as TestDayRepository).saveAttempts, 0);
     for (final item in <String>['hydrate', 'water', 't_water']) {
-      expect(await days.eventsFor(app.store.ownerId, _today, item), isEmpty);
+      expect(await app.savedEvents(tester, _today, item), isEmpty);
     }
   });
 
@@ -158,11 +160,10 @@ void main() {
     expect(find.text('0 oz'), findsOneWidget);
     final fuel = app.store.fuel;
     final owner = app.store.ownerId;
-    expect(await fuel.watchDay(owner, _today).first, const FuelDay(waterOz: 8));
-    expect(
-      await fuel.watchDay(owner, _today.addDays(1)).first,
-      const FuelDay(),
-    );
+    Future<FuelDay?> saved(LocalDate day) =>
+        tester.runAsync(() => fuel.watchDay(owner, day).first);
+    expect(await saved(_today), const FuelDay(waterOz: 8));
+    expect(await saved(_today.addDays(1)), const FuelDay());
     // The next tap is today's.
     await tapVisible(tester, _more);
     expect(find.text('8 oz'), findsOneWidget);
