@@ -253,6 +253,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
     super.initState();
     _openedOn = ref.read(todayDateProvider);
     _writes = ref.read(workoutWritesProvider);
+    _writes.swapping.addListener(_swappingChanged);
     _lifecycle;
     ref.listenManual<AsyncValue<WorkoutView>>(
       workoutViewModelProvider(widget.day),
@@ -327,8 +328,14 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
     });
   }
 
+  /// A swap began or was answered, on this page or on an earlier opening.
+  void _swappingChanged() {
+    if (mounted) setState(() {});
+  }
+
   @override
   void dispose() {
+    _writes.swapping.removeListener(_swappingChanged);
     // What this page said did not save is forgotten as he leaves it.
     _writes.forget(_unsaved);
     _lifecycle.dispose();
@@ -473,62 +480,22 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
       if (!mounted || _boxesClosed(session)) return;
       final lift = await showSwapDialog(context, exercise.name, groups);
       if (!mounted || lift == null || _boxesClosed(session)) return;
-      await _putInPlace(exercise, lift);
+      // Until the page shows it, the rows of the old lift take nothing.
+      final write = _model.swap(exercise, lift);
+      _track(_swapChange(exercise), write);
+      await write;
+      // Where something he typed before did not save, on this page or on an
+      // earlier opening of it, the lift was kept for it: the page says so.
+      _takeEarlierFailures();
     } finally {
       _choosing = false;
     }
   }
 
-  /// Puts [lift] in [exercise]'s place. Until the page shows it, the rows of
-  /// the old lift take nothing.
-  Future<void> _putInPlace(SessionExercise exercise, SwapLift lift) async {
-    setState(() => _swapping[exercise.id] = lift.movementId);
-    // What he typed in a row a moment ago may still be on its way to the
-    // store, and may yet fail. The store would then hold an empty row, and
-    // the swap would take away the box that still shows what he typed. So
-    // the answers come first, as for a row he removes.
-    Future<void> answered;
-    do {
-      answered = _answered;
-      await answered;
-    } while (!identical(answered, _answered));
-    if (!mounted) return;
-    if (_anyUnsavedIn(exercise)) {
-      setState(() => _swapping.remove(exercise.id));
-      return;
-    }
-    final model = _model;
-    final write = model.swap(exercise, lift);
-    _track(_swapChange(exercise), write);
-    final reached = await write;
-    if (!mounted) return;
-    // Where the swap was made, the rows open when the page is drawn with
-    // the new lift. Where it could not be stored, or the store kept the
-    // lift as it is, they open again now.
-    var kept = !reached;
-    if (reached) {
-      try {
-        final now = await model.storedSession();
-        kept =
-            now == null ||
-            !now.exercises.any(
-              (e) => e.id == exercise.id && e.movementId == lift.movementId,
-            );
-      } catch (_) {
-        // Not known: the rows stay closed until the page is drawn again.
-      }
-    }
-    if (kept && mounted) setState(() => _swapping.remove(exercise.id));
-  }
-
-  /// The lifts on their way into an exercise's place, by exercise id: the
-  /// movement he picked. See [_swapPending].
-  final Map<String, String> _swapping = <String, String>{};
-
   /// True from his pick until the page shows the lift he picked in
   /// [exercise]'s place, or the answer is that it was not swapped.
   bool _swapPending(SessionExercise exercise) {
-    final picked = _swapping[exercise.id];
+    final picked = _writes.swapping.value[exercise.id];
     return picked != null && picked != exercise.movementId;
   }
 

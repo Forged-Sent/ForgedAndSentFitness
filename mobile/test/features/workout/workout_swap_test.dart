@@ -4,12 +4,17 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:forged_and_sent/src/core/local_date.dart';
 import 'package:forged_and_sent/src/design/fs_button.dart';
 import 'package:forged_and_sent/src/design/fs_dialog.dart';
+import 'package:forged_and_sent/src/features/today/data/memory_day_repository.dart';
+import 'package:forged_and_sent/src/features/workout/data/memory_workout_repository.dart';
 import 'package:forged_and_sent/src/features/workout/data/seed_alternates.dart';
+import 'package:forged_and_sent/src/features/workout/data/workout_alternates.dart';
+import 'package:forged_and_sent/src/features/workout/data/workout_library.dart';
+import 'package:forged_and_sent/src/features/workout/domain/workout_plan.dart';
 import 'package:forged_and_sent/src/features/workout/domain/workout_session.dart';
 import 'package:forged_and_sent/src/features/workout/presentation/swap_dialog.dart';
 import 'package:forged_and_sent/src/features/workout/presentation/workout_page.dart';
 import 'package:forged_and_sent/src/features/workout/presentation/workout_view_model.dart'
-    show backToThePlan, storedPlanProvider;
+    show backToThePlan, notOffered, storedPlanProvider;
 
 import '../../support/fs_test_support.dart';
 import 'workout_repository_contract.dart' show exercise, newSession;
@@ -252,6 +257,92 @@ void main() {
       expect(other.sets.first.reps, 8);
     });
 
+    testWidgets('the same on a page he opened again: a swap on its way closes '
+        'the old lift\'s boxes there too, so nothing is typed into rows that '
+        'are about to go', (tester) async {
+      final app = await started(tester);
+      final workouts = app.store.workouts as TestWorkoutRepository;
+      workouts.hold();
+      await _swapSquat(tester);
+      await tester.tap(find.text('‹ BACK'));
+      await tester.pumpAndSettle();
+      await tester.tap(trainTodayRow);
+      await tester.pumpAndSettle();
+
+      await showOnWorkoutPage(tester, repsField(0, 0));
+      expect(find.text('Barbell Back Squat'), findsOneWidget);
+      await tester.tap(repsField(0, 0), warnIfMissed: false);
+      await tester.pump();
+      expect(tester.testTextInput.isVisible, isFalse);
+      await typeNumber(tester, repsField(1, 0), '8');
+
+      workouts.release();
+      await tester.pumpAndSettle();
+      expect((await _first(tester, app)).movementId, 'Goblet Squat');
+      await typeNumber(tester, repsField(0, 0), '10');
+      expect((await _first(tester, app)).sets.first.reps, 10);
+    });
+
+    testWidgets('a swap he picked is made though he leaves the page at once', (
+      tester,
+    ) async {
+      final app = await started(tester);
+      final workouts = app.store.workouts as TestWorkoutRepository;
+      workouts.hold();
+      await typeNumber(tester, repsField(1, 0), '8');
+      await _swapSquat(tester);
+      await tester.tap(find.text('‹ BACK'));
+      await tester.pumpAndSettle();
+      workouts.release();
+      await tester.pumpAndSettle();
+      expect((await _first(tester, app)).movementId, 'Goblet Squat');
+    });
+
+    testWidgets('what he typed before he left, failing after he picked a lift '
+        'on the page he opened again, keeps the lift, and the page says so', (
+      tester,
+    ) async {
+      final app = await started(tester);
+      final workouts = app.store.workouts as TestWorkoutRepository;
+      workouts.hold();
+      await typeNumber(tester, weightField(0, 0), '135');
+      await tester.tap(find.text('‹ BACK'));
+      await tester.pumpAndSettle();
+      await tester.tap(trainTodayRow);
+      await tester.pumpAndSettle();
+      await _swapSquat(tester);
+      workouts.failNextWrite = true;
+      workouts.release();
+      await tester.pumpAndSettle();
+
+      expect((await _first(tester, app)).movementId, 'Back Squat');
+      tester.state<ScrollableState>(workoutScrollable).position.jumpTo(0);
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey<String>('fs-workout-save-failed')),
+        findsOneWidget,
+      );
+      await typeNumber(tester, weightField(0, 0), '135');
+      expect((await _first(tester, app)).sets.first.weightLb, 135);
+    });
+
+    testWidgets('a swap the store refuses opens the rows again, also where '
+        'the workout cannot be read after it', (tester) async {
+      final app = await started(tester);
+      final workouts = app.store.workouts as TestWorkoutRepository;
+      workouts.hold();
+      // Stored before the swap has its turn, so the store keeps the lift.
+      await typeNumber(tester, repsField(0, 0), '5');
+      if (_alt(0).evaluate().isNotEmpty) await _swapSquat(tester);
+      workouts.failSingleSessionReads = true;
+      workouts.release();
+      await tester.pumpAndSettle();
+      workouts.failSingleSessionReads = false;
+      expect((await _first(tester, app)).movementId, 'Back Squat');
+      await typeNumber(tester, weightField(0, 0), '135');
+      expect((await _first(tester, app)).sets.first.weightLb, 135);
+    });
+
     testWidgets('what he typed a moment before that then does not save keeps '
         'the lift, and Finish is not stuck', (tester) async {
       final app = await started(tester);
@@ -266,7 +357,14 @@ void main() {
 
       final first = await _first(tester, app);
       expect(first.movementId, 'Back Squat');
-      // The box still shows what he typed, so he can enter it again.
+      // The box shows what is stored, the page says that it did not save,
+      // and he can enter it again.
+      tester.state<ScrollableState>(workoutScrollable).position.jumpTo(0);
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey<String>('fs-workout-save-failed')),
+        findsOneWidget,
+      );
       await typeNumber(tester, weightField(0, 0), '140');
       expect((await _first(tester, app)).sets.first.weightLb, 140);
       await tester.pumpAndSettle();
@@ -275,6 +373,54 @@ void main() {
         findsNothing,
       );
     });
+
+    test(
+      'on day 57 Triceps Kickback has Dips among its alternates: with the '
+      'plan\'s Dips swapped out, Dips is still kept for its own place',
+      () async {
+        final library = loadBundledWorkoutLibrary();
+        final planned = library.days.firstWhere((w) => w.day == 57).exercises;
+        expect(
+          planned.map((e) => e.movementId),
+          containsAll(<String>['Dips', 'Triceps Kickback']),
+        );
+        final workouts = MemoryWorkoutRepository(MemoryDayRepository());
+        final session = await workouts.startSession(
+          NewSession(
+            id: 'd57',
+            ownerId: 'local-test',
+            program: WorkoutLibrary.program,
+            planDay: 57,
+            planWeek: 9,
+            title: 'Day 57',
+            sessionType: 'Core',
+            minutes: 45,
+            startedAt: liftingEvening,
+            finishEventId: 'd57-finish',
+            exercises: <SessionExercise>[
+              for (final (i, e) in planned.indexed)
+                exercise(
+                  'e$i',
+                  position: i,
+                  movementId: e.movementId == 'Dips' ? 'Push-Up' : e.movementId,
+                  prescription: e.prescription,
+                ),
+            ],
+          ),
+        );
+        Iterable<String> offered(Set<String> without) => <String>[
+          for (final group in alternatesFor(
+            library,
+            'Triceps Kickback',
+            WorkoutPlan.defaultEquipment,
+            without: without,
+          ))
+            for (final lift in group.lifts) lift.movementId,
+        ];
+        expect(offered(session.movementIds.toSet()), contains('Dips'));
+        expect(offered(notOffered(library, session)), isNot(contains('Dips')));
+      },
+    );
 
     testWidgets('a lift of today\'s plan he swapped out is not offered in '
         'another one\'s place', (tester) async {

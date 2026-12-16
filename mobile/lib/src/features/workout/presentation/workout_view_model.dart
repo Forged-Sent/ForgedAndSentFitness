@@ -259,6 +259,14 @@ class WorkoutWrites {
     });
   }
 
+  /// The lifts on their way into an exercise's place, by exercise id: the
+  /// movement he picked. From his pick until the page shows that lift there,
+  /// or the answer is that it was not swapped, the exercise's rows take
+  /// nothing, on whichever opening of the page: the swap gives them new
+  /// rows, and what he typed in the old ones would be dropped.
+  final ValueNotifier<Map<String, String>> swapping =
+      ValueNotifier<Map<String, String>>(const <String, String>{});
+
   /// The session [sessionId] was discarded: nothing of it is waited on.
   void discarded(String sessionId) => _failed.remove(sessionId);
 
@@ -649,16 +657,41 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
     ];
   }
 
-  /// Puts [lift] in [exercise]'s place for this session only. True if the
-  /// store was reached; the store swaps nothing once something is entered
-  /// in one of the exercise's sets.
+  /// Puts [lift] in [exercise]'s place for this session only. True unless
+  /// the store could not be reached.
   ///
-  /// It takes its turn behind every change already made, so what he typed a
-  /// moment before is stored first and then keeps the lift as it is.
-  Future<bool> swap(SessionExercise exercise, SwapLift lift) {
+  /// It takes its turn behind every change already made, on this page or on
+  /// an earlier opening of it. Each of those has its answer by then: what he
+  /// typed a moment before is stored, and then keeps the lift as it is; or
+  /// it could not be stored, and keeps the lift too, since its row would go
+  /// and what he typed with it. [WorkoutWrites.swapping] closes the rows
+  /// until then.
+  Future<bool> swap(SessionExercise exercise, SwapLift lift) async {
     final workouts = _workouts;
+    final writes = _writes;
     final newId = ref.read(eventIdProvider);
-    return _write(() => workouts.swapExercise(exercise.id, lift, newId: newId));
+    final sessionId = state.value?.session?.id;
+    writes.swapping.value = <String, String>{
+      ...writes.swapping.value,
+      exercise.id: lift.movementId,
+    };
+    final entered = <String>{
+      for (final set in exercise.sets) ...<String>[
+        SetChange.reps(set.id),
+        SetChange.weight(set.id),
+        SetChange.tick(set.id),
+      ],
+    };
+    var swapped = false;
+    final reached = await _write(() async {
+      if (writes.failed(sessionId).any(entered.contains)) return;
+      swapped = await workouts.swapExercise(exercise.id, lift, newId: newId);
+    });
+    if (!swapped) {
+      writes.swapping.value = <String, String>{...writes.swapping.value}
+        ..remove(exercise.id);
+    }
+    return reached;
   }
 
   /// Where [exercise]'s rest timer stands as far as this page knows: the

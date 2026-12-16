@@ -161,6 +161,10 @@ class TestWorkoutRepository extends MemoryWorkoutRepository {
   /// database file.
   bool failSessionReads = false;
 
+  /// When true, only a single read fails; the stream the screens listen to
+  /// goes on.
+  bool failSingleSessionReads = false;
+
   /// When true, the plan cannot be read.
   bool failPlanReads = false;
 
@@ -203,7 +207,9 @@ class TestWorkoutRepository extends MemoryWorkoutRepository {
 
   @override
   Future<WorkoutSession?> readSession(String ownerId, LocalDate day) async {
-    if (failSessionReads) throw StateError('The test refused this read.');
+    if (failSessionReads || failSingleSessionReads) {
+      throw StateError('The test refused this read.');
+    }
     return super.readSession(ownerId, day);
   }
 
