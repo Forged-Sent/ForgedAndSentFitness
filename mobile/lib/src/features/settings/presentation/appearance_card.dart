@@ -20,21 +20,67 @@ final appearanceProvider = StreamProvider<Appearance>(
 /// it.
 final startAppearanceProvider = Provider<Appearance>((ref) => Appearance.phone);
 
-/// Settings' "Appearance" card: dark, light, or as the phone is set. The
-/// app changes when the store has the choice.
-class AppearanceCard extends ConsumerStatefulWidget {
-  const AppearanceCard({super.key});
+/// The look the app is in: his choice, or what the app was started with
+/// until the store has answered. If his choice cannot be read, the phone's.
+final shownAppearanceProvider = Provider<Appearance>((ref) {
+  final stored = ref.watch(appearanceProvider);
+  if (stored.hasError) return Appearance.phone;
+  return stored.value ?? ref.watch(startAppearanceProvider);
+});
+
+/// The saving of his choice; its state is true after a save that failed. It
+/// outlives the Settings page: a choice still being saved when he leaves
+/// keeps its place before the next one, and its failure is told when he is
+/// back.
+final appearanceSaveProvider = NotifierProvider<AppearanceSave, bool>(
+  AppearanceSave.new,
+);
+
+class AppearanceSave extends Notifier<bool> {
+  /// The choice being stored now, and the one after it. While one is being
+  /// saved the last tap waits, so what he tapped last is what he gets.
+  Appearance? _now;
+  Appearance? _next;
 
   @override
-  ConsumerState<AppearanceCard> createState() => _AppearanceCardState();
+  bool build() => false;
+
+  Future<void> choose(Appearance appearance) async {
+    if (_now != null) {
+      // The choice on its way already needs no second save.
+      _next = appearance == _now ? null : appearance;
+      return;
+    }
+    // The notice goes while he tries again, so a screen reader says it
+    // again if it comes back.
+    state = false;
+    final settings = ref.read(localStoreProvider).settings;
+    var saved = true;
+    _now = appearance;
+    while (_now != null) {
+      try {
+        await settings.setAppearance(_now!);
+        saved = true;
+      } catch (_) {
+        saved = false;
+      }
+      _now = _next;
+      _next = null;
+    }
+    if (!ref.mounted) return;
+    state = !saved;
+    // A choice that could not be read before is read again now that one is
+    // stored, or the app would not follow it until it is opened again.
+    if (saved && ref.read(appearanceProvider).hasError) {
+      ref.invalidate(appearanceProvider);
+    }
+  }
 }
 
-class _AppearanceCardState extends ConsumerState<AppearanceCard> {
-  /// The choice still to be stored. While one is being saved the last tap
-  /// waits here, so what he tapped last is what he gets.
-  Appearance? _next;
-  bool _saving = false;
-  bool _failed = false;
+/// Settings' "Appearance" card: dark, light, or as the phone is set. The
+/// app changes when the store has the choice.
+class AppearanceCard extends ConsumerWidget {
+  const AppearanceCard({super.key});
 
   static const Map<Appearance, String> _labels = <Appearance, String>{
     Appearance.dark: 'Dark',
@@ -42,38 +88,10 @@ class _AppearanceCardState extends ConsumerState<AppearanceCard> {
     Appearance.phone: 'Follow the phone',
   };
 
-  Future<void> _choose(Appearance appearance) async {
-    _next = appearance;
-    if (_saving) return;
-    _saving = true;
-    final settings = ref.read(localStoreProvider).settings;
-    var saved = true;
-    while (_next != null) {
-      final next = _next!;
-      _next = null;
-      try {
-        await settings.setAppearance(next);
-        saved = true;
-      } catch (_) {
-        saved = false;
-      }
-    }
-    _saving = false;
-    if (!mounted) return;
-    setState(() => _failed = !saved);
-    // A choice that could not be read before is read again now that one is
-    // stored, or the app would not follow it until it is opened again.
-    if (saved && ref.read(appearanceProvider).hasError) {
-      ref.invalidate(appearanceProvider);
-    }
-  }
-
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final colors = FsColors.of(context);
-    final Appearance chosen =
-        ref.watch(appearanceProvider).value ??
-        ref.watch(startAppearanceProvider);
+    final chosen = ref.watch(shownAppearanceProvider);
     return FsCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -89,11 +107,12 @@ class _AppearanceCardState extends ConsumerState<AppearanceCard> {
                   key: ValueKey<String>('fs-appearance-${value.name}'),
                   label: label,
                   selected: value == chosen,
-                  onPressed: () => _choose(value),
+                  onPressed: () =>
+                      ref.read(appearanceSaveProvider.notifier).choose(value),
                 ),
             ],
           ),
-          if (_failed) ...<Widget>[
+          if (ref.watch(appearanceSaveProvider)) ...<Widget>[
             const SizedBox(height: 8),
             Semantics(
               container: true,

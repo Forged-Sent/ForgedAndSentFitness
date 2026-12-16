@@ -75,9 +75,7 @@ class _ForgedSentAppState extends ConsumerState<ForgedSentApp> {
 
   @override
   Widget build(BuildContext context) {
-    final Appearance appearance =
-        ref.watch(appearanceProvider).value ??
-        ref.watch(startAppearanceProvider);
+    final appearance = ref.watch(shownAppearanceProvider);
     return MaterialApp.router(
       title: 'Forged & Sent',
       // The corner ribbon would sit on top of the brand bar.

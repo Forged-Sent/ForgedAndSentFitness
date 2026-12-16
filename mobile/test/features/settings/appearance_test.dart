@@ -26,18 +26,24 @@ class _Settings extends MemorySettingsRepository {
   bool failWrites = false;
   bool failReads = false;
 
-  /// While set, a save waits for it, and a read gives nothing.
+  /// How many saves were asked for.
+  int saves = 0;
+
+  /// While set, a save waits for it, and so does a read.
   Completer<void>? held;
 
   @override
   Stream<Appearance> watchAppearance() => held != null
-      ? const Stream<Appearance>.empty()
+      ? Stream<void>.fromFuture(
+          held!.future,
+        ).asyncExpand((_) => super.watchAppearance())
       : failReads
       ? Stream<Appearance>.error(StateError('The test refused this read.'))
       : super.watchAppearance();
 
   @override
   Future<void> setAppearance(Appearance appearance) async {
+    saves++;
     await held?.future;
     if (failWrites) throw StateError('The test refused this save.');
     return super.setAppearance(appearance);
@@ -128,6 +134,135 @@ void main() {
       await tester.runAsync(() => settings.watchAppearance().first),
       Appearance.light,
     );
+  });
+
+  testWidgets('the same choice tapped twice is saved once', (tester) async {
+    final settings = _Settings();
+    await pumpApp(
+      tester,
+      store: _storeWith(settings),
+      themeMode: ThemeMode.system,
+    );
+    await openSettings(tester);
+    final held = settings.held = Completer<void>();
+    await tester.ensureVisible(_choice(Appearance.dark));
+    await tester.tap(_choice(Appearance.dark));
+    await tester.tap(_choice(Appearance.dark));
+    await tester.pump();
+    settings.held = null;
+    held.complete();
+    await tester.pumpAndSettle();
+    expect(settings.saves, 1);
+    expect(_look(tester), Brightness.dark);
+  });
+
+  testWidgets('a choice that fails to save after he left Settings is told '
+      'when he is back, and a newer choice made there wins', (tester) async {
+    final settings = _Settings();
+    await pumpApp(
+      tester,
+      store: _storeWith(settings),
+      themeMode: ThemeMode.system,
+    );
+    await openSettings(tester);
+    var held = settings.held = Completer<void>();
+    settings.failWrites = true;
+    await tapVisible(tester, _choice(Appearance.dark));
+    await systemBack(tester);
+    held.complete();
+    await tester.pumpAndSettle();
+    await openSettings(tester);
+    final problem = find.byKey(
+      const ValueKey<String>('fs-appearance-not-saved'),
+    );
+    expect(problem, findsOneWidget);
+
+    settings.failWrites = false;
+    held = settings.held = Completer<void>();
+    await tapVisible(tester, _choice(Appearance.dark));
+    await systemBack(tester);
+    await openSettings(tester);
+    await tapVisible(tester, _choice(Appearance.light));
+    settings.held = null;
+    held.complete();
+    await tester.pumpAndSettle();
+    expect(_look(tester), Brightness.light);
+    expect(problem, findsNothing);
+  });
+
+  testWidgets('a second failure is told again: the notice goes while he tries '
+      'and comes back', (tester) async {
+    final settings = _Settings()..failWrites = true;
+    await pumpApp(
+      tester,
+      store: _storeWith(settings),
+      themeMode: ThemeMode.system,
+    );
+    await openSettings(tester);
+    final problem = find.byKey(
+      const ValueKey<String>('fs-appearance-not-saved'),
+    );
+    await tapVisible(tester, _choice(Appearance.dark));
+    expect(problem, findsOneWidget);
+    final held = settings.held = Completer<void>();
+    await tapVisible(tester, _choice(Appearance.dark));
+    expect(problem, findsNothing);
+    held.complete();
+    await tester.pumpAndSettle();
+    expect(problem, findsOneWidget);
+  });
+
+  testWidgets('if his choice can be read at the start and not after it, the '
+      'app follows the phone', (tester) async {
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.light;
+    addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          localStoreProvider.overrideWithValue(
+            _storeWith(_Settings()..failReads = true),
+          ),
+          startAppearanceProvider.overrideWithValue(Appearance.dark),
+        ],
+        child: const ForgedSentApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      Theme.of(tester.element(find.byType(Navigator).first)).brightness,
+      Brightness.light,
+    );
+  });
+
+  testWidgets('the app draws nothing until his choice is read, and its first '
+      'frame is in that look', (tester) async {
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+    addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+    final held = Completer<void>();
+    final settings = _Settings(appearance: Appearance.light)..held = held;
+    // Started in real time: the store answers outside the test's clock.
+    late Future<void> started;
+    await tester.runAsync(() async {
+      started = startApp(
+        openStore: () async =>
+            (store: _storeWith(settings), storageFailed: false),
+      );
+      await pumpEventQueue();
+    });
+    await tester.pump();
+    expect(find.byType(ForgedSentApp), findsNothing);
+    await tester.runAsync(() async {
+      settings.held = null;
+      held.complete();
+      await started;
+    });
+    await tester.pump();
+    expect(
+      Theme.of(tester.element(find.byType(Navigator).first)).brightness,
+      Brightness.light,
+    );
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(const SizedBox.shrink());
   });
 
   testWidgets('a choice made after the stored one could not be read takes '

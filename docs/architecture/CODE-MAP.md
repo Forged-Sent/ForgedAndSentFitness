@@ -449,6 +449,7 @@ flowchart LR
 - fn main()
 - fn startAppearance()
 - fn startApp()
+- fn Function()
 - fn start()
 
 ### mobile/lib/src/alerts/local_notification_rest_alerts.dart
@@ -881,10 +882,10 @@ flowchart LR
 
 ### mobile/lib/src/features/settings/presentation/appearance_card.dart
 
-- class AppearanceCard
-- class _AppearanceCardState
-- fn _choose()
+- class AppearanceSave
 - fn build()
+- fn choose()
+- class AppearanceCard
 
 ### mobile/lib/src/features/settings/presentation/settings_page.dart
 

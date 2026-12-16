@@ -47,7 +47,12 @@ Future<Appearance> startAppearance(LocalStore store) async {
 /// Starts the app. [testClock] is for the restart test on the emulator,
 /// which has to run on a lifting day whatever day it really is; see
 /// [clockForStart] for why a release build can never be given one.
-Future<void> startApp({Clock? testClock}) async {
+/// [openStore] is the phone's own storage in the app; a test gives its own.
+Future<void> startApp({
+  Clock? testClock,
+  Future<({LocalStore store, bool storageFailed})> Function() openStore =
+      openLocalStoreOrFallback,
+}) async {
   WidgetsFlutterBinding.ensureInitialized();
   final clock = clockForStart(testClock, releaseMode: kReleaseMode);
   const mode = String.fromEnvironment('FS_ENV', defaultValue: 'preview');
@@ -56,7 +61,7 @@ Future<void> startApp({Clock? testClock}) async {
   // first frame, so a box he checked yesterday is checked when Today first
   // appears. If it cannot be opened or read the app still starts, saves
   // nothing, and says so.
-  final (:store, :storageFailed) = await openLocalStoreOrFallback();
+  final (:store, :storageFailed) = await openStore();
 
   // Light or dark as he chose it, read before the first frame too. If it
   // cannot be read the app follows the phone.
