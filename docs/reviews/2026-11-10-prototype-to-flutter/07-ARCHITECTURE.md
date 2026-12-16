@@ -183,9 +183,9 @@ Stress: *double tap* → in the prototype, check then uncheck. *Reload mid-save*
 - **Scoring.** Credit, when it exists, is derived from the final day state per (owner, date, item), never by counting events, so undo and redo cannot earn twice. How credit is computed stays with S4.
 - **Event id form.** A random UUID minted once per tap and kept through retries. A time-ordered UUID would also do; the choice does not change the key design.
 
-**Which unreplaced event wins: rule R2, longest chain, then event id** *(the maintainer's choice of 2026-11-19; not built)*
+**Which unreplaced event wins: rule R2, longest chain, then event id** *(the maintainer's choice of 2026-11-19; built on the phone in S4a slice 3, branch `claude/s4a-slice-03-r2-on-the-phone`, not on `main` until it merges; not built in a Function)*
 
-The maintainer chose R2 on 2026-11-19, from three candidates. Its decision record is `2026-11-19-r2-which-unreplaced-completion-event-wins`, under [docs/decisions/](../../decisions/README.md). Nothing here is implemented: S1 stores `replacesEventId` and a per-device counter, and has no chain length.
+The maintainer chose R2 on 2026-11-19, from three candidates. Its decision record is `2026-11-19-r2-which-unreplaced-completion-event-wins`, under [docs/decisions/](../../decisions/README.md). On `main`, S1 stores `replacesEventId` and a per-device counter, and has no chain length; S4a slice 3 adds the chain length (schema version 5) and works the rule out on the phone, in `mobile/lib/src/features/today/domain/rule_r2.dart`. One departure: an event id that is not a lowercase UUID is refused when an event arrives from elsewhere, so it is never held, rather than held and rejected; the phone makes only such ids itself.
 
 The gap this closes. Take four events for one man, one date and one item:
 
