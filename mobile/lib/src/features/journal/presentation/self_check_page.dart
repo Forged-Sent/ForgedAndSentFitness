@@ -33,7 +33,8 @@ abstract final class SelfCheckText {
 
   /// He has saved today's on the other tab while this page was open.
   static const String another =
-      'You have saved one today already. Save again to keep this one too.';
+      'You have saved one for this Sabbath already. Save again to keep this '
+      'one too.';
 
   /// The page opened by its address and not from the card.
   static const String notToday = 'The self-check is for your Sabbath.';

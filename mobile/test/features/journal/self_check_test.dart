@@ -332,6 +332,33 @@ void main() {
       );
     });
 
+    testWidgets('a try that failed on his Sabbath and is made again after '
+        'midnight, with one saved on the other tab that day, is not told of '
+        '"today"', (tester) async {
+      final journal = TestJournalRepository()..failWrites = true;
+      final app = await open(
+        tester,
+        DateTime(2026, 11, 15, 23, 50),
+        journal: journal,
+      );
+      await tapVisible(tester, _start);
+      await typeInto(tester, _box(0), 'On Walk.');
+      await tapVisible(tester, _save);
+      journal.failWrites = false;
+      await openTab(tester, 'Today');
+      await openJournal(tester);
+      await tapVisible(tester, _start);
+      await typeInto(tester, _box(0), 'Under Today.');
+      await tapVisible(tester, _save);
+
+      app.clock.time = DateTime(2026, 11, 16, 0, 10);
+      await backgroundAndResume(tester);
+      await openTab(tester, 'Walk');
+      await tapVisible(tester, _save);
+      expect(tester.widget<Text>(_message).data, SelfCheckText.another);
+      expect(find.textContaining('today already'), findsNothing);
+    });
+
     testWidgets('opened by its address before the journal is read, it waits '
         'and then says today\'s is done', (tester) async {
       final app = await open(tester, _sunday);
