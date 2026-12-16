@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:drift/drift.dart' show InsertMode;
+
 import '../../../core/local_date.dart';
 import '../../../storage/app_database.dart';
 
@@ -26,6 +28,19 @@ abstract interface class SettingsRepository {
 
   /// Remembers that the dialog was shown on [day].
   Future<void> markFullDayShown(LocalDate day);
+
+  /// Where Today's first steps for a new man stand: null until Today has
+  /// asked whether he is new, then false while he has them, and true once
+  /// they are gone: he closed them, did each one they showed, or was no new
+  /// man when the app first asked.
+  Stream<bool?> watchFirstOrdersGone();
+
+  /// Remembers that he is a new man and has them. Changes nothing once
+  /// either mark is set.
+  Future<void> markFirstOrdersOpen();
+
+  /// Remembers that they are gone. It is never set back.
+  Future<void> markFirstOrdersGone();
 }
 
 class DriftSettingsRepository implements SettingsRepository {
@@ -34,6 +49,7 @@ class DriftSettingsRepository implements SettingsRepository {
   static const String _showPreviewPoints = 'show_preview_points';
   static const String _restAlertAsked = 'rest_alert_asked';
   static const String _fullDayShown = 'full_day_shown';
+  static const String _firstOrdersGone = 'first_orders_gone';
 
   final AppDatabase _db;
 
@@ -82,6 +98,30 @@ class DriftSettingsRepository implements SettingsRepository {
       .insertOnConflictUpdate(
         AppSettingsCompanion.insert(key: _fullDayShown, value: day.iso),
       );
+
+  @override
+  Stream<bool?> watchFirstOrdersGone() {
+    final query = _db.select(_db.appSettings)
+      ..where((t) => t.key.equals(_firstOrdersGone));
+    return query.watchSingleOrNull().map(
+      (row) => row == null ? null : row.value == 'true',
+    );
+  }
+
+  @override
+  Future<void> markFirstOrdersOpen() => _db
+      .into(_db.appSettings)
+      .insert(
+        AppSettingsCompanion.insert(key: _firstOrdersGone, value: 'false'),
+        mode: InsertMode.insertOrIgnore,
+      );
+
+  @override
+  Future<void> markFirstOrdersGone() => _db
+      .into(_db.appSettings)
+      .insertOnConflictUpdate(
+        AppSettingsCompanion.insert(key: _firstOrdersGone, value: 'true'),
+      );
 }
 
 /// Settings held in memory only: the web preview and widget tests.
@@ -89,12 +129,15 @@ class MemorySettingsRepository implements SettingsRepository {
   MemorySettingsRepository({
     bool showPreviewPoints = false,
     bool restAlertAsked = false,
+    bool? firstOrdersGone,
   }) : _show = showPreviewPoints,
-       _asked = restAlertAsked;
+       _asked = restAlertAsked,
+       _ordersGone = firstOrdersGone;
 
   final StreamController<void> _changes = StreamController<void>.broadcast();
   bool _show;
   bool _asked;
+  bool? _ordersGone;
 
   @override
   Stream<bool> watchShowPreviewPoints() {
@@ -124,4 +167,28 @@ class MemorySettingsRepository implements SettingsRepository {
 
   @override
   Future<void> markFullDayShown(LocalDate day) async => _fullDay = day;
+
+  @override
+  Stream<bool?> watchFirstOrdersGone() {
+    return Stream<bool?>.multi((controller) {
+      controller.add(_ordersGone);
+      final changes = _changes.stream.listen(
+        (_) => controller.add(_ordersGone),
+      );
+      controller.onCancel = changes.cancel;
+    });
+  }
+
+  @override
+  Future<void> markFirstOrdersOpen() async {
+    if (_ordersGone != null) return;
+    _ordersGone = false;
+    _changes.add(null);
+  }
+
+  @override
+  Future<void> markFirstOrdersGone() async {
+    _ordersGone = true;
+    _changes.add(null);
+  }
 }

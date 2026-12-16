@@ -7,10 +7,11 @@ import '../../../core/local_date.dart';
 import '../../devotional/data/devotional_library.dart';
 import '../../devotional/domain/devotional.dart';
 import '../../workout/presentation/workout_view_model.dart'
-    show dayWithoutWorkoutProvider, storedPlanProvider;
+    show canTrainTodayProvider, dayWithoutWorkoutProvider, storedPlanProvider;
 import '../data/today_content.dart';
 import '../domain/completion_event.dart';
 import '../domain/day_box.dart';
+import '../domain/first_orders.dart';
 import '../domain/full_day.dart';
 import '../domain/grace.dart';
 import '../domain/streak.dart';
@@ -47,6 +48,7 @@ class TodayView {
     required this.showPreviewPoints,
     required this.durable,
     this.graceVerse,
+    this.firstOrders = const <({FirstOrder order, bool done})>[],
   });
 
   final LocalDate date;
@@ -67,6 +69,10 @@ class TodayView {
   /// bundled reading whose verse stands under the line of grace. See
   /// [graceForYesterday].
   final Devotional? graceVerse;
+
+  /// A new man's first steps, each with whether it is done. Empty once they
+  /// are gone. See [firstStepsFor].
+  final List<({FirstOrder order, bool done})> firstOrders;
 
   /// Decision Q5: false unless the member turned the preview switch on.
   final bool showPreviewPoints;
@@ -128,6 +134,11 @@ final showPreviewPointsProvider = StreamProvider<bool>(
   (ref) => ref.watch(localStoreProvider).settings.watchShowPreviewPoints(),
 );
 
+final firstOrdersGoneProvider = StreamProvider<bool?>(
+  (ref) => ref.watch(localStoreProvider).settings.watchFirstOrdersGone(),
+  retry: (retryCount, error) => null,
+);
+
 /// Presentation state for Today and the reader: loading, an error, or the
 /// day's view.
 ///
@@ -149,6 +160,7 @@ class TodayViewModel extends AsyncNotifier<TodayView> {
     final doneByDay = await ref.watch(doneByDayProvider.future);
     final showPoints = await ref.watch(showPreviewPointsProvider.future);
     final noWorkout = await ref.watch(dayWithoutWorkoutProvider.future);
+    final orders = await _firstOrders(doneByDay, date);
 
     bool isDone(DayBox box) => box.item != null && record.isDone(box.item!);
 
@@ -173,6 +185,7 @@ class TodayViewModel extends AsyncNotifier<TodayView> {
       ),
       showPreviewPoints: showPoints,
       durable: store.days.durable,
+      firstOrders: orders,
       graceVerse:
           graceForYesterday(
             rule: StreakRule.devotional,
@@ -215,6 +228,69 @@ class TodayViewModel extends AsyncNotifier<TodayView> {
     }
   }
 
+  /// A new man's first steps, or none: gone, or not to be read.
+  ///
+  /// The first time the app asks, a man with a plan, or with anything done on
+  /// an earlier day, is not new, and never gets them. Once every step they
+  /// show is done they go for good, so a step that was left out today does
+  /// not bring them back tomorrow; where that cannot be stored they stay, all
+  /// checked, and are put away the next time Today is read, also on another
+  /// day. While it is not known whether he could train today, the workout
+  /// step is left out and nothing is put away; Today does not wait for it.
+  Future<List<({FirstOrder order, bool done})>> _firstOrders(
+    Map<LocalDate, Set<String>> doneByDay,
+    LocalDate today,
+  ) async {
+    const none = <({FirstOrder order, bool done})>[];
+    final settings = ref.read(localStoreProvider).settings;
+    final bool? gone;
+    try {
+      gone = await ref.watch(firstOrdersGoneProvider.future);
+      if (gone == null) {
+        final isNew = !doneByDay.entries.any(
+          (MapEntry<LocalDate, Set<String>> day) =>
+              day.value.isNotEmpty && day.key.compareTo(today) < 0,
+        );
+        final plan = await ref.read(storedPlanProvider.future);
+        if (!isNew || plan != null) {
+          await settings.markFirstOrdersGone();
+          return none;
+        }
+        await settings.markFirstOrdersOpen();
+      }
+    } catch (_) {
+      return none;
+    }
+    if (gone ?? false) return none;
+    if (_ordersDone && await closeFirstOrders()) return none;
+    final canTrain = ref.watch(canTrainTodayProvider).value;
+    bool ever(String item) =>
+        doneByDay.values.any((Set<String> items) => items.contains(item));
+    final orders = firstStepsFor(
+      gone: false,
+      devotionalDone: ever(DayItems.devotional),
+      workoutDone: ever(DayItems.workout),
+      workoutToday: canTrain ?? false,
+    );
+    if (canTrain == null || orders.any((step) => !step.done)) return orders;
+    _ordersDone = true;
+    return await closeFirstOrders() ? none : orders;
+  }
+
+  /// Every step the list showed is done, and putting it away has not been
+  /// stored yet.
+  bool _ordersDone = false;
+
+  /// Puts the first steps away for good. False if that could not be stored.
+  Future<bool> closeFirstOrders() async {
+    try {
+      await ref.read(localStoreProvider).settings.markFirstOrdersGone();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// Loads again after an error.
   Future<void> retry() async {
     ref.invalidate(todayContentProvider);
@@ -222,6 +298,8 @@ class TodayViewModel extends AsyncNotifier<TodayView> {
     ref.invalidate(dayRecordProvider);
     ref.invalidate(doneByDayProvider);
     ref.invalidate(showPreviewPointsProvider);
+    ref.invalidate(firstOrdersGoneProvider);
+    ref.invalidate(canTrainTodayProvider);
     ref.invalidate(storedPlanProvider);
     ref.invalidate(dayWithoutWorkoutProvider);
     ref.invalidateSelf();

@@ -50,6 +50,7 @@ void main() {
       () => find.byType(TodayPage).evaluate().isNotEmpty,
       what: 'Today, after Amen was saved',
     );
+    await closeFullDayDialog(tester);
     await topOfToday(tester);
     expect(graceCard, findsNothing);
     expect((await todaysHeader(tester)).note, streakLine(1));
