@@ -500,7 +500,7 @@ void main() {
     testWidgets('refused for good a second time: the page offers only to sign '
         'out, says why, and asks again at the next start; signing in anew '
         'settles it (K72, choice A; K92)', (tester) async {
-      final sessions = FakeSessionRepository()..refuseRecords = true;
+      final sessions = FakeSessionRepository()..refusedSessions = 1;
       var app = await openSignIn(tester, sessions: sessions);
       await tapVisible(tester, signInBox);
       await tapVisible(tester, appleButton);
@@ -524,8 +524,8 @@ void main() {
       expect(sessions.current, const SignedOut());
       expect(find.byType(TodayPage), findsOneWidget);
 
-      // A new session, which the server accepts, makes the record.
-      sessions.refuseRecords = false;
+      // The server never takes that session's word. A new one, which it
+      // accepts, makes the record.
       await openSettings(tester);
       await tapVisible(tester, byKey('fs-settings-sign-in'));
       await tapVisible(tester, signInBox);

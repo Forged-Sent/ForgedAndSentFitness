@@ -706,11 +706,14 @@ class FakeSessionRepository implements SessionRepository {
     required String uid,
   }) async {
     recordCalls++;
+    await heldRecords?.future;
     final state = _current;
     if (state is! SignedIn || state.uid != uid || !reachable) {
       return AgreementRecord.unreachable;
     }
-    if (refuseRecords) return AgreementRecord.refused;
+    if (refuseRecords || _session <= refusedSessions) {
+      return AgreementRecord.refused;
+    }
     if (!agreements.contains((state.uid, version))) {
       agreements.add((state.uid, version));
     }
@@ -723,8 +726,20 @@ class FakeSessionRepository implements SessionRepository {
   /// When true, the server answers every agreement record with a refusal.
   bool refuseRecords = false;
 
+  /// The server refuses every record asked for in this many sessions, the
+  /// first ones: a session it no longer accepts stays refused, and the one
+  /// after it is not.
+  int refusedSessions = 0;
+  int _session = 1;
+
+  /// While set, an agreement record waits for it.
+  Completer<void>? heldRecords;
+
   @override
-  Future<void> signOut() async => setCurrent(const SignedOut());
+  Future<void> signOut() async {
+    _session++;
+    setCurrent(const SignedOut());
+  }
 }
 
 /// What a test holds on to after starting the app.

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/active_store.dart';
 import '../../../app/local_store.dart';
+import '../../terms/application/terms_gate.dart';
 import 'session.dart';
 
 /// The gate the sync worker asks before each thing it sends (FNS-005,
@@ -11,8 +12,8 @@ import 'session.dart';
 /// slice 6; it reads no agreement and no note itself.
 final sendGateProvider = Provider<SendGate>(SendGate.new);
 
-/// Open only while his own file shows that his account's agreement is on
-/// record and nothing of it is outstanding: no note that a record is owed,
+/// Open only while his own file shows that his account's agreement to the
+/// current terms is on record and nothing of it is outstanding: no note that a record is owed,
 /// and no mark that his account must agree again (record
 /// `2026-12-11-fns-005-k73-sync-after-a-terms-record-refused-for-good`,
 /// choice A). It is read afresh for every send.
@@ -52,7 +53,8 @@ class SendGate {
       clear =
           await store.settings.owedAgreement() == null &&
           !await store.settings.mustAgreeAgain() &&
-          await store.settings.recordedAgreement() != null;
+          await store.settings.recordedAgreement() ==
+              _ref.read(termsVersionProvider);
     } catch (_) {
       // A file that cannot be read shows no agreement.
       return false;

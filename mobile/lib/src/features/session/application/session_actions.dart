@@ -85,7 +85,7 @@ class SessionActions {
         throw const SessionFailure(SessionProblem.unknown);
       }
       final version = _ref.read(termsVersionProvider);
-      await _stores.hold(store, () async {
+      await _inTurn(store, () async {
         await _noteOwed(store, version);
         final result = await _record(store, signedIn.uid, version);
         await _settleState(store, signedIn.uid, version, result);
@@ -118,7 +118,7 @@ class SessionActions {
       if (store == null) {
         throw const SessionFailure(SessionProblem.unknown);
       }
-      final result = await _stores.hold(store, () async {
+      final result = await _inTurn(store, () async {
         await _noteOwed(store, version);
         final result = await _record(store, session.uid, version);
         await _settleState(store, session.uid, version, result);
@@ -170,7 +170,7 @@ class SessionActions {
 
   Future<void> _settle(LocalStore store, String uid) async {
     try {
-      await _stores.hold(store, () async {
+      await _inTurn(store, () async {
         final version = _ref.read(termsVersionProvider);
         final owed = await store.settings.owedAgreement();
         if (owed != null) {
@@ -216,6 +216,24 @@ class SessionActions {
       rethrow;
     }
   }
+
+  /// Runs [work] on his agreement in [store], which it holds open, once any
+  /// other such work on the same file is done: a return to the app and his
+  /// tap on "I agree" never answer for the same note twice, and one refusal
+  /// is never taken for two.
+  Future<T> _inTurn<T>(LocalStore store, Future<T> Function() work) {
+    final before = _turns[store] ?? Future<void>.value();
+    final result = _stores.hold(store, () => before.then((_) => work()));
+    late final Future<void> turn;
+    turn = result.then<void>((_) {}, onError: (Object _) {}).whenComplete(() {
+      if (identical(_turns[store], turn)) _turns.remove(store);
+    });
+    _turns[store] = turn;
+    return result;
+  }
+
+  final Map<LocalStore, Future<void>> _turns =
+      Map<LocalStore, Future<void>>.identity();
 
   /// Ends his session on this phone, from a page that cannot go on with it:
   /// the terms page when the server refuses his account's record for good.

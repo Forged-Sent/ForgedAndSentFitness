@@ -615,6 +615,29 @@ void main() {
       );
     });
 
+    test('coming back to the app while his agreement is on its way: one '
+        'refusal is told as one, and he may agree again', () async {
+      sessions
+        ..refuseRecords = true
+        ..heldRecords = Completer<void>();
+      final actions = container.read(sessionActionsProvider);
+      final agreeing = expectLater(
+        actions.agreeToCurrentTerms(),
+        throwsA(isA<SessionFailure>()),
+      );
+      await pumpEventQueue();
+      final settling = actions.settleOwedAgreement();
+      await pumpEventQueue();
+      sessions.heldRecords!.complete();
+      await agreeing;
+      await settling;
+      expect(
+        container.read(accountAgreementProvider).state,
+        AccountAgreementState.refused,
+      );
+      expect(sessions.recordCalls, 1);
+    });
+
     group('the send gate', () {
       late SendGate gate;
       late List<String> sent;
@@ -636,13 +659,20 @@ void main() {
           'is owed, and while he must agree again (K73, choice A)', () async {
         expect(await send('no agreement'), isFalse);
         await man1.settings.markAgreementRecorded(currentTermsVersion);
-        await man1.settings.setOwedAgreement('placeholder-2');
+        await man1.settings.setOwedAgreement(currentTermsVersion);
         expect(await send('owed'), isFalse);
-        await man1.settings.markAgreementRefused('placeholder-2');
+        await man1.settings.markAgreementRefused(currentTermsVersion);
         expect(await send('must agree again'), isFalse);
-        await man1.settings.markAgreementRecorded('placeholder-2');
+        await man1.settings.markAgreementRecorded(currentTermsVersion);
         expect(await send('agreed again'), isTrue);
         expect(sent, <String>['agreed again']);
+      });
+
+      test('is closed while only an older version is on record: he has not '
+          'agreed to this one yet', () async {
+        await man1.settings.markAgreementRecorded('placeholder-0');
+        expect(await send('older'), isFalse);
+        expect(sent, isEmpty);
       });
 
       test('is closed for a file that cannot be read, and for a man who is '
@@ -670,18 +700,20 @@ void main() {
         expect(sent, isEmpty);
       });
 
-      test('a new version agreed offline after the worker looked, before its '
-          'send is admitted, stops that send (K71, K90)', () async {
+      test('a note written after the worker looked, before its send is '
+          'admitted, stops that send (K71, K90)', () async {
         await man1.settings.markAgreementRecorded(currentTermsVersion);
-        sessions.reachable = false;
-        final agreeing = container
-            .read(sessionActionsProvider)
-            .agreeToCurrentTerms();
+        expect(await send('before'), isTrue);
+        // Both wait for their turn, the note first.
+        final noting = gate.close(
+          man1,
+          () => man1.settings.setOwedAgreement(currentTermsVersion),
+        );
         final admitted = send('late');
-        await agreeing;
+        await noting;
         expect(await admitted, isFalse);
         expect(await send('later'), isFalse);
-        expect(sent, isEmpty);
+        expect(sent, <String>['before']);
       });
 
       test('a note waits for a send already admitted to be handed off, and '
