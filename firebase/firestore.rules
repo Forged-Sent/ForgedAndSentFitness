@@ -2,7 +2,7 @@ rules_version = '2';
 
 // Forged & Sent: what a signed-in man may read and write of his own data.
 //
-// Built from the rules table of FNS-005, which is proposed and not approved:
+// Built from the rules table of FNS-005, approved on 2026-12-16 (decision D15):
 // docs/features/sign-in-own-data-sync/design.md, "Firestore rules as a table".
 // These rules run in the Local Emulator Suite only. No cloud project uses them.
 //

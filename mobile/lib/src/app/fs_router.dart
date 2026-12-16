@@ -226,6 +226,11 @@ GoRouter buildFsRouter({
                       return TrainPage(
                         onOpenWorkout: (LocalDate day) =>
                             context.go(ShellDestinations.workoutPath(day.iso)),
+                        onFinishWorkout: (FinishNowRequest request) =>
+                            context.go(
+                              ShellDestinations.workoutPath(request.day.iso),
+                              extra: request,
+                            ),
                       );
                     },
                     routes: <RouteBase>[
@@ -251,6 +256,11 @@ GoRouter buildFsRouter({
                             day: day,
                             onBack: () =>
                                 context.go(ShellDestinations.trainPath),
+                            // "Finish now" on Train's card, and only that.
+                            finishNow: switch (state.extra) {
+                              final FinishNowRequest request => request,
+                              _ => null,
+                            },
                           );
                         },
                       ),
