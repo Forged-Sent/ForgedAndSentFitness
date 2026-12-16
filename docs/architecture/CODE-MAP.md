@@ -1108,11 +1108,13 @@ flowchart LR
 ### mobile/lib/src/features/workout/presentation/move_day_dialog.dart
 
 - fn showMoveDayDialog()
+- fn bringIntoView()
 - class _MoveDayDialog
 - class _MoveDayDialogState
 - fn _trade()
 - fn _reason()
 - fn build()
+- fn open()
 
 ### mobile/lib/src/features/workout/presentation/train_page.dart
 

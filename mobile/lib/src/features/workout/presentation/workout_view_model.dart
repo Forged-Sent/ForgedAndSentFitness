@@ -484,7 +484,10 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
           // The day's superset mark goes with the session, like the rest
           // of what the plan prescribed.
           superset: workout.superset,
-          weekOrder: order,
+          // The store compares it with what it holds then. A stored order
+          // that does not count ([WeekOrder.holdsUnder]) is compared as it
+          // is: it has not changed either.
+          weekOrder: stored?.scheduleKey == order.scheduleKey ? stored : order,
         ),
       );
     } catch (_) {

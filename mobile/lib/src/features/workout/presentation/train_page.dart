@@ -209,13 +209,16 @@ class _WeekCard extends ConsumerStatefulWidget {
 class _WeekCardState extends ConsumerState<_WeekCard> {
   bool _resetting = false;
   String? _failed;
+  final GlobalKey _failedLine = GlobalKey();
 
   Future<void> _reset() async {
     setState(() {
       _resetting = true;
       _failed = null;
     });
-    final result = await ref.read(trainViewModelProvider.notifier).resetWeek();
+    final result = await ref
+        .read(trainViewModelProvider.notifier)
+        .resetWeek(widget.view.week.first.date);
     if (!mounted) return;
     setState(() {
       _resetting = false;
@@ -225,6 +228,7 @@ class _WeekCardState extends ConsumerState<_WeekCard> {
         WeekChange.failed => 'The week was not reset. Try again.',
       };
     });
+    if (_failed != null) bringIntoView(_failedLine);
   }
 
   void _move(TrainDay day) {
@@ -237,6 +241,7 @@ class _WeekCardState extends ConsumerState<_WeekCard> {
     final view = widget.view;
     final onOpenWorkout = widget.onOpenWorkout;
     final colors = FsColors.of(context);
+    final movable = view.week.where((day) => day.canMove).length;
     return FsCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -271,7 +276,8 @@ class _WeekCardState extends ConsumerState<_WeekCard> {
                 if (day.done) 'Workout complete',
               ].join('. '),
               onTap: day.opens ? () => onOpenWorkout(day.date) : null,
-              action: day.canMove
+              // With no other day to trade with there is nothing to pick.
+              action: day.canMove && movable > 1
                   ? FsButton.mini(
                       key: ValueKey<String>('fs-move-${day.date.iso}'),
                       label: 'Move',
@@ -294,6 +300,7 @@ class _WeekCardState extends ConsumerState<_WeekCard> {
             // Its own stop for a screen reader: joined to the page's, the
             // whole page would be what is said.
             Semantics(
+              key: _failedLine,
               container: true,
               liveRegion: true,
               child: Text(

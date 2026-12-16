@@ -17,6 +17,21 @@ import 'train_view_model.dart';
 Future<void> showMoveDayDialog(BuildContext context, LocalDate day) =>
     showFsDialog<void>(context, builder: (context) => _MoveDayDialog(day: day));
 
+/// Scrolls the line [key] names into view once it is laid out. What went
+/// wrong is said below the days, and at a large text size that is below
+/// the screen.
+void bringIntoView(GlobalKey key) {
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    final line = key.currentContext;
+    if (line != null) {
+      Scrollable.ensureVisible(
+        line,
+        alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+      );
+    }
+  });
+}
+
 class _MoveDayDialog extends ConsumerStatefulWidget {
   const _MoveDayDialog({required this.day});
 
@@ -29,6 +44,7 @@ class _MoveDayDialog extends ConsumerStatefulWidget {
 class _MoveDayDialogState extends ConsumerState<_MoveDayDialog> {
   bool _busy = false;
   String? _problem;
+  final GlobalKey _problemLine = GlobalKey();
 
   Future<void> _trade(LocalDate other) async {
     if (_busy) return;
@@ -50,6 +66,7 @@ class _MoveDayDialogState extends ConsumerState<_MoveDayDialog> {
           ? 'One of these days can no longer be moved.'
           : 'That did not save. Try again.';
     });
+    bringIntoView(_problemLine);
   }
 
   static String _reason(MoveBar bar) => switch (bar) {
@@ -68,6 +85,12 @@ class _MoveDayDialogState extends ConsumerState<_MoveDayDialog> {
       for (final day in week ?? const <TrainDay>[])
         if (day.date != widget.day) day,
     ];
+    // The day may have turned while the box is open.
+    final source = <TrainDay>[
+      for (final day in week ?? const <TrainDay>[])
+        if (day.date == widget.day) day,
+    ].firstOrNull;
+    bool open(TrainDay day) => (source?.canMove ?? false) && day.canMove;
 
     return PopScope(
       // While a trade is being stored the box stays, to say what came of it.
@@ -88,7 +111,7 @@ class _MoveDayDialogState extends ConsumerState<_MoveDayDialog> {
             style: FsWorkoutText.dialogBody.copyWith(color: colors.text),
           ),
           const SizedBox(height: 8),
-          if (others.every((day) => !day.canMove))
+          if (!others.any(open))
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: Text(
@@ -103,17 +126,23 @@ class _MoveDayDialogState extends ConsumerState<_MoveDayDialog> {
               title: '${weekdayName(day.date)}: ${day.title}',
               subtitle: day.canMove ? day.detail : _reason(day.moveBar!),
               mark: FsRowMark.none,
-              dim: !day.canMove || day.dim,
-              semanticLabel: day.canMove
-                  ? 'Trade with ${weekdayName(day.date)}: ${day.title}'
+              dim: !open(day) || day.dim,
+              semanticLabel: open(day)
+                  ? <String>[
+                      'Trade with ${weekdayName(day.date)}: ${day.title}',
+                      if (day.detail.isNotEmpty) day.detail,
+                    ].join('. ')
+                  : day.canMove
+                  ? '${weekdayName(day.date)}: ${day.title}'
                   : '${weekdayName(day.date)}: ${day.title}. '
                         '${_reason(day.moveBar!)}',
-              onTap: day.canMove && !_busy ? () => _trade(day.date) : null,
+              onTap: open(day) && !_busy ? () => _trade(day.date) : null,
             ),
           if (_problem != null)
             Padding(
               padding: const EdgeInsets.only(top: 10),
               child: Semantics(
+                key: _problemLine,
                 // Its own stop for a screen reader, as on Train.
                 container: true,
                 liveRegion: true,

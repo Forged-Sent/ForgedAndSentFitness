@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:forged_and_sent/src/core/clock.dart';
 import 'package:forged_and_sent/src/core/local_date.dart';
 import 'package:forged_and_sent/src/design/fs_box_row.dart';
 import 'package:forged_and_sent/src/design/fs_chevron_row.dart';
 import 'package:forged_and_sent/src/features/today/presentation/today_page.dart';
 import 'package:forged_and_sent/src/features/workout/domain/week_order.dart';
 import 'package:forged_and_sent/src/features/workout/presentation/train_page.dart';
+import 'package:forged_and_sent/src/features/workout/presentation/train_view_model.dart';
 import 'package:forged_and_sent/src/features/workout/presentation/workout_page.dart';
 
 import '../../support/fs_test_support.dart';
@@ -570,6 +573,83 @@ void main() {
       });
     }
 
+    testWidgets('"Reset week" tapped on last week\'s rows does not touch this '
+        'week\'s trades', (tester) async {
+      final store = testStore();
+      final clock = TestClock(DateTime(2026, 11, 11, 12));
+      await pumpApp(tester, store: store, clock: clock);
+      await openTab(tester, 'Train');
+      await trade(tester, wednesday, friday);
+      final next = monday.addDays(7);
+      final plan = await tester.runAsync(
+        () => store.workouts.watchPlan(store.ownerId).first,
+      );
+      await store.workouts.changeWeekOrder(
+        store.ownerId,
+        next,
+        (_, _) => WeekOrder.planned(
+          next,
+          plan!,
+        ).trade(next.addDays(2), next.addDays(4)),
+      );
+      await tester.ensureVisible(resetWeek);
+      await tester.pumpAndSettle();
+      // The week turns, and he taps the row still drawn for the old one.
+      clock.time = DateTime(2026, 11, 16, 7);
+      final model = ProviderScope.containerOf(
+        tester.element(find.byType(TrainPage)),
+      );
+      model.read(todayDateProvider.notifier).refresh();
+      final result = await tester.runAsync(
+        () => model.read(trainViewModelProvider.notifier).resetWeek(monday),
+      );
+      expect(result, WeekChange.refused);
+      await tester.pumpAndSettle();
+      final order = await tester.runAsync(
+        () => store.workouts.watchWeekOrder(store.ownerId, next).first,
+      );
+      expect(order!.sourceOf(next.addDays(2)), next.addDays(4));
+    });
+
+    testWidgets('a stored trade he could never have made changes nothing: '
+        'today\'s workout starts as planned', (tester) async {
+      final store = testStore();
+      final app = await pumpApp(
+        tester,
+        store: store,
+        clock: TestClock(DateTime(2026, 11, 11, 7)),
+      );
+      await openTab(tester, 'Train');
+      final plan = await tester.runAsync(
+        () => store.workouts.watchPlan(store.ownerId).first,
+      );
+      await store.workouts.changeWeekOrder(
+        store.ownerId,
+        monday,
+        (_, _) => WeekOrder.planned(
+          monday,
+          plan!,
+        ).trade(wednesday, monday.addDays(6)),
+      );
+      await tester.pumpAndSettle();
+      await openTodaysWorkout(tester);
+      await startWorkout(tester);
+      final session = await app.savedSession(tester, wednesday);
+      expect(session?.title, 'Full Body B: Deadlift');
+    });
+
+    testWidgets('"Move" is not offered when no other day of the week can '
+        'take the session', (tester) async {
+      final clock = TestClock(DateTime(2026, 11, 11, 7));
+      await pumpApp(tester, clock: clock);
+      await openTab(tester, 'Train');
+      expect(_weekRow(tester, saturday).action, isNotNull);
+      clock.time = DateTime(2026, 11, 14, 7);
+      await backgroundAndResume(tester);
+      expect(_weekRow(tester, saturday).title, 'Rest day');
+      expect(_weekRow(tester, saturday).action, isNull);
+    });
+
     testWidgets('a workout started on a traded day stays in reach if the '
         'trade can no longer be read', (tester) async {
       final store = testStore();
@@ -666,6 +746,23 @@ void main() {
         find.bySemanticsLabel('Sunday: Sabbath. Your weekly rest day'),
         findsOneWidget,
       );
+      // A day he can pick says what is on it, as the row shows it.
+      expect(
+        tester.getSemantics(target(wednesday)),
+        isSemantics(
+          label: 'Trade with Wednesday: Full Body B: Deadlift. Core · 45 min',
+          hasTapAction: true,
+        ),
+      );
+      (store.workouts as TestWorkoutRepository).failNextWrite = true;
+      await semanticsTap(tester, target(saturday));
+      await tester.pumpAndSettle();
+      expect(
+        tester.getSemantics(
+          find.byKey(const ValueKey<String>('fs-move-problem')),
+        ),
+        isSemantics(label: 'That did not save. Try again.', isLiveRegion: true),
+      );
       await semanticsTap(tester, target(saturday));
       await tester.pumpAndSettle();
       expect(
@@ -698,7 +795,7 @@ void main() {
     testWidgets('it can be done at the largest text on an iPhone SE', (
       tester,
     ) async {
-      await pumpApp(
+      final app = await pumpApp(
         tester,
         size: const Size(375, 667),
         textScale: 3.12,
@@ -714,6 +811,16 @@ void main() {
       await tester.scrollUntilVisible(move(friday), 200, scrollable: train);
       await openMove(tester, friday);
       expect(tester.takeException(), isNull);
+      // What went wrong is said in view, below a list longer than the phone.
+      final workouts = app.store.workouts as TestWorkoutRepository;
+      workouts.failNextWrite = true;
+      await tapVisible(tester, target(wednesday));
+      await tester.pumpAndSettle();
+      final said = tester.getRect(
+        find.byKey(const ValueKey<String>('fs-move-problem')),
+      );
+      expect(said.top, greaterThanOrEqualTo(0));
+      expect(said.bottom, lessThanOrEqualTo(667));
       await tapVisible(tester, target(saturday));
       await tester.pumpAndSettle();
       await tester.scrollUntilVisible(resetWeek, 200, scrollable: train);

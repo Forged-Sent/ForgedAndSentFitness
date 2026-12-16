@@ -230,6 +230,7 @@ class TrainViewModel extends AsyncNotifier<TrainView> {
 
   /// Trades the sessions of two days of this week.
   Future<WeekChange> trade(LocalDate a, LocalDate b) => _change(
+    ref.read(todayDateProvider),
     (order, canMove) =>
         // A box left open while the week turned names a day of another week.
         a != b &&
@@ -241,24 +242,26 @@ class TrainViewModel extends AsyncNotifier<TrainView> {
         : null,
   );
 
-  /// "Reset week": see [WeekOrder.reset].
+  /// "Reset week": see [WeekOrder.reset]. [day] is any day of the week the
+  /// button stands under: rows of last week stay on screen for a moment
+  /// after the week has turned.
   /// Refused if there is nothing left it may put back.
-  Future<WeekChange> resetWeek() => _change((order, canMove) {
+  Future<WeekChange> resetWeek(LocalDate day) => _change(day, (order, canMove) {
     final after = order.reset(canMove);
     return after == order ? null : after;
   });
 
-  /// Changes this week's order. Which days may still move is worked out
+  /// Changes the order of the week that holds [shown]. Which days may still move is worked out
   /// when the store takes the change, not when the screen was drawn: the
   /// day may have turned since, or a workout been started.
   Future<WeekChange> _change(
+    LocalDate shown,
     WeekOrder? Function(WeekOrder order, bool Function(LocalDate) canMove)
     change,
   ) async {
     // Taken from the ref before the first wait: he may leave the page.
     final store = ref.read(localStoreProvider);
     final clock = ref.read(clockProvider);
-    final shown = ref.read(todayDateProvider);
     final libraryLoading = ref.read(workoutLibraryProvider.future);
     final planLoading = ref.read(workoutPlanProvider.future);
     final doneLoading = ref.read(doneByDayProvider.future);
