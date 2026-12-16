@@ -53,7 +53,7 @@ Proposed acceptance:
 | Privacy and safety | FNS-012 (record `2026-12-05-rally-block`), FNS-014, and FNS-006 for the switch that hides him from the individual ranking (Q2, decided) | Each part drawn once its feature is built; the ranking switch with the Board. What it hides beyond the ranking is parked in S4b (B11) |
 | Legacy log | Archived (D3a) | Out |
 | Scripture | FNS-002 | Built; unchanged |
-| Download my data | This contract, with each area's part; the journal's own export is record `2026-12-06-journal-export` (pull request #134) | **BLOCKED** on record `2026-12-06-settings-download-my-data` |
+| Download my data | This contract, with each area's part; the journal's own export is record `2026-12-06-journal-export` (pull request #134) | **BLOCKED** on records `2026-12-06-settings-download-my-data` and `2026-12-16-how-the-download-leaves-the-app` |
 | Legal | The terms: S4a's placeholder text (FNS-005, record `2026-11-28-s4a-o5-terms-placeholder`) and the Atlas item `c-legal` | Not asked here |
 | Delete your data | FNS-005 (sign out and erase, delete the account) | As FNS-005 says, which replaces the prototype's incomplete delete (U8) |
 | Owner tools, test date | FNS-006, proposed section of 2026-12-06 | Never shown to a man who is not an owner; no test date in a release |
@@ -95,3 +95,4 @@ Proposed acceptance:
 | Does he choose light or dark himself, and where is the choice kept? | `2026-12-06-settings-appearance` | Appearance |
 | Does the first release send daily reminders, and which? | `2026-12-06-settings-reminders` | Reminders |
 | Where does he download his data, and what does it gather? | `2026-12-06-settings-download-my-data` | Export |
+| What may the app use to hand his downloaded data to the phone's share sheet? | `2026-12-16-how-the-download-leaves-the-app` | Export |

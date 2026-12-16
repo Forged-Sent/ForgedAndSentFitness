@@ -1655,6 +1655,23 @@
       ]
     },
     {
+      "id": "c-settings-export-sheet",
+      "type": "decision",
+      "label": "What may the app use to hand his downloaded data to the phone's share sheet?",
+      "waitingOn": "maintainer-decision",
+      "detail": "In an open record: A: the package share_plus, behind the app's own interface (Claude's pick). B: our own few lines for each phone, with no package. C: not now.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-16-how-the-download-leaves-the-app.md",
+      "family": "Settings (FNS-015): questions open in the contract",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-16-how-the-download-leaves-the-app.md"
+        }
+      ]
+    },
+    {
       "id": "c-help",
       "type": "contract",
       "label": "Help, Ask and the header buttons (FNS-010) is proposed, not approved",
@@ -3122,7 +3139,8 @@
           "blockedBy": [
             "c-settings",
             "c-journal",
-            "c-settings-export"
+            "c-settings-export",
+            "c-settings-export-sheet"
           ]
         },
         {
