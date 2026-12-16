@@ -538,6 +538,24 @@ void main() {
       expect((await stored()).reps, 5);
     });
 
+    test('a finish asked for one workout never finishes another: "Finish '
+        'now" names the workout it was tapped for', () async {
+      final finishing = model.finish(sessionId: 'another-workout');
+
+      expect(await finishing, isFalse);
+      final session = (await workouts
+          .watchSession('local-test', _monday)
+          .first)!;
+      expect(session.finished, isFalse);
+
+      // Named for the workout the page holds, it finishes.
+      expect(await model.finish(sessionId: session.id), isTrue);
+      expect(
+        (await workouts.watchSession('local-test', _monday).first)!.finished,
+        isTrue,
+      );
+    });
+
     test('a session keeps its queue only while a change is waiting', () async {
       final writes = container.read(workoutWritesProvider);
       expect(writes.waiting, 0);

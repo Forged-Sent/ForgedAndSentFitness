@@ -62,9 +62,9 @@ const String restAlertsOnTimeSetting = 'Alarms & reminders';
 /// and an exercise's ids are in theirs, so each is told apart.
 const String _startChange = 'start';
 const String _finishChange = 'finish';
-String _repsChange(SessionSet set) => '${_setChange}reps:${set.id}';
-String _weightChange(SessionSet set) => '${_setChange}weight:${set.id}';
-String _tickChange(SessionSet set) => '${_setChange}tick:${set.id}';
+String _repsChange(SessionSet set) => SetChange.reps(set.id);
+String _weightChange(SessionSet set) => SetChange.weight(set.id);
+String _tickChange(SessionSet set) => SetChange.tick(set.id);
 String _restChange(SessionExercise exercise) => 'rest:${exercise.id}';
 
 /// Adding a set to an exercise, or removing one he added. Not a change to
@@ -79,7 +79,7 @@ const String _orderChange = 'order';
 /// How the name of every change to what a set holds begins: its reps or
 /// seconds, its weight, its tick. These are what a finished workout keeps,
 /// so Finish waits for them; a rest timer's change is not one.
-const String _setChange = 'set:';
+const String _setChange = SetChange.prefix;
 bool _isSetChange(String change) => change.startsWith(_setChange);
 
 /// True if something he entered in [set] is among [unsaved]: it could not
@@ -95,8 +95,66 @@ const double _maxAddedWeightLb = 400;
 /// One day's workout: the plan before it is started, the set rows while it
 /// is in progress, and a locked summary once it is finished. The
 /// prototype's `drawWorkoutPageNow`.
+/// What "Finish now" on Train's "Workout in progress" card sends with the
+/// address of the workout page (record `2026-12-05-workout-never-finished`,
+/// choice A): the workout he tapped it for, the moment he tapped it, and a
+/// token that is good for one use in this run of the app.
+///
+/// A route's extra can come back: a page built again from the same
+/// address, or, in the web preview, the browser's Back and Forward. The
+/// token makes sure a request finishes nothing a second time.
+class FinishNowRequest {
+  FinishNowRequest._({
+    required this.day,
+    required this.sessionId,
+    required this.tappedAt,
+    required int token,
+  }) : _token = token;
+
+  /// A new request, good for one use.
+  factory FinishNowRequest.issue({
+    required LocalDate day,
+    required String sessionId,
+    required DateTime tappedAt,
+  }) {
+    final token = ++_lastToken;
+    _unused.add(token);
+    return FinishNowRequest._(
+      day: day,
+      sessionId: sessionId,
+      tappedAt: tappedAt,
+      token: token,
+    );
+  }
+
+  static int _lastToken = 0;
+
+  /// The tokens issued in this run of the app and not used yet.
+  static final Set<int> _unused = <int>{};
+
+  /// The day of the workout: the page's day.
+  final LocalDate day;
+
+  /// The id of the workout the card showed when he tapped.
+  final String sessionId;
+
+  /// The moment of the tap on Train.
+  final DateTime tappedAt;
+
+  final int _token;
+
+  /// True the first time it is asked, and never again, for this request or
+  /// any copy of it.
+  bool claim() => _unused.remove(_token);
+}
+
 class WorkoutPage extends ConsumerStatefulWidget {
-  const WorkoutPage({super.key, required this.day, required this.onBack});
+  const WorkoutPage({
+    super.key,
+    required this.day,
+    required this.onBack,
+    this.finishNow,
+  });
 
   /// The local day the page is for. A session belongs to the day it was
   /// started on.
@@ -104,6 +162,11 @@ class WorkoutPage extends ConsumerStatefulWidget {
 
   /// Returns to Train.
   final VoidCallback onBack;
+
+  /// Set when "Finish now" on Train's "Workout in progress" card opened
+  /// the page: once the workout is loaded, the page does what a tap on its
+  /// own Finish button does, once. See [FinishNowRequest].
+  final FinishNowRequest? finishNow;
 
   @override
   ConsumerState<WorkoutPage> createState() => _WorkoutPageState();
@@ -200,15 +263,97 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
   WorkoutViewModel get _model =>
       ref.read(workoutViewModelProvider(widget.day).notifier);
 
+  /// The session's queue of changes, which outlives this page. Taken when
+  /// the page opens, in [initState]: it is still needed when the page is
+  /// left, when the ref can no longer be read.
+  late final WorkoutWrites _writes;
+
+  /// Whether [WorkoutPage.finishNow] has had its one turn.
+  bool _finishedOnOpen = false;
+
   @override
   void initState() {
     super.initState();
     _openedOn = ref.read(todayDateProvider);
+    _writes = ref.read(workoutWritesProvider);
     _lifecycle;
+    ref.listenManual<AsyncValue<WorkoutView>>(
+      workoutViewModelProvider(widget.day),
+      (AsyncValue<WorkoutView>? previous, AsyncValue<WorkoutView> next) =>
+          _loaded(next.value),
+      fireImmediately: true,
+    );
+    _opened = true;
+  }
+
+  /// Set at the end of [initState]: from then on a change to [_unsaved]
+  /// is drawn.
+  bool _opened = false;
+
+  /// The id of the workout whose earlier failures this page has taken.
+  String? _failuresTakenFor;
+
+  /// The workout this page shows, as the view model holds it now, or null.
+  String? get _sessionId =>
+      ref.read(workoutViewModelProvider(widget.day)).value?.session?.id;
+
+  /// Each time the page's workout is loaded or changes. The first time it
+  /// shows a workout, the page takes the changes to its sets that failed
+  /// after he left an earlier opening of this page, which he was never
+  /// told about. Then "Finish now", if it opened the page.
+  void _loaded(WorkoutView? view) {
+    final session = view?.session;
+    if (session != null && session.id != _failuresTakenFor) {
+      _failuresTakenFor = session.id;
+      final earlier = _writes.failed(session.id).difference(_unsaved);
+      if (earlier.isNotEmpty) {
+        _unsaved.addAll(earlier);
+        if (_opened && mounted) setState(() {});
+      }
+    }
+    if (widget.finishNow != null) _finishOnceLoaded(view);
+  }
+
+  /// Takes the changes to the workout's sets that failed after an earlier
+  /// opening of this page was left, once every change made so far has had
+  /// its turn. Called before Finish and Remove, which must not go past
+  /// one.
+  void _takeEarlierFailures() {
+    if (!mounted) return;
+    final earlier = _writes.failed(_sessionId).difference(_unsaved);
+    if (earlier.isNotEmpty) setState(() => _unsaved.addAll(earlier));
+  }
+
+  /// "Finish now": the first time the workout is loaded, Finish is tapped
+  /// for him if it is still in progress. Whatever Finish then finds, it
+  /// says on this page, as it would after his own tap: a set to fix first,
+  /// blank sets to finish without, a finish that could not be stored. A
+  /// workout already finished, or gone, is shown as it is.
+  ///
+  /// Only for the workout he tapped it for, and only once: the request is
+  /// used up here whatever follows, so the same request, given back by a
+  /// rebuilt route or the browser's history, finishes nothing. The finish
+  /// time is the moment of the tap on Train.
+  void _finishOnceLoaded(WorkoutView? view) {
+    if (view == null || _finishedOnOpen) return;
+    _finishedOnOpen = true;
+    final request = widget.finishNow!;
+    if (!request.claim()) return;
+    final session = view.session;
+    if (session == null ||
+        session.finished ||
+        session.id != request.sessionId) {
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _finish(at: request.tappedAt, sessionId: request.sessionId);
+    });
   }
 
   @override
   void dispose() {
+    // What this page said did not save is forgotten as he leaves it.
+    _writes.forget(_unsaved);
     _lifecycle.dispose();
     _scroll.dispose();
     super.dispose();
@@ -245,7 +390,12 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
     do {
       answered = _answered;
       await answered;
+      // And for those made on an earlier opening of this page.
+      await _writes.settled(widget.day);
     } while (!identical(answered, _answered));
+    // One of those may have failed after that page was left: it holds
+    // Finish up here as it would have there, and the page says so.
+    _takeEarlierFailures();
     return !_unsaved.any(_isSetChange);
   }
 
@@ -261,12 +411,16 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
     // store, and may yet fail. The store would then hold an empty row and
     // remove it, and with it the place for what he typed. So the answers
     // come first.
+    // So do those made on an earlier opening of this page, which may have
+    // typed in this row: one that failed keeps the row, as here.
     Future<void> answered;
     do {
       answered = _answered;
       await answered;
+      await _writes.settled(widget.day);
     } while (!identical(answered, _answered));
     if (!mounted) return;
+    _takeEarlierFailures();
     if (_unsavedIn(_unsaved, set)) {
       setState(() => _removing.remove(set.id));
       return;
@@ -283,7 +437,17 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
     // the store; until then it stays as it is, taking no typing.
     if (outcome != SetRemoval.removed) {
       setState(() => _removing.remove(set.id));
+      return;
     }
+    // Nothing of a row that is gone can be stored again: what failed in it
+    // holds nothing up, here or on a later opening of the page.
+    final gone = <String>[
+      _repsChange(set),
+      _weightChange(set),
+      _tickChange(set),
+    ];
+    _writes.forget(gone);
+    setState(() => _unsaved.removeAll(gone));
   }
 
   /// True if something he entered in a set on this page could not be
@@ -415,7 +579,11 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
       view.session == null &&
       (view.planDay?.isTrain ?? false);
 
-  Future<void> _finish() async {
+  /// [at] is the finish time where Finish was tapped elsewhere ("Finish
+  /// now" on Train); else it is the moment the workout is finished. With a
+  /// [sessionId], as "Finish now" gives, nothing but that workout is
+  /// finished.
+  Future<void> _finish({DateTime? at, String? sessionId}) async {
     if (_busy) return;
     // The keyboard closes with the boxes: what the box he was in shows
     // from here on is what is stored.
@@ -425,7 +593,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
       _finishing = true;
     });
     try {
-      await _finishNow();
+      await _finishNow(at: at, sessionId: sessionId);
     } finally {
       // Whichever way it ended. After a finish that was stored the boxes
       // stay closed until the page is redrawn with the summary: see
@@ -442,7 +610,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
   bool _boxesClosed(WorkoutSession session) =>
       _finishing || _finished == session.id;
 
-  Future<void> _finishNow() async {
+  Future<void> _finishNow({DateTime? at, String? sessionId}) async {
     // A workout is locked as the store holds it, so two things come first.
     // Every set he entered has to be stored: one the store does not hold
     // would be lost for good. And the check below is made on the session
@@ -477,7 +645,9 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
       if (!mounted) return;
       // He typed while the store was being read: wait for that too.
     } while (!identical(answered, _answered));
-    if (session == null || session.finished) {
+    if (session == null ||
+        session.finished ||
+        (sessionId != null && session.id != sessionId)) {
       setState(() => _busy = false);
       return;
     }
@@ -506,7 +676,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
       }
     }
     final finishing = session.id;
-    final saved = await _model.finish();
+    final saved = await _model.finish(at: at, sessionId: sessionId);
     if (!mounted) return;
     setState(() {
       _busy = false;
