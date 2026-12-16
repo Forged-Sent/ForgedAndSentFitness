@@ -4795,7 +4795,7 @@
       "group": "walk",
       "availability": "implemented",
       "outcome": "Read his private journal entries and open or start one.",
-      "gap": "The Walk tab opens on the journal. 'On this day' is built ahead of its decision. Tags, the prayer tabs, search, the saved card and export are not built, and the journal stays on the phone, unencrypted (Q8). They are a proposed section of FNS-003 with seven open records.",
+      "gap": "The Walk tab opens on the journal. 'On this day', the saved card and the Sabbath self-check are built ahead of their decisions. Tags, the prayer tabs, search and export are not built, and the journal stays on the phone, unencrypted (Q8). They are a proposed section of FNS-003 with seven open records.",
       "nextAction": "Answer the seven open records of the proposed journal section (tags and prayers, export, deleted words, the Sabbath self-check, 'On this day', the landing after a save, 'Write about this workout'), then approve the section or change it.",
       "waitingOn": "maintainer-decision",
       "items": [
@@ -4926,10 +4926,19 @@
         },
         {
           "label": "Sabbath self-check, 'Be watchful'",
-          "state": "remaining",
+          "state": "built",
           "blockedBy": [
-            "c-journal",
             "c-journal-watch"
+          ],
+          "note": "Built ahead on choice A of the open record, Claude's pick; not decided. No share button.",
+          "work": [
+            "The Sabbath self-check in the journal"
+          ],
+          "tests": [
+            {
+              "path": "mobile/test/features/journal/self_check_test.dart",
+              "contains": "the card opens three questions; his answers are one private "
+            }
           ]
         },
         {
