@@ -15,6 +15,7 @@ import '../features/workout/application/rest_alert_keeper.dart';
 import 'active_store.dart';
 import 'fs_router.dart';
 import 'local_store.dart';
+import 'shell_destinations.dart';
 
 /// The app. It must sit under a `ProviderScope` that supplies the store it
 /// starts with, the session repository and the agreement kept on the phone;
@@ -24,16 +25,11 @@ class ForgedSentApp extends ConsumerStatefulWidget {
     super.key,
     this.mode = 'preview',
     this.startupError,
-    this.storageFailed = false,
     this.themeMode = ThemeMode.system,
   });
 
   final String mode;
   final String? startupError;
-
-  /// True when the member's local storage could not be opened. The app
-  /// then runs without saving, says so, and opens on the status page.
-  final bool storageFailed;
 
   /// Follows the phone's dark or light setting unless a test fixes it.
   final ThemeMode themeMode;
@@ -43,6 +39,11 @@ class ForgedSentApp extends ConsumerStatefulWidget {
 }
 
 class _ForgedSentAppState extends ConsumerState<ForgedSentApp> {
+  /// True when no file could be opened at the start. The app then runs
+  /// without saving, says so, opens on the status page, and nobody can sign
+  /// in, so no account's file is ever opened behind it.
+  late final bool _storageFailed = ref.read(startupStorageFailedProvider);
+
   /// Whether the phone holds an agreement to the current terms, and whether
   /// the box on the sign-in screen is ticked, for the router, which reads
   /// both on every navigation and when they change.
@@ -63,14 +64,33 @@ class _ForgedSentAppState extends ConsumerState<ForgedSentApp> {
   late GoRouter _router = _newRouter();
   late String _routerOwner = ref.read(activeStoreProvider).ownerId;
 
-  GoRouter _newRouter() => buildFsRouter(
-    mode: widget.mode,
-    startupError: widget.startupError,
-    storageFailed: widget.storageFailed,
-    termsAgreed: () => _termsAgreed.value,
-    signInAssented: () => _signInAssent.value,
-    refresh: _routerRefresh,
-  );
+  GoRouter _newRouter() {
+    final router = buildFsRouter(
+      mode: widget.mode,
+      startupError: widget.startupError,
+      storageFailed: _storageFailed,
+      termsAgreed: () => _termsAgreed.value,
+      signInAssented: () => _signInAssent.value,
+      refresh: _routerRefresh,
+    );
+    router.routerDelegate.addListener(() => _clearAssentIfLeft(router));
+    return router;
+  }
+
+  /// The 18+ box is ticked for one visit to the sign-in screens. A tab he
+  /// leaves keeps its pages, so going to another tab ends the visit as Back
+  /// does: whoever comes back to them ticks the box himself.
+  void _clearAssentIfLeft(GoRouter router) {
+    final path = router.routerDelegate.currentConfiguration.uri.path;
+    const signIn = ShellDestinations.signInPath;
+    if (path == signIn || path.startsWith('$signIn/')) return;
+    // The router may tell this while the tree is being built, when no
+    // provider may change: it waits one turn.
+    Future<void>.microtask(() {
+      if (!mounted || !ref.read(signInAssentProvider)) return;
+      ref.read(signInAssentProvider.notifier).set(false);
+    });
+  }
 
   /// Coming back to the app after midnight: Today must not still show
   /// yesterday. Timers do not run while the app is in the background.
@@ -99,8 +119,7 @@ class _ForgedSentAppState extends ConsumerState<ForgedSentApp> {
     ref.listenManual<bool>(signInAssentProvider, (bool? before, bool now) {
       _signInAssent.value = now;
     });
-    // A new owner's store shown: his screens start afresh, and anything his
-    // file notes as owed is made.
+    // A new owner's store shown: his screens start afresh.
     ref.listenManual<LocalStore>(activeStoreProvider, (
       LocalStore? before,
       LocalStore now,
@@ -118,7 +137,15 @@ class _ForgedSentAppState extends ConsumerState<ForgedSentApp> {
         _router = _newRouter();
       });
       WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
-      _settleOwedAgreement();
+    });
+    // A store is ready: anything his file notes as owed is made. This is
+    // told by the status, which follows the store, so that a file that opens
+    // late, after its wait was given up, is settled too.
+    ref.listenManual<StoreStatus>(storeStatusProvider, (
+      StoreStatus? before,
+      StoreStatus now,
+    ) {
+      if (now == StoreStatus.ready) _settleOwedAgreement();
     });
     // Whoever is signed in, his own file is the one shown; when nobody is,
     // the signed-out profile's (FNS-005). This follows every change of
@@ -142,7 +169,7 @@ class _ForgedSentAppState extends ConsumerState<ForgedSentApp> {
     // No file could be opened at start: the app runs on a store that keeps
     // nothing and shows the status page (FNS-002). Whoever the session
     // names, no file is opened again behind it.
-    if (widget.storageFailed) return;
+    if (_storageFailed) return;
     final stores = ref.read(activeStoreProvider.notifier);
     try {
       switch (session) {
@@ -168,6 +195,16 @@ class _ForgedSentAppState extends ConsumerState<ForgedSentApp> {
     }
   }
 
+  /// Ends his session from a screen that cannot show him his file: the
+  /// phone's signed-out profile is shown again, and his file stays.
+  Future<void> _signOut() async {
+    try {
+      await ref.read(sessionActionsProvider).signOut();
+    } catch (_) {
+      // Still signed in: the screen stays, and he can try again.
+    }
+  }
+
   @override
   void dispose() {
     _lifecycle.dispose();
@@ -187,7 +224,7 @@ class _ForgedSentAppState extends ConsumerState<ForgedSentApp> {
     // cannot be read the app offers to try again. The terms page is the
     // router's when his file holds none.
     final accountUnsettled =
-        !widget.storageFailed &&
+        !_storageFailed &&
         session is SignedIn &&
         !account.asksForTerms &&
         !account.settledFor(session.uid);
@@ -204,13 +241,14 @@ class _ForgedSentAppState extends ConsumerState<ForgedSentApp> {
       // be opened, the app says so and offers to try again, on the terms
       // page too, where agreeing needs his file.
       builder: (BuildContext context, Widget? child) {
-        if (widget.storageFailed) return child ?? const SizedBox.shrink();
+        if (_storageFailed) return child ?? const SizedBox.shrink();
         if (status == StoreStatus.ready && accountUnsettled) {
           return _StoreNotReady(
             failed:
                 account.state == AccountAgreementState.unreadable &&
                 account.uid == session.uid,
             onRetry: _settleOwedAgreement,
+            onSignOut: _signOut,
           );
         }
         if (status == StoreStatus.ready ||
@@ -220,6 +258,7 @@ class _ForgedSentAppState extends ConsumerState<ForgedSentApp> {
         return _StoreNotReady(
           failed: status == StoreStatus.failed,
           onRetry: () => _followSession(ref.read(currentSessionProvider)),
+          onSignOut: session is SignedIn ? _signOut : null,
         );
       },
     );
@@ -227,11 +266,18 @@ class _ForgedSentAppState extends ConsumerState<ForgedSentApp> {
 }
 
 /// Shown in place of every screen while his file opens, or if it cannot.
+/// Then he can try again and, signed in, leave his account on this phone and
+/// use it signed out; nothing of his is shown either way.
 class _StoreNotReady extends StatelessWidget {
-  const _StoreNotReady({required this.failed, required this.onRetry});
+  const _StoreNotReady({
+    required this.failed,
+    required this.onRetry,
+    required this.onSignOut,
+  });
 
   final bool failed;
   final VoidCallback onRetry;
+  final VoidCallback? onSignOut;
 
   @override
   Widget build(BuildContext context) {
@@ -263,6 +309,14 @@ class _StoreNotReady extends StatelessWidget {
                     label: 'Try again',
                     onPressed: onRetry,
                   ),
+                  if (onSignOut != null) ...<Widget>[
+                    const SizedBox(height: 10),
+                    FsButton.ghost(
+                      key: const ValueKey<String>('fs-store-sign-out'),
+                      label: 'Sign out of this phone',
+                      onPressed: onSignOut,
+                    ),
+                  ],
                 ],
               ],
             ),

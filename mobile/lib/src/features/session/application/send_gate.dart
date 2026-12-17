@@ -39,7 +39,11 @@ class SendGate {
   /// no note and keeps no file open. What it throws is thrown here.
   Future<bool> admit(LocalStore store, void Function() handOff) =>
       _inTurn(store, () async {
-        if (!await _isOpen(store)) return false;
+        if (!await _shows(store)) return false;
+        // Nothing may come between this look and the hand-off: the session,
+        // or the file the app shows, may have changed while his file was
+        // read. There is no await from here on.
+        if (!_isHisNow(store)) return false;
         handOff();
         return true;
       });
@@ -47,34 +51,40 @@ class SendGate {
   /// Runs [write], which notes in [store] that a record of his agreement is
   /// owed, once every send let through has been handed over.
   Future<void> close(LocalStore store, Future<void> Function() write) =>
-      _inTurn(store, write);
+      _inTurn(store, () => _stores.within(store, write));
 
-  Future<bool> _isOpen(LocalStore store) async {
-    final bool clear;
+  /// Whether [store]'s file shows an agreement to the current terms on
+  /// record and nothing of one outstanding. A file that cannot be read, or
+  /// does not answer in time, shows none.
+  Future<bool> _shows(LocalStore store) async {
     try {
-      clear =
-          await store.settings.owedAgreement() == null &&
-          !await store.settings.mustAgreeAgain() &&
-          await store.settings.recordedAgreement() ==
-              _ref.read(termsVersionProvider);
+      return await _stores.within(
+        store,
+        () async =>
+            (await store.settings.owedAgreements()).isEmpty &&
+            !await store.settings.mustAgreeAgain() &&
+            await store.settings.recordedAgreement() ==
+                _ref.read(termsVersionProvider),
+      );
     } catch (_) {
-      // A file that cannot be read shows no agreement.
       return false;
     }
-    // Asked last: the session, or the file the app shows, may have changed
-    // while this one was read.
-    final now = _ref.read(sessionRepositoryProvider).current;
-    return clear &&
-        now is SignedIn &&
-        now.uid == store.ownerId &&
-        _ref.read(activeStoreProvider.notifier).isShownAndReady(store);
   }
+
+  /// Whether the owner of [store] is the man signed in and [store] the file
+  /// the app shows, at this very moment.
+  bool _isHisNow(LocalStore store) {
+    final now = _ref.read(sessionRepositoryProvider).current;
+    return now is SignedIn &&
+        now.uid == store.ownerId &&
+        _stores.isShownAndReady(store);
+  }
+
+  ActiveStore get _stores => _ref.read(activeStoreProvider.notifier);
 
   Future<T> _inTurn<T>(LocalStore store, Future<T> Function() work) {
     final before = _turns[store] ?? Future<void>.value();
-    final result = _ref
-        .read(activeStoreProvider.notifier)
-        .hold(store, () => before.then((_) => work()));
+    final result = _stores.hold(store, () => before.then((_) => work()));
     late final Future<void> turn;
     turn = result.then<void>((_) {}, onError: (Object _) {}).whenComplete(() {
       if (identical(_turns[store], turn)) _turns.remove(store);

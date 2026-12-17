@@ -57,6 +57,23 @@ void main() {
       expect(await settings.mustAgreeAgain(), isFalse);
       expect(await settings.recordedAgreement(), 'v3');
     });
+
+    test('two versions owed at once: both notes are kept, in the order he '
+        'agreed, and each is taken away on its own', () async {
+      final settings = await create();
+      expect(await settings.owedAgreements(), isEmpty);
+      await settings.setOwedAgreement('v1');
+      await settings.setOwedAgreement('v2');
+      await settings.setOwedAgreement('v2');
+      expect(await settings.owedAgreements(), <String>['v1', 'v2']);
+
+      await settings.markAgreementRecorded('v2');
+      expect(await settings.owedAgreements(), <String>['v1']);
+      await settings.clearOwedAgreement('v2');
+      expect(await settings.owedAgreements(), <String>['v1']);
+      await settings.clearOwedAgreement('v1');
+      expect(await settings.owedAgreement(), isNull);
+    });
   }
 
   group('MemorySettingsRepository', () {

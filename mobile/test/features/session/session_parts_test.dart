@@ -25,7 +25,7 @@ import '../../support/fs_test_support.dart';
 /// Settings whose agreement cannot be read.
 class _UnreadableSettings extends MemorySettingsRepository {
   @override
-  Future<String?> owedAgreement() async => throw StateError('unreadable');
+  Future<List<String>> owedAgreements() async => throw StateError('unreadable');
 }
 
 /// Signed in as man1; its record waits for the test to answer.

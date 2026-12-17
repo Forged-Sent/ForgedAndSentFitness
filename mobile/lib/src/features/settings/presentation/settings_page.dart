@@ -189,6 +189,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                     const FsSectionHead(title: 'Account'),
                     const SizedBox(height: 6),
                     if (session case SignedIn(
+                      :final uid,
                       :final email,
                       :final method,
                     )) ...<Widget>[
@@ -199,9 +200,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        '${ref.watch(accountAgreementProvider).state == AccountAgreementState.owed ? 'Your agreement to the terms is sent to your account when the server can be reached.' : 'Your agreement to the terms is recorded on your account on the server.'} '
-                        'Everything else you record is kept in your own file '
-                        'on this phone and is not sent yet.',
+                        _accountNote(ref.watch(accountAgreementProvider), uid),
                         key: const ValueKey<String>('fs-settings-account-note'),
                         style: note,
                       ),
@@ -302,3 +301,19 @@ const List<String> _months = <String>[
 /// "9 December 2026": the day he agreed, by the phone's clock.
 String _dayText(DateTime time) =>
     '${time.day} ${_months[time.month - 1]} ${time.year}';
+
+/// What Settings says of a signed-in man's agreement and of where what he
+/// records is kept: only what his own file shows.
+String _accountNote(AccountAgreement agreement, String uid) {
+  if (!agreement.settledFor(uid)) {
+    return 'Your own file on this phone is not open, so nothing of yours is '
+        'shown or saved.';
+  }
+  final terms = agreement.state == AccountAgreementState.agreed
+      ? 'Your agreement to the terms is recorded on your account on the '
+            'server.'
+      : 'Your agreement to the terms is sent to your account when the server '
+            'can be reached.';
+  return '$terms Everything else you record is kept in your own file on this '
+      'phone and is not sent yet.';
+}

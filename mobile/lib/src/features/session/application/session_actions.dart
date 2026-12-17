@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/active_store.dart';
 import '../../../app/local_store.dart';
+import '../../settings/data/settings_repository.dart';
 import '../../terms/application/terms_gate.dart';
 import 'send_gate.dart';
 import 'session.dart';
@@ -32,7 +33,9 @@ class SignInAssent extends Notifier<bool> {
 final sessionActionsProvider = Provider<SessionActions>(SessionActions.new);
 
 class SessionActions {
-  SessionActions(this._ref);
+  SessionActions(this._ref) {
+    _ref.onDispose(() => _retry?.cancel());
+  }
 
   final Ref _ref;
 
@@ -56,7 +59,11 @@ class SessionActions {
   /// A sign-in that fails or is cancelled throws [SessionFailure] before
   /// anything is opened or recorded: he is where he was. A session that changed while the sign-in finished
   /// throws [SessionProblem.unknown]: whoever the session now names is the
-  /// one shown. A record the server refuses for good does not undo the
+  /// one shown. When no file could be opened at the start it throws
+  /// [SessionProblem.storageFailed] before anything is tried. If his file
+  /// fails after the sign-in itself, this throws and what his file shows is
+  /// settled again at once, so he is asked, or offered to try again or sign
+  /// out, and never left waiting. A record the server refuses for good does not undo the
   /// sign-in: a mark that he must agree again takes the note's place and
   /// the terms page asks him, and says why (see
   /// [AccountAgreementState.refused]).
@@ -67,7 +74,11 @@ class SessionActions {
     if (_attempting) {
       throw const SessionFailure(SessionProblem.alreadyUnderWay);
     }
+    if (_ref.read(startupStorageFailedProvider)) {
+      throw const SessionFailure(SessionProblem.storageFailed);
+    }
     _attempting = true;
+    var settled = false;
     try {
       final sessions = _ref.read(sessionRepositoryProvider);
       final signedIn = await attempt(sessions);
@@ -85,16 +96,29 @@ class SessionActions {
         throw const SessionFailure(SessionProblem.unknown);
       }
       final version = _ref.read(termsVersionProvider);
-      await _inTurn(store, () async {
-        await _noteOwed(store, version);
-        final result = await _record(store, signedIn.uid, version);
-        await _settleState(store, signedIn.uid, version, result);
-      });
+      await _inTurn(store, () => _agree(store, signedIn.uid, version));
+      settled = true;
       return signedIn;
     } finally {
+      final uid = _signingIn;
       _signingIn = null;
       _attempting = false;
+      // While he was signing in, nothing else settled his agreement.
+      if (!settled && uid != null && _isCurrent(uid)) _settleAgain();
     }
+  }
+
+  /// He agreed to [version]: the note in his own file first, then the record
+  /// on the server, then what the app shows.
+  Future<AgreementRecord> _agree(
+    LocalStore store,
+    String uid,
+    String version,
+  ) async {
+    await _noteOwed(store, version);
+    final result = await _record(store, uid, version);
+    await _settleState(store, uid, version, result);
+    return result;
   }
 
   /// He agreed to the version of the terms this build asks for, on the
@@ -118,12 +142,10 @@ class SessionActions {
       if (store == null) {
         throw const SessionFailure(SessionProblem.unknown);
       }
-      final result = await _inTurn(store, () async {
-        await _noteOwed(store, version);
-        final result = await _record(store, session.uid, version);
-        await _settleState(store, session.uid, version, result);
-        return result;
-      });
+      final result = await _inTurn(
+        store,
+        () => _agree(store, session.uid, version),
+      );
       if (result == AgreementRecord.refused) {
         throw const SessionFailure(SessionProblem.refused);
       }
@@ -131,10 +153,12 @@ class SessionActions {
     await _ref.read(phoneAgreementProvider.notifier).agree();
   }
 
-  /// Reads what his own file holds of his agreement, makes the record it
-  /// notes as owed, if any, and says what the terms page must do: at every
-  /// start, every return to the app and every new store shown. Calls at once
-  /// for one store share one settle, so one note is sent once.
+  /// Reads what his own file holds of his agreement, makes each record it
+  /// notes as owed, in the order he agreed, and says what the terms page
+  /// must do: at every start, every return to the app and every new store
+  /// shown, and, while a record is owed, again after a while, so that it is
+  /// made also when the network comes back while he stays in the app. Calls
+  /// at once for one store share one settle, so one note is sent once.
   ///
   /// Only his own file counts as evidence that this account agreed on this
   /// phone: a note that a record is owed, or a mark that one was made, for
@@ -146,9 +170,15 @@ class SessionActions {
   ///
   /// A mark that he must agree again comes before what else the file shows:
   /// the terms page asks him, also where the phone's agreement and his
-  /// file's are current (K78). Until a record is made, [SendGate] holds back
-  /// everything of his.
+  /// file's are current (K78), and where he agreed again before this start
+  /// and the server has still not been reached. Until a record is made,
+  /// [SendGate] holds back everything of his.
   Future<void> settleOwedAgreement() {
+    _retryIn = firstRetry;
+    return _settleNow();
+  }
+
+  Future<void> _settleNow({bool quietly = false}) {
     final session = _ref.read(currentSessionProvider);
     if (session is! SignedIn) {
       _setState(AccountAgreement.notKnown);
@@ -158,60 +188,115 @@ class SessionActions {
     if (_signingIn == session.uid) return Future<void>.value();
     final store = _ownStore(session.uid);
     if (store == null) return Future<void>.value();
-    return _settling[store] ??= _settle(store, session.uid).whenComplete(() {
-      // A block, not an arrow: the removed value is this very future, and
-      // whenComplete would wait for it.
-      _settling.remove(store);
-    });
+    return _settling[store] ??= _settle(store, session.uid, quietly: quietly)
+        .whenComplete(() {
+          // A block, not an arrow: the removed value is this very future, and
+          // whenComplete would wait for it.
+          _settling.remove(store);
+        });
   }
 
   final Map<LocalStore, Future<void>> _settling =
       Map<LocalStore, Future<void>>.identity();
 
-  Future<void> _settle(LocalStore store, String uid) async {
+  /// How long after a record could not be made it is tried again, at first
+  /// and at most: each wait is twice the one before.
+  static const Duration firstRetry = Duration(seconds: 15);
+  static const Duration longestRetry = Duration(minutes: 5);
+  Duration _retryIn = firstRetry;
+  Timer? _retry;
+
+  /// Plans the next try while a record is [owed], in place of any planned
+  /// before; with nothing owed, none.
+  void _planRetry({required bool owed}) {
+    _retry?.cancel();
+    _retry = null;
+    if (!owed || !_ref.mounted) {
+      _retryIn = firstRetry;
+      return;
+    }
+    _retry = Timer(_retryIn, _settleAgain);
+    final next = _retryIn * 2;
+    _retryIn = next > longestRetry ? longestRetry : next;
+  }
+
+  /// Settles with nobody waiting for it: what fails is told by the state.
+  /// Already past the terms in this run, he is not taken off the page he is
+  /// on because a try behind it could not read his file: it is tried again,
+  /// and [SendGate] reads the file for itself.
+  void _settleAgain() =>
+      unawaited(_settleNow(quietly: true).catchError((Object _) {}));
+
+  Future<void> _settle(
+    LocalStore store,
+    String uid, {
+    required bool quietly,
+  }) async {
     try {
       await _inTurn(store, () async {
         final version = _ref.read(termsVersionProvider);
-        final owed = await store.settings.owedAgreement();
-        if (owed != null) {
+        // Whether the server had refused him before this pass.
+        final marked = await _file(store, (s) => s.mustAgreeAgain());
+        for (final owed in await _file(store, (s) => s.owedAgreements())) {
           final result = await _record(store, uid, owed, current: version);
+          // Out of reach for one is out of reach for the rest.
+          if (result == AgreementRecord.unreachable) break;
+          if (result != AgreementRecord.refused) continue;
+          // A version refused for good is not sent again; his account must
+          // agree anew, whichever version it was.
+          await _file(store, (s) => s.markAgreementRefused(owed));
           if (owed == version) {
-            await _settleState(store, uid, version, result);
+            if (!_stores.isShownAndReady(store)) return;
+            _planRetry(owed: false);
+            _setState(
+              AccountAgreement(
+                uid,
+                marked
+                    ? AccountAgreementState.refusedAgain
+                    : AccountAgreementState.refused,
+              ),
+            );
             return;
-          }
-          // An older version refused for good is not sent again; his
-          // account must agree anew all the same.
-          if (result == AgreementRecord.refused) {
-            await store.settings.markAgreementRefused(owed);
           }
         }
-        if (await store.settings.mustAgreeAgain() &&
-            await store.settings.owedAgreement() == null) {
-          if (!_stores.isShownAndReady(store)) return;
+        final must = await _file(store, (s) => s.mustAgreeAgain());
+        final left = await _file(store, (s) => s.owedAgreements());
+        final recorded = await _file(store, (s) => s.recordedAgreement());
+        if (!_stores.isShownAndReady(store)) return;
+        _planRetry(owed: left.isNotEmpty);
+        if (must) {
+          final shown = _ref.read(accountAgreementProvider);
           // Told already that it was refused a second time: coming back to
           // the app does not offer a third try. The next start asks.
-          final shown = _ref.read(accountAgreementProvider);
-          if (shown.uid == uid &&
-              shown.state == AccountAgreementState.refusedAgain) {
-            return;
-          }
+          final toldTwice = shown.state == AccountAgreementState.refusedAgain;
+          // He agreed again in this run of the app, and that record is on
+          // its way: he is not asked twice before the next start.
+          final agreedNow =
+              shown.state == AccountAgreementState.owed &&
+              left.contains(version);
+          if (shown.uid == uid && (toldTwice || agreedNow)) return;
           _setState(AccountAgreement(uid, AccountAgreementState.refused));
           return;
         }
-        final recorded = await store.settings.recordedAgreement();
-        if (!_stores.isShownAndReady(store)) return;
-        _setState(
-          AccountAgreement(
-            uid,
-            recorded == version
-                ? AccountAgreementState.agreed
-                : AccountAgreementState.needed,
-          ),
-        );
+        final AccountAgreementState state;
+        if (left.contains(version)) {
+          state = AccountAgreementState.owed;
+        } else if (recorded != version) {
+          state = AccountAgreementState.needed;
+        } else {
+          state = left.isEmpty
+              ? AccountAgreementState.agreed
+              : AccountAgreementState.owed;
+        }
+        _setState(AccountAgreement(uid, state));
       });
     } catch (_) {
       if (_stores.isShownAndReady(store)) {
-        _setState(AccountAgreement(uid, AccountAgreementState.unreadable));
+        if (quietly && _ref.read(accountAgreementProvider).settledFor(uid)) {
+          _planRetry(owed: true);
+        } else {
+          _setState(AccountAgreement(uid, AccountAgreementState.unreadable));
+        }
       }
       rethrow;
     }
@@ -252,9 +337,11 @@ class SessionActions {
     AgreementRecord result,
   ) async {
     if (result == AgreementRecord.refused) {
-      final again = await store.settings.mustAgreeAgain();
-      await store.settings.markAgreementRefused(version);
+      final again = await _file(store, (s) => s.mustAgreeAgain());
+      await _file(store, (s) => s.markAgreementRefused(version));
+      final left = await _file(store, (s) => s.owedAgreements());
       if (!_stores.isShownAndReady(store)) return;
+      _planRetry(owed: left.isNotEmpty);
       _setState(
         AccountAgreement(
           uid,
@@ -265,16 +352,26 @@ class SessionActions {
       );
       return;
     }
+    // An older version may still be owed beside this one.
+    final left = await _file(store, (s) => s.owedAgreements());
     if (!_stores.isShownAndReady(store)) return;
+    _planRetry(owed: left.isNotEmpty);
     _setState(
       AccountAgreement(
         uid,
-        result == AgreementRecord.recorded
+        left.isEmpty
             ? AccountAgreementState.agreed
             : AccountAgreementState.owed,
       ),
     );
   }
+
+  /// One read or write of his own file, which is never waited for without
+  /// end: see [ActiveStore.within].
+  Future<T> _file<T>(
+    LocalStore store,
+    Future<T> Function(SettingsRepository settings) operation,
+  ) => _stores.within(store, () => operation(store.settings));
 
   /// Notes in his file that the record of [version] is owed, through the
   /// send gate: nothing of his is let through after it.
@@ -317,11 +414,11 @@ class SessionActions {
         .recordAgreement(version, uid: uid);
     if (result == AgreementRecord.recorded) {
       if (current == null || version == current) {
-        await store.settings.markAgreementRecorded(version);
+        await _file(store, (s) => s.markAgreementRecorded(version));
       } else {
         // An older version's late record never takes the place of the
         // current version's mark: only its note is taken away.
-        await store.settings.clearOwedAgreement(version);
+        await _file(store, (s) => s.clearOwedAgreement(version));
       }
     }
     return result;
@@ -345,6 +442,9 @@ String? sessionProblemText(SessionProblem problem) => switch (problem) {
   SessionProblem.notAvailable =>
     'Sign-in needs the local emulator suite in this build.',
   SessionProblem.termsNotAgreed => 'Tick the box first.',
+  SessionProblem.storageFailed =>
+    'Nothing can be saved on this phone right now, so you cannot sign in. '
+        'Close the app and open it again.',
   SessionProblem.alreadyUnderWay => 'A sign-in is already under way.',
   SessionProblem.refused => 'The server refused that. Try again later.',
   SessionProblem.unknown => 'That did not work. Try again.',

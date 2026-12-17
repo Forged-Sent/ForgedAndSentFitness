@@ -103,6 +103,7 @@ Future<void> startApp({Clock? testClock, bool testTermsAgreed = false}) async {
       ProviderScope(
         overrides: [
           startupStoreProvider.overrideWithValue(startup.store),
+          startupStorageFailedProvider.overrideWithValue(startup.storageFailed),
           accountStoreOpenerProvider.overrideWithValue(openAccountStore),
           profileStoreOpenerProvider.overrideWithValue(openLocalStore),
           sessionRepositoryProvider.overrideWithValue(sessions),
@@ -120,11 +121,7 @@ Future<void> startApp({Clock? testClock, bool testTermsAgreed = false}) async {
             ),
           ],
         ],
-        child: ForgedSentApp(
-          mode: mode,
-          startupError: startupError,
-          storageFailed: startup.storageFailed,
-        ),
+        child: ForgedSentApp(mode: mode, startupError: startupError),
       ),
     );
   }

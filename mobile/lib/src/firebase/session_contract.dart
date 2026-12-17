@@ -87,6 +87,10 @@ enum SessionProblem {
   /// Another sign-in is under way.
   alreadyUnderWay,
 
+  /// No file could be opened on this phone at the start, so his own could
+  /// not be kept either.
+  storageFailed,
+
   /// The server answered, and refused it for good.
   refused,
 

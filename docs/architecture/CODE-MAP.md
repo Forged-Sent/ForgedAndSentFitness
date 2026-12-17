@@ -136,6 +136,7 @@ flowchart LR
     N7 --> N6
     N7 --> N8
     N7 --> N9
+    N7 --> N13
     N7 --> N16
     N7 --> N23
     N7 --> N27
@@ -333,6 +334,7 @@ flowchart LR
     N64 --> N9
     N64 --> N62
     N64 --> N63
+    N64 --> N68
     N64 --> N70
     N66 --> N23
     N66 --> N24
@@ -597,21 +599,28 @@ flowchart LR
 - class ActiveStore
 - fn isAccountOwner()
 - fn isShownAndReady()
+- fn ended()
+- fn _inTime()
 - fn showAccount()
 - fn _openAndShow()
 - fn unshare()
 - fn showProfile()
+- fn _openAndShowProfile()
 - fn _takeAway()
 - fn _close()
+- class StoreStalled
+- fn toString()
 
 ### mobile/lib/src/app/forged_sent_app.dart
 
 - class ForgedSentApp
 - class _ForgedSentAppState
+- fn _clearAssentIfLeft()
 - fn initState()
 - fn _syncRestAlerts()
 - fn _followSession()
 - fn _settleOwedAgreement()
+- fn _signOut()
 - fn dispose()
 - fn build()
 - class _StoreNotReady
@@ -1009,7 +1018,8 @@ flowchart LR
 - class SendGate
 - fn admit()
 - fn close()
-- fn _isOpen()
+- fn _shows()
+- fn _isHisNow()
 
 ### mobile/lib/src/features/session/application/session.dart
 
@@ -1031,11 +1041,16 @@ flowchart LR
 - fn set()
 - class SessionActions
 - fn signIn()
+- fn _agree()
 - fn agreeToCurrentTerms()
 - fn settleOwedAgreement()
+- fn _settleNow()
+- fn _planRetry()
+- fn _settleAgain()
 - fn _settle()
 - fn signOut()
 - fn _settleState()
+- fn Function()
 - fn _noteOwed()
 - fn _setState()
 - fn _isCurrent()
@@ -1084,6 +1099,7 @@ flowchart LR
 - fn markAgreementRefused()
 - fn markAgreementRecorded()
 - class DriftSettingsRepository
+- fn _writeOwed()
 - class MemorySettingsRepository
 
 ### mobile/lib/src/features/settings/presentation/settings_page.dart
@@ -1094,6 +1110,7 @@ flowchart LR
 - fn build()
 - fn _methodName()
 - fn _dayText()
+- fn _accountNote()
 
 ### mobile/lib/src/features/terms/application/terms_gate.dart
 

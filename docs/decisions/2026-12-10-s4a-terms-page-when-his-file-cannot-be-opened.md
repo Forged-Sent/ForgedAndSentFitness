@@ -44,7 +44,7 @@ Not answered yet.
 
 ## Consequences
 
-Waits on it: what the terms page offers in this case in S4a slice 2 (pull request 172); until it is answered, the slice builds A. Nothing else of S4a waits on it.
+Waits on it: what the terms page offers in this case in S4a slice 2 (pull request 172); until it is answered, the slice builds A. Nothing else of S4a waits on it. Since 2026-12-16 the screen that says his file could not be opened, shown when that happens after the start, has "Sign out of this phone" beside the "Try again" it already had, for the same reason: without it a broken file left him no way on. If the answer is B, that button goes too.
 
 ## Source
 

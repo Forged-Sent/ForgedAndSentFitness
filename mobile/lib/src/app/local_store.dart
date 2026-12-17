@@ -23,7 +23,7 @@ class LocalStore {
 
   /// A store that keeps nothing after the app closes. The web preview and
   /// widget tests use it; the screen says that nothing is saved.
-  factory LocalStore.inMemory({String ownerId = 'preview'}) {
+  factory LocalStore.inMemory({String ownerId = ActiveStore.fallbackOwner}) {
     final days = MemoryDayRepository();
     return LocalStore(
       ownerId: ownerId,

@@ -11,6 +11,12 @@ final startupStoreProvider = Provider<LocalStore>(
   (ref) => throw StateError('startupStoreProvider was not given a store.'),
 );
 
+/// Whether no file could be opened at the start, so the app runs on a store
+/// that keeps nothing until it is started again (FNS-002). While this is so
+/// no account's file is opened either: nobody can sign in. `main` and the
+/// tests supply it.
+final startupStorageFailedProvider = Provider<bool>((ref) => false);
+
 /// Opens a signed-in man's own file, making it at his first sign-in on
 /// this phone (FNS-005: "the account's own file opened after sign-in, made
 /// at his first"). `main` and the tests supply it.
@@ -80,7 +86,20 @@ class StoreStatusNotifier extends Notifier<StoreStatus> {
 ///
 /// A store taken away is closed only once the work that holds it is done
 /// (see [hold]); its owner's file is opened again only after that.
+///
+/// No wait here is without end. A file that has not opened within
+/// [openWait], for whatever reason, work that still holds his old handle
+/// included, is told as failed, so he can try again or sign out. The open
+/// goes on behind that: when the old handle is closed at last, the file is
+/// opened and shown, if he is still the one wanted. So no second handle is
+/// ever opened beside one that may still write.
 class ActiveStore extends Notifier<LocalStore> {
+  /// How long an open is waited for before the app says it failed.
+  static const Duration openWait = Duration(seconds: 30);
+
+  /// How long one read or write of his file is waited for (see [within]).
+  static const Duration localWait = Duration(seconds: 10);
+
   LocalStore? _profile;
 
   /// The owner the latest call asked for: an account's uid, or null for
@@ -114,15 +133,16 @@ class ActiveStore extends Notifier<LocalStore> {
     return start;
   }
 
-  /// A signed-out profile's id starts with `local-`, and the store that
-  /// stands in when no file could be opened, or in the web preview, is
-  /// `preview` (`LocalStore.inMemory`); any other owner is an account, named
-  /// by its uid. A uid is letters and digits only, so it is never either.
-  static bool isAccountOwner(String ownerId) =>
-      ownerId != fallbackOwner && !ownerId.startsWith('local-');
+  /// Every owner that is not an account starts with `local-`: a signed-out
+  /// profile, the store that stands in when no file could be opened or in
+  /// the web preview ([fallbackOwner]), and nobody ([nobodyOwner]). Any
+  /// other owner is an account, named by its uid. A file is opened only for
+  /// a uid of letters and digits, so no account is ever taken for one of
+  /// them.
+  static bool isAccountOwner(String ownerId) => !ownerId.startsWith('local-');
 
   /// The owner of the store that keeps nothing: see [isAccountOwner].
-  static const String fallbackOwner = 'preview';
+  static const String fallbackOwner = 'local-preview';
 
   /// Whether [store] is the one shown now, and ready.
   bool isShownAndReady(LocalStore store) =>
@@ -149,6 +169,56 @@ class ActiveStore extends Notifier<LocalStore> {
     }
   }
 
+  /// How many reads or writes of each store did not answer in time and have
+  /// not ended yet.
+  final Map<LocalStore, int> _stalled = Map<LocalStore, int>.identity();
+
+  /// Runs [operation], one read or write of [store]'s file, and waits for it
+  /// no longer than [localWait]. One that takes longer throws
+  /// [StoreStalled], so the work around it ends and he is told. The store is
+  /// set apart until that operation ends: it stays held, so it is not closed
+  /// and his file is not opened again beside it, and nothing more is asked
+  /// of it here, so nothing can be written out of turn.
+  Future<T> within<T>(LocalStore store, Future<T> Function() operation) {
+    if (_stalled.containsKey(store)) {
+      return Future<T>.error(const StoreStalled(), StackTrace.current);
+    }
+    final running = hold(store, operation);
+    return running.timeout(
+      localWait,
+      onTimeout: () {
+        _stalled[store] = (_stalled[store] ?? 0) + 1;
+        void ended() {
+          final left = _stalled[store]! - 1;
+          if (left == 0) {
+            _stalled.remove(store);
+          } else {
+            _stalled[store] = left;
+          }
+        }
+
+        running.then<void>((_) => ended(), onError: (Object _) => ended());
+        throw const StoreStalled();
+      },
+    );
+  }
+
+  /// Waits for [opening] no longer than [openWait]. If it is not there by
+  /// then and [wanted] still says so, the status is failed and this throws
+  /// [StoreStalled]; the open itself goes on.
+  Future<void> _inTime(Future<void> opening, bool Function() wanted) =>
+      opening.timeout(
+        openWait,
+        onTimeout: () {
+          if (ref.mounted &&
+              wanted() &&
+              ref.read(storeStatusProvider) == StoreStatus.opening) {
+            ref.read(storeStatusProvider.notifier).set(StoreStatus.failed);
+          }
+          throw const StoreStalled();
+        },
+      );
+
   /// Shows [uid]'s own file: opened, or made if this is his first sign-in on
   /// this phone. Nothing of the profile's file comes with it (adoption is
   /// slice 5's). Throws if it cannot be opened; the status is then failed.
@@ -159,12 +229,13 @@ class ActiveStore extends Notifier<LocalStore> {
       return Future<void>.value();
     }
     _takeAway();
-    final pending = _opening[uid];
-    if (pending != null) return pending;
-    final done = Completer<void>();
-    _opening[uid] = done.future;
-    unawaited(_openAndShow(uid, done));
-    return done.future;
+    var opening = _opening[uid];
+    if (opening == null) {
+      final done = Completer<void>();
+      opening = _opening[uid] = done.future;
+      unawaited(_openAndShow(uid, done));
+    }
+    return _inTime(opening, () => _wanted == uid);
   }
 
   /// Opens [uid]'s file and shows it if he is still the owner wanted, then
@@ -217,13 +288,17 @@ class ActiveStore extends Notifier<LocalStore> {
   /// file is closed and stays on the phone; an open of it still under way
   /// is never shown. Throws if the profile cannot be opened; the status is
   /// then failed, and the app offers to try again.
-  Future<void> showProfile() async {
+  Future<void> showProfile() {
     _wanted = null;
     if (!isAccountOwner(state.ownerId) &&
         ref.read(storeStatusProvider) == StoreStatus.ready) {
-      return;
+      return Future<void>.value();
     }
     _takeAway();
+    return _inTime(_openAndShowProfile(), () => _wanted == null);
+  }
+
+  Future<void> _openAndShowProfile() async {
     final LocalStore profile;
     try {
       // Asks at once share one open of the profile's file.
@@ -277,4 +352,12 @@ class ActiveStore extends Notifier<LocalStore> {
       // nothing shown.
     }
   }
+}
+
+/// His file, or one read or write of it, did not answer in time.
+class StoreStalled implements Exception {
+  const StoreStalled();
+
+  @override
+  String toString() => 'StoreStalled';
 }

@@ -841,7 +841,8 @@ Future<AppHarness> relaunchApp(
 /// opens past the first-launch terms page as it does after his first
 /// launch. A test of the page itself passes false. [agreements] carries
 /// the phone's agreement over a relaunch. Nobody is signed in unless
-/// [sessions] says so.
+/// [sessions] says so. [openAccount] opens an account's file in place of
+/// [accountStores], for a test of a file that fails or hangs.
 Future<AppHarness> pumpApp(
   WidgetTester tester, {
   Size size = phone,
@@ -858,6 +859,7 @@ Future<AppHarness> pumpApp(
   MemoryPhoneAgreementStore? agreements,
   FakeSessionRepository? sessions,
   Map<String, LocalStore>? accountStores,
+  Future<LocalStore> Function(String uid)? openAccount,
   String? termsVersion,
 }) async {
   tester.view.physicalSize = size;
@@ -890,11 +892,13 @@ Future<AppHarness> pumpApp(
     ProviderScope(
       overrides: [
         startupStoreProvider.overrideWithValue(harness.store),
+        startupStorageFailedProvider.overrideWithValue(storageFailed),
         accountStoreOpenerProvider.overrideWithValue(
-          (String uid) async => harness.accountStores.putIfAbsent(
-            uid,
-            () => testStore(ownerId: uid),
-          ),
+          openAccount ??
+              (String uid) async => harness.accountStores.putIfAbsent(
+                uid,
+                () => testStore(ownerId: uid),
+              ),
         ),
         // The signed-out profile's own store: the one the app started with,
         // unless that is an account's, which is never the profile's.
@@ -927,7 +931,6 @@ Future<AppHarness> pumpApp(
       child: ForgedSentApp(
         mode: mode,
         startupError: startupError,
-        storageFailed: storageFailed,
         themeMode: themeMode,
       ),
     ),

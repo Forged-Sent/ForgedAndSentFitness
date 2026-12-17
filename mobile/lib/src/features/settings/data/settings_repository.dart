@@ -20,16 +20,20 @@ abstract interface class SettingsRepository {
   /// Remembers that he has been asked. It is never set back.
   Future<void> markRestAlertAsked();
 
-  /// The version of the terms whose record on his account is owed: he
-  /// agreed to it while signed in and the server could not be reached
-  /// (FNS-005, K16). Null when nothing is owed. It holds the version and
-  /// nothing else, in his own file.
+  /// The versions of the terms whose record on his account is owed, in the
+  /// order he agreed to them: he agreed while signed in and the server could
+  /// not be reached (FNS-005, K16). The note holds the versions and nothing
+  /// else, in his own file.
+  Future<List<String>> owedAgreements();
+
+  /// The version he agreed to last of those owed; null when nothing is owed.
   Future<String?> owedAgreement();
 
-  /// Notes that the record of [version] is owed, in place of any other.
+  /// Notes that the record of [version] is owed, beside any other that is:
+  /// each version he agreed to gets its own record.
   Future<void> setOwedAgreement(String version);
 
-  /// Takes the note away, if it names [version].
+  /// Takes the note of [version] away, if there is one, and no other.
   Future<void> clearOwedAgreement(String version);
 
   /// The version of the terms whose record on his account was last made
@@ -100,18 +104,38 @@ class DriftSettingsRepository implements SettingsRepository {
         AppSettingsCompanion.insert(key: _restAlertAsked, value: 'true'),
       );
 
+  /// One version on each line, the last agreed to last.
   @override
-  Future<String?> owedAgreement() async {
+  Future<List<String>> owedAgreements() async {
     final query = _db.select(_db.appSettings)
       ..where((t) => t.key.equals(_owedAgreement));
-    return (await query.getSingleOrNull())?.value;
+    final value = (await query.getSingleOrNull())?.value ?? '';
+    return <String>[
+      for (final version in value.split('\n'))
+        if (version.isNotEmpty) version,
+    ];
   }
 
   @override
-  Future<void> setOwedAgreement(String version) => _db
+  Future<String?> owedAgreement() async => (await owedAgreements()).lastOrNull;
+
+  @override
+  Future<void> setOwedAgreement(String version) => _db.transaction(() async {
+    final owed = await owedAgreements();
+    await _writeOwed(<String>[
+      for (final other in owed)
+        if (other != version) other,
+      version,
+    ]);
+  });
+
+  Future<void> _writeOwed(List<String> owed) => _db
       .into(_db.appSettings)
       .insertOnConflictUpdate(
-        AppSettingsCompanion.insert(key: _owedAgreement, value: version),
+        AppSettingsCompanion.insert(
+          key: _owedAgreement,
+          value: owed.join('\n'),
+        ),
       );
 
   @override
@@ -129,11 +153,14 @@ class DriftSettingsRepository implements SettingsRepository {
       );
 
   @override
-  Future<void> clearOwedAgreement(String version) =>
-      (_db.delete(_db.appSettings)
-            ..where((t) => t.key.equals(_owedAgreement))
-            ..where((t) => t.value.equals(version)))
-          .go();
+  Future<void> clearOwedAgreement(String version) => _db.transaction(() async {
+    final owed = await owedAgreements();
+    if (!owed.remove(version)) return;
+    if (owed.isNotEmpty) return _writeOwed(owed);
+    await (_db.delete(
+      _db.appSettings,
+    )..where((t) => t.key.equals(_owedAgreement))).go();
+  });
 
   @override
   Future<bool> mustAgreeAgain() async {
@@ -197,18 +224,22 @@ class MemorySettingsRepository implements SettingsRepository {
   @override
   Future<void> markRestAlertAsked() async => _asked = true;
 
-  String? _owed;
+  final List<String> _owed = <String>[];
 
   @override
-  Future<String?> owedAgreement() async => _owed;
+  Future<List<String>> owedAgreements() async => <String>[..._owed];
 
   @override
-  Future<void> setOwedAgreement(String version) async => _owed = version;
+  Future<String?> owedAgreement() async => _owed.lastOrNull;
 
   @override
-  Future<void> clearOwedAgreement(String version) async {
-    if (_owed == version) _owed = null;
-  }
+  Future<void> setOwedAgreement(String version) async => _owed
+    ..remove(version)
+    ..add(version);
+
+  @override
+  Future<void> clearOwedAgreement(String version) async =>
+      _owed.remove(version);
 
   String? _recorded;
 
@@ -227,13 +258,13 @@ class MemorySettingsRepository implements SettingsRepository {
   @override
   Future<void> markAgreementRefused(String version) async {
     _agreeAgain = true;
-    if (_owed == version) _owed = null;
+    _owed.remove(version);
   }
 
   @override
   Future<void> markAgreementRecorded(String version) async {
     _recorded = version;
     _agreeAgain = false;
-    if (_owed == version) _owed = null;
+    _owed.remove(version);
   }
 }
