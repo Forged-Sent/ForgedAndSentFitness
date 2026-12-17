@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forged_and_sent/src/app/active_store.dart';
@@ -79,6 +81,54 @@ void main() {
       expect(startup.store.ownerId, ActiveStore.nobodyOwner);
       expect(startup.storageFailed, isFalse);
       expect(closed, opened);
+    });
+
+    testWidgets('a file that does not open in time: the app starts on a store '
+        'that keeps nothing and says so, and a handle that comes late is '
+        'closed, never handed to the app', (tester) async {
+      final late = Completer<LocalStore>();
+      StartupStore? startup;
+      unawaited(
+        openStartupForSession(
+          () => man1,
+          (session) => openLocalStoreOrFallback(() => late.future),
+        ).then((value) => startup = value),
+      );
+      await tester.pump(const Duration(seconds: 31));
+      expect(startup?.storageFailed, isTrue);
+      expect(ActiveStore.isAccountOwner(startup!.store.ownerId), isFalse);
+
+      late.complete(storeOf(man1).store);
+      await tester.pump();
+      expect(closed, <String>['man1']);
+    });
+
+    testWidgets('a file no longer wanted that does not close in time: the app '
+        'starts on a store that keeps nothing, and opens no other file', (
+      tester,
+    ) async {
+      SessionState now = man1;
+      StartupStore? startup;
+      unawaited(
+        openStartupForSession(() => now, (session) async {
+          final made = storeOf(session).store;
+          now = man2;
+          return (
+            store: LocalStore(
+              ownerId: made.ownerId,
+              days: made.days,
+              journal: made.journal,
+              settings: made.settings,
+              workouts: made.workouts,
+              close: () => Completer<void>().future,
+            ),
+            storageFailed: false,
+          );
+        }).then((value) => startup = value),
+      );
+      await tester.pump(const Duration(seconds: 31));
+      expect(startup?.storageFailed, isTrue);
+      expect(opened, <String>['man1']);
     });
 
     test('a store of nobody at start reads as opening, never as a profile: '

@@ -13,6 +13,7 @@ import 'package:forged_and_sent/src/features/session/application/session.dart';
 import 'package:forged_and_sent/src/features/session/presentation/email_pages.dart';
 import 'package:forged_and_sent/src/features/session/presentation/sign_in_page.dart';
 import 'package:forged_and_sent/src/features/settings/data/settings_repository.dart';
+import 'package:forged_and_sent/src/features/settings/presentation/settings_page.dart';
 import 'package:forged_and_sent/src/features/terms/application/terms_gate.dart';
 import 'package:forged_and_sent/src/features/terms/data/phone_agreement_store.dart';
 import 'package:forged_and_sent/src/features/terms/domain/terms.dart';
@@ -387,6 +388,58 @@ void main() {
     final calls = sessions.recordCalls;
     await tester.pump(const Duration(hours: 1));
     expect(sessions.recordCalls, calls);
+  });
+
+  testWidgets('5. his file cannot be opened at a start with his session '
+      'restored: the status page lets him sign out, so the next start can '
+      'open the signed-out profile', (tester) async {
+    final sessions = FakeSessionRepository(signedInAs: man1);
+    final app = await pumpApp(
+      tester,
+      sessions: sessions,
+      store: LocalStore.inMemory(),
+      storageFailed: true,
+    );
+    expect(find.byType(FoundationHomeScreen), findsOneWidget);
+    await tapVisible(tester, byKey('fs-status-sign-out'));
+    expect(sessions.current, const SignedOut());
+    expect(byKey('fs-status-sign-out'), findsNothing);
+    expect(find.text('Close the app and open it again.'), findsOneWidget);
+    expect(app.accountStores, isEmpty);
+  });
+
+  testWidgets('10. coming back to the app when his file cannot be read for a '
+      'moment leaves him on the page he is on', (tester) async {
+    final settings = FaultySettings();
+    await settings.markAgreementRecorded(currentTermsVersion);
+    await pumpApp(
+      tester,
+      sessions: FakeSessionRepository(signedInAs: man1),
+      accountStores: <String, LocalStore>{'man1': storeWith('man1', settings)},
+    );
+    await openSettings(tester);
+    final page = tester.element(find.byType(SettingsPage));
+
+    settings.unreadable = true;
+    for (final state in <AppLifecycleState>[
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused,
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+    await tester.pumpAndSettle();
+    expect(retry, findsNothing);
+    expect(tester.element(find.byType(SettingsPage)), same(page));
+
+    // It is tried again behind the page, and then nothing more is planned.
+    settings.unreadable = false;
+    await tester.pump(const Duration(minutes: 1));
+    await tester.pumpAndSettle();
+    expect(tester.element(find.byType(SettingsPage)), same(page));
   });
 
   testWidgets('10. a try behind the page that cannot read his file leaves him '

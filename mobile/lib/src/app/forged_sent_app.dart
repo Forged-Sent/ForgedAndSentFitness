@@ -411,6 +411,11 @@ class _SessionStartFailedAppState extends State<SessionStartFailedApp> {
 /// The developer status page: which mode this build runs in, and whether the
 /// local emulator check passed. Reached from Today, and shown first when the
 /// start-up check fails.
+///
+/// When no file could be opened at the start it is all the app shows, at
+/// every start while that lasts. If he is signed in, the file is his own, so
+/// he can sign out here: the next start then opens the phone's signed-out
+/// profile. His file stays on the phone, closed.
 class FoundationHomeScreen extends StatelessWidget {
   const FoundationHomeScreen({
     super.key,
@@ -466,6 +471,7 @@ class FoundationHomeScreen extends StatelessWidget {
                     'Close the app and open it again.',
                     textAlign: TextAlign.center,
                   ),
+                  const _StatusSignOut(),
                 ] else if (startupError != null) ...[
                   const SizedBox(height: 12),
                   const Text(
@@ -477,6 +483,32 @@ class FoundationHomeScreen extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// "Sign out of this phone" on the status page, while someone is signed in.
+class _StatusSignOut extends ConsumerWidget {
+  const _StatusSignOut();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (ref.watch(currentSessionProvider) is! SignedIn) {
+      return const SizedBox.shrink();
+    }
+    return Padding(
+      padding: const EdgeInsets.only(top: 16),
+      child: FsButton.ghost(
+        key: const ValueKey<String>('fs-status-sign-out'),
+        label: 'Sign out of this phone',
+        onPressed: () async {
+          try {
+            await ref.read(sessionActionsProvider).signOut();
+          } catch (_) {
+            // Still signed in: the button stays, and he can try again.
+          }
+        },
       ),
     );
   }

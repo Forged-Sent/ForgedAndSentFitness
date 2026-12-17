@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'active_store.dart';
 import 'local_store.dart';
 import 'open_local_store_web.dart'
     if (dart.library.io) 'open_local_store_native.dart'
@@ -23,11 +26,26 @@ typedef StartupStore = ({LocalStore store, bool storageFailed});
 /// because his database file is corrupt, the app still starts: with a
 /// store that keeps nothing, and `storageFailed` set, so the app opens on
 /// the status page and says that nothing is saved.
+///
+/// A file that has not opened within [ActiveStore.openWait] counts as one
+/// that cannot be opened, so the start never waits without end. In that
+/// state the app opens no file again until it is started again; if the file
+/// opens late after all, that handle is closed unused.
 Future<StartupStore> openLocalStoreOrFallback([
   Future<LocalStore> Function() open = openLocalStore,
 ]) async {
   try {
-    return (store: await open(), storageFailed: false);
+    final opening = open();
+    final store = await opening.timeout(
+      ActiveStore.openWait,
+      onTimeout: () {
+        unawaited(
+          opening.then((late) => late.close()).catchError((Object _) {}),
+        );
+        throw const StoreStalled();
+      },
+    );
+    return (store: store, storageFailed: false);
   } catch (_) {
     return (store: LocalStore.inMemory(), storageFailed: true);
   }

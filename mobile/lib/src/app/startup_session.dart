@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import '../features/session/application/session.dart';
 import 'active_store.dart';
 import 'local_store.dart';
@@ -25,6 +27,10 @@ bool startupMatches(StartupStore startup, SessionState session) =>
 /// that, the app starts on a store of nobody, which keeps nothing and
 /// reads as opening, and follows the session from there (H3 of pull
 /// request 172), so it never starts on the previous owner's file.
+///
+/// A file no longer wanted that does not close within [ActiveStore.openWait]
+/// is not waited for: the app starts as when no file can be opened, and
+/// opens none until it is started again, so none is opened beside it.
 Future<StartupStore> openStartupForSession(
   SessionState Function() current,
   Future<StartupStore> Function(SessionState session) open, {
@@ -33,7 +39,11 @@ Future<StartupStore> openStartupForSession(
   var startup = await open(current());
   for (var tries = 0; ; tries++) {
     if (startupMatches(startup, current())) return startup;
-    await startup.store.close();
+    try {
+      await startup.store.close().timeout(ActiveStore.openWait);
+    } on TimeoutException {
+      return (store: LocalStore.inMemory(), storageFailed: true);
+    }
     if (tries == reopens) {
       return (
         store: LocalStore.inMemory(ownerId: ActiveStore.nobodyOwner),

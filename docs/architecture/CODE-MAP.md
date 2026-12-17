@@ -170,6 +170,7 @@ flowchart LR
     N9 --> N78
     N9 --> N87
     N9 --> N89
+    N10 --> N6
     N10 --> N9
     N11 --> N9
     N11 --> N53
@@ -628,6 +629,7 @@ flowchart LR
 - class _SessionStartFailedAppState
 - fn _retry()
 - class FoundationHomeScreen
+- class _StatusSignOut
 
 ### mobile/lib/src/app/fs_router.dart
 

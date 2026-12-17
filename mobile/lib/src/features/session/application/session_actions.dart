@@ -178,7 +178,7 @@ class SessionActions {
     return _settleNow();
   }
 
-  Future<void> _settleNow({bool quietly = false}) {
+  Future<void> _settleNow() {
     final session = _ref.read(currentSessionProvider);
     if (session is! SignedIn) {
       _setState(AccountAgreement.notKnown);
@@ -188,12 +188,11 @@ class SessionActions {
     if (_signingIn == session.uid) return Future<void>.value();
     final store = _ownStore(session.uid);
     if (store == null) return Future<void>.value();
-    return _settling[store] ??= _settle(store, session.uid, quietly: quietly)
-        .whenComplete(() {
-          // A block, not an arrow: the removed value is this very future, and
-          // whenComplete would wait for it.
-          _settling.remove(store);
-        });
+    return _settling[store] ??= _settle(store, session.uid).whenComplete(() {
+      // A block, not an arrow: the removed value is this very future, and
+      // whenComplete would wait for it.
+      _settling.remove(store);
+    });
   }
 
   final Map<LocalStore, Future<void>> _settling =
@@ -221,17 +220,13 @@ class SessionActions {
   }
 
   /// Settles with nobody waiting for it: what fails is told by the state.
-  /// Already past the terms in this run, he is not taken off the page he is
-  /// on because a try behind it could not read his file: it is tried again,
-  /// and [SendGate] reads the file for itself.
-  void _settleAgain() =>
-      unawaited(_settleNow(quietly: true).catchError((Object _) {}));
+  void _settleAgain() => unawaited(_settleNow().catchError((Object _) {}));
 
-  Future<void> _settle(
-    LocalStore store,
-    String uid, {
-    required bool quietly,
-  }) async {
+  /// Already past the terms in this run, he is not taken off the page he is
+  /// on, where he may be writing, because his file could not be read this
+  /// time, on a planned try or on coming back to the app: it is tried again,
+  /// and [SendGate] reads the file for itself.
+  Future<void> _settle(LocalStore store, String uid) async {
     try {
       await _inTurn(store, () async {
         final version = _ref.read(termsVersionProvider);
@@ -292,7 +287,7 @@ class SessionActions {
       });
     } catch (_) {
       if (_stores.isShownAndReady(store)) {
-        if (quietly && _ref.read(accountAgreementProvider).settledFor(uid)) {
+        if (_ref.read(accountAgreementProvider).settledFor(uid)) {
           _planRetry(owed: true);
         } else {
           _setState(AccountAgreement(uid, AccountAgreementState.unreadable));
