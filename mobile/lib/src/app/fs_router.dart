@@ -6,7 +6,10 @@ import '../design/fs_shell.dart';
 import '../features/devotional/presentation/devotional_page.dart';
 import '../features/journal/presentation/journal_entry_page.dart';
 import '../features/journal/presentation/journal_page.dart';
+import '../features/session/presentation/email_pages.dart';
+import '../features/session/presentation/sign_in_page.dart';
 import '../features/settings/presentation/settings_page.dart';
+import '../features/terms/presentation/terms_page.dart';
 import '../features/today/presentation/today_page.dart';
 import '../features/workout/presentation/train_page.dart';
 import '../features/workout/presentation/workout_page.dart';
@@ -32,21 +35,50 @@ import 'tab_pages.dart';
 ///
 /// If a start-up check failed, the app opens on the status page so the
 /// reason is on screen. It never falls back to a cloud connection.
+///
+/// Before all of it stands the first-launch terms page (FNS-005, S4a-Q1):
+/// while [termsAgreed] says the phone holds no agreement to the current
+/// version of the terms, every location leads to it, and it leads nowhere
+/// else. [refresh] tells the router when that changes.
 GoRouter buildFsRouter({
   required String mode,
   required String? startupError,
   required bool storageFailed,
+  required bool Function() termsAgreed,
+  required bool Function() signInAssented,
+  required Listenable refresh,
 }) {
   final destinations = <FsShellDestination>[
     for (final destination in ShellDestinations.all)
       FsShellDestination(label: destination.label, icon: destination.icon),
   ];
+  final home = startupError == null && !storageFailed
+      ? ShellDestinations.todayPath
+      : ShellDestinations.statusPath;
 
   return GoRouter(
-    initialLocation: startupError == null && !storageFailed
-        ? ShellDestinations.todayPath
-        : ShellDestinations.statusPath,
+    initialLocation: home,
+    refreshListenable: refresh,
+    redirect: (BuildContext context, GoRouterState state) {
+      final onTerms = state.matchedLocation == ShellDestinations.termsPath;
+      if (!termsAgreed()) return onTerms ? null : ShellDestinations.termsPath;
+      if (onTerms) return home;
+      // The email screens are a way in, behind the 18+ terms box of the
+      // sign-in screen: without it ticked, they lead back there.
+      final location = state.matchedLocation;
+      final email =
+          location == ShellDestinations.emailSignInPath ||
+          location == ShellDestinations.createAccountPath;
+      if (email && !signInAssented()) return ShellDestinations.signInPath;
+      return null;
+    },
     routes: <RouteBase>[
+      GoRoute(
+        path: ShellDestinations.termsPath,
+        builder: (BuildContext context, GoRouterState state) {
+          return TermsPage(onAgreed: () => context.go(home));
+        },
+      ),
       StatefulShellRoute.indexedStack(
         builder:
             (
@@ -113,9 +145,61 @@ GoRouter buildFsRouter({
                             context.go(ShellDestinations.statusPath),
                         onOpenJournal: () =>
                             context.go(ShellDestinations.journalPath),
+                        onSignIn: () =>
+                            context.go(ShellDestinations.signInPath),
                       );
                     },
                     routes: <RouteBase>[
+                      GoRoute(
+                        path: 'sign-in',
+                        builder: (BuildContext context, GoRouterState state) {
+                          return SignInPage(
+                            onBack: () =>
+                                context.go(ShellDestinations.settingsPath),
+                            onSignedIn: () =>
+                                context.go(ShellDestinations.todayPath),
+                            onEmail: () =>
+                                context.go(ShellDestinations.emailSignInPath),
+                          );
+                        },
+                        routes: <RouteBase>[
+                          GoRoute(
+                            path: 'email',
+                            builder:
+                                (BuildContext context, GoRouterState state) {
+                                  return EmailSignInPage(
+                                    onBack: () => context.go(
+                                      ShellDestinations.signInPath,
+                                    ),
+                                    onSignedIn: () =>
+                                        context.go(ShellDestinations.todayPath),
+                                    onCreateAccount: () => context.go(
+                                      ShellDestinations.createAccountPath,
+                                    ),
+                                  );
+                                },
+                            routes: <RouteBase>[
+                              GoRoute(
+                                path: 'create',
+                                builder:
+                                    (
+                                      BuildContext context,
+                                      GoRouterState state,
+                                    ) {
+                                      return CreateAccountPage(
+                                        onBack: () => context.go(
+                                          ShellDestinations.emailSignInPath,
+                                        ),
+                                        onSignedIn: () => context.go(
+                                          ShellDestinations.todayPath,
+                                        ),
+                                      );
+                                    },
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
                       GoRoute(
                         path: 'status',
                         builder: (BuildContext context, GoRouterState state) {

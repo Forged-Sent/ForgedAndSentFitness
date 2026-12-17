@@ -101,13 +101,14 @@ class UpgradeLiftingDayClock implements Clock {
 Future<Clock> startOlderAppOnLiftingDay(WidgetTester tester) async {
   final clock = UpgradeLiftingDayClock();
   final (:store, :storageFailed) = await openLocalStoreOrFallback();
+  expect(storageFailed, isFalse, reason: 'the older build must open its file');
   runApp(
     ProviderScope(
       overrides: [
         localStoreProvider.overrideWithValue(store),
         clockProvider.overrideWithValue(clock),
       ],
-      child: ForgedSentApp(storageFailed: storageFailed),
+      child: const ForgedSentApp(),
     ),
   );
   await tester.pumpAndSettle();

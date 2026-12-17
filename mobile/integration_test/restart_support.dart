@@ -40,7 +40,8 @@ Finder scrollableOf(Type page) =>
 /// lets its first frames settle. It does not wait for any page.
 ///
 /// With no [clock] it is `main()`, which is `startApp()` with the phone's
-/// own clock. A test clock is refused by a release build (`clockForStart`
+/// own clock, and with an agreement to the current terms kept on the
+/// phone first (`termsAgreedForStart` in `main.dart`). A test clock is refused by a release build (`clockForStart`
 /// in `main.dart`); these tests run in debug mode.
 ///
 /// **Every device test starts the app here,** or in
@@ -51,8 +52,15 @@ Finder scrollableOf(Type page) =>
 /// the app starts in every device test is written once in each of those
 /// three, and `test/device_walk/app_start_test.dart` fails if a test
 /// starts the app anywhere else.
-Future<void> launchApp(WidgetTester tester, {Clock? clock}) async {
-  await app.startApp(testClock: clock);
+Future<void> launchApp(
+  WidgetTester tester, {
+  Clock? clock,
+  bool termsAgreed = true,
+}) async {
+  // Unless [termsAgreed] is false, as in the terms tests, the phone holds
+  // an agreement to the current terms (S4a slice 2's seam), so the
+  // first-launch terms page does not stand before Today.
+  await app.startApp(testClock: clock, testTermsAgreed: termsAgreed);
   await tester.pumpAndSettle();
 }
 

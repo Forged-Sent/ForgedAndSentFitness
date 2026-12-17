@@ -36,6 +36,44 @@ void main() {
       expect(await settings.restAlertAsked(), isTrue);
       expect(await settings.watchShowPreviewPoints().first, isFalse);
     });
+
+    test('a refused agreement: the mark takes the place of the note that '
+        'names its version, and only a record takes the mark away', () async {
+      final settings = await create();
+      expect(await settings.mustAgreeAgain(), isFalse);
+
+      await settings.setOwedAgreement('v2');
+      await settings.markAgreementRefused('v1');
+      expect(await settings.mustAgreeAgain(), isTrue);
+      expect(await settings.owedAgreement(), 'v2');
+      await settings.markAgreementRefused('v2');
+      expect(await settings.owedAgreement(), isNull);
+
+      await settings.setOwedAgreement('v3');
+      await settings.clearOwedAgreement('v3');
+      expect(await settings.mustAgreeAgain(), isTrue);
+
+      await settings.markAgreementRecorded('v3');
+      expect(await settings.mustAgreeAgain(), isFalse);
+      expect(await settings.recordedAgreement(), 'v3');
+    });
+
+    test('two versions owed at once: both notes are kept, in the order he '
+        'agreed, and each is taken away on its own', () async {
+      final settings = await create();
+      expect(await settings.owedAgreements(), isEmpty);
+      await settings.setOwedAgreement('v1');
+      await settings.setOwedAgreement('v2');
+      await settings.setOwedAgreement('v2');
+      expect(await settings.owedAgreements(), <String>['v1', 'v2']);
+
+      await settings.markAgreementRecorded('v2');
+      expect(await settings.owedAgreements(), <String>['v1']);
+      await settings.clearOwedAgreement('v2');
+      expect(await settings.owedAgreements(), <String>['v1']);
+      await settings.clearOwedAgreement('v1');
+      expect(await settings.owedAgreement(), isNull);
+    });
   }
 
   group('MemorySettingsRepository', () {
@@ -64,6 +102,23 @@ void main() {
       final reopened = await openLocalStoreIn(folder, background: false);
       addTearDown(reopened.close);
       expect(await reopened.settings.restAlertAsked(), isTrue);
+    });
+
+    test('he must agree again, close the database, reopen: still so', () async {
+      final folder = await Directory.systemTemp.createTemp('fs-agree-test-');
+      addTearDown(() async {
+        if (await folder.exists()) await folder.delete(recursive: true);
+      });
+
+      final first = await openLocalStoreIn(folder, background: false);
+      await first.settings.setOwedAgreement('v1');
+      await first.settings.markAgreementRefused('v1');
+      await first.close();
+
+      final reopened = await openLocalStoreIn(folder, background: false);
+      addTearDown(reopened.close);
+      expect(await reopened.settings.mustAgreeAgain(), isTrue);
+      expect(await reopened.settings.owedAgreement(), isNull);
     });
   });
 }
