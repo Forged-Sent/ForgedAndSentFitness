@@ -791,6 +791,26 @@ void main() {
       expect(stored.last.sets, hasLength(3));
     });
 
+    testWidgets('a change to its set that comes after the tap on Remove, '
+        'before the page is drawn again, is not sent behind the removal', (
+      tester,
+    ) async {
+      final (app, index) = await _withCurl(tester);
+      final workouts = app.store.workouts as TestWorkoutRepository;
+      await showOnWorkoutPage(tester, _removeExercise(index));
+      // The row as it is drawn now, with the callback its box calls.
+      final dynamic row = tester.widget(_key('fs-set-$index-0'));
+      workouts.hold();
+      await tester.tap(_removeExercise(index));
+      // No frame yet: the box is still the open one.
+      // ignore: avoid_dynamic_calls
+      row.onReps(9.0);
+      workouts.release();
+      await tester.pumpAndSettle();
+      expect(await _stored(app, tester), hasLength(index));
+      expect(workouts.repsSent, 0);
+    });
+
     testWidgets('he types in it, leaves, comes back and removes it before '
         'what he typed is stored, and that fails: it is kept, and he is told', (
       tester,

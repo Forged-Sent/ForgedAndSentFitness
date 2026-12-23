@@ -226,8 +226,12 @@ class TestWorkoutRepository extends MemoryWorkoutRepository {
   /// How often the store was asked to remove an exercise.
   int exerciseRemovals = 0;
 
+  /// How often reps were sent to the store.
+  int repsSent = 0;
+
   @override
   Future<void> setReps(String setId, int? reps) async {
+    repsSent++;
     await _held?.future;
     _refuse();
     return super.setReps(setId, reps);

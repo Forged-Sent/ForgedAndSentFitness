@@ -1190,6 +1190,7 @@ flowchart LR
 - fn _isNewDay()
 - fn _finish()
 - fn _boxesClosed()
+- fn _takes()
 - fn _finishNow()
 - fn _toTop()
 - fn _noteTopHeight()

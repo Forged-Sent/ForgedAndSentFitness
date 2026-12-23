@@ -486,12 +486,16 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
   /// of them may yet fail. He can type another while it waits, so it waits
   /// until none is left.
   Future<bool> _setChangesStored() async {
+    // Taken before the first wait: he may leave the page meanwhile, and a
+    // page that is gone has no day to ask for.
+    final day = widget.day;
+    final writes = _writes;
     Future<void> answered;
     do {
       answered = _answered;
       await answered;
       // And for those made on an earlier opening of this page.
-      await _writes.settled(widget.day);
+      await writes.settled(day);
     } while (!identical(answered, _answered));
     // One of those may have failed after that page was left: it holds
     // Finish up here as it would have there, and the page says so.
@@ -693,6 +697,8 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
       _busy = true;
       _finishing = true;
     });
+    final tapped = _sessionId;
+    final writes = _writes;
     try {
       await _finishNow(at: at, sessionId: sessionId);
     } catch (_) {
@@ -700,6 +706,9 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
       if (mounted) {
         setState(() => _mark(_finishChange, saved: false));
         _toTop();
+      } else {
+        // He has left: the next opening says so.
+        writes.failedFor(tapped, _finishChange);
       }
     } finally {
       // Whichever way it ended. After a finish that was stored the boxes
@@ -731,6 +740,30 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
   /// The day of the workout being discarded from Train, as [build] last
   /// read it, or null.
   LocalDate? _discarding;
+
+  /// Whether [set] still takes a change, asked at the moment the change
+  /// comes and not when the row was drawn: a box is closed by the next
+  /// drawing of the page, and a change can come before that. One that
+  /// came after its row's removal, a finish or a discard was sent to the
+  /// store would take its turn behind it, and the store would drop it
+  /// without a word.
+  ///
+  /// Not closed while Finish is still making sure of what he entered
+  /// ([_finishing]): what he typed last is stored first, then the finish.
+  bool _takes(
+    WorkoutSession session,
+    SessionExercise exercise,
+    SessionSet set,
+  ) {
+    if (!mounted) return false;
+    final leaving = ref.read(exercisesLeavingProvider);
+    return _finished != session.id &&
+        !_writes.finishing.value.contains(session.id) &&
+        ref.read(workoutBeingDiscardedProvider) != session.day &&
+        !_removing.contains(set.id) &&
+        !leaving.contains(set.id) &&
+        !leaving.contains(exercise.id);
+  }
 
   Future<void> _finishNow({DateTime? at, String? sessionId}) async {
     // A workout is locked as the store holds it, so two things come first.
@@ -1095,6 +1128,8 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
               onRemove: _removeSet,
               onRemoveExercise: _removeExercise,
               closed: _boxesClosed(session),
+              takes: (SessionSet set) =>
+                  _takes(session, session.exercises[i], set),
               leaving: _leaving.contains(session.exercises[i].id),
               model: _model,
               // Once he has entered something in an exercise he no longer
@@ -1616,10 +1651,15 @@ class _LiveExercise extends StatelessWidget {
     required this.onRemove,
     required this.onRemoveExercise,
     required this.closed,
+    required this.takes,
     required this.leaving,
     required this.model,
     required this.track,
   });
+
+  /// Whether a set still takes a change, asked at the moment the change
+  /// comes: see [_WorkoutPageState._takes].
+  final bool Function(SessionSet set) takes;
 
   /// The exercise's place on the page, for the keys tests find rows by.
   final int index;
@@ -1717,10 +1757,12 @@ class _LiveExercise extends StatelessWidget {
             child: _TickRow(
               index: index,
               exercise: exercise,
-              onChanged: (bool ticked) => track(
-                _tickChange(exercise.sets.first),
-                model.setTicked(exercise.sets.first.id, ticked: ticked),
-              ),
+              onChanged: (bool ticked) => !takes(exercise.sets.first)
+                  ? null
+                  : track(
+                      _tickChange(exercise.sets.first),
+                      model.setTicked(exercise.sets.first.id, ticked: ticked),
+                    ),
             ),
           )
         else ...<Widget>[
@@ -1744,14 +1786,20 @@ class _LiveExercise extends StatelessWidget {
                   set: exercise.sets[i],
                   previous: last?.at(exercise.sets[i].position),
                   needsFixing: needsFixing.contains(exercise.sets[i].id),
-                  onReps: (double? reps) => track(
-                    _repsChange(exercise.sets[i]),
-                    model.setReps(exercise.sets[i].id, reps?.round()),
-                  ),
-                  onWeight: (double? weight) => track(
-                    _weightChange(exercise.sets[i]),
-                    model.setWeight(exercise.sets[i].id, weight),
-                  ),
+                  onReps: (double? reps) {
+                    if (!takes(exercise.sets[i])) return;
+                    track(
+                      _repsChange(exercise.sets[i]),
+                      model.setReps(exercise.sets[i].id, reps?.round()),
+                    );
+                  },
+                  onWeight: (double? weight) {
+                    if (!takes(exercise.sets[i])) return;
+                    track(
+                      _weightChange(exercise.sets[i]),
+                      model.setWeight(exercise.sets[i].id, weight),
+                    );
+                  },
                 ),
               ),
             ),
