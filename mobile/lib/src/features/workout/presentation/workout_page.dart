@@ -26,6 +26,7 @@ import '../domain/exercise_choice.dart';
 import '../domain/prescription.dart';
 import '../domain/workout_session.dart';
 import 'add_exercise_sheet.dart';
+import 'train_view_model.dart' show workoutBeingDiscardedProvider;
 import 'workout_prayer_dialog.dart';
 import 'workout_view_model.dart';
 
@@ -62,7 +63,7 @@ const String restAlertsOnTimeSetting = 'Alarms & reminders';
 /// The names the page keeps a change by while it is not stored. A set's
 /// and an exercise's ids are in theirs, so each is told apart.
 const String _startChange = 'start';
-const String _finishChange = 'finish';
+const String _finishChange = finishChange;
 
 /// Opening the list he adds an exercise from. The add itself is not one:
 /// its sheet stays open until it is stored, and says so if it is not.
@@ -273,6 +274,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
     super.initState();
     _openedOn = ref.read(todayDateProvider);
     _writes = ref.read(workoutWritesProvider);
+    _scroll.addListener(_noteSaidOnceDrawn);
     _lifecycle;
     ref.listenManual<AsyncValue<WorkoutView>>(
       workoutViewModelProvider(widget.day),
@@ -287,10 +289,38 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
   /// is drawn.
   bool _opened = false;
 
-  /// What of [_unsaved] the page has drawn: what it has said to him. A
-  /// failure that comes after his tap on Back and before the page is gone
-  /// is never drawn, and is kept for the next opening.
-  Set<String> _said = const <String>{};
+  /// The failures the page has said to him, each by its number in
+  /// [WorkoutWrites.failures]: the ones that stood while the notice was on
+  /// the screen. Not one that came after his tap on Back, when nothing
+  /// more is drawn, nor one whose notice, at the top of the page, he never
+  /// scrolled to. Those are kept for the next opening.
+  Map<String, int> _said = const <String, int>{};
+
+  /// Finds the notice on the screen: see [_noteSaid].
+  final GlobalKey _noticeKey = GlobalKey();
+
+  /// A scroll is heard before the page is laid out where it now stands,
+  /// and the notice may not be built yet: look once that frame is drawn.
+  void _noteSaidOnceDrawn() {
+    if (_unsaved.isEmpty) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _noteSaid());
+  }
+
+  /// After a frame and after a scroll: if the notice is on the screen now,
+  /// what it stands for has been said.
+  void _noteSaid() {
+    if (!mounted || _unsaved.isEmpty) return;
+    final notice = _noticeKey.currentContext?.findRenderObject();
+    if (notice is! RenderBox || !notice.attached || !notice.hasSize) return;
+    final top = notice.localToGlobal(Offset.zero).dy;
+    final screen = MediaQuery.sizeOf(context).height;
+    if (top + notice.size.height <= 0 || top >= screen) return;
+    _said = <String, int>{
+      for (final MapEntry(key: change, value: number)
+          in _writes.failures(_sessionId).entries)
+        if (_unsaved.contains(change)) change: number,
+    };
+  }
 
   /// What of [_unsaved] was taken from an earlier opening of this page,
   /// and not attempted on this one. A later attempt of that opening, still
@@ -317,12 +347,14 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
         _unsaved.addAll(earlier);
         _inherited.addAll(earlier);
         if (_opened && mounted) setState(() {});
-        // The earlier opening may have typed in the same box again, and
-        // that attempt may still be waiting its turn.
-        unawaited(
-          _writes.settled(widget.day).then((_) => _dropEarlierNowStored()),
-        );
       }
+      // A change of an earlier opening may still be waiting its turn. It
+      // may store what failed before, or fail now: either way this page
+      // says what is so as soon as it has had its turn, before he does
+      // anything.
+      unawaited(
+        _writes.settled(widget.day).then((_) => _takeEarlierFailures()),
+      );
     }
     if (widget.finishNow != null) _finishOnceLoaded(view);
   }
@@ -380,8 +412,8 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
   @override
   void dispose() {
     // What this page said did not save is forgotten as he leaves it. What
-    // failed since it last drew is not: he was never told.
-    _writes.forget(_unsaved.intersection(_said));
+    // he was never told of is not: see [_said].
+    _writes.forgetSaid(_said);
     _lifecycle.dispose();
     _scroll.dispose();
     super.dispose();
@@ -654,10 +686,18 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
   String? _finished;
 
   /// Whether the set boxes and ticks of [session] take nothing now.
+  ///
+  /// Nor while it is being discarded from Train: what he typed would take
+  /// its turn behind the deletion and be lost without a word.
   bool _boxesClosed(WorkoutSession session) =>
       _finishing ||
       _finished == session.id ||
-      _finishingElsewhere.contains(session.id);
+      _finishingElsewhere.contains(session.id) ||
+      _discarding == session.day;
+
+  /// The day of the workout being discarded from Train, as [build] last
+  /// read it, or null.
+  LocalDate? _discarding;
 
   Future<void> _finishNow({DateTime? at, String? sessionId}) async {
     // A workout is locked as the store holds it, so two things come first.
@@ -797,7 +837,8 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
     final alertsLate = ref.watch(restAlertsLateProvider).value ?? false;
     _leaving = ref.watch(exercisesLeavingProvider);
     _finishingElsewhere = ref.watch(workoutsFinishingProvider);
-    _said = <String>{..._unsaved};
+    _discarding = ref.watch(workoutBeingDiscardedProvider);
+    _noteSaidOnceDrawn();
     // A finish asked for on an earlier opening that was not stored: this
     // page is the one that can say so.
     ref.listen(workoutsFinishingProvider, (Set<String>? before, after) {
@@ -912,11 +953,14 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
           live: true,
         ),
       if (_unsaved.isNotEmpty)
-        _Notice(
-          workoutSaveFailedNotice,
-          key: const ValueKey<String>('fs-workout-save-failed'),
-          color: colors.danger,
-          live: true,
+        KeyedSubtree(
+          key: _noticeKey,
+          child: _Notice(
+            workoutSaveFailedNotice,
+            key: const ValueKey<String>('fs-workout-save-failed'),
+            color: colors.danger,
+            live: true,
+          ),
         ),
       if (view.canStart) ...<Widget>[
         const SizedBox(

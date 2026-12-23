@@ -691,8 +691,8 @@ void main() {
       expect((await _stored(app, tester)).last.sets.first.reps, 10);
     });
 
-    testWidgets('what he typed in it fails once he is back on the page: the '
-        'first tap on Remove exercise keeps it and says so', (tester) async {
+    testWidgets('what he typed in it fails once he is back on the page: he '
+        'is told at once, and Remove exercise is not offered', (tester) async {
       final (app, index) = await _withCurl(tester);
       final workouts = app.store.workouts as TestWorkoutRepository;
       workouts.hold();
@@ -702,14 +702,16 @@ void main() {
       workouts.failNextWrite = true;
       workouts.release();
       await tester.pumpAndSettle();
-
-      await showOnWorkoutPage(tester, _removeExercise(index));
-      await tester.tap(_removeExercise(index));
-      await tester.pumpAndSettle();
-      expect(await _stored(app, tester), hasLength(index + 1));
+      // He is told as soon as it has failed, before he does anything.
       tester.state<ScrollableState>(workoutScrollable).position.jumpTo(0);
       await tester.pumpAndSettle();
       expect(_saveFailed, findsOneWidget);
+
+      // The exercise holds something that is not stored: it cannot be
+      // removed, as on the page it was typed on.
+      await showOnWorkoutPage(tester, repsField(index, 0));
+      expect(_removeExercise(index), findsNothing);
+      expect(await _stored(app, tester), hasLength(index + 1));
     });
 
     testWidgets('a set he added: he types in it, leaves, comes back and '

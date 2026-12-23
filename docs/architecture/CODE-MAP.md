@@ -1171,6 +1171,8 @@ flowchart LR
 - class WorkoutPage
 - class _WorkoutPageState
 - fn initState()
+- fn _noteSaidOnceDrawn()
+- fn _noteSaid()
 - fn _loaded()
 - fn _dropEarlierNowStored()
 - fn _takeEarlierFailures()
@@ -1244,6 +1246,7 @@ flowchart LR
 - fn add()
 - fn Function()
 - fn settled()
+- fn forgetSaid()
 - fn forget()
 - fn discarded()
 - fn waiting()

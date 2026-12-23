@@ -198,7 +198,13 @@ class WorkoutWrites {
   /// attempt could not be stored, by the names in [SetChange]. By the id
   /// and not the day: a workout started on the same day after this one was
   /// discarded is another workout, and inherits nothing of it.
-  final Map<String, Set<String>> _failed = <String, Set<String>>{};
+  ///
+  /// Each is kept with the number of the failure it is from, counted over
+  /// all of them. A page that told him of one forgets that one as it is
+  /// left ([forgetSaid]); the same change failing again later is another
+  /// failure, with another number, and he has not been told of it.
+  final Map<String, Map<String, int>> _failed = <String, Map<String, int>>{};
+  int _failures = 0;
 
   /// Queues [write] behind every change already made to the session of
   /// [day]. True if it was stored. A write that fails does not stop the
@@ -220,8 +226,15 @@ class WorkoutWrites {
         .then<bool>((_) => true, onError: (Object _) => false)
         .then((bool saved) {
           if (change != null && sessionId != null) {
-            final failed = _failed.putIfAbsent(sessionId, () => <String>{});
-            saved ? failed.remove(change) : failed.add(change);
+            final failed = _failed.putIfAbsent(
+              sessionId,
+              () => <String, int>{},
+            );
+            if (saved) {
+              failed.remove(change);
+            } else {
+              failed[change] = ++_failures;
+            }
             if (failed.isEmpty) _failed.remove(sessionId);
           }
           return saved;
@@ -243,7 +256,23 @@ class WorkoutWrites {
   /// attempt could not be stored, and which no page has said so about and
   /// been left since. None for a null id.
   Set<String> failed(String? sessionId) =>
-      Set<String>.unmodifiable(_failed[sessionId] ?? const <String>{});
+      Set<String>.unmodifiable(_failed[sessionId]?.keys ?? const <String>[]);
+
+  /// The same, each with the number of the failure it is from.
+  Map<String, int> failures(String? sessionId) => Map<String, int>.unmodifiable(
+    _failed[sessionId] ?? const <String, int>{},
+  );
+
+  /// Forgets the failures in [said], by their numbers: the page that said
+  /// they did not save is being left, as it always has (the boxes then
+  /// show what is stored, and that is what he finishes). One that failed
+  /// again since has another number and is kept: he was not told of it.
+  void forgetSaid(Map<String, int> said) {
+    _failed.removeWhere((String _, Map<String, int> failed) {
+      failed.removeWhere((String change, int number) => said[change] == number);
+      return failed.isEmpty;
+    });
+  }
 
   /// Forgets [changes], whichever session they were made in: a page that
   /// said they did not save is being left, as it always has (the boxes
@@ -252,8 +281,8 @@ class WorkoutWrites {
   /// it names one set of one session.
   void forget(Iterable<String> changes) {
     final names = changes.toSet();
-    _failed.removeWhere((String _, Set<String> failed) {
-      failed.removeAll(names);
+    _failed.removeWhere((String _, Map<String, int> failed) {
+      failed.removeWhere((String change, int _) => names.contains(change));
       return failed.isEmpty;
     });
   }
@@ -270,6 +299,11 @@ class WorkoutWrites {
 /// stored: its reps or seconds, its weight, its tick. They are the same on
 /// every opening of the workout page, so a failure one page saw happen is
 /// known by the next ([WorkoutWrites.failed]).
+/// The name a Finish is known by while it is not stored. Like a set's, it
+/// is the same on every opening of the page: a Finish that fails after he
+/// has left is said on the page he opens next.
+const String finishChange = 'finish';
+
 abstract final class SetChange {
   /// How every one of these names begins.
   static const String prefix = 'set:';
@@ -963,7 +997,10 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
     final now = at ?? ref.read(clockProvider).now();
     final finishing = ref.read(workoutsFinishingProvider.notifier);
     finishing._add(session.id);
-    final saved = await _write(() => workouts.finishSession(session.id, now));
+    final saved = await _write(
+      () => workouts.finishSession(session.id, now),
+      change: finishChange,
+    );
     if (!saved) finishing._stays(session.id);
     // A rest left running stops with the workout, and its alert with it.
     unawaited(alerts.sync());
