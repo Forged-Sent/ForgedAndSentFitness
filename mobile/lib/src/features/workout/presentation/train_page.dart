@@ -91,6 +91,7 @@ class TrainPage extends ConsumerWidget {
                     _TodayCard(
                       view: view,
                       onOpen: () => onOpenWorkout(view.today.date),
+                      discarding: ref.watch(workoutBeingDiscardedProvider),
                     ),
                     const SizedBox(height: FsSpacing.block),
                     _WeekCard(
@@ -348,10 +349,18 @@ class _DiscardDialog extends StatelessWidget {
 /// Today: the date, where the day stands, and the session to open. The
 /// prototype's `.day-panel`.
 class _TodayCard extends StatelessWidget {
-  const _TodayCard({required this.view, required this.onOpen});
+  const _TodayCard({
+    required this.view,
+    required this.onOpen,
+    required this.discarding,
+  });
 
   final TrainView view;
   final VoidCallback onOpen;
+
+  /// The day of the workout being discarded, or null. If the phone's date
+  /// has gone back to it, today's row would open that workout: it does not.
+  final LocalDate? discarding;
 
   @override
   Widget build(BuildContext context) {
@@ -401,7 +410,7 @@ class _TodayCard extends StatelessWidget {
               title: today.title,
               subtitle: detail,
               mark: today.done ? FsRowMark.check : FsRowMark.chevron,
-              onTap: onOpen,
+              onTap: today.date == discarding ? null : onOpen,
             )
           else
             Text(

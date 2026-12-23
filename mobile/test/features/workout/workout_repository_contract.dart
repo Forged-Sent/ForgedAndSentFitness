@@ -545,6 +545,77 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
         expect(kept.sourceOf(nov9.addDays(1)), nov9.addDays(1));
       });
 
+      test('a workout started under a trade, finished or not, is the '
+          'same workout after the plan is replaced and put back, and its '
+          'day still shows the session it holds', () async {
+        await workouts.savePlan(ownerA, plan);
+        await workouts.changeWeekOrder(ownerA, nov9, (_, _) => traded);
+        NewSession under(String id, DateTime at, {required int planDay}) {
+          final plain = newSession(id, at);
+          return NewSession(
+            id: plain.id,
+            ownerId: plain.ownerId,
+            program: plain.program,
+            planDay: planDay,
+            planWeek: plain.planWeek,
+            title: 'Session $planDay',
+            sessionType: plain.sessionType,
+            minutes: plain.minutes,
+            startedAt: plain.startedAt,
+            finishEventId: plain.finishEventId,
+            exercises: plain.exercises,
+            weekOrder: traded,
+            weekOrderSeen: SeenWeekOrder(traded),
+          );
+        }
+
+        // Thursday holds Saturday's session, and is finished.
+        await workouts.startSession(
+          under('s1', DateTime(2026, 11, 12, 18), planDay: 3),
+        );
+        await workouts.setReps('s1-squat-s0', 5);
+        await workouts.finishSession('s1', DateTime(2026, 11, 12, 19));
+        // Next week: Monday and Wednesday traded, Monday started only.
+        final next = nov9.addDays(7);
+        final nextTraded = WeekOrder.planned(
+          next,
+          plan,
+        ).trade(next, next.addDays(2));
+        await workouts.changeWeekOrder(ownerA, next, (_, _) => nextTraded);
+        await workouts.startSession(
+          NewSession(
+            id: 's2',
+            ownerId: ownerA,
+            program: 'Forged',
+            planDay: 2,
+            planWeek: 2,
+            title: 'Session 2',
+            sessionType: 'Core',
+            minutes: 45,
+            startedAt: DateTime(2026, 11, 16, 18),
+            finishEventId: 's2-finish',
+            exercises: newSession('s2', DateTime(2026, 11, 16, 18)).exercises,
+            weekOrder: nextTraded,
+            weekOrderSeen: SeenWeekOrder(nextTraded),
+          ),
+        );
+
+        await workouts.savePlan(ownerA, other);
+        await workouts.savePlan(ownerA, plan);
+
+        final finished = (await session(nov12))!;
+        expect(finished.title, 'Session 3');
+        expect(finished.planDay, 3);
+        expect(finished.finished, isTrue);
+        final open = (await session(next))!;
+        expect(open.title, 'Session 2');
+        expect(open.finished, isFalse);
+        expect((await order(nov9))!.sourceOf(nov12), nov12.addDays(2));
+        expect((await order(nov9))!.sourceOf(nov12.addDays(2)), nov12);
+        expect((await order(next))!.sourceOf(next), next.addDays(2));
+        expect((await order(next))!.sourceOf(next.addDays(2)), next);
+      });
+
       test('the same plan saved again clears nothing', () async {
         await workouts.savePlan(ownerA, plan);
         await workouts.changeWeekOrder(ownerA, nov9, (_, _) => traded);

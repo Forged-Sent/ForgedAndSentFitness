@@ -1234,6 +1234,8 @@ flowchart LR
 ### mobile/lib/src/features/workout/presentation/workout_view_model.dart
 
 - fn inProgram()
+- fn tradable()
+- fn keepWeekOrder()
 - fn Function()
 - class PlannedLine
 - class WorkoutView

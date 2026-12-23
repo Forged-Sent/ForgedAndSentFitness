@@ -428,9 +428,10 @@ Android gave each inexact alarm a window of three quarters of the time that was 
 **How it is built**
 
 - **No change to the database.** One row in the phone's existing key and value settings table holds one week's trades, in the order he made them. The row stays after the week, so a past week is not rewritten. A row that cannot be read, or that would move his weekly rest day or a day outside the program, counts as no trade. A workout he has started stays in reach on Train and Today even then: the day shows the workout he started.
-- **A workout cannot start from an order that has changed.** If he traded the day after the workout was taken from the plan, the store starts nothing.
+- **A workout cannot start from an order that has changed.** The store starts a workout only if the row it holds is exactly the one the workout was taken from the plan under. If he traded any day of the week in between, it starts nothing.
+- **A session of the week is never on two days.** Each workout he has started says which session of the plan it is. If the row is lost, or does not count any more, the week is put in line with those workouts: the day with the workout shows that session, and the day it came from shows the other one. So the same session cannot be started a second time, and none drops out of the week.
 - **The store decides.** Which days may move is checked in the same step as the change. So a trade tapped after midnight, or after a workout was started, is refused and says so. One that cannot be stored changes nothing and says "That did not save. Try again."
-- **A change of plan sets trades aside.** The row names the plan it was made with (program, start, rest day, lifting days and fourth day) and counts only under that plan. There is no plan setup in the app yet. Clearing the trades for good when the plan changes, as the record asks, belongs to plan setup (FNS-007) and is not built.
+- **A change of plan sets trades aside.** The row names the plan it was made with (program, start, rest day, lifting days and fourth day) and counts only under that plan. When the store replaces his plan with a different one, it clears his trades in the same step, in every week, for good: putting the old plan back does not bring them back. A day with a workout on it, started or finished, keeps the session it shows, and so the trade that gave it. There is no plan setup in the app yet (FNS-007), so nothing in the app replaces a plan today; the store's own tests do.
 
 **Limits, stated plainly**
 

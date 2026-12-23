@@ -60,6 +60,13 @@ final storedWeekOrderProvider = StreamProvider.family<WeekOrder?, LocalDate>((
 /// more), the two days change over: the day with the workout shows the
 /// session it holds, and the other day shows what is left. So every
 /// session of the week stays on one day, and none can be started twice.
+///
+/// Only two days he could have traded change over: never his weekly rest
+/// day, and never a day the program does not reach. A workout on such a
+/// day is still shown on it, as any started workout is.
+///
+/// Whoever shows the result stores it too ([keepWeekOrder]), so it does
+/// not hang on the workout staying where it is.
 WeekOrder weekOrderUnder(
   WorkoutLibrary library,
   WorkoutPlan plan,
@@ -95,10 +102,12 @@ WeekOrder weekOrderUnder(
   for (final session in started) {
     final holds = (session.planWeek, session.planDay);
     if (sessionOf(session.day) != holds) {
-      for (var i = 0; i < 7; i++) {
+      bool tradable(LocalDate day) =>
+          day.weekday != plan.restWeekday && inProgram(day);
+      for (var i = 0; i < 7 && tradable(session.day); i++) {
         final other = monday.addDays(i);
         if (other == session.day || held.contains(other)) continue;
-        if (sessionOf(other) == holds) {
+        if (tradable(other) && sessionOf(other) == holds) {
           order = order.trade(session.day, other);
           break;
         }
@@ -107,6 +116,38 @@ WeekOrder weekOrderUnder(
     held.add(session.day);
   }
   return order;
+}
+
+/// Stores [order] as the week's order if it is not what the [stored] one
+/// comes to: it was brought into line with a workout already started
+/// ([weekOrderUnder]). From then on the store holds it like any trade, and
+/// it stays if that workout is discarded. Nothing is written over an order
+/// that has changed since [stored] was read. True unless a write was
+/// needed and was not made.
+Future<bool> keepWeekOrder(
+  LocalStore store,
+  WorkoutLibrary library,
+  WorkoutPlan plan,
+  WeekOrder? stored,
+  WeekOrder order,
+) async {
+  final counted = weekOrderUnder(
+    library,
+    plan,
+    order.monday,
+    stored,
+    sessions: const <WorkoutSession?>[],
+  );
+  if (order == counted) return true;
+  try {
+    return await store.workouts.changeWeekOrder(
+      store.ownerId,
+      order.monday,
+      (WeekOrder? now, Set<LocalDate> _) => now == stored ? order : null,
+    );
+  } catch (_) {
+    return false;
+  }
 }
 
 /// The workouts on the days of the week of [monday], read once: what
@@ -487,11 +528,15 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
         mondayOf(day),
       ),
     );
-    final planDay = library.dayFor(
+    final order = weekOrderUnder(
+      library,
       plan,
       day,
-      weekOrderUnder(library, plan, day, stored, sessions: sessions),
+      stored,
+      sessions: sessions,
     );
+    unawaited(keepWeekOrder(store, library, plan, stored, order));
+    final planDay = library.dayFor(plan, day, order);
     final plannedLabels = planDay.isTrain
         ? supersetLabels(
             planDay.workout!.superset,
@@ -526,7 +571,10 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
     ref.invalidate(workoutLibraryProvider);
     ref.invalidate(workoutPlanProvider);
     ref.invalidate(storedWeekOrderProvider(mondayOf(day)));
-    ref.invalidate(sessionForDayProvider(day));
+    // Every day of the week: the page is drawn from all seven.
+    for (var i = 0; i < 7; i++) {
+      ref.invalidate(sessionForDayProvider(mondayOf(day).addDays(i)));
+    }
     ref.invalidateSelf();
     await future.then<void>((_) {}, onError: (Object _) {});
   }
@@ -577,6 +625,20 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
       stored,
       sessions: sessions,
     );
+    // An order brought into line with a workout already started is stored
+    // first. The store then starts this workout only under that very
+    // order, and it holds whatever becomes of the other workout.
+    if (!await keepWeekOrder(store, library, plan, stored, order)) {
+      return StartOutcome.failed;
+    }
+    final counted = weekOrderUnder(
+      library,
+      plan,
+      day,
+      stored,
+      sessions: const <WorkoutSession?>[],
+    );
+    final seen = order == counted ? stored : order;
     final planDay = library.dayFor(plan, day, order);
     final workout = planDay.workout;
     if (!planDay.isTrain || workout == null) return StartOutcome.failed;
@@ -628,11 +690,12 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
           // The store compares it with what it holds then. A stored order
           // that does not count ([WeekOrder.holdsUnder]) is compared as it
           // is: it has not changed either.
-          weekOrder: stored?.scheduleKey == order.scheduleKey ? stored : order,
-          // And with the stored order itself, as it was read for this
-          // workout: one that has replaced it since may count where this
-          // one did not, and name the same day for another session.
-          weekOrderSeen: SeenWeekOrder(stored),
+          weekOrder: seen?.scheduleKey == order.scheduleKey ? seen : order,
+          // And with the stored order itself, as it was read (or just
+          // stored) for this workout: one that has replaced it since may
+          // count where this one did not, and name the same day for
+          // another session.
+          weekOrderSeen: SeenWeekOrder(seen),
         ),
       );
     } catch (_) {

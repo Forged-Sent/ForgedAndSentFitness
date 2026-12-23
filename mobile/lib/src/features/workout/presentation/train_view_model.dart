@@ -157,13 +157,15 @@ class TrainViewModel extends AsyncNotifier<TrainView> {
         ),
     };
     final todaySession = sessions[date];
+    final stored = await ref.watch(storedWeekOrderProvider(monday).future);
     final order = weekOrderUnder(
       library,
       plan,
       date,
-      await ref.watch(storedWeekOrderProvider(monday).future),
+      stored,
       sessions: sessions.values,
     );
+    unawaited(keepWeekOrder(store, library, plan, stored, order));
 
     TrainDay dayOf(LocalDate day) {
       final planDay = library.dayFor(plan, day, order);
@@ -294,10 +296,23 @@ class TrainViewModel extends AsyncNotifier<TrainView> {
       final library = await libraryLoading;
       final plan = await planLoading;
       final doneByDay = await doneLoading;
-      // The workouts of the week as they stood a moment before the store
-      // takes the change. One started since is not in them, and its day
-      // is not moved either: the store names it in `started`.
+      // An order brought into line with the workouts already started is
+      // stored first, in a step of its own. The change is then made on
+      // what the store holds in the same step as the change, and on
+      // nothing read before it: a workout started since was started
+      // under that stored order, and one discarded since leaves it as it
+      // is.
       final sessions = await Future.wait(sessionsLoading);
+      final before = await ref.read(
+        storedWeekOrderProvider(mondayOf(shown)).future,
+      );
+      await keepWeekOrder(
+        store,
+        library,
+        plan,
+        before,
+        weekOrderUnder(library, plan, shown, before, sessions: sessions),
+      );
       final stored = await store.workouts.changeWeekOrder(
         store.ownerId,
         mondayOf(shown),
@@ -307,7 +322,7 @@ class TrainViewModel extends AsyncNotifier<TrainView> {
             plan,
             shown,
             stored,
-            sessions: sessions,
+            sessions: const <WorkoutSession?>[],
           );
           final today = LocalDate.of(clock.now());
           // The week on the screen is not this week any more.
