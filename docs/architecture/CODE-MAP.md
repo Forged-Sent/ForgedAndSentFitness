@@ -890,6 +890,7 @@ flowchart LR
 
 - class MemoryDayRepository
 - fn durable()
+- fn forgetStatesForTest()
 - fn watchDay()
 - fn record()
 - fn storeArrived()

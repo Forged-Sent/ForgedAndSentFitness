@@ -749,12 +749,13 @@ void main() {
       required bool done,
       String? replaces,
       String day = '2026-12-10',
+      String owner = 'local-a',
     }) => old
         .into(old.completionEvents)
         .insert(
           v4.CompletionEventsCompanion.insert(
             id: id,
-            ownerId: 'local-a',
+            ownerId: owner,
             day: day,
             item: item,
             done: done ? 1 : 0,
@@ -766,14 +767,21 @@ void main() {
         );
     // The devotional and the workout box, tapped in turn: the counter runs
     // across both, so it cannot be copied as a chain length.
+    // The rows of one box are written out of the order of their counters
+    // (d3 before d2): the order they were tapped in is the counter's, never
+    // the order the rows lie in.
     await event('d1', 'devotional', 1, done: true);
     await event('w1', 'workout', 2, done: true);
-    await event('d2', 'devotional', 3, done: false, replaces: 'd1');
-    await event('w2', 'workout', 4, done: false, replaces: 'w1');
     // A recheck stored before version 5 could name no event, or an older
     // one: the migration links it to the event before it in its box.
     await event('d3', 'devotional', 5, done: true);
-    await event('d4', 'devotional', 8, done: false, replaces: 'd2');
+    await event('d2', 'devotional', 3, done: false, replaces: 'd1');
+    await event('w2', 'workout', 4, done: false, replaces: 'w1');
+    await event('d4', 'devotional', 10, done: false, replaces: 'd2');
+    // Another owner's events of the same day and box, their counters among
+    // the first owner's: each owner's chain starts on its own.
+    await event('p1', 'devotional', 8, done: true, owner: 'local-b');
+    await event('p2', 'devotional', 9, done: false, owner: 'local-b');
     // Another day starts again at 1.
     await event('n1', 'devotional', 6, done: true, day: '2026-12-11');
     // A link to an event of another item on the same day does not continue
@@ -792,9 +800,16 @@ void main() {
     addTearDown(database.close);
     await verifier.migrateAndValidate(database, 5);
 
-    final rows = await (database.select(
+    final all = await (database.select(
       database.completionEvents,
     )..orderBy([(t) => OrderingTerm.asc(t.counter)])).get();
+    expect(
+      all
+          .where((r) => r.ownerId == 'local-b')
+          .map((r) => (r.id, r.chainLength, r.replacesEventId)),
+      [('p1', 1, null), ('p2', 2, 'p1')],
+    );
+    final rows = all.where((r) => r.ownerId == 'local-a');
     expect(rows.map((r) => (r.id, r.chainLength)), <(String, int)>[
       ('d1', 1),
       ('w1', 1),

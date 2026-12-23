@@ -26,6 +26,10 @@ class MemoryDayRepository implements DayRepository {
   @override
   bool get durable => false;
 
+  /// For tests only: takes away what every box shows, and no event, so a
+  /// test can see which boxes the next arrival works out again.
+  void forgetStatesForTest() => _states.clear();
+
   @override
   Stream<DayRecord> watchDay(String ownerId, LocalDate day) =>
       _watch(() => _record(ownerId, day));
