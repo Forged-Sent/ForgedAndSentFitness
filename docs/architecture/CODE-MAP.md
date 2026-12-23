@@ -1105,6 +1105,7 @@ flowchart LR
 - class SessionTotals
 - class NewSession
 - fn isOfItsDay()
+- class SeenWeekOrder
 - class LastTime
 - class LastSet
 - class SetIssue
@@ -1233,6 +1234,7 @@ flowchart LR
 ### mobile/lib/src/features/workout/presentation/workout_view_model.dart
 
 - fn inProgram()
+- fn Function()
 - class PlannedLine
 - class WorkoutView
 - fn canStart()
@@ -1240,7 +1242,6 @@ flowchart LR
 - fn locked()
 - class WorkoutWrites
 - fn add()
-- fn Function()
 - fn settled()
 - fn forget()
 - fn discarded()

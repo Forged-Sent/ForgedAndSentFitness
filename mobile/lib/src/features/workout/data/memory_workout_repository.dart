@@ -82,7 +82,25 @@ class MemoryWorkoutRepository implements WorkoutRepository {
 
   @override
   Future<void> savePlan(String ownerId, WorkoutPlan plan) => _inTurn(() async {
+    final stored = _plans[ownerId];
     _plans[ownerId] = plan;
+    if (stored != null && stored != plan) {
+      for (final key in _weekOrders.keys.toList()) {
+        final (owner, monday) = key;
+        if (owner != ownerId) continue;
+        final started = <LocalDate>{
+          for (final session in _sessions)
+            if (session.ownerId == ownerId && mondayOf(session.day) == monday)
+              session.day,
+        };
+        final left = _weekOrders[key]!.reset((day) => !started.contains(day));
+        if (left.isPlanned) {
+          _weekOrders.remove(key);
+        } else {
+          _weekOrders[key] = left;
+        }
+      }
+    }
     _changes.add(null);
   });
 

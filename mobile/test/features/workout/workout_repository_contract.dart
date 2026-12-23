@@ -485,6 +485,93 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
       expect(await order(nov9), traded);
     });
 
+    group('when his plan is replaced', () {
+      final other = plan.copyWith(restWeekday: DateTime.tuesday);
+
+      test('a trade with no workout on either day is gone for good: the '
+          'old plan put back does not bring it back', () async {
+        await workouts.savePlan(ownerA, plan);
+        await workouts.changeWeekOrder(ownerA, nov9, (_, _) => traded);
+        await workouts.savePlan(ownerA, other);
+        expect(await order(nov9), isNull);
+        await workouts.savePlan(ownerA, plan);
+        expect(await order(nov9), isNull);
+      });
+
+      test('other equipment alone clears it too', () async {
+        await workouts.savePlan(ownerA, plan);
+        await workouts.changeWeekOrder(ownerA, nov9, (_, _) => traded);
+        await workouts.savePlan(
+          ownerA,
+          plan.copyWith(equipment: 'Bodyweight Only'),
+        );
+        expect(await order(nov9), isNull);
+      });
+
+      test('in every week of his, and in no other man\'s', () async {
+        final later = WeekOrder.planned(
+          nov9.addDays(7),
+          plan,
+        ).trade(nov9.addDays(7), nov9.addDays(9));
+        await workouts.savePlan(ownerA, plan);
+        await workouts.savePlan(ownerB, plan);
+        await workouts.changeWeekOrder(ownerA, nov9, (_, _) => traded);
+        await workouts.changeWeekOrder(
+          ownerA,
+          nov9.addDays(7),
+          (_, _) => later,
+        );
+        await workouts.changeWeekOrder(ownerB, nov9, (_, _) => traded);
+        await workouts.savePlan(ownerA, other);
+        expect(await order(nov9), isNull);
+        expect(await order(nov9.addDays(7)), isNull);
+        expect(await order(nov9, owner: ownerB), traded);
+      });
+
+      test('a day with a workout on it, started or finished, keeps the '
+          'session it shows; a trade of two other days goes', () async {
+        await workouts.savePlan(ownerA, plan);
+        await workouts.startSession(
+          newSession('s1', DateTime(2026, 11, 12, 18)),
+        );
+        final both = traded.trade(nov9.addDays(1), nov9.addDays(2));
+        await workouts.changeWeekOrder(ownerA, nov9, (_, _) => both);
+        await workouts.savePlan(ownerA, other);
+        final kept = (await order(nov9))!;
+        expect(kept.trades, <(LocalDate, LocalDate)>[
+          (nov12, nov12.addDays(2)),
+        ]);
+        expect(kept.sourceOf(nov12), nov12.addDays(2));
+        expect(kept.sourceOf(nov9.addDays(1)), nov9.addDays(1));
+      });
+
+      test('the same plan saved again clears nothing', () async {
+        await workouts.savePlan(ownerA, plan);
+        await workouts.changeWeekOrder(ownerA, nov9, (_, _) => traded);
+        await workouts.savePlan(ownerA, plan);
+        expect(await order(nov9), traded);
+      });
+
+      test('a first plan, where none was stored, clears nothing', () async {
+        await workouts.changeWeekOrder(ownerA, nov9, (_, _) => traded);
+        await workouts.savePlan(ownerA, plan);
+        expect(await order(nov9), traded);
+      });
+
+      test('the week\'s order is told to those watching it', () async {
+        await workouts.savePlan(ownerA, plan);
+        await workouts.changeWeekOrder(ownerA, nov9, (_, _) => traded);
+        final seen = <WeekOrder?>[];
+        final watching = workouts.watchWeekOrder(ownerA, nov9).listen(seen.add);
+        await pumpEventQueue();
+        await workouts.savePlan(ownerA, other);
+        await pumpEventQueue();
+        await watching.cancel();
+        expect(seen.first, traded);
+        expect(seen.last, isNull);
+      });
+    });
+
     test('back in the plan\'s order, nothing is kept', () async {
       await workouts.changeWeekOrder(ownerA, nov9, (_, _) => traded);
       await workouts.changeWeekOrder(
@@ -543,6 +630,48 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
       expect((await workouts.startSession(under(traded))).id, 's1');
       expect(await order(nov9), traded);
       expect((await session(nov12))?.id, 's1');
+    });
+
+    test('a workout taken from the plan\'s order, because the stored one '
+        'did not count, is not started once a stored order that counts has '
+        'replaced it, though both name the same day for it', () async {
+      final friday = nov12.addDays(1);
+      final wednesday = nov12.addDays(-1);
+      // Wednesday and Friday, and a second trade that makes it not count
+      // (say, with his rest day). Wednesday was prepared as its own.
+      final notCounted = WeekOrder.planned(
+        nov9,
+        plan,
+      ).trade(wednesday, friday).trade(nov9.addDays(1), nov9.addDays(6));
+      final counted = WeekOrder.planned(nov9, plan).trade(wednesday, friday);
+      expect(notCounted.sourceOf(wednesday), counted.sourceOf(wednesday));
+      NewSession made(String id) {
+        final plain = newSession(id, DateTime(2026, 11, 11, 18));
+        return NewSession(
+          id: plain.id,
+          ownerId: plain.ownerId,
+          program: plain.program,
+          planDay: plain.planDay,
+          planWeek: plain.planWeek,
+          title: plain.title,
+          sessionType: plain.sessionType,
+          minutes: plain.minutes,
+          startedAt: plain.startedAt,
+          finishEventId: plain.finishEventId,
+          exercises: plain.exercises,
+          weekOrder: notCounted,
+          weekOrderSeen: SeenWeekOrder(notCounted),
+        );
+      }
+
+      await workouts.changeWeekOrder(ownerA, nov9, (_, _) => notCounted);
+      await workouts.changeWeekOrder(ownerA, nov9, (_, _) => counted);
+      await expectLater(workouts.startSession(made('s1')), throwsStateError);
+      expect(await session(wednesday), isNull);
+
+      // With the order it was prepared under still stored, it starts.
+      await workouts.changeWeekOrder(ownerA, nov9, (_, _) => notCounted);
+      expect((await workouts.startSession(made('s2'))).id, 's2');
     });
 
     test('a workout taken from a trade he has put back since is not '

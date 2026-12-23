@@ -162,6 +162,7 @@ class TrainViewModel extends AsyncNotifier<TrainView> {
       plan,
       date,
       await ref.watch(storedWeekOrderProvider(monday).future),
+      sessions: sessions.values,
     );
 
     TrainDay dayOf(LocalDate day) {
@@ -285,15 +286,29 @@ class TrainViewModel extends AsyncNotifier<TrainView> {
     final libraryLoading = ref.read(workoutLibraryProvider.future);
     final planLoading = ref.read(workoutPlanProvider.future);
     final doneLoading = ref.read(doneByDayProvider.future);
+    final sessionsLoading = weekSessionsOf(
+      (LocalDate day) => ref.read(sessionForDayProvider(day).future),
+      mondayOf(shown),
+    );
     try {
       final library = await libraryLoading;
       final plan = await planLoading;
       final doneByDay = await doneLoading;
+      // The workouts of the week as they stood a moment before the store
+      // takes the change. One started since is not in them, and its day
+      // is not moved either: the store names it in `started`.
+      final sessions = await Future.wait(sessionsLoading);
       final stored = await store.workouts.changeWeekOrder(
         store.ownerId,
         mondayOf(shown),
         (stored, started) {
-          final order = weekOrderUnder(library, plan, shown, stored);
+          final order = weekOrderUnder(
+            library,
+            plan,
+            shown,
+            stored,
+            sessions: sessions,
+          );
           final today = LocalDate.of(clock.now());
           // The week on the screen is not this week any more.
           if (mondayOf(today) != mondayOf(shown)) return null;

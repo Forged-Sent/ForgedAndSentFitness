@@ -24,6 +24,12 @@ abstract interface class WorkoutRepository {
 
   /// Replaces the owner's plan. Sessions already started are not touched:
   /// each carries its own copy of what it was started with.
+  ///
+  /// If the plan differs from the one stored, his trades of days not yet
+  /// started are cleared with it, in every week and in the same step, for
+  /// good: the old plan put back does not bring them back. A day with a
+  /// workout on it, started or finished, keeps the session it shows, and
+  /// so the trade that gave it.
   Future<void> savePlan(String ownerId, WorkoutPlan plan);
 
   /// The order he gave the days of the week that starts on [monday], or

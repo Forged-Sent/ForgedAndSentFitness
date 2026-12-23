@@ -335,6 +335,7 @@ class NewSession {
     required this.exercises,
     this.superset = const <int>[],
     this.weekOrder,
+    this.weekOrderSeen,
   });
 
   final String id;
@@ -361,8 +362,21 @@ class NewSession {
   /// session belongs to another day now. Null asks for no such check.
   final WeekOrder? weekOrder;
 
+  /// The week's order exactly as the store held it when this session was
+  /// taken from the plan. If the store holds another by the time the
+  /// session is stored, nothing is started, whatever day either names:
+  /// whether a stored order counts is decided with the plan, and the one
+  /// held now was never looked at. Null asks for no such check.
+  final SeenWeekOrder? weekOrderSeen;
+
   /// Whether the session is still this day's, given the order [stored] now.
   bool isOfItsDay(WeekOrder? stored) {
+    // Nothing stored has changed: what the day shows is what it showed
+    // when the session was taken, and [weekOrder] has nothing to add. It
+    // may even name another day than the stored order does, where the
+    // order was brought into line with a workout already started.
+    final seen = weekOrderSeen;
+    if (seen != null) return seen.order == stored;
     final order = weekOrder;
     if (order == null) return true;
     final now = stored != null && stored.scheduleKey == order.scheduleKey
@@ -372,6 +386,14 @@ class NewSession {
   }
 
   LocalDate get day => LocalDate.of(startedAt);
+}
+
+/// The order of a week's days as the store held it at one moment: [order]
+/// is null where it held none.
+class SeenWeekOrder {
+  const SeenWeekOrder(this.order);
+
+  final WeekOrder? order;
 }
 
 /// What was logged for one movement the last time it was done.

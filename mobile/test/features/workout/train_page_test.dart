@@ -690,6 +690,60 @@ void main() {
       expect(move(saturday), findsNothing);
     });
 
+    testWidgets('a workout started on a traded day, and the trade lost: '
+        'every session of the week is still on one day, none twice, and '
+        'the day it came from starts the other one', (tester) async {
+      final store = testStore();
+      final clock = TestClock(DateTime(2026, 11, 11, 7));
+      final app = await pumpApp(tester, store: store, clock: clock);
+      await openTab(tester, 'Train');
+      final planned = <LocalDate, String>{
+        for (var i = 0; i < 7; i++)
+          monday.addDays(i): _weekRow(tester, monday.addDays(i)).title,
+      };
+      expect(planned[wednesday], isNot(planned[friday]));
+      await trade(tester, wednesday, friday);
+      await tapVisible(tester, trainTodayRow);
+      await tester.pumpAndSettle();
+      await startWorkout(tester);
+      expect(
+        (await app.savedSession(tester, wednesday))?.title,
+        planned[friday],
+      );
+
+      // The order is lost.
+      final plan = await tester.runAsync(
+        () => store.workouts.watchPlan(store.ownerId).first,
+      );
+      await store.workouts.changeWeekOrder(
+        store.ownerId,
+        monday,
+        (_, _) => WeekOrder.planned(monday, plan!),
+      );
+      await relaunchApp(tester, app);
+      await openTab(tester, 'Train');
+      for (var i = 0; i < 7; i++) {
+        final day = monday.addDays(i);
+        final shows = day == wednesday
+            ? friday
+            : day == friday
+            ? wednesday
+            : day;
+        expect(_weekRow(tester, day).title, planned[shows], reason: day.iso);
+      }
+
+      // Friday comes: it starts Wednesday's session, not its own again.
+      clock.time = DateTime(2026, 11, 13, 7);
+      await backgroundAndResume(tester);
+      await tapVisible(tester, trainTodayRow);
+      await tester.pumpAndSettle();
+      await startWorkout(tester);
+      expect(
+        (await app.savedSession(tester, friday))?.title,
+        planned[wednesday],
+      );
+    });
+
     testWidgets('while a trade is being stored, no second one is taken and '
         'the box stays', (tester) async {
       final store = testStore();

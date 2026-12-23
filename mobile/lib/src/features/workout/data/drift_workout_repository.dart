@@ -54,9 +54,57 @@ class DriftWorkoutRepository implements WorkoutRepository {
   }
 
   @override
-  Future<void> savePlan(String ownerId, WorkoutPlan plan) => _db
-      .into(_db.workoutPlans)
-      .insertOnConflictUpdate(_planRow(ownerId, plan));
+  Future<void> savePlan(String ownerId, WorkoutPlan plan) {
+    return _db.transaction(() async {
+      final stored = await (_db.select(
+        _db.workoutPlans,
+      )..where((t) => t.ownerId.equals(ownerId))).getSingleOrNull();
+      await _db
+          .into(_db.workoutPlans)
+          .insertOnConflictUpdate(_planRow(ownerId, plan));
+      if (stored == null || _plan(stored) == plan) return;
+
+      // The owner's id is matched whole, here and not by the database: it
+      // may hold a character a pattern would read as "any".
+      final prefix = _weekOrderKey(ownerId, const LocalDate(2000, 1, 3));
+      final start = prefix.substring(0, prefix.length - 10);
+      final rows = await _db.select(_db.appSettings).get();
+      for (final row in rows) {
+        if (!row.key.startsWith(start)) continue;
+        final LocalDate monday;
+        try {
+          monday = LocalDate.parse(row.key.substring(start.length));
+        } on FormatException {
+          continue;
+        }
+        final order = WeekOrder.decode(monday, row.value);
+        if (order == null) continue;
+        final sessions =
+            await (_db.select(_db.workoutSessions)..where(
+                  (t) =>
+                      t.ownerId.equals(ownerId) &
+                      t.day.isIn(<String>[
+                        for (var i = 0; i < 7; i++) monday.addDays(i).iso,
+                      ]),
+                ))
+                .get();
+        final started = <String>{for (final session in sessions) session.day};
+        final left = order.reset((day) => !started.contains(day.iso));
+        if (left == order) continue;
+        if (left.isPlanned) {
+          await (_db.delete(
+            _db.appSettings,
+          )..where((t) => t.key.equals(row.key))).go();
+        } else {
+          await _db
+              .into(_db.appSettings)
+              .insertOnConflictUpdate(
+                AppSettingsCompanion.insert(key: row.key, value: left.encode()),
+              );
+        }
+      }
+    });
+  }
 
   /// The settings row that holds one week's order. It is kept after the
   /// week, so the days of a past week stay as he traded them.
