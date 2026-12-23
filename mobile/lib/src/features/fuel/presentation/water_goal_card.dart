@@ -32,7 +32,11 @@ class _WaterGoalCardState extends ConsumerState<WaterGoalCard> {
   /// was typed for the first is not carried over.
   LocalStore? _store;
 
-  Future<void> _save(int? goalOz) async {
+  /// Saves [goalOz] for the man whose card showed the button: [shown] is
+  /// his store. A button kept from his card and pressed when another man's
+  /// file is open saves nothing, and removes nothing.
+  Future<void> _save(int? goalOz, LocalStore shown) async {
+    if (!identical(shown, ref.read(localStoreProvider))) return;
     final typed = _typed;
     final store = _store;
     final saved = await ref.read(waterGoalSaveProvider.notifier).save(goalOz);
@@ -68,16 +72,22 @@ class _WaterGoalCardState extends ConsumerState<WaterGoalCard> {
         children: <Widget>[
           const FsSectionHead(title: 'Water goal'),
           const SizedBox(height: 6),
-          Text(
-            goal.hasError
-                ? 'Your goal could not be read on this phone.'
-                : goal.isLoading
-                ? 'Loading…'
-                : goalOz == null
-                ? 'No daily goal set.'
-                : '$goalOz oz a day',
-            key: const ValueKey<String>('fs-water-goal'),
-            style: FsText.body.copyWith(color: colors.text),
+          // A goal that cannot be read is said to a screen reader when
+          // it happens.
+          Semantics(
+            container: true,
+            liveRegion: goal.hasError,
+            child: Text(
+              goal.hasError
+                  ? 'Your goal could not be read on this phone.'
+                  : goal.isLoading
+                  ? 'Loading…'
+                  : goalOz == null
+                  ? 'No daily goal set.'
+                  : '$goalOz oz a day',
+              key: const ValueKey<String>('fs-water-goal'),
+              style: FsText.body.copyWith(color: colors.text),
+            ),
           ),
           if (goal.hasError) ...<Widget>[
             const SizedBox(height: 10),
@@ -114,13 +124,13 @@ class _WaterGoalCardState extends ConsumerState<WaterGoalCard> {
                 // it unseen.
                 onPressed: saving || typed == 0 || !known
                     ? null
-                    : () => _save(typed),
+                    : () => _save(typed, store),
               ),
               if (goalOz != null)
                 FsButton.ghost(
                   key: const ValueKey<String>('fs-water-goal-clear'),
                   label: 'Remove goal',
-                  onPressed: saving || !known ? null : () => _save(null),
+                  onPressed: saving || !known ? null : () => _save(null, store),
                 ),
             ],
           ),

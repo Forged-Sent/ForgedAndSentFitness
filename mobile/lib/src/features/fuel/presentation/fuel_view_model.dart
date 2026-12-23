@@ -73,6 +73,10 @@ enum FuelChange {
 
   /// It could not be saved, and nothing changed.
   failed,
+
+  /// It was asked for from another man's page: the file open now is not
+  /// the one that page showed. Nothing was saved, and nothing is said.
+  notHis,
 }
 
 final fuelViewModelProvider = AsyncNotifierProvider<FuelViewModel, FuelView>(
@@ -103,13 +107,24 @@ class FuelViewModel extends AsyncNotifier<FuelView> {
     );
   }
 
-  /// Adds [change] ounces to [shownDay], the day on screen.
-  Future<FuelChange> changeWater(LocalDate shownDay, int change) => _change(
+  /// Adds [change] ounces to [shownDay], the day on screen, for
+  /// [shownOwner], the man whose day it is.
+  Future<FuelChange> changeWater(
+    String shownOwner,
+    LocalDate shownDay,
+    int change,
+  ) => _change(
+    shownOwner,
     shownDay,
     (fuel, owner) => fuel.changeWater(owner, shownDay, change),
   );
 
-  Future<FuelChange> setFasting(LocalDate shownDay, bool fasting) => _change(
+  Future<FuelChange> setFasting(
+    String shownOwner,
+    LocalDate shownDay,
+    bool fasting,
+  ) => _change(
+    shownOwner,
     shownDay,
     (fuel, owner) => fuel.setFasting(owner, shownDay, fasting),
   );
@@ -117,11 +132,17 @@ class FuelViewModel extends AsyncNotifier<FuelView> {
   /// A change belongs to the local day of the tap (Q9). If midnight passed
   /// while the page was open, the tap was meant for a day that is over: it
   /// is not saved on either day, as Amen is not.
+  ///
+  /// It belongs to the man whose day the page showed, too. A button kept
+  /// from his page and pressed when another man's file is open writes
+  /// nothing: his tap is not the other man's water.
   Future<FuelChange> _change(
+    String shownOwner,
     LocalDate shownDay,
     Future<void> Function(FuelRepository fuel, String ownerId) change,
   ) async {
     final store = ref.read(localStoreProvider);
+    if (store.ownerId != shownOwner) return FuelChange.notHis;
     if (LocalDate.of(ref.read(clockProvider).now()) != shownDay) {
       ref.read(todayDateProvider.notifier).refresh();
       return FuelChange.newDay;

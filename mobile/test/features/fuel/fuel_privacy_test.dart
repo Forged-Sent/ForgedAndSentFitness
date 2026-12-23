@@ -35,14 +35,30 @@ void main() {
       File('lib/main.dart'),
     ]) {
       expect(
+        // Inside longer names too: waterOz, goalOz, hydrateProvider,
+        // doneCount (the ring's count, which Hydrate is part of).
         RegExp(
-          r'\b(fuel|water|fasting)\b',
+          r'(fuel|water|fasting|hydrat|goalOz|doneCount)',
           caseSensitive: false,
         ).hasMatch(file.readAsStringSync()),
         isFalse,
         reason: file.path,
       );
     }
+  });
+
+  test('outside Fuel, the store\'s Fuel is reached only where the store is '
+      'made: no other feature reads it through the store', () {
+    // `store.fuel`, `localStore.fuel`, `ref.read(...).fuel`: any member
+    // named fuel, but for the tab's own name and icon.
+    final reaches = RegExp(r'(?<!ShellDestinations|FsIcons)\.fuel\b');
+    final users = <String>{
+      for (final file in dartFilesUnder('lib'))
+        if (!file.path.replaceAll(r'\', '/').contains('/features/fuel/') &&
+            file.readAsLinesSync().any(reaches.hasMatch))
+          file.path.replaceAll(r'\', '/'),
+    };
+    expect(users, <String>{'lib/src/app/local_store.dart'});
   });
 
   test('outside Fuel, only Today, Settings and the code that opens the store '

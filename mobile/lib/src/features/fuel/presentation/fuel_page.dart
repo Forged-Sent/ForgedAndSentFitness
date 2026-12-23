@@ -100,12 +100,17 @@ class _FuelPageState extends ConsumerState<FuelPage> {
     setState(() => _pending++);
     final result = await change(ref.read(fuelViewModelProvider.notifier));
     if (!mounted || !identical(store, _store)) return;
-    // The day the page shows now: the day the answer is said on.
-    final today = ref.read(todayDateProvider);
+    // The day it is now, by the clock: the day the answer is said on. The
+    // page may not have been told of midnight yet; it is told here, so the
+    // answer is not said over a day that is over.
+    final today = LocalDate.of(ref.read(clockProvider).now());
+    if (today != ref.read(todayDateProvider)) {
+      ref.read(todayDateProvider.notifier).refresh();
+    }
     setState(() {
       _pending--;
       final text = switch (result) {
-        FuelChange.saved => null,
+        FuelChange.saved || FuelChange.notHis => null,
         FuelChange.newDay => fuelNewDayNotice,
         // Midnight passed while it was on its way: "Try again" would
         // change the new day.
@@ -282,7 +287,11 @@ class _FuelPageState extends ConsumerState<FuelPage> {
                     ? null
                     : () => _change(
                         water: true,
-                        (fuel) => fuel.changeWater(view.date, -waterStepOz),
+                        (fuel) => fuel.changeWater(
+                          view.ownerId,
+                          view.date,
+                          -waterStepOz,
+                        ),
                       ),
               ),
               FsButton(
@@ -293,7 +302,11 @@ class _FuelPageState extends ConsumerState<FuelPage> {
                     ? null
                     : () => _change(
                         water: true,
-                        (fuel) => fuel.changeWater(view.date, waterStepOz),
+                        (fuel) => fuel.changeWater(
+                          view.ownerId,
+                          view.date,
+                          waterStepOz,
+                        ),
                       ),
               ),
             ],
@@ -330,7 +343,8 @@ class _FuelPageState extends ConsumerState<FuelPage> {
                     : () => _change(
                         water: true,
                         draft: shownDraft,
-                        (fuel) => fuel.changeWater(view.date, typed),
+                        (fuel) =>
+                            fuel.changeWater(view.ownerId, view.date, typed),
                       ),
               ),
             ],
@@ -384,7 +398,8 @@ class _FuelPageState extends ConsumerState<FuelPage> {
                       ? null
                       : (bool on) => _change(
                           water: false,
-                          (fuel) => fuel.setFasting(view.date, on),
+                          (fuel) =>
+                              fuel.setFasting(view.ownerId, view.date, on),
                         ),
                 ),
               ],
@@ -406,9 +421,15 @@ class _FuelPageState extends ConsumerState<FuelPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Text(
-            'Fuel could not be read on this phone.',
-            style: FsText.body.copyWith(color: FsColors.of(context).text),
+          // Said to a screen reader when it happens, as a save that
+          // failed is.
+          Semantics(
+            container: true,
+            liveRegion: true,
+            child: Text(
+              'Fuel could not be read on this phone.',
+              style: FsText.body.copyWith(color: FsColors.of(context).text),
+            ),
           ),
           const SizedBox(height: 10),
           FsButton.ghost(
