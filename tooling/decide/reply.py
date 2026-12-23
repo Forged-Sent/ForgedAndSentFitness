@@ -21,6 +21,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import answers  # noqa: E402
+import pending as pending_source  # noqa: E402
 import questions as question_source  # noqa: E402
 
 PAGE = answers.SITE + "decide/"
@@ -72,6 +73,10 @@ def consider(api, number: int, load) -> dict | None:
     known = question_source.by_id(data)
     fields = answers.parse_body(issue.get("body"))
     status, question, key = answers.check(fields, known, question_source.decided_ids(data))
+    if status == "unknown-question":
+        # Not on main: it may be an open record still in a pull request, which takes answers too.
+        known = {**pending_source.from_github(api, data), **known}
+        status, question, key = answers.check(fields, known, question_source.decided_ids(data))
     if status == "not-the-form":
         return {"marker": "decide-reply:not-the-form", "text": NOT_THE_FORM, "assign": False}
     if status == "unknown-question":
@@ -104,7 +109,13 @@ def consider(api, number: int, load) -> dict | None:
         lines.append(f"You have a newer answer to this question, #{newer[-1]}. The newest is the one the site shows.")
     elif older:
         lines.append("It replaces your earlier answer on the site: " + ", ".join(f"#{n}" for n in older) + ".")
-    if mine:
+    if question.get("pending"):
+        lines.append(f"This question's wording is still in {pending_source.where(question)}, which Chad has not merged yet. "
+                     "Your answer counts now. Chad can record a decision once that merges.")
+    if mine and question.get("pending"):
+        lines.append("It is your own answer. Once that pull request merges, add the label "
+                     f"`{answers.LABEL_ACCEPTED}` here to record it. The card: {card}")
+    elif mine:
         lines.append(f"It is your own answer, so it needs no acceptance. The card: {card}")
     else:
         lines.append(f"Chad has been told. Your answer shows under the question on the site within a few minutes: {card}")

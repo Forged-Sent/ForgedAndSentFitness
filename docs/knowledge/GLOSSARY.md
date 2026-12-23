@@ -22,5 +22,19 @@ The terms the Decide page's questions use, spelled out. The Decide page spells o
 | BSB | Berean Standard Bible | A Bible translation the app may use freely. |
 | CARs | controlled articular rotations | Slow circles of one joint at a time, used to warm up. |
 | CPR | cardiopulmonary resuscitation | First aid for a heart that has stopped. |
+| R2 | rule R2 | The rule every phone uses to settle one of his day's boxes when two of his phones changed it without seeing each other's change: the change at the end of the longest chain of replacements wins, and a tie is settled by event id. Decided 2026-11-19 (record 2026-11-19-r2-which-unreplaced-completion-event-wins); written out on the architecture page, journey J1. |
+| K00 | known problem | A numbered problem a review found in feature contract FNS-005 (sign-in), listed under "Known problems" in that contract. |
+| S000 | research source | A numbered source that the research behind a question cites; the research report lists each one. |
+| UUID | universally unique identifier | A long random id, such as 0190f3c2-…, that a phone can make on its own with no chance of two being the same. "Lowercase" means its letters are small letters. |
+| UTC | Coordinated Universal Time | The world's reference clock, with no time zone or summer time. |
+| JSON | JavaScript Object Notation | A plain-text format for data that apps and servers send each other. |
+| CSV | comma-separated values | A plain-text table, one row per line, that a spreadsheet can open. |
+| SDK | software development kit | A ready-made library a company provides so an app can use its service. |
+| UI | user interface | What he sees and taps on the screen. |
+| MB | megabytes | A measure of file size. A phone photo is usually 2 to 5 MB. |
+| AI | artificial intelligence | Software, such as a language model, that writes or reads text, speech or pictures. |
+| slice | build step | One small, separately reviewed step of a build, numbered in its contract's task list: "slice 3" of S4a is its third step. |
 
-Not spelled out on cards, because the same letters mean other things: a capital letter and a number, such as Q8 or B2, names one of the maintainer's earlier decisions on the [Decisions page](../reviews/2026-11-10-prototype-to-flutter/01-DECISIONS.md), while A1 and A2 also label the two movements of a superset.
+Each card also lists, under **Words on this card**, every term above that it uses, with what it means.
+
+Not spelled out on cards, because the same letters mean other things: a capital letter and a number, such as Q8 or B2, names one of the maintainer's earlier decisions on the [Decisions page](../reviews/2026-11-10-prototype-to-flutter/01-DECISIONS.md), while A1 and A2 also label the two movements of a superset. R2 is the one exception: on these pages it always means the rule above.

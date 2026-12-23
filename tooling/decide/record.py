@@ -42,6 +42,7 @@ sys.path.insert(0, str(HERE))
 import answers  # noqa: E402
 import questions as question_source  # noqa: E402
 import records  # noqa: E402
+import pending as pending_source  # noqa: E402
 import reply  # noqa: E402
 
 DECISIONS_DIR = "docs/decisions/"
@@ -184,6 +185,14 @@ def plan(api, number: int, action: str, label: str, sender: str, load, sleep=tim
             f"This answer cannot be recorded. Its question is already decided: **{record['title']}**\n\n"
             f"{reply.record_url(record['id'])}\n\n"
             "To change a decision, a new record replaces the old one. That is written with prompt P17, not from an answer."))
+    if status == "unknown-question":
+        waiting = pending_source.from_github(api, data).get(fields["question"])
+        if waiting:
+            return refuse(f"pending:{waiting['id']}", (
+                f"This answer cannot be recorded yet. Its question's wording is still in {pending_source.where(waiting)}, "
+                "not on main, so there is no record on main to write it into.\n\nNothing was changed. "
+                f"Chad: once that pull request merges, add the label `{answers.LABEL_ACCEPTED}` to this answer "
+                "(take it off first if it is already there), and it is recorded then."))
     if status != "ok":
         why = {"not-the-form": "it is no longer in the three boxes the form writes",
                "unknown-question": "the name in its **Question** box is not an open question",
