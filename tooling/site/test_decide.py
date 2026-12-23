@@ -761,6 +761,16 @@ class PendingTests(unittest.TestCase):
         shown = card(decide.page(view), PENDING_ID)
         self.assertIn(f'<p id="tier-{PENDING_ID}"><strong>Needed now</strong> · {question["code"]} &#40;provisional&#41;</p>', shown)
 
+    def test_a_pull_request_never_takes_a_code_a_card_from_main_shows(self):
+        main = decide.code_rules.assign(decide.code_rules.load(ROOT), decide.code_rules.contract_paths(ROOT))
+        taken = sorted(c["code"] for c in main.values() if c["code"])[0]
+        early = "2026-01-01-an-early-question"
+        record = PENDING_RECORD.format(ident=early, status="open").replace("affects: FNS-005", f"affects: FNS-005\ncode: {taken}")
+        view = decide.view(ROOT, {"answers": [], "pull_requests": [{"number": 9, "documents": {f"docs/decisions/{early}.md": record}}]})
+        question = view["pending"][0]
+        self.assertNotEqual(question["code"], taken)
+        self.assertRegex(question["code"], r"^S4a-Q\d+$")
+
     def test_main_wins_over_a_pull_request_for_the_same_id(self):
         view = decide.view(ROOT, {"answers": [answer(9103, "fixture-anders", W1, OPTION_A)], "pull_requests": [pr_with(1, ident=W1)]})
         self.assertEqual(view["pending"], [])

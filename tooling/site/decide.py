@@ -190,8 +190,10 @@ def pending_codes(root: Path, questions: list[dict]) -> dict[str, dict]:
         return {}
     given = code_rules.assign(main, contracts)
     held = [{**record, "code": (given.get(record["id"]) or {}).get("code") or record.get("code", "")} for record in main]
-    extra = [{"id": q["id"], "status": "open", "affects": q["affects"], "code": q.get("code", ""), "practice": False}
-             for q in questions]
+    # A code a pull request stores is kept only when no card from main shows it: main's card keeps its own.
+    shown = {record["code"] for record in held if record["code"]}
+    extra = [{"id": q["id"], "status": "open", "affects": q["affects"], "practice": False,
+              "code": "" if q.get("code", "") in shown else q.get("code", "")} for q in questions]
     result = code_rules.assign(held + extra, contracts)
     return {q["id"]: result[q["id"]] for q in questions if q["id"] in result}
 
