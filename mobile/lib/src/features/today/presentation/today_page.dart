@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../app/local_store.dart';
 import '../../../core/clock.dart';
 import '../../../core/date_text.dart';
 import '../../../design/fs_box_row.dart';
@@ -68,9 +69,13 @@ class TodayPage extends ConsumerWidget {
     final state = ref.watch(todayViewModelProvider);
     // While a new value is on its way (a box was just checked) the last one
     // stays on screen instead of a loading card, but never into the next
-    // day: yesterday's boxes do not stand under today's date.
+    // day: yesterday's boxes do not stand under today's date. Nor into
+    // another man's file: his boxes, water and goal are his alone.
+    final owner = ref.watch(localStoreProvider).ownerId;
     final last = state.value;
-    final view = last?.date == date ? last : null;
+    final view = last?.date == date && last?.record.ownerId == owner
+        ? last
+        : null;
 
     return ListView(
       padding: EdgeInsets.zero,

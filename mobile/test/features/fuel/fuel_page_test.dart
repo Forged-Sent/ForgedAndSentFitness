@@ -12,6 +12,7 @@ import 'package:forged_and_sent/src/design/fs_button.dart';
 import 'package:forged_and_sent/src/design/fs_hero_header.dart';
 import 'package:forged_and_sent/src/design/fs_progress_ring.dart';
 import 'package:forged_and_sent/src/design/fs_section_head.dart';
+import 'package:forged_and_sent/src/features/devotional/data/devotional_library.dart';
 import 'package:forged_and_sent/src/features/fuel/domain/fuel_day.dart';
 import 'package:forged_and_sent/src/features/fuel/presentation/fuel_page.dart';
 import 'package:forged_and_sent/src/features/fuel/presentation/fuel_view_model.dart';
@@ -19,7 +20,10 @@ import 'package:forged_and_sent/src/features/fuel/presentation/water_goal_card.d
 import 'package:forged_and_sent/src/features/journal/presentation/journal_entry_page.dart';
 import 'package:forged_and_sent/src/features/settings/presentation/settings_page.dart';
 import 'package:forged_and_sent/src/features/today/data/day_repository.dart';
+import 'package:forged_and_sent/src/features/today/data/today_content.dart';
+import 'package:forged_and_sent/src/features/today/domain/completion_event.dart';
 import 'package:forged_and_sent/src/features/today/presentation/today_page.dart';
+import 'package:forged_and_sent/src/features/workout/data/workout_library.dart';
 
 import '../../support/fs_test_support.dart';
 
@@ -217,6 +221,62 @@ void main() {
     expect(tester.widget<FsBoxRow>(box('t_water')).subtitle, 'Loading…');
   });
 
+  testWidgets('water held from yesterday fails after midnight: today is not '
+      'told to try again, and is told what became of it', (tester) async {
+    final clock = TestClock(DateTime(2026, 11, 10, 23, 59));
+    final app = await pumpApp(tester, clock: clock);
+    await openTab(tester, 'Fuel');
+    fuelOf(app).hold();
+    await tester.tap(_more);
+    await tester.pump();
+    clock.time = DateTime(2026, 11, 11, 0, 1);
+    await backgroundAndResume(tester);
+    fuelOf(app).failWrites = true;
+    fuelOf(app).release();
+    await tester.pumpAndSettle();
+    fuelOf(app).failWrites = false;
+    expect(find.text(fuelNotSavedNotice), findsNothing);
+    expect(find.text(fuelLateFailureNotice), findsOneWidget);
+    expect(find.text('0 oz'), findsOneWidget);
+  });
+
+  testWidgets('a failure said yesterday does not stand over today', (
+    tester,
+  ) async {
+    final clock = TestClock(DateTime(2026, 11, 10, 23, 59));
+    final app = await pumpApp(tester, clock: clock);
+    await openTab(tester, 'Fuel');
+    fuelOf(app).failWrites = true;
+    await tapVisible(tester, _more);
+    expect(find.text(fuelNotSavedNotice), findsOneWidget);
+    fuelOf(app).failWrites = false;
+    clock.time = DateTime(2026, 11, 11, 0, 1);
+    await backgroundAndResume(tester);
+    expect(_problem, findsNothing);
+  });
+
+  for (final (name, slow) in <(String, bool)>[
+    ('is slow to be read', true),
+    ('cannot be read', false),
+  ]) {
+    testWidgets('a tap after midnight on a page not yet redrawn: he is told '
+        'it is a new day also while the new day $name', (tester) async {
+      final clock = TestClock(DateTime(2026, 11, 10, 23, 59));
+      final app = await pumpApp(tester, clock: clock);
+      await openTab(tester, 'Fuel');
+      clock.time = DateTime(2026, 11, 11, 0, 1);
+      if (slow) {
+        fuelOf(app).slowFrom = const LocalDate(2026, 11, 11);
+      } else {
+        fuelOf(app).failReads = true;
+      }
+      await tester.tap(_more);
+      await tester.pumpAndSettle();
+      expect(find.text('8 oz'), findsNothing);
+      expect(find.text(fuelNewDayNotice), findsOneWidget);
+    });
+  }
+
   testWidgets('"Add" tapped twice at once adds what he typed once', (
     tester,
   ) async {
@@ -363,6 +423,207 @@ void main() {
         reason: label,
       );
     }
+  });
+
+  testWidgets('one man\'s goal is still being saved when another man\'s file '
+      'is opened and he types the same number: the first save does not '
+      'empty his box', (tester) async {
+    LocalStore storeOf(String owner) {
+      final store = testStore();
+      return LocalStore(
+        ownerId: owner,
+        days: store.days,
+        fuel: TestFuelRepository(),
+        journal: store.journal,
+        settings: store.settings,
+        workouts: store.workouts,
+        close: store.close,
+      );
+    }
+
+    final first = storeOf('man1');
+    final second = storeOf('man2');
+    var shown = first;
+    late StateSetter change;
+    await tester.pumpWidget(
+      StatefulBuilder(
+        builder: (context, setState) {
+          change = setState;
+          return ProviderScope(
+            overrides: [localStoreProvider.overrideWithValue(shown)],
+            child: MaterialApp(
+              theme: FsTheme.dark,
+              home: const Scaffold(
+                body: SingleChildScrollView(child: WaterGoalCard()),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+    await tester.pumpAndSettle();
+    const box = 'Daily water goal in ounces';
+    await typeInto(tester, _field(box), '90');
+    (first.fuel as TestFuelRepository).hold();
+    await tester.tap(_saveGoal);
+    await tester.pump();
+
+    change(() => shown = second);
+    await tester.pumpAndSettle();
+    await typeInto(tester, _field(box), '90');
+    (first.fuel as TestFuelRepository).release();
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(_field(box)).controller!.text, '90');
+    expect(
+      await tester.runAsync(() => second.fuel.watchWaterGoal('man2').first),
+      isNull,
+    );
+  });
+
+  // FNS-011 proposes that nothing from Fuel leaves the phone. This build
+  // sends nothing at all after start-up; what could carry it later is what
+  // the app writes down to be sent (completion events), what it hands to the
+  // phone (alerts) and what it logs. So the same morning is lived twice,
+  // once with a full Fuel day and once with none, and those three must come
+  // out the same. The import checks are in fuel_privacy_test.dart.
+  testWidgets('a day with water, a goal met and fasting leaves the same '
+      'completion events, alerts and log lines as a day with none', (
+    tester,
+  ) async {
+    Future<(List<String>, List<String>, List<String>)> live({
+      required bool withFuel,
+    }) async {
+      final logged = <String>[];
+      final printer = debugPrint;
+      debugPrint = (String? message, {int? wrapWidth}) =>
+          logged.add(message ?? '');
+      final alerts = FakeRestAlerts();
+      late final AppHarness app;
+      try {
+        app = await pumpApp(tester, restAlerts: alerts);
+        if (withFuel) {
+          await setGoal(tester, '16');
+          await openTab(tester, 'Fuel');
+          await tapVisible(tester, _more);
+          await tapVisible(tester, _more);
+          await tapVisible(tester, _fast);
+          expect(find.text('Goal met'), findsOneWidget);
+          await openTab(tester, 'Today');
+          await showBox(tester, 't_water');
+          expect(tester.widget<FsBoxRow>(box('t_water')).checked, isTrue);
+          await scrollTodayToTop(tester);
+        }
+        await completeDevotional(tester);
+      } finally {
+        debugPrint = printer;
+      }
+      final days = app.store.days;
+      final events = await tester.runAsync(() async {
+        final all = <String>[];
+        for (final item in <String>[
+          DayItems.devotional,
+          DayItems.workout,
+          'hydrate',
+          'water',
+          't_water',
+          'fasting',
+        ]) {
+          for (final event in await days.eventsFor(
+            app.store.ownerId,
+            _today,
+            item,
+          )) {
+            all.add('${event.item} ${event.done} ${event.day.iso}');
+          }
+        }
+        return all;
+      });
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpAndSettle();
+      return (events!, <String>[...alerts.calls], logged);
+    }
+
+    final without = await live(withFuel: false);
+    final withIt = await live(withFuel: true);
+    expect(without.$1, hasLength(1), reason: 'the devotional, once');
+    expect(withIt.$1, without.$1);
+    expect(withIt.$2, without.$2);
+    expect(withIt.$3, without.$3);
+  });
+
+  testWidgets('another man\'s file on the same day, Today on screen: none of '
+      'the first man\'s water, goal or checked boxes stands while the '
+      'second man\'s day is still being read', (tester) async {
+    // Tall enough that every box of Today is built.
+    tester.view.physicalSize = const Size(390, 3000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final gate = Completer<void>();
+    LocalStore storeOf(String owner, DayRepository days) {
+      final store = testStore();
+      return LocalStore(
+        ownerId: owner,
+        days: days,
+        fuel: TestFuelRepository(),
+        journal: store.journal,
+        settings: store.settings,
+        workouts: store.workouts,
+        close: store.close,
+      );
+    }
+
+    final first = storeOf('man1', TestDayRepository());
+    final second = storeOf('man2', _SlowDays(gate.future));
+    await first.fuel.changeWater('man1', _today, 48);
+    await first.fuel.setWaterGoal('man1', 64);
+    var shown = first;
+    late StateSetter change;
+    await tester.pumpWidget(
+      StatefulBuilder(
+        builder: (context, setState) {
+          change = setState;
+          return ProviderScope(
+            overrides: [
+              localStoreProvider.overrideWithValue(shown),
+              clockProvider.overrideWithValue(TestClock()),
+              devotionalLibraryProvider.overrideWith(
+                (ref) async => loadBundledLibrary(),
+              ),
+              todayContentProvider.overrideWith(
+                (ref) async => loadBundledTodayContent(),
+              ),
+              workoutLibraryProvider.overrideWith(
+                (ref) async => loadBundledWorkoutLibrary(),
+              ),
+            ],
+            child: MaterialApp(
+              theme: FsTheme.dark,
+              home: Scaffold(
+                body: TodayPage(
+                  onOpenDevotional: () {},
+                  onOpenSettings: () {},
+                  onOpenTrain: () {},
+                  onOpenFuel: () {},
+                  onNewJournalEntry: () {},
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('48 of 64 oz'), findsOneWidget);
+
+    change(() => shown = second);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    // The second man's day has not been read yet.
+    expect(find.textContaining('48'), findsNothing);
+    gate.complete();
+    await tester.pumpAndSettle();
+    expect(find.textContaining('48'), findsNothing);
+    expect(find.textContaining('in Fuel'), findsOneWidget);
   });
 
   testWidgets('a goal that fails to save after he left Settings is told when '
@@ -514,6 +775,22 @@ void main() {
     expect(find.text('0 oz'), findsOneWidget);
   });
 
+  testWidgets('his goal cannot be read while his water is still being read: '
+      'Today and Fuel say so and do not wait', (tester) async {
+    final store = testStore();
+    store.fuel as TestFuelRepository
+      ..slowFrom = _today
+      ..failGoalReads = true;
+    await pumpApp(tester, store: store);
+    await showBox(tester, 't_water');
+    expect(
+      tester.widget<FsBoxRow>(box('t_water')).subtitle,
+      'Your water could not be read. Tap to open Fuel',
+    );
+    await openTab(tester, 'Fuel');
+    expect(find.text('Fuel could not be read on this phone.'), findsOneWidget);
+  });
+
   testWidgets('his goal is set, changed and removed in Settings, and a save '
       'that fails says so', (tester) async {
     final app = await pumpApp(tester);
@@ -658,5 +935,18 @@ void main() {
       expect(tester.widget<Switch>(_fast).value, isTrue);
       expect(tester.takeException(), isNull);
     });
+  }
+}
+
+/// A day store whose day is not read until [gate] completes.
+class _SlowDays extends TestDayRepository {
+  _SlowDays(this.gate);
+
+  final Future<void> gate;
+
+  @override
+  Stream<DayRecord> watchDay(String ownerId, LocalDate day) async* {
+    await gate;
+    yield* super.watchDay(ownerId, day);
   }
 }

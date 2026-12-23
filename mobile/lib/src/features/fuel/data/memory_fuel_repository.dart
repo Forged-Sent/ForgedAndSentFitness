@@ -9,7 +9,12 @@ class MemoryFuelRepository implements FuelRepository {
   final Map<(String, LocalDate), FuelDay> _days =
       <(String, LocalDate), FuelDay>{};
   final Map<String, int> _goals = <String, int>{};
-  final StreamController<void> _changes = StreamController<void>.broadcast();
+  // Told at once, so each listener reads what that change left and not
+  // what a later one did: every change is told, as the store on a phone
+  // tells it.
+  final StreamController<void> _changes = StreamController<void>.broadcast(
+    sync: true,
+  );
 
   FuelDay _day(String ownerId, LocalDate day) =>
       _days[(ownerId, day)] ?? const FuelDay();

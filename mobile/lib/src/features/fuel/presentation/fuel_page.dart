@@ -22,6 +22,12 @@ const String fuelNotSavedNotice = 'That did not save. Try again.';
 /// What Fuel says when the day turned before he tapped.
 const String fuelNewDayNotice = 'It is a new day. Nothing was changed.';
 
+/// What Fuel says when a change he made before midnight could not be saved
+/// and the answer came after it. It does not ask him to try again: the page
+/// shows the new day now, and a try would change that one.
+const String fuelLateFailureNotice =
+    'A change you made before midnight did not save. Today is not changed.';
+
 /// The Fuel tab: today's water and a private "Fasting today" switch.
 ///
 /// Built ahead on the open records `2026-12-05-fuel-first-release` (B) and
@@ -71,8 +77,11 @@ class _FuelPageState extends ConsumerState<FuelPage> {
 
   /// What went wrong with his water, and with his fast, or null. Each stays
   /// until a change of the same kind made after it is saved.
-  String? _waterProblem;
-  String? _fastProblem;
+  ///
+  /// Each is kept with the day it is said on, and shown on that day only:
+  /// what went wrong yesterday does not stand over today.
+  ({String text, LocalDate on})? _waterProblem;
+  ({String text, LocalDate on})? _fastProblem;
 
   /// How many changes have gone wrong.
   int _failures = 0;
@@ -86,16 +95,24 @@ class _FuelPageState extends ConsumerState<FuelPage> {
     if (draft != null && (_saving || draft != _draft)) return;
     final store = _store;
     final failures = _failures;
+    // The day the page shows as he taps: the day the change is for.
+    final tappedOn = ref.read(todayDateProvider);
     setState(() => _pending++);
     final result = await change(ref.read(fuelViewModelProvider.notifier));
     if (!mounted || !identical(store, _store)) return;
+    // The day the page shows now: the day the answer is said on.
+    final today = ref.read(todayDateProvider);
     setState(() {
       _pending--;
-      final problem = switch (result) {
+      final text = switch (result) {
         FuelChange.saved => null,
         FuelChange.newDay => fuelNewDayNotice,
-        FuelChange.failed => fuelNotSavedNotice,
+        // Midnight passed while it was on its way: "Try again" would
+        // change the new day.
+        FuelChange.failed =>
+          today == tappedOn ? fuelNotSavedNotice : fuelLateFailureNotice,
       };
+      final problem = text == null ? null : (text: text, on: today);
       if (problem != null) _failures++;
       // A saved change clears what went wrong before he made it, not what
       // went wrong since.
@@ -154,6 +171,12 @@ class _FuelPageState extends ConsumerState<FuelPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
+              // What a tap came to is said also while the day is being
+              // read or cannot be: the cards that say it are not there.
+              if (state.hasError || view == null) ...<Widget>[
+                _problemLine(context, water: true),
+                _problemLine(context, water: false),
+              ],
               if (state.hasError)
                 _failedCard(context)
               else if (view != null) ...<Widget>[
@@ -177,8 +200,12 @@ class _FuelPageState extends ConsumerState<FuelPage> {
   }
 
   Widget _problemLine(BuildContext context, {required bool water}) {
-    final problem = water ? _waterProblem : _fastProblem;
-    if (problem == null) return const SizedBox.shrink();
+    final said = water ? _waterProblem : _fastProblem;
+    // Said on another day than the one on screen: not this day's.
+    if (said == null || said.on != ref.watch(todayDateProvider)) {
+      return const SizedBox.shrink();
+    }
+    final problem = said.text;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Semantics(

@@ -34,10 +34,13 @@ class _WaterGoalCardState extends ConsumerState<WaterGoalCard> {
 
   Future<void> _save(int? goalOz) async {
     final typed = _typed;
+    final store = _store;
     final saved = await ref.read(waterGoalSaveProvider.notifier).save(goalOz);
     // Only the goal that was saved is cleared from the box: not what he has
-    // typed since, nor what stands there when he removes the old goal.
+    // typed since, nor what stands there when he removes the old goal. Nor
+    // what another man typed, were it the same number: the store is his.
     if (!mounted || !saved || goalOz == null || _typed != typed) return;
+    if (!identical(store, _store)) return;
     setState(() {
       _typed = null;
       _stored++;

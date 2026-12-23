@@ -26,6 +26,11 @@ final hydrateProvider = Provider<AsyncValue<({int waterOz, int? goalOz})>>((
 ) {
   final day = ref.watch(fuelDayProvider(ref.watch(todayDateProvider)));
   final goal = ref.watch(waterGoalProvider);
+  // One that is known to have failed is said at once: the other may never
+  // answer, and "Loading" would then stand for good.
+  if ((day.hasError && !day.isLoading) || (goal.hasError && !goal.isLoading)) {
+    return AsyncError(StateError('Fuel could not be read.'), StackTrace.empty);
+  }
   // A value kept from before a new reading may be another man's.
   if (day.isLoading || goal.isLoading) return const AsyncLoading();
   return switch ((day, goal)) {
@@ -80,11 +85,20 @@ class FuelViewModel extends AsyncNotifier<FuelView> {
   Future<FuelView> build() async {
     final date = ref.watch(todayDateProvider);
     final store = ref.watch(localStoreProvider);
+    // Both are asked for before either is waited on, and the first to fail
+    // fails the page: a reading that never answers does not hide one that
+    // is known to have failed.
+    final dayRead = ref.watch(fuelDayProvider(date).future);
+    final goalRead = ref.watch(waterGoalProvider.future);
+    final read = await Future.wait<Object?>(<Future<Object?>>[
+      dayRead,
+      goalRead,
+    ], eagerError: true);
     return FuelView(
       ownerId: store.ownerId,
       date: date,
-      day: await ref.watch(fuelDayProvider(date).future),
-      goalOz: await ref.watch(waterGoalProvider.future),
+      day: read[0]! as FuelDay,
+      goalOz: read[1] as int?,
       durable: store.days.durable,
     );
   }
