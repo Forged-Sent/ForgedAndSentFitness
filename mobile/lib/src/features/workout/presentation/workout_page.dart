@@ -514,12 +514,17 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
     // asks the same of the changes made on an earlier opening of this
     // page. It is in the queue from this tap: it has its turn also if he
     // leaves the page while it waits.
+    // What failed is asked of the queue's own record, not of this page:
+    // the page may be gone by then, and what it knew may have been stored
+    // since, by a later attempt on another opening.
     final typed = _setsAnswered;
+    final writes = _writes;
+    final sessionId = _sessionId;
     final removal = _model.removeSet(
       set.id,
       nothingUnsaved: () async {
         await typed;
-        return !_unsavedIn(_unsaved, set);
+        return !_unsavedIn(writes.failed(sessionId), set);
       },
     );
     _track(
@@ -527,6 +532,15 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
       removal.then((SetRemoval outcome) => outcome != SetRemoval.failed),
     );
     final outcome = await removal;
+    // Nothing of a row that is gone can be stored again: what failed in it
+    // holds nothing up, here or on a later opening of the page. Forgotten
+    // also if he has left this page meanwhile.
+    final gone = <String>[
+      _repsChange(set),
+      _weightChange(set),
+      _tickChange(set),
+    ];
+    if (outcome == SetRemoval.removed) writes.forget(gone);
     if (!mounted) return;
     // A removed row leaves the page when the page is next redrawn from
     // the store; until then it stays as it is, taking no typing.
@@ -536,14 +550,6 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
       setState(() => _removing.remove(set.id));
       return;
     }
-    // Nothing of a row that is gone can be stored again: what failed in it
-    // holds nothing up, here or on a later opening of the page.
-    final gone = <String>[
-      _repsChange(set),
-      _weightChange(set),
-      _tickChange(set),
-    ];
-    _writes.forget(gone);
     setState(() => _unsaved.removeAll(gone));
   }
 
@@ -598,11 +604,13 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
     // What he typed in it a moment ago may still be on its way to the
     // store, and may yet fail.
     final typed = _setsAnswered;
+    final writes = _writes;
+    final sessionId = _sessionId;
     final removal = _model.removeExercise(
       exercise,
       nothingUnsaved: () async {
         await typed;
-        return !_unsavedInExercise(_unsaved, exercise);
+        return !_unsavedInExercise(writes.failed(sessionId), exercise);
       },
     );
     _track(

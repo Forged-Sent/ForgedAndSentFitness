@@ -16,6 +16,7 @@ import 'package:forged_and_sent/src/features/today/domain/completion_event.dart'
 import 'package:forged_and_sent/src/features/workout/data/workout_repository.dart';
 import 'package:forged_and_sent/src/features/workout/domain/workout_session.dart';
 import 'package:forged_and_sent/src/features/workout/presentation/train_page.dart';
+import 'package:forged_and_sent/src/features/workout/presentation/train_view_model.dart';
 import 'package:forged_and_sent/src/features/workout/presentation/workout_page.dart';
 import 'package:forged_and_sent/src/features/workout/presentation/workout_view_model.dart';
 import 'package:go_router/go_router.dart';
@@ -458,6 +459,33 @@ void main() {
       expect(tester.widget<FsButton>(_discard).onPressed, isNotNull);
       expect(tester.widget<FsButton>(_finishNow).onPressed, isNotNull);
       expect((await app.savedSession(tester, _monday))!.finished, isFalse);
+    });
+
+    testWidgets('once it is stored, and until the page is drawn again '
+        'without the workout, the day\'s row in "Your week" does not open '
+        'it', (tester) async {
+      final app = await _withMondayLeftOpen(tester);
+      final workouts = app.store.workouts as TestWorkoutRepository;
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(TrainPage)),
+      );
+      FsChevronRow mondayRow() => tester.widget<FsChevronRow>(
+        find.byKey(ValueKey<String>('fs-week-${_monday.iso}')),
+      );
+      expect(mondayRow().onTap, isNotNull);
+      workouts.holdSessions();
+      await tapVisible(tester, _discard);
+      await tapVisible(tester, _confirm);
+      await tester.pumpAndSettle();
+      // Deleted, but Monday's row is still the one drawn with it.
+      expect(container.read(workoutBeingDiscardedProvider), _monday);
+      expect(mondayRow().onTap, isNull);
+
+      workouts.releaseSessions();
+      await tester.pumpAndSettle();
+      expect(container.read(workoutBeingDiscardedProvider), isNull);
+      expect(await app.savedSession(tester, _monday), isNull);
+      expect(mondayRow().onTap, isNotNull);
     });
 
     testWidgets('while it is on its way and the phone\'s date goes back to '

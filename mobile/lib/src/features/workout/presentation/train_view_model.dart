@@ -86,7 +86,8 @@ class TrainView {
 }
 
 /// The day of the workout being discarded, from his "Discard" in the
-/// question until the store answers; null at any other time. Train opens
+/// question until the store answers, and, once it is deleted, until the
+/// day is read from the store again without it; null at any other time. Train opens
 /// nothing of that workout meanwhile: neither the card's row nor its day
 /// in "Your week".
 final workoutBeingDiscardedProvider =
@@ -100,6 +101,28 @@ class WorkoutBeingDiscarded extends Notifier<LocalDate?> {
 
   // ignore: use_setters_to_change_properties
   void set(LocalDate? day) => state = day;
+
+  /// Called once [session] is deleted. Its day stays closed until the
+  /// store's own reading of that day no longer gives that workout: the
+  /// screens are drawn again a moment after a write, and until then a row
+  /// could still open a workout that is gone, and take typing the store
+  /// would drop without a word. A reading that fails lets go too.
+  void releaseOnceGone(WorkoutSession session) {
+    ProviderSubscription<AsyncValue<WorkoutSession?>>? reading;
+    var gone = false;
+    reading = ref.listen(sessionForDayProvider(session.day), (
+      AsyncValue<WorkoutSession?>? _,
+      AsyncValue<WorkoutSession?> now,
+    ) {
+      if (gone || now.isLoading) return;
+      if (now.hasError || now.value?.id != session.id) {
+        gone = true;
+        if (state == session.day) state = null;
+        reading?.close();
+      }
+    }, fireImmediately: true);
+    if (gone) reading.close();
+  }
 }
 
 /// Presentation state for the Train tab: loading, an error, or the view.
@@ -197,11 +220,13 @@ class TrainViewModel extends AsyncNotifier<TrainView> {
     final discarding = ref.read(workoutBeingDiscardedProvider.notifier);
     discarding.set(session.day);
     var refused = false;
+    var deleted = false;
     try {
       final saved = await writes.add(session.day, () async {
         // What of it could not be stored is gone with it.
         if (await workouts.discardSession(session.id)) {
           writes.discarded(session.id);
+          deleted = true;
         } else {
           refused = true;
         }
@@ -210,7 +235,13 @@ class TrainViewModel extends AsyncNotifier<TrainView> {
       unawaited(alerts.sync());
       return saved;
     } finally {
-      discarding.set(null);
+      // Deleted: closed until the day is read again without it. Refused
+      // or failed: the workout is still there, and open again at once.
+      if (deleted) {
+        discarding.releaseOnceGone(session);
+      } else {
+        discarding.set(null);
+      }
     }
   }
 

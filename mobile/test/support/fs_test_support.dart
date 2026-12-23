@@ -189,11 +189,25 @@ class TestWorkoutRepository extends MemoryWorkoutRepository {
     }
   }
 
+  /// While set, what [watchSession] has to tell waits: the store has
+  /// changed, and the screens are not yet drawn again from it.
+  Completer<void>? _sessionsHeld;
+
+  void holdSessions() => _sessionsHeld = Completer<void>();
+
+  void releaseSessions() {
+    _sessionsHeld?.complete();
+    _sessionsHeld = null;
+  }
+
   @override
   Stream<WorkoutSession?> watchSession(String ownerId, LocalDate day) =>
       failSessionReads
       ? Stream<WorkoutSession?>.error(StateError('The test refused this read.'))
-      : super.watchSession(ownerId, day);
+      : super.watchSession(ownerId, day).asyncMap((session) async {
+          await _sessionsHeld?.future;
+          return session;
+        });
 
   @override
   Future<WorkoutSession?> readSession(String ownerId, LocalDate day) async {
