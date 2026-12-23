@@ -311,11 +311,41 @@ def shown_code(card: dict) -> str:
     return card["code"] + ("" if card.get("codeStored") else " (provisional)")
 
 
+_UPPER = re.compile(r"(?:[a-z]\d+[a-z]?|ai|adr|pr|prs|uuid|fns)\Z")
+
+
+def short_name(card: dict) -> str:
+    """The few words people use for a question: its record's id without the date, as words.
+
+    "2026-12-06-today-mission-complete" is "Today mission complete", "...-s4a-w2-two-phones" is
+    "S4a W2 two phones". A question with no record has no short name: its title is its name.
+    """
+    ident = str(card.get("id") or "")
+    if not record_reader.DECISION_ID.fullmatch(ident):
+        return ""
+    words = ident[11:].split("-")
+    out = []
+    for word in words:
+        if out and out[-1] == "FNS" and word.isdigit():
+            out[-1] = f"FNS-{word}"
+            continue
+        if word in ("prs",):
+            out.append("PRs")
+        elif _UPPER.fullmatch(word):
+            out.append(word.upper() if not re.fullmatch(r"[a-z]\d+[a-z]", word) else word[0].upper() + word[1:])
+        else:
+            out.append(word)
+    text = " ".join(out)
+    return text[:1].upper() + text[1:]
+
+
 def badge(card: dict) -> str:
-    """The tier and the short code, as the card, Start here and the Atlas show them."""
+    """The tier, the short code and the short name, as the card, Start here and the Atlas show them."""
     parts = [f"<strong>{cell(priority.LABELS[card['tier']])}</strong>"] if card.get("tier") else []
     if card.get("code"):
         parts.append(cell(shown_code(card)))
+    if short_name(card):
+        parts.append(f"<em>{cell(short_name(card))}</em>")
     return " · ".join(parts)
 
 
@@ -496,6 +526,8 @@ def pending_html(question: dict, terms: list[dict] | None = None) -> str:
     parts = [f"<strong>{tier}</strong>"]
     if question.get("code"):
         parts.append(cell(shown_code(question)))
+    if short_name(question):
+        parts.append(f"<em>{cell(short_name(question))}</em>")
     links = ", ".join(f'<a href="{REPO_URL}/pull/{n}">#{n}</a>' for n in question["numbers"])
     out = [f'<section id="{ident}">', f'<p id="tier-{ident}">{" · ".join(parts)}</p>',
            f"<h3>{cell(plain(question['title']))}</h3>"]
@@ -561,6 +593,8 @@ def page(data: dict, fixtures: bool = False) -> str:
                  + " worded in a proposed change Chad has not approved yet. They can be answered too."
                  if data.get("pending") else "") + "</p>"]
     # "Only the questions nobody has answered" cannot be offered when that is not known.
+    # Where the page's script puts "Jump to a question": type a code such as Today-Q4 and go to its card.
+    lines += ['<div id="decide-jump"></div>']
     lines += ([] if data.get("unread") else ['<div id="decide-filter"></div>']) + [""]
     lines += contracts_html(data.get("contracts") or [])
     start = data.get("start") or []
@@ -570,8 +604,9 @@ def page(data: dict, fixtures: bool = False) -> str:
                   "answer alone frees something in the Atlas.</p>", '<ol id="decide-start">']
         for card in start:
             alone = (f" Its answer alone frees {plural(card['unblocksAlone'], 'item')}." if card.get("unblocksAlone") else "")
-            lines.append(f'<li><a href="#{card["id"]}">{cell(shown_code(card) or card["title"])}</a> · '
-                         f'{badge({**card, "code": ""})} · {cell(card["title"].rstrip())}'
+            name = f' · <em>{cell(short_name(card))}</em>' if short_name(card) else ""
+            lines.append(f'<li><a href="#{card["id"]}">{cell(shown_code(card) or card["title"])}</a>{name} · '
+                         f'{badge({**card, "code": "", "id": ""})} · {cell(card["title"].rstrip())}'
                          f'{"" if card["title"].rstrip()[-1:] in ".?!" else "."}{cell(alone)}</li>')
         lines += ["</ol>", ""]
     for tier in priority.TIERS:
