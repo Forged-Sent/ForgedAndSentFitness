@@ -277,6 +277,16 @@ class GitHub:
     def open_pulls(self) -> list[dict]:
         return self._get(f"repos/{self.repository}/pulls?state=open&per_page=100", paginate=True)
 
+    def pull_files(self, number: int) -> list[dict]:
+        return self._get(f"repos/{self.repository}/pulls/{int(number)}/files?per_page=100", paginate=True)
+
+    def file_text(self, path: str, sha: str) -> str:
+        """One file's text at one commit. The path is a decision record's, never typed text."""
+        if ".." in path or not re.fullmatch(r"[0-9a-f]{40}", sha):
+            raise ValueError("not a record path at a commit")
+        return self._run(["api", f"repos/{self.repository}/contents/{quote(path, safe='/')}?ref={sha}",
+                          "-H", "Accept: application/vnd.github.raw"]).lstrip("\ufeff")
+
     def edit_times(self, number: int) -> dict:
         """When the issue was made and when its text was last edited: {'createdAt', 'lastEditedAt'}.
 

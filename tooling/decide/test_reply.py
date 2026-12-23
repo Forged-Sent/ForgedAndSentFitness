@@ -37,8 +37,48 @@ def issue(number=7, login="anders", text=None, labels=("decision-answer",), stat
             "created_at": f"2026-12-03T10:00:{number:02d}Z", **more}
 
 
+PENDING_ID = "2026-12-12-r2-an-event-that-names-a-malformed-id"
+PENDING_TEXT = """---
+kind: decision
+decision_id: {ident}
+title: What rule R2 does with an event that names a malformed id
+status: open
+affects: FNS-005
+---
+
+## Question
+
+An event can name an id that is not a lowercase UUID.
+
+- **A.** It is kept and stays provisional.
+- **C.** It is not stored. Claude's pick.
+
+## Answer
+
+Not answered yet.
+
+## Consequences
+
+R2 waits on it.
+
+## Source
+
+A review.
+"""
+SHA = "a" * 40
+
+
+def a_pull(number, ident=PENDING_ID, fork=False):
+    """An open pull request that adds one open record, as GitHub lists it, with its file's text."""
+    return {"number": number, "head": {"sha": SHA, "repo": {"full_name": "someone/fork" if fork else answers.REPOSITORY}},
+            "files": {f"docs/decisions/{ident}.md": PENDING_TEXT.format(ident=ident)}}
+
+
 class FakeGitHub:
-    def __init__(self, *issues, roles=ROLES, fail_permission=False):
+    repository = answers.REPOSITORY
+
+    def __init__(self, *issues, roles=ROLES, fail_permission=False, pulls=()):
+        self.pulls = list(pulls)
         self.issues = {item["number"]: item for item in issues}
         self.roles, self.fail_permission = roles, fail_permission
         self.posted, self.edited, self.assigned, self.asked, self.dispatched, self._comments = [], [], [], [], [], []
@@ -73,6 +113,16 @@ class FakeGitHub:
 
     def dispatch(self, workflow, ref, inputs):
         self.dispatched.append((workflow, ref, inputs))
+
+    def open_pulls(self):
+        return self.pulls
+
+    def pull_files(self, number):
+        pull = next(p for p in self.pulls if p["number"] == number)
+        return [{"filename": name, "status": "added"} for name in pull["files"]]
+
+    def file_text(self, path, sha):
+        return next(p["files"][path] for p in self.pulls if path in p["files"] and p["head"]["sha"] == sha)
 
 
 def never():
@@ -189,6 +239,19 @@ class ReplyTests(unittest.TestCase):
             self.assertIn("**What starts a rest?**", text)
             self.assertIn("https://forged-sent.github.io/ForgedAndSentFitness/decisions/2026-11-28-rest-timer", text)
             self.assertEqual(api.assigned, [])
+
+    def test_an_answer_to_a_question_still_in_a_pull_request_counts(self):
+        api = FakeGitHub(issue(text=body(question=PENDING_ID, option="C. It is not stored."), assignees=()), pulls=[a_pull(175)])
+        self.assertEqual(run(api), "ok: replied")
+        said = api.posted[0][1]
+        self.assertIn("still in pull request #175", said)
+        self.assertIn("Your answer counts now", said)
+        self.assertEqual(api.assigned, [(7, "Chadillac12")])
+
+    def test_a_question_only_in_a_fork_is_not_found(self):
+        api = FakeGitHub(issue(text=body(question=PENDING_ID, option="C. It is not stored."), assignees=()),
+                         pulls=[a_pull(175, fork=True)])
+        self.assertEqual(run(api), "unknown-question: replied")
 
     def test_what_is_wrong_is_said_in_plain_words(self):
         cases = (
