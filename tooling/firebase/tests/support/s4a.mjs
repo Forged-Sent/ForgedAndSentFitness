@@ -1,10 +1,13 @@
 // What the S4a rules tests share: who is asking, and well-formed documents.
 //
-// Every document here is one the rules must accept as it stands. A test that
-// expects a refusal takes one of these and breaks exactly one thing, then
-// sends the unbroken one under the same id and expects it to be accepted. So a
-// refusal is known to come from the fault, and each such test fails against a
-// ruleset that refuses everything.
+// Every document here is one the rules must accept as it stands. Where it can,
+// a test that expects a refusal takes one of these and breaks exactly one
+// thing, then sends the unbroken one under the same id and expects it to be
+// accepted. So that refusal is known to come from the fault, and the test
+// fails against a ruleset that refuses everything. Not every refusal can be
+// set apart like that: a wrong id has no sound twin under the same id, the
+// parts of a workout and a plan with its record are refused together, and
+// some paths accept nothing at all. Those tests say so where they stand.
 //
 // Contract: docs/features/sign-in-own-data-sync/design.md, "Firestore rules as
 // a table". Emulator only, project demo-forgedandsent, no real account.
