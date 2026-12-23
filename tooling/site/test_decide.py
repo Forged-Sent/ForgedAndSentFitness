@@ -748,6 +748,19 @@ class PendingTests(unittest.TestCase):
         self.assertIn("<strong>UUID</strong>: universally unique identifier.", words)
         self.assertIn("Under rule R2 an id that is not a lowercase universally unique identifier &#40;UUID&#41; waits", shown)
 
+    def test_a_question_in_a_pull_request_shows_the_code_it_would_be_given(self):
+        view = decide.view(ROOT, pending_snapshot(pr_with(176)))
+        question = view["pending"][0]
+        self.assertRegex(question["code"], r"^S4a-Q\d+$")
+        self.assertFalse(question["codeStored"])
+        # Never a code a card from main shows, stored or provisional.
+        main = {code for code in (decide.code_rules.assign(decide.code_rules.load(ROOT),
+                                                           decide.code_rules.contract_paths(ROOT)).values())
+                for code in [code["code"]] if code}
+        self.assertNotIn(question["code"], main)
+        shown = card(decide.page(view), PENDING_ID)
+        self.assertIn(f'<p id="tier-{PENDING_ID}"><strong>Needed now</strong> · {question["code"]} &#40;provisional&#41;</p>', shown)
+
     def test_main_wins_over_a_pull_request_for_the_same_id(self):
         view = decide.view(ROOT, {"answers": [answer(9103, "fixture-anders", W1, OPTION_A)], "pull_requests": [pr_with(1, ident=W1)]})
         self.assertEqual(view["pending"], [])

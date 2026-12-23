@@ -19,6 +19,7 @@ from content import REPO_URL, cell
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "decide"))
 import answers as answer_rules  # noqa: E402
+import codes as code_rules  # noqa: E402
 import effects as decision_effects  # noqa: E402
 import glossary  # noqa: E402
 import pending as pending_source  # noqa: E402
@@ -167,10 +168,32 @@ def pending_questions(root: Path, snapshot: dict, data: dict) -> list[dict]:
     several pull requests is one entry, with the words of the newest of them.
     """
     found = pending_source.from_documents(snapshot.get("pull_requests") or [], _main_ids(root, data))
+    shown = pending_codes(root, list(found.values()))
     for question in found.values():
         question["tier"], question["tierReason"] = _tier_by_contract(question["affects"], data)
+        given = shown.get(question["id"]) or {}
+        question["code"], question["codeStored"] = given.get("code", ""), bool(given.get("stored"))
     rank = {tier: n for n, tier in enumerate(priority.TIERS)}
     return sorted(found.values(), key=lambda q: (rank[q["tier"]], -len(q["numbers"]), q["id"]))
+
+
+def pending_codes(root: Path, questions: list[dict]) -> dict[str, dict]:
+    """A short code for each question still in a pull request, as codes.py would give it once it lands.
+
+    Main's codes come first and are kept as they are shown, stored or not, so a question still in
+    a pull request takes the next number after them and never a code a card from main shows.
+    """
+    try:
+        main = code_rules.load(root)
+        contracts = code_rules.contract_paths(root)
+    except OSError:
+        return {}
+    given = code_rules.assign(main, contracts)
+    held = [{**record, "code": (given.get(record["id"]) or {}).get("code") or record.get("code", "")} for record in main]
+    extra = [{"id": q["id"], "status": "open", "affects": q["affects"], "code": q.get("code", ""), "practice": False}
+             for q in questions]
+    result = code_rules.assign(held + extra, contracts)
+    return {q["id"]: result[q["id"]] for q in questions if q["id"] in result}
 
 
 def contracts_waiting(data: dict) -> list[dict]:
@@ -470,7 +493,7 @@ def pending_html(question: dict, terms: list[dict] | None = None) -> str:
     tier = cell(priority.LABELS[question["tier"]])
     parts = [f"<strong>{tier}</strong>"]
     if question.get("code"):
-        parts.append(cell(question["code"]))
+        parts.append(cell(shown_code(question)))
     links = ", ".join(f'<a href="{REPO_URL}/pull/{n}">#{n}</a>' for n in question["numbers"])
     out = [f'<section id="{ident}">', f'<p id="tier-{ident}">{" · ".join(parts)}</p>',
            f"<h3>{cell(plain(question['title']))}</h3>"]
