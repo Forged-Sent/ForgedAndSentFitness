@@ -1,7 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart' show RenderProxyBox;
+import 'package:flutter/rendering.dart'
+    show RenderAbstractViewport, RenderProxyBox;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/clock.dart';
@@ -215,10 +216,6 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
   /// them from [exercisesLeavingProvider].
   Set<String> _leaving = const <String>{};
 
-  /// The sessions whose finish is on its way, also from an earlier opening
-  /// of this page: see [WorkoutsFinishing].
-  Set<String> _finishingElsewhere = const <String>{};
-
   /// True from the tap on Finish until Finish fails or is given up, or
   /// the summary takes the place of the set rows. While it is true the
   /// set boxes and ticks take nothing.
@@ -274,7 +271,8 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
     super.initState();
     _openedOn = ref.read(todayDateProvider);
     _writes = ref.read(workoutWritesProvider);
-    _scroll.addListener(_noteSaidOnceDrawn);
+    _writes.finishing.addListener(_finishingChanged);
+    _scroll.addListener(_checkTold);
     _lifecycle;
     ref.listenManual<AsyncValue<WorkoutView>>(
       workoutViewModelProvider(widget.day),
@@ -289,44 +287,6 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
   /// is drawn.
   bool _opened = false;
 
-  /// The failures the page has said to him, each by its number in
-  /// [WorkoutWrites.failures]: the ones that stood while the notice was on
-  /// the screen. Not one that came after his tap on Back, when nothing
-  /// more is drawn, nor one whose notice, at the top of the page, he never
-  /// scrolled to. Those are kept for the next opening.
-  Map<String, int> _said = const <String, int>{};
-
-  /// Finds the notice on the screen: see [_noteSaid].
-  final GlobalKey _noticeKey = GlobalKey();
-
-  /// A scroll is heard before the page is laid out where it now stands,
-  /// and the notice may not be built yet: look once that frame is drawn.
-  void _noteSaidOnceDrawn() {
-    if (_unsaved.isEmpty) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) => _noteSaid());
-  }
-
-  /// After a frame and after a scroll: if the notice is on the screen now,
-  /// what it stands for has been said.
-  void _noteSaid() {
-    if (!mounted || _unsaved.isEmpty) return;
-    final notice = _noticeKey.currentContext?.findRenderObject();
-    if (notice is! RenderBox || !notice.attached || !notice.hasSize) return;
-    final top = notice.localToGlobal(Offset.zero).dy;
-    final screen = MediaQuery.sizeOf(context).height;
-    if (top + notice.size.height <= 0 || top >= screen) return;
-    _said = <String, int>{
-      for (final MapEntry(key: change, value: number)
-          in _writes.failures(_sessionId).entries)
-        if (_unsaved.contains(change)) change: number,
-    };
-  }
-
-  /// What of [_unsaved] was taken from an earlier opening of this page,
-  /// and not attempted on this one. A later attempt of that opening, still
-  /// waiting its turn, may yet store it: see [_dropEarlierNowStored].
-  final Set<String> _inherited = <String>{};
-
   /// The id of the workout whose earlier failures this page has taken.
   String? _failuresTakenFor;
 
@@ -340,18 +300,19 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
   /// told about. Then "Finish now", if it opened the page.
   void _loaded(WorkoutView? view) {
     final session = view?.session;
+    if ((session?.finished ?? false) && _unsaved.remove(_finishChange)) {
+      // Finished after all, perhaps from an earlier opening.
+      if (_opened && mounted) setState(() {});
+    }
     if (session != null && session.id != _failuresTakenFor) {
       _failuresTakenFor = session.id;
       final earlier = _writes.failed(session.id).difference(_unsaved);
       if (earlier.isNotEmpty) {
         _unsaved.addAll(earlier);
-        _inherited.addAll(earlier);
         if (_opened && mounted) setState(() {});
       }
-      // A change of an earlier opening may still be waiting its turn. It
-      // may store what failed before, or fail now: either way this page
-      // says what is so as soon as it has had its turn, before he does
-      // anything.
+      // What is still waiting from that opening may be stored, or fail,
+      // while this page is open: it says so then, without a tap of his.
       unawaited(
         _writes.settled(widget.day).then((_) => _takeEarlierFailures()),
       );
@@ -359,28 +320,32 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
     if (widget.finishNow != null) _finishOnceLoaded(view);
   }
 
-  /// Stops saying that a change of an earlier opening did not save once a
-  /// later attempt of that opening has stored it: the store then holds
-  /// what he typed last.
-  void _dropEarlierNowStored() {
-    if (!mounted || _inherited.isEmpty) return;
-    final stored = _inherited.difference(_writes.failed(_sessionId));
-    if (stored.isEmpty) return;
-    _inherited.removeAll(stored);
-    setState(() => _unsaved.removeAll(stored));
-  }
-
   /// Takes the changes to the workout's sets that failed after an earlier
   /// opening of this page was left, once every change made so far has had
-  /// its turn. Called before Finish and Remove, which must not go past
-  /// one.
+  /// its turn, and lets go of those stored since. Called when the changes
+  /// waiting as the page opened have had their turn, and before Finish and
+  /// Remove, which must not go past one.
   void _takeEarlierFailures() {
     if (!mounted) return;
-    _dropEarlierNowStored();
-    final earlier = _writes.failed(_sessionId).difference(_unsaved);
-    if (earlier.isEmpty) return;
-    _inherited.addAll(earlier);
-    setState(() => _unsaved.addAll(earlier));
+    // Also where the names are the same as before: a second failure of a
+    // change is one to be told of by itself.
+    _checkTold();
+    final failed = _writes.failed(_sessionId);
+    final earlier = failed.difference(_unsaved);
+    // One taken from an earlier opening may have been stored since, by a
+    // later attempt of that page's: the queue knows, and it holds nothing
+    // up any more.
+    final stored = _unsaved.where(_isSetChange).toSet().difference(failed);
+    if (earlier.isEmpty && stored.isEmpty) return;
+    setState(() {
+      _unsaved
+        ..addAll(earlier)
+        ..removeAll(stored);
+    });
+    // A finish asked for on an earlier opening of this page that was not
+    // stored: this page is the one that can say so, and it takes him to
+    // where it does.
+    if (earlier.contains(_finishChange) && !_finishing) _toTop();
   }
 
   /// "Finish now": the first time the workout is loaded, Finish is tapped
@@ -412,8 +377,11 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
   @override
   void dispose() {
     // What this page said did not save is forgotten as he leaves it. What
-    // he was never told of is not: see [_said].
-    _writes.forgetSaid(_said);
+    // failed in the moment he left, or while the line that says so was out
+    // of his sight, is not.
+    _writes
+      ..finishing.removeListener(_finishingChanged)
+      ..forgetTold(_told);
     _lifecycle.dispose();
     _scroll.dispose();
     super.dispose();
@@ -428,8 +396,6 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
   /// same thing is stored. Another change being stored does not clear it:
   /// the one that failed is still not in the store.
   bool _mark(String change, {required bool saved}) {
-    // Attempted on this page: its answer here is the last word on it.
-    _inherited.remove(change);
     return saved ? _unsaved.remove(change) : _unsaved.add(change);
   }
 
@@ -447,12 +413,71 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
       if (saved && settles != null) {
         changed = _unsaved.remove(settles) || changed;
       }
-      if (mounted && changed) setState(() {});
+      // A second failure of the same change changes nothing on the page,
+      // but it is drawn again all the same: see [_told].
+      if (mounted && (changed || !saved)) setState(() {});
     });
     _answered = _answered.then((_) => answer);
     if (_isSetChange(change)) {
       _setsAnswered = _setsAnswered.then((_) => answer);
     }
+  }
+
+  /// The failures he has been told of on this page, each with its attempt
+  /// as [WorkoutWrites.failures] numbers them: those there were while the
+  /// line that says a change did not save stood on the screen.
+  ///
+  /// The line is at the head of a list that scrolls, so it can be drawn
+  /// and still be out of his sight. [_checkTold] looks.
+  final Map<String, int> _told = <String, int>{};
+
+  /// On the line that says a change did not save.
+  final GlobalKey _failedLine = GlobalKey();
+
+  /// Looks, after the next frame, whether the line that says a change did
+  /// not save stands whole on the screen, and if so notes every failure
+  /// there is as told. Called whenever the page is laid out again and
+  /// whenever it scrolls.
+  void _checkTold() {
+    if (_unsaved.isEmpty || _checkingTold) return;
+    _checkingTold = true;
+    WidgetsBinding.instance
+      ..addPostFrameCallback((_) {
+        _checkingTold = false;
+        if (!mounted || !_onScreen || !_failedLineInSight) return;
+        _told.addAll(_writes.failures(_sessionId));
+      })
+      ..ensureVisualUpdate();
+  }
+
+  /// Whether this page is the one he looks at, and not kept behind another
+  /// tab or under another page. As the last build found it, and it is built
+  /// again when that changes.
+  bool _onScreen = true;
+
+  bool _checkingTold = false;
+
+  bool get _failedLineInSight {
+    final line = _failedLine.currentContext?.findRenderObject();
+    if (line is! RenderBox || !line.attached || !line.hasSize) return false;
+    final view = RenderAbstractViewport.maybeOf(line);
+    if (view == null) return false;
+    final list = view as RenderBox;
+    final seen = (line.localToGlobal(Offset.zero, ancestor: list) & line.size)
+        .intersect(Offset.zero & list.size);
+    // Half a point for rounding. A line taller than the list, as with the
+    // keyboard open at the largest text sizes, is not seen whole, and so
+    // not counted: he hears of it again.
+    return seen.width > 0 && seen.height >= line.size.height - 0.5;
+  }
+
+  /// A finish of this workout began or failed, on this page or on an
+  /// earlier opening of it.
+  void _finishingChanged() {
+    if (!mounted) return;
+    setState(() {});
+    // One that failed is said here, wherever it was asked for.
+    _takeEarlierFailures();
   }
 
   /// True if everything he has entered for a set on this page is stored.
@@ -692,7 +717,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
   bool _boxesClosed(WorkoutSession session) =>
       _finishing ||
       _finished == session.id ||
-      _finishingElsewhere.contains(session.id) ||
+      _writes.finishing.value.contains(session.id) ||
       _discarding == session.day;
 
   /// The day of the workout being discarded from Train, as [build] last
@@ -705,11 +730,16 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
     // would be lost for good. And the check below is made on the session
     // read from the store after his last change. The copy this page draws
     // from is redrawn a moment after a write, so it can be a change behind.
+    final tapped = _sessionId;
     WorkoutSession? session;
     Future<void> answered;
     do {
       final stored = await _setChangesStored();
-      if (!mounted) return;
+      if (!mounted) {
+        // He left before it was finished: the next opening says so.
+        _writes.failedFor(tapped, _finishChange);
+        return;
+      }
       if (!stored) {
         // He is taken to the notice, and the box he was typing in goes
         // back to what is stored, as it does when he leaves it.
@@ -723,6 +753,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
         session = await _model.storedSession();
       } catch (_) {
         // What would be locked could not be read, so nothing is finished.
+        _writes.failedFor(tapped, _finishChange);
         if (!mounted) return;
         setState(() {
           _busy = false;
@@ -731,7 +762,10 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
         _toTop();
         return;
       }
-      if (!mounted) return;
+      if (!mounted) {
+        _writes.failedFor(tapped, _finishChange);
+        return;
+      }
       // He typed while the store was being read: wait for that too.
     } while (!identical(answered, _answered));
     if (session == null ||
@@ -833,26 +867,14 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
   Widget build(BuildContext context) {
     final state = ref.watch(workoutViewModelProvider(widget.day));
     final view = state.value;
+    _onScreen =
+        TickerMode.valuesOf(context).enabled &&
+        (ModalRoute.isCurrentOf(context) ?? true);
+    _checkTold();
     final alertsOff = ref.watch(restAlertsOffProvider).value ?? false;
     final alertsLate = ref.watch(restAlertsLateProvider).value ?? false;
     _leaving = ref.watch(exercisesLeavingProvider);
-    _finishingElsewhere = ref.watch(workoutsFinishingProvider);
     _discarding = ref.watch(workoutBeingDiscardedProvider);
-    _noteSaidOnceDrawn();
-    // A finish asked for on an earlier opening that was not stored: this
-    // page is the one that can say so.
-    ref.listen(workoutsFinishingProvider, (Set<String>? before, after) {
-      final open = ref
-          .read(workoutViewModelProvider(widget.day))
-          .value
-          ?.session
-          ?.id;
-      if (_finishing || open == null) return;
-      if ((before?.contains(open) ?? false) && !after.contains(open)) {
-        setState(() => _mark(_finishChange, saved: false));
-        _toTop();
-      }
-    });
     final colors = FsColors.of(context);
 
     final bar = Padding(
@@ -953,14 +975,12 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
           live: true,
         ),
       if (_unsaved.isNotEmpty)
-        KeyedSubtree(
-          key: _noticeKey,
-          child: _Notice(
-            workoutSaveFailedNotice,
-            key: const ValueKey<String>('fs-workout-save-failed'),
-            color: colors.danger,
-            live: true,
-          ),
+        _Notice(
+          workoutSaveFailedNotice,
+          key: const ValueKey<String>('fs-workout-save-failed'),
+          lineKey: _failedLine,
+          color: colors.danger,
+          live: true,
         ),
       if (view.canStart) ...<Widget>[
         const SizedBox(
@@ -1139,6 +1159,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
 
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints page) {
+        _checkTold();
         final boxHeight = FsNumberField.heightOf(context);
         final measuredFor = (
           page.maxWidth,
@@ -1236,10 +1257,19 @@ class _RenderReportsHeight extends RenderProxyBox {
 
 /// A small line under the title that says where things stand.
 class _Notice extends StatelessWidget {
-  const _Notice(this.text, {super.key, required this.color, this.live = false});
+  const _Notice(
+    this.text, {
+    super.key,
+    required this.color,
+    this.live = false,
+    this.lineKey,
+  });
 
   final String text;
   final Color color;
+
+  /// On the words themselves, for a page that must know where they stand.
+  final GlobalKey? lineKey;
 
   /// Whether a screen reader announces the line when it appears.
   final bool live;
@@ -1250,7 +1280,11 @@ class _Notice extends StatelessWidget {
       padding: const EdgeInsets.only(top: 8),
       child: Semantics(
         liveRegion: live,
-        child: Text(text, style: FsText.bodySmall.copyWith(color: color)),
+        child: Text(
+          text,
+          key: lineKey,
+          style: FsText.bodySmall.copyWith(color: color),
+        ),
       ),
     );
   }
