@@ -13,6 +13,7 @@ import 'package:forged_and_sent/src/features/settings/data/settings_repository.d
 import 'package:forged_and_sent/src/features/settings/domain/appearance.dart';
 import 'package:forged_and_sent/src/features/settings/presentation/appearance_card.dart';
 import 'package:forged_and_sent/src/features/settings/presentation/settings_page.dart';
+import 'package:forged_and_sent/src/features/today/data/memory_day_repository.dart';
 
 import '../../support/fs_test_support.dart';
 
@@ -242,13 +243,56 @@ void main() {
     final problem = find.byKey(
       const ValueKey<String>('fs-appearance-not-saved'),
     );
+    // What a screen reader is given: the words, in a live region. That it
+    // speaks them is NOT VERIFIED here; no test can hear a phone.
+    void expectTold() {
+      final node = tester.getSemantics(problem);
+      expect(node.label, 'That did not save. Try again.');
+      expect(node.flagsCollection.isLiveRegion, isTrue);
+    }
+
     await tapVisible(tester, _choice(Appearance.dark));
+    expectTold();
     final first = tester.getSemantics(problem).id;
     await tester.tap(_choice(Appearance.dark));
     await tester.pumpAndSettle();
     expect(problem, findsOneWidget);
+    expectTold();
     expect(tester.getSemantics(problem).id, isNot(first));
     handle.dispose();
+  });
+
+  testWidgets('says "Kept on this phone." only where the store keeps it; '
+      'where nothing is kept it says so', (tester) async {
+    await pumpApp(
+      tester,
+      store: _storeWith(_Settings()),
+      themeMode: ThemeMode.system,
+    );
+    await openSettings(tester);
+    expect(find.text('Kept on this phone.'), findsOneWidget);
+    expect(find.text(appearanceNotKept), findsNothing);
+  });
+
+  testWidgets('in a store that keeps nothing, as the web preview has, the '
+      'card does not promise it is kept', (tester) async {
+    final days = MemoryDayRepository();
+    await pumpApp(
+      tester,
+      store: LocalStore(
+        ownerId: 'local-test',
+        days: days,
+        journal: TestJournalRepository(),
+        settings: _Settings(),
+        workouts: TestWorkoutRepository(days),
+        close: () async {},
+      ),
+      themeMode: ThemeMode.system,
+    );
+    await openSettings(tester);
+    await tapVisible(tester, _choice(Appearance.dark));
+    expect(find.text('Kept on this phone.'), findsNothing);
+    expect(find.text(appearanceNotKept), findsOneWidget);
   });
 
   testWidgets('Dark saved and Light after it not, when his choice could not '

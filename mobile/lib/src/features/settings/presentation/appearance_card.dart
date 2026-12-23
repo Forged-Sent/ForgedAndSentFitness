@@ -81,6 +81,10 @@ class AppearanceSave extends Notifier<int?> {
   }
 }
 
+/// What the card says under the choices where the store keeps nothing, as
+/// in the web preview: the choice holds until the app is closed.
+const String appearanceNotKept = 'Kept until the app is closed.';
+
 /// Settings' "Appearance" card: dark, light, or as the phone is set. The
 /// app changes when the store has the choice.
 class AppearanceCard extends ConsumerWidget {
@@ -97,6 +101,8 @@ class AppearanceCard extends ConsumerWidget {
     final colors = FsColors.of(context);
     final chosen = ref.watch(shownAppearanceProvider);
     final failure = ref.watch(appearanceSaveProvider);
+    // The settings are kept where the day's boxes are: in one store.
+    final kept = ref.watch(localStoreProvider).days.durable;
     return FsCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -134,7 +140,7 @@ class AppearanceCard extends ConsumerWidget {
           ],
           const SizedBox(height: 8),
           Text(
-            'Kept on this phone.',
+            kept ? 'Kept on this phone.' : appearanceNotKept,
             style: FsText.bodySmall.copyWith(color: colors.textMuted),
           ),
         ],
