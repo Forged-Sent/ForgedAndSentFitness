@@ -343,8 +343,32 @@ void main() {
       await workouts.startSession(
         newSession('s2', DateTime(2026, 11, 13, 18, 10)),
       );
-      // The session's own row cannot be deleted: the sets and exercises
-      // deleted before it in the same transaction come back.
+      // An exercise he added to each: its mark goes with its own workout.
+      expect(
+        await workouts.addExercise(
+          's1',
+          exercise('s1-curl', position: 0, movementId: 'Barbell Curl'),
+        ),
+        isTrue,
+      );
+      expect(
+        await workouts.addExercise(
+          's2',
+          exercise('s2-curl', position: 0, movementId: 'Barbell Curl'),
+        ),
+        isTrue,
+      );
+      Future<List<String>> marks() async => <String>[
+        for (final row in await database.select(database.appSettings).get())
+          if (row.key.startsWith('workout_added_exercise:')) row.key,
+      ];
+      expect(await marks(), hasLength(2));
+      final exercisesBefore =
+          (await database.select(database.workoutExercises).get()).length;
+      final setsBefore =
+          (await database.select(database.workoutSets).get()).length;
+      // The session's own row cannot be deleted: the sets, exercises and
+      // marks deleted before it in the same transaction come back.
       await database.customStatement(
         'CREATE TRIGGER refuse_session_delete BEFORE DELETE ON '
         "workout_sessions BEGIN SELECT RAISE(ABORT, 'refused by the test'); "
@@ -354,25 +378,33 @@ void main() {
       await expectLater(workouts.discardSession('s1'), throwsA(anything));
 
       final session = (await workouts.watchSession(ownerA, nov12).first)!;
-      expect(session.exercises.map((e) => e.sets.length), <int>[3, 2]);
+      expect(session.exercises, hasLength(3));
       expect(
         await database.select(database.workoutExercises).get(),
-        hasLength(4),
+        hasLength(exercisesBefore),
       );
-      expect(await database.select(database.workoutSets).get(), hasLength(10));
+      expect(
+        await database.select(database.workoutSets).get(),
+        hasLength(setsBefore),
+      );
+      expect(await marks(), hasLength(2));
 
       // Without the trigger, the rows go, and only that session's.
       await database.customStatement('DROP TRIGGER refuse_session_delete');
       expect(await workouts.discardSession('s1'), isTrue);
+      expect(await marks(), <String>['workout_added_exercise:s2-curl']);
       expect(
         await database.select(database.workoutSessions).get(),
         hasLength(1),
       );
       expect(
         await database.select(database.workoutExercises).get(),
-        hasLength(2),
+        hasLength(exercisesBefore ~/ 2),
       );
-      expect(await database.select(database.workoutSets).get(), hasLength(5));
+      expect(
+        await database.select(database.workoutSets).get(),
+        hasLength(setsBefore ~/ 2),
+      );
     });
 
     test('if the Workout box cannot be checked, the session is not '

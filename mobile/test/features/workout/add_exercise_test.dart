@@ -585,12 +585,15 @@ void main() {
       expect(tester.testTextInput.isVisible, isFalse);
       final start = _key('fs-rest-go-$index');
       expect(start, findsOneWidget);
+      final restChangesBefore = workouts.restChanges;
       await tester.tap(start, warnIfMissed: false);
       await tester.pump();
       expect(find.semantics.byLabel(RegExp('Curl')), findsNothing);
 
       workouts.release();
       await tester.pumpAndSettle();
+      // Nor was a start left waiting behind the removal.
+      expect(workouts.restChanges, restChangesBefore);
       expect(await _stored(app, tester), hasLength(index));
       expect(_saveFailed, findsNothing);
     });
@@ -758,6 +761,34 @@ void main() {
       expect((await _stored(app, tester)).last.sets, hasLength(3));
     });
 
+    testWidgets('he taps Remove on a set while an earlier change is still on '
+        'its way, and leaves: the row is closed on the page he opens '
+        'meanwhile, and it is removed when its turn comes', (tester) async {
+      final (app, index) = await _withCurl(tester);
+      await showOnWorkoutPage(tester, _key('fs-add-set-$index'));
+      await tester.tap(_key('fs-add-set-$index'));
+      await tester.pumpAndSettle();
+      final workouts = app.store.workouts as TestWorkoutRepository;
+      workouts.hold();
+      // Another row's change, slow to be stored: the removal waits behind
+      // it and has not reached the store when he leaves.
+      await typeNumber(tester, repsField(0, 0), '5');
+      await showOnWorkoutPage(tester, removeSetButton(index, 3));
+      await tester.tap(removeSetButton(index, 3));
+      await tester.pump();
+      await systemBack(tester);
+      await openTodaysWorkout(tester);
+      await showOnWorkoutPage(tester, repsField(index, 3));
+      await tester.tap(repsField(index, 3), warnIfMissed: false);
+      await tester.pump();
+      expect(tester.testTextInput.isVisible, isFalse);
+      workouts.release();
+      await tester.pumpAndSettle();
+      final stored = await _stored(app, tester);
+      expect(stored.first.sets.first.reps, 5);
+      expect(stored.last.sets, hasLength(3));
+    });
+
     testWidgets('he types in it, leaves, comes back and removes it before '
         'what he typed is stored, and that fails: it is kept, and he is told', (
       tester,
@@ -843,10 +874,10 @@ void main() {
     expect(
       find.descendant(
         of: _key('fs-workout-locked'),
-        matching: find.textContaining('Curl'),
+        matching: find.textContaining('Barbell Curl'),
         skipOffstage: false,
       ),
-      findsWidgets,
+      findsOneWidget,
     );
     expect(await _stored(app, tester), hasLength(index + 1));
   });

@@ -507,6 +507,14 @@ class DriftWorkoutRepository implements WorkoutRepository {
       await (_db.delete(
         _db.workoutSets,
       )..where((t) => t.exerciseId.isInQuery(exercisesOfSession))).go();
+      // The marks of the exercises he added to it go in the same
+      // transaction as the exercises, so no mark is ever there alone.
+      final ids = await exercisesOfSession
+          .map((row) => row.read(_db.workoutExercises.id)!)
+          .get();
+      await (_db.delete(
+        _db.appSettings,
+      )..where((t) => t.key.isIn(ids.map(_addedKey)))).go();
       await (_db.delete(
         _db.workoutExercises,
       )..where((t) => t.sessionId.equals(sessionId))).go();

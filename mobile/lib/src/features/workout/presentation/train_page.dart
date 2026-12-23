@@ -20,6 +20,7 @@ import '../../../design/fs_typography_workout.dart';
 import '../../today/presentation/today_page.dart' show notSavedNotice;
 import '../domain/workout_session.dart';
 import 'train_view_model.dart';
+import 'workout_view_model.dart' show workoutsFinishingProvider;
 import 'workout_page.dart' show FinishNowRequest;
 
 /// What the "Workout in progress" card says when a discard could not be
@@ -143,15 +144,24 @@ class _CarriedOverCardState extends ConsumerState<_CarriedOverCard> {
     ),
   );
 
+  /// Whether he has confirmed Finish for this workout, on its page, and the
+  /// store has not answered yet. Until it does, the card offers neither
+  /// ending: a workout that is about to be counted is not offered for
+  /// discarding, and is not finished a second time.
+  bool _finishPending(WidgetRef ref) =>
+      ref.read(workoutsFinishingProvider).contains(widget.session.id);
+
   Future<void> _discard() async {
     if (ref.read(workoutBeingDiscardedProvider) != null) return;
+    if (_finishPending(ref)) return;
     final session = widget.session;
     final sure = await showFsDialog<bool>(
       context,
       builder: (BuildContext context) => _DiscardDialog(session: session),
     );
-    // Android back, and "Keep it", answer no.
-    if (sure != true || !mounted) return;
+    // Android back, and "Keep it", answer no. A Finish confirmed while the
+    // question stood comes first: nothing is discarded behind it.
+    if (sure != true || !mounted || _finishPending(ref)) return;
     final saved = await ref
         .read(trainViewModelProvider.notifier)
         .discard(session);
@@ -169,6 +179,10 @@ class _CarriedOverCardState extends ConsumerState<_CarriedOverCard> {
     // From his "Discard" in the question until the store answers, neither
     // button takes a tap, nor the row.
     final discarding = ref.watch(workoutBeingDiscardedProvider) != null;
+    // From his Finish on the workout's page until the store answers,
+    // neither ending is offered. The row still opens its page.
+    final ending =
+        discarding || ref.watch(workoutsFinishingProvider).contains(session.id);
     return FsCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -198,13 +212,13 @@ class _CarriedOverCardState extends ConsumerState<_CarriedOverCard> {
               key: const ValueKey<String>('fs-train-finish-now'),
               label: 'Finish now',
               semanticLabel: 'Finish this workout now',
-              onPressed: discarding ? null : _finishNow,
+              onPressed: ending ? null : _finishNow,
             ),
             second: FsButton.ghost(
               key: const ValueKey<String>('fs-train-discard'),
               label: 'Discard',
               semanticLabel: 'Discard this workout',
-              onPressed: discarding ? null : _discard,
+              onPressed: ending ? null : _discard,
             ),
             labels: const <String>['Finish now', 'Discard'],
           ),

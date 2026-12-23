@@ -287,6 +287,16 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
   /// is drawn.
   bool _opened = false;
 
+  /// What of [_unsaved] the page has drawn: what it has said to him. A
+  /// failure that comes after his tap on Back and before the page is gone
+  /// is never drawn, and is kept for the next opening.
+  Set<String> _said = const <String>{};
+
+  /// What of [_unsaved] was taken from an earlier opening of this page,
+  /// and not attempted on this one. A later attempt of that opening, still
+  /// waiting its turn, may yet store it: see [_dropEarlierNowStored].
+  final Set<String> _inherited = <String>{};
+
   /// The id of the workout whose earlier failures this page has taken.
   String? _failuresTakenFor;
 
@@ -305,10 +315,27 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
       final earlier = _writes.failed(session.id).difference(_unsaved);
       if (earlier.isNotEmpty) {
         _unsaved.addAll(earlier);
+        _inherited.addAll(earlier);
         if (_opened && mounted) setState(() {});
+        // The earlier opening may have typed in the same box again, and
+        // that attempt may still be waiting its turn.
+        unawaited(
+          _writes.settled(widget.day).then((_) => _dropEarlierNowStored()),
+        );
       }
     }
     if (widget.finishNow != null) _finishOnceLoaded(view);
+  }
+
+  /// Stops saying that a change of an earlier opening did not save once a
+  /// later attempt of that opening has stored it: the store then holds
+  /// what he typed last.
+  void _dropEarlierNowStored() {
+    if (!mounted || _inherited.isEmpty) return;
+    final stored = _inherited.difference(_writes.failed(_sessionId));
+    if (stored.isEmpty) return;
+    _inherited.removeAll(stored);
+    setState(() => _unsaved.removeAll(stored));
   }
 
   /// Takes the changes to the workout's sets that failed after an earlier
@@ -317,8 +344,11 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
   /// one.
   void _takeEarlierFailures() {
     if (!mounted) return;
+    _dropEarlierNowStored();
     final earlier = _writes.failed(_sessionId).difference(_unsaved);
-    if (earlier.isNotEmpty) setState(() => _unsaved.addAll(earlier));
+    if (earlier.isEmpty) return;
+    _inherited.addAll(earlier);
+    setState(() => _unsaved.addAll(earlier));
   }
 
   /// "Finish now": the first time the workout is loaded, Finish is tapped
@@ -349,8 +379,9 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
 
   @override
   void dispose() {
-    // What this page said did not save is forgotten as he leaves it.
-    _writes.forget(_unsaved);
+    // What this page said did not save is forgotten as he leaves it. What
+    // failed since it last drew is not: he was never told.
+    _writes.forget(_unsaved.intersection(_said));
     _lifecycle.dispose();
     _scroll.dispose();
     super.dispose();
@@ -364,8 +395,11 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
   /// A change that failed stays in [_unsaved] until a later attempt at the
   /// same thing is stored. Another change being stored does not clear it:
   /// the one that failed is still not in the store.
-  bool _mark(String change, {required bool saved}) =>
-      saved ? _unsaved.remove(change) : _unsaved.add(change);
+  bool _mark(String change, {required bool saved}) {
+    // Attempted on this page: its answer here is the last word on it.
+    _inherited.remove(change);
+    return saved ? _unsaved.remove(change) : _unsaved.add(change);
+  }
 
   /// Follows one write of [change]: if it could not be stored, the page
   /// says so. Writes are stored in the order they were made, so the last
@@ -418,24 +452,19 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
 
     // What he typed in the row a moment ago may still be on its way to the
     // store, and may yet fail. The store would then hold an empty row and
-    // remove it, and with it the place for what he typed. So the answers
-    // come first.
-    // So do those made on an earlier opening of this page, which may have
-    // typed in this row: one that failed keeps the row, as here.
-    Future<void> answered;
-    do {
-      answered = _answered;
-      await answered;
-      await _writes.settled(widget.day);
-    } while (!identical(answered, _answered));
-    if (!mounted) return;
-    _takeEarlierFailures();
-    if (_unsavedIn(_unsaved, set)) {
-      setState(() => _removing.remove(set.id));
-      return;
-    }
-
-    final removal = _model.removeSet(set.id);
+    // remove it, and with it the place for what he typed. So the removal
+    // asks, when its turn comes behind them, whether any did; the model
+    // asks the same of the changes made on an earlier opening of this
+    // page. It is in the queue from this tap: it has its turn also if he
+    // leaves the page while it waits.
+    final typed = _setsAnswered;
+    final removal = _model.removeSet(
+      set.id,
+      nothingUnsaved: () async {
+        await typed;
+        return !_unsavedIn(_unsaved, set);
+      },
+    );
     _track(
       _rowsChange(exercise),
       removal.then((SetRemoval outcome) => outcome != SetRemoval.failed),
@@ -445,6 +474,8 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
     // A removed row leaves the page when the page is next redrawn from
     // the store; until then it stays as it is, taking no typing.
     if (outcome != SetRemoval.removed) {
+      // Kept, perhaps for what failed on an earlier opening: say so.
+      _takeEarlierFailures();
       setState(() => _removing.remove(set.id));
       return;
     }
@@ -766,6 +797,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
     final alertsLate = ref.watch(restAlertsLateProvider).value ?? false;
     _leaving = ref.watch(exercisesLeavingProvider);
     _finishingElsewhere = ref.watch(workoutsFinishingProvider);
+    _said = <String>{..._unsaved};
     // A finish asked for on an earlier opening that was not stored: this
     // page is the one that can say so.
     ref.listen(workoutsFinishingProvider, (Set<String>? before, after) {

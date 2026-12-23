@@ -1131,6 +1131,7 @@ flowchart LR
 - class _CarriedOverCard
 - class _CarriedOverCardState
 - fn _finishNow()
+- fn _finishPending()
 - fn _discard()
 - class _SideBySideOrStacked
 - fn _oneLine()
@@ -1171,6 +1172,7 @@ flowchart LR
 - class _WorkoutPageState
 - fn initState()
 - fn _loaded()
+- fn _dropEarlierNowStored()
 - fn _takeEarlierFailures()
 - fn _finishOnceLoaded()
 - fn dispose()

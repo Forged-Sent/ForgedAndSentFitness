@@ -675,17 +675,29 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
   /// It takes its turn behind every change already made. So if he typed
   /// in the row a moment before, that is stored first, the store then
   /// finds the row is not empty, and nothing is removed. What the store
-  /// cannot know is a change to the row that failed to be stored: the
-  /// page knows that, and does not ask for the removal then.
+  /// cannot know is a change to the row that failed to be stored. So
+  /// [nothingUnsaved] is asked when the turn comes, and so is what failed
+  /// on an earlier opening of the page ([WorkoutWrites.failed]); if either
+  /// says so the row is kept, as [removeExercise] keeps an exercise.
   ///
-  /// The row is closed from here on, on every opening of the page: see
-  /// [ExercisesLeaving].
-  Future<SetRemoval> removeSet(String setId) async {
+  /// It is in the queue from the tap, so it has its turn also if he leaves
+  /// the page first, and the row is closed from the tap on, on every
+  /// opening of the page: see [ExercisesLeaving].
+  Future<SetRemoval> removeSet(
+    String setId, {
+    required Future<bool> Function() nothingUnsaved,
+  }) async {
     final workouts = _workouts;
     final leaving = ref.read(exercisesLeavingProvider.notifier);
     leaving._add(setId);
+    final writes = _writes;
+    final sessionId = state.value?.session?.id;
+    // What he entered in the row: a tick that failed keeps no row.
+    final changes = <String>{SetChange.reps(setId), SetChange.weight(setId)};
     var removed = false;
     final reached = await _write(() async {
+      if (!await nothingUnsaved()) return;
+      if (writes.failed(sessionId).any(changes.contains)) return;
       removed = await workouts.removeSet(setId);
     });
     if (!removed) leaving._stays(setId);

@@ -181,7 +181,9 @@ class TrainViewModel extends AsyncNotifier<TrainView> {
   /// finished, once he has confirmed it on the "Workout in progress" card
   /// (record `2026-12-05-workout-never-finished`, choice A): it is deleted
   /// with every set of it, and no box changes. True if the store was
-  /// reached; the store deletes nothing of a workout that is finished.
+  /// reached; the store deletes nothing of a workout that is finished, and
+  /// Train is then drawn again from the store, so the card shows what is
+  /// so.
   ///
   /// It takes its turn behind every change to that session still on its
   /// way to the store, as a change made on the workout page does, so no
@@ -194,13 +196,17 @@ class TrainViewModel extends AsyncNotifier<TrainView> {
     final alerts = ref.read(restAlertKeeperProvider);
     final discarding = ref.read(workoutBeingDiscardedProvider.notifier);
     discarding.set(session.day);
+    var refused = false;
     try {
       final saved = await writes.add(session.day, () async {
         // What of it could not be stored is gone with it.
         if (await workouts.discardSession(session.id)) {
           writes.discarded(session.id);
+        } else {
+          refused = true;
         }
       });
+      if (refused && ref.mounted) ref.invalidateSelf();
       unawaited(alerts.sync());
       return saved;
     } finally {

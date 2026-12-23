@@ -274,6 +274,9 @@ class TestWorkoutRepository extends MemoryWorkoutRepository {
     return super.removeExercise(exerciseId);
   }
 
+  /// How often the store was asked to change a rest timer.
+  int restChanges = 0;
+
   @override
   Future<void> setRest(
     String exerciseId, {
@@ -281,6 +284,7 @@ class TestWorkoutRepository extends MemoryWorkoutRepository {
     DateTime? endsAtUtc,
     int? pausedSeconds,
   }) async {
+    restChanges++;
     _refuse();
     return super.setRest(
       exerciseId,
