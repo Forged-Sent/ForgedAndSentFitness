@@ -177,6 +177,9 @@ void main() {
   testWidgets('a choice that fails to save after he left Settings is told '
       'when he is back, and a newer choice made there wins', (tester) async {
     final settings = _Settings();
+    // A dark phone: light on the screen is his choice and not the phone's.
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+    addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
     await pumpApp(
       tester,
       store: _storeWith(settings),
@@ -206,6 +209,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(_look(tester), Brightness.light);
     expect(problem, findsNothing);
+    expect(
+      await tester.runAsync(() => settings.watchAppearance().first),
+      Appearance.light,
+    );
   });
 
   testWidgets('a second failure is told again: the notice goes while he tries '
@@ -310,10 +317,20 @@ void main() {
       ..failReads = false
       ..failOnly = Appearance.light;
     await tester.ensureVisible(_choice(Appearance.dark));
+    // Dark is still on its way when he taps Light: Light waits behind it.
+    final held = settings.held = Completer<void>();
     await tester.tap(_choice(Appearance.dark));
     await tester.tap(_choice(Appearance.light));
+    await tester.pump();
+    expect(settings.saves, 1);
+    settings.held = null;
+    held.complete();
     await tester.pumpAndSettle();
     expect(settings.saves, 2);
+    expect(
+      await tester.runAsync(() => settings.watchAppearance().first),
+      Appearance.dark,
+    );
     expect(_look(tester), Brightness.dark);
     expect(
       find.byKey(const ValueKey<String>('fs-appearance-not-saved')),
@@ -423,12 +440,25 @@ void main() {
     });
   }
 
-  test('the look is read before the first frame, and a store that cannot be '
-      'read leaves the phone\'s', () async {
+  test('the look the app starts with is the stored one; a store that cannot '
+      'be read leaves the phone\'s', () async {
     final settings = _Settings(appearance: Appearance.light);
     expect(await startAppearance(_storeWith(settings)), Appearance.light);
     settings.failReads = true;
     expect(await startAppearance(_storeWith(settings)), Appearance.phone);
+  });
+
+  test('a store that never answers does not keep the app from starting: the '
+      'phone\'s look after the wait', () async {
+    final settings = _Settings(appearance: Appearance.light)
+      ..held = Completer<void>();
+    expect(
+      await startAppearance(
+        _storeWith(settings),
+        wait: const Duration(milliseconds: 20),
+      ),
+      Appearance.phone,
+    );
   });
 
   testWidgets('a screen reader hears which look is chosen and can change it', (

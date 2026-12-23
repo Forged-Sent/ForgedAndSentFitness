@@ -35,10 +35,14 @@ Clock? clockForStart(Clock? requested, {required bool releaseMode}) {
 }
 
 /// The look he chose, as [store] holds it, or the phone's if it cannot be
-/// read: a setting never keeps the app from starting.
-Future<Appearance> startAppearance(LocalStore store) async {
+/// read, or is not read within [wait]: a setting never keeps the app from
+/// starting. The app then follows the stored look once it is read.
+Future<Appearance> startAppearance(
+  LocalStore store, {
+  Duration wait = const Duration(seconds: 3),
+}) async {
   try {
-    return await store.settings.watchAppearance().first;
+    return await store.settings.watchAppearance().first.timeout(wait);
   } catch (_) {
     return Appearance.phone;
   }
