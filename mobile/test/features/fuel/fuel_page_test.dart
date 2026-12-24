@@ -334,6 +334,44 @@ void main() {
     expect(find.text('Held words'), findsOneWidget);
   });
 
+  testWidgets('"Set a goal in Settings" closes no page he left open on '
+      'Today: words typed in a journal entry and not saved, with no save on '
+      'its way, are still there', (tester) async {
+    await pumpApp(tester);
+    await tapVisible(tester, heroButton(FsHeroActionKind.journal));
+    await typeInto(tester, entryBox, 'Draft words');
+    await openTab(tester, 'Fuel');
+    await tapVisible(tester, _key('fs-water-set-goal'));
+    expect(find.byType(SettingsPage), findsNothing);
+    expect(find.byType(JournalEntryPage), findsOneWidget);
+    expect(find.text('Draft words'), findsOneWidget);
+  });
+
+  testWidgets('"Set a goal in Settings" with words typed under today\'s '
+      'reading and not saved: the reading is shown as he left it', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    await openDevotional(tester);
+    await typeInto(tester, journalBox, 'Words under the reading');
+    await openTab(tester, 'Fuel');
+    await tapVisible(tester, _key('fs-water-set-goal'));
+    expect(find.byType(SettingsPage), findsNothing);
+    expect(find.text('Words under the reading'), findsOneWidget);
+  });
+
+  testWidgets('"Set a goal in Settings" with Settings already open on Today, '
+      'or nothing open there, shows Settings', (tester) async {
+    await pumpApp(tester);
+    await openTab(tester, 'Fuel');
+    await tapVisible(tester, _key('fs-water-set-goal'));
+    expect(find.byType(SettingsPage), findsOneWidget);
+    await openTab(tester, 'Fuel');
+    await tapVisible(tester, _key('fs-water-set-goal'));
+    expect(find.byType(SettingsPage), findsOneWidget);
+    expect(_field('Daily water goal in ounces'), findsOneWidget);
+  });
+
   testWidgets('an amount typed again after midnight, while yesterday\'s is '
       'being saved, stays', (tester) async {
     final clock = TestClock(DateTime(2026, 11, 10, 23, 59));

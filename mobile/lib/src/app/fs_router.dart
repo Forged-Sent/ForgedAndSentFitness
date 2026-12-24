@@ -207,11 +207,15 @@ GoRouter buildFsRouter({
                             actions: destination.actions,
                             onSetGoal: () {
                               final shell = StatefulNavigationShell.of(context);
-                              // A page on Today that is holding him is shown,
-                              // not closed.
-                              if (_topPageHoldsHim(
-                                shell.route.branches.first.navigatorKey,
-                              )) {
+                              // A page he left open on Today is shown, not
+                              // closed: it may hold words he has not saved
+                              // (a journal entry, the box under the
+                              // reading), and going to Settings would put
+                              // Settings in its place. If that page is
+                              // Settings, it is where he meant to go.
+                              final today =
+                                  shell.route.branches.first.navigatorKey;
+                              if (today.currentState?.canPop() ?? false) {
                                 shell.goBranch(0);
                               } else {
                                 context.go(ShellDestinations.settingsPath);
