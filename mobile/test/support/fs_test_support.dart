@@ -711,7 +711,9 @@ class FakeSessionRepository implements SessionRepository {
     if (state is! SignedIn || state.uid != uid || !reachable) {
       return AgreementRecord.unreachable;
     }
-    if (refuseRecords || _session <= refusedSessions) {
+    if (refuseRecords ||
+        _session <= refusedSessions ||
+        refusedVersions.contains(version)) {
       return AgreementRecord.refused;
     }
     if (!agreements.contains((state.uid, version))) {
@@ -725,6 +727,9 @@ class FakeSessionRepository implements SessionRepository {
 
   /// When true, the server answers every agreement record with a refusal.
   bool refuseRecords = false;
+
+  /// The versions whose record the server refuses for good.
+  final Set<String> refusedVersions = <String>{};
 
   /// The server refuses every record asked for in this many sessions, the
   /// first ones: a session it no longer accepts stays refused, and the one

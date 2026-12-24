@@ -29,8 +29,9 @@ bool startupMatches(StartupStore startup, SessionState session) =>
 /// request 172), so it never starts on the previous owner's file.
 ///
 /// A file no longer wanted that does not close within [ActiveStore.openWait]
-/// is not waited for: the app starts as when no file can be opened, and
-/// opens none until it is started again, so none is opened beside it.
+/// is not waited for, and one whose close fails is not tried again: the app
+/// starts as when no file can be opened, and opens none until it is started
+/// again, so none is opened beside it.
 Future<StartupStore> openStartupForSession(
   SessionState Function() current,
   Future<StartupStore> Function(SessionState session) open, {
@@ -41,7 +42,9 @@ Future<StartupStore> openStartupForSession(
     if (startupMatches(startup, current())) return startup;
     try {
       await startup.store.close().timeout(ActiveStore.openWait);
-    } on TimeoutException {
+    } catch (_) {
+      // Not closed in time, or not closed at all: either way his file may
+      // still be open, so none is opened beside it.
       return (store: LocalStore.inMemory(), storageFailed: true);
     }
     if (tries == reopens) {

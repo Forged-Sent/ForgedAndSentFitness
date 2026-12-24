@@ -8,6 +8,8 @@ import 'package:forged_and_sent/src/app/forged_sent_app.dart';
 import 'package:forged_and_sent/src/app/local_store.dart';
 import 'package:forged_and_sent/src/app/shell_destinations.dart';
 import 'package:forged_and_sent/src/design/fs_button.dart';
+import 'package:forged_and_sent/src/design/fs_shell.dart';
+import 'package:forged_and_sent/src/features/journal/presentation/journal_entry_page.dart';
 import 'package:forged_and_sent/src/features/session/application/send_gate.dart';
 import 'package:forged_and_sent/src/features/session/application/session.dart';
 import 'package:forged_and_sent/src/features/session/presentation/email_pages.dart';
@@ -134,10 +136,27 @@ void main() {
     );
     final status = find.byType(FoundationHomeScreen);
     expect(status, findsOneWidget);
-    GoRouter.of(tester.element(status)).go(ShellDestinations.signInPath);
+    // The status page is all there is: no tab bar around it, and no other
+    // place can be gone to from it (the review of 2026-12-23, High 1).
+    expect(find.byType(FsShell), findsNothing);
+    for (final place in <String>[
+      ShellDestinations.signInPath,
+      ShellDestinations.todayPath,
+      ShellDestinations.trainPath,
+      ShellDestinations.journalNewPath,
+      ShellDestinations.settingsPath,
+    ]) {
+      GoRouter.of(tester.element(status)).go(place);
+      await tester.pumpAndSettle();
+      expect(status, findsOneWidget, reason: place);
+      expect(find.byType(FsShell), findsNothing, reason: place);
+    }
+    expect(find.byType(SignInPage), findsNothing);
+    expect(find.byType(TodayPage), findsNothing);
+    // Back leaves nothing behind it to go to.
+    await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    await tapVisible(tester, signInBox);
-    await tapVisible(tester, appleButton);
+    expect(find.byType(TodayPage), findsNothing);
 
     expect(app.sessions.attempts, isEmpty);
     expect(app.sessions.current, const SignedOut());
@@ -146,6 +165,31 @@ void main() {
       find.textContaining('Close the app and open it again'),
       findsOneWidget,
     );
+  });
+
+  testWidgets('1b. no file could be opened at start, his session restored: '
+      'nothing can be entered on the store that keeps nothing, so nothing of '
+      'his is there for whoever holds the phone after he signs out', (
+    tester,
+  ) async {
+    final sessions = FakeSessionRepository(signedInAs: man1);
+    await pumpApp(
+      tester,
+      sessions: sessions,
+      store: LocalStore.inMemory(),
+      storageFailed: true,
+    );
+    final status = find.byType(FoundationHomeScreen);
+    GoRouter.of(tester.element(status)).go(ShellDestinations.journalNewPath);
+    await tester.pumpAndSettle();
+    expect(find.byType(JournalEntryPage), findsNothing);
+    expect(find.byType(FsShell), findsNothing);
+    await tapVisible(tester, byKey('fs-status-sign-out'));
+    expect(sessions.current, const SignedOut());
+    GoRouter.of(tester.element(status)).go(ShellDestinations.journalPath);
+    await tester.pumpAndSettle();
+    expect(status, findsOneWidget);
+    expect(find.byType(FsShell), findsNothing);
   });
 
   test('2. an account whose id is the word the stand-in store once used is '

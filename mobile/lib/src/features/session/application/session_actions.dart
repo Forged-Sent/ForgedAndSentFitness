@@ -115,10 +115,50 @@ class SessionActions {
     String uid,
     String version,
   ) async {
+    // Whether the server had refused him before this agreement: read
+    // before anything is sent, so that a second refusal is known for the
+    // second whatever his file does after it.
+    final again = await _file(store, (s) => s.mustAgreeAgain());
     await _noteOwed(store, version);
     final result = await _record(store, uid, version);
-    await _settleState(store, uid, version, result);
+    await _settleState(store, uid, version, result, again: again);
     return result;
+  }
+
+  /// The server refused the record of [version] for good. He is told at
+  /// once, before his file is asked for anything more: the app is closed to
+  /// him from here whatever his file does next ([again]: it was refused
+  /// before, and he had agreed again). Then every note still owed is taken
+  /// away, and the mark that he must agree again is put in his file. The
+  /// other notes go first, so that a note found beside the mark is always
+  /// of an agreement he made after the refusal, and its record alone takes
+  /// the mark away (K73): a file closed in between keeps the refused note,
+  /// which is refused again at the next try.
+  Future<void> _refused(
+    LocalStore store,
+    String uid,
+    String version, {
+    required bool again,
+  }) async {
+    if (_stores.isShownAndReady(store)) {
+      final shown = _ref.read(accountAgreementProvider);
+      final toldTwice =
+          shown.uid == uid && shown.state == AccountAgreementState.refusedAgain;
+      _planRetry(owed: false);
+      _setState(
+        AccountAgreement(
+          uid,
+          again || toldTwice
+              ? AccountAgreementState.refusedAgain
+              : AccountAgreementState.refused,
+        ),
+      );
+    }
+    for (final other in await _file(store, (s) => s.owedAgreements())) {
+      if (other == version) continue;
+      await _file(store, (s) => s.clearOwedAgreement(other));
+    }
+    await _file(store, (s) => s.markAgreementRefused(version));
   }
 
   /// He agreed to the version of the terms this build asks for, on the
@@ -227,6 +267,9 @@ class SessionActions {
   /// time, on a planned try or on coming back to the app: it is tried again,
   /// and [SendGate] reads the file for itself.
   Future<void> _settle(LocalStore store, String uid) async {
+    // Once the server has refused him in this pass, nothing that fails
+    // after it is taken for a file that could not be read for a moment.
+    var refusedNow = false;
     try {
       await _inTurn(store, () async {
         final version = _ref.read(termsVersionProvider);
@@ -238,21 +281,11 @@ class SessionActions {
           if (result == AgreementRecord.unreachable) break;
           if (result != AgreementRecord.refused) continue;
           // A version refused for good is not sent again; his account must
-          // agree anew, whichever version it was.
-          await _file(store, (s) => s.markAgreementRefused(owed));
-          if (owed == version) {
-            if (!_stores.isShownAndReady(store)) return;
-            _planRetry(owed: false);
-            _setState(
-              AccountAgreement(
-                uid,
-                marked
-                    ? AccountAgreementState.refusedAgain
-                    : AccountAgreementState.refused,
-              ),
-            );
-            return;
-          }
+          // agree anew, whichever version it was, and nothing he agreed to
+          // before the refusal stands in for that.
+          refusedNow = true;
+          await _refused(store, uid, owed, again: marked);
+          return;
         }
         final must = await _file(store, (s) => s.mustAgreeAgain());
         final left = await _file(store, (s) => s.owedAgreements());
@@ -286,6 +319,12 @@ class SessionActions {
         _setState(AccountAgreement(uid, state));
       });
     } catch (_) {
+      if (refusedNow) {
+        // He has been told. His file did not take the mark: the note is
+        // still there, and the next try is refused and marks it.
+        if (_stores.isShownAndReady(store)) _planRetry(owed: true);
+        rethrow;
+      }
       if (_stores.isShownAndReady(store)) {
         if (_ref.read(accountAgreementProvider).settledFor(uid)) {
           _planRetry(owed: true);
@@ -323,28 +362,24 @@ class SessionActions {
   /// What [result] of the record of [version] leaves for the terms page,
   /// once his file is in step with it. A refusal for good puts the mark that
   /// he must agree again in place of the note in his own file, whichever
-  /// store is shown by then. If the mark was there already, he had agreed
-  /// again and was refused again.
+  /// store is shown by then: see [_refused]. [again]: the mark was there
+  /// before he agreed, so he had agreed again and was refused again.
   Future<void> _settleState(
     LocalStore store,
     String uid,
     String version,
-    AgreementRecord result,
-  ) async {
+    AgreementRecord result, {
+    required bool again,
+  }) async {
     if (result == AgreementRecord.refused) {
-      final again = await _file(store, (s) => s.mustAgreeAgain());
-      await _file(store, (s) => s.markAgreementRefused(version));
-      final left = await _file(store, (s) => s.owedAgreements());
-      if (!_stores.isShownAndReady(store)) return;
-      _planRetry(owed: left.isNotEmpty);
-      _setState(
-        AccountAgreement(
-          uid,
-          again
-              ? AccountAgreementState.refusedAgain
-              : AccountAgreementState.refused,
-        ),
-      );
+      try {
+        await _refused(store, uid, version, again: again);
+      } catch (_) {
+        // He has been told. The note is still in his file: the next try
+        // is refused and marks it.
+        if (_stores.isShownAndReady(store)) _planRetry(owed: true);
+        rethrow;
+      }
       return;
     }
     // An older version may still be owed beside this one.

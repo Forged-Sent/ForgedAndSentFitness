@@ -131,6 +131,30 @@ void main() {
       expect(opened, <String>['man1']);
     });
 
+    test('a file no longer wanted whose close fails outright: the app starts '
+        'on a store that keeps nothing, as when the close never answers, and '
+        'opens no other file', () async {
+      SessionState now = man1;
+      final startup = await openStartupForSession(() => now, (session) async {
+        final made = storeOf(session).store;
+        now = man2;
+        return (
+          store: LocalStore(
+            ownerId: made.ownerId,
+            days: made.days,
+            journal: made.journal,
+            settings: made.settings,
+            workouts: made.workouts,
+            close: () async => throw StateError('The test refused the close.'),
+          ),
+          storageFailed: false,
+        );
+      });
+      expect(startup.storageFailed, isTrue);
+      expect(ActiveStore.isAccountOwner(startup.store.ownerId), isFalse);
+      expect(opened, <String>['man1']);
+    });
+
     test('a store of nobody at start reads as opening, never as a profile: '
         'the app then opens the file of whoever the session names', () async {
       final container = ProviderContainer(

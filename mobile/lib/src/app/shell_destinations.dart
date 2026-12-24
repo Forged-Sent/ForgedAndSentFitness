@@ -84,6 +84,10 @@ abstract final class ShellDestinations {
   /// shell and every tab: nothing else is reached until he agrees.
   static const String termsPath = '/terms';
 
+  /// The status page when no file could be opened at the start: outside
+  /// the tabs, and all the app shows until it is started again (FNS-002).
+  static const String noStoragePath = '/no-storage';
+
   /// Sign-in, opened from Settings while nobody is signed in.
   static const String signInPath = '/today/settings/sign-in';
 

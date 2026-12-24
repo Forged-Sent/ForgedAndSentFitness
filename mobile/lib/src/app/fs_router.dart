@@ -36,6 +36,12 @@ import 'tab_pages.dart';
 /// If a start-up check failed, the app opens on the status page so the
 /// reason is on screen. It never falls back to a cloud connection.
 ///
+/// If no file could be opened at the start ([storageFailed]), the status
+/// page is all the app shows, on a route of its own outside the tabs:
+/// every other location leads to it, so nothing can be entered on the
+/// store that keeps nothing, by him or by whoever holds the phone after
+/// he signs out. Only the terms page comes before it.
+///
 /// Before all of it stands the first-launch terms page (FNS-005, S4a-Q1):
 /// while [termsAgreed] says the phone holds no agreement to the current
 /// version of the terms, every location leads to it, and it leads nowhere
@@ -52,7 +58,9 @@ GoRouter buildFsRouter({
     for (final destination in ShellDestinations.all)
       FsShellDestination(label: destination.label, icon: destination.icon),
   ];
-  final home = startupError == null && !storageFailed
+  final home = storageFailed
+      ? ShellDestinations.noStoragePath
+      : startupError == null
       ? ShellDestinations.todayPath
       : ShellDestinations.statusPath;
 
@@ -63,6 +71,14 @@ GoRouter buildFsRouter({
       final onTerms = state.matchedLocation == ShellDestinations.termsPath;
       if (!termsAgreed()) return onTerms ? null : ShellDestinations.termsPath;
       if (onTerms) return home;
+      if (storageFailed) {
+        return state.matchedLocation == ShellDestinations.noStoragePath
+            ? null
+            : ShellDestinations.noStoragePath;
+      }
+      if (state.matchedLocation == ShellDestinations.noStoragePath) {
+        return home;
+      }
       // The email screens are a way in, behind the 18+ terms box of the
       // sign-in screen: without it ticked, they lead back there.
       final location = state.matchedLocation;
@@ -77,6 +93,16 @@ GoRouter buildFsRouter({
         path: ShellDestinations.termsPath,
         builder: (BuildContext context, GoRouterState state) {
           return TermsPage(onAgreed: () => context.go(home));
+        },
+      ),
+      GoRoute(
+        path: ShellDestinations.noStoragePath,
+        builder: (BuildContext context, GoRouterState state) {
+          return FoundationHomeScreen(
+            mode: mode,
+            startupError: startupError,
+            storageFailed: true,
+          );
         },
       ),
       StatefulShellRoute.indexedStack(

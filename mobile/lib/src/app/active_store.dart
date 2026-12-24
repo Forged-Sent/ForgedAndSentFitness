@@ -251,6 +251,13 @@ class ActiveStore extends Notifier<LocalStore> {
     try {
       // His file, taken away before, is closed before it is opened again.
       await _closing[uid];
+      if (_wanted != uid) {
+        // The session moved on while that close was waited for: his file
+        // is not opened behind it. The next ask for him opens it afresh.
+        unshare();
+        done.complete();
+        return;
+      }
       final LocalStore opened;
       try {
         opened = await ref.read(accountStoreOpenerProvider)(uid);

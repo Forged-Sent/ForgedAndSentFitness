@@ -218,6 +218,9 @@ void main() {
     test('a session that ends while his file opens: the file is closed and '
         'never shown', () async {
       final opening = stores().showAccount('man1');
+      // The open is under way before the session ends.
+      await turn();
+      expect(opened, <String>['man1']);
       await stores().showProfile();
       expect(container.read(localStoreProvider), same(profile));
 
@@ -233,6 +236,8 @@ void main() {
       'a slow open of one man\'s file never replaces the next man\'s',
       () async {
         final first = stores().showAccount('man1');
+        // His open is under way before the next man signs in.
+        await turn();
         final second = stores().showAccount('man2');
         await turn();
         pending['man2']!.complete(closing('man2'));
@@ -280,8 +285,11 @@ void main() {
       'A, then B, then A again while both open: his file is opened once, '
       'shown once, B\'s is closed, and the handle shown stays open',
       () async {
+        // Each open is under way before the session moves again.
         final a1 = stores().showAccount('man1');
+        await turn();
         final b = stores().showAccount('man2');
+        await turn();
         final a2 = stores().showAccount('man1');
         await turn();
         expect(opened, <String>['man1', 'man2']);
@@ -293,6 +301,20 @@ void main() {
         expect(closed, <String>['man2']);
       },
     );
+
+    test('A, then B, then A again before any open has started: B, whom '
+        'nobody wants by then, has no file opened at all', () async {
+      final a1 = stores().showAccount('man1');
+      final b = stores().showAccount('man2');
+      final a2 = stores().showAccount('man1');
+      await turn();
+      expect(opened, <String>['man1']);
+      pending['man1']!.complete(closing('man1'));
+      await Future.wait(<Future<void>>[a1, b, a2]);
+      expect(shown(), 'man1');
+      expect(status(), StoreStatus.ready);
+      expect(closed, isEmpty);
+    });
 
     test('A, then B, then A again while A\'s discarded handle is still '
         'closing: A is opened again once that close ends and is shown, never '
