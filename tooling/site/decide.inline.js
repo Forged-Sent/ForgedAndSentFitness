@@ -37,8 +37,34 @@
     questions: ' questions.',
     copy: 'Chad: copy the prompt that applies this',
     copied: 'Copied',
-    copyFailed: 'Could not copy. Open the Atlas and copy P18 from its prompt list.'
+    copyFailed: 'Could not copy. Open the Atlas and copy P18 from its prompt list.',
+    posted: 'Opened in a new tab. Press the green button there, then come back to this tab: you are still here.',
+    mine: 'You opened the answer form for this one from this device. Once posted, your answer shows under the question within a few minutes.',
+    next: 'Next question nobody has answered',
+    back: 'You were last answering this question.'
   };
+  // Which cards he posted from, on this device only, so he finds his place again when he comes back.
+  var STORE = 'decide-posted', KEEP_DAYS = 30, RETURN_HOURS = 2;
+  // Only that the form was opened is known here, never that it was sent: the page says no more than that.
+  function readPosted() {
+    var saved, now = Date.now(), kept = {};
+    try { saved = JSON.parse(window.localStorage.getItem(STORE) || '{}'); } catch (error) { saved = {}; }
+    if (!saved || typeof saved !== 'object') saved = {};
+    Object.keys(saved).forEach(function (key) {
+      if (typeof saved[key] === 'number' && now - saved[key] < KEEP_DAYS * 864e5) kept[key] = saved[key];
+    });
+    if (Object.keys(kept).length !== Object.keys(saved).length) save(kept);
+    return kept;
+  }
+  function save(kept) {
+    try { window.localStorage.setItem(STORE, JSON.stringify(kept)); } catch (error) { /* private browsing: nothing kept */ }
+  }
+  function remember(question) {
+    var kept = readPosted();
+    kept[question] = Date.now();
+    save(kept);
+  }
+  var posted = readPosted();
 
   function el(tag, cls, text) {
     var node = document.createElement(tag);
@@ -65,7 +91,8 @@
     if (!host) return;
     section.classList.add('decide-card');
     var practice = !!section.previousElementSibling && /^Try it/.test(section.previousElementSibling.textContent || '');
-    cards.push({section: section, answered: !!byId('think-' + question), practice: practice});
+    var entry = {section: section, question: question, answered: !!byId('think-' + question), practice: practice};
+    cards.push(entry);
 
     var form = el('form', 'decide-form');
     form.addEventListener('submit', function (event) { event.preventDefault(); });
@@ -104,7 +131,19 @@
     status.setAttribute('role', 'status');
     var post = el('a', 'decide-post', TEXT.post);
     post.target = '_blank'; post.rel = 'noopener noreferrer'; post.setAttribute('role', 'button');
-    post.addEventListener('click', function (event) { if (!post.hasAttribute('href')) event.preventDefault(); });
+    var mineNote = el('p', 'decide-mine', TEXT.mine), nextLink = el('a', 'decide-next', TEXT.next + ' \u2192');
+    nextLink.hidden = true;
+    post.addEventListener('click', function (event) {
+      if (!post.hasAttribute('href')) { event.preventDefault(); return; }
+      // The form opens in a new tab; this tab stays on this card. Say so, and offer the next one.
+      remember(question);
+      entry.posted = true;
+      section.classList.add('decide-done');
+      status.textContent = TEXT.posted;
+      form.appendChild(mineNote);
+      var next = nextCard(entry);
+      if (next) { nextLink.href = '#' + PREFIX + next.question; nextLink.hidden = false; form.appendChild(nextLink); }
+    });
     post.addEventListener('keydown', function (event) {
       if (event.key === ' ' && post.hasAttribute('href')) { event.preventDefault(); post.click(); }
     });
@@ -112,6 +151,7 @@
     form.appendChild(post); form.appendChild(status); form.appendChild(el('p', 'decide-hint', TEXT.hint));
     form.appendChild(el('p', 'decide-hint', TEXT.shared));
     host.replaceChildren(form);
+    if (typeof posted[question] === 'number') { section.classList.add('decide-done'); form.appendChild(mineNote); }
 
     function update() {
       var chosen = radios.filter(function (r) { return r.checked; })[0];
@@ -132,6 +172,11 @@
     }
     update();
   });
+
+  function nextCard(from) {
+    var after = cards.slice(cards.indexOf(from) + 1).concat(cards.slice(0, cards.indexOf(from)));
+    return after.filter(function (c) { return !c.practice && !c.answered && !c.posted; })[0] || null;
+  }
 
   // Each card's tier and short code, drawn as a badge. Needed now stands out.
   Array.prototype.forEach.call(article.querySelectorAll('p[id^="' + PREFIX + 'tier-"]'), function (line) {
@@ -185,5 +230,20 @@
     show();
     window.addEventListener('load', show, {once: true});
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(show);
+  } else if (!wanted) {
+    // Back from posting, and the phone reloaded this page: go to the card he answered last.
+    var last = '', when = 0;
+    Object.keys(posted).forEach(function (key) {
+      if (typeof posted[key] === 'number' && posted[key] > when) { last = key; when = posted[key]; }
+    });
+    var card = last && /^[a-z0-9-]+$/.test(last) && Date.now() - when < RETURN_HOURS * 36e5 ? byId(last) : null;
+    if (card) {
+      var host = byId('post-' + last);
+      if (host) host.insertBefore(el('p', 'decide-back', TEXT.back), host.firstChild);
+      var go = function () { card.scrollIntoView(); };
+      go();
+      window.addEventListener('load', go, {once: true});
+      if (document.fonts && document.fonts.ready) document.fonts.ready.then(go);
+    }
   }
 })();

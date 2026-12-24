@@ -703,27 +703,62 @@ class PendingTests(unittest.TestCase):
                                          "status": "approved"}}
         self.enterContext(patch.object(decide.question_source, "load", side_effect=lambda root: copy.deepcopy(data)))
 
-    def test_an_open_record_in_a_pull_request_shows_in_its_tier_and_cannot_be_answered(self):
+    def test_an_open_record_in_a_pull_request_shows_in_its_tier_and_can_be_answered(self):
         view = decide.view(ROOT, pending_snapshot(pr_with(176), pr_with(172)))
         self.assertEqual([(q["id"], q["tier"], q["numbers"]) for q in view["pending"]], [(PENDING_ID, "now", [172, 176])])
         page = decide.page(view)
         now, nxt = page.index("## Needed now · "), page.index("## Next · ")
-        self.assertLess(now, page.index("### Still being written · 1"))
+        self.assertLess(now, page.index("### Wording not approved yet · 1"))
         self.assertLess(page.index(f'<section id="{PENDING_ID}">'), nxt)
         self.assertEqual(page.count(f'<section id="{PENDING_ID}">'), 1)
         shown = card(page, PENDING_ID)
-        self.assertNotIn(f'<div id="post-{PENDING_ID}">', shown)
+        # The same choices and Post place as a card from main, so the page's script gives it a form.
+        self.assertIn(f'<div id="post-{PENDING_ID}">', shown)
+        self.assertIn(f'<ul id="options-{PENDING_ID}">', shown)
+        self.assertIn(f'<li id="opt-{PENDING_ID}--A">', shown)
+        self.assertIn(f'<em id="pick-{PENDING_ID}--A">Claude&#39;s recommendation</em>', shown)
+        self.assertIn(f'<p id="quiet-{PENDING_ID}">', shown)
         self.assertIn("/pull/172\">#172</a>, <a href=\"https://github.com/Forged-Sent/ForgedAndSentFitness/pull/176", shown)
-        self.assertIn("Claude&#39;s recommendation", shown)
-        self.assertIn("1 more is still being written.", page)
+        self.assertIn("1 more is worded in a proposed change Chad has not approved yet. They can be answered too.", page)
         self.assertEqual(view["open"], 2)
+
+    def test_an_answer_to_a_question_in_a_pull_request_is_counted_and_shown(self):
+        answers = [answer(9101, "fixture-anders", PENDING_ID, "A. The terms page, with a line that his file is safe.", "Yes."),
+                   answer(9102, "fixture-bjorn", PENDING_ID, "C. Something the record never offered.")]
+        view = decide.view(ROOT, {"answers": answers, "pull_requests": [pr_with(176)]})
+        question = view["pending"][0]
+        self.assertEqual([(a["number"], a["key"]) for a in question["answers"]], [(9101, "A")])
+        shown = card(decide.page(view), PENDING_ID)
+        self.assertIn(f'<div id="think-{PENDING_ID}">', shown)
+        self.assertIn("fixture-anders", shown)
+        self.assertIn("Chad: accept this after approving #176", shown)
+        self.assertNotIn("fixture-bjorn", shown)
+        # Chad cannot record it until its record is on main, so it is not in his list of answers to accept.
+        self.assertEqual(view["waiting"], [])
+
+    def test_a_card_lists_the_words_it_uses_with_what_they_mean(self):
+        record = PENDING_RECORD.replace("The file is closed and the terms page waits.",
+                                        "Under R2 an id that is not a lowercase UUID waits.")
+        pr = {"number": 175, "documents": {f"docs/decisions/{PENDING_ID}.md": record.format(ident=PENDING_ID, status="open")}}
+        view = decide.view(ROOT, {"answers": [], "pull_requests": [pr]})
+        view["terms"] = decide.glossary.load(ROOT)
+        shown = card(decide.page(view), PENDING_ID)
+        words = shown[shown.index(f'<details id="words-used-{PENDING_ID}" open>'):]
+        self.assertIn("<strong>R2</strong>: rule R2.", words)
+        self.assertIn("<strong>UUID</strong>: universally unique identifier.", words)
+        self.assertIn("Under rule R2 an id that is not a lowercase universally unique identifier &#40;UUID&#41; waits", shown)
+
+    def test_main_wins_over_a_pull_request_for_the_same_id(self):
+        view = decide.view(ROOT, {"answers": [answer(9103, "fixture-anders", W1, OPTION_A)], "pull_requests": [pr_with(1, ident=W1)]})
+        self.assertEqual(view["pending"], [])
+        self.assertEqual([a["number"] for c in view["cards"] if c["id"] == W1 for a in c["answers"]], [9103])
 
     def test_what_main_already_has_or_a_pull_request_decides_is_not_shown_again(self):
         view = decide.view(ROOT, pending_snapshot(pr_with(1, ident=W1), pr_with(2, status="decided"),
                                                   pr_with(3, path="docs/decisions/README.md"),
                                                   {**pr_with(4), "proposal_error": "could not be read"}))
         self.assertEqual(view["pending"], [])
-        self.assertNotIn("still being written", decide.page(view))
+        self.assertNotIn("Wording not approved yet", decide.page(view))
 
     def test_contracts_waiting_for_approval_come_first_with_the_next_builds_on_top(self):
         view = decide.view(ROOT, pending_snapshot())
