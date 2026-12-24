@@ -227,6 +227,34 @@ class DriftWorkoutRepository implements WorkoutRepository {
       if (!session.isOfItsDay(order)) {
         throw StateError('The day was traded after this session was made.');
       }
+      if (session.planSeen != null) {
+        final plan = await (_db.select(
+          _db.workoutPlans,
+        )..where((t) => t.ownerId.equals(session.ownerId))).getSingleOrNull();
+        if (!session.isOfItsPlan(plan == null ? null : _plan(plan))) {
+          throw StateError(
+            'The plan was replaced after this session was made.',
+          );
+        }
+        final monday = mondayOf(session.day);
+        final held =
+            await (_db.select(_db.workoutSessions)..where(
+                  (t) =>
+                      t.ownerId.equals(session.ownerId) &
+                      t.program.equals(session.program) &
+                      t.planWeek.equals(session.planWeek) &
+                      t.planDay.equals(session.planDay) &
+                      t.day.isIn(<String>[
+                        for (var i = 0; i < 7; i++)
+                          if (monday.addDays(i) != session.day)
+                            monday.addDays(i).iso,
+                      ]),
+                ))
+                .get();
+        if (held.isNotEmpty) {
+          throw StateError('Another day of the week holds this session.');
+        }
+      }
 
       await _db
           .into(_db.workoutSessions)

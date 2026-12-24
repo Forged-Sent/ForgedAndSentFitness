@@ -161,6 +161,15 @@ class MemoryWorkoutRepository implements WorkoutRepository {
     if (!session.isOfItsDay(order)) {
       throw StateError('The day was traded after this session was made.');
     }
+    if (!session.isOfItsPlan(_plans[session.ownerId])) {
+      throw StateError('The plan was replaced after this session was made.');
+    }
+    if (_sessions.any(
+      (WorkoutSession other) =>
+          other.ownerId == session.ownerId && session.isHeldBy(other),
+    )) {
+      throw StateError('Another day of the week holds this session.');
+    }
     final started = WorkoutSession(
       id: session.id,
       ownerId: session.ownerId,

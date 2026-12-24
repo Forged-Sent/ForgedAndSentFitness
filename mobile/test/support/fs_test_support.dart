@@ -212,8 +212,20 @@ class TestWorkoutRepository extends MemoryWorkoutRepository {
   ) async {
     await _held?.future;
     _refuse();
+    if (failWeekOrderWrites || failNextWeekOrderWrite) {
+      failNextWeekOrderWrite = false;
+      throw StateError('The test refused this save.');
+    }
     return super.changeWeekOrder(ownerId, monday, change);
   }
+
+  /// When true, the order of a week's days cannot be stored; everything
+  /// else can.
+  bool failWeekOrderWrites = false;
+
+  /// When true, the next write of a week's order fails, and the ones after
+  /// it are stored again.
+  bool failNextWeekOrderWrite = false;
 
   @override
   Future<WorkoutSession> startSession(NewSession session) async {

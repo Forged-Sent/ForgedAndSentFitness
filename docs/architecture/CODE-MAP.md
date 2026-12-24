@@ -1104,8 +1104,11 @@ flowchart LR
 - fn finished()
 - class SessionTotals
 - class NewSession
+- fn isOfItsPlan()
+- fn isHeldBy()
 - fn isOfItsDay()
 - class SeenWeekOrder
+- class SeenPlan
 - class LastTime
 - class LastSet
 - class SetIssue

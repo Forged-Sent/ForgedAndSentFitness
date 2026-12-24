@@ -306,13 +306,17 @@ class TrainViewModel extends AsyncNotifier<TrainView> {
       final before = await ref.read(
         storedWeekOrderProvider(mondayOf(shown)).future,
       );
-      await keepWeekOrder(
+      // If that order cannot be stored, nothing is changed: the change
+      // would be made on an order that is not the one he sees.
+      if (!await keepWeekOrder(
         store,
         library,
         plan,
         before,
         weekOrderUnder(library, plan, shown, before, sessions: sessions),
-      );
+      )) {
+        return WeekChange.failed;
+      }
       final stored = await store.workouts.changeWeekOrder(
         store.ownerId,
         mondayOf(shown),
@@ -364,12 +368,43 @@ class TrainViewModel extends AsyncNotifier<TrainView> {
   /// with it, and the phone's alert follows.
   Future<bool> discard(WorkoutSession session) async {
     // Taken from the ref before the first wait, as the workout page does.
-    final workouts = ref.read(localStoreProvider).workouts;
+    final store = ref.read(localStoreProvider);
+    final workouts = store.workouts;
     final writes = ref.read(workoutWritesProvider);
     final alerts = ref.read(restAlertKeeperProvider);
     final discarding = ref.read(workoutBeingDiscardedProvider.notifier);
+    final monday = mondayOf(session.day);
+    final libraryLoading = ref.read(workoutLibraryProvider.future);
+    final planLoading = ref.read(workoutPlanProvider.future);
+    final orderLoading = ref.read(storedWeekOrderProvider(monday).future);
+    final sessionsLoading = weekSessionsOf(
+      (LocalDate day) => ref.read(sessionForDayProvider(day).future),
+      monday,
+    );
     discarding.set(session.day);
     try {
+      // The week's order may stand only on this workout: a trade that was
+      // lost is worked out again from the workout started under it. It is
+      // stored before the workout goes, or the days of that week, a past
+      // day among them, would go back to what the plan first gave them.
+      // If it cannot be stored, nothing is discarded.
+      try {
+        final library = await libraryLoading;
+        final plan = await planLoading;
+        final before = await orderLoading;
+        final sessions = await Future.wait(sessionsLoading);
+        if (!await keepWeekOrder(
+          store,
+          library,
+          plan,
+          before,
+          weekOrderUnder(library, plan, monday, before, sessions: sessions),
+        )) {
+          return false;
+        }
+      } catch (_) {
+        return false;
+      }
       final saved = await writes.add(session.day, () async {
         // What of it could not be stored is gone with it.
         if (await workouts.discardSession(session.id)) {

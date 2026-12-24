@@ -798,6 +798,117 @@ void main() {
       expect(_weekRow(tester, friday).title, planned[wednesday]);
     });
 
+    /// Wednesday and Friday traded, Wednesday's workout started, the trade
+    /// then lost from the store, and the app opened again while the order
+    /// of a week cannot be stored: Train shows the trade worked out from
+    /// the workout, and the store holds none.
+    Future<(AppHarness, TestWorkoutRepository, Map<LocalDate, String>)>
+    tradeLostAndNotKept(WidgetTester tester, TestClock clock) async {
+      final store = testStore();
+      final workouts = store.workouts as TestWorkoutRepository;
+      final app = await pumpApp(tester, store: store, clock: clock);
+      await openTab(tester, 'Train');
+      final planned = <LocalDate, String>{
+        for (var i = 0; i < 7; i++)
+          monday.addDays(i): _weekRow(tester, monday.addDays(i)).title,
+      };
+      await trade(tester, wednesday, friday);
+      await tapVisible(tester, trainTodayRow);
+      await tester.pumpAndSettle();
+      await startWorkout(tester);
+      final plan = await tester.runAsync(
+        () => store.workouts.watchPlan(store.ownerId).first,
+      );
+      await store.workouts.changeWeekOrder(
+        store.ownerId,
+        monday,
+        (_, _) => WeekOrder.planned(monday, plan!),
+      );
+      workouts.failWeekOrderWrites = true;
+      await relaunchApp(tester, app);
+      await openTab(tester, 'Train');
+      await tester.pumpAndSettle();
+      expect(_weekRow(tester, wednesday).title, planned[friday]);
+      expect(_weekRow(tester, friday).title, planned[wednesday]);
+      expect(
+        await tester.runAsync(
+          () => store.workouts.watchWeekOrder(store.ownerId, monday).first,
+        ),
+        isNull,
+      );
+      return (app, workouts, planned);
+    }
+
+    testWidgets('the trade lost and the order worked out again could not be '
+        'stored: a discard of the workout it stands on is refused and says '
+        'so, the workout stays; once the order can be stored the discard '
+        'goes through, and the past day keeps the session it showed', (
+      tester,
+    ) async {
+      final clock = TestClock(DateTime(2026, 11, 11, 7));
+      final (app, workouts, planned) = await tradeLostAndNotKept(tester, clock);
+      final discard = find.byKey(const ValueKey<String>('fs-train-discard'));
+      final confirm = find.byKey(const ValueKey<String>('fs-discard-confirm'));
+
+      // Thursday: he discards Wednesday's unfinished workout.
+      clock.time = DateTime(2026, 11, 12, 7);
+      await backgroundAndResume(tester);
+      await tapVisible(tester, discard);
+      await tapVisible(tester, confirm);
+      await tester.pumpAndSettle();
+      expect(await app.savedSession(tester, wednesday), isNotNull);
+      expect(
+        find.text(
+          'That did not discard. Your workout is still here. Try again.',
+        ),
+        findsOneWidget,
+      );
+      expect(_weekRow(tester, wednesday).title, planned[friday]);
+
+      workouts.failWeekOrderWrites = false;
+      await tapVisible(tester, discard);
+      await tapVisible(tester, confirm);
+      await tester.pumpAndSettle();
+      expect(await app.savedSession(tester, wednesday), isNull);
+      await relaunchApp(tester, app);
+      await openTab(tester, 'Train');
+      expect(_weekRow(tester, wednesday).title, planned[friday]);
+      expect(_weekRow(tester, friday).title, planned[wednesday]);
+    });
+
+    testWidgets('the trade lost and the order worked out again could not be '
+        'stored: another trade is not made on the order the store holds, '
+        'which is not the one he sees; nothing changes, and once the order '
+        'can be stored the trade is made on top of it', (tester) async {
+      final clock = TestClock(DateTime(2026, 11, 11, 7));
+      final (app, workouts, planned) = await tradeLostAndNotKept(tester, clock);
+      final thursday = monday.addDays(3);
+      final saturday = monday.addDays(5);
+      Future<WeekOrder?> stored() => tester.runAsync<WeekOrder?>(
+        () =>
+            app.store.workouts.watchWeekOrder(app.store.ownerId, monday).first,
+      );
+
+      // The order he sees cannot be stored this once; the trade itself
+      // could be.
+      workouts
+        ..failWeekOrderWrites = false
+        ..failNextWeekOrderWrite = true;
+      await trade(tester, thursday, saturday);
+      expect(workouts.failNextWeekOrderWrite, isFalse);
+      expect(await stored(), isNull);
+      expect(_weekRow(tester, thursday).title, planned[thursday]);
+      expect(_weekRow(tester, wednesday).title, planned[friday]);
+
+      await trade(tester, thursday, saturday);
+      final now = (await stored())!;
+      expect(now.sourceOf(wednesday), friday);
+      expect(now.sourceOf(friday), wednesday);
+      expect(now.sourceOf(thursday), saturday);
+      expect(_weekRow(tester, thursday).title, planned[saturday]);
+      expect(_weekRow(tester, wednesday).title, planned[friday]);
+    });
+
     testWidgets('while a discard is on its way and the phone\'s date goes '
         'back to the workout\'s day, Train\'s row for today does not '
         'open it', (tester) async {

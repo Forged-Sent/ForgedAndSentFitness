@@ -2,7 +2,7 @@ import '../../../core/local_date.dart';
 import 'prescription.dart';
 import 'week_order.dart';
 import 'workout_plan.dart' as plan;
-import 'workout_plan.dart' show readSupersetMark;
+import 'workout_plan.dart' show WorkoutPlan, readSupersetMark;
 
 /// One set of an exercise in a session.
 class SessionSet {
@@ -336,6 +336,7 @@ class NewSession {
     this.superset = const <int>[],
     this.weekOrder,
     this.weekOrderSeen,
+    this.planSeen,
   });
 
   final String id;
@@ -369,6 +370,32 @@ class NewSession {
   /// held now was never looked at. Null asks for no such check.
   final SeenWeekOrder? weekOrderSeen;
 
+  /// The plan exactly as the store held it when this session was taken
+  /// from it. The store starts nothing if it holds another plan by then,
+  /// even where the week's order is the same (both may be none): the new
+  /// plan may give this day another workout, or rest. Nor does it start
+  /// the plan's session a second time in its week: a workout already
+  /// stored on another day of the week may hold it, also on a day the
+  /// plan no longer lets him trade. Null asks for neither check.
+  final SeenPlan? planSeen;
+
+  /// Whether the session was taken from the plan [stored] now.
+  bool isOfItsPlan(WorkoutPlan? stored) {
+    final seen = planSeen;
+    return seen == null || seen.plan == stored;
+  }
+
+  /// Whether [other], a workout the store holds, is the same session of
+  /// the plan in the same week on another day. Asked only where
+  /// [planSeen] is given.
+  bool isHeldBy(WorkoutSession other) =>
+      planSeen != null &&
+      other.day != day &&
+      mondayOf(other.day) == mondayOf(day) &&
+      other.program == program &&
+      other.planWeek == planWeek &&
+      other.planDay == planDay;
+
   /// Whether the session is still this day's, given the order [stored] now.
   bool isOfItsDay(WeekOrder? stored) {
     // Nothing stored has changed: what the day shows is what it showed
@@ -394,6 +421,14 @@ class SeenWeekOrder {
   const SeenWeekOrder(this.order);
 
   final WeekOrder? order;
+}
+
+/// The plan as the store held it at one moment: [plan] is null where it
+/// held none.
+class SeenPlan {
+  const SeenPlan(this.plan);
+
+  final WorkoutPlan? plan;
 }
 
 /// What was logged for one movement the last time it was done.

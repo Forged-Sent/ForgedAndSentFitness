@@ -744,6 +744,9 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
           // count where this one did not, and name the same day for
           // another session.
           weekOrderSeen: SeenWeekOrder(seen),
+          // And with the plan itself: one that has replaced it since may
+          // give this day another workout under the very same order.
+          planSeen: SeenPlan(plan),
         ),
       );
     } catch (_) {
