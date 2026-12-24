@@ -393,21 +393,36 @@ void dayRepositoryContract(Future<DayRepository> Function() create) {
       expect((await day(nov12)).isDone(devotional), isTrue);
     });
 
-    test('an event that arrives before the one it replaces is provisional '
-        'and counts for nothing; once that one arrives, both count', () async {
-      expect(
-        await repository.storeArrived(ownerA, [
-          arrived('b', 2, false, replaces: 'a'),
-        ]),
-        1,
-      );
-      expect((await day(nov12)).items, isEmpty);
+    // What a store shows of R2 is the box, not an event's standing: it
+    // keeps none. That the early event is provisional, and not rejected, is
+    // proved where the standing is worked out, in `rule_r2_test.dart`.
+    test(
+      'an event that arrives before the one it replaces is held and '
+      'changes no box; once that one arrives, the box follows both',
+      () async {
+        expect(
+          await repository.storeArrived(ownerA, [
+            arrived('b', 2, false, replaces: 'a'),
+          ]),
+          1,
+        );
+        expect((await day(nov12)).items, isEmpty);
+        // Held all the same, for the day the one it names comes.
+        expect(
+          (await repository.eventsFor(
+            ownerA,
+            nov12,
+            devotional,
+          )).map((e) => e.id),
+          <String>[uuid('b')],
+        );
 
-      await repository.storeArrived(ownerA, [arrived('a', 1, true)]);
-      final record = await day(nov12);
-      expect(record.isDone(devotional), isFalse);
-      expect(record.items[devotional]!.latestEventId, uuid('b'));
-    });
+        await repository.storeArrived(ownerA, [arrived('a', 1, true)]);
+        final record = await day(nov12);
+        expect(record.isDone(devotional), isFalse);
+        expect(record.items[devotional]!.latestEventId, uuid('b'));
+      },
+    );
 
     test('an event of another date or item that names a late arrival: what '
         'its box shows is the same before and after that arrival comes (H4; '

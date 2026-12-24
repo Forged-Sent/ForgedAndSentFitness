@@ -16,9 +16,9 @@ An event that comes from another phone (a download, slice 8) can name, as the ev
 
 - **A.** It is kept and stays provisional, as R2 says today. Nothing changes.
 - **B.** It is kept and rejected: R2 gains a rule that naming a malformed id is a failed check. The architecture page and FNS-005's design change to say so.
-- **C.** It is not stored, like an event whose own id is malformed: `storeArrived` leaves it out at the door, and R2 stays as it is. Claude's pick.
+- **C.** It is not stored, like an event whose own id is malformed: `storeArrived` leaves it out at the door, and R2 stays as it is. An event after it in its chain, with sound ids, is still stored and still waits for good. Claude's pick.
 
-**Why C:** it keeps R2's rule that only held events are judged, and the same door already turns away malformed ids, so no new state or exception is needed.
+**Why C:** it keeps R2's rule that only held events are judged, and the same door already turns away malformed ids, so no new state or exception is needed. It does not end the waiting: it moves it one event down the chain.
 
 **A in full.** What he sees: nothing different; the box shows what it shows today. Cost: nothing. Harder later: sync (slice 6) must treat an event that waits for ever as waiting, so it never blocks or reports it. Privacy, safety and scoring: nothing.
 
@@ -28,15 +28,15 @@ An event that comes from another phone (a download, slice 8) can name, as the ev
 
 **B in full.** What he sees: nothing different in the box. Cost: one rule in `rule_r2.dart`, its tests, and both pages. Harder later: R2 judges an event by something other than two held events, which every device has to do the same way. Privacy, safety and scoring: nothing.
 
-**Pros of B:** Such an event has a final state instead of waiting for ever.
+**Pros of B:** Such an event, and every event after it in its chain, has a final state instead of waiting for ever.
 
 **Cons of B:** R2 judges an event by something other than two held events, the same way on every device · Both pages change.
 
-**C in full.** What he sees: nothing different in the box. Cost: one check in `storeArrived`, in both stores, with tests; FNS-005's design names it beside the existing check. Harder later: an event that another phone holds is missing on this one, which the download must count as refused, not lost. Privacy, safety and scoring: nothing.
+**C in full.** What he sees: nothing different in the box. Cost: one check in `storeArrived`, in both stores, with tests; FNS-005's design names it beside the existing check. Harder later: an event that another phone holds is missing on this one, which the download must count as refused, not lost. And C refuses only the event that names the malformed id. Say B names a malformed id and D, with sound ids, names B: B is left out, D is stored, and D stays provisional for good, because B will never be held. So sync (slice 6) must still treat an event that waits for ever as waiting, as under A; only B gives the whole chain a final state. Privacy, safety and scoring: nothing.
 
 **Pros of C:** R2 stays as it is · Uses the check that already turns malformed ids away.
 
-**Cons of C:** An event another phone holds is missing on this one, and the download must count it as refused.
+**Cons of C:** An event another phone holds is missing on this one, and the download must count it as refused · Events after it in its chain still wait for ever, as under A.
 
 ## Answer
 
