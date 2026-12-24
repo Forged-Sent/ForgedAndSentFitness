@@ -36,6 +36,9 @@ ${page} .decide-post:focus-visible,${page} .decide-copy:focus-visible,${page} .d
 ${page} .decide-filter{display:flex;gap:.6rem;align-items:center;padding:.6rem 0;font-weight:600;cursor:pointer}
 ${page} .decide-filter input{appearance:auto;transform:none;margin:0;width:1.35rem;height:1.35rem;flex:none;accent-color:var(--secondary)}
 ${page} .decide-copy{font:inherit;font-weight:600;padding:.5rem .8rem;border-radius:6px;border:1px solid var(--secondary);background:var(--light);color:var(--secondary);cursor:pointer}
+${page} .decide-mine,${page} .decide-back{font-weight:600;color:var(--secondary);margin:.6rem 0 0}
+${page} .decide-next{display:inline-block;margin-top:.6rem;font-weight:700}
+${page} .decide-done{border-left:4px solid var(--secondary);padding-left:.75rem}
 @media(min-width:800px){${page} .decide-post{width:auto;display:inline-block;min-width:16rem}}
 `
   Decide.afterDOMLoaded = script
