@@ -234,8 +234,11 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                     Text(
                       agreement == null
                           ? 'Not agreed on this phone yet.'
-                          : 'Version ${agreement.version}. You agreed on '
-                                '${_dayText(agreement.agreedAt)}.',
+                          // The phone's own copy, which may be another
+                          // man's on a phone two share: it is not said to
+                          // be his.
+                          : 'Version ${agreement.version}. Agreed to on this '
+                                'phone on ${_dayText(agreement.agreedAt)}.',
                       key: const ValueKey<String>('fs-settings-agreed'),
                       style: FsText.body.copyWith(color: colors.text),
                     ),

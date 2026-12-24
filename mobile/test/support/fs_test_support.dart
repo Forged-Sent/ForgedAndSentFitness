@@ -693,6 +693,7 @@ class FakeSessionRepository implements SessionRepository {
       ),
     );
     passwords[email.trim()] = password;
+    await heldAfterCreate?.future;
     names[state.uid] = name;
     return state;
   }
@@ -706,6 +707,7 @@ class FakeSessionRepository implements SessionRepository {
     required String uid,
   }) async {
     recordCalls++;
+    recordAsks.add((uid, version));
     await heldRecords?.future;
     final state = _current;
     if (state is! SignedIn || state.uid != uid || !reachable) {
@@ -724,6 +726,13 @@ class FakeSessionRepository implements SessionRepository {
 
   /// How many times an agreement record was asked for, made or not.
   int recordCalls = 0;
+
+  /// Every agreement record asked for, made or not: uid and version.
+  final List<(String, String)> recordAsks = <(String, String)>[];
+
+  /// While set, making an account waits for it after the new session is
+  /// published, as the real one does for his name and the email it sends.
+  Completer<void>? heldAfterCreate;
 
   /// When true, the server answers every agreement record with a refusal.
   bool refuseRecords = false;

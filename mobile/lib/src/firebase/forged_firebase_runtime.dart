@@ -71,32 +71,53 @@ class ForgedFirebaseRuntime {
     // first. It is pointed at the emulators again unless the first try did
     // all of that: it never goes on with an app not pointed at them.
     final made = Firebase.apps.any((app) => app.name == defaultFirebaseAppName);
+    // Auth is what the app cannot start without: neither step is waited
+    // for without end. One that does not answer throws, and the app shows
+    // that sign-in could not start, with Try again.
     final app = made
         ? Firebase.app()
-        : await Firebase.initializeApp(options: _demoOptions);
+        : await Firebase.initializeApp(
+            options: _demoOptions,
+          ).timeout(startWait);
     final auth = FirebaseAuth.instanceFor(app: app);
     final firestore = FirebaseFirestore.instanceFor(app: app);
     if (!_pointedAtEmulators) {
       firestore.settings = const Settings(persistenceEnabled: false);
-      await auth.useAuthEmulator(emulatorHost, 9099);
+      await auth.useAuthEmulator(emulatorHost, 9099).timeout(startWait);
       firestore.useFirestoreEmulator(emulatorHost, 8080);
       _pointedAtEmulators = true;
     }
     // The session the phone kept, if any, is known once Auth has read it.
-    await auth.authStateChanges().first.timeout(const Duration(seconds: 15));
+    await auth.authStateChanges().first.timeout(startWait);
 
     final sessions = FirebaseSessionRepository(
       auth: auth,
       firestore: firestore,
     );
+    return (
+      sessions: sessions,
+      healthError: await checkWithin(_checkEmulators),
+    );
+  }
+
+  /// How long each step Auth needs at the start is waited for.
+  static const Duration startWait = Duration(seconds: 15);
+
+  /// How long the whole check of the three emulators is waited for, its
+  /// own tidying up included.
+  static const Duration checkWait = Duration(seconds: 45);
+
+  /// Runs [check] and says what it found: null when it passed. A check that
+  /// fails, or that has not ended within [checkWait], whichever of its
+  /// steps is waiting, is given up: the start goes on with the session the
+  /// phone kept, and the status page says the check failed.
+  @visibleForTesting
+  static Future<String?> checkWithin(Future<void> Function() check) async {
     try {
-      await _checkEmulators();
-      return (sessions: sessions, healthError: null);
+      await check().timeout(checkWait);
+      return null;
     } catch (_) {
-      return (
-        sessions: sessions,
-        healthError: 'Emulator startup check failed.',
-      );
+      return 'Emulator startup check failed.';
     }
   }
 

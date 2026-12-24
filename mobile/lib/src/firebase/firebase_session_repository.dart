@@ -70,6 +70,11 @@ class FirebaseSessionRepository implements SessionRepository {
   /// How long a write or a read of the agreement record is waited for.
   static const Duration _wait = Duration(seconds: 10);
 
+  /// How long making an account waits for his name to be saved, and for
+  /// the email that verifies his address to be sent: neither is needed for
+  /// him to be signed in, so neither holds his sign-in up.
+  static const Duration followUpWait = Duration(seconds: 10);
+
   /// The record writes on their way, one per account and version (H2).
   final SharedWrites _recordWrites = SharedWrites();
 
@@ -212,7 +217,7 @@ class FirebaseSessionRepository implements SessionRepository {
     // His name is his display name. The account is made either way: a name
     // that could not be saved is not a reason to undo it.
     try {
-      await user.updateDisplayName(name.trim());
+      await user.updateDisplayName(name.trim()).timeout(followUpWait);
       state = SignedIn(
         uid: state.uid,
         method: state.method,
@@ -222,13 +227,17 @@ class FirebaseSessionRepository implements SessionRepository {
       _publishIfCurrent(user, state);
     } on FirebaseAuthException {
       // Left without a name; he can give one when a profile screen exists.
+    } on TimeoutException {
+      // The same: the account is made, and his sign-in is not held up.
     }
     // The link that verifies the address. Nothing in S4a waits for it, so
     // a failure to send it does not undo the account.
     try {
-      await user.sendEmailVerification();
+      await user.sendEmailVerification().timeout(followUpWait);
     } on FirebaseAuthException {
       // He can ask for it again once the screen for it exists.
+    } on TimeoutException {
+      // The same.
     }
     return state;
   }

@@ -21,12 +21,75 @@ import 'package:forged_and_sent/src/features/workout/presentation/workout_view_m
 import 'package:forged_and_sent/src/firebase/firebase_session_repository.dart';
 
 import '../../support/fs_test_support.dart';
+import '../workout/workout_repository_contract.dart' show newSession;
 
 /// Settings whose agreement cannot be read.
 class _UnreadableSettings extends MemorySettingsRepository {
   @override
   Future<List<String>> owedAgreements() async => throw StateError('unreadable');
 }
+
+/// Settings a test can hold, refuse and follow.
+class _GatedSettings extends MemorySettingsRepository {
+  bool unreadable = false;
+
+  /// While set, a read of the recorded agreement waits for it.
+  Completer<void>? holdReads;
+
+  /// While set, a note that a record is owed waits for it.
+  Completer<void>? holdNotes;
+
+  /// What happened, in order.
+  final List<String> trace = <String>[];
+
+  @override
+  Future<String?> recordedAgreement() async {
+    await holdReads?.future;
+    if (unreadable) throw StateError('unreadable');
+    return super.recordedAgreement();
+  }
+
+  @override
+  Future<void> setOwedAgreement(String version) async {
+    await holdNotes?.future;
+    await super.setOwedAgreement(version);
+    trace.add('note written');
+  }
+}
+
+LocalStore _storeWith(String uid, SettingsRepository settings) {
+  final plain = testStore(ownerId: uid);
+  return LocalStore(
+    ownerId: uid,
+    days: plain.days,
+    journal: plain.journal,
+    settings: settings,
+    workouts: plain.workouts,
+    close: plain.close,
+  );
+}
+
+/// A container whose shown store is [shown], signed in as [sessions] says.
+ProviderContainer _containerOn(
+  LocalStore shown,
+  FakeSessionRepository sessions,
+) => ProviderContainer(
+  overrides: [
+    startupStoreProvider.overrideWithValue(shown),
+    accountStoreOpenerProvider.overrideWithValue(
+      (String uid) async => testStore(ownerId: uid),
+    ),
+    profileStoreOpenerProvider.overrideWithValue(() async => testStore()),
+    sessionRepositoryProvider.overrideWithValue(sessions),
+    phoneAgreementStoreProvider.overrideWithValue(MemoryPhoneAgreementStore()),
+    startupPhoneAgreementProvider.overrideWithValue(
+      PhoneAgreement(
+        version: currentTermsVersion,
+        agreedAt: DateTime(2026, 12, 9),
+      ),
+    ),
+  ],
+);
 
 /// Signed in as man1; its record waits for the test to answer.
 class _SlowRefusal extends FakeSessionRepository {
@@ -476,17 +539,29 @@ void main() {
 
       final writes = container.read(workoutWritesProvider);
       final release = Completer<void>();
-      var stored = false;
-      final change = writes.add(const LocalDate(2026, 12, 10), () async {
+      const day = LocalDate(2026, 12, 10);
+      // A real change to his workouts, as a screen queues it: the store it
+      // goes to is the one shown when it was made.
+      final his = container.read(localStoreProvider);
+      expect(his, same(man1));
+      final change = writes.add(day, () async {
         await release.future;
-        stored = true;
+        await his.workouts.startSession(
+          newSession('held', DateTime(2026, 12, 10, 18), owner: 'man1'),
+        );
       });
       await stores().showProfile();
       expect(closed, isEmpty);
+      expect(await man1.workouts.readSession('man1', day), isNull);
 
       release.complete();
       expect(await change, isTrue);
-      expect(stored, isTrue);
+      // In his own file, and not in the one shown after him.
+      expect((await man1.workouts.readSession('man1', day))?.id, 'held');
+      final after = container.read(localStoreProvider);
+      expect(after, same(profile));
+      expect(await after.workouts.readSession('man1', day), isNull);
+      expect(await after.workouts.readSession(after.ownerId, day), isNull);
       await turn();
       expect(closed, <String>['man1']);
     });
@@ -697,46 +772,108 @@ void main() {
         expect(sent, isEmpty);
       });
 
-      test('is closed for a file that cannot be read, and for a man who is '
-          'not the one signed in', () async {
-        final unreadable = _UnreadableSettings();
-        await unreadable.setRecordedAgreement(currentTermsVersion);
-        final plain = testStore(ownerId: 'man1');
-        expect(
-          await send(
-            'unreadable',
-            store: LocalStore(
-              ownerId: 'man1',
-              days: plain.days,
-              journal: plain.journal,
-              settings: unreadable,
-              workouts: plain.workouts,
-              close: plain.close,
-            ),
-          ),
-          isFalse,
-        );
-        final other = testStore(ownerId: 'man2');
-        await other.settings.setRecordedAgreement(currentTermsVersion);
-        expect(await send('another man', store: other), isFalse);
-        expect(sent, isEmpty);
+      test('is closed for the file the app shows when it cannot be read, '
+          'whatever it holds', () async {
+        final settings = _GatedSettings();
+        await settings.setRecordedAgreement(currentTermsVersion);
+        final shown = _storeWith('man1', settings);
+        final c = _containerOn(shown, sessions);
+        addTearDown(c.dispose);
+        expect(c.read(localStoreProvider), same(shown));
+        final g = c.read(sendGateProvider);
+        // Readable, it is open: the store is the one shown, and his.
+        expect(await g.admit(shown, () => sent.add('readable')), isTrue);
+        settings.unreadable = true;
+        expect(await g.admit(shown, () => sent.add('unreadable')), isFalse);
+        expect(sent, <String>['readable']);
       });
 
-      test('a note written after the worker looked, before its send is '
-          'admitted, stops that send (K71, K90)', () async {
+      test('is closed for the file the app shows once another man is the one '
+          'signed in, though the handle is the same and its agreement is on '
+          'record', () async {
         await man1.settings.markAgreementRecorded(currentTermsVersion);
-        expect(await send('before'), isTrue);
-        // Both wait for their turn, the note first.
-        final noting = gate.close(
-          man1,
-          () => man1.settings.setOwedAgreement(currentTermsVersion),
+        expect(await send('his'), isTrue);
+        sessions.setCurrent(
+          const SignedIn(uid: 'man2', method: SignInMethod.google),
         );
-        final admitted = send('late');
-        await noting;
-        expect(await admitted, isFalse);
-        expect(await send('later'), isFalse);
-        expect(sent, <String>['before']);
+        // The same handle, still the one shown: only the session moved.
+        expect(container.read(localStoreProvider), same(man1));
+        expect(await send('after the session moved'), isFalse);
+        expect(sent, <String>['his']);
       });
+
+      test(
+        'a note asked for after the worker looked, before its send is '
+        'admitted, is written first and stops that send (K71, K90)',
+        () async {
+          final settings = _GatedSettings();
+          await settings.markAgreementRecorded(currentTermsVersion);
+          final shown = _storeWith('man1', settings);
+          final c = _containerOn(shown, sessions);
+          addTearDown(c.dispose);
+          final g = c.read(sendGateProvider);
+          // The worker's own look: open.
+          expect(await g.admit(shown, () => sent.add('looked')), isTrue);
+          // The note is on its way to the file, and held there.
+          settings.holdNotes = Completer<void>();
+          final noting = g.close(shown, () {
+            settings.trace.add('note asked');
+            return settings.setOwedAgreement(currentTermsVersion);
+          });
+          // The send is asked for while the note is still being written.
+          final admitted = g.admit(
+            shown,
+            () => settings.trace.add('handed off'),
+          );
+          await pumpEventQueue();
+          expect(settings.trace, <String>['note asked']);
+          settings.holdNotes!.complete();
+          await noting;
+          expect(await admitted, isFalse);
+          expect(settings.trace, <String>['note asked', 'note written']);
+        },
+      );
+
+      test(
+        'a note asked for while a send is being let through waits until '
+        'that send is handed over, and stops every later one (K71, K90)',
+        () async {
+          final settings = _GatedSettings();
+          await settings.markAgreementRecorded(currentTermsVersion);
+          final shown = _storeWith('man1', settings);
+          final c = _containerOn(shown, sessions);
+          addTearDown(c.dispose);
+          final g = c.read(sendGateProvider);
+          // The gate's own read of his file is held: the send is between its
+          // look and its hand-off.
+          settings.holdReads = Completer<void>();
+          final admitted = g.admit(
+            shown,
+            () => settings.trace.add('handed off'),
+          );
+          await pumpEventQueue();
+          final noting = g.close(shown, () {
+            settings.trace.add('note asked');
+            return settings.setOwedAgreement(currentTermsVersion);
+          });
+          await pumpEventQueue();
+          expect(settings.trace, isEmpty);
+          settings.holdReads!.complete();
+          settings.holdReads = null;
+          expect(await admitted, isTrue);
+          await noting;
+          expect(settings.trace, <String>[
+            'handed off',
+            'note asked',
+            'note written',
+          ]);
+          expect(
+            await g.admit(shown, () => settings.trace.add('later')),
+            isFalse,
+          );
+          expect(settings.trace, hasLength(3));
+        },
+      );
 
       test('a send the server never answers holds up no note, and the note '
           'stops every later send (K71, K90)', () async {

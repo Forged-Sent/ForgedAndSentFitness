@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forged_and_sent/src/design/fs_button.dart';
@@ -36,6 +38,17 @@ class FailingAgreementStore extends MemoryPhoneAgreementStore {
   @override
   Future<void> save(PhoneAgreement agreement) async {
     if (fail) throw StateError('The test refused this save.');
+    await super.save(agreement);
+  }
+}
+
+/// A store whose save does not answer while [stalled] is set.
+class StalledAgreementStore extends MemoryPhoneAgreementStore {
+  Completer<void>? stalled = Completer<void>();
+
+  @override
+  Future<void> save(PhoneAgreement agreement) async {
+    await stalled?.future;
     await super.save(agreement);
   }
 }
@@ -134,12 +147,40 @@ void main() {
       expect(find.byType(TodayPage), findsOneWidget);
     });
 
+    testWidgets('an agreement whose save does not answer is not waited for '
+        'without end: he is told, and the page can be used again', (
+      tester,
+    ) async {
+      final store = StalledAgreementStore();
+      await pumpApp(tester, termsAgreed: false, agreements: store);
+      await tester.tap(termsBox);
+      await tester.pump();
+      await tester.tap(agreeButton);
+      await tester.pump();
+      expect(agreeEnabled(tester), isFalse);
+
+      await tester.pump(const Duration(seconds: 11));
+      await tester.pump();
+      expect(find.byType(TermsPage), findsOneWidget);
+      expect(find.text('That did not save. Try again.'), findsOneWidget);
+      expect(agreeEnabled(tester), isTrue);
+
+      // The phone answers again.
+      store.stalled!.complete();
+      store.stalled = null;
+      await tester.pumpAndSettle();
+      await tapVisible(tester, agreeButton);
+      expect(find.byType(TodayPage), findsOneWidget);
+    });
+
     testWidgets('the agreement made on the phone, signed out, is in no '
-        'request the phone makes', (tester) async {
+        'request the phone makes: none is even asked for', (tester) async {
       final app = await pumpApp(tester, termsAgreed: false);
 
       await agree(tester);
 
+      expect(app.sessions.recordCalls, 0);
+      expect(app.sessions.recordAsks, isEmpty);
       expect(app.sessions.agreements, isEmpty);
       expect(app.sessions.attempts, isEmpty);
     });
@@ -335,7 +376,8 @@ void main() {
       );
       expect(
         find.text(
-          'Version $currentTermsVersion. You agreed on 10 November 2026.',
+          'Version $currentTermsVersion. Agreed to on this phone on '
+          '10 November 2026.',
         ),
         findsOneWidget,
       );

@@ -49,10 +49,19 @@ class FaultySettings extends MemorySettingsRepository {
     return super.recordedAgreement();
   }
 
+  /// How many times his agreement was asked of the file, and how many of
+  /// those reads were refused.
+  int asks = 0;
+  int refused = 0;
+
   @override
   Future<bool> mustAgreeAgain() async {
+    asks++;
     await hang?.future;
-    if (unreadable) throw StateError('The test refused this read.');
+    if (unreadable) {
+      refused++;
+      throw StateError('The test refused this read.');
+    }
     return super.mustAgreeAgain();
   }
 
@@ -136,27 +145,10 @@ void main() {
     );
     final status = find.byType(FoundationHomeScreen);
     expect(status, findsOneWidget);
-    // The status page is all there is: no tab bar around it, and no other
-    // place can be gone to from it (the review of 2026-12-23, High 1).
-    expect(find.byType(FsShell), findsNothing);
-    for (final place in <String>[
-      ShellDestinations.signInPath,
-      ShellDestinations.todayPath,
-      ShellDestinations.trainPath,
-      ShellDestinations.journalNewPath,
-      ShellDestinations.settingsPath,
-    ]) {
-      GoRouter.of(tester.element(status)).go(place);
-      await tester.pumpAndSettle();
-      expect(status, findsOneWidget, reason: place);
-      expect(find.byType(FsShell), findsNothing, reason: place);
-    }
-    expect(find.byType(SignInPage), findsNothing);
-    expect(find.byType(TodayPage), findsNothing);
-    // Back leaves nothing behind it to go to.
-    await tester.binding.handlePopRoute();
+    GoRouter.of(tester.element(status)).go(ShellDestinations.signInPath);
     await tester.pumpAndSettle();
-    expect(find.byType(TodayPage), findsNothing);
+    await tapVisible(tester, signInBox);
+    await tapVisible(tester, appleButton);
 
     expect(app.sessions.attempts, isEmpty);
     expect(app.sessions.current, const SignedOut());
@@ -168,10 +160,10 @@ void main() {
   });
 
   testWidgets('1b. no file could be opened at start, his session restored: '
-      'nothing can be entered on the store that keeps nothing, so nothing of '
-      'his is there for whoever holds the phone after he signs out', (
-    tester,
-  ) async {
+      'the status page is all the app shows him, with no tab bar and no '
+      'other place to go, so he enters nothing on the store that keeps '
+      'nothing; once he signs out, the phone is the signed-out visitor\'s '
+      'again, as FNS-002 has it, with nothing of his in it', (tester) async {
     final sessions = FakeSessionRepository(signedInAs: man1);
     await pumpApp(
       tester,
@@ -180,16 +172,33 @@ void main() {
       storageFailed: true,
     );
     final status = find.byType(FoundationHomeScreen);
-    GoRouter.of(tester.element(status)).go(ShellDestinations.journalNewPath);
-    await tester.pumpAndSettle();
-    expect(find.byType(JournalEntryPage), findsNothing);
-    expect(find.byType(FsShell), findsNothing);
-    await tapVisible(tester, byKey('fs-status-sign-out'));
-    expect(sessions.current, const SignedOut());
-    GoRouter.of(tester.element(status)).go(ShellDestinations.journalPath);
-    await tester.pumpAndSettle();
     expect(status, findsOneWidget);
     expect(find.byType(FsShell), findsNothing);
+    for (final place in <String>[
+      ShellDestinations.todayPath,
+      ShellDestinations.trainPath,
+      ShellDestinations.journalNewPath,
+      ShellDestinations.settingsPath,
+      ShellDestinations.signInPath,
+    ]) {
+      GoRouter.of(tester.element(status)).go(place);
+      await tester.pumpAndSettle();
+      expect(status, findsOneWidget, reason: place);
+      expect(find.byType(FsShell), findsNothing, reason: place);
+    }
+    expect(find.byType(JournalEntryPage), findsNothing);
+    expect(find.byType(TodayPage), findsNothing);
+    // Back leaves nothing behind it to go to.
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(TodayPage), findsNothing);
+
+    await tapVisible(tester, byKey('fs-status-sign-out'));
+    expect(sessions.current, const SignedOut());
+    // Signed out: the status page still, now with the tabs around it.
+    expect(status, findsOneWidget);
+    expect(find.byType(FsShell), findsOneWidget);
+    expect(find.text('Close the app and open it again.'), findsOneWidget);
   });
 
   test('2. an account whose id is the word the stand-in store once used is '
@@ -465,6 +474,7 @@ void main() {
     final page = tester.element(find.byType(SettingsPage));
 
     settings.unreadable = true;
+    final asksBefore = settings.asks;
     for (final state in <AppLifecycleState>[
       AppLifecycleState.inactive,
       AppLifecycleState.hidden,
@@ -476,14 +486,27 @@ void main() {
       tester.binding.handleAppLifecycleStateChanged(state);
     }
     await tester.pumpAndSettle();
+    // The return to the app did ask his file, and was refused.
+    expect(settings.asks, greaterThan(asksBefore));
+    expect(settings.refused, greaterThan(0));
     expect(retry, findsNothing);
     expect(tester.element(find.byType(SettingsPage)), same(page));
 
-    // It is tried again behind the page, and then nothing more is planned.
+    // It is tried again behind the page, and that read answers.
     settings.unreadable = false;
+    final refusedBefore = settings.refused;
+    final asksAtRetry = settings.asks;
     await tester.pump(const Duration(minutes: 1));
     await tester.pumpAndSettle();
+    expect(settings.asks, greaterThan(asksAtRetry));
+    expect(settings.refused, refusedBefore);
     expect(tester.element(find.byType(SettingsPage)), same(page));
+
+    // Settled: nothing more is planned.
+    final asksSettled = settings.asks;
+    await tester.pump(const Duration(hours: 1));
+    await tester.pumpAndSettle();
+    expect(settings.asks, asksSettled);
   });
 
   testWidgets('10. a try behind the page that cannot read his file leaves him '

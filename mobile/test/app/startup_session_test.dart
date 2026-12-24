@@ -8,6 +8,8 @@ import 'package:forged_and_sent/src/app/open_local_store.dart';
 import 'package:forged_and_sent/src/app/startup_session.dart';
 import 'package:forged_and_sent/src/features/session/application/session.dart';
 
+import 'package:forged_and_sent/src/features/today/presentation/today_page.dart';
+
 import '../support/fs_test_support.dart';
 
 /// H3 of pull request 172: the start opens the file of the session Auth
@@ -101,6 +103,46 @@ void main() {
       late.complete(storeOf(man1).store);
       await tester.pump();
       expect(closed, <String>['man1']);
+
+      // The app started with what the start returned, and his session: it
+      // says that nothing is saved, and opens no file behind that.
+      final app = await pumpApp(
+        tester,
+        store: startup!.store,
+        storageFailed: startup!.storageFailed,
+        sessions: FakeSessionRepository(signedInAs: man1),
+      );
+      expect(
+        find.text(
+          'Local storage could not be opened. Nothing is saved on this '
+          'device.',
+        ),
+        findsOneWidget,
+      );
+      expect(app.accountStores, isEmpty);
+    });
+
+    testWidgets('the app started on a store of nobody, with his session '
+        'restored: it opens his own file and shows Today from it', (
+      tester,
+    ) async {
+      final app = await pumpApp(
+        tester,
+        store: LocalStore.inMemory(ownerId: ActiveStore.nobodyOwner),
+        sessions: FakeSessionRepository(signedInAs: man1),
+        accountStores: <String, LocalStore>{
+          'man1': await agreedAccountStore('man1'),
+        },
+      );
+      expect(find.byType(TodayPage), findsOneWidget);
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(TodayPage)),
+      );
+      expect(
+        container.read(localStoreProvider),
+        same(app.accountStores['man1']),
+      );
+      expect(container.read(storeStatusProvider), StoreStatus.ready);
     });
 
     testWidgets('a file no longer wanted that does not close in time: the app '

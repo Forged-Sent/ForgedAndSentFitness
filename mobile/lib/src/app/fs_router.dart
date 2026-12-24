@@ -36,11 +36,15 @@ import 'tab_pages.dart';
 /// If a start-up check failed, the app opens on the status page so the
 /// reason is on screen. It never falls back to a cloud connection.
 ///
-/// If no file could be opened at the start ([storageFailed]), the status
-/// page is all the app shows, on a route of its own outside the tabs:
-/// every other location leads to it, so nothing can be entered on the
-/// store that keeps nothing, by him or by whoever holds the phone after
-/// he signs out. Only the terms page comes before it.
+/// If no file could be opened at the start ([storageFailed]), the app
+/// opens on the status page and runs on a store that keeps nothing
+/// (FNS-002). While someone is signed in then ([signedIn]), the status
+/// page is all the app shows him, on a route of its own outside the tabs:
+/// every other location leads to it. His own file is not open, so nothing
+/// of his can be shown, and he enters nothing on the store that keeps
+/// nothing, which would be there for whoever holds the phone after he
+/// signs out. Only the terms page comes before it. Signed out, the tabs
+/// are there as FNS-002 has them.
 ///
 /// Before all of it stands the first-launch terms page (FNS-005, S4a-Q1):
 /// while [termsAgreed] says the phone holds no agreement to the current
@@ -52,15 +56,14 @@ GoRouter buildFsRouter({
   required bool storageFailed,
   required bool Function() termsAgreed,
   required bool Function() signInAssented,
+  required bool Function() signedIn,
   required Listenable refresh,
 }) {
   final destinations = <FsShellDestination>[
     for (final destination in ShellDestinations.all)
       FsShellDestination(label: destination.label, icon: destination.icon),
   ];
-  final home = storageFailed
-      ? ShellDestinations.noStoragePath
-      : startupError == null
+  final home = startupError == null && !storageFailed
       ? ShellDestinations.todayPath
       : ShellDestinations.statusPath;
 
@@ -71,14 +74,12 @@ GoRouter buildFsRouter({
       final onTerms = state.matchedLocation == ShellDestinations.termsPath;
       if (!termsAgreed()) return onTerms ? null : ShellDestinations.termsPath;
       if (onTerms) return home;
-      if (storageFailed) {
-        return state.matchedLocation == ShellDestinations.noStoragePath
-            ? null
-            : ShellDestinations.noStoragePath;
+      final onNoStorage =
+          state.matchedLocation == ShellDestinations.noStoragePath;
+      if (storageFailed && signedIn()) {
+        return onNoStorage ? null : ShellDestinations.noStoragePath;
       }
-      if (state.matchedLocation == ShellDestinations.noStoragePath) {
-        return home;
-      }
+      if (onNoStorage) return home;
       // The email screens are a way in, behind the 18+ terms box of the
       // sign-in screen: without it ticked, they lead back there.
       final location = state.matchedLocation;

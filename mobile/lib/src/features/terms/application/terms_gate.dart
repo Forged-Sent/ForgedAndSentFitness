@@ -115,6 +115,9 @@ class AccountAgreementNotifier extends Notifier<AccountAgreement> {
   void set(AccountAgreement agreement) => state = agreement;
 }
 
+/// How long "I agree" waits for the phone to keep the agreement.
+const Duration phoneAgreementSaveWait = Duration(seconds: 10);
+
 class PhoneAgreementNotifier extends Notifier<PhoneAgreement?> {
   @override
   PhoneAgreement? build() => ref.watch(startupPhoneAgreementProvider);
@@ -130,7 +133,13 @@ class PhoneAgreementNotifier extends Notifier<PhoneAgreement?> {
       version: ref.read(termsVersionProvider),
       agreedAt: ref.read(clockProvider).now(),
     );
-    await ref.read(phoneAgreementStoreProvider).save(agreement);
+    // Not waited for without end: a phone that does not answer leaves him
+    // a page he can use, to try again or to sign out. The save itself goes
+    // on, and the store makes the next one after it.
+    await ref
+        .read(phoneAgreementStoreProvider)
+        .save(agreement)
+        .timeout(phoneAgreementSaveWait);
     state = agreement;
     return agreement;
   }

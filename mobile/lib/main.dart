@@ -6,10 +6,12 @@ import 'src/alerts/open_rest_alerts.dart';
 import 'src/alerts/rest_alerts.dart';
 import 'src/app/active_store.dart';
 import 'src/app/forged_sent_app.dart';
+import 'src/app/local_store.dart';
 import 'src/app/open_local_store.dart';
 import 'src/app/startup_session.dart';
 import 'src/core/clock.dart';
 import 'src/features/session/application/session.dart';
+import 'src/features/terms/application/startup_agreement.dart';
 import 'src/features/terms/application/terms_gate.dart';
 import 'src/features/terms/data/phone_agreement_store.dart';
 import 'src/features/terms/domain/terms.dart';
@@ -70,23 +72,30 @@ Future<void> startApp({Clock? testClock, bool testTermsAgreed = false}) async {
 
   // The agreement kept on the phone is read before the first frame, so the
   // first screen is the terms page when it should be, and only then.
-  // If its folder cannot be reached, the page is still shown, and what he
-  // agrees to is kept for as long as the app runs.
-  PhoneAgreementStore agreements;
-  try {
-    agreements = await openPhoneAgreementStore();
-  } catch (_) {
-    agreements = MemoryPhoneAgreementStore();
-  }
-  if (agreeFirst) {
-    await agreements.save(
-      PhoneAgreement(
-        version: currentTermsVersion,
-        agreedAt: (clock ?? const SystemClock()).now(),
-      ),
-    );
-  }
-  final agreement = await agreements.read();
+  // Neither its folder nor its file is waited for without end.
+  final phone = await phoneAgreementForStart(
+    openPhoneAgreementStore,
+    agreeFirst: agreeFirst
+        ? PhoneAgreement(
+            version: currentTermsVersion,
+            agreedAt: (clock ?? const SystemClock()).now(),
+          )
+        : null,
+  );
+  final agreements = phone.store;
+  final agreement = phone.agreement;
+  // The phone's own storage did not answer: no file of anyone is opened
+  // beside it, and the app says that nothing is saved (FNS-002). What he
+  // agrees to in such a run is not kept, and the next start asks again.
+  Future<StartupStore> openOrNone([Future<LocalStore> Function()? open]) =>
+      phone.failed
+      ? Future<StartupStore>.value((
+          store: LocalStore.inMemory(),
+          storageFailed: true,
+        ))
+      : open == null
+      ? openLocalStoreOrFallback()
+      : openLocalStoreOrFallback(open);
 
   // The rest timer's alert: local notifications on Android and iOS, none
   // in the web preview. Nothing is asked of him here. He is asked, once,
@@ -131,11 +140,7 @@ Future<void> startApp({Clock? testClock, bool testTermsAgreed = false}) async {
   // appears. If it cannot be opened or read the app still starts, saves
   // nothing, and says so.
   if (mode == 'preview') {
-    start(
-      'preview',
-      await openLocalStoreOrFallback(),
-      const PreviewSessionRepository(),
-    );
+    start('preview', await openOrNone(), const PreviewSessionRepository());
     return;
   }
   if (mode != 'emulator') {
@@ -143,14 +148,18 @@ Future<void> startApp({Clock? testClock, bool testTermsAgreed = false}) async {
     // unavailable. Never silently fall back from emulator to cloud.
     start(
       'unsupported',
-      await openLocalStoreOrFallback(),
+      await openOrNone(),
       const PreviewSessionRepository(),
       startupError: 'Cloud Firebase modes are disabled in this build.',
     );
     return;
   }
 
-  await _connectAndStart(start);
+  await _connectAndStart(
+    start,
+    (SessionState session) =>
+        phone.failed ? openOrNone() : openStartupStore(session),
+  );
 }
 
 /// Connects to the emulators and starts the app on the session Auth
@@ -169,13 +178,14 @@ Future<void> _connectAndStart(
     String? startupError,
   })
   start,
+  Future<StartupStore> Function(SessionState session) open,
 ) async {
   final SessionRepository sessions;
   final String? healthError;
   try {
     (:sessions, :healthError) = await ForgedFirebaseRuntime.connectEmulators();
   } catch (error) {
-    runApp(SessionStartFailedApp(onRetry: () => _connectAndStart(start)));
+    runApp(SessionStartFailedApp(onRetry: () => _connectAndStart(start, open)));
     return;
   }
   // A session the phone kept opens his own file, never the signed-out
@@ -184,10 +194,7 @@ Future<void> _connectAndStart(
   // changed meanwhile, that file is closed and the right one opened, so the
   // app never starts on the previous owner's file.
   // Every open is checked again, the last one too (H3).
-  final startup = await openStartupForSession(
-    () => sessions.current,
-    openStartupStore,
-  );
+  final startup = await openStartupForSession(() => sessions.current, open);
   start('emulator', startup, sessions, startupError: healthError);
 }
 

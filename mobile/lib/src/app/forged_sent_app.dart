@@ -41,7 +41,8 @@ class ForgedSentApp extends ConsumerStatefulWidget {
 class _ForgedSentAppState extends ConsumerState<ForgedSentApp> {
   /// True when no file could be opened at the start. The app then runs
   /// without saving, says so, opens on the status page, and nobody can sign
-  /// in, so no account's file is ever opened behind it.
+  /// in, so no account's file is ever opened behind it. A man whose session
+  /// the phone restored sees the status page and nothing else.
   late final bool _storageFailed = ref.read(startupStorageFailedProvider);
 
   /// Whether the phone holds an agreement to the current terms, and whether
@@ -53,9 +54,13 @@ class _ForgedSentAppState extends ConsumerState<ForgedSentApp> {
   late final ValueNotifier<bool> _signInAssent = ValueNotifier<bool>(
     ref.read(signInAssentProvider),
   );
+  late final ValueNotifier<bool> _signedIn = ValueNotifier<bool>(
+    ref.read(currentSessionProvider) is SignedIn,
+  );
   late final Listenable _routerRefresh = Listenable.merge(<Listenable>[
     _termsAgreed,
     _signInAssent,
+    _signedIn,
   ]);
 
   /// The router, and the owner whose screens it holds. A new owner gets a
@@ -71,6 +76,7 @@ class _ForgedSentAppState extends ConsumerState<ForgedSentApp> {
       storageFailed: _storageFailed,
       termsAgreed: () => _termsAgreed.value,
       signInAssented: () => _signInAssent.value,
+      signedIn: () => _signedIn.value,
       refresh: _routerRefresh,
     );
     router.routerDelegate.addListener(() => _clearAssentIfLeft(router));
@@ -155,6 +161,7 @@ class _ForgedSentAppState extends ConsumerState<ForgedSentApp> {
       SessionState? before,
       SessionState now,
     ) {
+      _signedIn.value = now is SignedIn;
       _followSession(now);
     }, fireImmediately: true);
   }
@@ -211,6 +218,7 @@ class _ForgedSentAppState extends ConsumerState<ForgedSentApp> {
     _router.dispose();
     _termsAgreed.dispose();
     _signInAssent.dispose();
+    _signedIn.dispose();
     super.dispose();
   }
 
@@ -286,7 +294,9 @@ class _StoreNotReady extends StatelessWidget {
       backgroundColor: colors.background,
       body: SafeArea(
         child: Center(
-          child: Padding(
+          // On a short screen or at a large text size the way out is
+          // scrolled to, never off the screen.
+          child: SingleChildScrollView(
             padding: const EdgeInsets.all(FsSpacing.page),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -372,7 +382,7 @@ class _SessionStartFailedAppState extends State<SessionStartFailedApp> {
             backgroundColor: colors.background,
             body: SafeArea(
               child: Center(
-                child: Padding(
+                child: SingleChildScrollView(
                   padding: const EdgeInsets.all(FsSpacing.page),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
@@ -412,10 +422,11 @@ class _SessionStartFailedAppState extends State<SessionStartFailedApp> {
 /// local emulator check passed. Reached from Today, and shown first when the
 /// start-up check fails.
 ///
-/// When no file could be opened at the start it is all the app shows, at
-/// every start while that lasts. If he is signed in, the file is his own, so
-/// he can sign out here: the next start then opens the phone's signed-out
-/// profile. His file stays on the phone, closed.
+/// When no file could be opened at the start, the app opens on it at every
+/// start while that lasts. If he is signed in then, it is all the app shows
+/// him (see `buildFsRouter`): the file is his own, so he can sign out here,
+/// and the next start then opens the phone's signed-out profile. His file
+/// stays on the phone, closed.
 class FoundationHomeScreen extends StatelessWidget {
   const FoundationHomeScreen({
     super.key,

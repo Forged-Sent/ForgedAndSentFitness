@@ -43,6 +43,12 @@ class SessionActions {
   String? _signingIn;
   bool _attempting = false;
 
+  /// Who was signed in when the attempt under way began: null when nobody
+  /// was. A session that names someone else while it runs is the attempt's
+  /// own, published before the attempt has returned (a new account is,
+  /// while his name and the email are still being sent).
+  String? _attemptFrom;
+
   /// Signs him in with [attempt], then opens his own file and records his
   /// agreement on his account (FNS-005, "Sign-in and the session").
   ///
@@ -78,7 +84,11 @@ class SessionActions {
       throw const SessionFailure(SessionProblem.storageFailed);
     }
     _attempting = true;
+    final before = _ref.read(sessionRepositoryProvider).current;
+    _attemptFrom = before is SignedIn ? before.uid : null;
     var settled = false;
+    // The handle his agreement was settled on, once it was.
+    LocalStore? settledOn;
     try {
       final sessions = _ref.read(sessionRepositoryProvider);
       final signedIn = await attempt(sessions);
@@ -98,13 +108,30 @@ class SessionActions {
       final version = _ref.read(termsVersionProvider);
       await _inTurn(store, () => _agree(store, signedIn.uid, version));
       settled = true;
+      settledOn = store;
       return signedIn;
     } finally {
-      final uid = _signingIn;
       _signingIn = null;
       _attempting = false;
-      // While he was signing in, nothing else settled his agreement.
-      if (!settled && uid != null && _isCurrent(uid)) _settleAgain();
+      _attemptFrom = null;
+      // While he was signing in, nothing else settled an agreement. So
+      // whoever is signed in now, his file is settled here unless it is the
+      // very handle this sign-in settled, and still shows so: a sign-in
+      // that failed after its session was published, a session that left
+      // and came back to him meanwhile, and a file that became ready while
+      // this ran, are all settled by it. A file not ready yet is settled
+      // when it is.
+      final now = _ref.read(sessionRepositoryProvider).current;
+      if (now is SignedIn) {
+        final shown = _ownStore(now.uid);
+        final known = _ref.read(accountAgreementProvider);
+        final stands =
+            settled &&
+            identical(shown, settledOn) &&
+            known.uid == now.uid &&
+            known.state != AccountAgreementState.notKnown;
+        if (!stands) _settleAgain();
+      }
     }
   }
 
@@ -224,8 +251,12 @@ class SessionActions {
       _setState(AccountAgreement.notKnown);
       return Future<void>.value();
     }
-    // A sign-in under way for him settles his agreement itself.
+    // A sign-in under way for him settles his agreement itself, also while
+    // it has not yet returned who he is.
     if (_signingIn == session.uid) return Future<void>.value();
+    if (_attempting && _signingIn == null && session.uid != _attemptFrom) {
+      return Future<void>.value();
+    }
     final store = _ownStore(session.uid);
     if (store == null) return Future<void>.value();
     return _settling[store] ??= _settle(store, session.uid).whenComplete(() {

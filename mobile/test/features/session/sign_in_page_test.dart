@@ -392,20 +392,60 @@ void main() {
       sessions: sessions,
       accountStores: <String, LocalStore>{
         'appleUid1': await agreedAccountStore('appleUid1'),
+        'googleUid1': await agreedAccountStore('googleUid1'),
       },
     );
+    final newEntry = find.byKey(const ValueKey<String>('fs-journal-new'));
+    final box = find.descendant(
+      of: find.byKey(const ValueKey<String>('fs-entry-box')),
+      matching: find.byType(TextField),
+    );
+    const saved = 'Saved words of the first man';
+    const draft = 'Unsaved words of the first man';
+    // One entry of his is saved, and one is left half written.
     await openJournal(tester);
+    await tapVisible(tester, newEntry);
+    await typeInto(tester, box, saved);
     await tapVisible(
       tester,
-      find.byKey(const ValueKey<String>('fs-journal-new')),
+      find.byKey(const ValueKey<String>('fs-entry-save')),
     );
-    expect(find.byType(JournalEntryPage), findsOneWidget);
+    if (find.byType(JournalEntryPage).evaluate().isNotEmpty) {
+      await tapVisible(
+        tester,
+        find.byKey(const ValueKey<String>('fs-entry-close')),
+      );
+    }
+    expect(find.textContaining(saved), findsWidgets);
+    await tapVisible(tester, newEntry);
+    await typeInto(tester, box, draft);
+    expect(find.text(draft), findsOneWidget);
 
-    sessions.setCurrent(const SignedOut());
+    // Another man signs in on this phone.
+    sessions.setCurrent(
+      const SignedIn(uid: 'googleUid1', method: SignInMethod.google),
+    );
     await tester.pumpAndSettle();
-
     expect(find.byType(JournalEntryPage), findsNothing);
     expect(find.byType(TodayPage), findsOneWidget);
+    expect(find.textContaining('first man'), findsNothing);
+
+    // His journal holds nothing of the first man's, and a new entry starts
+    // empty.
+    await openJournal(tester);
+    expect(find.textContaining('first man'), findsNothing);
+    await tapVisible(tester, newEntry);
+    expect(find.byType(JournalEntryPage), findsOneWidget);
+    expect(find.textContaining('first man'), findsNothing);
+    expect(tester.widget<TextField>(box).controller!.text, isEmpty);
+
+    // And nothing is left for whoever holds the phone signed out.
+    sessions.setCurrent(const SignedOut());
+    await tester.pumpAndSettle();
+    expect(find.byType(JournalEntryPage), findsNothing);
+    expect(find.byType(TodayPage), findsOneWidget);
+    await openJournal(tester);
+    expect(find.textContaining('first man'), findsNothing);
   });
 
   group('the second fix round (2026-12-10)', () {
