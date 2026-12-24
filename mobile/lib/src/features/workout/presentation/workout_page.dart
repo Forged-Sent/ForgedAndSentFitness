@@ -27,7 +27,8 @@ import '../domain/exercise_choice.dart';
 import '../domain/prescription.dart';
 import '../domain/workout_session.dart';
 import 'add_exercise_sheet.dart';
-import 'train_view_model.dart' show workoutBeingDiscardedProvider;
+import 'train_view_model.dart'
+    show discardedSessionsProvider, workoutBeingDiscardedProvider;
 import 'workout_prayer_dialog.dart';
 import 'workout_view_model.dart';
 
@@ -748,8 +749,10 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
   /// store would take its turn behind it, and the store would drop it
   /// without a word.
   ///
-  /// Not closed while Finish is still making sure of what he entered
-  /// ([_finishing]): what he typed last is stored first, then the finish.
+  /// Closed from the tap on Finish ([_finishing]), as the contract has it:
+  /// every keystroke before the tap was already sent to the store, and
+  /// Finish waits for those. One that came later, while "Finish anyway" is
+  /// asked, would be stored after the check and locked in unchecked.
   bool _takes(
     WorkoutSession session,
     SessionExercise exercise,
@@ -757,9 +760,11 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
   ) {
     if (!mounted) return false;
     final leaving = ref.read(exercisesLeavingProvider);
-    return _finished != session.id &&
+    return !_finishing &&
+        _finished != session.id &&
         !_writes.finishing.value.contains(session.id) &&
         ref.read(workoutBeingDiscardedProvider) != session.day &&
+        !ref.read(discardedSessionsProvider).contains(session.id) &&
         !_removing.contains(set.id) &&
         !leaving.contains(set.id) &&
         !leaving.contains(exercise.id);
@@ -907,7 +912,12 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(workoutViewModelProvider(widget.day));
-    final view = state.value;
+    // A workout deleted by "Discard" may still be what was read last, if
+    // the reading after the deletion failed or is not in yet. Nothing of
+    // it is shown: the page loads, or says it could not and offers to try
+    // again.
+    final gone = ref.watch(discardedSessionsProvider);
+    final view = gone.contains(state.value?.session?.id) ? null : state.value;
     _onScreen =
         TickerMode.valuesOf(context).enabled &&
         (ModalRoute.isCurrentOf(context) ?? true);

@@ -206,8 +206,15 @@ class TestWorkoutRepository extends MemoryWorkoutRepository {
       ? Stream<WorkoutSession?>.error(StateError('The test refused this read.'))
       : super.watchSession(ownerId, day).asyncMap((session) async {
           await _sessionsHeld?.future;
+          if (failSessionRefresh) {
+            throw StateError('The test refused this reading.');
+          }
           return session;
         });
+
+  /// When true, what a stream the screens already listen to has to tell
+  /// next is an error: the store changed, and reading it again failed.
+  bool failSessionRefresh = false;
 
   @override
   Future<WorkoutSession?> readSession(String ownerId, LocalDate day) async {

@@ -106,7 +106,9 @@ class WorkoutBeingDiscarded extends Notifier<LocalDate?> {
   /// store's own reading of that day no longer gives that workout: the
   /// screens are drawn again a moment after a write, and until then a row
   /// could still open a workout that is gone, and take typing the store
-  /// would drop without a word. A reading that fails lets go too.
+  /// would drop without a word. A reading that fails lets go of the day
+  /// too, so that it is not closed for good: the workout itself stays
+  /// closed by its id, in [discardedSessionsProvider].
   void releaseOnceGone(WorkoutSession session) {
     ProviderSubscription<AsyncValue<WorkoutSession?>>? reading;
     var gone = false;
@@ -123,6 +125,21 @@ class WorkoutBeingDiscarded extends Notifier<LocalDate?> {
     }, fireImmediately: true);
     if (gone) reading.close();
   }
+}
+
+/// The ids of the workouts deleted by "Discard" since the app started. A
+/// screen may still hold one of them from an earlier reading, above all
+/// when the reading after the deletion failed: it shows nothing of it and
+/// takes no change to it, whatever [workoutBeingDiscardedProvider] says of
+/// its day. An id is never used again, so none is taken out.
+final discardedSessionsProvider =
+    NotifierProvider<DiscardedSessions, Set<String>>(DiscardedSessions.new);
+
+class DiscardedSessions extends Notifier<Set<String>> {
+  @override
+  Set<String> build() => const <String>{};
+
+  void add(String sessionId) => state = <String>{...state, sessionId};
 }
 
 /// Presentation state for the Train tab: loading, an error, or the view.
@@ -218,6 +235,7 @@ class TrainViewModel extends AsyncNotifier<TrainView> {
     final writes = ref.read(workoutWritesProvider);
     final alerts = ref.read(restAlertKeeperProvider);
     final discarding = ref.read(workoutBeingDiscardedProvider.notifier);
+    final discarded = ref.read(discardedSessionsProvider.notifier);
     discarding.set(session.day);
     var refused = false;
     var deleted = false;
@@ -226,6 +244,7 @@ class TrainViewModel extends AsyncNotifier<TrainView> {
         // What of it could not be stored is gone with it.
         if (await workouts.discardSession(session.id)) {
           writes.discarded(session.id);
+          discarded.add(session.id);
           deleted = true;
         } else {
           refused = true;

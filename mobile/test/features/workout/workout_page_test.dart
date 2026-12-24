@@ -680,6 +680,56 @@ void main() {
       );
     });
 
+    for (final refused in <bool>[false, true]) {
+      testWidgets('a change that reaches a set box after the tap on Finish, '
+          'while "Finish anyway" is still being asked'
+          '${refused ? ', and that the store would refuse' : ''}: it is '
+          'not taken, and the workout is locked as it was checked', (
+        tester,
+      ) async {
+        final app = await pumpApp(tester, clock: TestClock(liftingEvening));
+        await openTodaysWorkout(tester);
+        await startWorkout(tester);
+        await typeNumber(tester, repsField(0, 0), '5');
+        await typeNumber(tester, weightField(0, 0), '135');
+        // The box's own callbacks, as the phone holds them before the tap.
+        TextField box(Finder field) => tester.widget<TextField>(
+          find.descendant(
+            of: field,
+            matching: find.byType(TextField),
+            matchRoot: true,
+          ),
+        );
+        final lateReps = box(repsField(0, 1)).onChanged!;
+        final lateWeight = box(weightField(0, 0)).onChanged!;
+        await showOnWorkoutPage(tester, finishWorkoutButton);
+        await tester.tap(finishWorkoutButton);
+        await tester.pumpAndSettle();
+        final anyway = find.byKey(const ValueKey<String>('fs-finish-anyway'));
+        expect(anyway, findsOneWidget);
+
+        final workouts = app.store.workouts as TestWorkoutRepository;
+        workouts.failWrites = refused;
+        lateReps('9');
+        lateWeight('');
+        await tester.pump();
+        workouts.failWrites = false;
+        await tester.tap(anyway);
+        await tester.pumpAndSettle();
+
+        final session = (await app.savedSession(tester, _monday))!;
+        expect(session.finished, isTrue);
+        expect(session.exercises.first.sets[0].reps, 5);
+        expect(session.exercises.first.sets[0].weightLb, 135);
+        expect(session.exercises.first.sets[1].reps, isNull);
+        expect(
+          find.byKey(const ValueKey<String>('fs-workout-locked')),
+          findsOneWidget,
+        );
+        expect(_saveFailedNotice, findsNothing);
+      });
+    }
+
     for (final stored in <bool>[true, false]) {
       testWidgets('he leaves while a finish is being stored and comes back: '
           'the page takes nothing until it is '

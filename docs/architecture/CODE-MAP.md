@@ -1151,6 +1151,8 @@ flowchart LR
 - class WorkoutBeingDiscarded
 - fn set()
 - fn releaseOnceGone()
+- class DiscardedSessions
+- fn add()
 - class TrainViewModel
 - fn build()
 - fn discard()

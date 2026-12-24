@@ -488,6 +488,56 @@ void main() {
       expect(mondayRow().onTap, isNotNull);
     });
 
+    testWidgets('once it is deleted and the day cannot be read again, the '
+        'workout is not shown from what was read before: its page says it '
+        'could not be loaded, takes nothing, and "Try again" shows the day '
+        'without it', (tester) async {
+      final app = await _withMondayLeftOpen(tester, log: _oneSet);
+      final workouts = app.store.workouts as TestWorkoutRepository;
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(TrainPage)),
+      );
+      // His workout's page is open in Today's tab, under Train.
+      final live = container.listen(
+        workoutViewModelProvider(_monday),
+        (_, _) {},
+        onError: (_, _) {},
+      );
+      addTearDown(live.close);
+      await tester.pumpAndSettle();
+      expect(live.read().value?.session?.id, 'mon');
+
+      workouts.failSessionRefresh = true;
+      await tapVisible(tester, _discard);
+      await tapVisible(tester, _confirm);
+      await tester.pumpAndSettle();
+      // The reading after the deletion has failed; nothing reads again
+      // until he asks.
+      workouts.failSessionRefresh = false;
+      expect(live.read().hasError, isTrue);
+      expect(await app.savedSession(tester, _monday), isNull);
+      // The day is not held closed for good by a reading that failed.
+      expect(container.read(workoutBeingDiscardedProvider), isNull);
+      expect(container.read(discardedSessionsProvider), contains('mon'));
+
+      await tapVisible(
+        tester,
+        find.byKey(ValueKey<String>('fs-week-${_monday.iso}')),
+      );
+      expect(find.byType(WorkoutPage), findsOneWidget);
+      expect(find.text('This workout could not be loaded.'), findsOneWidget);
+      expect(repsField(0, 0), findsNothing);
+      expect(finishWorkoutButton, findsNothing);
+      final sent = workouts.repsSent;
+
+      await tapVisible(tester, find.text('TRY AGAIN'));
+      await tester.pumpAndSettle();
+      expect(find.text('This workout could not be loaded.'), findsNothing);
+      expect(repsField(0, 0), findsNothing);
+      expect(workouts.repsSent, sent);
+      expect(await app.savedSession(tester, _monday), isNull);
+    });
+
     testWidgets('while it is on its way and the phone\'s date goes back to '
         'the workout\'s day, Train\'s row for today does not open it', (
       tester,
