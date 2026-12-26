@@ -57,6 +57,7 @@ void main() {
       await settings.setShowPreviewPoints(false);
       expect(await settings.restAlertAsked(), isTrue);
       expect(await settings.watchShowPreviewPoints().first, isFalse);
+      expect(await settings.watchAppearance().first, Appearance.light);
     });
   }
 

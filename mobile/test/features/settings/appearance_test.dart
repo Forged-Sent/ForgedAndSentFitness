@@ -52,12 +52,16 @@ class _Settings extends MemorySettingsRepository {
       ? Stream<Appearance>.error(StateError('The test refused this read.'))
       : super.watchAppearance();
 
+  /// What is stored, also while the app cannot read it.
+  Future<Appearance> get stored => super.watchAppearance().first;
+
   @override
   Future<void> setAppearance(Appearance appearance) async {
     saves++;
     await held?.future;
-    if (failWrites || appearance == failOnly)
+    if (failWrites || appearance == failOnly) {
       throw StateError('The test refused this save.');
+    }
     return super.setAppearance(appearance);
   }
 }
@@ -529,7 +533,8 @@ void main() {
     addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
     final reads = StreamController<Appearance>();
     addTearDown(reads.close);
-    final settings = _Settings()..silentReads = reads;
+    final settings = _Settings(appearance: Appearance.dark)
+      ..silentReads = reads;
     await pumpApp(
       tester,
       store: _storeWith(settings),
@@ -537,6 +542,7 @@ void main() {
     );
     await openSettings(tester);
     expect(_look(tester), Brightness.light);
+    var saves = 0;
     for (final (choice, look) in <(Appearance, Brightness)>[
       (Appearance.dark, Brightness.dark),
       (Appearance.light, Brightness.light),
@@ -544,12 +550,38 @@ void main() {
       await tapVisible(tester, _choice(choice));
       expect(_look(tester), look);
       expect(tester.widget<FsButton>(_choice(choice)).selected, isTrue);
+      expect(settings.saves, ++saves);
+      expect(await tester.runAsync(() => settings.stored), choice);
     }
     // The read is answered at last, with what was stored before he chose.
     reads.add(Appearance.dark);
     await tester.pumpAndSettle();
     expect(_look(tester), Brightness.light);
     expect(tester.widget<FsButton>(_choice(Appearance.light)).selected, isTrue);
+  });
+
+  testWidgets('if nothing could be read and his first save fails too, the app '
+      'reads again: it takes the look that is stored, or follows the phone '
+      'while that cannot be read', (tester) async {
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.light;
+    addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+    final settings = _Settings(appearance: Appearance.dark)
+      ..failReads = true
+      ..failWrites = true;
+    await pumpApp(
+      tester,
+      store: _storeWith(settings),
+      themeMode: ThemeMode.system,
+    );
+    await openSettings(tester);
+    await tapVisible(tester, _choice(Appearance.light));
+    expect(tester.widget<FsButton>(_choice(Appearance.phone)).selected, isTrue);
+    expect(_look(tester), Brightness.light);
+
+    settings.failReads = false;
+    await tapVisible(tester, _choice(Appearance.light));
+    expect(tester.widget<FsButton>(_choice(Appearance.dark)).selected, isTrue);
+    expect(_look(tester), Brightness.dark);
   });
 
   testWidgets('when the first read was given up, the app takes the stored look '

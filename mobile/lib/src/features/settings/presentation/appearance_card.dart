@@ -86,7 +86,13 @@ class AppearanceChooser extends Notifier<AppearanceChoice> {
       _now = _next;
       _next = null;
     }
-    if (failed && ref.mounted) state = (chosen: _saved, failure: ++_failures);
+    if (!failed || !ref.mounted) return;
+    state = (chosen: _saved, failure: ++_failures);
+    // Nothing was saved to go back to. If what is stored could not be read
+    // either, it is asked for once more.
+    if (_saved == null && ref.read(appearanceProvider).hasError) {
+      ref.invalidate(appearanceProvider);
+    }
   }
 }
 

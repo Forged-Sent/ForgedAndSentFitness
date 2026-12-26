@@ -107,5 +107,5 @@ Proposed acceptance:
 
 | Question | Record | What waits on it |
 |---|---|---|
-| Does the first release send daily reminders, and which? | `2026-12-06-settings-reminders` | Reminders |
-| Where does he download his data, and what does it gather? | `2026-12-06-settings-download-my-data` | Export |
+| Does the first release send daily reminders, and which? | `2026-12-06-settings-reminders`: decided 2026-12-26, B. This page is not brought into line with it yet | Reminders |
+| Where does he download his data, and what does it gather? | `2026-12-06-settings-download-my-data`: decided 2026-12-26, A. This page is not brought into line with it yet | Export |
