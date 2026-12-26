@@ -2,14 +2,17 @@
 kind: decision
 decision_id: 2026-12-06-workout-lift-notes
 title: Can he keep a note on a lift for next time, and where is it kept?
-status: open
-decided_on:
+status: decided
+decided_on: 2026-12-26
 decided_by: maintainer
 recorded_from: the overnight run of 2026-12-06, drafting the rest of the workout page as a proposed section of FNS-004
 affects: FNS-004, FNS-005
 supersedes: none
 atlas_item: c-workout-notes
 code: Workout-Q14
+option: A
+proposed_by: sfcsmithc-afk
+answer_number: 248
 ---
 
 ## Question
@@ -42,7 +45,9 @@ The workout page has no place for words. In the prototype each lift has "+ Add a
 
 ## Answer
 
-Not answered yet.
+**A.** A short note per lift, kept on his phone only and never sent with his workouts, shown beside that lift next time; its hint does not ask about sleep, pain or energy.
+
+Proposed by sfcsmithc-afk in [answer 248](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/248). Accepted by the maintainer on 2026-12-26.
 
 ## Consequences
 
@@ -53,3 +58,5 @@ This record does not decide what S4a sends of a workout (FNS-005, record W1) or 
 ## Source
 
 Q8 on the Decisions page; FNS-003; FNS-005 and its open record W1; the maintainer's rule on pain reports as FNS-007 and FNS-008 quote it (pull request #109); the prototype v254 (`liftNoteEl`, `openLiftHistory` in `versions/app-v254.html` on branch `app/v241-bold`), described here and not decided. Written as an open record by the overnight run of 2026-12-06 (decisions D1 and D4 of 2026-12-05), branch `claude/contract-workout-area`.
+
+Recorded on 2026-12-26 by the workflow `decision-record.yml` from [answer 248](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/248), which sfcsmithc-afk posted and the maintainer accepted. It is decided only once the pull request that carries this change is merged.
