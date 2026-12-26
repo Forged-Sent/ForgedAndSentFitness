@@ -180,10 +180,12 @@ class _TodayPageState extends ConsumerState<TodayPage> {
         ref.read(todayViewModelProvider.notifier).askAgainForFirstOrders();
       });
     }
-    // While a new value is on its way (a box was just checked, or midnight
-    // passed) the last one stays on screen instead of a loading card.
-    final view = state.value;
-    if (view != null && view.date == date && view.fullDay && _onScreen) {
+    // While a new value is on its way (a box was just checked) the last one
+    // stays on screen instead of a loading card. Not past midnight:
+    // yesterday's checks never stand under the new date.
+    final last = state.value;
+    final view = last?.date == date ? last : null;
+    if (view != null && view.fullDay && _onScreen) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) unawaited(_offerFullDay(view.date));
       });

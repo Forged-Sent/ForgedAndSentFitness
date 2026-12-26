@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forged_and_sent/src/core/local_date.dart';
@@ -263,6 +265,47 @@ void main() {
       expect(_ring(tester).done, 0);
       expect(find.text('STREAK: 1 DAY'), findsOneWidget);
     });
+
+    for (final fails in <bool>[false, true]) {
+      testWidgets('while the new day ${fails ? 'cannot be' : 'is still being'} '
+          'read: yesterday\'s checks are not under the new date', (
+        tester,
+      ) async {
+        final days = _SlowNewDay();
+        await pumpApp(
+          tester,
+          store: testStore(days: days),
+          clock: days.clock,
+        );
+        await completeDevotional(tester);
+        await scrollTodayToTop(tester);
+        expect(_row(tester, 't_devo').checked, isTrue);
+
+        days.clock.time = DateTime(2026, 11, 11, 0, 0, 5);
+        await tester.pump(const Duration(hours: 16, minutes: 31));
+        if (fails) days.newDay.addError(StateError('The test refused this.'));
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+
+        expect(find.text('WEDNESDAY, NOVEMBER 11'), findsOneWidget);
+        expect(find.byType(FsProgressRing), findsNothing);
+        expect(find.text('STREAK: 1 DAY'), findsNothing);
+        expect(box('t_devo'), findsNothing);
+        expect(find.text('TRY AGAIN'), fails ? findsOneWidget : findsNothing);
+
+        if (!fails) {
+          days.newDay.add(
+            const DayRecord(
+              ownerId: 'local-test',
+              day: LocalDate(2026, 11, 11),
+            ),
+          );
+          await tester.pumpAndSettle();
+          expect(_row(tester, 't_devo').checked, isFalse);
+          expect(_ring(tester).done, 0);
+        }
+      });
+    }
 
     testWidgets('a day missed in between ends the streak', (tester) async {
       final app = await pumpApp(tester);
@@ -544,5 +587,18 @@ class _UnreadableDays extends TestDayRepository {
   @override
   Stream<DayRecord> watchDay(String ownerId, LocalDate day) => unreadable
       ? Stream<DayRecord>.error(StateError('The test refused this read.'))
+      : super.watchDay(ownerId, day);
+}
+
+/// November 11 is read only when the test says so.
+class _SlowNewDay extends TestDayRepository {
+  final TestClock clock = TestClock();
+  final StreamController<DayRecord> newDay =
+      StreamController<DayRecord>.broadcast();
+
+  @override
+  Stream<DayRecord> watchDay(String ownerId, LocalDate day) =>
+      day == const LocalDate(2026, 11, 11)
+      ? newDay.stream
       : super.watchDay(ownerId, day);
 }
