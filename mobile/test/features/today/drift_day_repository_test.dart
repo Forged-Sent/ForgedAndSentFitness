@@ -231,11 +231,17 @@ void main() {
         final idB = await loadOrCreateLocalProfileId(b);
 
         expect(idA, isNot(idB));
+        // Each opens its own store: the file is named for the install's own
+        // id, so the two names differ whatever folder they are in.
+        for (final folder in [a, b]) {
+          final store = await openLocalStoreIn(folder, background: false);
+          addTearDown(store.close);
+          await store.days.watchDay(store.ownerId, nov12).first;
+        }
+        expect(File('${a.path}/forged_$idA.sqlite').existsSync(), isTrue);
+        expect(File('${b.path}/forged_$idB.sqlite').existsSync(), isTrue);
         expect(databaseFileFor(a, idA).path, endsWith('forged_$idA.sqlite'));
-        expect(
-          databaseFileFor(a, idA).path,
-          isNot(databaseFileFor(a, idB).path),
-        );
+        expect(databaseFileFor(b, idB).path, endsWith('forged_$idB.sqlite'));
       },
     );
 

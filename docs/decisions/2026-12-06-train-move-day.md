@@ -2,14 +2,17 @@
 kind: decision
 decision_id: 2026-12-06-train-move-day
 title: Can he move a day's workout to another day of the week?
-status: open
-decided_on:
+status: decided
+decided_on: 2026-12-26
 decided_by: maintainer
 recorded_from: the overnight run of 2026-12-06, drafting the rest of Train as a proposed section of FNS-004
 affects: FNS-004, FNS-002, FNS-007
 supersedes: none
 atlas_item: c-train-move
 code: Workout-Q8
+option: A
+proposed_by: sfcsmithc-afk
+answer_number: 244
 ---
 
 ## Question
@@ -42,7 +45,9 @@ Train shows this week of his plan: each lifting, recovery and rest day falls whe
 
 ## Answer
 
-Not answered yet.
+**A.** He can trade the sessions of two days of this week, both today or later and with nothing logged, never his weekly rest day; it holds for this week only, and "Reset week" puts the plan back.
+
+Proposed by sfcsmithc-afk in [answer 244](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/244). Accepted by the maintainer on 2026-12-26.
 
 ## Consequences
 
@@ -55,3 +60,5 @@ This record does not decide plan setup (FNS-007), whether a plan syncs (W3), or 
 ## Source
 
 FNS-004 (the plan schedule, "Only today can be started", the rest-day rule of 2026-11-21); FNS-007 in pull request #109; the S4a open record W3; the prototype v254 (`openMoveDay`, `moveDays` in `versions/app-v254.html` on branch `app/v241-bold`), described here and not decided. Written as an open record by the overnight run of 2026-12-06 (decisions D1 and D4 of 2026-12-05), branch `claude/contract-workout-area`.
+
+Recorded on 2026-12-26 by the workflow `decision-record.yml` from [answer 244](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/244), which sfcsmithc-afk posted and the maintainer accepted. It is decided only once the pull request that carries this change is merged.

@@ -201,7 +201,7 @@ A and B are named as replaced. C and D are not, and they replace different event
 The rule:
 
 - It is applied separately to each (owner, date, item).
-- A new tap replaces the event that sets the day state on that device at that moment, as S1 already does (`replacesEventId`).
+- A new tap replaces the event that sets the day state on that device at that moment (`replacesEventId`). S1 stored such a link too, but not always the right one; slice 3 keeps this rule.
 - Each event carries a **chain length**: 1 when it replaces nothing, otherwise one more than the chain length of the event it replaces. The device that makes the event writes the number, and it travels with the event.
 - The time of the tap is never used to order events. Replaying an event changes nothing: the event id is the key.
 
@@ -256,7 +256,7 @@ Tests the rule needs, beyond those above:
 - An event that names itself is rejected. Two events that name each other are both rejected, whichever arrives first, and the day state is the same in both orders. A link to an event of another owner, date or item is rejected.
 - A tie on chain length is broken by event id, and both tied events ask for the same thing. An event whose id is not a lowercase UUID is rejected, so two ids that differ only by case can never tie. A first event that is valid in every other way but has such an id never changes the day state. Two events that claim the same chain length with different targets cannot both be confirmed.
 - A new tap beats everything that counted on the device.
-- The migration is tested with writes to two items interleaved, and gives each row the chain length its links imply, whatever its counter.
+- The migration is tested with writes to two items interleaved, links each event to the one stored before it on the same box, and gives each row the chain length those links imply, not its counter (decided 2026-12-26, record `2026-12-16-fns-005-k102-links-from-before-version-5`, choice A).
 
 **J2. Workout (core, most demanding)**
 

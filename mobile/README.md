@@ -147,7 +147,7 @@ It passed on 2026-11-20 on `FS_S1_Restart_API_36` (Android 16, API 36), a Friday
 
 ## The upgrade from the S3 build
 
-One more file proves the step from schema version 3 to version 4 on a device: this build installed over the build before a session kept its superset mark, with a workout in progress.
+One more file tests the upgrade from schema version 3 on a device: this build installed over the build before a session kept its superset mark, with a workout in progress. The file goes from 3 through 4, which adds the superset mark, to this build's version, 5.
 
 ```sh
 # in a checkout of the S3 build (main at pull request #85)

@@ -359,10 +359,13 @@ class WorkoutSets extends Table {
 /// 3. Workout plans, sessions, exercises and sets (build step S3).
 /// 4. A session keeps its day's superset mark: one new column on the
 ///    sessions table. Sessions already there keep it empty.
+/// 5. Each completion event's chain length, for rule R2 (S4a slice 3).
+///    The events already there are also linked again, each to the one
+///    before it in its box: the one step that changes stored rows.
 ///
 /// Each version's schema is frozen in `drift_schemas/`, and the tests in
 /// `test/storage/` prove that a file of every earlier version opens in this
-/// one with its rows intact.
+/// one with its rows intact, apart from those links.
 @DriftDatabase(
   tables: [
     CompletionEvents,
@@ -463,9 +466,9 @@ final _upgradeSteps = migrationSteps(
   // one's, so R2 gives every box the state the file already shows. The
   // file-wide counter is not copied: it counts every event, across all
   // boxes. Filling it again after a step that was cut off gives the same
-  // numbers and links. FNS-005's design says the links are followed as they
-  // are; that this puts them right first is an open question to the
-  // maintainer (2026-12-16-fns-005-k102-links-from-before-version-5).
+  // numbers and links. That the links are put right first is the
+  // maintainer's decision of 2026-12-26, choice A
+  // (2026-12-16-fns-005-k102-links-from-before-version-5).
   from4To5: (Migrator m, Schema5 schema) async {
     final events = schema.completionEvents;
     if (!await _hasColumn(

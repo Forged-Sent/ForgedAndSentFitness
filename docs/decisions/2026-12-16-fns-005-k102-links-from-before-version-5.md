@@ -2,12 +2,16 @@
 kind: decision
 decision_id: 2026-12-16-fns-005-k102-links-from-before-version-5
 title: Whether the update puts right the links between taps made before it
-status: open
-decided_on:
+status: decided
+decided_on: 2026-12-26
 decided_by: maintainer
 recorded_from: the fresh review of S4a slice 3, 2026-12-16
 affects: FNS-005
 supersedes: none
+option: A
+proposed_by: sfcsmithc-afk
+answer_number: 331
+updated: FNS-005, docs/reviews/2026-11-10-prototype-to-flutter/07-ARCHITECTURE.md
 ---
 
 ## Question
@@ -33,12 +37,18 @@ Each tap on a box is stored, with a link to the tap it replaces. From S4a on, th
 
 ## Answer
 
-Not answered yet.
+**A.** Put the links right: each tap is linked to the one made before it on the same box. Every old box shows what it showed the day before the update.
+
+Proposed by sfcsmithc-afk in [answer 331](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/331) on 2026-12-23. On 2026-12-26 the maintainer was asked, in conversation:
+
+> Do you agree with Curtis's answer A on S4a-Q22? When the app updates, it would repair the links between a man's older check-offs, once per phone, and that can't be undone. I recommend yes.
+
+His answer, as typed (the 2 is this question's number in that message): "2 yes".
 
 ## Consequences
 
-Waits on it: whether pull request 175 (slice 3) may merge as it is. With A, the "Migration" line under "Day state" in FNS-005's design is changed to say that each event is linked to the one before it in its box, and so are the [architecture page](../reviews/2026-11-10-prototype-to-flutter/07-ARCHITECTURE.md)'s paragraph on the migration and the test it lists. It is listed as known problem K102 of FNS-005.
+Slice 3 (pull request 175) keeps what it built. In the same pull request, the "Migration" line in FNS-005's design now says that each event is linked to the one before it in its box, and so do the [architecture page](../reviews/2026-11-10-prototype-to-flutter/07-ARCHITECTURE.md)'s paragraph on the migration and the test it lists. It settles known problem K102 of FNS-005. It does not decide what to do with an event that names an id no phone could have made: that is the open record `2026-12-12-r2-an-event-that-names-a-malformed-id`.
 
 ## Source
 
-Found by the fresh review of S4a slice 3 (pull request 175) on 2026-12-16, at `mobile/lib/src/storage/app_database.dart`, the step from version 4 to 5.
+Found by the fresh review of S4a slice 3 (pull request 175) on 2026-12-16, at `mobile/lib/src/storage/app_database.dart`, the step from version 4 to 5. Answered in the project conversation of 2026-12-26 and recorded in pull request 175. It is decided only once that pull request is merged.
