@@ -168,7 +168,7 @@ class _TodayPageState extends ConsumerState<TodayPage> {
 
   @override
   Widget build(BuildContext context) {
-    final date = ref.watch(todayDateProvider);
+    final today = ref.watch(todayDateProvider);
     final state = ref.watch(todayViewModelProvider);
     final wasOnScreen = _onScreen;
     _onScreen =
@@ -180,12 +180,15 @@ class _TodayPageState extends ConsumerState<TodayPage> {
         ref.read(todayViewModelProvider.notifier).askAgainForFirstOrders();
       });
     }
-    // While a new value is on its way (a box was just checked) the last one
-    // stays on screen instead of a loading card. Not past midnight:
-    // yesterday's checks never stand under the new date.
+    // While a new value is on its way (a box was just checked, or midnight
+    // passed) the last one stays on screen instead of a loading card, and
+    // under its own date: yesterday's checks never stand under the new one.
+    // The page then turns to the new day as a whole, where he was on it. If
+    // the new day cannot be read, nothing of yesterday stays.
     final last = state.value;
-    final view = last?.date == date ? last : null;
-    if (view != null && view.fullDay && _onScreen) {
+    final view = last?.date == today || !state.hasError ? last : null;
+    final date = view?.date ?? today;
+    if (view != null && view.date == today && view.fullDay && _onScreen) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) unawaited(_offerFullDay(view.date));
       });

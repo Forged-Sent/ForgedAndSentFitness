@@ -266,46 +266,125 @@ void main() {
       expect(find.text('STREAK: 1 DAY'), findsOneWidget);
     });
 
-    for (final fails in <bool>[false, true]) {
-      testWidgets('while the new day ${fails ? 'cannot be' : 'is still being'} '
-          'read: yesterday\'s checks are not under the new date', (
+    const newDay = LocalDate(2026, 11, 11);
+    const unread = DayRecord(ownerId: 'local-test', day: newDay);
+
+    /// Midnight passes, and the new day is not read yet.
+    Future<void> passMidnight(WidgetTester tester, _SlowNewDay days) async {
+      days.clock.time = DateTime(2026, 11, 11, 0, 0, 5);
+      await tester.pump(const Duration(hours: 16, minutes: 31));
+    }
+
+    testWidgets('while the new day is still being read the page is '
+        'yesterday\'s whole, its date too; then the new day\'s whole', (
+      tester,
+    ) async {
+      final days = _SlowNewDay();
+      await pumpApp(
         tester,
-      ) async {
-        final days = _SlowNewDay();
-        await pumpApp(
-          tester,
-          store: testStore(days: days),
-          clock: days.clock,
-        );
-        await completeDevotional(tester);
-        await scrollTodayToTop(tester);
+        store: testStore(days: days),
+        clock: days.clock,
+      );
+      await completeDevotional(tester);
+      await scrollTodayToTop(tester);
+
+      void yesterdayWhole() {
+        expect(find.text('TUESDAY, NOVEMBER 10'), findsOneWidget);
+        expect(find.text('WEDNESDAY, NOVEMBER 11'), findsNothing);
         expect(_row(tester, 't_devo').checked, isTrue);
+        expect(_ring(tester).done, 1);
+      }
 
-        days.clock.time = DateTime(2026, 11, 11, 0, 0, 5);
-        await tester.pump(const Duration(hours: 16, minutes: 31));
-        if (fails) days.newDay.addError(StateError('The test refused this.'));
-        await tester.pump();
-        await tester.pump(const Duration(seconds: 1));
+      yesterdayWhole();
+      await passMidnight(tester, days);
+      yesterdayWhole();
+      await tester.pump(const Duration(seconds: 1));
+      yesterdayWhole();
 
-        expect(find.text('WEDNESDAY, NOVEMBER 11'), findsOneWidget);
+      days.newDay.add(unread);
+      await tester.pumpAndSettle();
+      expect(find.text('WEDNESDAY, NOVEMBER 11'), findsOneWidget);
+      expect(find.text('TUESDAY, NOVEMBER 10'), findsNothing);
+      expect(_row(tester, 't_devo').checked, isFalse);
+      expect(_ring(tester).done, 0);
+    });
+
+    testWidgets('the new day cannot be read: the page has its date, nothing '
+        'of yesterday, and "Try again" reads it', (tester) async {
+      final days = _SlowNewDay();
+      await pumpApp(
+        tester,
+        store: testStore(days: days),
+        clock: days.clock,
+      );
+      await completeDevotional(tester);
+      await scrollTodayToTop(tester);
+      await passMidnight(tester, days);
+      days.newDay.addError(StateError('The test refused this.'));
+
+      void nothingOfYesterday() {
+        expect(find.text('TUESDAY, NOVEMBER 10'), findsNothing);
         expect(find.byType(FsProgressRing), findsNothing);
         expect(find.text('STREAK: 1 DAY'), findsNothing);
         expect(box('t_devo'), findsNothing);
-        expect(find.text('TRY AGAIN'), fails ? findsOneWidget : findsNothing);
+      }
 
-        if (!fails) {
-          days.newDay.add(
-            const DayRecord(
-              ownerId: 'local-test',
-              day: LocalDate(2026, 11, 11),
-            ),
-          );
-          await tester.pumpAndSettle();
-          expect(_row(tester, 't_devo').checked, isFalse);
-          expect(_ring(tester).done, 0);
-        }
-      });
-    }
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      nothingOfYesterday();
+      expect(find.text('WEDNESDAY, NOVEMBER 11'), findsOneWidget);
+
+      await tester.tap(find.text('TRY AGAIN'));
+      await tester.pump();
+      nothingOfYesterday();
+      await tester.pump(const Duration(seconds: 1));
+      nothingOfYesterday();
+      days.newDay.add(unread);
+      await tester.pumpAndSettle();
+      expect(find.text('WEDNESDAY, NOVEMBER 11'), findsOneWidget);
+      expect(_row(tester, 't_devo').checked, isFalse);
+    });
+
+    testWidgets('midnight leaves him where he was: the place on the page, '
+        'the box the keyboard is on, and a tap that is on its way', (
+      tester,
+    ) async {
+      final days = _SlowNewDay();
+      await pumpApp(
+        tester,
+        store: testStore(days: days),
+        clock: days.clock,
+      );
+      final row = box('t_devo');
+      await tester.ensureVisible(row);
+      await tester.pumpAndSettle();
+      final position = tester.state<ScrollableState>(todayScrollable).position;
+      position.jumpTo(position.maxScrollExtent);
+      await tester.pump();
+      final place = position.pixels;
+      expect(place, greaterThan(0));
+      final focus = Focus.of(
+        tester.element(
+          find.descendant(of: row, matching: find.byType(Text)).first,
+        ),
+      )..requestFocus();
+      await tester.pump();
+      expect(focus.hasPrimaryFocus, isTrue);
+      final finger = await tester.startGesture(tester.getCenter(row));
+
+      await passMidnight(tester, days);
+      expect(position.pixels, place);
+      days.newDay.add(unread);
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('WEDNESDAY, NOVEMBER 11'), findsOneWidget);
+      expect(position.pixels, place);
+      expect(focus.hasPrimaryFocus, isTrue);
+
+      await finger.up();
+      await tester.pumpAndSettle();
+      expect(find.byType(DevotionalPage), findsOneWidget);
+    });
 
     testWidgets('a day missed in between ends the streak', (tester) async {
       final app = await pumpApp(tester);
