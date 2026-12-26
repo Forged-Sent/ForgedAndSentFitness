@@ -239,7 +239,7 @@ class TestWorkoutRepository extends MemoryWorkoutRepository {
   @override
   Future<void> setTicked(String setId, {required bool ticked}) async {
     await _held?.future;
-    _refuse();
+    _refuse(set: true);
     return super.setTicked(setId, ticked: ticked);
   }
 

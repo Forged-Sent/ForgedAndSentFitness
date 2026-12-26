@@ -338,6 +338,16 @@ class WorkoutWrites {
     };
   }
 
+  /// The rows he has tapped Remove on, by set id, from the tap until the
+  /// answer is that the row stays. On whichever opening of the page, such a
+  /// row takes no typing: what he typed into it would go to a set that no
+  /// longer exists, and be lost without a word. A row that was removed stays
+  /// here: the page may show it for a moment more, and its id is never used
+  /// again.
+  final ValueNotifier<Set<String>> removing = ValueNotifier<Set<String>>(
+    const <String>{},
+  );
+
   /// The session [sessionId] was discarded: nothing of it is waited on.
   void discarded(String sessionId) {
     _failed.remove(sessionId);
@@ -370,6 +380,13 @@ abstract final class SetChange {
   static String reps(String setId) => '${prefix}reps:$setId';
   static String weight(String setId) => '${prefix}weight:$setId';
   static String tick(String setId) => '${prefix}tick:$setId';
+
+  /// Every change there can be to what the set [setId] holds.
+  static List<String> of(String setId) => <String>[
+    reps(setId),
+    weight(setId),
+    tick(setId),
+  ];
 }
 
 /// The one [WorkoutWrites] of the store in use. It outlives every workout
@@ -385,8 +402,9 @@ enum SetRemoval {
   /// The row is gone from the store.
   removed,
 
-  /// The store was reached and kept the row: it was not one he added, or
-  /// something is entered in it, or the workout is finished.
+  /// The row is kept: it was not one he added, or something is entered in
+  /// it, or something he typed in it did not save, or the workout is
+  /// finished.
   kept,
 
   /// The store could not be reached. The row is still there.
@@ -723,10 +741,26 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
   /// page knows that, and does not ask for the removal then.
   Future<SetRemoval> removeSet(String setId) async {
     final workouts = _workouts;
+    final writes = _writes;
+    final sessionId = state.value?.session?.id;
+    writes.removing.value = <String>{...writes.removing.value, setId};
     var removed = false;
     final reached = await _write(() async {
+      // What he typed in the row a moment before the tap has its answer now.
+      // Where it did not save, the store holds an empty row and would remove
+      // it, and with it the place for what he typed.
+      final failed = writes.failed(sessionId);
+      if (failed.contains(SetChange.reps(setId)) ||
+          failed.contains(SetChange.weight(setId))) {
+        return;
+      }
       removed = await workouts.removeSet(setId);
     });
+    if (removed) {
+      writes.forget(SetChange.of(setId));
+    } else {
+      writes.removing.value = <String>{...writes.removing.value}..remove(setId);
+    }
     if (!reached) return SetRemoval.failed;
     return removed ? SetRemoval.removed : SetRemoval.kept;
   }
