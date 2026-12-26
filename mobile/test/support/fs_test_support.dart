@@ -14,6 +14,7 @@ import 'package:forged_and_sent/src/core/clock.dart';
 import 'package:forged_and_sent/src/core/event_id.dart';
 import 'package:forged_and_sent/src/core/local_date.dart';
 import 'package:forged_and_sent/src/design/fs_hero_header.dart';
+import 'package:forged_and_sent/src/design/fs_number_field.dart';
 import 'package:forged_and_sent/src/features/devotional/data/devotional_library.dart';
 import 'package:forged_and_sent/src/features/devotional/presentation/devotional_page.dart';
 import 'package:forged_and_sent/src/features/journal/data/memory_journal_repository.dart';
@@ -182,8 +183,11 @@ class TestWorkoutRepository extends MemoryWorkoutRepository {
   /// after it are stored again.
   bool failNextWrite = false;
 
-  void _refuse() {
-    if (failWrites || failNextWrite) {
+  /// When true, every change to what a set holds throws, and nothing else.
+  bool failSets = false;
+
+  void _refuse({bool set = false}) {
+    if (failWrites || failNextWrite || (set && failSets)) {
       failNextWrite = false;
       throw StateError('The test refused this save.');
     }
@@ -212,7 +216,7 @@ class TestWorkoutRepository extends MemoryWorkoutRepository {
   @override
   Future<void> setReps(String setId, int? reps) async {
     await _held?.future;
-    _refuse();
+    _refuse(set: true);
     return super.setReps(setId, reps);
   }
 
@@ -228,14 +232,14 @@ class TestWorkoutRepository extends MemoryWorkoutRepository {
   @override
   Future<void> setWeight(String setId, double? weightLb) async {
     await _held?.future;
-    _refuse();
+    _refuse(set: true);
     return super.setWeight(setId, weightLb);
   }
 
   @override
   Future<void> setTicked(String setId, {required bool ticked}) async {
     await _held?.future;
-    _refuse();
+    _refuse(set: true);
     return super.setTicked(setId, ticked: ticked);
   }
 
@@ -260,6 +264,16 @@ class TestWorkoutRepository extends MemoryWorkoutRepository {
     await _held?.future;
     _refuse();
     return super.discardSession(sessionId);
+  }
+
+  @override
+  Future<bool> reorderExercises(
+    String sessionId,
+    List<String> exerciseIds,
+  ) async {
+    await _held?.future;
+    _refuse();
+    return super.reorderExercises(sessionId, exerciseIds);
   }
 
   @override
@@ -630,6 +644,16 @@ Future<AppHarness> relaunchApp(
   );
 }
 
+/// The ids given out so far for each store. A store that is started again
+/// goes on from them: the app never makes the same id twice.
+final Expando<_Ids> _ids = Expando<_Ids>();
+
+class _Ids {
+  int _issued = 0;
+
+  String next() => 'e${++_issued}';
+}
+
 /// Starts the app on a screen of [size] and waits for it to settle.
 ///
 /// The app gets a [testStore], a clock fixed at [referenceTime] and event
@@ -659,7 +683,7 @@ Future<AppHarness> pumpApp(
     clock: clock ?? TestClock(),
     restAlerts: restAlerts,
   );
-  var issued = 0;
+  final ids = _ids[harness.store] ??= _Ids();
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
@@ -667,7 +691,7 @@ Future<AppHarness> pumpApp(
         clockProvider.overrideWithValue(harness.clock),
         if (restAlerts != null)
           restAlertsProvider.overrideWithValue(restAlerts),
-        eventIdProvider.overrideWithValue(() => 'e${++issued}'),
+        eventIdProvider.overrideWithValue(ids.next),
         devotionalLibraryProvider.overrideWith(
           (ref) async => library ?? loadBundledLibrary(),
         ),
@@ -764,14 +788,20 @@ final Finder lockedSummary = find.byKey(
   const ValueKey<String>('fs-workout-locked'),
 );
 
+/// A number box by where it stands on the page, not by its key, which is
+/// the set's own: the box keeps it when its exercise moves.
+Finder _numberBox(String place) => find.byWidgetPredicate(
+  (Widget widget) => widget is FsNumberField && widget.place == place,
+  description: 'the number box at $place',
+);
+
 /// The reps (or seconds) box of one set, by where its exercise and the set
 /// stand on the page, both from 0.
-Finder repsField(int exercise, int set) =>
-    find.byKey(ValueKey<String>('fs-reps-$exercise-$set'));
+Finder repsField(int exercise, int set) => _numberBox('fs-reps-$exercise-$set');
 
 /// The weight box of one set.
 Finder weightField(int exercise, int set) =>
-    find.byKey(ValueKey<String>('fs-weight-$exercise-$set'));
+    _numberBox('fs-weight-$exercise-$set');
 
 /// "Add set", under the rows of one exercise.
 Finder addSetButton(int exercise) =>

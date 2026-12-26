@@ -11,6 +11,7 @@ import '../../../core/local_date.dart';
 import '../application/rest_alert_keeper.dart';
 import '../data/workout_library.dart';
 import '../data/workout_repository.dart';
+import '../domain/exercise_order.dart';
 import '../domain/prescription.dart';
 import '../domain/workout_plan.dart';
 import '../domain/workout_session.dart';
@@ -300,13 +301,83 @@ class WorkoutWrites {
     const <String>{},
   );
 
+  /// For each session he reordered, by its id, the order to show its
+  /// exercises in, by their ids: the one he asked for last or, where that
+  /// could not be stored, the last one that was. Every opening of the page
+  /// shows it and works the next move out from it, whatever the store is
+  /// seen to hold on the way: the screens hear of a change a moment after it
+  /// is stored, and an order asked for and taken back passes through the
+  /// store. Only the page gives a session another order, so this one stays
+  /// the right one.
+  final ValueNotifier<Map<String, List<String>>> orders =
+      ValueNotifier<Map<String, List<String>>>(const <String, List<String>>{});
+
+  final Map<String, int> _ordersAsked = <String, int>{};
+
+  /// How many orders he has asked for in [sessionId]. While it stays the
+  /// same, an exercise changes its place only because a move that could not
+  /// be stored was taken back.
+  int ordersAsked(String sessionId) => _ordersAsked[sessionId] ?? 0;
+
+  /// The last order that was stored, by session id.
+  final Map<String, List<String>> _storedOrders = <String, List<String>>{};
+
+  /// He asks for [order] in [sessionId].
+  void askOrder(String sessionId, List<String> order) {
+    _ordersAsked[sessionId] = ordersAsked(sessionId) + 1;
+    orders.value = <String, List<String>>{...orders.value, sessionId: order};
+  }
+
+  /// The write of [order] has its answer.
+  void orderAnswered(
+    String sessionId,
+    List<String> order, {
+    required bool stored,
+  }) {
+    if (stored) {
+      _storedOrders[sessionId] = order;
+      return;
+    }
+    // He has asked for another since.
+    if (!identical(orders.value[sessionId], order)) return;
+    orders.value = <String, List<String>>{
+      for (final MapEntry(:key, :value) in orders.value.entries)
+        if (key != sessionId) key: value,
+      sessionId: ?_storedOrders[sessionId],
+    };
+  }
+
+  /// The rows he has tapped Remove on, by set id, from the tap until the
+  /// answer is that the row stays. On whichever opening of the page, such a
+  /// row takes no typing: what he typed into it would go to a set that no
+  /// longer exists, and be lost without a word. A row that was removed stays
+  /// here: the page may show it for a moment more, and its id is never used
+  /// again.
+  final ValueNotifier<Set<String>> removing = ValueNotifier<Set<String>>(
+    const <String>{},
+  );
+
   /// The session [sessionId] was discarded: nothing of it is waited on.
-  void discarded(String sessionId) => _failed.remove(sessionId);
+  void discarded(String sessionId) {
+    _failed.remove(sessionId);
+    _storedOrders.remove(sessionId);
+    _ordersAsked.remove(sessionId);
+    orders.value = <String, List<String>>{...orders.value}..remove(sessionId);
+  }
 
   /// How many sessions have a change waiting. Read by tests only.
   @visibleForTesting
   int get waiting => _waiting.length;
 }
+
+/// The name adding a set to the exercise [exerciseId], or removing one he
+/// added, is known by while it is not stored. It holds nothing up: nothing he
+/// entered is missing.
+String rowsChange(String exerciseId) => 'rows:$exerciseId';
+
+/// The name a new order of the exercises is known by while it is not stored.
+/// It holds nothing up: nothing he entered is missing.
+const String orderChange = 'order';
 
 /// The name the finish of a workout is known by while it is not stored, as
 /// a set's changes are by theirs ([SetChange]). It holds nothing up: nothing
@@ -324,6 +395,13 @@ abstract final class SetChange {
   static String reps(String setId) => '${prefix}reps:$setId';
   static String weight(String setId) => '${prefix}weight:$setId';
   static String tick(String setId) => '${prefix}tick:$setId';
+
+  /// Every change there can be to what the set [setId] holds.
+  static List<String> of(String setId) => <String>[
+    reps(setId),
+    weight(setId),
+    tick(setId),
+  ];
 }
 
 /// The one [WorkoutWrites] of the store in use. It outlives every workout
@@ -339,8 +417,9 @@ enum SetRemoval {
   /// The row is gone from the store.
   removed,
 
-  /// The store was reached and kept the row: it was not one he added, or
-  /// something is entered in it, or the workout is finished.
+  /// The row is kept: it was not one he added, or something is entered in
+  /// it, or something he typed in it did not save, or the workout is
+  /// finished.
   kept,
 
   /// The store could not be reached. The row is still there.
@@ -393,7 +472,9 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
 
   @override
   Future<WorkoutView> build() async {
-    _writes = ref.watch(workoutWritesProvider);
+    final writes = _writes = ref.watch(workoutWritesProvider);
+    writes.orders.addListener(_orderChanged);
+    ref.onDispose(() => writes.orders.removeListener(_orderChanged));
     _alerts = ref.watch(restAlertKeeperProvider);
     final today = ref.watch(todayDateProvider);
     final store = ref.watch(localStoreProvider);
@@ -411,16 +492,10 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
         );
         _lastTimesSession = session.id;
       }
-      return WorkoutView(
-        day: day,
+      return _viewOf(
+        _inOrderAsked(session),
         today: today,
-        planDay: null,
-        planned: const <PlannedLine>[],
-        session: session,
-        lastTimes: _lastTimes,
         durable: store.workouts.durable,
-        // From the mark the session holds, not from the program.
-        supersetLabels: session.supersetLabels,
       );
     }
 
@@ -455,6 +530,46 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
       durable: store.workouts.durable,
     );
   }
+
+  /// What the page shows of a started [session].
+  WorkoutView _viewOf(
+    WorkoutSession session, {
+    required LocalDate today,
+    required bool durable,
+  }) => WorkoutView(
+    day: day,
+    today: today,
+    planDay: null,
+    planned: const <PlannedLine>[],
+    session: session,
+    lastTimes: _lastTimes,
+    durable: durable,
+    // From the mark the session holds, not from the program.
+    supersetLabels: session.supersetLabels,
+  );
+
+  /// [session] as the store holds it, in the order he last asked for.
+  WorkoutSession _inOrderAsked(WorkoutSession session) {
+    final asked = _writes.orders.value[session.id];
+    return asked == null || session.finished || !isExerciseOrder(session, asked)
+        ? session
+        : sessionInOrder(session, asked);
+  }
+
+  /// He asked for another order, or one he asked for could not be stored,
+  /// on this opening of the page or an earlier one: the page shows it now.
+  void _orderChanged() {
+    final view = state.value;
+    final held = ref.read(sessionForDayProvider(day)).value;
+    if (view?.session == null || held == null) return;
+    state = AsyncData<WorkoutView>(
+      _viewOf(_inOrderAsked(held), today: view!.today, durable: view.durable),
+    );
+  }
+
+  static List<String> _idsOf(WorkoutSession session) => <String>[
+    for (final exercise in session.exercises) exercise.id,
+  ];
 
   /// Loads again after an error.
   Future<void> retry() async {
@@ -628,7 +743,10 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
   Future<bool> addSet(SessionExercise exercise) {
     final workouts = _workouts;
     final setId = ref.read(eventIdProvider)();
-    return _write(() => workouts.addSet(exercise.id, setId: setId));
+    return _write(
+      () => workouts.addSet(exercise.id, setId: setId),
+      change: rowsChange(exercise.id),
+    );
   }
 
   /// Removes a set he added, if nothing is entered in it, and says what
@@ -637,16 +755,65 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
   /// It takes its turn behind every change already made. So if he typed
   /// in the row a moment before, that is stored first, the store then
   /// finds the row is not empty, and nothing is removed. What the store
-  /// cannot know is a change to the row that failed to be stored: the
-  /// page knows that, and does not ask for the removal then.
-  Future<SetRemoval> removeSet(String setId) async {
+  /// cannot know is a change to the row that failed to be stored: the queue
+  /// knows that, and the store is then not asked.
+  Future<SetRemoval> removeSet(SessionExercise exercise, String setId) async {
     final workouts = _workouts;
+    final writes = _writes;
+    final sessionId = state.value?.session?.id;
+    writes.removing.value = <String>{...writes.removing.value, setId};
     var removed = false;
     final reached = await _write(() async {
+      // What he typed in the row a moment before the tap has its answer now.
+      // Where it did not save, the store holds an empty row and would remove
+      // it, and with it the place for what he typed.
+      final failed = writes.failed(sessionId);
+      if (failed.contains(SetChange.reps(setId)) ||
+          failed.contains(SetChange.weight(setId))) {
+        return;
+      }
       removed = await workouts.removeSet(setId);
-    });
+    }, change: rowsChange(exercise.id));
+    if (removed) {
+      writes.forget(SetChange.of(setId));
+    } else {
+      writes.removing.value = <String>{...writes.removing.value}..remove(setId);
+    }
     if (!reached) return SetRemoval.failed;
     return removed ? SetRemoval.removed : SetRemoval.kept;
+  }
+
+  /// Moves the block that holds the exercise [id], wherever it stands now,
+  /// to [to], a place among the blocks of [exerciseBlocks] counted from 0. A
+  /// block is one exercise, or the two lifts of the superset together (record
+  /// `2026-12-05-reorder-exercises`, choice A). True if the new order is
+  /// stored. It is named by the exercise and not by its place: while he drags
+  /// a row, the order shown can go back to the last one that was stored.
+  ///
+  /// The page shows the new order at once ([WorkoutWrites.orders]). It takes
+  /// its turn behind every change already made, like a change to a set. If it
+  /// cannot be stored, the page goes back to the last order that was.
+  Future<bool> moveBlock(String id, int to) {
+    final session = state.value?.session;
+    if (session == null || session.finished) return Future<bool>.value(false);
+    final from = exerciseBlocks(
+      session,
+    ).indexWhere((block) => block.any((e) => e.id == id));
+    if (from < 0) return Future<bool>.value(false);
+    final order = orderWithBlockMoved(session, from, to);
+    if (listEquals(order, _idsOf(session))) return Future<bool>.value(true);
+    final workouts = _workouts;
+    final writes = _writes;
+    final sessionId = session.id;
+    writes.askOrder(sessionId, order);
+    return _write(() async {
+      if (!await workouts.reorderExercises(sessionId, order)) {
+        throw StateError('The store took no new order.');
+      }
+    }, change: orderChange).then((bool stored) {
+      writes.orderAnswered(sessionId, order, stored: stored);
+      return stored;
+    });
   }
 
   /// Where [exercise]'s rest timer stands as far as this page knows: the

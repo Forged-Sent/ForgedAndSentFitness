@@ -48,7 +48,7 @@ First drafted in pull request #100 (branch `claude/review-contracts-setup-and-ch
 - **Private (the maintainer's rule):** "Injuries, symptoms, pain reports, body measurements and screening answers are private. They stay on the device unless I decide otherwise, and must never appear in group queries or scoreboards."
 - **Owner.** The answers belong to one owner. Before sign-in the owner is the local profile (decision Q10).
 - **Where they are kept.** On the device only, in his own database file on the phone, as decision Q8 has it for the journal and body data. Not sent to a project server, not part of any shared document, score, log line or analytics event. The red-flag answers and the body areas are the sensitive part; goal, days and equipment are plan settings.
-- **Sign-in and sync.** The proposed S4a contract (FNS-005) sends a man's finished workouts to his own account. Under it the screening record never leaves the phone, and nothing about his body is sent. Whether his plan settings sync is S4a's open question W3, an open decision record of that contract; as its draft stands, they do not.
+- **Sign-in and sync.** The proposed S4a contract (FNS-005) sends a man's finished workouts to his own account. Under it the screening record never leaves the phone, and nothing about his body is sent. Whether his plan settings sync was S4a's question W3, decided on 2026-12-07, choice B (record [`2026-11-30-s4a-w3-workout-plan-sync`](../../decisions/2026-11-30-s4a-w3-workout-plan-sync.md)): they do.
 - **No server authority is involved.** Nothing here writes a score.
 - **Negative tests:** a screening answer, a body area or the fact that plan building was stopped never reaches a group query, a board, a log line, a crash report or a sync request.
 
@@ -57,6 +57,8 @@ First drafted in pull request #100 (branch `claude/review-contracts-setup-and-ch
 - **Items 1 to 5** (record `2026-11-28-fns-007-items-1-to-5-prototype-answers-hold`): "Items 1 to 5: my prototype answers of 2026-11-24 hold for Flutter too. The four health questions in my prompt and no added question. No time limit on "recent surgery". Foundation as level modifiers for four weeks. Foundation mandatory for a beginner and a choice for others. Heavy singles blocked for beginners only."
 - **Item 10** (record `2026-11-28-fns-007-item-10-flutter-is-the-pilot-app`): "Item 10: Flutter is the pilot app." With it, "The men's first pilot runs on the Flutter app, not the HTML prototype." (record `2026-11-28-pilot-runs-on-flutter`).
 - **Item 11** no longer blocks anything: the prototype is a reference, so where it keeps these answers does not decide how Flutter keeps them.
+
+**Decided by the maintainer on 2026-12-12**, record `2026-12-05-reorder-exercises`, choice A: a new order he gives the exercises of a workout holds for that session only, and the two lifts of a superset move together as one block. His plan is not changed by it, and next week the plan's order comes back. Nothing in this contract stores an order of his own for a day's exercises. Whether his plan should keep a new order for the same workout in later weeks, as his note with that answer asks, is the open record `2026-12-12-keep-a-new-exercise-order-for-later-weeks`.
 
 **Unknown, so not approved.** Each waits on the maintainer as an open decision record, named beside it below. Numbers are kept from the first draft.
 

@@ -12,6 +12,7 @@ import 'package:forged_and_sent/src/features/settings/data/settings_repository.d
 import 'package:forged_and_sent/src/features/today/data/memory_day_repository.dart';
 import 'package:forged_and_sent/src/features/workout/data/memory_workout_repository.dart';
 import 'package:forged_and_sent/src/features/workout/data/workout_library.dart';
+import 'package:forged_and_sent/src/features/workout/domain/exercise_order.dart';
 import 'package:forged_and_sent/src/features/workout/domain/workout_plan.dart';
 import 'package:forged_and_sent/src/features/workout/domain/workout_session.dart';
 import 'package:forged_and_sent/src/features/workout/presentation/workout_page.dart';
@@ -43,6 +44,40 @@ class _SlowWorkouts extends MemoryWorkoutRepository {
     await gate?.future;
     written.add(weightLb);
     return super.setWeight(setId, weightLb);
+  }
+}
+
+/// A store whose new orders of the exercises wait, one by one, until the
+/// test lets each through, as a slow disk would.
+class _SlowOrders extends MemoryWorkoutRepository {
+  _SlowOrders(super.days);
+
+  /// One for each new order asked for, in the order they reached the store.
+  final List<Completer<void>> gates = <Completer<void>>[];
+
+  /// When true, the store takes no new order.
+  bool refuse = false;
+
+  /// While set, what the store holds reaches the screens late.
+  Completer<void>? late;
+
+  @override
+  Stream<WorkoutSession?> watchSession(String ownerId, LocalDate day) =>
+      super.watchSession(ownerId, day).asyncMap((WorkoutSession? held) async {
+        await late?.future;
+        return held;
+      });
+
+  @override
+  Future<bool> reorderExercises(
+    String sessionId,
+    List<String> exerciseIds,
+  ) async {
+    final gate = Completer<void>();
+    gates.add(gate);
+    await gate.future;
+    if (refuse) return false;
+    return super.reorderExercises(sessionId, exerciseIds);
   }
 }
 
@@ -192,6 +227,210 @@ void main() {
 
     expect(await starting, StartOutcome.failed);
     await pumpEventQueue();
+  });
+
+  test('the page keeps the order he asked for last until its own write is '
+      'stored, whatever the store holds on the way (record '
+      '2026-12-05-reorder-exercises)', () async {
+    final days = MemoryDayRepository();
+    final workouts = _SlowOrders(days);
+    var issued = 0;
+    final container = ProviderContainer(
+      overrides: [
+        localStoreProvider.overrideWithValue(
+          LocalStore(
+            ownerId: 'local-test',
+            days: days,
+            journal: MemoryJournalRepository(),
+            settings: MemorySettingsRepository(),
+            workouts: workouts,
+            close: () async {},
+          ),
+        ),
+        clockProvider.overrideWithValue(TestClock(liftingEvening)),
+        eventIdProvider.overrideWithValue(() => 'id${++issued}'),
+        workoutLibraryProvider.overrideWith(
+          (ref) async => loadBundledWorkoutLibrary(),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+    final provider = workoutViewModelProvider(_monday);
+    container.listen(provider, (_, _) {});
+    await container.read(provider.future);
+    final model = container.read(provider.notifier);
+    expect(await model.start(), StartOutcome.started);
+    await pumpEventQueue();
+
+    Future<bool> move(int from, int to) => container
+        .read(provider.notifier)
+        .moveBlock(
+          exerciseBlocks(
+            container.read(provider).value!.session!,
+          )[from].first.id,
+          to,
+        );
+    List<String> shown() => <String>[
+      for (final e in container.read(provider).value!.session!.exercises)
+        e.name,
+    ];
+    Future<List<String>> stored() async => <String>[
+      for (final e in (await workouts.readSession(
+        'local-test',
+        _monday,
+      ))!.exercises)
+        e.name,
+    ];
+    final original = shown();
+    expect(original, hasLength(7));
+    final swapped = <String>[original[1], original[0], ...original.skip(2)];
+
+    // He moves the squat down, and at once back up: the original order.
+    final first = move(0, 1);
+    final second = move(1, 0);
+    await pumpEventQueue();
+    expect(shown(), original);
+
+    // Another change reaches the store, which still holds the original
+    // order, while both moves wait.
+    final squat = container.read(provider).value!.session!.exercises.first;
+    await workouts.setRest(squat.id, baseSeconds: 100);
+    await pumpEventQueue();
+    expect(shown(), original);
+
+    // The first move is stored: for a moment the store holds the swap.
+    workouts.gates[0].complete();
+    await pumpEventQueue();
+    expect(await stored(), swapped);
+    expect(shown(), original, reason: 'the swap he took back never shows');
+
+    // The second is stored too.
+    expect(workouts.gates, hasLength(2));
+    workouts.gates[1].complete();
+    expect(await first, isTrue);
+    expect(await second, isTrue);
+    await pumpEventQueue();
+    expect(await stored(), original);
+    expect(shown(), original);
+
+    // The same when the page hears of both only after both are stored: the
+    // swap he took back never shows, and a move he makes meanwhile starts
+    // from what he sees.
+    final late = workouts.late = Completer<void>();
+    final third = move(0, 1);
+    final fourth = move(1, 0);
+    await pumpEventQueue();
+    workouts.gates[2].complete();
+    await pumpEventQueue();
+    workouts.gates[3].complete();
+    expect(await third && await fourth, isTrue);
+    final seen = <List<String>>[];
+    container.listen(provider, (_, _) => seen.add(shown()));
+    workouts.late = null;
+    late.complete();
+    await pumpEventQueue();
+    expect(seen, isNotEmpty);
+    expect(seen, everyElement(original));
+    expect(shown(), original);
+  });
+
+  test('a page opened again while a move is on its way, or has just been '
+      'stored, shows that order and moves from it; one the store refuses is '
+      'a failure', () async {
+    final days = MemoryDayRepository();
+    final workouts = _SlowOrders(days);
+    var issued = 0;
+    final container = ProviderContainer(
+      overrides: [
+        localStoreProvider.overrideWithValue(
+          LocalStore(
+            ownerId: 'local-test',
+            days: days,
+            journal: MemoryJournalRepository(),
+            settings: MemorySettingsRepository(),
+            workouts: workouts,
+            close: () async {},
+          ),
+        ),
+        clockProvider.overrideWithValue(TestClock(liftingEvening)),
+        eventIdProvider.overrideWithValue(() => 'id${++issued}'),
+        workoutLibraryProvider.overrideWith(
+          (ref) async => loadBundledWorkoutLibrary(),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+    final provider = workoutViewModelProvider(_monday);
+    // Train keeps listening to the day's session behind the page.
+    container.listen(sessionForDayProvider(_monday), (_, _) {});
+    var page = container.listen(provider, (_, _) {});
+    await container.read(provider.future);
+    await container.read(provider.notifier).start();
+    await pumpEventQueue();
+    Future<bool> move(int from, int to) => container
+        .read(provider.notifier)
+        .moveBlock(
+          exerciseBlocks(
+            container.read(provider).value!.session!,
+          )[from].first.id,
+          to,
+        );
+    List<String> shown() => <String>[
+      for (final e in container.read(provider).value!.session!.exercises)
+        e.name,
+    ];
+    final original = shown();
+    final late = workouts.late = Completer<void>();
+    final first = move(0, 1);
+
+    Future<void> reopen() async {
+      final before = container.read(provider.notifier);
+      page.close();
+      await container.pump();
+      await pumpEventQueue();
+      expect(container.read(provider.exists), isFalse);
+      page = container.listen(provider, (_, _) {});
+      await container.read(provider.future);
+      expect(container.read(provider.notifier), isNot(same(before)));
+    }
+
+    // While it is on its way.
+    await reopen();
+    expect(shown().take(2), <String>[original[1], original[0]]);
+    workouts.gates[0].complete();
+    expect(await first, isTrue);
+    // And once it is stored, before the page has heard of it.
+    await reopen();
+    expect(shown().take(2), <String>[original[1], original[0]]);
+
+    final second = move(1, 2);
+    await pumpEventQueue();
+    workouts.gates[1].complete();
+    expect(await second, isTrue);
+    workouts.late = null;
+    late.complete();
+    await pumpEventQueue();
+    final moved = <String>[
+      original[1],
+      original[2],
+      original[0],
+      ...original.skip(3),
+    ];
+    expect(shown(), moved);
+
+    // Finished meanwhile: the store refuses, and that is a failure he is
+    // told of.
+    final session = container.read(provider).value!.session!;
+    final third = move(0, 1);
+    await pumpEventQueue();
+    workouts.refuse = true;
+    workouts.gates[2].complete();
+    expect(await third, isFalse);
+    expect(container.read(workoutWritesProvider).failed(session.id), <String>{
+      orderChange,
+    });
+    await pumpEventQueue();
+    expect(shown(), moved);
   });
 
   group('every change is on its way to the store at once, and a pause '
