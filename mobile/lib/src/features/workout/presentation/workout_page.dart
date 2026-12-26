@@ -506,9 +506,13 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
     setState(() => _unsaved.removeAll(gone));
   }
 
-  Future<void> _start() async {
+  /// [seen] is the week the Start button was drawn from.
+  Future<void> _start(WeekSeen seen) async {
     if (_busy) return;
-    setState(() => _busy = true);
+    setState(() {
+      _busy = true;
+      _weekChanged = false;
+    });
     final WorkoutLibrary library;
     try {
       library = await ref.read(workoutLibraryProvider.future);
@@ -529,13 +533,18 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
       setState(() => _busy = false);
       return;
     }
-    final outcome = await _model.start();
+    final outcome = await _model.start(seen);
     if (!mounted) return;
     setState(() {
       _busy = false;
+      _weekChanged = outcome == StartOutcome.weekChanged;
       _mark(_startChange, saved: outcome != StartOutcome.failed);
     });
   }
+
+  /// He asked to start the day's workout, and his week had changed since the
+  /// page showed it to him. Said until he taps Start again.
+  bool _weekChanged = false;
 
   /// Midnight passed between opening the page and Amen (FNS-004): the page
   /// was opened on its own day, a lifting day, that day is over, and
@@ -833,6 +842,13 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
           color: colors.highlight,
           live: true,
         ),
+      if (_weekChanged && session == null)
+        _Notice(
+          weekChangedNotice,
+          key: const ValueKey<String>('fs-workout-week-changed'),
+          color: colors.danger,
+          live: true,
+        ),
       if (_unsaved.isNotEmpty)
         _Notice(
           workoutSaveFailedNotice,
@@ -854,7 +870,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
             // v254's words for it (decision Q1). The prototype on
             // `main` says "Start workout".
             label: 'Pray, then train',
-            onPressed: _busy ? null : _start,
+            onPressed: _busy ? null : () => _start(view.seen!),
           ),
         ),
       ] else if (session == null &&

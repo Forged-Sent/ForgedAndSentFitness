@@ -10,13 +10,24 @@ import '../../../design/fs_dialog.dart';
 import '../../../design/fs_typography.dart';
 import '../../../design/fs_typography_workout.dart';
 import '../domain/week_order.dart';
-import '../domain/workout_session.dart';
 import 'train_view_model.dart';
 
 /// "Move": he picks the day of this week that [day] trades sessions with.
 /// The prototype's `openMoveDay`.
-Future<void> showMoveDayDialog(BuildContext context, LocalDate day) =>
-    showFsDialog<void>(context, builder: (context) => _MoveDayDialog(day: day));
+///
+/// [view] is the week he tapped "Move" in, and the trade is made on it. True
+/// if the week had changed by the time he picked: nothing was traded, and
+/// Train says so, because he has to look at both days again.
+Future<bool> showMoveDayDialog(
+  BuildContext context,
+  LocalDate day,
+  TrainView view,
+) async =>
+    await showFsDialog<bool>(
+      context,
+      builder: (context) => _MoveDayDialog(day: day, view: view),
+    ) ??
+    false;
 
 /// Scrolls the line [key] names into view once it is laid out. What went
 /// wrong is said below the days, and at a large text size that is below
@@ -34,9 +45,10 @@ void bringIntoView(GlobalKey key) {
 }
 
 class _MoveDayDialog extends ConsumerStatefulWidget {
-  const _MoveDayDialog({required this.day});
+  const _MoveDayDialog({required this.day, required this.view});
 
   final LocalDate day;
+  final TrainView view;
 
   @override
   ConsumerState<_MoveDayDialog> createState() => _MoveDayDialogState();
@@ -47,8 +59,7 @@ class _MoveDayDialogState extends ConsumerState<_MoveDayDialog> {
   String? _problem;
   final GlobalKey _problemLine = GlobalKey();
 
-  /// [seen] is the week the row he taps was drawn from.
-  Future<void> _trade(WeekSeen seen, LocalDate other) async {
+  Future<void> _trade(LocalDate other) async {
     if (_busy) return;
     setState(() {
       _busy = true;
@@ -56,17 +67,16 @@ class _MoveDayDialogState extends ConsumerState<_MoveDayDialog> {
     });
     final result = await ref
         .read(trainViewModelProvider.notifier)
-        .trade(seen, widget.day, other);
+        .trade(widget.view.seen, widget.day, other);
     if (!mounted) return;
-    if (result == WeekChange.stored) {
-      Navigator.of(context).pop();
+    if (result == WeekChange.stored || result == WeekChange.changed) {
+      Navigator.of(context).pop(result == WeekChange.changed);
       return;
     }
     setState(() {
       _busy = false;
       _problem = switch (result) {
         WeekChange.refused => 'One of these days can no longer be moved.',
-        WeekChange.changed => weekChangedNotice,
         _ => 'That did not save. Try again.',
       };
     });
@@ -84,15 +94,17 @@ class _MoveDayDialogState extends ConsumerState<_MoveDayDialog> {
   Widget build(BuildContext context) {
     final colors = FsColors.of(context);
     final weekday = weekdayName(widget.day);
-    final view = ref.watch(trainViewModelProvider).value;
-    final week = view?.week;
+    // The week he tapped "Move" in. Drawn again only while it is that week
+    // still, as when a day turns while the box is open.
+    final now = ref.watch(trainViewModelProvider).value;
+    final week = (now?.seen == widget.view.seen ? now! : widget.view).week;
     final others = <TrainDay>[
-      for (final day in week ?? const <TrainDay>[])
+      for (final day in week)
         if (day.date != widget.day) day,
     ];
     // The day may have turned while the box is open.
     final source = <TrainDay>[
-      for (final day in week ?? const <TrainDay>[])
+      for (final day in week)
         if (day.date == widget.day) day,
     ].firstOrNull;
     bool open(TrainDay day) => (source?.canMove ?? false) && day.canMove;
@@ -141,9 +153,7 @@ class _MoveDayDialogState extends ConsumerState<_MoveDayDialog> {
                   ? '${weekdayName(day.date)}: ${day.title}'
                   : '${weekdayName(day.date)}: ${day.title}. '
                         '${_reason(day.moveBar!)}',
-              onTap: open(day) && !_busy
-                  ? () => _trade(view!.seen, day.date)
-                  : null,
+              onTap: open(day) && !_busy ? () => _trade(day.date) : null,
             ),
           if (_problem != null)
             Padding(

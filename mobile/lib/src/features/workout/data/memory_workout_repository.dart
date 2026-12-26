@@ -166,7 +166,7 @@ class MemoryWorkoutRepository implements WorkoutRepository {
     final existing = _find(session.ownerId, session.day);
     if (existing != null) return existing;
     if (_seenNow(session.ownerId, mondayOf(session.day)) != session.seen) {
-      throw StateError('The week was changed after this session was made.');
+      throw const WeekChanged();
     }
     if (_sessions.any(session.isHeldBy)) {
       throw StateError('Another day of the week holds this session.');

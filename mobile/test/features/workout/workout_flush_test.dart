@@ -46,15 +46,13 @@ class _SlowWorkouts extends MemoryWorkoutRepository {
   }
 }
 
-/// A store whose plan cannot be read.
-class _NoPlan extends MemoryWorkoutRepository {
-  _NoPlan(super.days);
+/// A store whose workouts cannot be read.
+class _NoWorkouts extends MemoryWorkoutRepository {
+  _NoWorkouts(super.days);
 
   @override
-  Future<WorkoutPlan> ensurePlan(
-    String ownerId,
-    WorkoutPlan Function() create,
-  ) => Future<WorkoutPlan>.error(StateError('The plan cannot be read.'));
+  Stream<WorkoutSession?> watchSession(String ownerId, LocalDate day) =>
+      Stream<WorkoutSession?>.error(StateError('It cannot be read.'));
 }
 
 /// A store whose plan can be read until the test says it is lost. The
@@ -121,7 +119,10 @@ void main() {
     expect(before.planDay, isNotNull);
     expect(before.planned, hasLength(7));
     expect(before.canStart, isTrue);
-    expect(await first.read(provider.notifier).start(), StartOutcome.started);
+    expect(
+      await first.read(provider.notifier).start(before.seen!),
+      StartOutcome.started,
+    );
 
     // The app is opened again. Now the plan and the program both fail.
     workouts.lost = true;
@@ -159,11 +160,13 @@ void main() {
     expect(redrawn.session!.exercises.first.sets.first.reps, 5);
   });
 
-  test('start answers "failed" when the plan cannot be read while the '
+  test('start answers "failed" when the week cannot be read while the '
       'program is still loading, and leaves no error unheard', () async {
     final days = MemoryDayRepository();
     final loading = Completer<WorkoutLibrary>();
     final container = ProviderContainer(
+      // Answered at the first failure, not after several more tries.
+      retry: (_, _) => null,
       overrides: [
         localStoreProvider.overrideWithValue(
           LocalStore(
@@ -171,7 +174,7 @@ void main() {
             days: days,
             journal: MemoryJournalRepository(),
             settings: MemorySettingsRepository(),
-            workouts: _NoPlan(days),
+            workouts: _NoWorkouts(days),
             close: () async {},
           ),
         ),
@@ -183,10 +186,20 @@ void main() {
     addTearDown(container.dispose);
     final provider = workoutViewModelProvider(_monday);
     container.listen(provider, (_, _) {});
+    // As the page has them once it has shown the day.
+    for (var i = 0; i < 7; i++) {
+      container.listen(sessionForDayProvider(_monday.addDays(i)), (_, _) {});
+    }
     final model = container.read(provider.notifier);
 
-    final starting = model.start();
-    // The plan has failed by now; the program is still loading.
+    final starting = model.start(
+      WeekSeen(
+        WorkoutPlan.startingFor(_monday),
+        null,
+        started: const <LocalDate, String>{},
+      ),
+    );
+    // The week's workouts have failed by now; the program is still loading.
     await pumpEventQueue();
     loading.complete(await loadBundledWorkoutLibrary());
 
@@ -232,7 +245,10 @@ void main() {
       watching = container.listen(provider, (_, _) {});
       await container.read(provider.future);
       model = container.read(provider.notifier);
-      expect(await model.start(), StartOutcome.started);
+      expect(
+        await model.start(container.read(provider).value!.seen!),
+        StartOutcome.started,
+      );
       final session = (await workouts
           .watchSession('local-test', _monday)
           .first)!;

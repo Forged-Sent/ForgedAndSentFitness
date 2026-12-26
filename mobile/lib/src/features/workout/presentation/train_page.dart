@@ -21,7 +21,7 @@ import '../../today/presentation/today_page.dart' show notSavedNotice;
 import '../domain/workout_session.dart';
 import 'move_day_dialog.dart';
 import 'train_view_model.dart';
-import 'workout_view_model.dart' show sessionForDayProvider;
+import 'workout_view_model.dart' show sessionForDayProvider, weekChangedNotice;
 import 'workout_page.dart' show FinishNowRequest;
 
 /// What the "Workout in progress" card says when a discard could not be
@@ -118,6 +118,7 @@ class TrainPage extends ConsumerWidget {
                     if (view.carriedOver != null) ...<Widget>[
                       _CarriedOverCard(
                         session: view.carriedOver!,
+                        seen: view.carriedOverSeen,
                         onOpen: () => onOpenWorkout(view.carriedOver!.day),
                         onFinishNow: onFinishWorkout,
                       ),
@@ -154,11 +155,15 @@ class TrainPage extends ConsumerWidget {
 class _CarriedOverCard extends ConsumerStatefulWidget {
   const _CarriedOverCard({
     required this.session,
+    required this.seen,
     required this.onOpen,
     required this.onFinishNow,
   });
 
   final WorkoutSession session;
+
+  /// The week the card is drawn from: a discard is made on it.
+  final WeekSeen? seen;
   final VoidCallback onOpen;
   final ValueChanged<FinishNowRequest> onFinishNow;
 
@@ -179,6 +184,7 @@ class _CarriedOverCardState extends ConsumerState<_CarriedOverCard> {
   Future<void> _discard() async {
     if (ref.read(workoutBeingDiscardedProvider) != null) return;
     final session = widget.session;
+    final seen = widget.seen;
     // Train's own, taken before the question: the workout can be finished
     // while it is open, and this card is then gone.
     final train = ref.read(trainViewModelProvider.notifier);
@@ -190,7 +196,7 @@ class _CarriedOverCardState extends ConsumerState<_CarriedOverCard> {
     if (sure != true) return;
     // Once it is stored the card goes when Train is drawn again from the
     // store, or shows the next workout left open, if there is one.
-    await train.discard(session);
+    await train.discard(session, seen);
   }
 
   @override
@@ -536,9 +542,12 @@ class _WeekCardState extends ConsumerState<_WeekCard> {
     if (_failed != null) bringIntoView(_failedLine);
   }
 
-  void _move(TrainDay day) {
+  Future<void> _move(TrainView view, TrainDay day) async {
     setState(() => _failed = null);
-    showMoveDayDialog(context, day.date);
+    final changed = await showMoveDayDialog(context, day.date, view);
+    if (!mounted || !changed) return;
+    setState(() => _failed = weekChangedNotice);
+    bringIntoView(_failedLine);
   }
 
   @override
@@ -590,7 +599,7 @@ class _WeekCardState extends ConsumerState<_WeekCard> {
                       label: 'Move',
                       semanticLabel:
                           'Move ${weekdayName(day.date)}: ${day.title}',
-                      onPressed: _resetting ? null : () => _move(day),
+                      onPressed: _resetting ? null : () => _move(view, day),
                     )
                   : null,
             ),

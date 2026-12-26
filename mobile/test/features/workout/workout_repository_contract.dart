@@ -769,7 +769,7 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
           workouts.startSession(
             newSession('wed', DateTime(2026, 11, 11, 18), seen: seen),
           ),
-          throwsStateError,
+          throwsA(isA<WeekChanged>()),
           reason: reason,
         );
         expect(await session(wednesday), isNull, reason: reason);
@@ -851,7 +851,7 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
             workouts.startSession(
               newSession('wed', DateTime(2026, 11, 11, 18), seen: seen),
             ),
-            throwsStateError,
+            throwsA(isA<WeekChanged>()),
             reason: '$started',
           );
           var asked = false;
@@ -904,7 +904,7 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
       );
       await expectLater(
         workouts.startSession(newSession('s1', DateTime(2026, 11, 12, 18))),
-        throwsStateError,
+        throwsA(isA<WeekChanged>()),
       );
       expect(await trading, isTrue);
       expect(await session(nov12), isNull);
@@ -935,7 +935,7 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
             workouts.startSession(
               newSession('thu', DateTime(2026, 11, 12, 18), seen: seen),
             ),
-            throwsStateError,
+            throwsA(isA<WeekChanged>()),
           );
           expect(
             await workouts.changeWeekOrder(

@@ -376,7 +376,6 @@ flowchart LR
     N78 --> N42
     N78 --> N43
     N78 --> N75
-    N78 --> N77
     N78 --> N80
     N79 --> N12
     N79 --> N14
@@ -1040,6 +1039,7 @@ flowchart LR
 
 ### mobile/lib/src/features/workout/data/workout_repository.dart
 
+- class WeekChanged
 - fn watchPlan()
 - fn ensurePlan()
 - fn savePlan()
@@ -1166,6 +1166,7 @@ flowchart LR
 - class WorkoutBeingDiscarded
 - class TrainViewModel
 - fn build()
+- fn _seenOf()
 - fn trade()
 - fn resetWeek()
 - fn _change()

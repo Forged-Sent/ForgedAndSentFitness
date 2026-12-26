@@ -3,6 +3,12 @@ import '../domain/week_order.dart';
 import '../domain/workout_plan.dart';
 import '../domain/workout_session.dart';
 
+/// Thrown by [WorkoutRepository.startSession] where the week is not the one
+/// the workout was taken from ([NewSession.seen]). Nothing is started.
+class WeekChanged implements Exception {
+  const WeekChanged();
+}
+
 /// The boundary between the workout screens and wherever the member's plan
 /// and sessions are kept.
 ///

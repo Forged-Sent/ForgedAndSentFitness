@@ -245,7 +245,7 @@ class DriftWorkoutRepository implements WorkoutRepository {
       if (existing != null) return _session(existing);
       final monday = mondayOf(session.day);
       if (await _seenNow(session.ownerId, monday) != session.seen) {
-        throw StateError('The week was changed after this session was made.');
+        throw const WeekChanged();
       }
       final held =
           await (_db.select(_db.workoutSessions)..where(
