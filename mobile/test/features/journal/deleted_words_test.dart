@@ -17,7 +17,9 @@ import 'journal_repository_contract.dart' show deleteOf, saveOf;
 
 /// Record `2026-12-06-journal-deleted-words`, choice A: when he deletes an
 /// entry its words are gone from the app's files, not only from the row.
-/// Read from the bytes of the files themselves.
+/// Read from the bytes of the files in the folder that holds the database:
+/// the database and whatever SQLite keeps beside it. What is looked for is
+/// the words each test wrote, and pieces of them.
 
 /// How often [words] stand in any file of [folder].
 int _found(Directory folder, String words) {
@@ -107,6 +109,8 @@ void main() {
       ),
     );
     expect(_found(folder, 'later-words-9914'), 1);
+    // What it said before is gone as the change is stored.
+    expect(_found(folder, 'first-words-7731'), 0);
 
     await apply(deleteOf('c4', 'gone', ownerId: owner));
 
@@ -115,6 +119,12 @@ void main() {
         'first-words-7731',
         'later-words-9914',
         'asked-words-5520',
+        // Pieces, should a word be cut.
+        'first-w',
+        's-7731',
+        'later-w',
+        's-9914',
+        's-5520',
       ]) {
         expect(_found(folder, words), 0, reason: words);
       }
@@ -150,6 +160,10 @@ void main() {
     );
 
     expect(_found(folder, asStored), 0);
+    // Nor a piece of one, as where it went on from one page to the next.
+    for (final part in <String>['42a', 'é—', '—ñ', '€b']) {
+      expect(_found(folder, latin1.decode(utf8.encode(part))), 0);
+    }
     await store.close();
   });
 
@@ -185,6 +199,8 @@ void main() {
         gone.add(live.remove(id)!);
         await apply(deleteOf('c${changes++}', id, ownerId: owner));
       }
+      // Before another change can use the space again.
+      if (gone.isNotEmpty) expect(_found(folder, gone.last), 0);
     }
     expect(gone, isNotEmpty);
     for (final mark in gone) {
