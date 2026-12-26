@@ -341,6 +341,17 @@ class JournalActions {
     }
   }
 
+  /// Whether the entry is in his journal now. False also when that could not
+  /// be read: nothing then says that it is.
+  Future<bool> isKept(String entryId) async {
+    final store = _ref.read(localStoreProvider);
+    try {
+      return await store.journal.entry(store.ownerId, entryId) != null;
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// Deletes the entry. True only when the transaction committed.
   Future<bool> delete(String entryId) async {
     final store = _ref.read(localStoreProvider);

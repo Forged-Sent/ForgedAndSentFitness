@@ -818,6 +818,7 @@ flowchart LR
 - fn _hasUnsavedWords()
 - fn _delete()
 - fn build()
+- fn _leaveSaved()
 - fn _leave()
 - fn _plain()
 
@@ -838,6 +839,7 @@ flowchart LR
 - fn save()
 - fn discard()
 - class JournalActions
+- fn isKept()
 - fn delete()
 
 ### mobile/lib/src/features/journal/presentation/write_it_down.dart

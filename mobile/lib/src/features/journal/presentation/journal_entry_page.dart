@@ -83,7 +83,8 @@ class JournalEntryPage extends ConsumerStatefulWidget {
   /// Leaves the page after a save. Null when that is no different from
   /// [onDone]. It is called only while the page is on screen: a save that is
   /// stored after he went to another tab does not take him away from there,
-  /// and the page leaves once he comes back to it.
+  /// and the page leaves once he comes back to it. If he has deleted the
+  /// entry by then, [onDone] is called instead.
   final VoidCallback? onSaved;
 
   @override
@@ -130,6 +131,9 @@ class _JournalEntryPageState extends ConsumerState<JournalEntryPage> {
   /// The save was stored and [JournalEntryPage.onSaved] is still to be
   /// called. The page stays busy, so nothing is saved a second time.
   bool _savedAndLeaving = false;
+
+  /// He was on another tab when the save was stored.
+  bool _savedOutOfSight = false;
   String? _message;
   bool _deleteArmed = false;
 
@@ -185,7 +189,10 @@ class _JournalEntryPageState extends ConsumerState<JournalEntryPage> {
         if (widget.onSaved == null) {
           widget.onDone();
         } else {
-          setState(() => _savedAndLeaving = true);
+          setState(() {
+            _savedAndLeaving = true;
+            _savedOutOfSight = !TickerMode.valuesOf(context).enabled;
+          });
         }
       case EntrySave.failed:
         setState(() {
@@ -249,7 +256,7 @@ class _JournalEntryPageState extends ConsumerState<JournalEntryPage> {
     if (TickerMode.valuesOf(context).enabled && _savedAndLeaving) {
       _savedAndLeaving = false;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) widget.onSaved!();
+        _leaveSaved();
       });
     }
     final colors = FsColors.of(context);
@@ -371,7 +378,7 @@ class _JournalEntryPageState extends ConsumerState<JournalEntryPage> {
           FsButton.ghost(
             key: const ValueKey<String>('fs-entry-close'),
             label: 'Close',
-            onPressed: _busy ? null : widget.onDone,
+            onPressed: _busy ? null : _leave,
           ),
           if (editing != null) ...<Widget>[
             const SizedBox(height: FsSpacing.block),
@@ -394,8 +401,18 @@ class _JournalEntryPageState extends ConsumerState<JournalEntryPage> {
     return PopScope(canPop: !_busy, child: page);
   }
 
-  /// The page bar's Back. It waits, as Close does, while a change is on
-  /// its way.
+  /// Leaves after a save. If he was elsewhere when it was stored he may have
+  /// deleted the entry there since, and nothing may then say it is saved.
+  Future<void> _leaveSaved() async {
+    final there =
+        !_savedOutOfSight ||
+        await ref.read(journalActionsProvider).isKept(_newId!);
+    if (!mounted) return;
+    (there ? widget.onSaved! : widget.onDone)();
+  }
+
+  /// The page bar's Back, and Close. They wait while a change is on its way,
+  /// also a tap that comes before the page is drawn again after Save.
   void _leave() {
     if (!_busy) widget.onDone();
   }

@@ -273,13 +273,80 @@ void main() {
     expect(find.byType(JournalEntryPage), findsOneWidget);
     expect(tester.widget<Text>(entryMessage).data, JournalEntryText.failed);
     expect(_typed(tester), 'Will not save at first.');
+    expect(await app.savedJournal(tester), isEmpty);
 
+    // Midnight passes between the two tries: the entry is filed under the
+    // day of the first (Q9), and its question still names the workout's.
+    app.clock.time = DateTime(2026, 11, 10, 0, 5);
     journal.failWrites = false;
     await tapVisible(tester, entrySave);
     expect(find.byType(WorkoutPage), findsOneWidget);
     final entry = (await app.savedJournal(tester)).single;
+    expect(entry.text, 'Will not save at first.');
+    expect(entry.revision, 1);
+    expect(entry.day, _monday);
     expect(entry.prompt, _question);
     expect(entry.source, JournalSource.workout);
+  });
+
+  testWidgets('written about after midnight, the entry is filed under the new '
+      'day and names the workout\'s own', (tester) async {
+    final app = await _finished(tester);
+    app.clock.time = DateTime(2026, 11, 10, 0, 5);
+    await _openEntry(tester);
+    await typeInto(tester, entryBox, 'Late.');
+    await tapVisible(tester, entrySave);
+    final entry = (await app.savedJournal(tester)).single;
+    expect(entry.day, const LocalDate(2026, 11, 10));
+    expect(entry.prompt, _question);
+  });
+
+  testWidgets('Close tapped in the same moment as Save does not lose his '
+      'words when the save fails', (tester) async {
+    final journal = TestJournalRepository()..gate = Completer<void>();
+    await _finished(tester, journal: journal);
+    await _openEntry(tester);
+    await typeInto(tester, entryBox, 'Two quick taps.');
+    await tester.ensureVisible(
+      find.byKey(const ValueKey<String>('fs-entry-close')),
+    );
+    await tester.pumpAndSettle();
+    // No frame between the two.
+    await tester.tap(entrySave);
+    await tester.tap(find.byKey(const ValueKey<String>('fs-entry-close')));
+    await tester.pumpAndSettle();
+    journal.failWrites = true;
+    journal.gate!.complete();
+    journal.gate = null;
+    await tester.pumpAndSettle();
+    expect(find.byType(JournalEntryPage), findsOneWidget);
+    expect(tester.widget<Text>(entryMessage).data, JournalEntryText.failed);
+    expect(_typed(tester), 'Two quick taps.');
+  });
+
+  testWidgets('an entry stored while he was in his journal and deleted there '
+      'is not called saved when he comes back', (tester) async {
+    final journal = TestJournalRepository()..gate = Completer<void>();
+    final app = await _finished(tester, journal: journal);
+    await _openEntry(tester);
+    await typeInto(tester, entryBox, 'Gone again.');
+    await tester.ensureVisible(entrySave);
+    await tester.tap(entrySave);
+    await tester.pump();
+    await tester.tap(tab('Walk'));
+    await tester.pumpAndSettle();
+    journal.gate!.complete();
+    journal.gate = null;
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Gone again.'));
+    await tester.pumpAndSettle();
+    await tapVisible(tester, entryDelete);
+    await tapVisible(tester, entryDelete);
+    expect(await app.savedJournal(tester), isEmpty);
+    await openTab(tester, 'Train');
+    expect(find.byType(JournalEntryPage), findsNothing);
+    await showOnWorkoutPage(tester, _write);
+    expect(_wrote, findsNothing);
   });
 
   testWidgets('what he has typed is there when he comes back from another '
