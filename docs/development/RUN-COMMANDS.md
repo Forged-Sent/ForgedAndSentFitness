@@ -375,6 +375,7 @@ Single files, each with the app removed first:
 
 ```bash
 flutter test integration_test/workout_finish_check_test.dart -d $SIM
+flutter test integration_test/workout_write_about_test.dart -d $SIM
 flutter test integration_test/workout_rest_timer_test.dart -d $SIM
 flutter test integration_test/storage_failure_test.dart -d $SIM
 flutter test integration_test/midnight_reading_test.dart -d $SIM

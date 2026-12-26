@@ -20,6 +20,10 @@ import '../../../design/fs_tokens.dart';
 import '../../../design/fs_typography.dart';
 import '../../../design/fs_typography_workout.dart';
 import '../../../design/fs_whole_words.dart';
+import '../../journal/presentation/journal_entry_page.dart' show AboutWorkout;
+import '../../journal/presentation/journal_view_model.dart'
+    show journalDurableProvider;
+import '../../journal/presentation/write_it_down.dart' show WriteItDownText;
 import '../../today/presentation/today_page.dart' show notSavedNotice;
 import '../application/rest_alert_keeper.dart';
 import '../data/workout_library.dart';
@@ -57,6 +61,9 @@ const String restAlertsLateNotice =
 /// The button under [restAlertsLateNotice]: the name of the phone's own
 /// setting, which it opens.
 const String restAlertsOnTimeSetting = 'Alarms & reminders';
+
+/// The one button of a finished workout's summary.
+const String writeAboutWorkout = 'Write about this workout';
 
 /// The names the page keeps a change by while it is not stored. A set's
 /// and an exercise's ids are in theirs, so each is told apart.
@@ -150,6 +157,8 @@ class WorkoutPage extends ConsumerStatefulWidget {
     required this.day,
     required this.onBack,
     this.finishNow,
+    this.onWriteAbout,
+    this.wroteAboutIt = false,
   });
 
   /// The local day the page is for. A session belongs to the day it was
@@ -163,6 +172,14 @@ class WorkoutPage extends ConsumerStatefulWidget {
   /// the page: once the workout is loaded, the page does what a tap on its
   /// own Finish button does, once. See [FinishNowRequest].
   final FinishNowRequest? finishNow;
+
+  /// Opens a new private journal entry about the finished workout. With
+  /// none the summary has no such button.
+  final void Function(AboutWorkout about)? onWriteAbout;
+
+  /// He has just come back from saving such an entry: the summary says so.
+  /// The page learns only that; the entry stays in the journal.
+  final bool wroteAboutIt;
 
   @override
   ConsumerState<WorkoutPage> createState() => _WorkoutPageState();
@@ -924,6 +941,8 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
         _LockedSummary(
           key: const ValueKey<String>('fs-workout-row-summary'),
           session: session,
+          onWriteAbout: widget.onWriteAbout,
+          wroteAboutIt: widget.wroteAboutIt,
         )
       else ...<Widget>[
         ..._withSupersets(<Widget>[
@@ -2069,13 +2088,24 @@ class _RestBar extends StatelessWidget {
 /// logged set as text. Nothing here can be edited. The prototype's
 /// `drawLockedSummary`, without its PR count and share button, which are
 /// later build steps, and without warm-up sets, which are not logged.
-class _LockedSummary extends StatelessWidget {
-  const _LockedSummary({super.key, required this.session});
+///
+/// Its one button opens a new journal entry about the workout (record
+/// `2026-12-06-journal-write-about-a-workout`, choice A). It changes
+/// nothing of the workout.
+class _LockedSummary extends ConsumerWidget {
+  const _LockedSummary({
+    super.key,
+    required this.session,
+    required this.onWriteAbout,
+    required this.wroteAboutIt,
+  });
 
   final WorkoutSession session;
+  final void Function(AboutWorkout about)? onWriteAbout;
+  final bool wroteAboutIt;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final colors = FsColors.of(context);
     final totals = session.totals;
     final finishedAt = session.finishedAtWallClock;
@@ -2140,6 +2170,36 @@ class _LockedSummary extends StatelessWidget {
         const SizedBox(height: 4),
         for (final exercise in session.exercises)
           _SummaryExercise(exercise: exercise),
+        if (onWriteAbout case final open?) ...<Widget>[
+          const SizedBox(height: FsSpacing.block),
+          // Its own node: without it a screen reader joins the button to the
+          // "Work sets" heading above.
+          Semantics(
+            container: true,
+            child: FsButton.ghost(
+              key: const ValueKey<String>('fs-workout-write-about'),
+              label: writeAboutWorkout,
+              onPressed: () =>
+                  open(AboutWorkout(day: session.day, title: session.title)),
+            ),
+          ),
+          Semantics(
+            container: true,
+            liveRegion: true,
+            child: wroteAboutIt
+                ? Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(
+                      ref.watch(journalDurableProvider)
+                          ? WriteItDownText.saved
+                          : WriteItDownText.savedNotKept,
+                      key: const ValueKey<String>('fs-workout-wrote-about'),
+                      style: FsText.bodySmall.copyWith(color: colors.textMuted),
+                    ),
+                  )
+                : const SizedBox.shrink(),
+          ),
+        ],
       ],
     );
   }

@@ -11,7 +11,7 @@ Two tables in the member's Drift database (`mobile/lib/src/storage/app_database.
 | `journal_entries` | What one entry says now | Entry id: a UUID made once on the phone | Yes: `body` and `prompt` |
 | `journal_changes` | One save or one delete, in order | Change id: a UUID made per tap | No |
 
-`journal_entries` columns: `id`, `owner_id`, `day` (local date first saved), `created_at_utc_ms` and `utc_offset_minutes` (the instant and the phone's offset, kept apart as completions are), `body`, `body_format`, `source` (`devotional` or `pen`), `prompt` (the reflection question), `edited_at_utc_ms`, `deleted_at_utc_ms`, `revision`.
+`journal_entries` columns: `id`, `owner_id`, `day` (local date first saved), `created_at_utc_ms` and `utc_offset_minutes` (the instant and the phone's offset, kept apart as completions are), `body`, `body_format`, `source` (`devotional`, `pen` or, since the button on a finished workout, `workout`), `prompt` (the reflection question, or the workout's date and title), `edited_at_utc_ms`, `deleted_at_utc_ms`, `revision`.
 
 `journal_changes` columns: `id`, `owner_id`, `entry_id`, `kind` (`save` or `delete`), `revision` (the entry's revision after the change), `counter` (unique, this database's order of journal changes), `at_utc_ms`, `utc_offset_minutes`.
 

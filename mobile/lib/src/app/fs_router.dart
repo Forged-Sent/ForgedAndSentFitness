@@ -177,8 +177,46 @@ GoRouter buildFsRouter({
                               final FinishNowRequest request => request,
                               _ => null,
                             },
+                            onWriteAbout: (AboutWorkout about) => context.go(
+                              ShellDestinations.writeAboutPath(day.iso),
+                              extra: about,
+                            ),
+                            wroteAboutIt: state.extra == _wroteAboutWorkout,
                           );
                         },
+                        routes: <RouteBase>[
+                          // A new journal entry about the finished workout.
+                          // Under the workout, so that Back, Close and a
+                          // save all return to it, and an entry left open
+                          // on the Journal page is not touched.
+                          GoRoute(
+                            path: 'write',
+                            // The workout's day and title come with the tap,
+                            // never in the address. Without them there is
+                            // nothing to write about here.
+                            redirect:
+                                (BuildContext context, GoRouterState state) =>
+                                    state.extra is AboutWorkout
+                                    ? null
+                                    : ShellDestinations.workoutPath(
+                                        state.pathParameters['day']!,
+                                      ),
+                            builder:
+                                (BuildContext context, GoRouterState state) {
+                                  final workout = ShellDestinations.workoutPath(
+                                    state.pathParameters['day']!,
+                                  );
+                                  return JournalEntryPage(
+                                    about: state.extra! as AboutWorkout,
+                                    onDone: () => context.go(workout),
+                                    onSaved: () => context.go(
+                                      workout,
+                                      extra: _wroteAboutWorkout,
+                                    ),
+                                  );
+                                },
+                          ),
+                        ],
                       ),
                     ],
                   ),
@@ -224,6 +262,10 @@ bool _topPageHoldsHim(GlobalKey<NavigatorState> tab) {
   });
   return top?.popDisposition == RoutePopDisposition.doNotPop;
 }
+
+/// What goes back to the workout page after an entry about the workout was
+/// saved: that it was, and nothing of the entry.
+const String _wroteAboutWorkout = 'wrote-about-workout';
 
 /// The Journal page at [location], with its two entry pages under it:
 /// `new` and `entry/:entryId`. [path] is this route's own path segment.

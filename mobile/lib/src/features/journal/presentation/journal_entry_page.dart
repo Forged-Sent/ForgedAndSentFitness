@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/clock.dart';
 import '../../../core/date_text.dart';
 import '../../../core/event_id.dart';
+import '../../../core/local_date.dart';
 import '../../../design/fs_button.dart';
 import '../../../design/fs_colors.dart';
 import '../../../design/fs_label_caps.dart';
@@ -36,6 +37,23 @@ abstract final class JournalEntryText {
   static const String separate = journalSeparateNotice;
 }
 
+/// The workout a new entry is about: what "Write about this workout" on a
+/// finished workout's summary hands to the entry page.
+///
+/// It goes with the page's address as the route's extra, never in the
+/// address. It holds the workout's day and title and nothing else of it:
+/// no set, no weight and no id, so nothing written here can find its way
+/// back to the workout.
+class AboutWorkout {
+  const AboutWorkout({required this.day, required this.title});
+
+  final LocalDate day;
+  final String title;
+
+  /// The entry's question line: "Workout, Tue, Dec 8: Full Body A".
+  String get question => 'Workout, ${shortDate(day)}: $title';
+}
+
 /// One entry, open to be written or changed.
 ///
 /// With an [entryId] it edits that entry and can delete it. Without one it
@@ -44,13 +62,27 @@ abstract final class JournalEntryText {
 /// one clear meaning. Leaving without saving keeps nothing, as closing the
 /// prototype's dialog does.
 class JournalEntryPage extends ConsumerStatefulWidget {
-  const JournalEntryPage({super.key, this.entryId, required this.onDone});
+  const JournalEntryPage({
+    super.key,
+    this.entryId,
+    required this.onDone,
+    this.about,
+    this.onSaved,
+  }) : assert(entryId == null || about == null);
 
   /// The entry to edit, or null to write a new one.
   final String? entryId;
 
-  /// Returns to the Journal page.
+  /// Leaves the page: to the Journal page, or to the workout a new entry
+  /// is about.
   final VoidCallback onDone;
+
+  /// The workout a new entry is about, or null.
+  final AboutWorkout? about;
+
+  /// Leaves the page after a save. Null when that is no different from
+  /// [onDone].
+  final VoidCallback? onSaved;
 
   @override
   ConsumerState<JournalEntryPage> createState() => _JournalEntryPageState();
@@ -125,6 +157,7 @@ class _JournalEntryPageState extends ConsumerState<JournalEntryPage> {
         ? _attempt!
         : (changeId: ref.read(eventIdProvider)(), text: text);
     _attempt = attempt;
+    final about = widget.about;
     // Recorded before the answer comes: a save can be stored and its
     // answer lost.
     _sent.add(attempt.changeId);
@@ -137,11 +170,13 @@ class _JournalEntryPageState extends ConsumerState<JournalEntryPage> {
           at: at,
           baseRevision: editing == null ? null : _filledRevision,
           knownChanges: Set<String>.of(_sent),
+          source: about == null ? JournalSource.pen : JournalSource.workout,
+          prompt: about?.question ?? '',
         );
     if (!mounted) return;
     switch (result) {
       case EntrySave.saved:
-        widget.onDone();
+        (widget.onSaved ?? widget.onDone)();
       case EntrySave.failed:
         setState(() {
           _busy = false;
@@ -239,6 +274,8 @@ class _JournalEntryPageState extends ConsumerState<JournalEntryPage> {
     final when = editing == null
         ? '${shortDate(today)} · ${clockTime(ref.read(clockProvider).now())}'
         : '${shortDate(editing.day)} · ${clockTime(editing.createdAtLocal)}';
+    // The question the entry answers, or the workout it is about.
+    final question = editing?.prompt ?? widget.about?.question ?? '';
     final note = FsText.bodySmall.copyWith(color: colors.textMuted);
 
     // Not a lazy list: the page is short, and every control on it should
@@ -260,12 +297,12 @@ class _JournalEntryPageState extends ConsumerState<JournalEntryPage> {
           FsSectionHead(title: isNew ? 'Journal' : 'Edit your entry'),
           const SizedBox(height: 10),
           Text(JournalEntryText.private, style: note),
-          if (editing != null && editing.prompt.isNotEmpty) ...<Widget>[
+          if (question.isNotEmpty) ...<Widget>[
             const SizedBox(height: 12),
             FsRuled(
               color: colors.accent,
               child: Text(
-                editing.prompt,
+                question,
                 style: FsText.scriptureSmall.copyWith(color: colors.text),
               ),
             ),

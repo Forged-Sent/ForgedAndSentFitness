@@ -157,6 +157,29 @@ void main() {
         find.byType(MaterialApp),
         matchesGoldenFile('goldens/workout_locked_$name.png'),
       );
+
+      // The foot of the summary, "Write about this workout", and the entry
+      // it opens.
+      final write = find.byKey(
+        const ValueKey<String>('fs-workout-write-about'),
+      );
+      await showOnWorkoutPage(tester, write);
+      await tester.tap(write);
+      await tester.pumpAndSettle();
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('goldens/workout_write_about_$name.png'),
+      );
+      await typeInto(tester, entryBox, 'The last set was a fight.');
+      await tapVisible(tester, entrySave);
+      await showOnWorkoutPage(
+        tester,
+        find.byKey(const ValueKey<String>('fs-workout-wrote-about')),
+      );
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('goldens/workout_locked_foot_$name.png'),
+      );
     }, skip: skip);
   }
 }

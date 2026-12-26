@@ -77,6 +77,25 @@ void journalRepositoryContract(Future<JournalRepository> Function() open) {
     expect((await journal.entry(owner, 'j1'))!.text, 'My truck.');
   });
 
+  test('an entry comes back with the source and the question it was saved '
+      'with, whichever source it is', () async {
+    for (final source in JournalSource.values) {
+      await journal.apply(
+        saveOf(
+          'c-${source.name}',
+          'j-${source.name}',
+          'Words.',
+          at: DateTime(2026, 11, 12, 6, 30),
+          source: source,
+          prompt: 'Question ${source.name}',
+        ),
+      );
+      final entry = (await journal.entry(owner, 'j-${source.name}'))!;
+      expect(entry.source, source);
+      expect(entry.prompt, 'Question ${source.name}');
+    }
+  });
+
   test('saving the same entry id again changes that entry; it never makes a '
       'second (P06: a retry can never create a second entry)', () async {
     final first = DateTime(2026, 11, 12, 6, 30);

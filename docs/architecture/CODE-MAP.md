@@ -241,6 +241,7 @@ flowchart LR
     N54 --> N14
     N54 --> N15
     N54 --> N16
+    N54 --> N17
     N54 --> N21
     N54 --> N24
     N54 --> N28
@@ -515,6 +516,7 @@ flowchart LR
 - class ShellDestination
 - fn journalEntryPath()
 - fn workoutPath()
+- fn writeAboutPath()
 
 ### mobile/lib/src/app/tab_pages.dart
 
@@ -805,6 +807,8 @@ flowchart LR
 
 ### mobile/lib/src/features/journal/presentation/journal_entry_page.dart
 
+- class AboutWorkout
+- fn question()
 - class JournalEntryPage
 - class _JournalEntryPageState
 - fn dispose()

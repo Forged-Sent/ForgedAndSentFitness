@@ -13,6 +13,7 @@ code: Journal-Q8
 option: A
 proposed_by: sfcsmithc-afk
 answer_number: 229
+updated: FNS-003, FNS-004, docs/knowledge/WORK.md
 ---
 
 ## Question
