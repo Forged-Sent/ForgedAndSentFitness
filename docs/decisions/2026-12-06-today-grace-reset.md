@@ -2,14 +2,17 @@
 kind: decision
 decision_id: 2026-12-06-today-grace-reset
 title: When he missed yesterday, can Today give him grace, and does it keep his streak?
-status: open
-decided_on:
+status: decided
+decided_on: 2026-12-26
 decided_by: maintainer
 recorded_from: the overnight run of 2026-12-06, drafting Today's remaining cards and boxes as a proposed section of FNS-002
 affects: FNS-002, FNS-012
 supersedes: none
 atlas_item: c-today-grace
 code: Today-Q3
+option: A
+proposed_by: sfcsmithc-afk
+answer_number: 236
 ---
 
 ## Question
@@ -42,7 +45,9 @@ The streak is consecutive days with the devotional done (Q6), and it ends today 
 
 ## Answer
 
-Not answered yet.
+**A.** A line of grace on Today the morning after a missed day, with a verse, and no change to the streak, which counts as Q6 decides.
+
+Proposed by sfcsmithc-afk in [answer 236](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/236). Accepted by the maintainer on 2026-12-26.
 
 ## Consequences
 
@@ -53,3 +58,5 @@ This record does not decide sitting out a week (record `2026-12-06-today-sit-out
 ## Source
 
 Q6 and Q7 on the Decisions page; FNS-002's streak rule; review finding R4 (three streak definitions in the prototype); the prototype v254 (`graceOffer`, `openOwnIt`, `GRACE_GAP` in `versions/app-v254.html` on branch `app/v241-bold`), described here and not decided. Written as an open record by the overnight run of 2026-12-06 (decisions D1 and D4 of 2026-12-05), branch `claude/contract-today`.
+
+Recorded on 2026-12-26 by the workflow `decision-record.yml` from [answer 236](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/236), which sfcsmithc-afk posted and the maintainer accepted. It is decided only once the pull request that carries this change is merged.

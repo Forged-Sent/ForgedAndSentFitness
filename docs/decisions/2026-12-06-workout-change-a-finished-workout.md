@@ -2,14 +2,17 @@
 kind: decision
 decision_id: 2026-12-06-workout-change-a-finished-workout
 title: Can he change a workout after he has finished it?
-status: open
-decided_on:
+status: decided
+decided_on: 2026-12-26
 decided_by: maintainer
 recorded_from: the overnight run of 2026-12-06, drafting the rest of the workout page as a proposed section of FNS-004
 affects: FNS-004, FNS-005
 supersedes: none
 atlas_item: c-workout-unlock
 code: Workout-Q12
+option: A
+proposed_by: sfcsmithc-afk
+answer_number: 247
 ---
 
 ## Question
@@ -42,7 +45,9 @@ Finishing locks a workout into a summary, and nothing in a finished workout can 
 
 ## Answer
 
-Not answered yet.
+**A.** No: a finished workout stays locked, as FNS-004 was approved.
+
+Proposed by sfcsmithc-afk in [answer 247](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/247). Accepted by the maintainer on 2026-12-26.
 
 ## Consequences
 
@@ -53,3 +58,5 @@ This record does not decide what S4a sends or how two versions meet (FNS-005, W1
 ## Source
 
 FNS-004 ("Nothing in a finished workout can be changed, on the screen or in the store"); FNS-005 and its open record W1; the prototype v254 (the Unlock button in `drawLockedSummary`, `lockWorkout` in `versions/app-v254.html` on branch `app/v241-bold`), described here and not decided. Written as an open record by the overnight run of 2026-12-06 (decisions D1 and D4 of 2026-12-05), branch `claude/contract-workout-area`.
+
+Recorded on 2026-12-26 by the workflow `decision-record.yml` from [answer 247](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/247), which sfcsmithc-afk posted and the maintainer accepted. It is decided only once the pull request that carries this change is merged.
