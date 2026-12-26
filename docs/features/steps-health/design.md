@@ -24,7 +24,7 @@ From the documentation of the CARP `health` Flutter package, read through Contex
 
 - Everything stays on the phone. The repository has no method that sends anything. Nothing from this feature is in the code that talks to Firebase, and a test holds that, as for the journal (`journal_privacy_test.dart`).
 - The logging rules of S2 apply: no count, goal or source is printed, logged or reported.
-- The scoring ledger (ADR-0007) is never given anything from this feature unless record `2026-12-06-health-scoring` says otherwise, by a later approved change.
+- The scoring ledger (ADR-0007) is given the daily count and the Steps check, and nothing else from this feature, once S4b's scoring exists: record `2026-12-06-health-scoring` was decided C on 2026-12-26 (a step bonus worked out on the server, with a cap S4b sets). His group may see his daily count once groups exist (record `2026-12-06-health-who-sees`, C).
 
 ## What the prototype does that the app should not copy
 

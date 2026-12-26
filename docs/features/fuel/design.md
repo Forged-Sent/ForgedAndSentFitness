@@ -23,7 +23,7 @@ Observations of v254, not decided behavior:
 - **The Calories box checks when he lands in a calorie window**, 15% under to 10% over when losing fat, and a fast day checks it too. That rewards eating less, which `AGENTS.md` rules out for points, and it is close to it for a box.
 - **A protein bonus** (+2 points) is worked out on the phone from his private food totals and written to a document the group reads (`pbonus`), with the fasting flag (`fast`): private nutrition leaking into a shared read, and scoring done on the client.
 - **Food search is a model's estimate** ("Results are estimated by Claude"): what he types is sent to a service, and the numbers can be wrong. There is no food database, no barcode and no licence text.
-- **A calorie calculator** (age, height, weight, activity; a 1,500 kcal floor with "Talk to your doctor") is health advice in the app's voice.
+- **A calorie calculator** (age, height, weight, activity; a 1,500 kcal floor with "Talk to your doctor") is health advice in the app's voice. The maintainer decided to keep it (record `2026-12-05-fuel-calorie-targets`, B, 2026-12-26), with a floor and a line saying it is a calculated recommendation and that a doctor, dietitian or clinician is always appropriate; the floor's number is not decided by the record and is set when it is built.
 - **Meal ideas** are recipes with photos and files shared to the group, with no working report or block (finding U7).
 - **Photo logging** is a stub that says "coming soon".
 
