@@ -53,6 +53,9 @@ void main() {
     await closeFullDayDialog(tester);
     await topOfToday(tester);
     expect(graceCard, findsNothing);
+    await showDevotionalBox(tester);
+    expect(graceCard, findsNothing);
+    await topOfToday(tester);
     expect((await todaysHeader(tester)).note, streakLine(1));
   });
 }

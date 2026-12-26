@@ -188,8 +188,8 @@ void main() {
       expect(_dialog, findsOneWidget);
     });
 
-    testWidgets('nor when the phone\'s date goes on a day and back again, '
-        'both days full, also after closing the app', (tester) async {
+    testWidgets('nor when the phone\'s date goes on to another full day and '
+        'back again, also after closing the app', (tester) async {
       final app = await pumpOn(tester, sunday);
       await completeDevotional(tester);
       await tapVisible(tester, _close);
@@ -316,6 +316,67 @@ void main() {
       expect(await settings.fullDayShownOn(day), isFalse);
     });
 
+    testWidgets('if a new day is full by the time the answer for the last one '
+        'comes, the new day has its dialog', (tester) async {
+      final settings = _SlowSettings();
+      final app = await pumpOn(tester, sunday, settings: settings);
+      settings.gate = Completer<void>();
+      final next = DateTime(2026, 11, 22, 9);
+      for (final time in <DateTime>[sunday, next]) {
+        app.clock.time = time;
+        await backgroundAndResume(tester);
+        await tester.runAsync(
+          () => app.store.days.record(
+            CompletionEvent.complete(
+              id: 'amen-${time.day}',
+              ownerId: app.ownerId,
+              item: DayItems.devotional,
+              tappedAt: time,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+      }
+      expect(_line, findsOneWidget);
+      expect(_dialog, findsNothing);
+      settings.gate!.complete();
+      settings.gate = null;
+      await tester.pumpAndSettle();
+      expect(_dialog, findsOneWidget);
+      expect(
+        find.text(fullDayLineFor(LocalDate.of(next)).line),
+        findsOneWidget,
+      );
+      expect(await settings.fullDayShownOn(LocalDate.of(next)), isTrue);
+      expect(await settings.fullDayShownOn(day), isFalse);
+    });
+
+    testWidgets('while it cannot be read whether it was shown, it does not '
+        'come; it is asked again when he is back on Today', (tester) async {
+      final settings = _UnreadSettings();
+      await settings.markFullDayShown(day);
+      final app = await pumpOn(tester, sunday, settings: settings);
+      await completeDevotional(tester);
+      expect(_line, findsOneWidget);
+      expect(_dialog, findsNothing);
+
+      settings.unread = false;
+      await openTab(tester, 'Train');
+      await openTab(tester, 'Today');
+      expect(_dialog, findsNothing);
+
+      // The next full day it cannot be read, and then it can.
+      settings.unread = true;
+      app.clock.time = DateTime(2026, 11, 22, 9);
+      await backgroundAndResume(tester);
+      await completeDevotional(tester);
+      expect(_dialog, findsNothing);
+      settings.unread = false;
+      await openTab(tester, 'Train');
+      await openTab(tester, 'Today');
+      expect(_dialog, findsOneWidget);
+    });
+
     testWidgets('it never opens for a day that is over', (tester) async {
       final settings = _SlowSettings();
       final app = await pumpOn(tester, sunday, settings: settings);
@@ -405,6 +466,16 @@ class _SlowSettings extends MemorySettingsRepository {
     await gate?.future;
     return super.fullDayShownOn(day);
   }
+}
+
+/// Settings that cannot say whether the dialog was shown, while [unread].
+class _UnreadSettings extends MemorySettingsRepository {
+  bool unread = true;
+
+  @override
+  Future<bool> fullDayShownOn(LocalDate day) async => unread
+      ? throw StateError('The test refused this read.')
+      : super.fullDayShownOn(day);
 }
 
 /// Settings that cannot keep the day the dialog was shown.

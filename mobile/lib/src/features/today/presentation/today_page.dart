@@ -86,6 +86,9 @@ class _TodayPageState extends ConsumerState<TodayPage> {
   /// True while it is asked whether to show it, and while it is open.
   bool _offeringFullDay = false;
 
+  /// True if another day was full while [_offeringFullDay] was.
+  bool _anotherFullDay = false;
+
   /// Whether Today is what he is looking at, as the page was last built:
   /// false while another tab is open, or a page or a dialog over this one.
   /// Either change builds the page again.
@@ -94,13 +97,24 @@ class _TodayPageState extends ConsumerState<TodayPage> {
   /// Shows the full-day dialog, once a day, while he is looking at Today: he
   /// checks the last box on another page, the reading or a workout, and the
   /// dialog waits until he is back. If he has gone on to another page by the
-  /// time the answer is there, it is not shown there, and waits again.
+  /// time the answer is there, it is not shown there, and waits again. So it
+  /// does if it cannot be read whether it was shown: it is asked again the
+  /// next time he comes to Today.
   Future<void> _offerFullDay(LocalDate day) async {
-    if (_offeringFullDay || _fullDaysOn.contains(day)) return;
+    if (_fullDaysOn.contains(day)) return;
+    if (_offeringFullDay) {
+      _anotherFullDay = true;
+      return;
+    }
     _offeringFullDay = true;
     try {
       final model = ref.read(todayViewModelProvider.notifier);
-      final toShow = await model.fullDayToShow(day);
+      final ({String line, Devotional? verse})? toShow;
+      try {
+        toShow = await model.fullDayToShow(day);
+      } catch (_) {
+        return;
+      }
       if (!mounted) return;
       if (toShow == null) {
         _fullDaysOn.add(day);
@@ -132,6 +146,10 @@ class _TodayPageState extends ConsumerState<TodayPage> {
       await model.markFullDayShown(day);
     } finally {
       _offeringFullDay = false;
+      if (_anotherFullDay && mounted) {
+        // Built again, the page offers the day that is on it now.
+        setState(() => _anotherFullDay = false);
+      }
     }
   }
 

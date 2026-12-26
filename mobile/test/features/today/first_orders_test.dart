@@ -357,17 +357,45 @@ void main() {
       expect(_card, findsNothing);
     });
 
-    testWidgets(
-      'a new man still has it the next day, with what he did checked',
-      (tester) async {
-        final app = await newMan(tester, liftingEvening);
-        await completeDevotional(tester);
-        app.clock.time = liftingEvening.add(const Duration(days: 2));
-        await relaunchApp(tester, app);
-        expect(_checked(tester, FirstOrder.devotional), isTrue);
-        expect(_checked(tester, FirstOrder.workout), isFalse);
-      },
-    );
+    testWidgets('a new man still has it on his next lifting day: today\'s '
+        'devotional is to do again, as its box is, and a workout he finished '
+        'stays checked', (tester) async {
+      final app = await newMan(tester, liftingEvening);
+      await completeDevotional(tester);
+      app.clock.time = liftingEvening.add(const Duration(days: 2));
+      final again = await relaunchApp(tester, app);
+      expect(_checked(tester, FirstOrder.devotional), isFalse);
+      expect(_checked(tester, FirstOrder.workout), isFalse);
+
+      await record(tester, again, 'w', DayItems.workout, app.clock.time);
+      expect(_checked(tester, FirstOrder.devotional), isFalse);
+      expect(_checked(tester, FirstOrder.workout), isTrue);
+
+      await record(
+        tester,
+        again,
+        'second-amen',
+        DayItems.devotional,
+        app.clock.time,
+      );
+      expect(_card, findsNothing);
+    });
+
+    testWidgets('a man who read on a lifting day and has not trained keeps the '
+        'list on his rest day until he has read that day\'s', (tester) async {
+      final app = await newMan(tester, liftingEvening);
+      await completeDevotional(tester);
+      app.clock.time = DateTime(2026, 11, 15, 9);
+      await relaunchApp(tester, app);
+      expect(_step(FirstOrder.workout), findsNothing);
+      expect(_checked(tester, FirstOrder.devotional), isFalse);
+      expect(
+        await tester.runAsync(
+          () => app.store.settings.watchFirstOrdersGone().first,
+        ),
+        isFalse,
+      );
+    });
 
     testWidgets(
       'if it cannot be put away by itself, it stays, all checked, and '
@@ -478,6 +506,16 @@ void main() {
         tester.getSemantics(_close),
         isSemantics(label: 'Close first orders', isButton: true),
       );
+      await semanticsTap(tester, _step(FirstOrder.devotional));
+      expect(find.byType(DevotionalPage), findsOneWidget);
+      await systemBack(tester);
+      await semanticsTap(tester, _step(FirstOrder.workout));
+      expect(find.byType(TrainPage), findsOneWidget);
+      await openTab(tester, 'Today');
+      await tester.ensureVisible(_close);
+      await tester.pumpAndSettle();
+      await semanticsTap(tester, _close);
+      expect(_card, findsNothing);
       semantics.dispose();
     });
 

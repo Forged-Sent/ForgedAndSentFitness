@@ -32,7 +32,10 @@ void main() {
     await startAppOn(tester, clock);
     expect(graceCard, findsNothing);
 
+    // Down to the boxes: the card would stand above them, and the list
+    // builds only what is on the screen.
     await showDevotionalBox(tester);
+    expect(graceCard, findsNothing);
     await tester.tap(devotionalBox);
     await tester.pumpAndSettle();
     await readToTheEnd(tester);

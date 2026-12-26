@@ -201,17 +201,13 @@ class TodayViewModel extends AsyncNotifier<TodayView> {
   }
 
   /// What the full-day dialog of [day] says, or null if it was shown on that
-  /// day already. Where that cannot be read, it is taken as not shown.
+  /// day already. Throws if that cannot be read.
   Future<({String line, Devotional? verse})?> fullDayToShow(
     LocalDate day,
   ) async {
     final settings = ref.read(localStoreProvider).settings;
     final library = ref.read(devotionalLibraryProvider).value;
-    try {
-      if (await settings.fullDayShownOn(day)) return null;
-    } catch (_) {
-      // Shown, rather than lost.
-    }
+    if (await settings.fullDayShownOn(day)) return null;
     final said = fullDayLineFor(day);
     return (line: said.line, verse: library?.withVerse(said.reference));
   }
@@ -265,12 +261,12 @@ class TodayViewModel extends AsyncNotifier<TodayView> {
     // another day's.
     final training = ref.watch(canTrainTodayProvider);
     final canTrain = training.isLoading ? null : training.value;
-    bool ever(String item) =>
-        doneByDay.values.any((Set<String> items) => items.contains(item));
     final orders = firstStepsFor(
       gone: false,
-      devotionalDone: ever(DayItems.devotional),
-      workoutDone: ever(DayItems.workout),
+      devotionalDone: doneByDay[today]?.contains(DayItems.devotional) ?? false,
+      workoutDone: doneByDay.values.any(
+        (Set<String> items) => items.contains(DayItems.workout),
+      ),
       workoutToday: canTrain ?? false,
     );
     if (canTrain == null || orders.any((step) => !step.done)) return orders;

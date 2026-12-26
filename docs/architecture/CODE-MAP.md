@@ -1006,7 +1006,6 @@ flowchart LR
 - fn isDone()
 - fn fullDayToShow()
 - fn markFullDayShown()
-- fn ever()
 - fn _askForFirstPlan()
 - fn closeFirstOrders()
 - fn retry()
