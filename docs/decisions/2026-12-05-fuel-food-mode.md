@@ -2,14 +2,17 @@
 kind: decision
 decision_id: 2026-12-05-fuel-food-mode
 title: If Fuel has a food log, may he choose not to count calories, and what does Today show then?
-status: open
-decided_on:
+status: decided
+decided_on: 2026-12-26
 decided_by: maintainer
 recorded_from: the overnight run of 2026-12-05, drafting the proposed contract FNS-011 (Fuel)
 affects: FNS-011, FNS-002
 supersedes: none
 atlas_item: c-fuel-mode
 code: Fuel-Q3
+option: A
+proposed_by: sfcsmithc-afk
+answer_number: 226
 ---
 
 ## Question
@@ -42,7 +45,9 @@ The prototype offers three ways to track food: in the app, somewhere else (anoth
 
 ## Answer
 
-Not answered yet.
+**A.** No modes: the food log is there to use or to leave, and nothing on Today depends on it.
+
+Proposed by sfcsmithc-afk in [answer 226](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/226). Accepted by the maintainer on 2026-12-26.
 
 ## Consequences
 
@@ -51,3 +56,5 @@ What waits on it: Settings' food mode and the Calories box, once a food log exis
 ## Source
 
 The prototype v254 (`FOOD_MODES`, `openFoodModePicker` in `versions/app-v254.html` on branch `app/v241-bold`), described here and not decided. Written as an open record by the overnight run of 2026-12-05 (decisions D1 and D4 of that day), branch `claude/contract-fuel`.
+
+Recorded on 2026-12-26 by the workflow `decision-record.yml` from [answer 226](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/226), which sfcsmithc-afk posted and the maintainer accepted. It is decided only once the pull request that carries this change is merged.
