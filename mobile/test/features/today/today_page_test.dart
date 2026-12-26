@@ -2,8 +2,10 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:forged_and_sent/src/core/date_text.dart';
 import 'package:forged_and_sent/src/core/local_date.dart';
 import 'package:forged_and_sent/src/design/fs_box_row.dart';
+import 'package:forged_and_sent/src/design/fs_hero_header.dart';
 import 'package:forged_and_sent/src/design/fs_progress_ring.dart';
 import 'package:forged_and_sent/src/features/devotional/presentation/devotional_page.dart';
 import 'package:forged_and_sent/src/features/today/domain/completion_event.dart';
@@ -266,8 +268,28 @@ void main() {
       expect(find.text('STREAK: 1 DAY'), findsOneWidget);
     });
 
-    const newDay = LocalDate(2026, 11, 11);
-    const unread = DayRecord(ownerId: 'local-test', day: newDay);
+    /// The date in the header, also where he has scrolled past it.
+    String headerDate(WidgetTester tester) => tester
+        .widget<FsHeroHeader>(find.byType(FsHeroHeader, skipOffstage: false))
+        .kicker!;
+    final tuesday = heroDateLine(const LocalDate(2026, 11, 10));
+    final wednesday = heroDateLine(const LocalDate(2026, 11, 11));
+
+    /// Draws frame after frame until the page has [date], and in each of
+    /// them the devotional is checked only under Tuesday's.
+    Future<void> turnTo(WidgetTester tester, String date) async {
+      for (var i = 0; i < 20; i++) {
+        await tester.pump();
+        final shown = headerDate(tester);
+        if (box('t_devo').evaluate().isNotEmpty) {
+          expect(_row(tester, 't_devo').checked, shown == tuesday);
+        } else {
+          expect(shown, wednesday);
+        }
+        if (shown == date) return;
+      }
+      fail('The page never had $date.');
+    }
 
     /// Midnight passes, and the new day is not read yet.
     Future<void> passMidnight(WidgetTester tester, _SlowNewDay days) async {
@@ -301,8 +323,8 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
       yesterdayWhole();
 
-      days.newDay.add(unread);
-      await tester.pumpAndSettle();
+      days.answer();
+      await turnTo(tester, wednesday);
       expect(find.text('WEDNESDAY, NOVEMBER 11'), findsOneWidget);
       expect(find.text('TUESDAY, NOVEMBER 10'), findsNothing);
       expect(_row(tester, 't_devo').checked, isFalse);
@@ -320,7 +342,7 @@ void main() {
       await completeDevotional(tester);
       await scrollTodayToTop(tester);
       await passMidnight(tester, days);
-      days.newDay.addError(StateError('The test refused this.'));
+      days.fail();
 
       void nothingOfYesterday() {
         expect(find.text('TUESDAY, NOVEMBER 10'), findsNothing);
@@ -329,17 +351,20 @@ void main() {
         expect(box('t_devo'), findsNothing);
       }
 
-      await tester.pump();
-      await tester.pump(const Duration(seconds: 1));
+      await turnTo(tester, wednesday);
       nothingOfYesterday();
       expect(find.text('WEDNESDAY, NOVEMBER 11'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 1));
+      nothingOfYesterday();
 
+      expect(days.reads, hasLength(1));
       await tester.tap(find.text('TRY AGAIN'));
       await tester.pump();
       nothingOfYesterday();
       await tester.pump(const Duration(seconds: 1));
       nothingOfYesterday();
-      days.newDay.add(unread);
+      expect(days.reads, hasLength(2));
+      days.answer();
       await tester.pumpAndSettle();
       expect(find.text('WEDNESDAY, NOVEMBER 11'), findsOneWidget);
       expect(_row(tester, 't_devo').checked, isFalse);
@@ -355,6 +380,7 @@ void main() {
         store: testStore(days: days),
         clock: days.clock,
       );
+      await completeDevotional(tester);
       final row = box('t_devo');
       await tester.ensureVisible(row);
       await tester.pumpAndSettle();
@@ -374,10 +400,11 @@ void main() {
 
       await passMidnight(tester, days);
       expect(position.pixels, place);
-      days.newDay.add(unread);
-      await tester.pump();
-      await tester.pump();
-      expect(find.text('WEDNESDAY, NOVEMBER 11'), findsOneWidget);
+      expect(headerDate(tester), tuesday);
+      expect(_row(tester, 't_devo').checked, isTrue);
+      days.answer();
+      await turnTo(tester, wednesday);
+      expect(_row(tester, 't_devo').checked, isFalse);
       expect(position.pixels, place);
       expect(focus.hasPrimaryFocus, isTrue);
 
@@ -669,15 +696,28 @@ class _UnreadableDays extends TestDayRepository {
       : super.watchDay(ownerId, day);
 }
 
-/// November 11 is read only when the test says so.
+/// November 11 is read only when the test says so. Each time it is asked
+/// for is a read of its own.
 class _SlowNewDay extends TestDayRepository {
   final TestClock clock = TestClock();
-  final StreamController<DayRecord> newDay =
-      StreamController<DayRecord>.broadcast();
+  final List<StreamController<DayRecord>> reads =
+      <StreamController<DayRecord>>[];
 
   @override
-  Stream<DayRecord> watchDay(String ownerId, LocalDate day) =>
-      day == const LocalDate(2026, 11, 11)
-      ? newDay.stream
-      : super.watchDay(ownerId, day);
+  Stream<DayRecord> watchDay(String ownerId, LocalDate day) {
+    if (day != const LocalDate(2026, 11, 11)) {
+      return super.watchDay(ownerId, day);
+    }
+    reads.add(StreamController<DayRecord>());
+    return reads.last.stream;
+  }
+
+  void answer() => reads.last.add(
+    const DayRecord(ownerId: 'local-test', day: LocalDate(2026, 11, 11)),
+  );
+
+  /// This read has failed and is over: only another one can answer.
+  void fail() => reads.last
+    ..addError(StateError('The test refused this.'))
+    ..close();
 }
