@@ -135,7 +135,7 @@ flutter test integration_test/workout_reorder_restart_2_verify_test.dart -d <dev
 
 The first starts today's workout, taps "Reorder", drags the first lift down one place by its handle, moves the superset up one place with the action a screen reader offers ("Move up"), checks the database file, checks that the plan is unchanged, and taps "Done". The second starts a new process, expects the exercises in that order in the file and on the page, the superset still one group, and the plan unchanged. Both compare with the plan's order of the day written out in `workout_reorder_support.dart` (`planOrderByTitle`), not with one read back after the restart. It uninstalls the app. `integration_test/workout_reorder_support.dart` holds what the two share.
 
-Written on 2026-12-13 and **not run yet**, on any device or at any text size.
+The pair passed on the iPhone 17 and iPhone SE (3rd generation) simulators on 2026-12-15. Neither a simulator nor an emulator is a phone.
 
 ## The upgrade test
 

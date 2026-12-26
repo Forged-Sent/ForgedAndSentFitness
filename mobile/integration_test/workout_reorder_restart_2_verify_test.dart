@@ -40,7 +40,7 @@ void main() {
     // The page draws them in that order.
     await openTodaysWorkout(tester);
     await pumpUntilFound(tester, workoutClock);
-    for (final place in <int>[0, 1, 4, 6]) {
+    for (var place = 0; place < expected.length; place++) {
       await reachOnWorkoutPage(
         tester,
         repsField(place, 0),

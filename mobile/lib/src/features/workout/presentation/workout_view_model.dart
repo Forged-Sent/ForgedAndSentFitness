@@ -301,13 +301,58 @@ class WorkoutWrites {
     const <String>{},
   );
 
+  /// For each session he reordered, by its id, the order to show its
+  /// exercises in, by their ids: the one he asked for last or, where that
+  /// could not be stored, the last one that was. Every opening of the page
+  /// shows it and works the next move out from it, whatever the store is
+  /// seen to hold on the way: the screens hear of a change a moment after it
+  /// is stored, and an order asked for and taken back passes through the
+  /// store. Only the page gives a session another order, so this one stays
+  /// the right one.
+  final ValueNotifier<Map<String, List<String>>> orders =
+      ValueNotifier<Map<String, List<String>>>(const <String, List<String>>{});
+
+  /// The last order that was stored, by session id.
+  final Map<String, List<String>> _storedOrders = <String, List<String>>{};
+
+  /// He asks for [order] in [sessionId].
+  void askOrder(String sessionId, List<String> order) =>
+      orders.value = <String, List<String>>{...orders.value, sessionId: order};
+
+  /// The write of [order] has its answer.
+  void orderAnswered(
+    String sessionId,
+    List<String> order, {
+    required bool stored,
+  }) {
+    if (stored) {
+      _storedOrders[sessionId] = order;
+      return;
+    }
+    // He has asked for another since.
+    if (!identical(orders.value[sessionId], order)) return;
+    orders.value = <String, List<String>>{
+      for (final MapEntry(:key, :value) in orders.value.entries)
+        if (key != sessionId) key: value,
+      sessionId: ?_storedOrders[sessionId],
+    };
+  }
+
   /// The session [sessionId] was discarded: nothing of it is waited on.
-  void discarded(String sessionId) => _failed.remove(sessionId);
+  void discarded(String sessionId) {
+    _failed.remove(sessionId);
+    _storedOrders.remove(sessionId);
+    orders.value = <String, List<String>>{...orders.value}..remove(sessionId);
+  }
 
   /// How many sessions have a change waiting. Read by tests only.
   @visibleForTesting
   int get waiting => _waiting.length;
 }
+
+/// The name a new order of the exercises is known by while it is not stored.
+/// It holds nothing up: nothing he entered is missing.
+const String orderChange = 'order';
 
 /// The name the finish of a workout is known by while it is not stored, as
 /// a set's changes are by theirs ([SetChange]). It holds nothing up: nothing
@@ -392,23 +437,11 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
   String? _lastTimesSession;
   Map<String, LastTime> _lastTimes = const <String, LastTime>{};
 
-  /// The order of the exercises last asked for on this page, by id, until
-  /// its own write has been stored and the store is seen to hold it, or
-  /// the write could not be stored. Each move is worked out from the order
-  /// shown, and the page shows this order from the tap on, so two quick
-  /// moves do not both start from the same old order.
-  ///
-  /// What the store holds on the way does not end it: he may ask for one
-  /// order and at once for another, and the store then holds the first for
-  /// a moment, or still the one before both. Neither is shown.
-  List<String>? _order;
-
-  /// True while the write of [_order] has not answered.
-  bool _orderWaiting = false;
-
   @override
   Future<WorkoutView> build() async {
-    _writes = ref.watch(workoutWritesProvider);
+    final writes = _writes = ref.watch(workoutWritesProvider);
+    writes.orders.addListener(_orderChanged);
+    ref.onDispose(() => writes.orders.removeListener(_orderChanged));
     _alerts = ref.watch(restAlertKeeperProvider);
     final today = ref.watch(todayDateProvider);
     final store = ref.watch(localStoreProvider);
@@ -482,21 +515,23 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
     supersetLabels: session.supersetLabels,
   );
 
-  /// [session] as the store holds it, in the order last asked for on this
-  /// page while the store does not hold that order yet.
+  /// [session] as the store holds it, in the order he last asked for.
   WorkoutSession _inOrderAsked(WorkoutSession session) {
-    final asked = _order;
-    if (asked == null) return session;
-    if (session.finished || !isExerciseOrder(session, asked)) {
-      _order = null;
-      return session;
-    }
-    // Its write is stored, and the store is seen to hold it.
-    if (!_orderWaiting && listEquals(_idsOf(session), asked)) {
-      _order = null;
-      return session;
-    }
-    return sessionInOrder(session, asked);
+    final asked = _writes.orders.value[session.id];
+    return asked == null || session.finished || !isExerciseOrder(session, asked)
+        ? session
+        : sessionInOrder(session, asked);
+  }
+
+  /// He asked for another order, or one he asked for could not be stored,
+  /// on this opening of the page or an earlier one: the page shows it now.
+  void _orderChanged() {
+    final view = state.value;
+    final held = ref.read(sessionForDayProvider(day)).value;
+    if (view?.session == null || held == null) return;
+    state = AsyncData<WorkoutView>(
+      _viewOf(_inOrderAsked(held), today: view!.today, durable: view.durable),
+    );
   }
 
   static List<String> _idsOf(WorkoutSession session) => <String>[
@@ -696,73 +731,35 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
     return removed ? SetRemoval.removed : SetRemoval.kept;
   }
 
-  /// Moves the block of exercises at [from] to [to]: places among the
-  /// blocks of [exerciseBlocks], counted from 0. A block is one exercise,
-  /// or the two lifts of the superset together (record
+  /// Moves the block that holds the exercise [id], wherever it stands now,
+  /// to [to], a place among the blocks of [exerciseBlocks] counted from 0. A
+  /// block is one exercise, or the two lifts of the superset together (record
   /// `2026-12-05-reorder-exercises`, choice A). True if the new order is
-  /// stored.
+  /// stored. It is named by the exercise and not by its place: while he drags
+  /// a row, the order shown can go back to the last one that was stored.
   ///
-  /// With [pickedUp], the block moved is the one that holds the exercise
-  /// with that id, wherever it stands now, and [from] is not used: a drag
-  /// names the block he picked up, and while he drags it the order shown
-  /// can go back to what the store holds. Nothing moves if no block holds
-  /// it.
-  ///
-  /// The page shows the new order at once. It takes its turn behind every
-  /// change already made, like a change to a set. If it cannot be stored,
-  /// the page goes back to the order the store holds.
-  Future<bool> moveBlock(int from, int to, {String? pickedUp}) {
-    final view = state.value;
-    final session = view?.session;
-    if (view == null || session == null || session.finished) {
-      return Future<bool>.value(false);
-    }
-    if (pickedUp != null) {
-      from = exerciseBlocks(
-        session,
-      ).indexWhere((block) => block.any((e) => e.id == pickedUp));
-      if (from < 0) return Future<bool>.value(false);
-    }
+  /// The page shows the new order at once ([WorkoutWrites.orders]). It takes
+  /// its turn behind every change already made, like a change to a set. If it
+  /// cannot be stored, the page goes back to the last order that was.
+  Future<bool> moveBlock(String id, int to) {
+    final session = state.value?.session;
+    if (session == null || session.finished) return Future<bool>.value(false);
+    final from = exerciseBlocks(
+      session,
+    ).indexWhere((block) => block.any((e) => e.id == id));
+    if (from < 0) return Future<bool>.value(false);
     final order = orderWithBlockMoved(session, from, to);
     if (listEquals(order, _idsOf(session))) return Future<bool>.value(true);
-    _order = order;
-    _orderWaiting = true;
-    state = AsyncData<WorkoutView>(
-      _viewOf(
-        sessionInOrder(session, order),
-        today: view.today,
-        durable: view.durable,
-      ),
-    );
     final workouts = _workouts;
+    final writes = _writes;
     final sessionId = session.id;
-    var accepted = false;
+    writes.askOrder(sessionId, order);
     return _write(() async {
-      accepted = await workouts.reorderExercises(sessionId, order);
-    }).then((bool reached) {
-      final stored = reached && accepted;
-      if (!identical(_order, order)) return stored;
-      _orderWaiting = false;
-      if (stored) {
-        // Shown until the store is seen to hold it, if it is not yet.
-        final held = ref.mounted
-            ? ref.read(sessionForDayProvider(day)).value
-            : null;
-        if (held != null && listEquals(_idsOf(held), order)) _order = null;
-      } else {
-        // What could not be stored is not the order: go back to what the
-        // store holds.
-        _order = null;
-        // He may have left the page while it had its turn.
-        if (!ref.mounted) return stored;
-        final current = state.value;
-        final held = ref.read(sessionForDayProvider(day)).value;
-        if (current != null && held != null) {
-          state = AsyncData<WorkoutView>(
-            _viewOf(held, today: current.today, durable: current.durable),
-          );
-        }
+      if (!await workouts.reorderExercises(sessionId, order)) {
+        throw StateError('The store took no new order.');
       }
+    }, change: orderChange).then((bool stored) {
+      writes.orderAnswered(sessionId, order, stored: stored);
       return stored;
     });
   }

@@ -73,10 +73,6 @@ String _restChange(SessionExercise exercise) => 'rest:${exercise.id}';
 /// not wait for it.
 String _rowsChange(SessionExercise exercise) => 'rows:${exercise.id}';
 
-/// A new order of the exercises. Not a change to what a set holds either:
-/// nothing he entered is lost if it fails, so Finish does not wait for it.
-const String _orderChange = 'order';
-
 /// How the name of every change to what a set holds begins: its reps or
 /// seconds, its weight, its tick. These are what a finished workout keeps,
 /// so Finish waits for them; a rest timer's change is not one.
@@ -202,24 +198,20 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
   /// handle. From the tap on "Reorder" until "Done".
   bool _reordering = false;
 
-  /// The first exercise of the block he picked up by its handle, and where
-  /// it stood then, from the start of a drag until it is dropped. A drop
-  /// moves this block, wherever it stands by then: while he drags, a move
-  /// that could not be stored can put the rows back in the order the store
-  /// holds, and the place he picked it up from may then hold another.
-  String? _pickedUp;
-  int? _pickedUpAt;
+  /// The block he is dragging by its handle: its first exercise, and where
+  /// it stood when he picked it up. Flutter does not tell the page of a drag
+  /// that is cancelled, so this may be of one that is over.
+  ({String id, int place})? _pickedUp;
 
-  /// How far the row he picked up is lifted, from the first frame that
-  /// draws it lifted. Flutter makes the move of a drop when the row has come
-  /// down, and not before: a move asked for while it is up, or coming down,
-  /// is a screen reader's action on its own row. After a drag that was
-  /// cancelled, which Flutter does not tell the page, it never comes down.
+  /// How far the row he picked up is lifted, from the first frame that draws
+  /// it lifted. It is dismissed once the row has come down in its place.
   Animation<double>? _lift;
 
-  /// True from the moment he lets go of a row, with a move to follow, until
-  /// that move is made.
-  bool _dropping = false;
+  /// While a row he let go of comes down to its place, the order the short
+  /// rows stood in when he let go, by the exercises' ids. The move is made
+  /// the moment he lets go; Flutter's list counts on its rows staying where
+  /// they are for the quarter of a second until this one is down.
+  List<String>? _settling;
 
   /// True from a tap on "Reorder" or "Done" until the short rows open or
   /// close, or it is decided they do not. A second tap in that time does
@@ -345,7 +337,10 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
     // One taken from an earlier opening may have been stored since, by a
     // later attempt of that page's: the queue knows, and it holds nothing
     // up any more.
-    final stored = _unsaved.where(_isSetChange).toSet().difference(failed);
+    final stored = _unsaved
+        .where((String c) => _isSetChange(c) || c == orderChange)
+        .toSet()
+        .difference(failed);
     if (earlier.isEmpty && stored.isEmpty) return;
     setState(() {
       _unsaved
@@ -561,17 +556,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
     _opening = true;
     try {
       Future<void> answered;
-      var frames = 0;
-      bool settling() => _reordering && _dropping && frames < 60;
       do {
-        // A row he let go of moves once it has settled in its place, a
-        // quarter of a second later. Not waited on for ever: Flutter ends
-        // a cancelled drag without telling the page.
-        while (settling()) {
-          frames++;
-          await WidgetsBinding.instance.endOfFrame;
-          if (!mounted) return;
-        }
         answered = _answered;
         await answered;
         // And those made on an earlier opening of this page: an order still
@@ -579,7 +564,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
         if (!mounted) return;
         await _model.flush();
         // He may have let go of another row meanwhile.
-      } while (!identical(answered, _answered) || settling());
+      } while (!identical(answered, _answered));
     } finally {
       _opening = false;
     }
@@ -611,47 +596,66 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
   /// Nothing is picked up any more.
   void _forgetPickedUp() {
     _pickedUp = null;
-    _pickedUpAt = null;
     _lift = null;
-    _dropping = false;
+    _settling = null;
   }
 
-  /// He picks up the block at [place] by its handle.
+  /// He picks up the block at [place], whose first exercise is [id].
   void _pickUp(int place, String id) {
     _forgetPickedUp();
-    _pickedUp = id;
-    _pickedUpAt = place;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      // Dropped or cancelled before it was drawn lifted: it is over.
-      if (_lift == null) _forgetPickedUp();
-    });
+    _pickedUp = (id: id, place: place);
   }
 
-  /// He lets go of it at [insertAt].
+  /// He lets go of it at [insertAt], a place counted with the row still in
+  /// the list. The move is made now, so it is kept whatever he does next.
   void _letGo(int insertAt) {
-    final at = _pickedUpAt;
-    // No move follows if it is dropped where it was picked up.
-    if (at == null || insertAt == at || insertAt == at + 1) {
-      _forgetPickedUp();
+    final picked = _pickedUp;
+    final session = ref
+        .read(workoutViewModelProvider(widget.day))
+        .value
+        ?.session;
+    _pickedUp = null;
+    if (picked == null || session == null) return;
+    // Dropped where it was picked up.
+    if (insertAt == picked.place || insertAt == picked.place + 1) {
+      _lift = null;
+      return;
+    }
+    setState(() {
+      _settling = <String>[for (final e in session.exercises) e.id];
+    });
+    _moveRow(picked.id, insertAt > picked.place ? insertAt - 1 : insertAt);
+  }
+
+  /// Flutter asks to move the row of [id] to [to]: for a row he dropped that
+  /// has come down, whose move is made already ([_letGo]), or for a screen
+  /// reader's action on that row. The two come the same way, and are told
+  /// apart by the row he picked up.
+  void _moveAsked(String id, int to) {
+    final lift = _lift;
+    if (lift != null && lift.status.isDismissed) {
+      setState(_forgetPickedUp);
+    } else if (lift == null && _pickedUp != null) {
+      // Not drawn lifted yet. If he let go of it this early, Flutter asks
+      // first and says that he let go right after.
+      scheduleMicrotask(() {
+        if (!mounted) return;
+        if (_settling != null) {
+          setState(_forgetPickedUp);
+        } else {
+          _moveRow(id, to);
+        }
+      });
     } else {
-      _dropping = true;
+      _moveRow(id, to);
     }
   }
 
-  /// Moves the block at [from] to [to], places among the short rows. The
-  /// page shows the new order at once; if it cannot be stored, the page
-  /// says so and goes back to the order the store holds.
-  ///
-  /// A drop moves the block he picked up; a screen reader's action, which
-  /// picks nothing up, moves the block at [from], and leaves a row he is
-  /// dragging or has just let go of to its own drop.
-  void _moveBlock(int from, int to) {
-    final dropped = _lift?.status.isDismissed ?? true;
-    final pickedUp = dropped ? _pickedUp : null;
-    if (dropped) _forgetPickedUp();
-    if (from == to && pickedUp == null) return;
-    _track(_orderChange, _model.moveBlock(from, to, pickedUp: pickedUp));
-  }
+  /// Moves the block whose first exercise is [id] to [to]. The page shows the
+  /// new order at once; if it cannot be stored, the page says so and goes
+  /// back to the last order that was.
+  void _moveRow(String id, int to) =>
+      _track(orderChange, _model.moveBlock(id, to));
 
   Future<void> _start() async {
     if (_busy) return;
@@ -937,9 +941,14 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
     }
 
     // The blocks he can move: each exercise, and the superset as one.
+    final settling = _settling;
     final blocks = session == null || session.finished
         ? const <List<SessionExercise>>[]
-        : exerciseBlocks(session);
+        : exerciseBlocks(
+            settling != null && isExerciseOrder(session, settling)
+                ? sessionInOrder(session, settling)
+                : session,
+          );
     final reordering = _reordering && view.live && blocks.length > 1;
 
     // Every row of the list has a key of its own. A line that comes or
@@ -1218,7 +1227,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
               // this padding builds, and tells a screen reader.
               child: CustomScrollView(
                 controller: _scroll,
-                semanticChildCount: rows.length,
+                semanticChildCount: reordering ? blocks.length : rows.length,
                 slivers: <Widget>[
                   if (topScrolls) SliverToBoxAdapter(child: measuredTop),
                   SliverPadding(
@@ -1232,10 +1241,20 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
                     sliver: reordering
                         ? SliverMainAxisGroup(
                             slivers: <Widget>[
+                              // Only the short rows are counted: the list
+                              // numbers them from the first.
                               SliverList(
-                                delegate: SliverChildListDelegate(rows),
+                                delegate: SliverChildListDelegate(
+                                  rows,
+                                  addSemanticIndexes: false,
+                                ),
                               ),
-                              _orderList(blocks, colors),
+                              // Another row picked up now would end this
+                              // one's way down.
+                              SliverIgnorePointer(
+                                ignoring: _settling != null,
+                                sliver: _orderList(blocks, colors),
+                              ),
                             ],
                           )
                         : SliverList(delegate: SliverChildListDelegate(rows)),
@@ -1258,7 +1277,9 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
       itemCount: blocks.length,
       onReorderStart: (int place) => _pickUp(place, blocks[place].first.id),
       onReorderEnd: _letGo,
-      onReorderItem: _moveBlock,
+      onReorderItem: (int from, int to) {
+        if (from != to) _moveAsked(blocks[from].first.id, to);
+      },
       proxyDecorator: (Widget child, int index, Animation<double> animation) {
         if (_pickedUp != null) _lift = animation;
         return Material(
