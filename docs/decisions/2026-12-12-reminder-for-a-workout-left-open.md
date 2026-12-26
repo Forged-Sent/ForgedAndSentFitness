@@ -2,13 +2,16 @@
 kind: decision
 decision_id: 2026-12-12-reminder-for-a-workout-left-open
 title: Is he reminded of a workout in progress that has had no change for some time, and how?
-status: open
-decided_on:
+status: decided
+decided_on: 2026-12-26
 decided_by: maintainer
 recorded_from: the overnight run of 2026-12-12, from the maintainer's note on his answer to record 2026-12-05-workout-never-finished
 affects: FNS-004, ADR-0011
 supersedes: none
 atlas_item: workout-left-open-reminder
+option: B
+proposed_by: sfcsmithc-afk
+answer_number: 259
 ---
 
 ## Question
@@ -48,7 +51,9 @@ A workout he starts stays in progress until he finishes it or discards it from T
 
 ## Answer
 
-Not answered yet.
+**B.** One reminder from the phone itself, "A workout is still in progress", two hours after the last change he made to it, and only if he has already allowed the rest alert's notifications.
+
+Proposed by sfcsmithc-afk in [answer 259](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/259). Accepted by the maintainer on 2026-12-26.
 
 ## Consequences
 
@@ -59,3 +64,5 @@ It does not decide how long a workout may stay open (decided: until he finishes 
 ## Source
 
 The maintainer's note on his answer to record `2026-12-05-workout-never-finished` ([answer 194](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/194)), quoted in that record. Written as an open record by the overnight run of 2026-12-12, branch `claude/workout-finish-or-discard`, which builds answer A. ADR-0011 (`docs/architecture/ADR-0011-rest-alert-notifications.md`), sections 1, 3 and 5; FNS-004, its section on the rest alert.
+
+Recorded on 2026-12-26 by the workflow `decision-record.yml` from [answer 259](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/259), which sfcsmithc-afk posted and the maintainer accepted. It is decided only once the pull request that carries this change is merged.

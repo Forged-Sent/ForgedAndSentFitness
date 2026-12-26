@@ -2,14 +2,17 @@
 kind: decision
 decision_id: 2026-12-06-today-your-two-habits
 title: Can he add habits of his own to Today, and who can see them?
-status: open
-decided_on:
+status: decided
+decided_on: 2026-12-26
 decided_by: maintainer
 recorded_from: the overnight run of 2026-12-06, drafting Today's remaining cards and boxes as a proposed section of FNS-002
 affects: FNS-002
 supersedes: none
 atlas_item: c-today-habits
 code: Today-Q9
+option: A
+proposed_by: sfcsmithc-afk
+answer_number: 243
 ---
 
 ## Question
@@ -42,7 +45,9 @@ Today shows the program's seven boxes and nothing of his own (FNS-002, approved)
 
 ## Answer
 
-Not answered yet.
+**A.** Up to two habits he names, each a box he checks; the names and the checks stay on his phone, never in a group read, and count in his own ring only.
+
+Proposed by sfcsmithc-afk in [answer 243](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/243). Accepted by the maintainer on 2026-12-26.
 
 ## Consequences
 
@@ -53,3 +58,5 @@ This record does not decide the streak (Q6), what S4a sends (FNS-005), or points
 ## Source
 
 FNS-002; Q5 and Q6 on the Decisions page; `AGENTS.md`; the prototype v254 (`drawYours`, `CUSTOM`, `saveHabits`, and `seed/db-rules.json`, where `habits` is readable by every member), described here and not decided. Written as an open record by the overnight run of 2026-12-06 (decisions D1 and D4 of 2026-12-05), branch `claude/contract-today`.
+
+Recorded on 2026-12-26 by the workflow `decision-record.yml` from [answer 243](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/243), which sfcsmithc-afk posted and the maintainer accepted. It is decided only once the pull request that carries this change is merged.

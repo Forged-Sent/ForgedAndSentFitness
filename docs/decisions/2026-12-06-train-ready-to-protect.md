@@ -2,14 +2,17 @@
 kind: decision
 decision_id: 2026-12-06-train-ready-to-protect
 title: Does Train have the five "Ready to protect" standards, and how are they shown?
-status: open
-decided_on:
+status: decided
+decided_on: 2026-12-26
 decided_by: maintainer
 recorded_from: the overnight run of 2026-12-06, drafting the rest of Train as a proposed section of FNS-004
 affects: FNS-004, FNS-007
 supersedes: none
 atlas_item: c-train-protect
 code: Workout-Q9
+option: A
+proposed_by: sfcsmithc-afk
+answer_number: 245
 ---
 
 ## Question
@@ -42,7 +45,9 @@ In the prototype Train has a card "Ready to protect": five physical standards a 
 
 ## Answer
 
-Not answered yet.
+**A.** The five standards as a private list he marks himself, with the two ranks shown to him only and no points, shown only once the health check of plan setup is built and has not stopped his plan.
+
+Proposed by sfcsmithc-afk in [answer 245](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/245). Accepted by the maintainer on 2026-12-26.
 
 ## Consequences
 
@@ -53,3 +58,5 @@ This record does not decide the weekly Protector challenge (FNS-013, its first-r
 ## Source
 
 FNS-004 ("Nothing about the body"); FNS-007 in pull request #109; FNS-013's first-release record; the prototype v254 (`RTP`, `drawRtp`, `openRtp` in `versions/app-v254.html` on branch `app/v241-bold`), described here and not decided. Written as an open record by the overnight run of 2026-12-06 (decisions D1 and D4 of 2026-12-05), branch `claude/contract-workout-area`.
+
+Recorded on 2026-12-26 by the workflow `decision-record.yml` from [answer 245](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/245), which sfcsmithc-afk posted and the maintainer accepted. It is decided only once the pull request that carries this change is merged.

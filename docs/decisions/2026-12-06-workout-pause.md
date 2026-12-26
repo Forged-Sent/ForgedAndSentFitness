@@ -2,14 +2,17 @@
 kind: decision
 decision_id: 2026-12-06-workout-pause
 title: Can he pause a workout, and what does a pause stop?
-status: open
-decided_on:
+status: decided
+decided_on: 2026-12-26
 decided_by: maintainer
 recorded_from: the overnight run of 2026-12-06, drafting the rest of the workout page as a proposed section of FNS-004
 affects: FNS-004
 supersedes: none
 atlas_item: c-workout-pause
 code: Workout-Q15
+option: A
+proposed_by: sfcsmithc-afk
+answer_number: 249
 ---
 
 ## Question
@@ -42,7 +45,9 @@ The clock at the top of the workout page is the time since Amen, and the summary
 
 ## Answer
 
-Not answered yet.
+**A.** No pause: the clock stays the time since Amen, as FNS-004 was approved.
+
+Proposed by sfcsmithc-afk in [answer 249](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/249). Accepted by the maintainer on 2026-12-26.
 
 ## Consequences
 
@@ -53,3 +58,5 @@ This record does not decide anything about rest timers or the rest alert, and it
 ## Source
 
 FNS-004 ("Clock: the time since Amen"; the locked summary); the maintainer's decision of 2026-11-29 on what starts and ends a rest; the prototype v254 (`paintClock`, `wkFoldPause` in `versions/app-v254.html` on branch `app/v241-bold`), described here and not decided. Written as an open record by the overnight run of 2026-12-06 (decisions D1 and D4 of 2026-12-05), branch `claude/contract-workout-area`.
+
+Recorded on 2026-12-26 by the workflow `decision-record.yml` from [answer 249](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/249), which sfcsmithc-afk posted and the maintainer accepted. It is decided only once the pull request that carries this change is merged.
