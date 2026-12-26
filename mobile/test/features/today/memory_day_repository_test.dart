@@ -3,6 +3,7 @@ import 'package:forged_and_sent/src/core/local_date.dart';
 import 'package:forged_and_sent/src/features/today/data/memory_day_repository.dart';
 import 'package:forged_and_sent/src/features/today/domain/completion_event.dart';
 
+import '../../support/event_ids.dart';
 import 'day_repository_contract.dart';
 
 void main() {
@@ -28,8 +29,8 @@ void main() {
         utcOffset: Duration.zero,
       );
       await Future.wait(<Future<void>>[
-        days.record(event('e1', true)),
-        days.record(event('e2', false)),
+        days.record(event(eid('e1'), true)),
+        days.record(event(eid('e2'), false)),
       ]);
       await pumpEventQueue();
       expect(states, <bool>[false, true, false]);

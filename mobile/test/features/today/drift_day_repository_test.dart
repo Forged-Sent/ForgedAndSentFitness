@@ -9,6 +9,7 @@ import 'package:forged_and_sent/src/features/today/domain/completion_event.dart'
 import 'package:forged_and_sent/src/storage/app_database.dart';
 import 'package:forged_and_sent/src/storage/native_storage.dart';
 
+import '../../support/event_ids.dart';
 import 'day_repository_contract.dart';
 
 /// A folder that is deleted when the test ends.
@@ -95,7 +96,7 @@ void main() {
         expect(first.days.durable, isTrue);
 
         await first.days.record(
-          amen('e1', DateTime(2026, 11, 12, 6, 30), owner: ownerId),
+          amen(eid('e1'), DateTime(2026, 11, 12, 6, 30), owner: ownerId),
         );
         await first.close();
 
@@ -119,7 +120,7 @@ void main() {
       final folder = await temporaryFolder();
       final first = await openLocalStoreIn(folder, background: false);
       final event = amen(
-        'e1',
+        eid('e1'),
         DateTime(2026, 11, 12, 6, 30),
         owner: first.ownerId,
       );
@@ -141,14 +142,14 @@ void main() {
       final first = await openLocalStoreIn(folder, background: false);
       final ownerId = first.ownerId;
       await first.days.record(
-        amen('e1', DateTime(2026, 11, 12, 6, 30), owner: ownerId),
+        amen(eid('e1'), DateTime(2026, 11, 12, 6, 30), owner: ownerId),
       );
       await first.close();
 
       final reopened = await openLocalStoreIn(folder, background: false);
       addTearDown(reopened.close);
       await reopened.days.record(
-        amen('e2', DateTime(2026, 11, 13, 6, 30), owner: ownerId),
+        amen(eid('e2'), DateTime(2026, 11, 13, 6, 30), owner: ownerId),
       );
 
       final one = await reopened.days.watchDay(ownerId, nov12).first;
@@ -168,7 +169,7 @@ void main() {
       addTearDown(database.close);
       final repository = DriftDayRepository(database);
 
-      await repository.record(amen('e1', DateTime(2026, 11, 12, 6, 30)));
+      await repository.record(amen(eid('e1'), DateTime(2026, 11, 12, 6, 30)));
 
       final events = await database.select(database.completionEvents).get();
       final states = await database.select(database.dayStates).get();
@@ -198,7 +199,7 @@ void main() {
         );
 
         await expectLater(
-          repository.record(amen('e1', DateTime(2026, 11, 12, 6, 30))),
+          repository.record(amen(eid('e1'), DateTime(2026, 11, 12, 6, 30))),
           throwsA(anything),
         );
 

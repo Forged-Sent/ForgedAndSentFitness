@@ -162,6 +162,30 @@ void main() {
       }
       expect(isEventId(id('a').replaceAll('-', '')), isFalse);
     });
+
+    test('an event whose own id is not a lowercase UUID is rejected, right '
+        'as the rest of it is, and so is one that replaces it', () {
+      for (final bad in <String>['e1', id('a').toUpperCase()]) {
+        final first = ev(bad, 1, true, rawId: true);
+        final next = CompletionEvent(
+          id: id('b'),
+          ownerId: first.ownerId,
+          day: first.day,
+          item: first.item,
+          done: false,
+          tappedAtUtc: first.tappedAtUtc,
+          utcOffset: Duration.zero,
+          replacesEventId: bad,
+          chainLength: 2,
+        );
+        final standings = judge([first, next]);
+        expect(standings[bad], EventStanding.rejected);
+        expect(standings[id('b')], EventStanding.rejected);
+        expect(winner([first, next]), isNull);
+        // Beside a sound event of the same box, it changes nothing.
+        expect(winner([ev('a', 1, true), first])!.id, id('a'));
+      }
+    });
   });
 
   group('the winner', () {

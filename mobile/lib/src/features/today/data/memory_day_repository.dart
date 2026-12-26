@@ -47,6 +47,7 @@ class MemoryDayRepository implements DayRepository {
 
   @override
   Future<RecordOutcome> record(CompletionEvent event) async {
+    checkEventId(event.id);
     final key = (event.ownerId, event.day, event.item);
     final current = _states[key];
     final outcome = decideOutcome(

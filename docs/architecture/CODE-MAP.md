@@ -920,6 +920,7 @@ flowchart LR
 ### mobile/lib/src/features/today/domain/rule_r2.dart
 
 - fn isEventId()
+- fn checkEventId()
 
 ### mobile/lib/src/features/today/domain/streak.dart
 

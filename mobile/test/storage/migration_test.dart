@@ -19,6 +19,7 @@ import 'generated_migrations/schema_v1.dart' as v1;
 import 'generated_migrations/schema_v2.dart' as v2;
 import 'generated_migrations/schema_v3.dart' as v3;
 import 'generated_migrations/schema_v4.dart' as v4;
+import '../support/event_ids.dart';
 
 /// Schema migrations, tested against the frozen schema of every version
 /// in `drift_schemas/`.
@@ -74,11 +75,11 @@ void main() {
           ),
         );
 
-    await event('e1', '2026-11-11', 1, done: true);
-    await state('2026-11-11', 'e1', 1, true);
-    await event('e2', '2026-11-12', 2, done: true);
-    await event('e3', '2026-11-12', 3, done: false, replaces: 'e2');
-    await state('2026-11-12', 'e3', 3, false);
+    await event(eid('e1'), '2026-11-11', 1, done: true);
+    await state('2026-11-11', eid('e1'), 1, true);
+    await event(eid('e2'), '2026-11-12', 2, done: true);
+    await event(eid('e3'), '2026-11-12', 3, done: false, replaces: eid('e2'));
+    await state('2026-11-12', eid('e3'), 3, false);
     await old
         .into(old.appSettings)
         .insert(
@@ -127,14 +128,18 @@ void main() {
       final events = await (database.select(
         database.completionEvents,
       )..orderBy([(t) => OrderingTerm.asc(t.counter)])).get();
-      expect(events.map((e) => e.id), <String>['e1', 'e2', 'e3']);
+      expect(events.map((e) => e.id), <String>[
+        eid('e1'),
+        eid('e2'),
+        eid('e3'),
+      ]);
       expect(events.map((e) => e.done), <bool>[true, true, false]);
       expect(events.map((e) => e.day), <String>[
         '2026-11-11',
         '2026-11-12',
         '2026-11-12',
       ]);
-      expect(events.last.replacesEventId, 'e2');
+      expect(events.last.replacesEventId, eid('e2'));
       expect(events.first.tappedAtUtcMs, 1794560000001);
       expect(events.first.utcOffsetMinutes, -300);
 
@@ -144,8 +149,8 @@ void main() {
       expect(
         states.map((s) => (s.day, s.done, s.latestEventId)),
         <(String, bool, String)>[
-          ('2026-11-11', true, 'e1'),
-          ('2026-11-12', false, 'e3'),
+          ('2026-11-11', true, eid('e1')),
+          ('2026-11-12', false, eid('e3')),
         ],
       );
 
@@ -167,12 +172,12 @@ void main() {
     final old = v2.DatabaseAtV2(schema.newConnection());
     await old.customStatement(
       'INSERT INTO completion_events VALUES '
-      "('e1', 'local-a', '2026-11-12', 'devotional', 1, 1, 1794483000000, "
+      "('${eid('e1')}', 'local-a', '2026-11-12', 'devotional', 1, 1, 1794483000000, "
       '-300, NULL)',
     );
     await old.customStatement(
       'INSERT INTO day_states VALUES '
-      "('local-a', '2026-11-12', 'devotional', 1, 'e1', 1)",
+      "('local-a', '2026-11-12', 'devotional', 1, '${eid('e1')}', 1)",
     );
     await old.customStatement(
       "INSERT INTO app_settings VALUES ('show_preview_points', 'true')",
@@ -206,9 +211,9 @@ void main() {
     expect((change.id, change.entryId, change.kind), ('c1', 'j1', 'save'));
     final event =
         (await database.select(database.completionEvents).get()).single;
-    expect((event.id, event.done), ('e1', true));
+    expect((event.id, event.done), (eid('e1'), true));
     final state = (await database.select(database.dayStates).get()).single;
-    expect((state.day, state.latestEventId), ('2026-11-12', 'e1'));
+    expect((state.day, state.latestEventId), ('2026-11-12', eid('e1')));
     final setting = (await database.select(database.appSettings).get()).single;
     expect((setting.key, setting.value), ('show_preview_points', 'true'));
 
@@ -232,7 +237,7 @@ void main() {
       'start_utc_offset_minutes, finished_at_utc_ms, '
       'finish_utc_offset_minutes, finish_event_id) VALUES '
       "('s1', ?, '2026-11-09', 'Forged', 1, 1, 'Full Body A: Back Squat', "
-      "'Core', 45, 1794272400000, -420, NULL, NULL, 's1-finish')",
+      "'Core', 45, 1794272400000, -420, NULL, NULL, '${eid('s1-finish')}')",
       <Object?>[owner],
     );
     await old.customStatement(
@@ -276,7 +281,7 @@ void main() {
     expect(session.title, 'Full Body A: Back Squat');
     expect(session.startedAtUtcMs, 1794272400000);
     expect(session.finishedAtUtcMs, isNull);
-    expect(session.finishEventId, 's1-finish');
+    expect(session.finishEventId, eid('s1-finish'));
     // The row was started without a mark and is not given one.
     expect(session.supersetPlaces, isNull);
 
@@ -524,12 +529,12 @@ void main() {
     final old = v2.DatabaseAtV2(NativeDatabase(file));
     await old.customStatement(
       'INSERT INTO completion_events VALUES '
-      "('e1', '$owner', '2026-11-12', 'devotional', 1, 1, 1794483000000, "
+      "('${eid('e1')}', '$owner', '2026-11-12', 'devotional', 1, 1, 1794483000000, "
       '-300, NULL)',
     );
     await old.customStatement(
       'INSERT INTO day_states VALUES '
-      "('$owner', '2026-11-12', 'devotional', 1, 'e1', 1)",
+      "('$owner', '2026-11-12', 'devotional', 1, '${eid('e1')}', 1)",
     );
     await old.customStatement(
       'INSERT INTO journal_entries (id, owner_id, day, created_at_utc_ms, '
@@ -614,7 +619,7 @@ void main() {
           .into(old.completionEvents)
           .insert(
             v4.CompletionEventsCompanion.insert(
-              id: 'e$i',
+              id: eid('e$i'),
               ownerId: 'local-a',
               day: '2026-12-10',
               item: 'devotional',
@@ -622,7 +627,7 @@ void main() {
               counter: i,
               tappedAtUtcMs: 1794560000000 + i,
               utcOffsetMinutes: -420,
-              replacesEventId: Value(i == 1 ? null : 'e${i - 1}'),
+              replacesEventId: Value(i == 1 ? null : eid('e${i - 1}')),
             ),
           );
     }
@@ -646,7 +651,7 @@ void main() {
       done: true,
       tappedAtUtc: DateTime.utc(2026, 12, 10, 12),
       utcOffset: Duration.zero,
-      replacesEventId: 'e2',
+      replacesEventId: eid('e2'),
       chainLength: 3,
     );
 
@@ -666,10 +671,10 @@ void main() {
       expect(
         events.map((e) => (e.id, e.chainLength, e.replacesEventId)),
         <(String, int?, String?)>[
-          ('e1', 1, null),
-          ('e2', 2, 'e1'),
-          (uuid('b'), 3, 'e2'),
-          (uuid('c'), 3, 'e2'),
+          (eid('e1'), 1, null),
+          (eid('e2'), 2, eid('e1')),
+          (uuid('b'), 3, eid('e2')),
+          (uuid('c'), 3, eid('e2')),
         ],
       );
       final record = await days.watchDay('local-a', day).first;
@@ -687,11 +692,11 @@ void main() {
     var raw = sqlite3.open(file.path);
     raw.execute(
       'CREATE TRIGGER stop BEFORE UPDATE ON completion_events '
-      "WHEN OLD.id = 'e3' BEGIN SELECT RAISE(ABORT, 'stopped'); END",
+      "WHEN OLD.id = '${eid('e3')}' BEGIN SELECT RAISE(ABORT, 'stopped'); END",
     );
     // A link the update puts right, to see whether a change was kept.
     raw.execute(
-      "UPDATE completion_events SET replaces_event_id = NULL WHERE id = 'e2'",
+      "UPDATE completion_events SET replaces_event_id = NULL WHERE id = '${eid('e2')}'",
     );
     raw.close();
 
@@ -719,7 +724,7 @@ void main() {
             'SELECT replaces_event_id FROM completion_events ORDER BY counter',
           )
           .map((row) => row.values.single),
-      <String?>[null, null, 'e2'],
+      <String?>[null, null, eid('e2')],
     );
     raw.execute('DROP TRIGGER stop');
     raw.close();
@@ -730,9 +735,9 @@ void main() {
       database.completionEvents,
     )..orderBy([(t) => OrderingTerm.asc(t.counter)])).get();
     expect(rows.map((r) => (r.id, r.chainLength, r.replacesEventId)), [
-      ('e1', 1, null),
-      ('e2', 2, 'e1'),
-      ('e3', 3, 'e2'),
+      (eid('e1'), 1, null),
+      (eid('e2'), 2, eid('e1')),
+      (eid('e3'), 3, eid('e2')),
     ]);
   });
 
@@ -770,29 +775,29 @@ void main() {
     // The rows of one box are written out of the order of their counters
     // (d3 before d2): the order they were tapped in is the counter's, never
     // the order the rows lie in.
-    await event('d1', 'devotional', 1, done: true);
-    await event('w1', 'workout', 2, done: true);
+    await event(eid('d1'), 'devotional', 1, done: true);
+    await event(eid('w1'), 'workout', 2, done: true);
     // A recheck stored before version 5 could name no event, or an older
     // one: the migration links it to the event before it in its box.
-    await event('d3', 'devotional', 5, done: true);
-    await event('d2', 'devotional', 3, done: false, replaces: 'd1');
-    await event('w2', 'workout', 4, done: false, replaces: 'w1');
-    await event('d4', 'devotional', 10, done: false, replaces: 'd2');
+    await event(eid('d3'), 'devotional', 5, done: true);
+    await event(eid('d2'), 'devotional', 3, done: false, replaces: eid('d1'));
+    await event(eid('w2'), 'workout', 4, done: false, replaces: eid('w1'));
+    await event(eid('d4'), 'devotional', 10, done: false, replaces: eid('d2'));
     // Another owner's events of the same day and box, their counters among
     // the first owner's: each owner's chain starts on its own.
-    await event('p1', 'devotional', 8, done: true, owner: 'local-b');
-    await event('p2', 'devotional', 9, done: false, owner: 'local-b');
+    await event(eid('p1'), 'devotional', 8, done: true, owner: 'local-b');
+    await event(eid('p2'), 'devotional', 9, done: false, owner: 'local-b');
     // Another day starts again at 1.
-    await event('n1', 'devotional', 6, done: true, day: '2026-12-11');
+    await event(eid('n1'), 'devotional', 6, done: true, day: '2026-12-11');
     // A link to an event of another item on the same day does not continue
     // that box's chain.
     await event(
-      'x1',
+      eid('x1'),
       'workout',
       7,
       done: true,
       day: '2026-12-11',
-      replaces: 'n1',
+      replaces: eid('n1'),
     );
     await old.close();
 
@@ -807,30 +812,165 @@ void main() {
       all
           .where((r) => r.ownerId == 'local-b')
           .map((r) => (r.id, r.chainLength, r.replacesEventId)),
-      [('p1', 1, null), ('p2', 2, 'p1')],
+      [(eid('p1'), 1, null), (eid('p2'), 2, eid('p1'))],
     );
     final rows = all.where((r) => r.ownerId == 'local-a');
     expect(rows.map((r) => (r.id, r.chainLength)), <(String, int)>[
-      ('d1', 1),
-      ('w1', 1),
-      ('d2', 2),
-      ('w2', 2),
-      ('d3', 3),
-      ('n1', 1),
-      ('x1', 1),
-      ('d4', 4),
+      (eid('d1'), 1),
+      (eid('w1'), 1),
+      (eid('d2'), 2),
+      (eid('w2'), 2),
+      (eid('d3'), 3),
+      (eid('n1'), 1),
+      (eid('x1'), 1),
+      (eid('d4'), 4),
     ]);
     expect(rows.map((r) => (r.id, r.replacesEventId)), <(String, String?)>[
-      ('d1', null),
-      ('w1', null),
-      ('d2', 'd1'),
-      ('w2', 'w1'),
-      ('d3', 'd2'),
-      ('n1', null),
-      ('x1', null),
+      (eid('d1'), null),
+      (eid('w1'), null),
+      (eid('d2'), eid('d1')),
+      (eid('w2'), eid('w1')),
+      (eid('d3'), eid('d2')),
+      (eid('n1'), null),
+      (eid('x1'), null),
       // It named d2, which skips d3: it is linked to d3.
-      ('d4', 'd3'),
+      (eid('d4'), eid('d3')),
     ]);
+  });
+
+  test('boxes checked, cleared and checked again before version 5, their '
+      'links missing or too old, show the same after the update, keep the '
+      'streak, and take the next tap; so they do after a reopen', () async {
+    final folder = await Directory.systemTemp.createTemp('fs-v5-boxes-');
+    addTearDown(() => folder.delete(recursive: true));
+    final file = File('${folder.path}${Platform.pathSeparator}db.sqlite');
+    const dec9 = LocalDate(2026, 12, 9);
+    const dec10 = LocalDate(2026, 12, 10);
+    final old = v4.DatabaseAtV4(NativeDatabase(file));
+    var counter = 0;
+    Future<void> box(
+      LocalDate day,
+      String item,
+      List<(String, bool, String?)> taps,
+    ) async {
+      for (final (name, done, replaces) in taps) {
+        counter++;
+        await old
+            .into(old.completionEvents)
+            .insert(
+              v4.CompletionEventsCompanion.insert(
+                id: eid(name),
+                ownerId: 'local-a',
+                day: day.iso,
+                item: item,
+                done: done ? 1 : 0,
+                counter: counter,
+                tappedAtUtcMs: 1794560000000 + counter,
+                utcOffsetMinutes: -420,
+                replacesEventId: Value(replaces == null ? null : eid(replaces)),
+              ),
+            );
+      }
+      final (last, done, _) = taps.last;
+      await old
+          .into(old.dayStates)
+          .insert(
+            v4.DayStatesCompanion.insert(
+              ownerId: 'local-a',
+              day: day.iso,
+              item: item,
+              done: done ? 1 : 0,
+              latestEventId: eid(last),
+              latestCounter: counter,
+            ),
+          );
+    }
+
+    // The second check names no event.
+    await box(dec9, 'devotional', [
+      ('a1', true, null),
+      ('a2', false, 'a1'),
+      ('a3', true, null),
+    ]);
+    // The second undo names the first check, not the second.
+    await box(dec10, 'devotional', [
+      ('b1', true, null),
+      ('b2', false, 'b1'),
+      ('b3', true, null),
+      ('b4', false, 'b1'),
+    ]);
+    await box(dec10, 'workout', [
+      ('c1', true, null),
+      ('c2', false, 'c1'),
+      ('c3', true, 'c1'),
+    ]);
+    await old.close();
+
+    var database = AppDatabase(NativeDatabase(file));
+    var days = DriftDayRepository(database);
+    Future<void> expectBoxes({required bool devotional10}) async {
+      final nine = await days.watchDay('local-a', dec9).first;
+      final ten = await days.watchDay('local-a', dec10).first;
+      expect(nine.isDone('devotional'), isTrue);
+      expect(ten.isDone('devotional'), devotional10);
+      expect(ten.isDone('workout'), isTrue);
+      // What the streak is counted from.
+      expect(await days.watchDoneByDay('local-a').first, {
+        dec9: {'devotional'},
+        dec10: {if (devotional10) 'devotional', 'workout'},
+      });
+    }
+
+    await expectBoxes(devotional10: false);
+    // An event from elsewhere makes each box be worked out again from the
+    // repaired links: another phone's shorter chain changes none of them.
+    CompletionEvent rival(String name, LocalDate day, String item, String on) =>
+        CompletionEvent(
+          id: eid(name),
+          ownerId: 'local-a',
+          day: day,
+          item: item,
+          done: false,
+          tappedAtUtc: DateTime.utc(2026, 12, 11),
+          utcOffset: Duration.zero,
+          replacesEventId: eid(on),
+          chainLength: 2,
+        );
+    expect(
+      await days.storeArrived('local-a', [
+        rival('r1', dec9, 'devotional', 'a1'),
+        rival('r2', dec10, 'devotional', 'b1'),
+        rival('r3', dec10, 'workout', 'c1'),
+      ]),
+      3,
+    );
+    await expectBoxes(devotional10: false);
+
+    expect(
+      await days.record(
+        CompletionEvent.complete(
+          id: eid('b5'),
+          ownerId: 'local-a',
+          item: 'devotional',
+          tappedAt: DateTime(2026, 12, 10, 20),
+          replacesEventId: eid('b4'),
+        ),
+      ),
+      RecordOutcome.applied,
+    );
+    await expectBoxes(devotional10: true);
+    await database.close();
+
+    database = AppDatabase(NativeDatabase(file));
+    addTearDown(database.close);
+    days = DriftDayRepository(database);
+    await expectBoxes(devotional10: true);
+    final last = (await days.eventsFor(
+      'local-a',
+      dec10,
+      'devotional',
+    )).singleWhere((e) => e.id == eid('b5'));
+    expect((last.chainLength, last.replacesEventId), (5, eid('b4')));
   });
 
   test('a version 5 file whose update was cut off before its number was '
@@ -843,7 +983,7 @@ void main() {
         .into(database.completionEvents)
         .insert(
           CompletionEventsCompanion.insert(
-            id: 'a1',
+            id: eid('a1'),
             ownerId: 'local-a',
             day: '2026-12-10',
             item: 'devotional',
@@ -857,7 +997,7 @@ void main() {
         .into(database.completionEvents)
         .insert(
           CompletionEventsCompanion.insert(
-            id: 'a2',
+            id: eid('a2'),
             ownerId: 'local-a',
             day: '2026-12-10',
             item: 'devotional',
@@ -865,7 +1005,7 @@ void main() {
             counter: 2,
             tappedAtUtcMs: 1794560000001,
             utcOffsetMinutes: -420,
-            replacesEventId: const Value('a1'),
+            replacesEventId: Value(eid('a1')),
             chainLength: const Value(2),
           ),
         );
@@ -879,8 +1019,8 @@ void main() {
       database.completionEvents,
     )..orderBy([(t) => OrderingTerm.asc(t.counter)])).get();
     expect(rows.map((r) => (r.id, r.chainLength, r.replacesEventId)), [
-      ('a1', 1, null),
-      ('a2', 2, 'a1'),
+      (eid('a1'), 1, null),
+      (eid('a2'), 2, eid('a1')),
     ]);
     final version = await database
         .customSelect('PRAGMA user_version')

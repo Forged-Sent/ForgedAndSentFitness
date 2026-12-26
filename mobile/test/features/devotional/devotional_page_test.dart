@@ -16,6 +16,7 @@ import 'package:forged_and_sent/src/features/devotional/presentation/devotional_
 import 'package:forged_and_sent/src/features/today/domain/completion_event.dart';
 import 'package:forged_and_sent/src/features/today/presentation/today_page.dart';
 
+import '../../support/event_ids.dart';
 import '../../support/fs_test_support.dart';
 
 const LocalDate _nov10 = LocalDate(2026, 11, 10);
@@ -1029,8 +1030,8 @@ void main() {
       replacesEventId: replaces,
     );
     // The app's first id in a test is e1, then e2, then e3.
-    final days = _IdTakenRepository(named: 'e2');
-    await days.record(other('e1'));
+    final days = _IdTakenRepository(named: eid('e2'));
+    await days.record(other(eid('e1')));
     final app = await pumpApp(tester, store: testStore(days: days));
     await openDevotional(tester);
     await scrollReaderToEnd(tester);

@@ -27,7 +27,8 @@ abstract interface class DayRepository {
   /// stored as replacing the event that sets the box at the moment of the
   /// write, whatever [CompletionEvent.replacesEventId] it was prepared with,
   /// and its chain length is one more than that event's, or 1 (rule R2),
-  /// so it is the box's winner and takes effect.
+  /// so it is the box's winner and takes effect. Fails, storing nothing, if
+  /// its id is not a lowercase UUID: R2 would never count such an event.
   Future<RecordOutcome> record(CompletionEvent event);
 
   /// Stores [events] that came from elsewhere (his other phones, through

@@ -49,7 +49,8 @@ class DriftDayRepository implements DayRepository {
   }
 
   @override
-  Future<RecordOutcome> record(CompletionEvent event) {
+  Future<RecordOutcome> record(CompletionEvent event) async {
+    checkEventId(event.id);
     return _db.transaction(() async {
       final stored = await _row(event.id);
       final current = await _stateRow(event.ownerId, event.day, event.item);

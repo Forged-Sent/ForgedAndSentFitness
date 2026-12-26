@@ -215,7 +215,7 @@ The rule:
 
 - **A provisional event is waiting, not wrong.** An event is never rejected because an earlier event in its chain has not arrived. Rejection comes only from a check that fails between two held events, or from a rejected event further up the chain.
 - **States are worked out again when an event arrives.** When a missing event arrives, every event whose chain leads back to it is checked again, in order from the arrival outward: each becomes confirmed, rejected, or stays provisional if something further up is still missing.
-- **A missing event can still come.** A device can only replace an event it holds, and it got that event from itself or from the server. So a missing event is either on the server already or still in the outbox of the device that made it, which sends it again. Until it comes, the events that wait for it do not count.
+- **A missing event can still come.** A device can only replace an event it holds, and it got that event from itself or from the server. So a missing event is either on the server already or still in the outbox of the device that made it, which sends it again. Until it comes, the events that wait for it do not count. This holds for an event that names an id a phone could have made. What to do with one that names a malformed id, which can never arrive, is open (record `2026-12-12-r2-an-event-that-names-a-malformed-id`); until it is answered such an event stays provisional.
 - **A device's own taps are confirmed on that device at once.** A tap replaces the event that sets the day state there, and only a confirmed event sets it.
 - An honest client cannot make a loop or a wrong chain length, because a tap can only name an event that already existed. The rejected state is there for a faulty or altered client.
 
@@ -237,7 +237,7 @@ The example. "Arrival order" is the order one device, or the server, receives th
 
 While an event is provisional, the answer on the way can differ from the final one. Once the same events are held, every device gives the same answer.
 
-**Cost and weakness.** One new column on the event row; the check, with its three states, on the phone and later in the Function; and a migration that fills the column for S1's rows by following the replacement links within each owner, date and item. S1's counter cannot be copied: it counts every event in the database, across all items, so an item's second event can hold counter 3. Within one item on one device, a higher counter does mean a longer chain. Weakness: when two devices tapped without seeing each other, the device with more taps wins, which is not always the later tap.
+**Cost and weakness.** One new column on the event row; the check, with its three states, on the phone and later in the Function; and a migration that first links each of S1's rows to the one stored before it within its owner, date and item, in counter order, and then fills the column by following those links (decided 2026-12-26, record `2026-12-16-fns-005-k102-links-from-before-version-5`, choice A). S1's counter cannot be copied: it counts every event in the database, across all items, so an item's second event can hold counter 3. Within one item on one device, a higher counter does mean a longer chain. Weakness: when two devices tapped without seeing each other, the device with more taps wins, which is not always the later tap.
 
 **Considered and not chosen:**
 
