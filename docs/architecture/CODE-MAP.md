@@ -346,7 +346,6 @@ flowchart LR
     N71 --> N60
     N71 --> N64
     N71 --> N73
-    N71 --> N74
     N71 --> N75
     N71 --> N76
     N72 --> N17
@@ -1051,9 +1050,12 @@ flowchart LR
 ### mobile/lib/src/features/workout/domain/workout_session.dart
 
 - class SessionSet
+- fn isWarmUp()
 - fn isBlank()
 - class RestState
 - class SessionExercise
+- fn labelOf()
+- fn canAddWarmUpSet()
 - fn hasRestTimer()
 - fn plannedSets()
 - fn canAddSet()
