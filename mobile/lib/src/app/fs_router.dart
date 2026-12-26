@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../core/local_date.dart';
 import '../design/fs_shell.dart';
 import '../features/devotional/presentation/devotional_page.dart';
+import '../features/fuel/presentation/fuel_page.dart';
 import '../features/journal/presentation/journal_entry_page.dart';
 import '../features/journal/presentation/journal_page.dart';
 import '../features/settings/presentation/settings_page.dart';
@@ -84,6 +85,7 @@ GoRouter buildFsRouter({
                     onOpenSettings: () =>
                         context.go(ShellDestinations.settingsPath),
                     onOpenTrain: () => context.go(ShellDestinations.trainPath),
+                    onOpenFuel: () => context.go(ShellDestinations.fuel.path),
                     onNewJournalEntry: () =>
                         context.go(ShellDestinations.journalNewPath),
                   );
@@ -198,6 +200,29 @@ GoRouter buildFsRouter({
                     GoRoute(
                       path: destination.path,
                       builder: (BuildContext context, GoRouterState state) {
+                        if (destination == ShellDestinations.fuel) {
+                          return FuelPage(
+                            title: destination.title,
+                            kicker: destination.kicker,
+                            actions: destination.actions,
+                            onSetGoal: () {
+                              final shell = StatefulNavigationShell.of(context);
+                              // A page he left open on Today is shown, not
+                              // closed: it may hold words he has not saved
+                              // (a journal entry, the box under the
+                              // reading), and going to Settings would put
+                              // Settings in its place. If that page is
+                              // Settings, it is where he meant to go.
+                              final today =
+                                  shell.route.branches.first.navigatorKey;
+                              if (today.currentState?.canPop() ?? false) {
+                                shell.goBranch(0);
+                              } else {
+                                context.go(ShellDestinations.settingsPath);
+                              }
+                            },
+                          );
+                        }
                         return TabPlaceholderPage(destination: destination);
                       },
                     ),

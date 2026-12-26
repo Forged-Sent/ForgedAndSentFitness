@@ -9,6 +9,7 @@ import 'package:forged_and_sent/src/design/fs_colors.dart';
 import 'package:forged_and_sent/src/design/fs_hero_header.dart';
 import 'package:forged_and_sent/src/design/fs_shell.dart';
 import 'package:forged_and_sent/src/features/devotional/presentation/devotional_page.dart';
+import 'package:forged_and_sent/src/features/fuel/presentation/fuel_page.dart';
 import 'package:forged_and_sent/src/features/journal/presentation/journal_page.dart';
 import 'package:forged_and_sent/src/features/settings/presentation/settings_page.dart';
 import 'package:forged_and_sent/src/features/today/presentation/today_page.dart';
@@ -88,6 +89,10 @@ void main() {
         expect(find.byType(JournalPage), findsOneWidget);
         expect(find.text('NOT BUILT YET'), findsNothing);
         expect(find.text('‹ BACK'), findsNothing);
+      } else if (label == 'Fuel') {
+        // Built ahead, not approved: water and "Fasting today".
+        expect(find.byType(FuelPage), findsOneWidget);
+        expect(find.text('NOT BUILT YET'), findsNothing);
       } else {
         expect(find.text('NOT BUILT YET'), findsOneWidget, reason: label);
         expect(
@@ -362,7 +367,11 @@ void main() {
     // and the button there opens the status page.
     await semanticsTap(tester, heroButton(FsHeroActionKind.profile));
     expect(find.byType(SettingsPage), findsOneWidget);
-    await semanticsTap(tester, find.widgetWithText(FsButton, 'BUILD STATUS'));
+    final status = find.widgetWithText(FsButton, 'BUILD STATUS');
+    // The Water goal card moved it below the first screen.
+    await tester.ensureVisible(status);
+    await tester.pumpAndSettle();
+    await semanticsTap(tester, status);
     expect(find.byType(FoundationHomeScreen), findsOneWidget);
 
     // Activating the tab he is on returns it to its first page, as a tap does.

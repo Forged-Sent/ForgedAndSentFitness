@@ -16,6 +16,8 @@ import 'package:forged_and_sent/src/core/local_date.dart';
 import 'package:forged_and_sent/src/design/fs_hero_header.dart';
 import 'package:forged_and_sent/src/features/devotional/data/devotional_library.dart';
 import 'package:forged_and_sent/src/features/devotional/presentation/devotional_page.dart';
+import 'package:forged_and_sent/src/features/fuel/data/memory_fuel_repository.dart';
+import 'package:forged_and_sent/src/features/fuel/domain/fuel_day.dart';
 import 'package:forged_and_sent/src/features/journal/data/memory_journal_repository.dart';
 import 'package:forged_and_sent/src/features/journal/domain/journal_entry.dart';
 import 'package:forged_and_sent/src/features/settings/data/settings_repository.dart';
@@ -342,6 +344,61 @@ Future<void> writeItDown(WidgetTester tester, String text) async {
   await tapVisible(tester, journalSave);
 }
 
+/// Fuel in memory, which can refuse to save and can hold a save until the
+/// test lets it go.
+class TestFuelRepository extends MemoryFuelRepository {
+  /// When true, every save throws.
+  bool failWrites = false;
+
+  /// When true, what he noted cannot be read.
+  bool failReads = false;
+
+  /// When true, his goal cannot be read.
+  bool failGoalReads = false;
+
+  /// From this day on, what he noted is still being read.
+  LocalDate? slowFrom;
+
+  Completer<void>? _held;
+
+  void hold() => _held = Completer<void>();
+
+  void release() {
+    _held?.complete();
+    _held = null;
+  }
+
+  Future<void> _write(Future<void> Function() write) async {
+    await _held?.future;
+    if (failWrites) throw StateError('The test refused this save.');
+    await write();
+  }
+
+  @override
+  Stream<FuelDay> watchDay(String ownerId, LocalDate day) => failReads
+      ? Stream<FuelDay>.error(StateError('The test refused this read.'))
+      : slowFrom != null && day.compareTo(slowFrom!) >= 0
+      ? StreamController<FuelDay>().stream
+      : super.watchDay(ownerId, day);
+
+  @override
+  Stream<int?> watchWaterGoal(String ownerId) => failGoalReads
+      ? Stream<int?>.error(StateError('The test refused this read.'))
+      : super.watchWaterGoal(ownerId);
+
+  @override
+  Future<void> changeWater(String ownerId, LocalDate day, int change) =>
+      _write(() => super.changeWater(ownerId, day, change));
+
+  @override
+  Future<void> setFasting(String ownerId, LocalDate day, bool fasting) =>
+      _write(() => super.setFasting(ownerId, day, fasting));
+
+  @override
+  Future<void> setWaterGoal(String ownerId, int? goalOz) =>
+      _write(() => super.setWaterGoal(ownerId, goalOz));
+}
+
 /// A store for a widget test. Its owner is `local-test`.
 LocalStore testStore({
   TestDayRepository? days,
@@ -351,6 +408,7 @@ LocalStore testStore({
   return LocalStore(
     ownerId: 'local-test',
     days: dayStore,
+    fuel: TestFuelRepository(),
     journal: journal ?? TestJournalRepository(),
     settings: MemorySettingsRepository(),
     workouts: TestWorkoutRepository(dayStore),

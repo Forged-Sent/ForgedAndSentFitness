@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import '../features/fuel/data/drift_fuel_repository.dart';
 import '../features/journal/data/drift_journal_repository.dart';
 import '../features/settings/data/settings_repository.dart';
 import '../features/today/data/drift_day_repository.dart';
@@ -32,6 +33,7 @@ Future<LocalStore> openLocalStoreIn(
   return LocalStore(
     ownerId: ownerId,
     days: days,
+    fuel: DriftFuelRepository(database),
     journal: DriftJournalRepository(database),
     settings: DriftSettingsRepository(database),
     workouts: DriftWorkoutRepository(database, days),

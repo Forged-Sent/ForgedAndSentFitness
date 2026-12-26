@@ -1,5 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../features/fuel/data/fuel_repository.dart';
+import '../features/fuel/data/memory_fuel_repository.dart';
 import '../features/journal/data/journal_repository.dart';
 import '../features/journal/data/memory_journal_repository.dart';
 import '../features/settings/data/settings_repository.dart';
@@ -14,6 +16,7 @@ class LocalStore {
   const LocalStore({
     required this.ownerId,
     required this.days,
+    required this.fuel,
     required this.journal,
     required this.settings,
     required this.workouts,
@@ -27,6 +30,7 @@ class LocalStore {
     return LocalStore(
       ownerId: ownerId,
       days: days,
+      fuel: MemoryFuelRepository(),
       journal: MemoryJournalRepository(),
       settings: MemorySettingsRepository(),
       workouts: MemoryWorkoutRepository(days),
@@ -38,6 +42,10 @@ class LocalStore {
   final String ownerId;
 
   final DayRepository days;
+
+  /// His water, his water goal and his fast days: private, on this device
+  /// only.
+  final FuelRepository fuel;
 
   /// His private journal (decision Q8: on this device only).
   final JournalRepository journal;
