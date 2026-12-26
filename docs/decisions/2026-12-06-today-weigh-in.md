@@ -2,14 +2,17 @@
 kind: decision
 decision_id: 2026-12-06-today-weigh-in
 title: Does Today have a weekly weigh-in, and where is his body weight kept?
-status: open
-decided_on:
+status: decided
+decided_on: 2026-12-26
 decided_by: maintainer
 recorded_from: the overnight run of 2026-12-06, drafting Today's remaining cards and boxes as a proposed section of FNS-002
 affects: FNS-002, FNS-004, FNS-005
 supersedes: none
 atlas_item: c-today-weigh
 code: Today-Q8
+option: B
+proposed_by: sfcsmithc-afk
+answer_number: 242
 ---
 
 ## Question
@@ -42,7 +45,9 @@ The app stores and asks for nothing about his body (FNS-004, approved), and Toda
 
 ## Answer
 
-Not answered yet.
+**B.** As A, but as a Weigh-In box that counts toward his ring on his Sabbath, as the prototype.
+
+Proposed by sfcsmithc-afk in [answer 242](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/242). Accepted by the maintainer on 2026-12-26.
 
 ## Consequences
 
@@ -53,3 +58,5 @@ This record does not decide progress photos (record `2026-12-06-today-progress-p
 ## Source
 
 Q8 on the Decisions page; FNS-004 ("Nothing about the body"); `AGENTS.md`; `seed/tasks.json` (`t_weigh`); the prototype v254 (`openWeigh`, `drawWeightChart`, `isWeighDay` in `versions/app-v254.html` on branch `app/v241-bold`), described here and not decided. Written as an open record by the overnight run of 2026-12-06 (decisions D1 and D4 of 2026-12-05), branch `claude/contract-today`.
+
+Recorded on 2026-12-26 by the workflow `decision-record.yml` from [answer 242](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/242), which sfcsmithc-afk posted and the maintainer accepted. It is decided only once the pull request that carries this change is merged.
