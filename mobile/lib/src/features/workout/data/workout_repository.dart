@@ -126,4 +126,15 @@ abstract interface class WorkoutRepository {
     required LocalDate before,
     required Iterable<String> movementIds,
   });
+
+  /// For each of [movementIds], the weight in pounds of the heaviest
+  /// working set the owner logged in a finished workout of a day before
+  /// [before], as `heaviestWorkingSets` counts them: done for reps, with a
+  /// weight above zero. Matched by movement id. A movement with none has no
+  /// entry. A workout he never finished does not count.
+  Future<Map<String, double>> heaviestBefore(
+    String ownerId, {
+    required LocalDate before,
+    required Iterable<String> movementIds,
+  });
 }
