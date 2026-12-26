@@ -51,10 +51,12 @@ final Finder _saveFailed = find.byKey(
 /// Finishes the workout, though it has blank sets.
 Future<void> _finishAnyway(WidgetTester tester) async {
   await _tapOnPage(tester, finishWorkoutButton);
-  await tester.tap(find.byKey(const ValueKey<String>('fs-finish-anyway')));
+  await tester.tap(find.byKey(_finishAnywayKey));
   await tester.pumpAndSettle();
   expect(lockedSummary, findsOneWidget);
 }
+
+const Key _finishAnywayKey = ValueKey<String>('fs-finish-anyway');
 
 Future<SessionExercise> _first(WidgetTester tester, AppHarness app) async =>
     (await app.savedSession(tester, _monday))!.exercises.first;
@@ -444,10 +446,34 @@ void main() {
       await typeNumber(tester, weightField(0, 0), '140');
       expect((await _first(tester, app)).sets.first.weightLb, 140);
       await tester.pumpAndSettle();
-      expect(
-        find.byKey(const ValueKey<String>('fs-workout-save-failed')),
-        findsNothing,
-      );
+      expect(_saveFailed, findsNothing);
+      await typeNumber(tester, repsField(0, 0), '5');
+      await _finishAnyway(tester);
+      final finished = await _first(tester, app);
+      expect(finished.movementId, 'Back Squat');
+      expect(finished.sets.first.weightLb, 140);
+    });
+
+    testWidgets('a swap that failed and is made after he left and came back '
+        'holds nothing up', (tester) async {
+      final app = await started(tester);
+      final workouts = app.store.workouts as TestWorkoutRepository;
+      workouts.failNextWrite = true;
+      await _swapSquat(tester);
+      // He picks it again, with the line that it failed out of his sight.
+      workouts.hold();
+      await _swapSquat(tester);
+      await tester.tap(find.text('‹ BACK'));
+      await tester.pumpAndSettle();
+      await tester.tap(trainTodayRow);
+      await tester.pumpAndSettle();
+      workouts.release();
+      await tester.pumpAndSettle();
+
+      expect((await _first(tester, app)).movementId, 'Goblet Squat');
+      expect(_saveFailed, findsNothing);
+      await _finishAnyway(tester);
+      expect((await _first(tester, app)).movementId, 'Goblet Squat');
     });
 
     test(
@@ -543,6 +569,18 @@ void main() {
       expect(first.movementId, 'Back Squat');
       expect(first.sets.first.reps, 5);
       await typeNumber(tester, weightField(0, 0), '135');
+
+      // He empties it again: he may still want the lift he picked, so the
+      // page says so again, and Finish waits.
+      await typeNumber(tester, repsField(0, 0), '');
+      await typeNumber(tester, weightField(0, 0), '');
+      expect((await _first(tester, app)).canSwap, isTrue);
+      await _tapOnPage(tester, finishWorkoutButton);
+      expect(find.byKey(_finishAnywayKey), findsNothing);
+      expect(_saveFailed, findsOneWidget);
+      await typeNumber(tester, repsField(0, 0), '5');
+      await typeNumber(tester, weightField(0, 0), '135');
+      expect(_saveFailed, findsNothing);
 
       // He did the lift he has: the swap that failed holds nothing up.
       await _finishAnyway(tester);

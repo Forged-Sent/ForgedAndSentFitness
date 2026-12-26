@@ -327,7 +327,10 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
     // One taken from an earlier opening may have been stored since, by a
     // later attempt of that page's: the queue knows, and it holds nothing
     // up any more.
-    final stored = _unsaved.where(_isSetChange).toSet().difference(failed);
+    final stored = _unsaved
+        .where((String c) => _isSetChange(c) || isSwapChange(c))
+        .toSet()
+        .difference(failed);
     if (earlier.isEmpty && stored.isEmpty) return;
     setState(() {
       _unsaved
@@ -401,7 +404,8 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
   /// answer for a change is the answer for what he entered last.
   void _track(String change, Future<bool> write) {
     final answer = write.then((bool saved) {
-      if (saved && _isSetChange(change)) _wentOnWithTheLift(change);
+      if (mounted && isSwapChange(change)) _wentOn.remove(change);
+      if (mounted && saved && _isSetChange(change)) _wentOnWithTheLift(change);
       // A second failure of the same change changes nothing on the page,
       // but it is drawn again all the same: see [_told].
       if (mounted && (_mark(change, saved: saved) || !saved)) setState(() {});
@@ -409,22 +413,44 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
     _answered = _answered.then((_) => answer);
   }
 
-  /// [change], to a set, is stored. If a swap of that set's lift had failed,
-  /// he has gone on with the lift he has, and the swap is no longer asked
-  /// for: with something entered it could not be made, and "Alt" is gone.
+  /// The swaps that failed, after which he went on with the lift he has: a
+  /// change to one of its sets is stored since. See [_somethingToSay].
+  final Set<String> _wentOn = <String>{};
+
+  /// [change], to a set, is stored.
   void _wentOnWithTheLift(String change) {
-    if (!mounted) return;
     for (final exercise in _session?.exercises ?? const <SessionExercise>[]) {
       if (!exercise.sets.any((SessionSet set) => _isChangeTo(set, change))) {
         continue;
       }
-      final swap = _swapChange(exercise);
-      if (!_unsaved.contains(swap)) return;
-      _writes.forget(<String>[swap]);
-      setState(() => _unsaved.remove(swap));
+      if (_unsaved.contains(_swapChange(exercise))) {
+        setState(() => _wentOn.add(_swapChange(exercise)));
+      }
       return;
     }
   }
+
+  /// Whether the page has to say that something did not save. Not of a swap
+  /// that failed where he has logged in the lift he has since: it could not
+  /// be made any more. If he empties the lift again, it is said again.
+  bool _somethingToSay(WorkoutSession? session) {
+    final settled = <String>{
+      for (final exercise in session?.exercises ?? const <SessionExercise>[])
+        if (!exercise.canSwap && _wentOn.contains(_swapChange(exercise)))
+          _swapChange(exercise),
+    };
+    return _unsaved.any((String change) => !settled.contains(change));
+  }
+
+  /// Whether a swap that failed keeps [session] from being finished: while
+  /// nothing is entered in the lift, the workout would be locked with one he
+  /// did not do.
+  bool _swapHoldsUp(WorkoutSession? session) =>
+      session != null &&
+      session.exercises.any(
+        (SessionExercise exercise) =>
+            exercise.canSwap && _unsaved.contains(_swapChange(exercise)),
+      );
 
   /// The failures he has been told of on this page, each with its attempt
   /// as [WorkoutWrites.failures] numbers them: those there were while the
@@ -496,13 +522,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
     // One of those may have failed after that page was left: it holds
     // Finish up here as it would have there, and the page says so.
     _takeEarlierFailures();
-    // A swap he asked for too, while nothing is entered in the lift: the
-    // workout would be locked with a lift he did not do.
-    final untouched = <String>{
-      for (final exercise in _session?.exercises ?? const <SessionExercise>[])
-        if (exercise.canSwap) _swapChange(exercise),
-    };
-    return !_unsaved.any((c) => _isSetChange(c) || untouched.contains(c));
+    return !_unsaved.any(_isSetChange);
   }
 
   /// Removes a row he added. See [_removing].
@@ -719,11 +739,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
         return;
       }
       if (!stored) {
-        // He is taken to the notice, and the box he was typing in goes
-        // back to what is stored, as it does when he leaves it.
-        setState(() => _busy = false);
-        FocusManager.instance.primaryFocus?.unfocus();
-        _toTop();
+        _toWhatDidNotSave();
         return;
       }
       answered = _answered;
@@ -746,6 +762,10 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
       }
       // He typed while the store was being read: wait for that too.
     } while (!identical(answered, _answered));
+    if (_swapHoldsUp(session)) {
+      _toWhatDidNotSave();
+      return;
+    }
     if (session == null ||
         session.finished ||
         (sessionId != null && session.id != sessionId)) {
@@ -785,6 +805,14 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
       _needsFixing = const <String>{};
       if (saved) _finished = finishing;
     });
+    _toTop();
+  }
+
+  /// Nothing is finished: he is taken to the notice, and the box he was
+  /// typing in goes back to what is stored, as it does when he leaves it.
+  void _toWhatDidNotSave() {
+    setState(() => _busy = false);
+    FocusManager.instance.primaryFocus?.unfocus();
     _toTop();
   }
 
@@ -954,7 +982,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
           color: colors.highlight,
           live: true,
         ),
-      if (_unsaved.isNotEmpty)
+      if (_somethingToSay(session))
         _Notice(
           workoutSaveFailedNotice,
           key: const ValueKey<String>('fs-workout-save-failed'),

@@ -176,6 +176,28 @@ void main() {
     }
   });
 
+  test('and so has every lift of the program on its own day, where "Alt" '
+      'stands', () {
+    for (final equipment in <String>[
+      'Full Gym',
+      'Dumbbells Only',
+      'Bodyweight Only',
+      'Home Gym (Barbell + Dumbbells)',
+    ]) {
+      for (final day in library.days) {
+        final held = <String>{for (final e in day.exercises) e.movementId};
+        for (final lift in held) {
+          if (!hasAlternates(lift, without: held)) continue;
+          expect(
+            groups(lift, equipment: equipment, without: held),
+            isNotEmpty,
+            reason: '$lift, day ${day.day}, $equipment',
+          );
+        }
+      }
+    }
+  });
+
   test('a movement the session holds already is left out, and a reason with '
       'nothing left goes', () {
     expect(

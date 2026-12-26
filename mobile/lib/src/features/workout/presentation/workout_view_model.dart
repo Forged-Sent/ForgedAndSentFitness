@@ -324,6 +324,8 @@ class WorkoutWrites {
 /// stored or he leaves the page that said so.
 String swapChange(String exerciseId) => 'swap:$exerciseId';
 
+bool isSwapChange(String change) => change.startsWith('swap:');
+
 /// The name the finish of a workout is known by while it is not stored, as
 /// a set's changes are by theirs ([SetChange]). It holds nothing up: nothing
 /// he entered is missing.
