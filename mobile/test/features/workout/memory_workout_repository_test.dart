@@ -16,14 +16,17 @@ class _SlowDays extends MemoryDayRepository {
   int recordCalls = 0;
 
   @override
-  Future<RecordOutcome> record(CompletionEvent event) async {
+  Future<RecordOutcome> record(
+    CompletionEvent event, {
+    bool alsoInState = false,
+  }) async {
     recordCalls++;
     await gate?.future;
     if (failNext) {
       failNext = false;
       throw StateError('The test refused this save.');
     }
-    return super.record(event);
+    return super.record(event, alsoInState: alsoInState);
   }
 }
 

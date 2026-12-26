@@ -104,10 +104,13 @@ class TestDayRepository extends MemoryDayRepository {
   bool get durable => true;
 
   @override
-  Future<RecordOutcome> record(CompletionEvent event) {
+  Future<RecordOutcome> record(
+    CompletionEvent event, {
+    bool alsoInState = false,
+  }) {
     saveAttempts++;
     if (failWrites) throw StateError('The test refused this save.');
-    return super.record(event);
+    return super.record(event, alsoInState: alsoInState);
   }
 }
 
@@ -165,6 +168,14 @@ class TestWorkoutRepository extends MemoryWorkoutRepository {
   /// goes on.
   bool failSingleSessionReads = false;
 
+  /// When true, a workout cannot be followed by its id.
+  bool failReadsById = false;
+
+  @override
+  Stream<WorkoutSession?> watchSessionById(String sessionId) => failReadsById
+      ? Stream<WorkoutSession?>.error(StateError('The test refused this read.'))
+      : super.watchSessionById(sessionId);
+
   Completer<void>? _held;
 
   /// From now on a change to a set waits, as it would behind a slow disk,
@@ -203,6 +214,12 @@ class TestWorkoutRepository extends MemoryWorkoutRepository {
       throw StateError('The test refused this read.');
     }
     return super.readSession(ownerId, day);
+  }
+
+  @override
+  Future<WorkoutSession?> readSessionById(String sessionId) async {
+    if (failSessionReads) throw StateError('The test refused this read.');
+    return super.readSessionById(sessionId);
   }
 
   @override
@@ -254,6 +271,11 @@ class TestWorkoutRepository extends MemoryWorkoutRepository {
     _refuse();
     return super.removeSet(setId);
   }
+
+  /// Discards the workout ahead of the writes [hold] keeps waiting, as
+  /// something other than this page would.
+  Future<bool> discardAheadOfHeld(String sessionId) =>
+      super.discardSession(sessionId);
 
   /// Discarding waits behind a slow disk, and is refused by [failWrites],
   /// like a change to a set.

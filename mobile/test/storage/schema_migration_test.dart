@@ -11,7 +11,6 @@ import 'package:forged_and_sent/src/storage/app_database.dart';
 import 'package:forged_and_sent/src/storage/native_storage.dart';
 import 'package:sqlite3/sqlite3.dart';
 
-import '../features/workout/workout_repository_contract.dart';
 import 'generated_migrations/schema.dart';
 import 'generated_migrations/schema_v1.dart' as v1;
 import '../support/event_ids.dart';
@@ -47,26 +46,26 @@ void main() {
 
     setUpAll(() => verifier = SchemaVerifier(GeneratedHelper()));
 
-    test('version 1 migrates to exactly the frozen version 5', () async {
+    test('version 1 migrates to exactly the frozen version 6', () async {
       final connection = await verifier.startAt(1);
       final database = AppDatabase(connection);
       addTearDown(database.close);
 
-      await verifier.migrateAndValidate(database, 5);
+      await verifier.migrateAndValidate(database, 6);
     });
 
     test(
-      'a new install is created at version 5 with the same schema',
+      'a new install is created at version 6 with the same schema',
       () async {
         final database = AppDatabase(NativeDatabase.memory());
         addTearDown(database.close);
 
-        await verifier.migrateAndValidate(database, 5);
+        await verifier.migrateAndValidate(database, 6);
 
         final version = await database
             .customSelect('PRAGMA user_version')
             .getSingle();
-        expect(version.read<int>('user_version'), 5);
+        expect(version.read<int>('user_version'), 6);
       },
     );
 
@@ -113,7 +112,7 @@ void main() {
 
       final database = AppDatabase(schema.newConnection());
       addTearDown(database.close);
-      await verifier.migrateAndValidate(database, 5);
+      await verifier.migrateAndValidate(database, 6);
 
       final event =
           (await database.select(database.completionEvents).get()).single;
@@ -164,7 +163,7 @@ void main() {
     // Read before this build touches the file again: the older build did
     // not lower the version it could not handle.
     final afterOlder = sqlite3.open(databaseFileFor(folder, ownerId).path);
-    expect(afterOlder.select('PRAGMA user_version').single.values.single, 5);
+    expect(afterOlder.select('PRAGMA user_version').single.values.single, 6);
     afterOlder.close();
 
     // This build opens the file again and finds everything.
@@ -230,7 +229,7 @@ void main() {
 
     final check = sqlite3.open(file.path);
     addTearDown(check.close);
-    expect(check.select('PRAGMA user_version').single.values.single, 5);
+    expect(check.select('PRAGMA user_version').single.values.single, 6);
   });
 
   test('an update to version 3 that was cut off before the new version '
@@ -239,35 +238,32 @@ void main() {
     addTearDown(() async {
       if (await folder.exists()) await folder.delete(recursive: true);
     });
-    final first = await openLocalStoreIn(folder, background: false);
-    final ownerId = first.ownerId;
-    await first.journal.apply(
-      JournalChange.save(
-        id: 'c1',
-        ownerId: ownerId,
-        entryId: 'j1',
-        text: 'Written before the update was cut off.',
-        source: JournalSource.pen,
-        at: DateTime(2026, 11, 19, 7),
-      ),
-    );
-    await first.close();
-
-    // Every workout table and index is in the file, and the version number
-    // still says 2: the step's transaction was committed and the phone died
-    // before the new number was written.
+    final ownerId = await loadOrCreateLocalProfileId(folder);
     final file = databaseFileFor(folder, ownerId);
-    final cut = sqlite3.open(file.path);
-    final workoutParts = cut.select(
-      "SELECT name FROM sqlite_master WHERE name LIKE 'workout_%' "
-      "AND type IN ('table', 'index') AND name NOT LIKE 'sqlite_%'",
-    );
-    expect(workoutParts, hasLength(7));
-    // Without what later versions added, as version 3 left it.
-    cut.execute('ALTER TABLE completion_events DROP COLUMN chain_length');
-    cut.execute('ALTER TABLE workout_sessions DROP COLUMN superset_places');
-    cut.execute('PRAGMA user_version = 2');
-    cut.close();
+
+    // Version 3 exactly as it was, and the version number still says 2: the
+    // step's transaction was committed and the phone died before the new
+    // number was written.
+    final schema = await SchemaVerifier(GeneratedHelper()).schemaAt(3);
+    schema.rawDatabase
+      ..execute(
+        'INSERT INTO journal_entries (id, owner_id, day, created_at_utc_ms, '
+        'utc_offset_minutes, body, body_format, source, prompt, revision) '
+        "VALUES ('j1', ?, '2026-11-19', 1795100400000, -420, "
+        "'Written before the update was cut off.', 'plain-v1', 'pen', '', 1)",
+        <Object?>[ownerId],
+      )
+      ..execute(
+        'INSERT INTO workout_sessions (id, owner_id, day, program, plan_day, '
+        'plan_week, title, session_type, minutes, started_at_utc_ms, '
+        "start_utc_offset_minutes, finish_event_id) VALUES ('s1', ?, "
+        "'2026-11-12', 'Forged', 1, 1, 'Full Body A', 'Core', 45, "
+        "1794500000000, -420, '${eid('s1-finish')}')",
+        <Object?>[ownerId],
+      )
+      ..execute('PRAGMA user_version = 2')
+      ..execute('VACUUM INTO ?', <Object?>[file.path])
+      ..close();
 
     // Twice: the first open finishes the update, the second finds it done.
     for (var launch = 0; launch < 2; launch++) {
@@ -276,12 +272,15 @@ void main() {
         (await store.journal.watchEntries(ownerId).first).single.text,
         'Written before the update was cut off.',
       );
+      final session = await store.workouts.readSessionById('s1');
+      expect(session!.title, 'Full Body A');
+      expect(session.sendState, isNull);
       await store.close();
     }
 
     final check = sqlite3.open(file.path);
     addTearDown(check.close);
-    expect(check.select('PRAGMA user_version').single.values.single, 5);
+    expect(check.select('PRAGMA user_version').single.values.single, 6);
   });
 
   test('an update to version 4 that was cut off before the new version '
@@ -291,35 +290,26 @@ void main() {
     addTearDown(() async {
       if (await folder.exists()) await folder.delete(recursive: true);
     });
-    final first = await openLocalStoreIn(folder, background: false);
-    final ownerId = first.ownerId;
-    await first.workouts.startSession(
-      newSession(
-        's1',
-        DateTime(2026, 11, 12, 18, 10),
-        owner: ownerId,
-        superset: <int>[0, 1],
-      ),
-    );
-    await first.close();
-
-    // The new column is in the file, and the version number still says 3:
-    // the step's transaction was committed and the phone died before the
-    // new number was written. Adding the column again would fail on every
-    // later launch.
+    final ownerId = await loadOrCreateLocalProfileId(folder);
     final file = databaseFileFor(folder, ownerId);
-    final cut = sqlite3.open(file.path);
-    expect(
-      cut.select(
-        "SELECT name FROM pragma_table_info('workout_sessions') "
-        "WHERE name = 'superset_places'",
-      ),
-      hasLength(1),
-    );
-    // Without what version 5 added, as version 4 left it.
-    cut.execute('ALTER TABLE completion_events DROP COLUMN chain_length');
-    cut.execute('PRAGMA user_version = 3');
-    cut.close();
+
+    // Version 4 exactly as it was, and the version number still says 3: the
+    // step's transaction was committed and the phone died before the new
+    // number was written. Adding the column again would fail on every later
+    // launch.
+    final schema = await SchemaVerifier(GeneratedHelper()).schemaAt(4);
+    schema.rawDatabase
+      ..execute(
+        'INSERT INTO workout_sessions (id, owner_id, day, program, plan_day, '
+        'plan_week, title, session_type, minutes, started_at_utc_ms, '
+        'start_utc_offset_minutes, finish_event_id, superset_places) VALUES '
+        "('s1', ?, '2026-11-12', 'Forged', 1, 1, 'Full Body A', 'Core', 45, "
+        "1794500000000, -420, '${eid('s1-finish')}', '0,1')",
+        <Object?>[ownerId],
+      )
+      ..execute('PRAGMA user_version = 3')
+      ..execute('VACUUM INTO ?', <Object?>[file.path])
+      ..close();
 
     // Twice: the first open finishes the update, the second finds it done.
     for (var launch = 0; launch < 2; launch++) {
@@ -329,12 +319,22 @@ void main() {
           .first)!;
       expect(session.id, 's1');
       expect(session.superset, <int>[0, 1]);
+      expect(session.sendState, isNull);
       await store.close();
     }
 
     final check = sqlite3.open(file.path);
+    // The table was made again without its key of one workout a day.
+    check.execute(
+      'INSERT INTO workout_sessions (id, owner_id, day, program, plan_day, '
+      'plan_week, title, session_type, minutes, started_at_utc_ms, '
+      "start_utc_offset_minutes, finish_event_id) SELECT 's2', owner_id, day, "
+      'program, plan_day, plan_week, title, session_type, minutes, '
+      "started_at_utc_ms, start_utc_offset_minutes, '${eid('s2-finish')}' "
+      'FROM workout_sessions',
+    );
     addTearDown(check.close);
-    expect(check.select('PRAGMA user_version').single.values.single, 5);
+    expect(check.select('PRAGMA user_version').single.values.single, 6);
   });
 
   test(
@@ -401,7 +401,7 @@ void main() {
 
       final check = sqlite3.open(file.path);
       addTearDown(check.close);
-      expect(check.select('PRAGMA user_version').single.values.single, 5);
+      expect(check.select('PRAGMA user_version').single.values.single, 6);
     },
   );
 }

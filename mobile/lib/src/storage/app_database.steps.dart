@@ -1464,11 +1464,385 @@ i1.GeneratedColumn<int> _column_56(String aliasedName) =>
       $customConstraints: 'NOT NULL DEFAULT 1',
       defaultValue: const i1.CustomExpression('1'),
     );
+
+final class Schema6 extends i0.VersionedSchema {
+  Schema6({required super.database}) : super(version: 6);
+  @override
+  late final List<i1.DatabaseSchemaEntity> entities = [
+    completionEvents,
+    dayStates,
+    appSettings,
+    journalEntries,
+    journalChanges,
+    workoutPlans,
+    workoutSessions,
+    workoutExercises,
+    workoutSets,
+    workoutSessionsOwnerDay,
+    workoutExercisesSession,
+    workoutExercisesMovement,
+    workoutSetsExercise,
+  ];
+  late final Shape11 completionEvents = Shape11(
+    source: i0.VersionedTable(
+      entityName: 'completion_events',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY(id)'],
+      columns: [
+        _column_0,
+        _column_1,
+        _column_2,
+        _column_3,
+        _column_4,
+        _column_5,
+        _column_6,
+        _column_7,
+        _column_8,
+        _column_56,
+        _column_57,
+        _column_58,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape1 dayStates = Shape1(
+    source: i0.VersionedTable(
+      entityName: 'day_states',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY(owner_id, day, item)'],
+      columns: [
+        _column_1,
+        _column_2,
+        _column_3,
+        _column_4,
+        _column_9,
+        _column_10,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape2 appSettings = Shape2(
+    source: i0.VersionedTable(
+      entityName: 'app_settings',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY("key")'],
+      columns: [_column_11, _column_12],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape3 journalEntries = Shape3(
+    source: i0.VersionedTable(
+      entityName: 'journal_entries',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY(id)'],
+      columns: [
+        _column_0,
+        _column_1,
+        _column_2,
+        _column_13,
+        _column_7,
+        _column_14,
+        _column_15,
+        _column_16,
+        _column_17,
+        _column_18,
+        _column_19,
+        _column_20,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape4 journalChanges = Shape4(
+    source: i0.VersionedTable(
+      entityName: 'journal_changes',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY(id)'],
+      columns: [
+        _column_0,
+        _column_1,
+        _column_21,
+        _column_22,
+        _column_20,
+        _column_5,
+        _column_23,
+        _column_7,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape12 workoutPlans = Shape12(
+    source: i0.VersionedTable(
+      entityName: 'workout_plans',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY(owner_id)'],
+      columns: [
+        _column_1,
+        _column_24,
+        _column_25,
+        _column_26,
+        _column_27,
+        _column_28,
+        _column_29,
+        _column_59,
+        _column_60,
+        _column_58,
+        _column_61,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape13 workoutSessions = Shape13(
+    source: i0.VersionedTable(
+      entityName: 'workout_sessions',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY(id)'],
+      columns: [
+        _column_0,
+        _column_1,
+        _column_2,
+        _column_24,
+        _column_30,
+        _column_31,
+        _column_32,
+        _column_33,
+        _column_34,
+        _column_35,
+        _column_36,
+        _column_37,
+        _column_38,
+        _column_39,
+        _column_55,
+        _column_62,
+        _column_58,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape7 workoutExercises = Shape7(
+    source: i0.VersionedTable(
+      entityName: 'workout_exercises',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY(id)'],
+      columns: [
+        _column_0,
+        _column_40,
+        _column_41,
+        _column_42,
+        _column_43,
+        _column_44,
+        _column_45,
+        _column_46,
+        _column_47,
+        _column_48,
+        _column_49,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape8 workoutSets = Shape8(
+    source: i0.VersionedTable(
+      entityName: 'workout_sets',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY(id)'],
+      columns: [
+        _column_0,
+        _column_50,
+        _column_41,
+        _column_51,
+        _column_52,
+        _column_53,
+        _column_54,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  final i1.Index workoutSessionsOwnerDay = i1.Index(
+    'workout_sessions_owner_day',
+    'CREATE INDEX workout_sessions_owner_day ON workout_sessions (owner_id, day)',
+  );
+  final i1.Index workoutExercisesSession = i1.Index(
+    'workout_exercises_session',
+    'CREATE INDEX workout_exercises_session ON workout_exercises (session_id)',
+  );
+  final i1.Index workoutExercisesMovement = i1.Index(
+    'workout_exercises_movement',
+    'CREATE INDEX workout_exercises_movement ON workout_exercises (movement_id)',
+  );
+  final i1.Index workoutSetsExercise = i1.Index(
+    'workout_sets_exercise',
+    'CREATE INDEX workout_sets_exercise ON workout_sets (exercise_id)',
+  );
+}
+
+class Shape11 extends i0.VersionedTable {
+  Shape11({required super.source, required super.alias}) : super.aliased();
+  i1.GeneratedColumn<String> get id =>
+      columnsByName['id']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get ownerId =>
+      columnsByName['owner_id']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get day =>
+      columnsByName['day']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get item =>
+      columnsByName['item']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<int> get done =>
+      columnsByName['done']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get counter =>
+      columnsByName['counter']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get tappedAtUtcMs =>
+      columnsByName['tapped_at_utc_ms']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get utcOffsetMinutes =>
+      columnsByName['utc_offset_minutes']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<String> get replacesEventId =>
+      columnsByName['replaces_event_id']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<int> get chainLength =>
+      columnsByName['chain_length']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<String> get sendState =>
+      columnsByName['send_state']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get refusalReason =>
+      columnsByName['refusal_reason']! as i1.GeneratedColumn<String>;
+}
+
+i1.GeneratedColumn<String> _column_57(String aliasedName) =>
+    i1.GeneratedColumn<String>(
+      'send_state',
+      aliasedName,
+      false,
+      type: i1.DriftSqlType.string,
+      $customConstraints: 'NOT NULL DEFAULT \'pending\'',
+      defaultValue: const i1.CustomExpression('\'pending\''),
+    );
+i1.GeneratedColumn<String> _column_58(String aliasedName) =>
+    i1.GeneratedColumn<String>(
+      'refusal_reason',
+      aliasedName,
+      true,
+      type: i1.DriftSqlType.string,
+      $customConstraints: 'NULL',
+    );
+
+class Shape12 extends i0.VersionedTable {
+  Shape12({required super.source, required super.alias}) : super.aliased();
+  i1.GeneratedColumn<String> get ownerId =>
+      columnsByName['owner_id']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get program =>
+      columnsByName['program']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get equipment =>
+      columnsByName['equipment']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<int> get restWeekday =>
+      columnsByName['rest_weekday']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<String> get liftWeekdays =>
+      columnsByName['lift_weekdays']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<int> get fourthDay =>
+      columnsByName['fourth_day']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<String> get startDay =>
+      columnsByName['start_day']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<int> get madeByApp =>
+      columnsByName['made_by_app']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<String> get sendState =>
+      columnsByName['send_state']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get refusalReason =>
+      columnsByName['refusal_reason']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get latestChangeId =>
+      columnsByName['latest_change_id']! as i1.GeneratedColumn<String>;
+}
+
+i1.GeneratedColumn<int> _column_59(String aliasedName) =>
+    i1.GeneratedColumn<int>(
+      'made_by_app',
+      aliasedName,
+      false,
+      type: i1.DriftSqlType.int,
+      $customConstraints: 'NOT NULL DEFAULT 1 CHECK (made_by_app IN (0, 1))',
+      defaultValue: const i1.CustomExpression('1'),
+    );
+i1.GeneratedColumn<String> _column_60(String aliasedName) =>
+    i1.GeneratedColumn<String>(
+      'send_state',
+      aliasedName,
+      false,
+      type: i1.DriftSqlType.string,
+      $customConstraints: 'NOT NULL DEFAULT \'none\'',
+      defaultValue: const i1.CustomExpression('\'none\''),
+    );
+i1.GeneratedColumn<String> _column_61(String aliasedName) =>
+    i1.GeneratedColumn<String>(
+      'latest_change_id',
+      aliasedName,
+      true,
+      type: i1.DriftSqlType.string,
+      $customConstraints: 'NULL',
+    );
+
+class Shape13 extends i0.VersionedTable {
+  Shape13({required super.source, required super.alias}) : super.aliased();
+  i1.GeneratedColumn<String> get id =>
+      columnsByName['id']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get ownerId =>
+      columnsByName['owner_id']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get day =>
+      columnsByName['day']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get program =>
+      columnsByName['program']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<int> get planDay =>
+      columnsByName['plan_day']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get planWeek =>
+      columnsByName['plan_week']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<String> get title =>
+      columnsByName['title']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get sessionType =>
+      columnsByName['session_type']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<int> get minutes =>
+      columnsByName['minutes']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get startedAtUtcMs =>
+      columnsByName['started_at_utc_ms']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get startUtcOffsetMinutes =>
+      columnsByName['start_utc_offset_minutes']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get finishedAtUtcMs =>
+      columnsByName['finished_at_utc_ms']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get finishUtcOffsetMinutes =>
+      columnsByName['finish_utc_offset_minutes']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<String> get finishEventId =>
+      columnsByName['finish_event_id']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get supersetPlaces =>
+      columnsByName['superset_places']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get sendState =>
+      columnsByName['send_state']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get refusalReason =>
+      columnsByName['refusal_reason']! as i1.GeneratedColumn<String>;
+}
+
+i1.GeneratedColumn<String> _column_62(String aliasedName) =>
+    i1.GeneratedColumn<String>(
+      'send_state',
+      aliasedName,
+      true,
+      type: i1.DriftSqlType.string,
+      $customConstraints: 'NULL',
+    );
 i0.MigrationStepWithVersion migrationSteps({
   required Future<void> Function(i1.Migrator m, Schema2 schema) from1To2,
   required Future<void> Function(i1.Migrator m, Schema3 schema) from2To3,
   required Future<void> Function(i1.Migrator m, Schema4 schema) from3To4,
   required Future<void> Function(i1.Migrator m, Schema5 schema) from4To5,
+  required Future<void> Function(i1.Migrator m, Schema6 schema) from5To6,
 }) {
   return (currentVersion, database) async {
     switch (currentVersion) {
@@ -1492,6 +1866,11 @@ i0.MigrationStepWithVersion migrationSteps({
         final migrator = i1.Migrator(database, schema);
         await from4To5(migrator, schema);
         return 5;
+      case 5:
+        final schema = Schema6(database: database);
+        final migrator = i1.Migrator(database, schema);
+        await from5To6(migrator, schema);
+        return 6;
       default:
         throw ArgumentError.value('Unknown migration from $currentVersion');
     }
@@ -1503,11 +1882,13 @@ i1.OnUpgrade stepByStep({
   required Future<void> Function(i1.Migrator m, Schema3 schema) from2To3,
   required Future<void> Function(i1.Migrator m, Schema4 schema) from3To4,
   required Future<void> Function(i1.Migrator m, Schema5 schema) from4To5,
+  required Future<void> Function(i1.Migrator m, Schema6 schema) from5To6,
 }) => i0.VersionedSchema.stepByStepHelper(
   step: migrationSteps(
     from1To2: from1To2,
     from2To3: from2To3,
     from3To4: from3To4,
     from4To5: from4To5,
+    from5To6: from5To6,
   ),
 );

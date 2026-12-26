@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../design/fs_hero_header.dart';
 import '../design/fs_icons.dart';
+import '../core/local_date.dart';
 
 /// One of the six top-level pages.
 @immutable
@@ -95,6 +96,11 @@ abstract final class ShellDestinations {
   /// The workout page of one local day, under Train. [isoDay] is the day as
   /// `YYYY-MM-DD`.
   static String workoutPath(String isoDay) => '$trainPath/workout/$isoDay';
+
+  /// The page of one workout of [day] by its id: a day can hold more than
+  /// one.
+  static String sessionPath(LocalDate day, String sessionId) =>
+      '${workoutPath(day.iso)}?session=${Uri.encodeQueryComponent(sessionId)}';
 
   static const ShellDestination train = ShellDestination(
     label: 'Train',

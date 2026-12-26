@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 
 import '../../../core/local_date.dart';
+import '../../../core/send_state.dart';
 import '../../../storage/app_database.dart';
 import '../domain/completion_event.dart';
 import '../domain/rule_r2.dart';
@@ -49,7 +50,10 @@ class DriftDayRepository implements DayRepository {
   }
 
   @override
-  Future<RecordOutcome> record(CompletionEvent event) async {
+  Future<RecordOutcome> record(
+    CompletionEvent event, {
+    bool alsoInState = false,
+  }) async {
     checkEventId(event.id);
     return _db.transaction(() async {
       final stored = await _row(event.id);
@@ -59,6 +63,7 @@ class DriftDayRepository implements DayRepository {
         event: event,
         idAlreadyStored: stored != null,
         current: current == null ? null : _state(current),
+        alsoInState: alsoInState,
       );
       if (outcome != RecordOutcome.applied) return outcome;
       // An id an event already held names as replaced is not new here: a
@@ -74,7 +79,11 @@ class DriftDayRepository implements DayRepository {
       // The tap replaces the event that sets the box at the moment of this
       // write, whatever it was prepared against, and its chain is one
       // longer (rule R2), so it is the box's winner and always takes effect.
-      final replaces = current?.latestEventId;
+      // A box that is done already and finished again ([DayRepository.record]'s
+      // alsoInState) has nothing to replace: the event starts its own chain.
+      final replaces = (current?.done ?? false) == event.done
+          ? null
+          : current?.latestEventId;
       final previous = replaces == null ? null : await _row(replaces);
       await _insert(
         event.withChain(
@@ -116,7 +125,8 @@ class DriftDayRepository implements DayRepository {
         if (event.chainLength == null) {
           throw ArgumentError.value(event.id, 'events', 'has no chain length');
         }
-        await _insert(event);
+        // The server holds it: it is where the event came from.
+        await _insert(event, sendState: SendState.uploaded);
         stored.add(event.id);
       }
       if (stored.isNotEmpty) await _settle(stored);
@@ -131,7 +141,10 @@ class DriftDayRepository implements DayRepository {
   /// Stores [event] at the next place in this database's order of events.
   /// SQLite runs one write transaction at a time, so two events cannot get
   /// the same place; the unique index would refuse it if they did.
-  Future<void> _insert(CompletionEvent event) async {
+  Future<void> _insert(
+    CompletionEvent event, {
+    SendState sendState = SendState.pending,
+  }) async {
     final highest = _db.completionEvents.counter.max();
     final last = await (_db.selectOnly(
       _db.completionEvents,
@@ -150,6 +163,7 @@ class DriftDayRepository implements DayRepository {
             utcOffsetMinutes: event.utcOffset.inMinutes,
             replacesEventId: Value(event.replacesEventId),
             chainLength: Value(event.chainLength!),
+            sendState: Value(sendState.name),
           ),
         );
   }

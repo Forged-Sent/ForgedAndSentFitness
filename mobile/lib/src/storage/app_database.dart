@@ -45,6 +45,15 @@ class CompletionEvents extends Table {
   /// which also links each event to the one before it in its box.
   IntColumn get chainLength => integer().withDefault(const Constant(1))();
 
+  /// Where the event stands in the outbox (schema version 6, S4a slice 4):
+  /// `pending`, `uploaded`, `refused` or `blocked`. Written with the event.
+  /// Nothing is sent yet; every event is pending until the sync worker
+  /// (slice 6) sends it.
+  TextColumn get sendState => text().withDefault(const Constant('pending'))();
+
+  /// Why the server refused it, when [sendState] is `refused`.
+  TextColumn get refusalReason => text().nullable()();
+
   @override
   Set<Column<Object>> get primaryKey => {id};
 }
@@ -214,6 +223,22 @@ class WorkoutPlans extends Table {
   /// day after a rest day.
   TextColumn get startDay => text()();
 
+  /// Whether the app made this plan by itself (schema version 6, S4a slice
+  /// 4, W3). A plan the app made is never sent over a plan his account
+  /// holds; a plan he set is.
+  BoolColumn get madeByApp => boolean().withDefault(const Constant(true))();
+
+  /// Where the plan stands in the outbox: `none`, `pending`, `uploaded` or
+  /// `refused`. Written with the plan.
+  TextColumn get sendState => text().withDefault(const Constant('none'))();
+
+  /// Why the server refused it, when [sendState] is `refused`.
+  TextColumn get refusalReason => text().nullable()();
+
+  /// The id of the plan's latest change he made (a lowercase UUID), sent
+  /// with it and read back to confirm it. Null for a plan the app made.
+  TextColumn get latestChangeId => text().nullable()();
+
   @override
   Set<Column<Object>> get primaryKey => {ownerId};
 }
@@ -224,7 +249,12 @@ class WorkoutPlans extends Table {
 /// for good, so it can be finished after midnight. It carries its own copy
 /// of what the plan said that day; nothing here points back into the plan,
 /// so changing the plan later cannot change a session.
+///
+/// Since schema version 6 a day can hold more than one session, so the key
+/// of one session per owner per day is gone; this index takes its place
+/// for the reads by owner and day, and allows more than one row.
 @DataClassName('WorkoutSessionRow')
+@TableIndex(name: 'workout_sessions_owner_day', columns: {#ownerId, #day})
 class WorkoutSessions extends Table {
   /// Client-generated UUID.
   TextColumn get id => text()();
@@ -266,14 +296,22 @@ class WorkoutSessions extends Table {
   /// existed (schema version 4): those are drawn with no group.
   TextColumn get supersetPlaces => text().nullable()();
 
+  /// Where a finished workout stands in the outbox (schema version 6, S4a
+  /// slice 4): `pending`, `uploaded`, `refused` or `blocked`, written in the
+  /// same transaction as the finish. Null while the workout is in progress:
+  /// nothing of a workout in progress is ever sent (W1).
+  TextColumn get sendState => text().nullable()();
+
+  /// Why the server refused it, when [sendState] is `refused`.
+  TextColumn get refusalReason => text().nullable()();
+
+  /// No key of one session per owner per day since schema version 6: a day
+  /// can hold a second workout, downloaded from his other phone or moved
+  /// from the signed-out profile (W1). Starting a workout still refuses a
+  /// second start that day; `startSession` checks, in one transaction with
+  /// its insert.
   @override
   Set<Column<Object>> get primaryKey => {id};
-
-  /// One session per owner per day.
-  @override
-  List<Set<Column<Object>>> get uniqueKeys => [
-    {ownerId, day},
-  ];
 }
 
 /// One exercise of a session, as the plan prescribed it when the session
@@ -362,6 +400,9 @@ class WorkoutSets extends Table {
 /// 5. Each completion event's chain length, for rule R2 (S4a slice 3).
 ///    The events already there are also linked again, each to the one
 ///    before it in its box: the one step that changes stored rows.
+/// 6. What sync needs on the phone (S4a slice 4): the send state of each
+///    event and of each finished workout, the plan's mark, send state and
+///    latest change, and no key of one session per day.
 ///
 /// Each version's schema is frozen in `drift_schemas/`, and the tests in
 /// `test/storage/` prove that a file of every earlier version opens in this
@@ -383,7 +424,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
   @override
-  int get schemaVersion => 5;
+  int get schemaVersion => 6;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -507,6 +548,65 @@ final _upgradeSteps = migrationSteps(
           Variable<String>(id),
         ],
       );
+    }
+  },
+  // S4a slice 4 (schema version 6, after slice 3's version 5). Every event
+  // already in the file is pending, and so is every workout already finished: they are sent at his first sign-in.
+  // A workout in progress has no send state. Every plan already in the file
+  // is marked as made by the app, since no screen changes a plan yet, with
+  // nothing to send. The sessions table is made again without its key of
+  // one session per owner per day; its rows, and the exercises that name
+  // them, are kept as they are. Each part leaves alone what is already
+  // there, so a step that was cut off finishes on the next launch.
+  from5To6: (Migrator m, Schema6 schema) async {
+    final events = schema.completionEvents;
+    for (final column in <GeneratedColumn<Object>>[
+      events.sendState,
+      events.refusalReason,
+    ]) {
+      if (!await _hasColumn(m.database, events.actualTableName, column.name)) {
+        await m.addColumn(events, column);
+      }
+    }
+    final plans = schema.workoutPlans;
+    for (final column in <GeneratedColumn<Object>>[
+      plans.madeByApp,
+      plans.sendState,
+      plans.refusalReason,
+      plans.latestChangeId,
+    ]) {
+      if (!await _hasColumn(m.database, plans.actualTableName, column.name)) {
+        await m.addColumn(plans, column);
+      }
+    }
+    final sessions = schema.workoutSessions;
+    if (!await _hasColumn(
+      m.database,
+      sessions.actualTableName,
+      sessions.sendState.name,
+    )) {
+      // Made again with the new columns and without the key; every row is
+      // copied, its new columns empty.
+      await m.alterTable(
+        TableMigration(
+          sessions,
+          newColumns: [sessions.sendState, sessions.refusalReason],
+        ),
+      );
+      await m.database.customStatement(
+        "UPDATE workout_sessions SET send_state = 'pending' "
+        'WHERE finished_at_utc_ms IS NOT NULL AND send_state IS NULL',
+      );
+    }
+    // The index that takes the key's place, for the reads by owner and
+    // day. After the rebuild, and on its own, so a step cut off between
+    // the two still gets it on the next launch.
+    if (!await _exists(
+      m.database,
+      'index',
+      schema.workoutSessionsOwnerDay.entityName,
+    )) {
+      await m.createIndex(schema.workoutSessionsOwnerDay);
     }
   },
 );
