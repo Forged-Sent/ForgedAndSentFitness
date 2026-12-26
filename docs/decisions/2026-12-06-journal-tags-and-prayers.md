@@ -2,14 +2,17 @@
 kind: decision
 decision_id: 2026-12-06-journal-tags-and-prayers
 title: Can he tag his journal entries, and keep a list of what he is praying for?
-status: open
-decided_on:
+status: decided
+decided_on: 2026-12-26
 decided_by: maintainer
 recorded_from: the overnight run of 2026-12-06, drafting the rest of the journal as a proposed section of FNS-003
 affects: FNS-003
 supersedes: none
 atlas_item: c-journal-tags
 code: Journal-Q7
+option: A
+proposed_by: sfcsmithc-afk
+answer_number: 219
 ---
 
 ## Question
@@ -44,7 +47,9 @@ Sharing an entry with a mentor, as the prototype's "Share with my Paul" does, is
 
 ## Answer
 
-Not answered yet.
+**A.** Eight tags he picks himself, as the prototype has them; an entry tagged Prayer is listed under Praying for until he marks it answered, then under Answered with the date; nothing reads his words to suggest a tag.
+
+Proposed by sfcsmithc-afk in [answer 219](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/219). Accepted by the maintainer on 2026-12-26.
 
 ## Consequences
 
@@ -55,3 +60,5 @@ This record does not decide search (proposed in the section), export or the Sabb
 ## Source
 
 FNS-003 (`docs/features/private-journal/`); Q8 on the Decisions page; `AGENTS.md`; the maintainer's D3a of 2026-11-30 (Paul and Timothy archived); the prototype v254 (`JR_TAGS`, `openJournal`, `drawJournalPage`, `PRAY_RX` in `versions/app-v254.html` on branch `app/v241-bold`), described here and not decided. Written as an open record by the overnight run of 2026-12-06 (decisions D1 and D4 of 2026-12-05), branch `claude/contract-journal`.
+
+Recorded on 2026-12-26 by the workflow `decision-record.yml` from [answer 219](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/219), which sfcsmithc-afk posted and the maintainer accepted. It is decided only once the pull request that carries this change is merged.

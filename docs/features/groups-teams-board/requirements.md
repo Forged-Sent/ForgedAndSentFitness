@@ -36,6 +36,8 @@ Groups, teams, scoring and the board: a man joins a group, the server turns his 
 | ADR-0008, membership documents authorize | It stays Proposed until S4b starts (decided 2026-11-19). Whether it becomes Accepted is one of the first things S4b settles |
 | Q5, points on screen | Hidden until server scoring exists |
 | The ordering rule | R2, decided 2026-11-19; see S4a |
+| Steps, who sees them | His group may see his daily step count once groups exist (record [`2026-12-06-health-who-sees`](../../decisions/2026-12-06-health-who-sees.md), C, decided 2026-12-26). Nothing else from the steps contract (FNS-021) is shown |
+| Steps and scoring | The Steps box and a step bonus, worked out on the server from the daily count, with a cap this rule set (B2) sets (record [`2026-12-06-health-scoring`](../../decisions/2026-12-06-health-scoring.md), C, decided 2026-12-26). It is an exception to the 2026-10-27 rule that private data never scores by default, for steps only; the bonus needs a step goal that is a number (record `2026-12-06-steps-goal`, open) |
 | Standing rules | Group and role authorization is enforced server-side. Scoreboards are server-authoritative. No scoring of spiritual quality and no points for eating less (`AGENTS.md`) |
 
 ## Parked questions

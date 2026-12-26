@@ -2,14 +2,17 @@
 kind: decision
 decision_id: 2026-12-06-journal-on-this-day
 title: Does his journal bring back what he wrote a year or a month ago today?
-status: open
-decided_on:
+status: decided
+decided_on: 2026-12-26
 decided_by: maintainer
 recorded_from: the overnight run of 2026-12-06, drafting the rest of the journal as a proposed section of FNS-003, from the Codex review of pull request 134
 affects: FNS-003
 supersedes: none
 atlas_item: c-journal-otd
 code: Journal-Q5
+option: A
+proposed_by: sfcsmithc-afk
+answer_number: 267
 ---
 
 ## Question
@@ -42,7 +45,9 @@ The Journal page lists his entries newest first and brings nothing back by itsel
 
 ## Answer
 
-Not answered yet.
+**A.** On the Journal page only, a line with the date and a "Read it" button, showing none of his words until he taps.
+
+Proposed by sfcsmithc-afk in [answer 267](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/267). Accepted by the maintainer on 2026-12-26.
 
 ## Consequences
 
@@ -53,3 +58,5 @@ This record does not decide search, tags or notifications, and it does not appro
 ## Source
 
 FNS-003; the prototype v254 (`drawJournalPage` in `versions/app-v254.html` on branch `app/v241-bold`), described here and not decided. Found by the Codex review of pull request 134 and written as an open record by the overnight run of 2026-12-06 (decisions D1 and D4 of 2026-12-05), branch `claude/contract-journal`.
+
+Recorded on 2026-12-26 by the workflow `decision-record.yml` from [answer 267](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/267), which sfcsmithc-afk posted and the maintainer accepted. It is decided only once the pull request that carries this change is merged.

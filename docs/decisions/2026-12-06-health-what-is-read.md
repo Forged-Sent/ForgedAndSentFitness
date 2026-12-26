@@ -2,14 +2,17 @@
 kind: decision
 decision_id: 2026-12-06-health-what-is-read
 title: What does the app read from the phone's health store?
-status: open
-decided_on:
+status: decided
+decided_on: 2026-12-26
 decided_by: maintainer
 recorded_from: the overnight run of 2026-12-06, drafting the proposed contract FNS-021 (steps and health data)
 affects: FNS-021, FNS-002, FNS-004
 supersedes: none
 atlas_item: c-steps-read
 code: Steps-Q3
+option: B
+proposed_by: sfcsmithc-afk
+answer_number: 263
 ---
 
 ## Question
@@ -42,7 +45,9 @@ The app reads nothing from Apple Health on iOS or Health Connect on Android, and
 
 ## Answer
 
-Not answered yet.
+**B.** The step count of the day only, after he allows it, read on the phone; he can still type a number if he does not allow it.
+
+Proposed by sfcsmithc-afk in [answer 263](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/263). Accepted by the maintainer on 2026-12-26.
 
 ## Consequences
 
@@ -53,3 +58,5 @@ This record does not decide what is kept (`2026-12-06-health-what-is-kept`), who
 ## Source
 
 FNS-002 (Today's boxes); FNS-004 (the Workout box); Q8 on the Decisions page; `AGENTS.md`; the prototype v254 (`HEALTH_TYPES`, `toggleHealth`, `refreshHealth`, the health bridge note, `openSteps` in `versions/app-v254.html` on branch `app/v241-bold`), described here and not decided; the CARP `health` package's documentation on HealthKit read access (read through Context7 on 2026-12-06). Written as an open record by the overnight run of 2026-12-06 (decisions D1 and D4 of 2026-12-05), branch `claude/contract-steps`.
+
+Recorded on 2026-12-26 by the workflow `decision-record.yml` from [answer 263](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/263), which sfcsmithc-afk posted and the maintainer accepted. It is decided only once the pull request that carries this change is merged.
