@@ -75,10 +75,6 @@ String _restChange(SessionExercise exercise) => 'rest:${exercise.id}';
 /// not wait for it.
 String _rowsChange(SessionExercise exercise) => 'rows:${exercise.id}';
 
-/// Putting another lift in an exercise's place. Not a change to what a set
-/// holds: it is only done while every set is empty.
-String _swapChange(SessionExercise exercise) => swapChange(exercise.id);
-
 /// How the name of every change to what a set holds begins: its reps or
 /// seconds, its weight, its tick. These are what a finished workout keeps,
 /// so Finish waits for them; a rest timer's change is not one.
@@ -89,12 +85,6 @@ bool _isSetChange(String change) => change.startsWith(_setChange);
 /// be stored and has not been stored since.
 bool _unsavedIn(Set<String> unsaved, SessionSet set) =>
     unsaved.contains(_repsChange(set)) || unsaved.contains(_weightChange(set));
-
-/// Whether [change] is one to what [set] holds.
-bool _isChangeTo(SessionSet set, String change) =>
-    change == _repsChange(set) ||
-    change == _weightChange(set) ||
-    change == _tickChange(set);
 
 /// The largest numbers a set accepts: the prototype's limits.
 const double _maxReps = 999;
@@ -260,7 +250,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
     super.initState();
     _openedOn = ref.read(todayDateProvider);
     _writes = ref.read(workoutWritesProvider);
-    _writes.swapping.addListener(_swappingChanged);
+    _writes.picks.addListener(_picksChanged);
     _writes.finishing.addListener(_finishingChanged);
     _scroll.addListener(_checkTold);
     _lifecycle;
@@ -327,10 +317,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
     // One taken from an earlier opening may have been stored since, by a
     // later attempt of that page's: the queue knows, and it holds nothing
     // up any more.
-    final stored = _unsaved
-        .where((String c) => _isSetChange(c) || isSwapChange(c))
-        .toSet()
-        .difference(failed);
+    final stored = _unsaved.where(_isSetChange).toSet().difference(failed);
     if (earlier.isEmpty && stored.isEmpty) return;
     setState(() {
       _unsaved
@@ -365,8 +352,9 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
     });
   }
 
-  /// A swap began or was answered, on this page or on an earlier opening.
-  void _swappingChanged() {
+  /// A lift was picked, or what became of it is known, on this page or on an
+  /// earlier opening.
+  void _picksChanged() {
     if (!mounted) return;
     setState(() {});
     // Answered on an earlier opening, perhaps because something he typed
@@ -380,7 +368,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
     // failed in the moment he left, or while the line that says so was out
     // of his sight, is not.
     _writes
-      ..swapping.removeListener(_swappingChanged)
+      ..picks.removeListener(_picksChanged)
       ..finishing.removeListener(_finishingChanged)
       ..forgetTold(_told);
     _lifecycle.dispose();
@@ -404,53 +392,12 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
   /// answer for a change is the answer for what he entered last.
   void _track(String change, Future<bool> write) {
     final answer = write.then((bool saved) {
-      if (mounted && isSwapChange(change)) _wentOn.remove(change);
-      if (mounted && saved && _isSetChange(change)) _wentOnWithTheLift(change);
       // A second failure of the same change changes nothing on the page,
       // but it is drawn again all the same: see [_told].
       if (mounted && (_mark(change, saved: saved) || !saved)) setState(() {});
     });
     _answered = _answered.then((_) => answer);
   }
-
-  /// The swaps that failed, after which he went on with the lift he has: a
-  /// change to one of its sets is stored since. See [_somethingToSay].
-  final Set<String> _wentOn = <String>{};
-
-  /// [change], to a set, is stored.
-  void _wentOnWithTheLift(String change) {
-    for (final exercise in _session?.exercises ?? const <SessionExercise>[]) {
-      if (!exercise.sets.any((SessionSet set) => _isChangeTo(set, change))) {
-        continue;
-      }
-      if (_unsaved.contains(_swapChange(exercise))) {
-        setState(() => _wentOn.add(_swapChange(exercise)));
-      }
-      return;
-    }
-  }
-
-  /// Whether the page has to say that something did not save. Not of a swap
-  /// that failed where he has logged in the lift he has since: it could not
-  /// be made any more. If he empties the lift again, it is said again.
-  bool _somethingToSay(WorkoutSession? session) {
-    final settled = <String>{
-      for (final exercise in session?.exercises ?? const <SessionExercise>[])
-        if (!exercise.canSwap && _wentOn.contains(_swapChange(exercise)))
-          _swapChange(exercise),
-    };
-    return _unsaved.any((String change) => !settled.contains(change));
-  }
-
-  /// Whether a swap that failed keeps [session] from being finished: while
-  /// nothing is entered in the lift, the workout would be locked with one he
-  /// did not do.
-  bool _swapHoldsUp(WorkoutSession? session) =>
-      session != null &&
-      session.exercises.any(
-        (SessionExercise exercise) =>
-            exercise.canSwap && _unsaved.contains(_swapChange(exercise)),
-      );
 
   /// The failures he has been told of on this page, each with its attempt
   /// as [WorkoutWrites.failures] numbers them: those there were while the
@@ -623,9 +570,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
       final lift = await showSwapDialog(context, exercise.name, groups);
       if (!mounted || lift == null || _boxesClosed(session)) return;
       // Until the page shows it, the rows of the old lift take nothing.
-      final write = _model.swap(exercise, lift);
-      _track(_swapChange(exercise), write);
-      await write;
+      await _model.swap(exercise, lift);
       // Where something he typed before did not save, on this page or on an
       // earlier opening of it, the lift was kept for it: the page says so.
       _takeEarlierFailures();
@@ -634,11 +579,23 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
     }
   }
 
+  /// The lift he picked in [exercise]'s place, unless it stands there.
+  SwapPick? _pickFor(SessionExercise exercise) {
+    final pick = _writes.picks.value[exercise.id];
+    return pick == null || pick.movementId == exercise.movementId ? null : pick;
+  }
+
   /// True from his pick until the page shows the lift he picked in
-  /// [exercise]'s place, or the answer is that it was not swapped.
+  /// [exercise]'s place, or the answer is that it was not put there.
   bool _swapPending(SessionExercise exercise) {
-    final picked = _writes.swapping.value[exercise.id];
-    return picked != null && picked != exercise.movementId;
+    final pick = _pickFor(exercise);
+    return pick != null && pick.state != SwapState.notMade;
+  }
+
+  /// The name of the lift he picked in [exercise]'s place and did not get.
+  String? _notMade(SessionExercise exercise) {
+    final pick = _pickFor(exercise);
+    return pick?.state == SwapState.notMade ? pick!.name : null;
   }
 
   /// True while the list of swaps is being read or is open.
@@ -762,15 +719,33 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
       }
       // He typed while the store was being read: wait for that too.
     } while (!identical(answered, _answered));
-    if (_swapHoldsUp(session)) {
-      _toWhatDidNotSave();
-      return;
-    }
     if (session == null ||
         session.finished ||
         (sessionId != null && session.id != sessionId)) {
       setState(() => _busy = false);
       return;
+    }
+    // The workout would be locked with a lift he picked another one for: that
+    // is his to say, wherever on the page he is and whatever is in its rows.
+    final notMade = _writes.notMade(session);
+    if (notMade.isNotEmpty) {
+      final keep = await showFsDialog<bool>(
+        context,
+        builder: (BuildContext context) => _NotSwappedDialog(
+          lifts: <({String has, String picked})>[
+            for (final (:exercise, :pick) in notMade)
+              (has: exercise.name, picked: pick.name),
+          ],
+        ),
+      );
+      if (!mounted) return;
+      if (keep != true) {
+        setState(() => _busy = false);
+        return;
+      }
+      for (final (:exercise, pick: _) in notMade) {
+        _writes.keepLift(exercise.id);
+      }
     }
     final check = checkBeforeFinish(session);
     if (check.fixes.isNotEmpty) {
@@ -880,8 +855,11 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
     final alertsOff = ref.watch(restAlertsOffProvider).value ?? false;
     final alertsLate = ref.watch(restAlertsLateProvider).value ?? false;
     final colors = FsColors.of(context);
-    // Asked for only once a workout is in progress, and never waited for.
-    final library = (view?.live ?? false)
+    // Asked for only while a lift can still be swapped, and never waited for:
+    // see [_offersSwap].
+    final library =
+        (view?.live ?? false) &&
+            view!.session!.exercises.any((SessionExercise e) => e.canSwap)
         ? ref.watch(workoutLibraryProvider).value
         : null;
 
@@ -982,7 +960,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
           color: colors.highlight,
           live: true,
         ),
-      if (_somethingToSay(session))
+      if (_unsaved.isNotEmpty)
         _Notice(
           workoutSaveFailedNotice,
           key: const ValueKey<String>('fs-workout-save-failed'),
@@ -1095,6 +1073,8 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
               onSwap: _offersSwap(session, session.exercises[i], library)
                   ? () => _swap(session, session.exercises[i])
                   : null,
+              notMade: _notMade(session.exercises[i]),
+              onKeep: () => _writes.keepLift(session.exercises[i].id),
               closed:
                   _boxesClosed(session) || _swapPending(session.exercises[i]),
               model: _model,
@@ -1586,6 +1566,8 @@ class _LiveExercise extends StatelessWidget {
     required this.unsaved,
     required this.onRemove,
     required this.onSwap,
+    required this.notMade,
+    required this.onKeep,
     required this.closed,
     required this.model,
     required this.track,
@@ -1617,6 +1599,13 @@ class _LiveExercise extends StatelessWidget {
   /// "Alt" is not offered.
   final VoidCallback? onSwap;
 
+  /// The lift he picked in this one's place, if it was not put there and he
+  /// has not said that he keeps this one.
+  final String? notMade;
+
+  /// He keeps this lift.
+  final VoidCallback onKeep;
+
   /// True while the workout is being finished, or another lift is on its
   /// way into this one's place: the set boxes, the tick,
   /// "Add set", "Remove" and "Alt" take nothing.
@@ -1647,6 +1636,30 @@ class _LiveExercise extends StatelessWidget {
       prescription: exercise.prescription,
       supersetLabel: supersetLabel,
       children: <Widget>[
+        if (notMade != null) ...<Widget>[
+          const SizedBox(height: 6),
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              '$notMade did not save. This is still ${exercise.name}.',
+              key: ValueKey<String>('fs-swap-not-made-$index'),
+              style: FsText.bodySmall.copyWith(color: colors.danger),
+            ),
+          ),
+          const SizedBox(height: 6),
+          _Closed(
+            closed: closed,
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: FsButton.mini(
+                key: ValueKey<String>('fs-swap-keep-lift-$index'),
+                label: 'Keep this lift',
+                semanticLabel: 'Keep ${exercise.name}',
+                onPressed: onKeep,
+              ),
+            ),
+          ),
+        ],
         if (last != null && last.sets.isNotEmpty) ...<Widget>[
           const SizedBox(height: 6),
           _LastTimeLine(last: last, loaded: loaded),
@@ -2478,6 +2491,47 @@ class _SummaryExercise extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Asked by Finish where he picked another lift and it was not put there.
+/// Pops with true to finish with the lifts the workout has; anything else
+/// means go back.
+class _NotSwappedDialog extends StatelessWidget {
+  const _NotSwappedDialog({required this.lifts});
+
+  final List<({String has, String picked})> lifts;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = FsColors.of(context);
+    final one = lifts.length == 1;
+    final body = FsWorkoutText.dialogBody.copyWith(color: colors.text);
+    return FsDialog(
+      title: one ? 'A lift was not changed' : 'Some lifts were not changed',
+      actions: <Widget>[
+        FsButton.ghost(
+          key: const ValueKey<String>('fs-finish-back'),
+          label: 'Go back',
+          onPressed: () => Navigator.of(context).pop(false),
+        ),
+        FsButton(
+          key: const ValueKey<String>('fs-finish-with-lift'),
+          label: one ? 'Finish with ${lifts.single.has}' : 'Finish with these',
+          onPressed: () => Navigator.of(context).pop(true),
+        ),
+      ],
+      children: <Widget>[
+        for (final (i, lift) in lifts.indexed) ...<Widget>[
+          if (i > 0) const SizedBox(height: 8),
+          Text(
+            'You picked ${lift.picked} in place of ${lift.has}. It did not '
+            'save, so this workout still has ${lift.has}.',
+            style: body,
+          ),
+        ],
+      ],
     );
   }
 }

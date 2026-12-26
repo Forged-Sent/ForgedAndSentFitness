@@ -171,7 +171,13 @@ class TestWorkoutRepository extends MemoryWorkoutRepository {
   @override
   Stream<WorkoutPlan?> watchPlan(String ownerId) => failPlanReads
       ? Stream<WorkoutPlan?>.error(StateError('The test refused this read.'))
-      : super.watchPlan(ownerId);
+      : super.watchPlan(ownerId).asyncMap((WorkoutPlan? plan) async {
+          await planGate?.future;
+          return plan;
+        });
+
+  /// When set, reading the plan waits here, as behind a slow disk.
+  Completer<void>? planGate;
 
   Completer<void>? _held;
 

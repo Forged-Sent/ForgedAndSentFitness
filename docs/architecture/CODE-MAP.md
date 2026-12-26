@@ -1155,10 +1155,8 @@ flowchart LR
 - fn _tickChange()
 - fn _restChange()
 - fn _rowsChange()
-- fn _swapChange()
 - fn _isSetChange()
 - fn _unsavedIn()
-- fn _isChangeTo()
 - class FinishNowRequest
 - fn claim()
 - class WorkoutPage
@@ -1167,14 +1165,11 @@ flowchart LR
 - fn _loaded()
 - fn _takeEarlierFailures()
 - fn _finishOnceLoaded()
-- fn _swappingChanged()
+- fn _picksChanged()
 - fn dispose()
 - fn _flush()
 - fn _mark()
 - fn _track()
-- fn _wentOnWithTheLift()
-- fn _somethingToSay()
-- fn _swapHoldsUp()
 - fn _checkTold()
 - fn _failedLineInSight()
 - fn _finishingChanged()
@@ -1224,6 +1219,7 @@ flowchart LR
 - fn _thousands()
 - class _Stat
 - class _SummaryExercise
+- class _NotSwappedDialog
 - class _FinishCheckDialog
 
 ### mobile/lib/src/features/workout/presentation/workout_prayer_dialog.dart
@@ -1247,10 +1243,11 @@ flowchart LR
 - fn forget()
 - fn forgetTold()
 - fn _forgetWhere()
+- fn _pick()
+- fn keepLift()
 - fn discarded()
 - fn waiting()
-- fn swapChange()
-- fn isSwapChange()
+- class SwapPick
 - fn reps()
 - fn weight()
 - fn tick()

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
 import 'package:flutter_test/flutter_test.dart';
@@ -47,6 +49,15 @@ Future<void> _swapSquat(WidgetTester tester) async {
 final Finder _saveFailed = find.byKey(
   const ValueKey<String>('fs-workout-save-failed'),
 );
+
+/// Under the lift he has, after the one he picked was not put there.
+Finder _notMade(int place) =>
+    find.byKey(ValueKey<String>('fs-swap-not-made-$place'));
+Finder _keepLift(int place) =>
+    find.byKey(ValueKey<String>('fs-swap-keep-lift-$place'));
+
+const Key _finishWithKey = ValueKey<String>('fs-finish-with-lift');
+const Key _finishBackKey = ValueKey<String>('fs-finish-back');
 
 /// Finishes the workout, though it has blank sets.
 Future<void> _finishAnyway(WidgetTester tester) async {
@@ -332,12 +343,13 @@ void main() {
       expect((await _first(tester, app)).movementId, 'Back Squat');
       tester.state<ScrollableState>(workoutScrollable).position.jumpTo(0);
       await tester.pumpAndSettle();
-      expect(
-        find.byKey(const ValueKey<String>('fs-workout-save-failed')),
-        findsOneWidget,
-      );
+      expect(_saveFailed, findsOneWidget);
       await typeNumber(tester, weightField(0, 0), '135');
       expect((await _first(tester, app)).sets.first.weightLb, 135);
+      // The number is stored; the lift he picked still is not.
+      expect(_saveFailed, findsNothing);
+      await showOnWorkoutPage(tester, _notMade(0));
+      expect(_notMade(0), findsOneWidget);
     });
 
     for (final entered in <bool>[true, false]) {
@@ -367,15 +379,15 @@ void main() {
           }
 
           expect((await _first(tester, app)).movementId, 'Back Squat');
-          expect(
-            find.byKey(const ValueKey<String>('fs-workout-save-failed')),
-            findsOneWidget,
-          );
+          expect(_saveFailed, entered ? findsOneWidget : findsNothing);
+          await showOnWorkoutPage(tester, _notMade(0));
+          expect(_notMade(0), findsOneWidget);
         },
       );
     }
 
-    testWidgets('a swap that did not save holds Finish up until it is stored', (
+    testWidgets('a swap that did not save: Finish asks about it, "Go back" '
+        'finishes nothing, and once it is stored nothing is asked', (
       tester,
     ) async {
       final app = await started(tester);
@@ -384,38 +396,149 @@ void main() {
       (app.store.workouts as TestWorkoutRepository).failNextWrite = true;
       await _swapSquat(tester);
       await _tapOnPage(tester, finishWorkoutButton);
-      expect(find.byType(FsDialog), findsNothing);
+      expect(find.byKey(_finishAnywayKey), findsNothing);
+      expect(
+        find.textContaining(
+          'You picked Dumbbell Goblet Squat in place of Barbell Back Squat',
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(_finishBackKey));
+      await tester.pumpAndSettle();
       expect((await app.savedSession(tester, _monday))!.finished, isFalse);
 
       await _swapSquat(tester);
-      await _tapOnPage(tester, finishWorkoutButton);
-      await tester.tap(find.byKey(const ValueKey<String>('fs-finish-anyway')));
-      await tester.pumpAndSettle();
-      expect(lockedSummary, findsOneWidget);
+      await _finishAnyway(tester);
       expect((await _first(tester, app)).movementId, 'Goblet Squat');
     });
 
-    testWidgets('a swap the store refuses opens the rows again, also where '
-        'the workout cannot be read after it', (tester) async {
+    testWidgets('what he typed fails, the swap is not made for it, and he '
+        'clears that box: Finish still asks, and never locks the old lift '
+        'without a word', (tester) async {
+      final app = await started(tester);
+      final workouts = app.store.workouts as TestWorkoutRepository;
+      workouts.hold();
+      await typeNumber(tester, weightField(0, 0), '135');
+      workouts.failNextWrite = true;
+      await _swapSquat(tester);
+      workouts.release();
+      await tester.pumpAndSettle();
+      await typeNumber(tester, weightField(0, 0), '1');
+      await typeNumber(tester, weightField(0, 0), '');
+      expect((await _first(tester, app)).canSwap, isTrue);
+
+      await _tapOnPage(tester, finishWorkoutButton);
+      expect(find.byKey(_finishAnywayKey), findsNothing);
+      expect(find.byKey(_finishWithKey), findsOneWidget);
+      expect((await app.savedSession(tester, _monday))!.finished, isFalse);
+      // He says so himself, and only then is it the old lift.
+      await tester.tap(find.byKey(_finishWithKey));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(_finishAnywayKey));
+      await tester.pumpAndSettle();
+      expect(lockedSummary, findsOneWidget);
+      expect((await _first(tester, app)).movementId, 'Back Squat');
+    });
+
+    for (final reopened in <bool>[false, true]) {
+      testWidgets('a whole set stored just before the swap keeps the lift: '
+          'Finish asks${reopened ? ', also on a page opened again' : ''}', (
+        tester,
+      ) async {
+        final app = await started(tester);
+        final workouts = app.store.workouts as TestWorkoutRepository;
+        workouts.hold();
+        await typeNumber(tester, repsField(0, 0), '5');
+        await typeNumber(tester, weightField(0, 0), '135');
+        await _swapSquat(tester);
+        workouts.release();
+        await tester.pumpAndSettle();
+        expect((await _first(tester, app)).movementId, 'Back Squat');
+        if (reopened) {
+          await tester.tap(find.text('‹ BACK'));
+          await tester.pumpAndSettle();
+          await tester.tap(trainTodayRow);
+          await tester.pumpAndSettle();
+        }
+
+        await _tapOnPage(tester, finishWorkoutButton);
+        expect(find.byKey(_finishWithKey), findsOneWidget);
+        await tester.tap(find.byKey(_finishBackKey));
+        await tester.pumpAndSettle();
+        expect((await app.savedSession(tester, _monday))!.finished, isFalse);
+
+        // Or he keeps the lift where he stands, and is not asked again.
+        await _tapOnPage(tester, _keepLift(0));
+        expect(_notMade(0), findsNothing);
+        await _finishAnyway(tester);
+        final first = await _first(tester, app);
+        expect(first.movementId, 'Back Squat');
+        expect(first.sets.first.weightLb, 135);
+      });
+    }
+
+    testWidgets('a row added while the list is being read, with an entry that '
+        'does not save, keeps the lift and the row', (tester) async {
+      final app = await started(tester);
+      final workouts = app.store.workouts as TestWorkoutRepository;
+      final rows = (await _first(tester, app)).sets.length;
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(WorkoutPage)),
+      );
+      // The plan is slow to be read, so the list is slow to open.
+      final plan = Completer<void>();
+      workouts.planGate = plan;
+      container.invalidate(storedPlanProvider);
+      await tester.pump();
+      await showOnWorkoutPage(tester, _alt(0));
+      await tester.tap(_alt(0));
+      await tester.pump();
+      expect(find.byType(FsDialog), findsNothing);
+
+      await _tapOnPage(
+        tester,
+        find.byKey(const ValueKey<String>('fs-add-set-0')),
+      );
+      expect((await _first(tester, app)).sets, hasLength(rows + 1));
+      workouts.failNextWrite = true;
+      await typeNumber(tester, weightField(0, rows), '95');
+      plan.complete();
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(_option(0, 0));
+      await tester.tap(_option(0, 0));
+      await tester.pumpAndSettle();
+
+      final first = await _first(tester, app);
+      expect(first.movementId, 'Back Squat');
+      expect(first.sets, hasLength(rows + 1));
+      await showOnWorkoutPage(tester, _notMade(0));
+      expect(_notMade(0), findsOneWidget);
+    });
+
+    testWidgets('a swap the store refuses opens the rows again', (
+      tester,
+    ) async {
       final app = await started(tester);
       final workouts = app.store.workouts as TestWorkoutRepository;
       workouts.hold();
       // Stored before the swap has its turn, so the store keeps the lift.
       await typeNumber(tester, repsField(0, 0), '5');
       await _swapSquat(tester);
-      workouts.failSingleSessionReads = true;
       workouts.release();
       await tester.pumpAndSettle();
-      workouts.failSingleSessionReads = false;
       expect((await _first(tester, app)).movementId, 'Back Squat');
-      // He picked another lift and did not get it: the page says so.
-      tester.state<ScrollableState>(workoutScrollable).position.jumpTo(0);
-      await tester.pumpAndSettle();
-      expect(_saveFailed, findsOneWidget);
+      // He picked another lift and did not get it: the page says so there.
+      await showOnWorkoutPage(tester, _notMade(0));
+      expect(
+        find.text(
+          'Dumbbell Goblet Squat did not save. '
+          'This is still Barbell Back Squat.',
+        ),
+        findsOneWidget,
+      );
       await typeNumber(tester, weightField(0, 0), '135');
       expect((await _first(tester, app)).sets.first.weightLb, 135);
-      // He went on with the lift he has. That settles it.
-      expect(_saveFailed, findsNothing);
+      await _tapOnPage(tester, _keepLift(0));
       await _finishAnyway(tester);
       expect((await _first(tester, app)).movementId, 'Back Squat');
       expect((await _first(tester, app)).sets.first.reps, 5);
@@ -448,6 +571,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(_saveFailed, findsNothing);
       await typeNumber(tester, repsField(0, 0), '5');
+      await _tapOnPage(tester, _keepLift(0));
       await _finishAnyway(tester);
       final finished = await _first(tester, app);
       expect(finished.movementId, 'Back Squat');
@@ -471,7 +595,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect((await _first(tester, app)).movementId, 'Goblet Squat');
-      expect(_saveFailed, findsNothing);
+      expect(_notMade(0), findsNothing);
       await _finishAnyway(tester);
       expect((await _first(tester, app)).movementId, 'Goblet Squat');
     });
@@ -524,38 +648,79 @@ void main() {
       },
     );
 
-    testWidgets('a lift of today\'s plan he swapped out is not offered in '
-        'another one\'s place', (tester) async {
-      final app = await started(tester);
-      final planned = (await app.savedSession(tester, _monday))!;
-      await _swapSquat(tester);
-      for (var place = 1; place < planned.exercises.length; place++) {
-        await tester.scrollUntilVisible(
-          repsField(place, 0),
-          150,
-          scrollable: workoutScrollable,
-        );
-        if (_alt(place).evaluate().isEmpty) continue;
+    testWidgets('the list on the page leaves out a lift of the day he swapped '
+        'out: day 57, Dips out, then the list for Triceps Kickback', (
+      tester,
+    ) async {
+      final library = loadBundledWorkoutLibrary();
+      final day = library.days.firstWhere((w) => w.day == 57);
+      final app = await pumpApp(tester, clock: TestClock(liftingEvening));
+      await tester.runAsync(
+        () => app.store.workouts.startSession(
+          NewSession(
+            id: 'd57',
+            ownerId: app.ownerId,
+            program: WorkoutLibrary.program,
+            planDay: 57,
+            planWeek: 9,
+            title: 'Day 57',
+            sessionType: 'Core',
+            minutes: 45,
+            startedAt: liftingEvening,
+            finishEventId: 'd57-finish',
+            exercises: <SessionExercise>[
+              for (final (i, e)
+                  in day.exercises
+                      .where(
+                        (e) =>
+                            e.movementId == 'Dips' ||
+                            e.movementId == 'Triceps Kickback',
+                      )
+                      .indexed)
+                exercise(
+                  'e$i',
+                  position: i,
+                  movementId: e.movementId,
+                  name: e.movementId,
+                  prescription: e.prescription,
+                ),
+            ],
+          ),
+        ),
+      );
+      await openTodaysWorkout(tester);
+      Future<List<String>> offeredFor(String lift) async {
+        final session = (await app.savedSession(tester, _monday))!;
+        final place = session.exercises.indexWhere((e) => e.movementId == lift);
         await _tapOnPage(tester, _alt(place));
-        final offered = tester
-            .widgetList<FsButton>(
-              find.byWidgetPredicate(
-                (Widget w) =>
-                    w.key is ValueKey<String> &&
-                    (w.key! as ValueKey<String>).value.startsWith(
-                      'fs-swap-option-',
-                    ),
-                skipOffstage: false,
-              ),
-            )
-            .map((b) => b.label);
-        for (final lift in planned.exercises) {
-          expect(offered, isNot(contains(lift.name)));
-        }
-        await tester.ensureVisible(_keep);
-        await tester.tap(_keep);
-        await tester.pumpAndSettle();
+        return <String>[
+          for (final b in tester.widgetList<FsButton>(
+            find.byWidgetPredicate(
+              (Widget w) =>
+                  w.key is ValueKey<String> &&
+                  (w.key! as ValueKey<String>).value.startsWith(
+                    'fs-swap-option-',
+                  ),
+              skipOffstage: false,
+            ),
+          ))
+            b.label,
+        ];
       }
+
+      // Dips out, for the first lift its own list has.
+      expect(await offeredFor('Dips'), isNotEmpty);
+      await tester.ensureVisible(_option(0, 0));
+      await tester.tap(_option(0, 0));
+      await tester.pumpAndSettle();
+      final now = (await app.savedSession(tester, _monday))!;
+      expect(now.movementIds, isNot(contains('Dips')));
+
+      // The seed has Dips in the kickback's list; the page leaves it out,
+      // and the rest of that list is there.
+      final offered = await offeredFor('Triceps Kickback');
+      expect(offered, isNotEmpty);
+      expect(offered.where((name) => name.contains('Dip')), isEmpty);
     });
 
     testWidgets('a swap that could not be stored opens the boxes again', (
@@ -570,20 +735,20 @@ void main() {
       expect(first.sets.first.reps, 5);
       await typeNumber(tester, weightField(0, 0), '135');
 
-      // He empties it again: he may still want the lift he picked, so the
-      // page says so again, and Finish waits.
+      // Whatever he enters or empties, the pick is his to answer.
       await typeNumber(tester, repsField(0, 0), '');
       await typeNumber(tester, weightField(0, 0), '');
       expect((await _first(tester, app)).canSwap, isTrue);
-      await _tapOnPage(tester, finishWorkoutButton);
-      expect(find.byKey(_finishAnywayKey), findsNothing);
-      expect(_saveFailed, findsOneWidget);
+      await showOnWorkoutPage(tester, _notMade(0));
+      expect(_notMade(0), findsOneWidget);
       await typeNumber(tester, repsField(0, 0), '5');
       await typeNumber(tester, weightField(0, 0), '135');
-      expect(_saveFailed, findsNothing);
-
-      // He did the lift he has: the swap that failed holds nothing up.
-      await _finishAnyway(tester);
+      await _tapOnPage(tester, finishWorkoutButton);
+      await tester.tap(find.byKey(_finishWithKey));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(_finishAnywayKey));
+      await tester.pumpAndSettle();
+      expect(lockedSummary, findsOneWidget);
       final finished = await _first(tester, app);
       expect(finished.movementId, 'Back Squat');
       expect(finished.sets.first.reps, 5);
@@ -637,12 +802,8 @@ void main() {
       final app = await started(tester);
       (app.store.workouts as TestWorkoutRepository).failNextWrite = true;
       await _swapSquat(tester);
-      tester.state<ScrollableState>(workoutScrollable).position.jumpTo(0);
-      await tester.pumpAndSettle();
-      expect(
-        find.byKey(const ValueKey<String>('fs-workout-save-failed')),
-        findsOneWidget,
-      );
+      await showOnWorkoutPage(tester, _notMade(0));
+      expect(_notMade(0), findsOneWidget);
       expect((await _first(tester, app)).movementId, 'Back Squat');
     });
 
