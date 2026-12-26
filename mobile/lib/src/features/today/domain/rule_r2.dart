@@ -21,8 +21,10 @@ enum EventStanding {
   /// reason alone.
   provisional,
 
-  /// It is kept for the record and counts for nothing: a check between two
-  /// held events failed, or an event further up its chain is rejected.
+  /// It is kept for the record and counts for nothing: a check of its own
+  /// failed (its id, a first event's length or target, naming itself), or a
+  /// check between two held events, or an event further up its chain is
+  /// rejected.
   rejected,
 }
 

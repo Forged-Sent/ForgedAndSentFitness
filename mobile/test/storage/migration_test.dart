@@ -922,6 +922,9 @@ void main() {
     }
 
     await expectBoxes(devotional10: false);
+    // What the boxes show is taken away, so that only working them out
+    // again can bring it back.
+    await database.delete(database.dayStates).go();
     // An event from elsewhere makes each box be worked out again from the
     // repaired links: another phone's shorter chain changes none of them.
     CompletionEvent rival(String name, LocalDate day, String item, String on) =>
@@ -971,6 +974,21 @@ void main() {
       'devotional',
     )).singleWhere((e) => e.id == eid('b5'));
     expect((last.chainLength, last.replacesEventId), (5, eid('b4')));
+    expect(
+      await days.record(
+        CompletionEvent.undo(
+          id: eid('b6'),
+          ownerId: 'local-a',
+          item: 'devotional',
+          day: dec10,
+          completion: (await days.watchDay('local-a', dec10).first)
+              .items['devotional']!,
+          tappedAt: DateTime(2026, 12, 10, 21),
+        ),
+      ),
+      RecordOutcome.applied,
+    );
+    await expectBoxes(devotional10: false);
   });
 
   test('a version 5 file whose update was cut off before its number was '
