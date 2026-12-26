@@ -26,6 +26,7 @@ import 'package:forged_and_sent/src/features/today/presentation/today_page.dart'
 import 'package:forged_and_sent/src/features/workout/data/memory_workout_repository.dart';
 import 'package:forged_and_sent/src/features/workout/data/workout_library.dart';
 import 'package:forged_and_sent/src/features/workout/domain/week_order.dart';
+import 'package:forged_and_sent/src/features/workout/domain/workout_plan.dart';
 import 'package:forged_and_sent/src/features/workout/domain/workout_session.dart';
 import 'package:forged_and_sent/src/features/workout/presentation/workout_page.dart';
 
@@ -220,7 +221,7 @@ class TestWorkoutRepository extends MemoryWorkoutRepository {
     String ownerId,
     LocalDate monday,
     WeekOrder? Function(WeekOrder? stored, Set<LocalDate> started) change, {
-    SeenPlan? planSeen,
+    required WeekSeen seen,
   }) async {
     await _held?.future;
     _refuse();
@@ -228,8 +229,26 @@ class TestWorkoutRepository extends MemoryWorkoutRepository {
       failNextWeekOrderWrite = false;
       throw StateError('The test refused this save.');
     }
-    return super.changeWeekOrder(ownerId, monday, change, planSeen: planSeen);
+    weekOrderWrites++;
+    return super.changeWeekOrder(ownerId, monday, change, seen: seen);
   }
+
+  /// How many changes of a week's order reached the store.
+  int weekOrderWrites = 0;
+
+  /// Stores [order] in the store itself, ahead of every change that waits
+  /// ([hold]).
+  Future<bool> orderAheadOfHeld(
+    String ownerId,
+    LocalDate monday,
+    WorkoutPlan plan,
+    WeekOrder order,
+  ) => super.changeWeekOrder(
+    ownerId,
+    monday,
+    (_, _) => order,
+    seen: WeekSeen(plan, null),
+  );
 
   /// When true, the order of a week's days cannot be stored; everything
   /// else can.
@@ -292,10 +311,13 @@ class TestWorkoutRepository extends MemoryWorkoutRepository {
   /// Discarding waits behind a slow disk, and is refused by [failWrites],
   /// like a change to a set.
   @override
-  Future<bool> discardSession(String sessionId) async {
+  Future<DiscardOutcome> discardSession(
+    String sessionId, {
+    required WeekSeen seen,
+  }) async {
     await _held?.future;
     _refuse();
-    return super.discardSession(sessionId);
+    return super.discardSession(sessionId, seen: seen);
   }
 
   @override

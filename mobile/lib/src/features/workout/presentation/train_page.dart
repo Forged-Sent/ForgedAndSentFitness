@@ -58,11 +58,16 @@ class TrainPage extends ConsumerWidget {
     // While a new value is on its way the last one stays on screen.
     final view = state.value;
     final destination = ShellDestinations.train;
-    // Said on the card of the workout it is about, and here if that card
-    // is gone.
+    // A discard that did not happen is said on the workout's card. It is
+    // said here if that card is gone: the workout was finished first, or it
+    // is today's, because the phone's date went back to its day.
     final problem = ref.watch(discardProblemProvider);
+    final today = view?.todaySession;
     final problemHere =
-        problem != null && problem.sessionId != view?.carriedOver?.id;
+        problem != null &&
+        problem.sessionId != view?.carriedOver?.id &&
+        (problem.result == DiscardResult.finished ||
+            (problem.sessionId == today?.id && !today!.finished));
 
     return ListView(
       padding: EdgeInsets.zero,
@@ -157,15 +162,18 @@ class _CarriedOverCardState extends ConsumerState<_CarriedOverCard> {
   Future<void> _discard() async {
     if (ref.read(workoutBeingDiscardedProvider) != null) return;
     final session = widget.session;
+    // Train's own, taken before the question: the workout can be finished
+    // while it is open, and this card is then gone.
+    final train = ref.read(trainViewModelProvider.notifier);
     final sure = await showFsDialog<bool>(
       context,
       builder: (BuildContext context) => _DiscardDialog(session: session),
     );
     // Android back, and "Keep it", answer no.
-    if (sure != true || !mounted) return;
+    if (sure != true) return;
     // Once it is stored the card goes when Train is drawn again from the
     // store, or shows the next workout left open, if there is one.
-    await ref.read(trainViewModelProvider.notifier).discard(session);
+    await train.discard(session);
   }
 
   @override

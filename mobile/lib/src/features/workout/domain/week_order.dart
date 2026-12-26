@@ -154,6 +154,30 @@ class WeekOrder {
         : after;
   }
 
+  /// What is left of this order for the days in [started] once his plan is
+  /// replaced: each keeps the session it shows, and every other day goes
+  /// back to its own as far as that allows. Worked out from what the days
+  /// show, not from the trades: those of a started day may between them
+  /// have changed over two days with no workout.
+  WeekOrder keptFor(Set<LocalDate> started) {
+    var left = WeekOrder._(
+      monday,
+      scheduleKey,
+      const <(LocalDate, LocalDate)>[],
+    );
+    for (var i = 0; i < 7; i++) {
+      final day = monday.addDays(i);
+      if (!started.contains(day)) continue;
+      final source = sourceOf(day);
+      // Never a day put right before: no two days show the same session.
+      final other = <LocalDate>[
+        for (var j = 0; j < 7; j++) monday.addDays(j),
+      ].firstWhere((shown) => left.sourceOf(shown) == source);
+      if (other != day) left = left.trade(day, other);
+    }
+    return left;
+  }
+
   @override
   bool operator ==(Object other) =>
       other is WeekOrder &&

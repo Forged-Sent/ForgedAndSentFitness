@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:forged_and_sent/src/app/open_local_store_native.dart';
 import 'package:forged_and_sent/src/features/today/data/drift_day_repository.dart';
 import 'package:forged_and_sent/src/features/today/domain/completion_event.dart';
+import 'package:forged_and_sent/src/features/workout/domain/workout_session.dart';
 import 'package:forged_and_sent/src/features/workout/data/drift_workout_repository.dart';
 import 'package:forged_and_sent/src/features/workout/domain/week_order.dart';
 import 'package:forged_and_sent/src/features/workout/domain/workout_plan.dart';
@@ -42,7 +43,7 @@ void main() {
         final days = DriftDayRepository(database);
         final workouts = DriftWorkoutRepository(database, days);
         final started = DateTime(2026, 11, 12, 18, 10);
-        await workouts.startSession(newSession('s1', started));
+        await workouts.seedSession(newSession('s1', started));
         await workouts.setReps('s1-squat-s0', 5);
         await workouts.setWeight('s1-squat-s0', 135);
         await workouts.setRest(
@@ -85,9 +86,7 @@ void main() {
         owner,
         () => WorkoutPlan.startingFor(nov12),
       );
-      await first.workouts.startSession(
-        newSession('s1', started, owner: owner),
-      );
+      await first.workouts.seedSession(newSession('s1', started, owner: owner));
       await first.workouts.setReps('s1-squat-s0', 5);
       await first.workouts.setWeight('s1-squat-s0', 135);
       await first.workouts.setReps('s1-squat-s1', 5);
@@ -154,7 +153,7 @@ void main() {
         nov12,
         WorkoutPlan.startingFor(nov12),
       ).trade(nov12, nov12.addDays(2));
-      await first.workouts.changeWeekOrder(owner, nov9, (_, _) => traded);
+      await first.workouts.orderWeek(owner, nov9, (_, _) => traded);
       await first.close();
 
       final reopened = await openLocalStoreIn(folder, background: false);
@@ -167,7 +166,7 @@ void main() {
       final folder = await temporaryFolder();
       final first = await openLocalStoreIn(folder, background: false);
       final owner = first.ownerId;
-      await first.workouts.startSession(
+      await first.workouts.seedSession(
         newSession(
           's1',
           DateTime(2026, 11, 12, 18, 10),
@@ -192,7 +191,7 @@ void main() {
       final folder = await temporaryFolder();
       final first = await openLocalStoreIn(folder, background: false);
       final owner = first.ownerId;
-      await first.workouts.startSession(
+      await first.workouts.seedSession(
         newSession('s1', DateTime(2026, 11, 12, 18, 10), owner: owner),
       );
       await first.workouts.addSet('s1-squat', setId: 'extra-1');
@@ -229,7 +228,7 @@ void main() {
       final folder = await temporaryFolder();
       final first = await openLocalStoreIn(folder, background: false);
       final owner = first.ownerId;
-      await first.workouts.startSession(
+      await first.workouts.seedSession(
         newSession('s1', DateTime(2026, 11, 12, 18, 10), owner: owner),
       );
       await first.workouts.finishSession('s1', DateTime(2026, 11, 12, 18, 52));
@@ -262,15 +261,15 @@ void main() {
       final folder = await temporaryFolder();
       final first = await openLocalStoreIn(folder, background: false);
       final owner = first.ownerId;
-      await first.workouts.startSession(
+      await first.workouts.seedSession(
         newSession('s11', DateTime(2026, 11, 11, 18, 10), owner: owner),
       );
-      await first.workouts.startSession(
+      await first.workouts.seedSession(
         newSession('s12', DateTime(2026, 11, 12, 18, 10), owner: owner),
       );
       await first.workouts.setReps('s12-squat-s0', 5);
       await first.workouts.setWeight('s12-squat-s0', 135);
-      expect(await first.workouts.discardSession('s12'), isTrue);
+      expect(await first.workouts.discard('s12'), DiscardOutcome.discarded);
       await first.close();
 
       // The file itself: one session left, with its own rows only.
@@ -317,10 +316,10 @@ void main() {
         database,
         DriftDayRepository(database),
       );
-      await workouts.startSession(
+      await workouts.seedSession(
         newSession('s1', DateTime(2026, 11, 12, 18, 10)),
       );
-      await workouts.startSession(
+      await workouts.seedSession(
         newSession('s2', DateTime(2026, 11, 13, 18, 10)),
       );
       // The session's own row cannot be deleted: the sets and exercises
@@ -331,7 +330,7 @@ void main() {
         'END;',
       );
 
-      await expectLater(workouts.discardSession('s1'), throwsA(anything));
+      await expectLater(workouts.discard('s1'), throwsA(anything));
 
       final session = (await workouts.watchSession(ownerA, nov12).first)!;
       expect(session.exercises.map((e) => e.sets.length), <int>[3, 2]);
@@ -343,7 +342,7 @@ void main() {
 
       // Without the trigger, the rows go, and only that session's.
       await database.customStatement('DROP TRIGGER refuse_session_delete');
-      expect(await workouts.discardSession('s1'), isTrue);
+      expect(await workouts.discard('s1'), DiscardOutcome.discarded);
       expect(
         await database.select(database.workoutSessions).get(),
         hasLength(1),
@@ -365,7 +364,7 @@ void main() {
       addTearDown(database.close);
       final days = DriftDayRepository(database);
       final workouts = DriftWorkoutRepository(database, days);
-      await workouts.startSession(
+      await workouts.seedSession(
         newSession('s1', DateTime(2026, 11, 12, 18, 10)),
       );
       await database.customStatement(
@@ -403,7 +402,7 @@ void main() {
       );
 
       await expectLater(
-        workouts.startSession(newSession('s1', DateTime(2026, 11, 12, 18, 10))),
+        workouts.seedSession(newSession('s1', DateTime(2026, 11, 12, 18, 10))),
         throwsA(anything),
       );
 

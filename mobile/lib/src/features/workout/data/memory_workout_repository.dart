@@ -93,7 +93,7 @@ class MemoryWorkoutRepository implements WorkoutRepository {
             if (session.ownerId == ownerId && mondayOf(session.day) == monday)
               session.day,
         };
-        final left = _weekOrders[key]!.reset((day) => !started.contains(day));
+        final left = _weekOrders[key]!.keptFor(started);
         if (left.isPlanned) {
           _weekOrders.remove(key);
         } else {
@@ -104,6 +104,10 @@ class MemoryWorkoutRepository implements WorkoutRepository {
     _changes.add(null);
   });
 
+  /// What the store holds now that a week is worked out from.
+  WeekSeen _seenNow(String ownerId, LocalDate monday) =>
+      WeekSeen(_plans[ownerId], _weekOrders[(ownerId, monday)]);
+
   @override
   Stream<WeekOrder?> watchWeekOrder(String ownerId, LocalDate monday) =>
       _watch(() => _weekOrders[(ownerId, monday)]);
@@ -113,10 +117,10 @@ class MemoryWorkoutRepository implements WorkoutRepository {
     String ownerId,
     LocalDate monday,
     WeekOrder? Function(WeekOrder? stored, Set<LocalDate> started) change, {
-    SeenPlan? planSeen,
+    required WeekSeen seen,
   }) => _inTurn(() async {
-    if (planSeen != null && !planSeen.isStill(_plans[ownerId])) return false;
-    final changed = change(_weekOrders[(ownerId, monday)], <LocalDate>{
+    if (_seenNow(ownerId, monday) != seen) return false;
+    final changed = change(seen.order, <LocalDate>{
       for (final session in _sessions)
         if (session.ownerId == ownerId && mondayOf(session.day) == monday)
           session.day,
@@ -159,17 +163,10 @@ class MemoryWorkoutRepository implements WorkoutRepository {
   Future<WorkoutSession> startSession(NewSession session) => _inTurn(() async {
     final existing = _find(session.ownerId, session.day);
     if (existing != null) return existing;
-    final order = _weekOrders[(session.ownerId, mondayOf(session.day))];
-    if (!session.isOfItsDay(order)) {
-      throw StateError('The day was traded after this session was made.');
+    if (_seenNow(session.ownerId, mondayOf(session.day)) != session.seen) {
+      throw StateError('The week was changed after this session was made.');
     }
-    if (!session.isOfItsPlan(_plans[session.ownerId])) {
-      throw StateError('The plan was replaced after this session was made.');
-    }
-    if (_sessions.any(
-      (WorkoutSession other) =>
-          other.ownerId == session.ownerId && session.isHeldBy(other),
-    )) {
+    if (_sessions.any(session.isHeldBy)) {
       throw StateError('Another day of the week holds this session.');
     }
     final started = WorkoutSession(
@@ -413,14 +410,22 @@ class MemoryWorkoutRepository implements WorkoutRepository {
       });
 
   @override
-  Future<bool> discardSession(String sessionId) => _inTurn(() async {
+  Future<DiscardOutcome> discardSession(
+    String sessionId, {
+    required WeekSeen seen,
+  }) => _inTurn(() async {
     final index = _sessions.indexWhere((s) => s.id == sessionId);
+    if (index < 0) return DiscardOutcome.gone;
+    final session = _sessions[index];
     // A finished session is locked: it is never deleted.
-    if (index < 0 || _sessions[index].finished) return false;
+    if (session.finished) return DiscardOutcome.finished;
+    if (_seenNow(session.ownerId, mondayOf(session.day)) != seen) {
+      return DiscardOutcome.weekChanged;
+    }
     // Its exercises and sets are part of it, and go with it.
     _sessions.removeAt(index);
     _changes.add(null);
-    return true;
+    return DiscardOutcome.discarded;
   });
 
   @override

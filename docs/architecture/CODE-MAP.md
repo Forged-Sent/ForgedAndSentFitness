@@ -987,6 +987,7 @@ flowchart LR
 - fn _weekOrderKey()
 - fn _storedPlan()
 - fn _weekOrder()
+- fn _seenNow()
 - fn watchWeekOrder()
 - fn changeWeekOrder()
 - fn watchSession()
@@ -1105,12 +1106,9 @@ flowchart LR
 - fn finished()
 - class SessionTotals
 - class NewSession
-- fn isOfItsPlan()
 - fn isHeldBy()
-- fn isOfItsDay()
-- class SeenWeekOrder
-- class SeenPlan
-- fn isStill()
+- class WeekSeen
+- fn hashCode()
 - class LastTime
 - class LastSet
 - class SetIssue

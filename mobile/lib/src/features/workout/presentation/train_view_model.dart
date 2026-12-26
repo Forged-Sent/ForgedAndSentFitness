@@ -149,6 +149,8 @@ class DiscardProblem
   ({String sessionId, DiscardResult result})? build() {
     // Of one owner: another store's workouts are not spoken of.
     ref.watch(localStoreProvider);
+    // And of one day: it is not still there the next morning.
+    ref.watch(todayDateProvider);
     return null;
   }
 
@@ -345,26 +347,22 @@ class TrainViewModel extends AsyncNotifier<TrainView> {
       final plan = await planLoading;
       final doneByDay = await doneLoading;
       // An order brought into line with the workouts already started is
-      // stored first, in a step of its own. The change is then made on
-      // what the store holds in the same step as the change, and on
-      // nothing read before it: a workout started since was started
-      // under that stored order, and one discarded since leaves it as it
-      // is.
+      // stored first, in a step of its own. The store then makes the change
+      // only if it still holds that very order and this plan.
       final sessions = await Future.wait(sessionsLoading);
       final before = await ref.read(
         storedWeekOrderProvider(mondayOf(shown)).future,
       );
       // If that order cannot be stored, nothing is changed: the change
       // would be made on an order that is not the one he sees.
-      if (!await keepWeekOrder(
+      final seen = await keepWeekOrder(
         store,
         library,
         plan,
         before,
         weekOrderUnder(library, plan, shown, before, sessions: sessions),
-      )) {
-        return WeekChange.failed;
-      }
+      );
+      if (seen == null) return WeekChange.failed;
       final stored = await store.workouts.changeWeekOrder(
         store.ownerId,
         mondayOf(shown),
@@ -396,7 +394,7 @@ class TrainViewModel extends AsyncNotifier<TrainView> {
                 null,
           );
         },
-        planSeen: SeenPlan(plan),
+        seen: seen,
       );
       if (stored) return WeekChange.stored;
       // The day may have turned under the page: draw the one it is.
@@ -419,6 +417,7 @@ class TrainViewModel extends AsyncNotifier<TrainView> {
   /// change he made there comes after it. A rest left running in it goes
   /// with it, and the phone's alert follows.
   Future<DiscardResult> discard(WorkoutSession session) async {
+    if (!ref.mounted) return DiscardResult.failed;
     final problem = ref.read(discardProblemProvider.notifier)..set(null);
     final result = await _discard(session);
     if (result != DiscardResult.discarded && problem.ref.mounted) {
@@ -449,37 +448,39 @@ class TrainViewModel extends AsyncNotifier<TrainView> {
       // stored before the workout goes, or the days of that week, a past
       // day among them, would go back to what the plan first gave them.
       // If it cannot be stored, nothing is discarded.
+      final WeekSeen? seen;
       try {
         final library = await libraryLoading;
         final plan = await planLoading;
         final before = await orderLoading;
         final sessions = await Future.wait(sessionsLoading);
-        if (!await keepWeekOrder(
+        seen = await keepWeekOrder(
           store,
           library,
           plan,
           before,
           weekOrderUnder(library, plan, monday, before, sessions: sessions),
-        )) {
-          return DiscardResult.failed;
-        }
+        );
       } catch (_) {
         return DiscardResult.failed;
       }
-      var finished = false;
+      if (seen == null) return DiscardResult.failed;
+      final from = seen;
+      var outcome = DiscardOutcome.weekChanged;
       final saved = await writes.add(session.day, () async {
+        outcome = await workouts.discardSession(session.id, seen: from);
         // What of it could not be stored is gone with it.
-        if (await workouts.discardSession(session.id)) {
-          writes.discarded(session.id);
-        } else {
-          // Finished first, or gone already. Gone is what he asked for.
-          final now = await workouts.readSession(store.ownerId, session.day);
-          finished = now?.id == session.id;
-        }
+        if (outcome == DiscardOutcome.discarded) writes.discarded(session.id);
       });
       unawaited(alerts.sync());
       if (!saved) return DiscardResult.failed;
-      return finished ? DiscardResult.finished : DiscardResult.discarded;
+      return switch (outcome) {
+        // Gone already is what he asked for.
+        DiscardOutcome.discarded ||
+        DiscardOutcome.gone => DiscardResult.discarded,
+        DiscardOutcome.finished => DiscardResult.finished,
+        DiscardOutcome.weekChanged => DiscardResult.failed,
+      };
     } finally {
       discarding.set(null);
     }

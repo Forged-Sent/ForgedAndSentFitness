@@ -121,16 +121,19 @@ WeekOrder weekOrderUnder(
 /// Stores [order] as the week's order if it is not what the [stored] one
 /// comes to: it was brought into line with a workout already started
 /// ([weekOrderUnder]). From then on the store holds it like any trade, and
-/// it stays if that workout is discarded. Nothing is written over an order
-/// that has changed since [stored] was read. True unless a write was
-/// needed and was not made.
-Future<bool> keepWeekOrder(
+/// it stays if that workout is discarded.
+///
+/// Answers with what the store holds now, for the change that is made next
+/// ([WeekSeen]). Null if a write was needed and was not made: nothing may
+/// then be done on [order], which the store does not hold.
+Future<WeekSeen?> keepWeekOrder(
   LocalStore store,
   WorkoutLibrary library,
   WorkoutPlan plan,
   WeekOrder? stored,
   WeekOrder order,
 ) async {
+  final seen = WeekSeen(plan, stored);
   final counted = weekOrderUnder(
     library,
     plan,
@@ -138,16 +141,18 @@ Future<bool> keepWeekOrder(
     stored,
     sessions: const <WorkoutSession?>[],
   );
-  if (order == counted) return true;
+  if (order == counted) return seen;
   try {
-    return await store.workouts.changeWeekOrder(
+    final kept = await store.workouts.changeWeekOrder(
       store.ownerId,
       order.monday,
-      (WeekOrder? now, Set<LocalDate> _) => now == stored ? order : null,
-      planSeen: SeenPlan(plan),
+      (_, _) => order,
+      seen: seen,
     );
+    // Of an order that is back in the plan's own the store keeps nothing.
+    return kept ? WeekSeen(plan, order.isPlanned ? null : order) : null;
   } catch (_) {
-    return false;
+    return null;
   }
 }
 
@@ -724,23 +729,8 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
     // An order brought into line with a workout already started is stored
     // first. The store then starts this workout only under that very
     // order, and it holds whatever becomes of the other workout.
-    if (!await keepWeekOrder(store, library, plan, stored, order)) {
-      return StartOutcome.failed;
-    }
-    final counted = weekOrderUnder(
-      library,
-      plan,
-      day,
-      stored,
-      sessions: const <WorkoutSession?>[],
-    );
-    // What the store holds now: what it held, or what was just stored. Of
-    // an order that is back in the plan's own it keeps nothing.
-    final seen = order == counted
-        ? stored
-        : order.isPlanned
-        ? null
-        : order;
+    final seen = await keepWeekOrder(store, library, plan, stored, order);
+    if (seen == null) return StartOutcome.failed;
     final planDay = library.dayFor(plan, day, order);
     final workout = planDay.workout;
     if (!planDay.isTrain || workout == null) return StartOutcome.failed;
@@ -792,18 +782,7 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
           // The day's superset mark goes with the session, like the rest
           // of what the plan prescribed.
           superset: workout.superset,
-          // The store compares it with what it holds then. A stored order
-          // that does not count ([WeekOrder.holdsUnder]) is compared as it
-          // is: it has not changed either.
-          weekOrder: seen?.scheduleKey == order.scheduleKey ? seen : order,
-          // And with the stored order itself, as it was read (or just
-          // stored) for this workout: one that has replaced it since may
-          // count where this one did not, and name the same day for
-          // another session.
-          weekOrderSeen: SeenWeekOrder(seen),
-          // And with the plan itself: one that has replaced it since may
-          // give this day another workout under the very same order.
-          planSeen: SeenPlan(plan),
+          seen: seen,
         ),
       );
     } catch (_) {

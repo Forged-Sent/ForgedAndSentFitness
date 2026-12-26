@@ -565,8 +565,6 @@ Added set: a set he added during a workout survives.
 ```powershell
 & $fsFlutter test integration_test/workout_sets_restart_1_add_test.dart -d emulator-5554 --no-uninstall
 & $fsFlutter test integration_test/workout_sets_restart_2_verify_test.dart -d emulator-5554
-& $fsFlutter test integration_test/train_trade_restart_1_trade_test.dart -d emulator-5554 --no-uninstall
-& $fsFlutter test integration_test/train_trade_restart_2_verify_test.dart -d emulator-5554
 ```
 
 Journal, changing and deleting an entry (three files):
@@ -578,6 +576,7 @@ Journal, changing and deleting an entry (three files):
 ```
 
 - **None of these was run for this page.** They are the commands of `mobile/README.md`, where each set has passed on this emulator, with `& $fsFlutter` and the device id put in. The last file of each set removes the app.
+- **The traded-days pair** is new, and `mobile/README.md` says where it has run: `integration_test/train_trade_restart_1_trade_test.dart` with `--no-uninstall`, then `integration_test/train_trade_restart_2_verify_test.dart`, in the same way as the sets above.
 - **The upgrade test and the upgrade from the S3 build** need a checkout of an older build as well; their steps are in `mobile/README.md`. The superset test is one file, `integration_test/workout_superset_test.dart`; it is named in the [workout contract](../features/workout-logging/feature.md) and not in `mobile/README.md`.
 - **Give a newly started emulator a few minutes first.** `mobile/README.md` records these tests failing on an emulator that had only just started, and passing a few minutes later with nothing changed.
 

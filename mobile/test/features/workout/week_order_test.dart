@@ -1,9 +1,10 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forged_and_sent/src/core/local_date.dart';
 import 'package:forged_and_sent/src/features/workout/domain/week_order.dart';
 import 'package:forged_and_sent/src/features/workout/domain/workout_plan.dart';
 
-/// The rules of trading two days of a week (choice A of the open record
+/// The rules of trading two days of a week (choice A of the record
 /// `2026-12-06-train-move-day`).
 void main() {
   const monday = LocalDate(2026, 11, 9);
@@ -126,25 +127,92 @@ void main() {
                 expect(after, order);
               }
               expect(after.reset(canMove), after);
-              // Each trade still there that he could undo would change a
-              // past day if it were undone alone, or change nothing.
-              for (var i = 0; i < after.trades.length; i++) {
-                final (a, b) = after.trades[i];
-                if (!canMove(a) || !canMove(b)) continue;
-                var without = planned;
-                for (var j = 0; j < after.trades.length; j++) {
-                  if (j == i) continue;
-                  without = without.trade(
-                    after.trades[j].$1,
-                    after.trades[j].$2,
-                  );
+              // What it comes to, with the fewest trades: two trades of
+              // the same two days cancel, and undoing one of them alone
+              // is not a way to put anything back.
+              WeekOrder of(Iterable<(LocalDate, LocalDate)> trades) =>
+                  trades.fold(planned, (o, t) => o.trade(t.$1, t.$2));
+              final made = after.trades;
+              var fewest = made;
+              for (var bits = 0; bits < 1 << made.length; bits++) {
+                final some = <(LocalDate, LocalDate)>[
+                  for (var i = 0; i < made.length; i++)
+                    if (bits & (1 << i) != 0 ||
+                        !canMove(made[i].$1) ||
+                        !canMove(made[i].$2))
+                      made[i],
+                ];
+                if (some.length < fewest.length &&
+                    listEquals(shown(of(some)), shown(after))) {
+                  fewest = some;
                 }
-                final past = days.where((day) => !canMove(day));
+              }
+              // Undoing any one of those that he could undo would change
+              // a past day.
+              for (final trade in fewest) {
+                if (!canMove(trade.$1) || !canMove(trade.$2)) continue;
+                final without = of(<(LocalDate, LocalDate)>[
+                  for (final other in fewest)
+                    if (other != trade) other,
+                ]);
                 expect(
-                  past.any(
-                        (day) => without.sourceOf(day) != after.sourceOf(day),
-                      ) ||
-                      after == order,
+                  days.any(
+                    (day) =>
+                        !canMove(day) &&
+                        without.sourceOf(day) != after.sourceOf(day),
+                  ),
+                  isTrue,
+                  reason: '${order.encode()} on ${today.iso}',
+                );
+              }
+            }
+          }
+        }
+      }
+    });
+  });
+
+  group('once his plan is replaced', () {
+    test('whatever three trades he made and whichever days hold a workout, '
+        'those days keep what they show, no session is lost or doubled, and '
+        'no two other days are left changed over', () {
+      final days = <LocalDate>[for (var i = 0; i < 6; i++) monday.addDays(i)];
+      final pairs = <(LocalDate, LocalDate)>[
+        for (var i = 0; i < 6; i++)
+          for (var j = i + 1; j < 6; j++) (days[i], days[j]),
+      ];
+      for (final first in pairs) {
+        for (final second in pairs) {
+          for (final third in pairs) {
+            var order = planned;
+            for (final (a, b) in <(LocalDate, LocalDate)>[
+              first,
+              second,
+              third,
+            ]) {
+              order = order.trade(a, b);
+            }
+            for (var bits = 0; bits < 64; bits++) {
+              final started = <LocalDate>{
+                for (var i = 0; i < 6; i++)
+                  if (bits & (1 << i) != 0) days[i],
+              };
+              final left = order.keptFor(started);
+              expect(shown(left).toSet(), hasLength(7));
+              for (final day in started) {
+                expect(left.sourceOf(day), order.sourceOf(day));
+              }
+              for (final (a, b) in left.trades) {
+                expect(started.contains(a) || started.contains(b), isTrue);
+              }
+              // A day with no workout shows another day's session only if
+              // a workout holds its own.
+              for (final day in days) {
+                if (started.contains(day) || left.sourceOf(day) == day) {
+                  continue;
+                }
+                expect(
+                  started.any((held) => left.sourceOf(held) == day),
                   isTrue,
                 );
               }

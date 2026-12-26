@@ -333,10 +333,8 @@ class NewSession {
     required this.startedAt,
     required this.finishEventId,
     required this.exercises,
+    required this.seen,
     this.superset = const <int>[],
-    this.weekOrder,
-    this.weekOrderSeen,
-    this.planSeen,
   });
 
   final String id;
@@ -358,77 +356,44 @@ class NewSession {
   /// The plan's superset mark for the day: see [WorkoutSession.superset].
   final List<int> superset;
 
-  /// The order of the week's days this session was taken from the plan
-  /// under. If he has traded its day since, the store starts nothing: the
-  /// session belongs to another day now. Null asks for no such check.
-  final WeekOrder? weekOrder;
+  /// The plan and the week's order this session was taken from. The store
+  /// starts nothing if it holds another of either by then: the day may
+  /// have another workout now, or rest.
+  final WeekSeen seen;
 
-  /// The week's order exactly as the store held it when this session was
-  /// taken from the plan. If the store holds another by the time the
-  /// session is stored, nothing is started, whatever day either names:
-  /// whether a stored order counts is decided with the plan, and the one
-  /// held now was never looked at. Null asks for no such check.
-  final SeenWeekOrder? weekOrderSeen;
-
-  /// The plan exactly as the store held it when this session was taken
-  /// from it. The store starts nothing if it holds another plan by then,
-  /// even where the week's order is the same (both may be none): the new
-  /// plan may give this day another workout, or rest. Nor does it start
-  /// the plan's session a second time in its week: a workout already
-  /// stored on another day of the week may hold it, also on a day the
-  /// plan no longer lets him trade. Null asks for neither check.
-  final SeenPlan? planSeen;
-
-  /// Whether the session was taken from the plan [stored] now.
-  bool isOfItsPlan(WorkoutPlan? stored) => planSeen?.isStill(stored) ?? true;
-
-  /// Whether [other], a workout the store holds, is the same session of
-  /// the plan in the same week on another day. Asked only where
-  /// [planSeen] is given.
+  /// Whether [other], a workout the store holds, is this same session of
+  /// the plan in the same week, on another day. A session of the plan is
+  /// started once in its week, also where that other day is one he may not
+  /// trade.
   bool isHeldBy(WorkoutSession other) =>
-      planSeen != null &&
+      other.ownerId == ownerId &&
       other.day != day &&
       mondayOf(other.day) == mondayOf(day) &&
       other.program == program &&
       other.planWeek == planWeek &&
       other.planDay == planDay;
 
-  /// Whether the session is still this day's, given the order [stored] now.
-  bool isOfItsDay(WeekOrder? stored) {
-    // Nothing stored has changed: what the day shows is what it showed
-    // when the session was taken, and [weekOrder] has nothing to add. It
-    // may even name another day than the stored order does, where the
-    // order was brought into line with a workout already started.
-    final seen = weekOrderSeen;
-    if (seen != null) return seen.order == stored;
-    final order = weekOrder;
-    if (order == null) return true;
-    final now = stored != null && stored.scheduleKey == order.scheduleKey
-        ? stored.sourceOf(day)
-        : day;
-    return now == order.sourceOf(day);
-  }
-
   LocalDate get day => LocalDate.of(startedAt);
 }
 
-/// The order of a week's days as the store held it at one moment: [order]
-/// is null where it held none.
-class SeenWeekOrder {
-  const SeenWeekOrder(this.order);
-
-  final WeekOrder? order;
-}
-
-/// The plan as the store held it at one moment: [plan] is null where it
-/// held none.
-class SeenPlan {
-  const SeenPlan(this.plan);
+/// What a week was worked out from: his plan and the week's order, exactly
+/// as the store held them. Either is null where it held none.
+///
+/// The one rule for a week: whoever trades or resets its days, or starts or
+/// discards a workout in it, says what he worked from, and the store does it
+/// only if it still holds both, in the same step.
+class WeekSeen {
+  const WeekSeen(this.plan, this.order);
 
   final WorkoutPlan? plan;
+  final WeekOrder? order;
 
-  /// Whether [stored], the plan the store holds now, is the one seen.
-  bool isStill(WorkoutPlan? stored) => plan == stored;
+  @override
+  bool operator ==(Object other) =>
+      other is WeekSeen && other.plan == plan && other.order == order;
+
+  @override
+  int get hashCode => Object.hash(plan, order);
 }
 
 /// What was logged for one movement the last time it was done.
@@ -530,6 +495,21 @@ FinishCheck checkBeforeFinish(WorkoutSession session) {
     }
   }
   return FinishCheck(fixes: fixes, uncounted: uncounted);
+}
+
+/// What came of asking the store to discard a session.
+enum DiscardOutcome {
+  discarded,
+
+  /// It is finished, and so locked. Nothing was deleted.
+  finished,
+
+  /// There is no such session.
+  gone,
+
+  /// The plan or the week's order is not the one it was asked from.
+  /// Nothing was deleted.
+  weekChanged,
 }
 
 /// What finishing a session did.
