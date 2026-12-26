@@ -1,3 +1,5 @@
+import '../../../core/local_date.dart';
+
 /// One of a new man's first steps on Today.
 enum FirstOrder {
   /// Read today's devotional and say Amen.
@@ -34,3 +36,23 @@ List<({FirstOrder order, bool done})> firstStepsFor({
     if (workoutToday) (order: FirstOrder.workout, done: workoutDone),
   ];
 }
+
+/// Whether, by the end of one of the earlier days [readOn], every step the
+/// list showed that day was done: he had read that day's devotional, and had
+/// finished a workout by then or could not have started one that day. The
+/// list went then, so it does not come back on a later day, also when the app
+/// was stopped before that was kept.
+///
+/// [firstWorkoutFinishedOn] is the day he first finished a workout, not the
+/// day it is filed under: one begun on Monday and finished on Wednesday was
+/// not done on Monday.
+bool firstStepsWereDone({
+  required Iterable<LocalDate> readOn,
+  required LocalDate? firstWorkoutFinishedOn,
+  required bool Function(LocalDate day) couldTrainOn,
+}) => readOn.any(
+  (LocalDate day) =>
+      (firstWorkoutFinishedOn != null &&
+          firstWorkoutFinishedOn.compareTo(day) <= 0) ||
+      !couldTrainOn(day),
+);

@@ -313,6 +313,7 @@ flowchart LR
     N64 --> N66
     N65 --> N17
     N66 --> N17
+    N67 --> N17
     N68 --> N17
     N69 --> N17
     N69 --> N70
@@ -357,6 +358,7 @@ flowchart LR
     N73 --> N68
     N73 --> N69
     N73 --> N70
+    N73 --> N77
     N73 --> N80
     N74 --> N5
     N74 --> N8
@@ -947,7 +949,7 @@ flowchart LR
 
 ### mobile/lib/src/features/today/domain/first_orders.dart
 
-- No classes or named methods matched by the simple inventory parser
+- fn firstStepsWereDone()
 
 ### mobile/lib/src/features/today/domain/full_day.dart
 
@@ -1006,7 +1008,11 @@ flowchart LR
 - fn isDone()
 - fn fullDayToShow()
 - fn markFullDayShown()
+- fn stillFull()
+- fn _wereDone()
 - fn _askForFirstPlan()
+- fn _isNewMan()
+- fn askAgainForFirstOrders()
 - fn closeFirstOrders()
 - fn retry()
 - fn completeDevotional()

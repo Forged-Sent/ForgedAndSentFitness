@@ -397,32 +397,174 @@ void main() {
       );
     });
 
-    testWidgets(
-      'if it cannot be put away by itself, it stays, all checked, and '
-      'goes when Today is read again',
-      (tester) async {
-        final settings = _FullDisk();
-        final app = await newMan(
-          tester,
-          DateTime(2026, 11, 15, 9),
-          settings: settings,
-        );
-        await completeDevotional(tester);
-        expect(_card, findsOneWidget);
-        expect(_checked(tester, FirstOrder.devotional), isTrue);
+    testWidgets('once every step is done it goes, also on a full phone, and no '
+        'open step comes back while the phone stays full', (tester) async {
+      final settings = _FullDisk();
+      final app = await newMan(
+        tester,
+        DateTime(2026, 11, 15, 9),
+        settings: settings,
+      );
+      await completeDevotional(tester);
+      expect(_card, findsNothing);
+      expect(
+        await tester.runAsync(() => settings.watchFirstOrdersGone().first),
+        isFalse,
+      );
 
-        // Monday, with room on the disk again: a day the workout step would
-        // be back for, had he not done the list.
-        settings.full = false;
-        app.clock.time = DateTime(2026, 11, 16, 9);
-        await backgroundAndResume(tester);
-        expect(_card, findsNothing);
-        expect(
-          await tester.runAsync(() => settings.watchFirstOrdersGone().first),
-          isTrue,
+      // Monday, a day with a workout step for a man who has the list.
+      app.clock.time = DateTime(2026, 11, 16, 9);
+      await backgroundAndResume(tester);
+      expect(_card, findsNothing);
+      // Nor after the app was stopped.
+      final again = await relaunchApp(tester, app);
+      expect(_card, findsNothing);
+
+      settings.full = false;
+      again.clock.time = DateTime(2026, 11, 17, 9);
+      await backgroundAndResume(tester);
+      expect(_card, findsNothing);
+      expect(
+        await tester.runAsync(() => settings.watchFirstOrdersGone().first),
+        isTrue,
+      );
+    });
+
+    group('the app stopped after his last step was stored and before the list '
+        'was put away:', () {
+      /// The list is his, [events] are stored, and he opens the app at [time].
+      Future<AppHarness> openedAfter(
+        WidgetTester tester,
+        List<CompletionEvent> events,
+        DateTime time,
+      ) async {
+        final store = testStore(
+          settings: MemorySettingsRepository(firstOrdersGone: false),
         );
-      },
-    );
+        await tester.runAsync(() async {
+          for (final event in events) {
+            await store.days.record(event);
+          }
+        });
+        return pumpApp(tester, store: store, clock: TestClock(time));
+      }
+
+      CompletionEvent done(String item, DateTime at, {LocalDate? day}) =>
+          CompletionEvent(
+            id: '$item-$at',
+            ownerId: 'local-test',
+            day: day ?? LocalDate.of(at),
+            item: item,
+            done: true,
+            tappedAtUtc: at.toUtc(),
+            utcOffset: at.timeZoneOffset,
+          );
+
+      Future<bool?> gone(WidgetTester tester, AppHarness app) =>
+          tester.runAsync<bool?>(
+            () => app.store.settings.watchFirstOrdersGone().first,
+          );
+
+      final monday = DateTime(2026, 11, 16, 9);
+      final wednesday = DateTime(2026, 11, 18, 9);
+
+      testWidgets('both steps done on a lifting day, it does not come back on '
+          'the next', (tester) async {
+        final app = await openedAfter(tester, <CompletionEvent>[
+          done(DayItems.devotional, monday),
+          done(DayItems.workout, monday.add(const Duration(hours: 9))),
+        ], wednesday);
+        expect(_card, findsNothing);
+        expect(await gone(tester, app), isTrue);
+      });
+
+      testWidgets('the reading done on a day with no workout, it does not come '
+          'back on a lifting day', (tester) async {
+        final app = await openedAfter(tester, <CompletionEvent>[
+          done(DayItems.devotional, DateTime(2026, 11, 15, 9)),
+        ], monday);
+        expect(_card, findsNothing);
+        expect(await gone(tester, app), isTrue);
+      });
+
+      testWidgets('but a workout begun that day and finished on a later one '
+          'was not done on that day: the list still stands', (tester) async {
+        final app = await openedAfter(tester, <CompletionEvent>[
+          done(DayItems.devotional, monday),
+          done(DayItems.workout, wednesday, day: LocalDate.of(monday)),
+        ], wednesday.add(const Duration(hours: 1)));
+        expect(_checked(tester, FirstOrder.devotional), isFalse);
+        expect(_checked(tester, FirstOrder.workout), isTrue);
+        expect(await gone(tester, app), isFalse);
+      });
+    });
+
+    testWidgets('if the first read of the mark fails, he has the list when he '
+        'is back on Today, though Train has made him a plan since', (
+      tester,
+    ) async {
+      final settings = _Unreadable();
+      final app = await newMan(tester, liftingEvening, settings: settings);
+      expect(_card, findsNothing);
+      await openTab(tester, 'Train');
+      expect(
+        await tester.runAsync(
+          () => app.store.workouts.watchPlan(app.ownerId).first,
+        ),
+        isNotNull,
+      );
+      settings.unreadable = false;
+      await openTab(tester, 'Today');
+      expect(_checked(tester, FirstOrder.devotional), isFalse);
+      expect(_checked(tester, FirstOrder.workout), isFalse);
+      expect(
+        await tester.runAsync(() => settings.watchFirstOrdersGone().first),
+        isFalse,
+      );
+    });
+
+    testWidgets('if it cannot be kept that he is new, he has the list all the '
+        'same, and it is kept when he is back on Today', (tester) async {
+      final settings = _FullDisk()..openToo = true;
+      await newMan(tester, liftingEvening, settings: settings);
+      expect(_step(FirstOrder.workout), findsOneWidget);
+      settings.full = false;
+      await openTab(tester, 'Train');
+      await openTab(tester, 'Today');
+      expect(_step(FirstOrder.workout), findsOneWidget);
+      expect(
+        await tester.runAsync(() => settings.watchFirstOrdersGone().first),
+        isFalse,
+      );
+    });
+
+    for (final (who, start, has) in <(String, LocalDate?, bool)>[
+      ('a new man', null, true),
+      ('a man with a plan from before', const LocalDate(2026, 11, 2), false),
+    ]) {
+      testWidgets('if his plan cannot be read at first, $who '
+          '${has ? 'has' : 'does not have'} the list once it can', (
+        tester,
+      ) async {
+        final store = testStore(settings: MemorySettingsRepository());
+        final workouts = store.workouts as TestWorkoutRepository;
+        if (start != null) {
+          await tester.runAsync(
+            () => workouts.ensurePlan(
+              store.ownerId,
+              () => WorkoutPlan.startingFor(start),
+            ),
+          );
+        }
+        workouts.failPlanReads = true;
+        await pumpApp(tester, store: store, clock: TestClock(liftingEvening));
+        expect(_card, findsNothing);
+        workouts.failPlanReads = false;
+        await openTab(tester, 'Train');
+        await openTab(tester, 'Today');
+        expect(_card, has ? findsOneWidget : findsNothing);
+      });
+    }
 
     testWidgets('Today does not wait for the program to be read: the boxes and '
         'the reading step are there, and the workout step comes after', (
@@ -550,9 +692,29 @@ class _SlowMark extends MemorySettingsRepository {
 class _FullDisk extends MemorySettingsRepository {
   bool full = true;
 
+  /// Whether that he has them cannot be kept either.
+  bool openToo = false;
+
+  @override
+  Future<void> markFirstOrdersOpen() {
+    if (full && openToo) throw StateError('The test refused this save.');
+    return super.markFirstOrdersOpen();
+  }
+
   @override
   Future<void> markFirstOrdersGone() {
     if (full) throw StateError('The test refused this save.');
     return super.markFirstOrdersGone();
   }
+}
+
+/// Settings whose mark of the first orders cannot be read, while
+/// [unreadable].
+class _Unreadable extends MemorySettingsRepository {
+  bool unreadable = true;
+
+  @override
+  Stream<bool?> watchFirstOrdersGone() => unreadable
+      ? Stream<bool?>.error(StateError('The test refused this read.'))
+      : super.watchFirstOrdersGone();
 }

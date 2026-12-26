@@ -32,8 +32,9 @@ void main() {
     Size size = phone,
     double textScale = 1,
     SettingsRepository? settings,
+    TestDayRepository? days,
   }) async {
-    final store = testStore(settings: settings);
+    final store = testStore(settings: settings, days: days);
     await tester.runAsync(
       () => store.workouts.ensurePlan(
         store.ownerId,
@@ -377,6 +378,58 @@ void main() {
       expect(_dialog, findsOneWidget);
     });
 
+    testWidgets('an undo while the answer is on its way: no dialog for a day '
+        'that is no longer full, also before Today has heard of the undo', (
+      tester,
+    ) async {
+      final settings = _SlowSettings();
+      final days = _SlowDays();
+      final app = await pumpOn(tester, sunday, settings: settings, days: days);
+      Future<void> store(CompletionEvent event) async {
+        await tester.runAsync(() => app.store.days.record(event));
+        await tester.pumpAndSettle();
+      }
+
+      CompletionEvent amen(String id) => CompletionEvent.complete(
+        id: id,
+        ownerId: app.ownerId,
+        item: DayItems.devotional,
+        tappedAt: sunday,
+      );
+
+      settings.gate = Completer<void>();
+      await store(amen('amen'));
+      expect(_line, findsOneWidget);
+      expect(_dialog, findsNothing);
+
+      final record = await app.savedDay(tester, day);
+      days.gate = Completer<void>();
+      await store(
+        CompletionEvent.undo(
+          id: 'undo',
+          ownerId: app.ownerId,
+          item: DayItems.devotional,
+          day: day,
+          completion: record.items[DayItems.devotional]!,
+          tappedAt: sunday,
+        ),
+      );
+      settings.gate!.complete();
+      settings.gate = null;
+      await tester.pumpAndSettle();
+      expect(_dialog, findsNothing);
+      days.gate!.complete();
+      days.gate = null;
+      await tester.pumpAndSettle();
+      expect(_dialog, findsNothing);
+      expect(_line, findsNothing);
+      expect(await settings.fullDayShownOn(day), isFalse);
+
+      // Its dialog is still to come, when the day is full again.
+      await store(amen('amen-again'));
+      expect(_dialog, findsOneWidget);
+    });
+
     testWidgets('it never opens for a day that is over', (tester) async {
       final settings = _SlowSettings();
       final app = await pumpOn(tester, sunday, settings: settings);
@@ -466,6 +519,18 @@ class _SlowSettings extends MemorySettingsRepository {
     await gate?.future;
     return super.fullDayShownOn(day);
   }
+}
+
+/// Days whose changes are heard of only once [gate] opens.
+class _SlowDays extends TestDayRepository {
+  Completer<void>? gate;
+
+  @override
+  Stream<DayRecord> watchDay(String ownerId, LocalDate day) =>
+      super.watchDay(ownerId, day).asyncMap((DayRecord record) async {
+        await gate?.future;
+        return record;
+      });
 }
 
 /// Settings that cannot say whether the dialog was shown, while [unread].

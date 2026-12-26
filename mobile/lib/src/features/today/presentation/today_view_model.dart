@@ -6,6 +6,7 @@ import '../../../core/event_id.dart';
 import '../../../core/local_date.dart';
 import '../../devotional/data/devotional_library.dart';
 import '../../devotional/domain/devotional.dart';
+import '../../workout/data/workout_library.dart';
 import '../../workout/domain/workout_plan.dart';
 import '../../workout/presentation/workout_view_model.dart'
     show canTrainTodayProvider, dayWithoutWorkoutProvider, storedPlanProvider;
@@ -222,45 +223,81 @@ class TodayViewModel extends AsyncNotifier<TodayView> {
     }
   }
 
+  /// Whether every box [shown] asked for is checked in the store now. An undo
+  /// is stored a moment before the page hears of it. Throws if that cannot be
+  /// read.
+  Future<bool> stillFull(TodayView shown) async {
+    final store = ref.read(localStoreProvider);
+    for (final open in shown.boxes.where((b) => b.box.active && b.toDo)) {
+      final events = await store.days.eventsFor(
+        store.ownerId,
+        shown.date,
+        open.box.item!,
+      );
+      if (events.isEmpty || !events.last.done) return false;
+    }
+    return true;
+  }
+
   /// A new man's first steps, or none: gone, or not to be read.
   ///
   /// The first time the app asks, a man with a plan, or with anything done on
   /// an earlier day, is not new, and never gets them. Once every step they
   /// show is done they go for good, so a step that was left out today does
-  /// not bring them back tomorrow; where that cannot be stored they stay, all
-  /// checked, and are put away the next time Today is read, also on another
-  /// day, as long as the app has not been stopped in between. While it is not
-  /// known whether he could train today, the workout step is left out and
-  /// nothing is put away; Today does not wait for it.
+  /// not bring them back tomorrow. They go also where that cannot be stored:
+  /// it is tried again each time Today is read, and after a restart the
+  /// earlier days say it ([firstStepsWereDone]). While it is not known
+  /// whether he could train today, the workout step is left out and nothing
+  /// is put away; Today does not wait for it.
   Future<List<({FirstOrder order, bool done})>> _firstOrders(
     Map<LocalDate, Set<String>> doneByDay,
     LocalDate today,
   ) async {
     const none = <({FirstOrder order, bool done})>[];
-    final settings = ref.read(localStoreProvider).settings;
-    final bool? gone;
+    bool? gone;
     try {
       gone = await ref.watch(firstOrdersGoneProvider.future);
-      if (gone == null) {
-        final isNew = !doneByDay.entries.any(
-          (MapEntry<LocalDate, Set<String>> day) =>
-              day.value.isNotEmpty && day.key.compareTo(today) < 0,
-        );
-        if (!isNew || await _firstPlan != null) {
-          await settings.markFirstOrdersGone();
-          return none;
-        }
-        await settings.markFirstOrdersOpen();
-      }
     } catch (_) {
+      // Whether he is new is worked out now all the same: by the time the
+      // mark can be read, Train may have made him a plan.
+      await _isNewMan(doneByDay, today);
+      _askAgain = true;
       return none;
     }
     if (gone ?? false) return none;
-    if (_ordersDone && await closeFirstOrders()) return none;
+    if (_ordersDone) {
+      await closeFirstOrders();
+      return none;
+    }
+    if (gone == null) {
+      final isNew = await _isNewMan(doneByDay, today);
+      if (isNew == null) {
+        _askAgain = true;
+        return none;
+      }
+      if (!isNew) {
+        await closeFirstOrders();
+        return none;
+      }
+      try {
+        await ref.read(localStoreProvider).settings.markFirstOrdersOpen();
+      } catch (_) {
+        // He has them all the same, and it is tried again.
+        _askAgain = true;
+      }
+    }
     // While it is worked out again, as after midnight, the last answer is
     // another day's.
     final training = ref.watch(canTrainTodayProvider);
     final canTrain = training.isLoading ? null : training.value;
+    final wereDone = await _wereDone(doneByDay, today);
+    if (wereDone ?? false) {
+      _ordersDone = true;
+      await closeFirstOrders();
+      return none;
+    }
+    // Known in a moment: a list that is over is not shown until then.
+    if (wereDone == null && training.isLoading) return none;
     final orders = firstStepsFor(
       gone: false,
       devotionalDone: doneByDay[today]?.contains(DayItems.devotional) ?? false,
@@ -271,18 +308,86 @@ class TodayViewModel extends AsyncNotifier<TodayView> {
     );
     if (canTrain == null || orders.any((step) => !step.done)) return orders;
     _ordersDone = true;
-    return await closeFirstOrders() ? none : orders;
+    await closeFirstOrders();
+    return none;
+  }
+
+  /// Whether the list was over on an earlier day; see [firstStepsWereDone].
+  /// Null if the plan, the program or the workout's event cannot be read.
+  Future<bool?> _wereDone(
+    Map<LocalDate, Set<String>> doneByDay,
+    LocalDate today,
+  ) async {
+    final readOn = <LocalDate>[
+      for (final day in doneByDay.entries)
+        if (day.value.contains(DayItems.devotional) &&
+            day.key.compareTo(today) < 0)
+          day.key,
+    ];
+    if (readOn.isEmpty) return false;
+    final library = ref.watch(workoutLibraryProvider).value;
+    final stored = ref.watch(storedPlanProvider);
+    if (library == null || !stored.hasValue || stored.hasError) return null;
+    final plan = stored.value;
+    final store = ref.read(localStoreProvider);
+    LocalDate? finishedOn;
+    try {
+      for (final day in doneByDay.entries) {
+        if (!day.value.contains(DayItems.workout)) continue;
+        final events = await store.days.eventsFor(
+          store.ownerId,
+          day.key,
+          DayItems.workout,
+        );
+        final on = events.lastWhere((e) => e.done).tapLocalDate;
+        if (finishedOn == null || on.compareTo(finishedOn) < 0) {
+          finishedOn = on;
+        }
+      }
+    } catch (_) {
+      return null;
+    }
+    return firstStepsWereDone(
+      readOn: readOn,
+      firstWorkoutFinishedOn: finishedOn,
+      couldTrainOn: (LocalDate day) {
+        // Before he had a plan, the day followed the one Train would have
+        // given him then, as [canTrainTodayProvider] has it.
+        final then = plan == null || plan.start.compareTo(day) > 0
+            ? WorkoutPlan.startingFor(day)
+            : plan;
+        return library.dayFor(then, day).isTrain;
+      },
+    );
   }
 
   /// The plan he had when Today was first opened, and the store it is from.
   LocalStore? _firstPlanFrom;
   Future<WorkoutPlan?>? _firstPlan;
 
+  /// Whether he was new when Today was first opened, once that is known. It
+  /// stays the answer while the app is open, whatever he does since.
+  bool? _newMan;
+
+  /// The day his plan could first not be read, if it could not.
+  LocalDate? _planUnreadOn;
+
+  /// Something about the first steps could not be read or kept: it is asked
+  /// again when he is back on Today.
+  bool _askAgain = false;
+
   /// Asks for his plan before Today waits for anything else. Train makes him
   /// one as soon as he opens it, and a new man may open it before the app has
   /// worked out that he is new: that plan must not make him an old hand.
   void _askForFirstPlan(LocalStore store) {
-    if (_firstPlanFrom == store && _firstPlan != null) return;
+    if (_firstPlanFrom != store) {
+      _firstPlan = null;
+      _newMan = null;
+      _planUnreadOn = null;
+      _askAgain = false;
+      _ordersDone = false;
+    }
+    if (_firstPlan != null) return;
     _firstPlanFrom = store;
     final plan = ref.read(storedPlanProvider.future);
     // Its failure is met where it is awaited.
@@ -290,8 +395,46 @@ class TodayViewModel extends AsyncNotifier<TodayView> {
     _firstPlan = plan;
   }
 
-  /// Every step the list showed is done, and putting it away has not been
-  /// stored yet.
+  /// Whether he is new: nothing done on an earlier day, and no plan when
+  /// Today was first opened. Null if his plan cannot be read.
+  Future<bool?> _isNewMan(
+    Map<LocalDate, Set<String>> doneByDay,
+    LocalDate today,
+  ) async {
+    if (_newMan != null) return _newMan;
+    final didSomething = doneByDay.entries.any(
+      (MapEntry<LocalDate, Set<String>> day) =>
+          day.value.isNotEmpty && day.key.compareTo(today) < 0,
+    );
+    if (didSomething) return _newMan = false;
+    final WorkoutPlan? plan;
+    try {
+      plan = await _firstPlan;
+    } catch (_) {
+      _planUnreadOn ??= today;
+      return null;
+    }
+    final unreadOn = _planUnreadOn;
+    // Read only later, the plan may be the one Train has made him since.
+    return _newMan =
+        plan == null ||
+        (unreadOn != null && plan == WorkoutPlan.startingFor(unreadOn));
+  }
+
+  /// Asks again for what [_askAgain] says could not be read or kept.
+  void askAgainForFirstOrders() {
+    if (!_askAgain) return;
+    _askAgain = false;
+    if (_planUnreadOn != null && _newMan == null) {
+      _firstPlan = null;
+      ref.invalidate(storedPlanProvider);
+    }
+    ref.invalidate(firstOrdersGoneProvider);
+    ref.invalidateSelf();
+  }
+
+  /// Every step the list showed is done, so it is gone, whether or not that
+  /// has been stored yet.
   bool _ordersDone = false;
 
   /// Puts the first steps away for good. False if that could not be stored.
@@ -315,7 +458,7 @@ class TodayViewModel extends AsyncNotifier<TodayView> {
     ref.invalidate(canTrainTodayProvider);
     ref.invalidate(storedPlanProvider);
     ref.invalidate(dayWithoutWorkoutProvider);
-    _firstPlan = null;
+    if (_planUnreadOn != null) _firstPlan = null;
     ref.invalidateSelf();
     await future.then<void>((_) {}, onError: (Object _) {});
   }

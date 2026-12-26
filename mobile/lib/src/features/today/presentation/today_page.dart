@@ -120,12 +120,25 @@ class _TodayPageState extends ConsumerState<TodayPage> {
         _fullDaysOn.add(day);
         return;
       }
+      // He may have cleared a box since. The store knows it first.
+      final shown = ref.read(todayViewModelProvider).value;
+      try {
+        if (shown == null || !await model.stillFull(shown)) return;
+      } catch (_) {
+        return;
+      }
+      if (!mounted) return;
       // A tap on another tab, or a page, may have come a moment ago: the
       // next frame draws it, and this page then knows it is not looked at.
       await WidgetsBinding.instance.endOfFrame;
       if (!mounted) return;
-      final view = ref.read(todayViewModelProvider).value;
+      final now = ref.read(todayViewModelProvider);
+      final view = now.value;
       if (!_onScreen ||
+          // The day is being read again: the page is built again after that,
+          // and offers it then if it is still full.
+          now.isLoading ||
+          now.hasError ||
           view == null ||
           view.date != day ||
           !view.fullDay ||
@@ -157,9 +170,16 @@ class _TodayPageState extends ConsumerState<TodayPage> {
   Widget build(BuildContext context) {
     final date = ref.watch(todayDateProvider);
     final state = ref.watch(todayViewModelProvider);
+    final wasOnScreen = _onScreen;
     _onScreen =
         TickerMode.valuesOf(context).enabled &&
         (ModalRoute.isCurrentOf(context) ?? true);
+    if (_onScreen && !wasOnScreen) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        ref.read(todayViewModelProvider.notifier).askAgainForFirstOrders();
+      });
+    }
     // While a new value is on its way (a box was just checked, or midnight
     // passed) the last one stays on screen instead of a loading card.
     final view = state.value;
