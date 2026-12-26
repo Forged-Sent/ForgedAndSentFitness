@@ -1146,6 +1146,7 @@ flowchart LR
 - fn _pickUp()
 - fn _letGo()
 - fn _moveAsked()
+- fn _movePast()
 - fn _moveRow()
 - fn _start()
 - fn _isNewDay()

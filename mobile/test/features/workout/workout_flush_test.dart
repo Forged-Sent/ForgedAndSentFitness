@@ -329,6 +329,7 @@ void main() {
     workouts.late = null;
     late.complete();
     await pumpEventQueue();
+    expect(seen, isNotEmpty);
     expect(seen, everyElement(original));
     expect(shown(), original);
   });
@@ -382,14 +383,24 @@ void main() {
     final late = workouts.late = Completer<void>();
     final first = move(0, 1);
 
-    page.close();
-    await pumpEventQueue();
-    page = container.listen(provider, (_, _) {});
-    await container.read(provider.future);
+    Future<void> reopen() async {
+      final before = container.read(provider.notifier);
+      page.close();
+      await container.pump();
+      await pumpEventQueue();
+      expect(container.read(provider.exists), isFalse);
+      page = container.listen(provider, (_, _) {});
+      await container.read(provider.future);
+      expect(container.read(provider.notifier), isNot(same(before)));
+    }
+
+    // While it is on its way.
+    await reopen();
     expect(shown().take(2), <String>[original[1], original[0]]);
     workouts.gates[0].complete();
     expect(await first, isTrue);
-    await pumpEventQueue();
+    // And once it is stored, before the page has heard of it.
+    await reopen();
     expect(shown().take(2), <String>[original[1], original[0]]);
 
     final second = move(1, 2);

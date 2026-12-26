@@ -616,9 +616,11 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
         ?.session;
     _pickedUp = null;
     if (picked == null || session == null) return;
-    // Dropped where it was picked up.
+    // Dropped where it was picked up. Nothing moves, unless a move that
+    // failed has taken it from there while he held it.
     if (insertAt == picked.place || insertAt == picked.place + 1) {
       _lift = null;
+      _moveRow(picked.id, picked.place);
       return;
     }
     setState(() {
@@ -627,11 +629,12 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
     _moveRow(picked.id, insertAt > picked.place ? insertAt - 1 : insertAt);
   }
 
-  /// Flutter asks to move the row of [id] to [to]: for a row he dropped that
-  /// has come down, whose move is made already ([_letGo]), or for a screen
-  /// reader's action on that row. The two come the same way, and are told
-  /// apart by the row he picked up.
-  void _moveAsked(String id, int to) {
+  /// Flutter asks to move the row at [from] to [to], places among the short
+  /// rows as [drawn], by the first exercise of each: for a row he dropped
+  /// that has come down, whose move is made already ([_letGo]), or for a
+  /// screen reader's action on that row. The two come the same way, and are
+  /// told apart by the row he picked up.
+  void _moveAsked(List<String> drawn, int from, int to) {
     final lift = _lift;
     if (lift != null && lift.status.isDismissed) {
       setState(_forgetPickedUp);
@@ -643,12 +646,41 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
         if (_settling != null) {
           setState(_forgetPickedUp);
         } else {
-          _moveRow(id, to);
+          _movePast(drawn, from, to);
         }
       });
     } else {
-      _moveRow(id, to);
+      _movePast(drawn, from, to);
     }
+  }
+
+  /// A screen reader's action on the row at [from]: it goes to an end of the
+  /// list, or past the row at [to] as they are [drawn]. While a row he let
+  /// go of comes down, the workout is in another order than the one drawn,
+  /// so the place to go to is found by that other row.
+  void _movePast(List<String> drawn, int from, int to) {
+    final session = ref
+        .read(workoutViewModelProvider(widget.day))
+        .value
+        ?.session;
+    if (session == null) return;
+    final id = drawn[from];
+    final others = <String>[
+      for (final block in exerciseBlocks(session))
+        if (block.first.id != id) block.first.id,
+    ];
+    final past = others.indexOf(drawn[to]);
+    if (past < 0) return;
+    _moveRow(
+      id,
+      to == 0
+          ? 0
+          : to == drawn.length - 1
+          ? others.length
+          : to < from
+          ? past
+          : past + 1,
+    );
   }
 
   /// Moves the block whose first exercise is [id] to [to]. The page shows the
@@ -1278,7 +1310,12 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
       onReorderStart: (int place) => _pickUp(place, blocks[place].first.id),
       onReorderEnd: _letGo,
       onReorderItem: (int from, int to) {
-        if (from != to) _moveAsked(blocks[from].first.id, to);
+        if (from == to) return;
+        _moveAsked(
+          <String>[for (final block in blocks) block.first.id],
+          from,
+          to,
+        );
       },
       proxyDecorator: (Widget child, int index, Animation<double> animation) {
         if (_pickedUp != null) _lift = animation;

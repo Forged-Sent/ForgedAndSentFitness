@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart'
-    show CustomSemanticsAction, SemanticsAction;
+import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forged_and_sent/src/core/clock.dart' show clockCheckInterval;
 import 'package:forged_and_sent/src/core/local_date.dart';
@@ -1961,9 +1960,49 @@ void main() {
       await drag.up();
       await tester.pumpAndSettle();
 
-      final order = await _storedOrder(tester, app);
-      expect(order.first, 'Dumbbell Bench Press', reason: '$order');
-      expect(order.indexOf('Barbell Back Squat'), greaterThan(0));
+      expect(await _storedOrder(tester, app), <String>[
+        'Dumbbell Bench Press',
+        'Barbell Bent-Over Row',
+        'Barbell Romanian Deadlift',
+        'Barbell Back Squat',
+        ..._mondayOrder.skip(4),
+      ]);
+      expect((await app.savedSession(tester, _monday))!.superset, <int>[5, 6]);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a row he puts down where he picked it up stands there, also '
+        'where a move that failed took it away while he held it', (
+      tester,
+    ) async {
+      final app = await pumpApp(tester, clock: TestClock(liftingEvening));
+      await openTodaysWorkout(tester);
+      await startWorkout(tester);
+      final workouts = app.store.workouts as TestWorkoutRepository;
+      await _openReorder(tester);
+      await showOnWorkoutPage(tester, _orderBlock(1));
+
+      workouts.hold();
+      _screenReaderNow(tester, _orderBlock(0), 'Move down');
+      await tester.pumpAndSettle();
+      // The squat is second now, and he picks it up.
+      final drag = await tester.startGesture(tester.getCenter(_orderHandle(1)));
+      await drag.moveBy(const Offset(0, 8));
+      await tester.pump();
+      workouts.failWrites = true;
+      workouts.release();
+      await tester.pump();
+      await tester.pump();
+      workouts.failWrites = false;
+      expect(await _storedOrder(tester, app), _mondayOrder);
+      await drag.up();
+      await tester.pumpAndSettle();
+
+      expect(await _storedOrder(tester, app), <String>[
+        'Dumbbell Bench Press',
+        'Barbell Back Squat',
+        ..._mondayOrder.skip(2),
+      ]);
       expect(tester.takeException(), isNull);
     });
 
@@ -2145,6 +2184,57 @@ void main() {
       ]);
     });
 
+    for (final (action, place, expected) in <(String, int, List<String>)>[
+      (
+        'Move up',
+        2,
+        <String>[
+          'Barbell Bent-Over Row',
+          'Dumbbell Bench Press',
+          'Barbell Back Squat',
+          'Barbell Romanian Deadlift',
+        ],
+      ),
+      (
+        'Move down',
+        1,
+        <String>[
+          'Barbell Bent-Over Row',
+          'Dumbbell Bench Press',
+          'Barbell Back Squat',
+          'Barbell Romanian Deadlift',
+        ],
+      ),
+      (
+        'Move down',
+        2,
+        <String>[
+          'Dumbbell Bench Press',
+          'Barbell Back Squat',
+          'Barbell Romanian Deadlift',
+          'Barbell Bent-Over Row',
+        ],
+      ),
+    ]) {
+      testWidgets('a screen reader\'s "$action" on row ${place + 1} while the '
+          'row he let go of comes down moves it past the row it stands next '
+          'to on the screen', (tester) async {
+        final app = await pumpApp(tester, clock: TestClock(liftingEvening));
+        await openTodaysWorkout(tester);
+        await startWorkout(tester);
+        await _openReorder(tester);
+        final drag = await dragPastTwo(tester);
+        await drag.up();
+        await tester.pump(const Duration(milliseconds: 50));
+        _screenReaderNow(tester, _orderBlock(place), action);
+        await tester.pumpAndSettle();
+        expect(await _storedOrder(tester, app), <String>[
+          ...expected,
+          ..._mondayOrder.skip(4),
+        ]);
+      });
+    }
+
     testWidgets('a screen reader\'s move of another row before the row he '
         'picked up is drawn lifted moves its own row', (tester) async {
       final app = await pumpApp(tester, clock: TestClock(liftingEvening));
@@ -2227,11 +2317,17 @@ void main() {
       ];
       expect((await _storedOrder(tester, app)).take(3), moved);
       await tester.pumpAndSettle();
+      expect(find.byType(WorkoutPage), findsNothing);
+      expect(find.byType(TrainPage), findsOneWidget);
       expect(await _storedOrder(tester, app), <String>[
         ...moved,
         ..._mondayOrder.skip(3),
       ]);
       expect(tester.takeException(), isNull);
+
+      await tester.tap(trainTodayRow);
+      await tester.pumpAndSettle();
+      _expectCard(repsField(0, 0), 'Dumbbell Bench Press');
     });
 
     testWidgets('a tap on the Train tab the moment he lets go of a row, which '
@@ -2277,10 +2373,11 @@ void main() {
       await showOnWorkoutPage(tester, finishWorkoutButton);
       await tester.tap(finishWorkoutButton);
       await tester.pumpAndSettle();
-      expect(
-        find.byKey(const ValueKey<String>('fs-finish-anyway')),
-        findsOneWidget,
-      );
+      await tester.tap(find.byKey(const ValueKey<String>('fs-finish-anyway')));
+      await tester.pumpAndSettle();
+      expect(lockedSummary, findsOneWidget);
+      expect((await app.savedSession(tester, _monday))!.finished, isTrue);
+      expect(await _storedOrder(tester, app), _mondayOrder);
     });
 
     testWidgets('a screen reader is told how many short rows there are', (
@@ -2290,24 +2387,37 @@ void main() {
       await openTodaysWorkout(tester);
       await startWorkout(tester);
       await _openReorder(tester);
-      expect(
-        tester
-            .widget<CustomScrollView>(
-              find.ancestor(
-                of: _orderBlock(1),
-                matching: find.byType(CustomScrollView),
-              ),
-            )
-            .semanticChildCount,
-        6,
-      );
-      expect(
-        find.ancestor(
-          of: find.byKey(const ValueKey<String>('fs-reorder-help')),
-          matching: find.byType(IndexedSemantics),
-        ),
-        findsNothing,
-      );
+      await showOnWorkoutPage(tester, _orderBlock(5));
+      final counts = <int>[];
+      final numbers = <String, int>{};
+      String said(SemanticsNode node) {
+        final words = StringBuffer(node.label);
+        node.visitChildren((SemanticsNode child) {
+          words.write(said(child));
+          return true;
+        });
+        return words.toString();
+      }
+
+      bool visit(SemanticsNode node) {
+        if (node.getSemanticsData().scrollChildCount case final int count) {
+          counts.add(count);
+        }
+        if (node.indexInParent case final int number) {
+          numbers[said(node)] = number;
+        }
+        node.visitChildren(visit);
+        return true;
+      }
+
+      visit(tester.getSemantics(find.byType(WorkoutPage)));
+      expect(counts, <int>[6]);
+      expect(numbers, isNotEmpty);
+      for (final MapEntry(key: label, value: number) in numbers.entries) {
+        // "Barbell Back Squat, 1 of 6"; the superset is one row, the last.
+        expect(label, contains('${number + 1} of 6'));
+      }
+      expect(numbers.values, contains(5));
     });
 
     testWidgets('while Finish is being saved, Reorder takes no tap', (
