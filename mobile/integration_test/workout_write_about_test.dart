@@ -79,8 +79,9 @@ void main() {
     expect(wrote, findsOneWidget);
     expect(find.textContaining(words), findsNothing);
 
-    // One entry with those words in the database file, and the workout as
-    // it was.
+    // One entry with those words in the database file, and the workout is
+    // the same one, finished when it was, with the same reps and weights.
+    // Its other fields are compared in `write_about_workout_test.dart`.
     final store = ProviderScope.containerOf(
       tester.element(find.byType(MaterialApp)),
     ).read(localStoreProvider);

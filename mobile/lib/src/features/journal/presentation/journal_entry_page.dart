@@ -5,6 +5,7 @@ import '../../../core/clock.dart';
 import '../../../core/date_text.dart';
 import '../../../core/event_id.dart';
 import '../../../core/local_date.dart';
+import '../../../core/stay_while_busy.dart';
 import '../../../design/fs_button.dart';
 import '../../../design/fs_colors.dart';
 import '../../../design/fs_label_caps.dart';
@@ -83,8 +84,9 @@ class JournalEntryPage extends ConsumerStatefulWidget {
   /// Leaves the page after a save. Null when that is no different from
   /// [onDone]. It is called only while the page is on screen: a save that is
   /// stored after he went to another tab does not take him away from there,
-  /// and the page leaves once he comes back to it. If he has deleted the
-  /// entry by then, [onDone] is called instead.
+  /// and the page leaves once he comes back to it. It is called only if the
+  /// entry is in his journal at that moment; if he has deleted it, [onDone]
+  /// is called instead.
   final VoidCallback? onSaved;
 
   @override
@@ -126,19 +128,30 @@ class _JournalEntryPageState extends ConsumerState<JournalEntryPage> {
   /// and its text. Trying the same text again sends the same change.
   ({String changeId, String text})? _attempt;
 
-  bool _busy = false;
+  /// While a save or a delete is on its way he stays on the page.
+  final StayWhileBusy _stay = StayWhileBusy();
+
+  bool get _busy => _stay.busy;
+  set _busy(bool busy) => _stay.busy = busy;
 
   /// The save was stored and [JournalEntryPage.onSaved] is still to be
   /// called. The page stays busy, so nothing is saved a second time.
   bool _savedAndLeaving = false;
 
-  /// He was on another tab when the save was stored.
-  bool _savedOutOfSight = false;
+  /// [_leaveSaved] is looking whether the entry is still there.
+  bool _looking = false;
   String? _message;
   bool _deleteArmed = false;
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _stay.follow(context);
+  }
+
+  @override
   void dispose() {
+    _stay.dispose();
     _text.dispose();
     super.dispose();
   }
@@ -189,10 +202,7 @@ class _JournalEntryPageState extends ConsumerState<JournalEntryPage> {
         if (widget.onSaved == null) {
           widget.onDone();
         } else {
-          setState(() {
-            _savedAndLeaving = true;
-            _savedOutOfSight = !TickerMode.valuesOf(context).enabled;
-          });
+          setState(() => _savedAndLeaving = true);
         }
       case EntrySave.failed:
         setState(() {
@@ -254,7 +264,6 @@ class _JournalEntryPageState extends ConsumerState<JournalEntryPage> {
   Widget build(BuildContext context) {
     // Another tab's pages are kept with their tickers off.
     if (TickerMode.valuesOf(context).enabled && _savedAndLeaving) {
-      _savedAndLeaving = false;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         _leaveSaved();
       });
@@ -398,16 +407,21 @@ class _JournalEntryPageState extends ConsumerState<JournalEntryPage> {
     );
     // While a save or a delete is on its way he stays on the page: if it
     // fails, his words and the line that says so must still be here.
-    return PopScope(canPop: !_busy, child: page);
+    return page;
   }
 
-  /// Leaves after a save. If he was elsewhere when it was stored he may have
-  /// deleted the entry there since, and nothing may then say it is saved.
+  /// Leaves after a save, if he is looking at the page. The store is asked
+  /// first whether the entry is still there: he can have deleted it on
+  /// another tab since, also before the save had its answer, and nothing may
+  /// then say it is saved. If he has gone to another tab while it was asked,
+  /// the page waits for him, and asks again when he is back.
   Future<void> _leaveSaved() async {
-    final there =
-        !_savedOutOfSight ||
-        await ref.read(journalActionsProvider).isKept(_newId!);
-    if (!mounted) return;
+    if (!mounted || _looking || !_savedAndLeaving) return;
+    _looking = true;
+    final there = await ref.read(journalActionsProvider).isKept(_newId!);
+    _looking = false;
+    if (!mounted || !TickerMode.valuesOf(context).enabled) return;
+    _savedAndLeaving = false;
     (there ? widget.onSaved! : widget.onDone)();
   }
 

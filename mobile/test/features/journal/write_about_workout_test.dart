@@ -36,6 +36,13 @@ final Finder _wrote = find.byKey(
   const ValueKey<String>('fs-workout-wrote-about'),
 );
 
+/// Whether [text] holds any part of the workout's title, in any case, plain
+/// or as an address would have it.
+bool _namesIt(String text) => RegExp(
+  'full(%20|\\+| )*body|back(%20|\\+| )*squat',
+  caseSensitive: false,
+).hasMatch(text);
+
 /// A journal that keeps nothing once the app closes, as the web preview's.
 class _NotKept extends TestJournalRepository {
   @override
@@ -324,6 +331,122 @@ void main() {
     expect(_typed(tester), 'Two quick taps.');
   });
 
+  for (final (how, leave) in <(String, Future<void> Function(WidgetTester))>[
+    ('the Train tab', (tester) => tester.tap(tab('Train'))),
+    ('the phone\'s Back', (tester) => tester.binding.handlePopRoute()),
+  ]) {
+    testWidgets('$how tapped in the same moment as Save does not lose his '
+        'words when the save fails', (tester) async {
+      final journal = TestJournalRepository()..gate = Completer<void>();
+      await _finished(tester, journal: journal);
+      await _openEntry(tester);
+      await typeInto(tester, entryBox, 'Two quick taps.');
+      await tester.ensureVisible(entrySave);
+      await tester.pumpAndSettle();
+      // No frame between the two.
+      await tester.tap(entrySave);
+      await leave(tester);
+      await tester.pumpAndSettle();
+      journal.failWrites = true;
+      journal.gate!.complete();
+      journal.gate = null;
+      await tester.pumpAndSettle();
+      expect(find.byType(JournalEntryPage), findsOneWidget);
+      expect(tester.widget<Text>(entryMessage).data, JournalEntryText.failed);
+      expect(_typed(tester), 'Two quick taps.');
+      // Once nothing is on its way the page lets him go again.
+      await systemBack(tester);
+      expect(find.byType(WorkoutPage), findsOneWidget);
+      expect(find.byType(JournalEntryPage), findsNothing);
+    });
+  }
+
+  testWidgets('back on Train after a save, and away again before the page has '
+      'left: he stays where he went, and Train tells him the next time', (
+    tester,
+  ) async {
+    final journal = TestJournalRepository()..gate = Completer<void>();
+    await _finished(tester, journal: journal);
+    await _openEntry(tester);
+    await typeInto(tester, entryBox, 'To and fro.');
+    await tester.ensureVisible(entrySave);
+    await tester.tap(entrySave);
+    await tester.pump();
+    await tester.tap(tab('Today'));
+    await tester.pumpAndSettle();
+    journal.gate!.complete();
+    journal.gate = null;
+    await tester.pumpAndSettle();
+
+    journal.readGate = Completer<void>();
+    await tester.tap(tab('Train'));
+    await tester.pumpAndSettle();
+    await tester.tap(tab('Today'));
+    await tester.pumpAndSettle();
+    journal.readGate!.complete();
+    journal.readGate = null;
+    await tester.pumpAndSettle();
+    expect(find.byType(TodayPage), findsOneWidget);
+
+    await openTab(tester, 'Train');
+    expect(find.byType(JournalEntryPage), findsNothing);
+    await showOnWorkoutPage(tester, _wrote);
+    expect(tester.widget<Text>(_wrote).data, WriteItDownText.saved);
+  });
+
+  testWidgets('an entry stored, and deleted in his journal before the answer '
+      'came, is not called saved', (tester) async {
+    final journal = TestJournalRepository()..answerGate = Completer<void>();
+    final app = await _finished(tester, journal: journal);
+    await _openEntry(tester);
+    await typeInto(tester, entryBox, 'Gone early.');
+    await tester.ensureVisible(entrySave);
+    await tester.tap(entrySave);
+    await tester.pump();
+    final answer = journal.answerGate!;
+    journal.answerGate = null;
+    await tester.tap(tab('Walk'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Gone early.'));
+    await tester.pumpAndSettle();
+    await tapVisible(tester, entryDelete);
+    await tapVisible(tester, entryDelete);
+    expect(await app.savedJournal(tester), isEmpty);
+    // Back on Train, where the page still waits for its answer.
+    await openTab(tester, 'Train');
+    expect(find.byType(JournalEntryPage), findsOneWidget);
+    answer.complete();
+    await tester.pumpAndSettle();
+    expect(find.byType(JournalEntryPage), findsNothing);
+    await showOnWorkoutPage(tester, _write);
+    expect(_wrote, findsNothing);
+  });
+
+  testWidgets('the line that it is saved is said once: the same address and '
+      'what came with it, opened again, do not say it', (tester) async {
+    final app = await _finished(tester);
+    await _openEntry(tester);
+    await typeInto(tester, entryBox, 'Said once.');
+    await tapVisible(tester, entrySave);
+    await showOnWorkoutPage(tester, _wrote);
+    final router = GoRouter.of(tester.element(find.byType(WorkoutPage)));
+    final route = router.state;
+    expect(route.uri.toString(), '/train/workout/${_monday.iso}');
+
+    await openTab(tester, 'Walk');
+    await tester.tap(find.text('Said once.'));
+    await tester.pumpAndSettle();
+    await tapVisible(tester, entryDelete);
+    await tapVisible(tester, entryDelete);
+    expect(await app.savedJournal(tester), isEmpty);
+    router.go('/train');
+    await tester.pumpAndSettle();
+    router.go(route.uri.toString(), extra: route.extra);
+    await tester.pumpAndSettle();
+    await showOnWorkoutPage(tester, _write);
+    expect(_wrote, findsNothing);
+  });
+
   testWidgets('an entry stored while he was in his journal and deleted there '
       'is not called saved when he comes back', (tester) async {
     final journal = TestJournalRepository()..gate = Completer<void>();
@@ -473,6 +596,12 @@ void main() {
       expect(address, '/train/workout/${_monday.iso}/write');
       await typeInto(tester, entryBox, words);
       await tapVisible(tester, entrySave);
+      expect(
+        GoRouter.of(
+          tester.element(find.byType(WorkoutPage)),
+        ).state.uri.toString(),
+        '/train/workout/${_monday.iso}',
+      );
       // Opened again, the box tells the keyboard what it holds: that this
       // is seen shows the recorder can see his words at all.
       await openTab(tester, 'Walk');
@@ -506,7 +635,7 @@ void main() {
       reason: 'the address is reported, so the check below can see it',
     );
     expect(
-      sent.where((message) => message.$2.contains('Full Body')),
+      sent.where((message) => _namesIt(message.$2)),
       isEmpty,
       reason: 'the title goes to no channel at all',
     );
@@ -515,9 +644,7 @@ void main() {
       containsAll(<String>['heard by debugPrint', 'heard by print']),
     );
     expect(
-      printed.where(
-        (line) => line.contains(words) || line.contains('Full Body'),
-      ),
+      printed.where((line) => line.contains(words) || _namesIt(line)),
       isEmpty,
     );
   });

@@ -130,8 +130,20 @@ class TestJournalRepository extends MemoryJournalRepository {
   /// at the screen while a save is on its way.
   Completer<void>? gate;
 
+  /// When set, a change is stored at once and its answer waits here.
+  Completer<void>? answerGate;
+
+  /// When set, a single read of an entry waits here.
+  Completer<void>? readGate;
+
   @override
   bool get durable => true;
+
+  @override
+  Future<JournalEntry?> entry(String ownerId, String entryId) async {
+    await readGate?.future;
+    return super.entry(ownerId, entryId);
+  }
 
   @override
   Future<JournalOutcome> apply(JournalChange change) async {
@@ -140,6 +152,7 @@ class TestJournalRepository extends MemoryJournalRepository {
     if (gate != null) await gate!.future;
     if (failWrites) throw StateError('The test refused this save.');
     final outcome = await super.apply(change);
+    await answerGate?.future;
     if (throwAfterStoring) throw StateError('The answer was lost.');
     return outcome;
   }

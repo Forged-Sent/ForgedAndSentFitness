@@ -8,10 +8,11 @@ import '../../support/fs_test_support.dart';
 /// Golden images of Train and the workout page at 390x844, the size of the
 /// prototype reference screenshots in `docs/design/reference/s3-train-workout/`.
 ///
-/// NOT APPROVED. The maintainer has not yet looked at these beside the
-/// prototype (P07 run, 2026-11-12: "draw them and build the comparison
-/// sheets, but do not lock them"). Until he approves them they record what
-/// the screens look like, not what they should look like.
+/// Which of these the maintainer has approved is listed in
+/// `docs/design/DESIGN-SYSTEM.md`. The four of "Write about this workout"
+/// (`workout_locked_foot_*` and `workout_write_about_*`, 2026-12-26) are NOT
+/// APPROVED. An image he has not approved records what the screen looks
+/// like, not what it should look like.
 ///
 /// A Flutter render cannot match a browser render pixel for pixel. The
 /// maintainer approves each image by eye beside the prototype; after that

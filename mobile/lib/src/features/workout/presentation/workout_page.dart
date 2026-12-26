@@ -98,6 +98,20 @@ const double _maxAddedWeightLb = 400;
 /// One day's workout: the plan before it is started, the set rows while it
 /// is in progress, and a locked summary once it is finished. The
 /// prototype's `drawWorkoutPageNow`.
+/// What goes back to the workout page after an entry about the workout was
+/// saved: that it was, and nothing of the entry. It is told once. A route's
+/// extra can come back, as [FinishNowRequest] says, and by then he may have
+/// deleted the entry.
+class WroteAboutWorkout {
+  bool _told = false;
+
+  /// True the first time it is asked, and never again.
+  bool tell() {
+    if (_told) return false;
+    return _told = true;
+  }
+}
+
 /// What "Finish now" on Train's "Workout in progress" card sends with the
 /// address of the workout page (record `2026-12-05-workout-never-finished`,
 /// choice A): the workout he tapped it for, the moment he tapped it, and a
@@ -158,7 +172,7 @@ class WorkoutPage extends ConsumerStatefulWidget {
     required this.onBack,
     this.finishNow,
     this.onWriteAbout,
-    this.wroteAboutIt = false,
+    this.wroteAboutIt,
   });
 
   /// The local day the page is for. A session belongs to the day it was
@@ -177,9 +191,9 @@ class WorkoutPage extends ConsumerStatefulWidget {
   /// none the summary has no such button.
   final void Function(AboutWorkout about)? onWriteAbout;
 
-  /// He has just come back from saving such an entry: the summary says so.
-  /// The page learns only that; the entry stays in the journal.
-  final bool wroteAboutIt;
+  /// He has just come back from saving such an entry: the summary says so,
+  /// once. The page learns only that; the entry stays in the journal.
+  final WroteAboutWorkout? wroteAboutIt;
 
   @override
   ConsumerState<WorkoutPage> createState() => _WorkoutPageState();
@@ -190,7 +204,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
 
   /// The summary says that an entry about the workout was saved. Said until
   /// he goes to another tab or page: he can delete the entry there.
-  late bool _sayWrote = widget.wroteAboutIt;
+  late bool _sayWrote = widget.wroteAboutIt?.tell() ?? false;
 
   /// The day it was when the page was opened.
   late final LocalDate _openedOn;
@@ -747,8 +761,8 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
   @override
   void didUpdateWidget(WorkoutPage oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.wroteAboutIt != oldWidget.wroteAboutIt) {
-      _sayWrote = widget.wroteAboutIt;
+    if (!identical(widget.wroteAboutIt, oldWidget.wroteAboutIt)) {
+      _sayWrote = widget.wroteAboutIt?.tell() ?? false;
     }
   }
 

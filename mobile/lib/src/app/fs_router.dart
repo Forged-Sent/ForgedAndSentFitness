@@ -181,7 +181,10 @@ GoRouter buildFsRouter({
                               ShellDestinations.writeAboutPath(day.iso),
                               extra: about,
                             ),
-                            wroteAboutIt: state.extra == _wroteAboutWorkout,
+                            wroteAboutIt: switch (state.extra) {
+                              final WroteAboutWorkout wrote => wrote,
+                              _ => null,
+                            },
                           );
                         },
                         routes: <RouteBase>[
@@ -212,7 +215,7 @@ GoRouter buildFsRouter({
                                     onDone: () => context.go(workout),
                                     onSaved: () => context.go(
                                       workout,
-                                      extra: _wroteAboutWorkout,
+                                      extra: WroteAboutWorkout(),
                                     ),
                                   );
                                 },
@@ -249,8 +252,8 @@ GoRouter buildFsRouter({
 }
 
 /// True when the page on top of this tab's stack will not let Back leave it:
-/// a `PopScope` there says so, as the journal's entry page does while a save
-/// or a delete is on its way. Returning the tab to its first page would
+/// a `PopEntry` there says so, as the journal's entry page does while a save
+/// or a delete is on its way ([StayWhileBusy]). Returning the tab to its first page would
 /// close that page as surely as Back, so the tab tap waits as Back does. If
 /// it did not, a save that then failed would find no page to keep his words
 /// or to tell him.
@@ -285,10 +288,6 @@ void _openTrain(BuildContext context) {
     context.go(ShellDestinations.trainPath);
   }
 }
-
-/// What goes back to the workout page after an entry about the workout was
-/// saved: that it was, and nothing of the entry.
-const String _wroteAboutWorkout = 'wrote-about-workout';
 
 /// The Journal page at [location], with its two entry pages under it:
 /// `new` and `entry/:entryId`. [path] is this route's own path segment.
