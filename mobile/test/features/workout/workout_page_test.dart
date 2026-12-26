@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:forged_and_sent/src/core/clock.dart' show clockCheckInterval;
 import 'package:forged_and_sent/src/core/local_date.dart';
 import 'package:forged_and_sent/src/design/fs_box_row.dart';
@@ -2719,6 +2720,155 @@ void main() {
       expect(stored!.exercises.first.sets.first.weightLb, 140);
     });
 
+    testWidgets('a workout that is gone takes what failed in it with it: '
+        'another that takes its place on the page has nothing of it to say', (
+      tester,
+    ) async {
+      final app = await pumpApp(tester, clock: TestClock(liftingEvening));
+      await openTodaysWorkout(tester);
+      await startWorkout(tester);
+      final workouts = app.store.workouts as TestWorkoutRepository;
+      final shown = (await app.savedSession(tester, _monday))!;
+      workouts.failWrites = true;
+      await _tapOnPage(tester, _rest('more', 0));
+      workouts.failWrites = false;
+      Future<void> toTop() async {
+        tester.state<ScrollableState>(workoutScrollable).position.jumpTo(0);
+        await tester.pumpAndSettle();
+      }
+
+      await toTop();
+      expect(_saveFailedNotice, findsOneWidget);
+      // One more change of it is still waiting when it goes.
+      workouts.hold();
+      await _tapOnPage(tester, _rest('more', 0));
+
+      await tester.runAsync(() async {
+        await workouts.discardAheadOfHeld(shown.id);
+        await workouts.storeOtherWorkout(_laterWorkoutOfTheDay(shown.ownerId));
+      });
+      await tester.pumpAndSettle();
+      workouts.failWrites = true;
+      workouts.release();
+      await tester.pumpAndSettle();
+      workouts.failWrites = false;
+      await toTop();
+
+      expect(find.text('The later lift', skipOffstage: false), findsOneWidget);
+      expect(
+        find.text('That did not save. Try again.', skipOffstage: false),
+        findsNothing,
+      );
+    });
+
+    testWidgets('a page that hears of two workouts before it is first drawn '
+        'shows the first, and what failed in it', (tester) async {
+      final app = await pumpApp(tester, clock: TestClock(liftingEvening));
+      await openTodaysWorkout(tester);
+      await startWorkout(tester);
+      final workouts = app.store.workouts as TestWorkoutRepository;
+      final shown = (await app.savedSession(tester, _monday))!;
+      final router = GoRouter.of(tester.element(find.byType(WorkoutPage)));
+      router.go('/train');
+      await tester.pumpAndSettle();
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(TrainPage)),
+      );
+      container.read(workoutWritesProvider).failedFor(shown.id, finishChange);
+
+      router.go('/train/workout/${_monday.iso}');
+      // The page is there, and still loading.
+      await tester.pump();
+      final model = workoutViewModelProvider(const WorkoutKey(_monday));
+      for (
+        var i = 0;
+        i < 50 && container.read(model).value?.session == null;
+        i++
+      ) {
+        await tester.idle();
+      }
+      expect(container.read(model).value?.session?.id, shown.id);
+      await _laterWorkoutReachesTheModelOnly(tester, workouts, shown.ownerId);
+      await tester.pumpAndSettle();
+
+      expect(find.text('The later lift', skipOffstage: false), findsNothing);
+      expect(find.text(shown.title.toUpperCase()), findsOneWidget);
+      expect(_saveFailedNotice, findsOneWidget);
+    });
+
+    testWidgets('two taps on "+15" add 30 seconds, also when a later workout '
+        'of the day arrives between them and the first is still on its way', (
+      tester,
+    ) async {
+      final app = await pumpApp(tester, clock: TestClock(liftingEvening));
+      await openTodaysWorkout(tester);
+      await startWorkout(tester);
+      final workouts = app.store.workouts as TestWorkoutRepository;
+      final shown = (await app.savedSession(tester, _monday))!;
+      final before = shown.exercises.first.restBaseSeconds;
+      workouts.hold();
+      await _tapOnPage(tester, _rest('more', 0));
+      await tester.runAsync(
+        () => workouts.storeOtherWorkout(_laterWorkoutOfTheDay(shown.ownerId)),
+      );
+      await tester.pumpAndSettle();
+      await _tapOnPage(tester, _rest('more', 0));
+      workouts.release();
+      await tester.pumpAndSettle();
+
+      final stored = await tester.runAsync(
+        () => workouts.readSessionById(shown.id),
+      );
+      expect(stored!.exercises.first.restBaseSeconds, before + 30);
+    });
+
+    testWidgets('if the workout cannot be read by its id once a later one of '
+        'the day has arrived, "Try again" brings it back, with the set to fix '
+        'outlined', (tester) async {
+      final app = await pumpApp(tester, clock: TestClock(liftingEvening));
+      await openTodaysWorkout(tester);
+      await startWorkout(tester);
+      final workouts = app.store.workouts as TestWorkoutRepository;
+      final shown = (await app.savedSession(tester, _monday))!;
+      await tester.runAsync(() async {
+        await _logEverySet(workouts, shown);
+        await workouts.setWeight(shown.exercises.first.sets.first.id, null);
+      });
+      await tester.pumpAndSettle();
+      await _tapOnPage(tester, finishWorkoutButton);
+      await tester.tap(find.byKey(const ValueKey<String>('fs-finish-fix')));
+      await tester.pumpAndSettle();
+
+      workouts.failReadsById = true;
+      await tester.runAsync(
+        () => workouts.storeOtherWorkout(_laterWorkoutOfTheDay(shown.ownerId)),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('This workout could not be loaded.'), findsOneWidget);
+      expect(find.text('The later lift', skipOffstage: false), findsNothing);
+
+      workouts.failReadsById = false;
+      await tester.tap(
+        find.byWidgetPredicate(
+          (Widget w) => w is FsButton && w.label == 'Try again',
+        ),
+      );
+      await tester.pumpAndSettle();
+      await showOnWorkoutPage(tester, weightField(0, 0));
+      expect(tester.widget<FsNumberField>(weightField(0, 0)).invalid, isTrue);
+      await typeNumber(tester, weightField(0, 0), '135');
+      await _finish(tester);
+      expect(lockedSummary, findsOneWidget);
+      final stored = await tester.runAsync(
+        () async => (
+          await workouts.readSessionById(shown.id),
+          await workouts.readSessionById('w-later'),
+        ),
+      );
+      expect(stored!.$1!.finished, isTrue);
+      expect(stored.$2!.finished, isFalse);
+    });
+
     testWidgets('the finish time is the moment Finish was tapped, not the '
         'moment the slow saves before it are done', (tester) async {
       final clock = TestClock(liftingEvening);
@@ -3191,6 +3341,14 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(TrainPage), findsOneWidget);
       expect(_trainStatus(tester), 'WORKOUT COMPLETE');
+      // Today's row names the workout it opens, not the new plan's.
+      final today = tester.widget<FsChevronRow>(trainTodayRow);
+      expect(today.title, before.title);
+      expect(
+        today.subtitle,
+        '${before.sessionType} · ${before.minutes} min · Finished · '
+        'Tap to view',
+      );
       final friday = tester.widget<FsChevronRow>(
         find.byKey(const ValueKey<String>('fs-week-2026-11-13')),
       );

@@ -300,6 +300,19 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
         if (mounted) _listen();
       });
 
+  /// The workout the page showed is gone, and everything the page knew of it
+  /// goes with it: another takes its place with nothing of it to say.
+  void _letGo() {
+    _shown = null;
+    _drawn = null;
+    _failuresTakenFor = null;
+    _finished = null;
+    _unsaved.clear();
+    _told.clear();
+    _removing.clear();
+    _needsFixing = const <String>{};
+  }
+
   /// Whether what the page asks for now says that [_shown] is not in the
   /// store any more.
   bool _shownIsGone(AsyncValue<WorkoutView> state) {
@@ -326,9 +339,10 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
   /// told about. Then "Finish now", if it opened the page.
   void _loaded(WorkoutView? view) {
     final session = view?.session;
-    // Another workout of the day: the page stays on the one it shows, and
-    // takes nothing of the other.
-    if (_shown != null && session != null && session.id != _shown) return;
+    // The first workout the page hears of is the one it shows. Another
+    // workout of the day: the page stays on its own, and takes nothing of
+    // the other.
+    if (session != null && session.id != (_shown ??= session.id)) return;
     if ((session?.finished ?? false) && _unsaved.remove(_finishChange)) {
       // Finished after all, perhaps from an earlier opening.
       if (_opened && mounted) setState(() {});
@@ -427,7 +441,10 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
   /// says so. Writes are stored in the order they were made, so the last
   /// answer for a change is the answer for what he entered last.
   void _track(String change, Future<bool> write) {
+    final of = _shown;
     final answer = write.then((bool saved) {
+      // The workout it was made in is gone from this page: see [_letGo].
+      if (of != _shown) return;
       // A second failure of the same change changes nothing on the page,
       // but it is drawn again all the same: see [_told].
       if (mounted && (_mark(change, saved: saved) || !saved)) setState(() {});
@@ -785,8 +802,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
     var state = ref.watch(workoutViewModelProvider(_key));
     if (_shown != null && _shownIsGone(state)) {
       // Discarded, on Train: the page shows what the day shows.
-      _shown = null;
-      _drawn = null;
+      _letGo();
       if (_byId) {
         _byId = false;
         state = ref.watch(workoutViewModelProvider(_key));

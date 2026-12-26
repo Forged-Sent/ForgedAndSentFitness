@@ -258,6 +258,10 @@ class WorkoutWrites {
   /// is not being told of the next.
   final Map<String, Map<String, int>> _failed = <String, Map<String, int>>{};
 
+  /// The last change he made to each rest timer, by exercise id, whether or
+  /// not it is stored yet. The next change is worked out from it.
+  final Map<String, _Rest> _rests = <String, _Rest>{};
+
   /// How many attempts have failed so far: the number of the last one.
   int _failures = 0;
 
@@ -444,8 +448,10 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
   /// The store's, not this page's, like [_writes]; set with it.
   late RestAlertKeeper _alerts;
 
-  /// The last rest timer change made on this page, by exercise id.
-  final Map<String, _Rest> _rest = <String, _Rest>{};
+  /// The last change made to each rest timer, by exercise id. The queue's,
+  /// not this view model's: two of them can show one workout in turn, on one
+  /// page or on two openings of it, while a change is still waiting.
+  Map<String, _Rest> get _rest => _writes._rests;
 
   String? _lastTimesSession;
   Map<String, LastTime> _lastTimes = const <String, LastTime>{};

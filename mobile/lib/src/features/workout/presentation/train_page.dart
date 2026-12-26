@@ -387,6 +387,10 @@ class _DiscardDialog extends StatelessWidget {
   }
 }
 
+/// "Core · 45 min" of a stored workout.
+String _about(WorkoutSession session) =>
+    '${session.sessionType} · ${session.minutes} min';
+
 /// Today: the date, where the day stands, and the session to open. The
 /// prototype's `.day-panel`.
 class _TodayCard extends StatelessWidget {
@@ -411,11 +415,13 @@ class _TodayCard extends StatelessWidget {
     final today = view.today;
     final session = view.todaySession;
 
+    // A stored workout is named by what it holds, as the week's row names
+    // it: the plan can have changed since he started it.
     final String detail;
     if (session != null && session.finished) {
-      detail = '${today.detail} · Finished · Tap to view';
+      detail = '${_about(session)} · Finished · Tap to view';
     } else if (session != null) {
-      detail = '${today.detail} · In progress · Tap to continue';
+      detail = '${_about(session)} · In progress · Tap to continue';
     } else {
       detail = '${today.detail} · Tap to open';
     }
@@ -474,7 +480,7 @@ class _TodayCard extends StatelessWidget {
           ] else if (today.opens)
             FsChevronRow(
               key: const ValueKey<String>('fs-train-today'),
-              title: today.title,
+              title: session?.title ?? today.title,
               subtitle: detail,
               mark: today.done ? FsRowMark.check : FsRowMark.chevron,
               onTap: discarding != null && session?.id == discarding

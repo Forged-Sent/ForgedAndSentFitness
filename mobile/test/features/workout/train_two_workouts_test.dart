@@ -171,13 +171,15 @@ void main() {
     await tester.ensureVisible(finishNow);
     await tester.pumpAndSettle();
     // In progress and started later: from now on it is the one Monday shows.
-    await tester.runAsync(
-      () => store.workouts.storeOtherWorkout(
-        _workout('w-b', 'The later one', DateTime(2026, 11, 9, 17)),
-      ),
-    );
+    // It has a set with reps and no weight, which would have to be fixed.
+    await tester.runAsync(() async {
+      final later = _workout('w-b', 'The later one', DateTime(2026, 11, 9, 17));
+      await store.workouts.storeOtherWorkout(later);
+      await store.workouts.setReps(later.exercises.first.sets.first.id, 5);
+    });
     await tester.tap(finishNow);
     await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey<String>('fs-finish-fix')), findsNothing);
     await tester.tap(find.byKey(const ValueKey<String>('fs-finish-anyway')));
     await tester.pumpAndSettle();
 
@@ -191,6 +193,46 @@ void main() {
     expect(both.$1!.finishedAtUtc, DateTime(2026, 11, 10, 7).toUtc());
     expect(both.$2!.finished, isFalse);
     expect(lockedSummary, findsOneWidget);
+  });
+
+  testWidgets('"Finish now" on a workout with a set to fix finishes nothing, '
+      'also when a later one of that day has only empty sets', (tester) async {
+    final store = testStore();
+    await tester.runAsync(() async {
+      final his = _workout('w-a', 'The earlier one', DateTime(2026, 11, 9, 6));
+      await store.workouts.storeOtherWorkout(his);
+      await store.workouts.setReps(his.exercises.first.sets.first.id, 5);
+    });
+    await pumpApp(
+      tester,
+      store: store,
+      clock: TestClock(DateTime(2026, 11, 10, 7)),
+    );
+    await openTab(tester, 'Train');
+    final finishNow = find.byKey(const ValueKey<String>('fs-train-finish-now'));
+    await tester.ensureVisible(finishNow);
+    await tester.pumpAndSettle();
+    await tester.runAsync(
+      () => store.workouts.storeOtherWorkout(
+        _workout('w-b', 'The later one', DateTime(2026, 11, 9, 17)),
+      ),
+    );
+    await tester.tap(finishNow);
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey<String>('fs-finish-anyway')),
+      findsNothing,
+    );
+    await tester.tap(find.byKey(const ValueKey<String>('fs-finish-fix')));
+    await tester.pumpAndSettle();
+    final both = await tester.runAsync(
+      () async => (
+        await store.workouts.readSessionById('w-a'),
+        await store.workouts.readSessionById('w-b'),
+      ),
+    );
+    expect(both!.$1!.finished, isFalse);
+    expect(both.$2!.finished, isFalse);
   });
 
   testWidgets('while one of two workouts of a day is being discarded, its row '

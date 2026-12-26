@@ -1006,11 +1006,12 @@ void main() {
       required bool done,
       String? replaces,
       String day = '2026-12-10',
+      int? tappedAt,
     }) => old.customStatement(
       'INSERT INTO completion_events (id, owner_id, day, item, done, counter, '
       'tapped_at_utc_ms, utc_offset_minutes, replaces_event_id) VALUES '
       "('${eid(id)}', 'local-a', '$day', '$item', ${done ? 1 : 0}, $counter, "
-      '${1794560000000 + counter}, -420, '
+      '${tappedAt ?? 1794560000000 + counter}, -420, '
       "${replaces == null ? 'NULL' : "'${eid(replaces)}'"})",
     );
     // The devotional and the workout box, tapped in turn: the counter runs
@@ -1036,7 +1037,14 @@ void main() {
       replaces: 'n1',
     );
     // The finish of workout s1, by the id the workout keeps.
-    await event('s1-finish', 'workout', 9, done: true, day: '2026-11-11');
+    await event(
+      's1-finish',
+      'workout',
+      9,
+      done: true,
+      day: '2026-11-11',
+      tappedAt: 1794503000000,
+    );
     for (final (day, item, done, latest, counter)
         in <(String, String, bool, String, int)>[
           ('2026-12-10', 'devotional', branched, 'd4', 8),
@@ -1149,6 +1157,11 @@ void main() {
     expect(
       (finish.ownerId, finish.day, finish.item, finish.done, finish.counter),
       ('local-a', '2026-11-11', 'workout', true, 9),
+    );
+    // At the moment and in the time zone the workout says it was finished.
+    expect(
+      (finish.tappedAtUtcMs, finish.utcOffsetMinutes),
+      (1794503000000, -420),
     );
     expect(events.map((r) => r.sendState).toSet(), {eventSendState});
     final states = await (database.select(

@@ -1121,6 +1121,7 @@ flowchart LR
 - class _SideBySideOrStacked
 - fn _oneLine()
 - class _DiscardDialog
+- fn _about()
 - class _TodayCard
 - class _WeekCard
 - class _OtherDaysCard
@@ -1158,6 +1159,7 @@ flowchart LR
 - fn initState()
 - fn _listen()
 - fn _listenAfterThisFrame()
+- fn _letGo()
 - fn _shownIsGone()
 - fn _loaded()
 - fn _takeEarlierFailures()
