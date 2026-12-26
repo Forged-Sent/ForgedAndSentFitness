@@ -1,8 +1,12 @@
 import 'dart:async';
 
-import '../../../storage/app_database.dart';
+import 'package:drift/drift.dart' show SimpleSelectStatement;
 
-/// Device-only settings: one switch, and one thing the app remembers.
+import '../../../core/local_date.dart';
+import '../../../storage/app_database.dart';
+import '../domain/devotional_reminder.dart';
+
+/// Device-only settings.
 abstract interface class SettingsRepository {
   /// Decision Q5: point values are hidden until the server scores them.
   /// This switch, off by default, shows the prototype's values, labelled
@@ -18,6 +22,24 @@ abstract interface class SettingsRepository {
 
   /// Remembers that he has been asked. It is never set back.
   Future<void> markRestAlertAsked();
+
+  /// The morning devotional's reminder (record
+  /// `2026-12-06-settings-reminders`, choice B). Off until he turns it on.
+  Stream<DevotionalReminder> watchDevotionalReminder();
+
+  /// The same, read once.
+  Future<DevotionalReminder> devotionalReminder();
+
+  /// Whether it is on and its time are stored together, in one step.
+  /// What was remembered of the setting before it ([remindersGiven]) goes in
+  /// the same step.
+  Future<void> setDevotionalReminder(DevotionalReminder reminder);
+
+  /// The days for which the phone was given a reminder as it is set now, each
+  /// with its moment.
+  Future<Map<LocalDate, DateTime>> remindersGiven();
+
+  Future<void> setRemindersGiven(Map<LocalDate, DateTime> given);
 }
 
 class DriftSettingsRepository implements SettingsRepository {
@@ -25,6 +47,8 @@ class DriftSettingsRepository implements SettingsRepository {
 
   static const String _showPreviewPoints = 'show_preview_points';
   static const String _restAlertAsked = 'rest_alert_asked';
+  static const String _devotionalReminder = 'devotional_reminder';
+  static const String _remindersGiven = 'devotional_reminders_given';
 
   final AppDatabase _db;
 
@@ -58,6 +82,71 @@ class DriftSettingsRepository implements SettingsRepository {
       .insertOnConflictUpdate(
         AppSettingsCompanion.insert(key: _restAlertAsked, value: 'true'),
       );
+
+  @override
+  Stream<DevotionalReminder> watchDevotionalReminder() => _reminderRow
+      .watchSingleOrNull()
+      .map((row) => DevotionalReminder.fromStored(row?.value));
+
+  @override
+  Future<DevotionalReminder> devotionalReminder() async =>
+      DevotionalReminder.fromStored(
+        (await _reminderRow.getSingleOrNull())?.value,
+      );
+
+  SimpleSelectStatement<$AppSettingsTable, AppSettingRow> get _reminderRow =>
+      _db.select(_db.appSettings)
+        ..where((t) => t.key.equals(_devotionalReminder));
+
+  @override
+  Future<void> setDevotionalReminder(DevotionalReminder reminder) =>
+      _db.transaction(() async {
+        await _db
+            .into(_db.appSettings)
+            .insertOnConflictUpdate(
+              AppSettingsCompanion.insert(
+                key: _devotionalReminder,
+                value: reminder.stored,
+              ),
+            );
+        await (_db.delete(
+          _db.appSettings,
+        )..where((t) => t.key.equals(_remindersGiven))).go();
+      });
+
+  @override
+  Future<Map<LocalDate, DateTime>> remindersGiven() async {
+    final row = await (_db.select(
+      _db.appSettings,
+    )..where((t) => t.key.equals(_remindersGiven))).getSingleOrNull();
+    if (row == null || row.value.isEmpty) return <LocalDate, DateTime>{};
+    try {
+      return <LocalDate, DateTime>{
+        for (final one in row.value.split(','))
+          LocalDate.parse(
+            one.split('=').first,
+          ): DateTime.fromMillisecondsSinceEpoch(
+            int.parse(one.split('=').last),
+            isUtc: true,
+          ),
+      };
+    } on FormatException {
+      return <LocalDate, DateTime>{};
+    }
+  }
+
+  @override
+  Future<void> setRemindersGiven(Map<LocalDate, DateTime> given) => _db
+      .into(_db.appSettings)
+      .insertOnConflictUpdate(
+        AppSettingsCompanion.insert(
+          key: _remindersGiven,
+          value: <String>[
+            for (final MapEntry(key: day, value: at) in given.entries)
+              '$day=${at.millisecondsSinceEpoch}',
+          ].join(','),
+        ),
+      );
 }
 
 /// Settings held in memory only: the web preview and widget tests.
@@ -71,6 +160,7 @@ class MemorySettingsRepository implements SettingsRepository {
   final StreamController<void> _changes = StreamController<void>.broadcast();
   bool _show;
   bool _asked;
+  DevotionalReminder _reminder = const DevotionalReminder();
 
   @override
   Stream<bool> watchShowPreviewPoints() {
@@ -92,4 +182,32 @@ class MemorySettingsRepository implements SettingsRepository {
 
   @override
   Future<void> markRestAlertAsked() async => _asked = true;
+
+  @override
+  Stream<DevotionalReminder> watchDevotionalReminder() {
+    return Stream<DevotionalReminder>.multi((controller) {
+      controller.add(_reminder);
+      final changes = _changes.stream.listen((_) => controller.add(_reminder));
+      controller.onCancel = changes.cancel;
+    });
+  }
+
+  @override
+  Future<DevotionalReminder> devotionalReminder() async => _reminder;
+
+  @override
+  Future<void> setDevotionalReminder(DevotionalReminder reminder) async {
+    _reminder = reminder;
+    _givenReminders = <LocalDate, DateTime>{};
+    _changes.add(null);
+  }
+
+  Map<LocalDate, DateTime> _givenReminders = <LocalDate, DateTime>{};
+
+  @override
+  Future<Map<LocalDate, DateTime>> remindersGiven() async => _givenReminders;
+
+  @override
+  Future<void> setRemindersGiven(Map<LocalDate, DateTime> given) async =>
+      _givenReminders = given;
 }

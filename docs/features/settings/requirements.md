@@ -8,14 +8,14 @@ source_ref: claude/contract-settings
 source_sha: c41f76bf58667cdd192d6ed76d9919624f31e3a6
 approved_by: none
 test_plan: a Settings section is drawn only when the feature it serves is built, so no row does nothing, checked on every section; each section opens the page or setting its own contract describes; appearance kept across close and reopen if its record chooses it; a reminder scheduled, moved and cancelled with a controlled clock and a change of time zone, if its record chooses one; the download in Settings holds each built area's part and nothing of another man, if its record chooses one download there; the Crossway notice and the preview points switch unchanged; screen reader labels and text scale 1.3 on every section
-verified_tests: none
-implementation_paths: none
+verified_tests: mobile/test/features/settings/devotional_reminder_keeper_test.dart, mobile/test/features/settings/devotional_reminder_section_test.dart, mobile/test/alerts/local_notification_devotional_reminders_test.dart
+implementation_paths: mobile/lib/src/features/settings/application/devotional_reminder_keeper.dart, mobile/lib/src/features/settings/domain/devotional_reminder.dart, mobile/lib/src/features/settings/presentation/devotional_reminder_section.dart, mobile/lib/src/alerts/devotional_reminders.dart, mobile/lib/src/alerts/local_notification_devotional_reminders.dart
 verification: none
 ---
 
 # Settings: the rest of the page
 
-**Proposed, not approved, and not built.** Drafted by Claude in the overnight run of 2026-12-06 with prompt P08's method, as the maintainer's decision D4 of 2026-12-05 asks: a proposal whose open questions are decision records. Companion pages: [design](design.md) and [tasks](tasks.md). Nothing here is decided until the maintainer approves this contract; each open question is decided only by its record.
+**Proposed, not approved. One part is built, because its record is decided: the morning devotional's reminder (its own section below).** Drafted by Claude in the overnight run of 2026-12-06 with prompt P08's method, as the maintainer's decision D4 of 2026-12-05 asks: a proposal whose open questions are decision records. Companion pages: [design](design.md) and [tasks](tasks.md). Nothing here is decided until the maintainer approves this contract; each open question is decided only by its record.
 
 This contract covers the Atlas item `c-settings`: the sections of Settings that are not built. Settings today is built under FNS-002 (Today and the devotional) and holds the preview points switch (Q5), the way into the journal (FNS-003), the scripture credits and the way to Build status. Those stay as FNS-002 and FNS-003 describe them; this contract does not change them.
 
@@ -48,7 +48,7 @@ Proposed acceptance:
 | Workout logging (auto-fill, timer sound, injuries) | FNS-004 and FNS-007 | Not asked here; each setting comes with the contract that builds it |
 | Service record (birthday, weight, height, activity) | FNS-011 and FNS-013, whose open records ask what uses them | Body data: on the phone only (Q8), never in a group read |
 | Goal and calorie plan, targets | FNS-011 (record `2026-12-05-fuel-calorie-targets`, decided B on 2026-12-26) | Drawn: the app works out his target from his age, height, weight and activity, with a floor and the line to talk to his doctor. "How I track food" is not drawn: there are no food modes (record `2026-12-05-fuel-food-mode`, A, 2026-12-26) |
-| Daily reminders | This contract | **BLOCKED** on record `2026-12-06-settings-reminders` |
+| Daily reminders | This contract | Decided 2026-12-26, choice B (record `2026-12-06-settings-reminders`): one, for the morning devotional. Built: see its section below |
 | Health data | The steps area, which has no contract on `main` yet (FNS-021 is proposed in pull request #139) | Not asked here |
 | Privacy and safety | FNS-012 (record `2026-12-05-rally-block`), FNS-014, and FNS-006 for the switch that hides him from the individual ranking (Q2, decided) | Each part drawn once its feature is built; the ranking switch with the Board. What it hides beyond the ranking is parked in S4b (B11) |
 | Legacy log | Archived (D3a) | Out |
@@ -61,6 +61,25 @@ Proposed acceptance:
 3. **Settings works offline** for what is on the phone; a section that needs the network says so when it cannot load.
 4. **Out of scope:** the legacy log and Paul and Timothy (D3a); anything the table gives to another contract.
 
+## The morning devotional's reminder
+
+**The choice is decided; how it is built is proposed.** Decided 2026-12-26 (record [`2026-12-06-settings-reminders`](../../decisions/2026-12-06-settings-reminders.md), choice B): "One, for the morning devotional, at a time he sets, off until he turns it on, sent by the phone itself." The rest of this section is how it is built, and is approved with its pull request.
+
+- **In Settings**, a section "Morning devotional" with one switch, "Remind me each morning", off. On, it shows the time, 6:00 AM until he picks another with the phone's own time picker. The section is drawn only where the phone can give a reminder, so not in the web preview.
+- **Asking.** Turning it on checks whether the phone shows this app's notifications, and asks him only if it does not. If he says no, the switch stays off and the section says why. Opening the app or Settings never asks, and neither does another time for a reminder that is on. The phone has one permission for this and the rest timer's alert: if he says no here, the rest timer does not ask again by itself. If this kind of notification alone is turned off, the switch stays off too, and the section says the same. If he turns this reminder off in the phone's own settings later, the section says that none comes.
+- **What it says:** "Today's reading is ready". One fixed line, on a locked screen too: nothing of his journal or his day, no reading's name, no scripture. It checks nothing: it comes also when he has read already.
+- **A tap opens today's reading**, also when the app was closed or has been away since yesterday. If he left a journal entry open under Today, he is brought to that entry, because leaving it would lose what he typed.
+- **At his time, by his clock.** The phone is given one reminder for each of the next 30 days, each worked out from his calendar. A change of clock time does not move it; a time the clocks skip that night comes an hour later. In another time zone the reminders move to the time there when he next opens the app. Each opening makes the row 30 days long again, and so does each new day while the app stays open.
+- **Once a day.** If he was reminded today and is then in a time zone where that time is still to come, he is not reminded again today. If he sets another time himself and it is still to come today, that is new, and it comes today too. A reminder whose moment came while the phone showed none does not count, if he opened the app before he allowed them again.
+- **If he does not open the app for 30 days, the reminders end.** iOS holds 64 for an app, and the rest timer needs a few.
+- **On Android it can be late**, as the rest alert can, unless he has allowed "Alarms & reminders" for the rest timer. It does not ask for that. If the phone is late and he opens the app first, the reminder still comes that day; only if the phone was restarted before its time, that day's does not come, and the app cannot tell the two apart.
+- **After the phone restarts or the app is updated, Android has forgotten them** until he opens the app; the section says so. Setting them again by itself needs a permission nobody has decided: BLOCKED on record [`2026-12-26-devotional-reminder-after-a-restart`](../../decisions/2026-12-26-devotional-reminder-after-a-restart.md).
+- **Turning it off** takes every waiting reminder back. If the phone does not take one back, the others still go, the section says so, and the next opening of the app tries that one again. In the same way, a reminder the phone will not move to a new time is taken back, so none comes at the old one.
+- **Stored** as two rows of the settings table on this phone: the setting, and the days the phone was given a reminder for, each with its moment. If his file cannot be opened at a start, the section is not drawn and the phone keeps the reminders it has. No database version changes, and nothing is sent.
+- **If this section is ever removed from the app,** the build that removes it must also take the waiting reminders back.
+
+NOT VERIFIED: iOS, which has never been run; a real phone; TalkBack or VoiceOver on a device; a real change of time zone on a device; the night the clocks change, by the phone's own clock (the tests use a zone's rules in its place).
+
 ## Authorization, privacy and data ownership
 
 | Actor | Resource | Read | Write |
@@ -71,7 +90,7 @@ Proposed acceptance:
 
 - The settings this contract owns are never read by another member, a leader or a server, except what FNS-005 lists as sent with his account. Every other control in Settings follows the data access of the contract that owns it: the switch that hides him from the individual ranking, for one, is honoured on the server under FNS-006 (Q2).
 - An export, if its record chooses one, is made on the phone and goes only where he saves or shares it.
-- A reminder, if its record chooses one, is scheduled on the phone, says nothing private on a locked screen, and quotes no scripture.
+- The reminder is scheduled on the phone, says nothing private on a locked screen, and quotes no scripture.
 
 ## Failure, offline and migration behavior
 
@@ -86,12 +105,12 @@ Proposed acceptance:
 - The Atlas: screen `settings` and its items Appearance, Profile, Logging, Service record, Goal and targets, Food mode, Reminders, Health, Privacy, Export and Legal; the parity row "Settings" (reminders and health are stubs in the prototype; delete is incomplete, U8).
 - The prototype v254 (`versions/app-v254.html` on branch `app/v241-bold`, the commit the Atlas pins): the Settings page, sections `h-s-guide` to `h-s-acct`. Described, not decided; see the design page.
 - Built today: `mobile/lib/src/features/settings/`, under FNS-002.
-- NOT VERIFIED: nothing here is built or run.
+- NOT VERIFIED: nothing here is built or run, but for the reminder: see its section.
 
 ## Open questions
 
 | Question | Record | What waits on it |
 |---|---|---|
 | Does he choose light or dark himself, and where is the choice kept? | `2026-12-06-settings-appearance` | Appearance |
-| Does the first release send daily reminders, and which? | `2026-12-06-settings-reminders` | Reminders |
+| Does the reminder survive a restart of an Android phone by itself? | `2026-12-26-devotional-reminder-after-a-restart` | The reminder after a restart or an update |
 | Where does he download his data, and what does it gather? | `2026-12-06-settings-download-my-data` | Export |

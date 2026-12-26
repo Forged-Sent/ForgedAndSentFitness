@@ -11,6 +11,8 @@ import '../../../design/fs_tokens.dart';
 import '../../../design/fs_typography.dart';
 import '../../devotional/domain/devotional.dart';
 import '../../today/presentation/today_view_model.dart';
+import '../application/devotional_reminder_keeper.dart';
+import 'devotional_reminder_section.dart';
 
 /// What Settings says when a change to a setting could not be saved. The
 /// reading says the same when Amen could not be saved.
@@ -150,6 +152,12 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                   ],
                 ),
               ),
+              if (ref
+                  .watch(devotionalReminderKeeperProvider)
+                  .supported) ...<Widget>[
+                const SizedBox(height: FsSpacing.block),
+                const DevotionalReminderSection(),
+              ],
               const SizedBox(height: FsSpacing.block),
               FsCard(
                 child: Column(

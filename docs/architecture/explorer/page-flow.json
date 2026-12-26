@@ -1622,7 +1622,7 @@
       "type": "contract",
       "label": "Settings (FNS-015) is proposed, not approved",
       "waitingOn": "maintainer-approval",
-      "detail": "Proposed contract for the sections of Settings that are not built: each section belongs to one contract and is drawn only when its feature is built. Three questions in it are open records: appearance, daily reminders, and where he downloads his data.",
+      "detail": "Proposed contract for the sections of Settings that are not built: each section belongs to one contract and is drawn only when its feature is built. Questions in it are open records, among them where he downloads his data. The morning reminder is decided and built.",
       "prompts": [
         "p17",
         "p15"
@@ -1653,19 +1653,19 @@
       ]
     },
     {
-      "id": "c-settings-reminders",
+      "id": "c-settings-reminder-restart",
       "type": "decision",
-      "label": "Whether the first release sends daily reminders, and which",
+      "label": "Whether the morning reminder comes back by itself after an Android phone restarts",
       "waitingOn": "maintainer-decision",
-      "detail": "Three choices: none; a morning devotional reminder he turns on (Claude's pick); both of the prototype, morning and evening.",
+      "detail": "The reminder is decided (B, 2026-12-26) and built. Android forgets it at a restart. Two choices: take the permission that sets it again (Claude's pick), or leave it until he opens the app, as built.",
       "prompts": [
         "p17"
       ],
-      "record": "docs/decisions/2026-12-06-settings-reminders.md",
+      "record": "docs/decisions/2026-12-26-devotional-reminder-after-a-restart.md",
       "family": "Settings (FNS-015): questions open in the contract",
       "evidence": [
         {
-          "path": "docs/decisions/2026-12-06-settings-reminders.md"
+          "path": "docs/decisions/2026-12-26-devotional-reminder-after-a-restart.md"
         }
       ]
     },
@@ -2998,7 +2998,7 @@
       "group": "today",
       "availability": "implemented",
       "outcome": "Change how the app behaves for him, and reach his journal, the credits and Build status.",
-      "gap": "One switch exists. The prototype's sixteen sections are not built; reminders and health are stubs there and delete is incomplete (U8).",
+      "gap": "One switch exists. The prototype's sixteen sections are not built; the morning devotional's reminder is; health is a stub there and delete is incomplete (U8).",
       "nextAction": "Answer FNS-015's three open records, then approve or change it; each other section comes with its own contract. Sign-in and security belongs to S4a.",
       "waitingOn": "maintainer-decision",
       "items": [
@@ -3126,11 +3126,31 @@
           ]
         },
         {
-          "label": "Reminders",
+          "label": "The morning devotional's reminder",
+          "state": "built",
+          "tests": [
+            {
+              "path": "mobile/test/features/settings/devotional_reminder_keeper_test.dart",
+              "contains": "turned on, the phone holds one reminder a day for thirty days"
+            },
+            {
+              "path": "mobile/test/features/settings/devotional_reminder_section_test.dart",
+              "contains": "a tap on the reminder opens today\\'s reading, from any "
+            },
+            {
+              "path": "mobile/test/alerts/local_notification_devotional_reminders_test.dart",
+              "contains": "says one fixed line, and nothing else"
+            }
+          ],
+          "requirements": [
+            "FNS-015"
+          ]
+        },
+        {
+          "label": "The reminder after an Android phone restarts",
           "state": "remaining",
           "blockedBy": [
-            "c-settings",
-            "c-settings-reminders"
+            "c-settings-reminder-restart"
           ]
         },
         {

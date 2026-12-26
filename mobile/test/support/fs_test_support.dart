@@ -7,6 +7,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:forged_and_sent/src/alerts/devotional_reminders.dart';
 import 'package:forged_and_sent/src/alerts/rest_alerts.dart';
 import 'package:forged_and_sent/src/app/forged_sent_app.dart';
 import 'package:forged_and_sent/src/app/local_store.dart';
@@ -566,6 +567,133 @@ class FakeRestAlerts implements RestAlerts {
   }
 }
 
+/// The phone's reminders of the reading, for tests.
+class FakeReminders implements DevotionalReminders {
+  FakeReminders({
+    this.permitted = false,
+    this.answer = true,
+    this.launched = false,
+    this.outlivesRestart = false,
+  });
+
+  /// Whether the phone shows the app's notifications now.
+  bool permitted;
+
+  /// What he answers when the phone asks.
+  bool answer;
+
+  /// Whether a tap on a reminder started the app.
+  bool launched;
+
+  /// How often the phone's prompt was shown.
+  int asks = 0;
+
+  /// When true, the prompt cannot be shown.
+  bool askFails = false;
+
+  /// Whether he has turned off this kind of notification alone.
+  bool silenced = false;
+
+  /// When true, the phone takes no reminder and takes none back.
+  bool broken = false;
+
+  /// Numbers the phone alone takes no reminder for, and takes none back for.
+  final Set<int> refusesToSet = <int>{};
+  final Set<int> refusesToTakeBack = <int>{};
+
+  /// Whether the phone may give them exactly at their moment.
+  bool exact = false;
+
+  /// When true, the phone does not say whether it can be exact.
+  bool onTimeFails = false;
+
+  /// The alarms the phone really has. A restarted one still lists what it
+  /// has dropped.
+  final Map<int, DateTime> live = <int, DateTime>{};
+
+  /// The moments of the reminders he has seen.
+  final List<DateTime> shown = <DateTime>[];
+
+  /// He turns his phone off and on.
+  void restart() => live.clear();
+
+  /// The moment of the longest waiting reminder comes, if it has by [now]:
+  /// it no longer waits, and he sees it if the phone shows them. Answers its
+  /// moment.
+  DateTime? deliver(DateTime now) {
+    final due = <MapEntry<int, DateTime>>[
+      for (final entry in live.entries)
+        if (!entry.value.isAfter(now.toUtc())) entry,
+    ]..sort((a, b) => a.value.compareTo(b.value));
+    if (due.isEmpty) return null;
+    live.remove(due.first.key);
+    waitingAt.remove(due.first.key);
+    if (permitted && !silenced) shown.add(due.first.value);
+    return due.first.value;
+  }
+
+  /// The phone's list: the moments it says it will give one at, by number.
+  final Map<int, DateTime> waitingAt = <int, DateTime>{};
+
+  /// How often the app gave the phone a reminder.
+  int scheduled = 0;
+
+  final StreamController<void> _taps = StreamController<void>.broadcast();
+
+  /// His part: he taps one while the app is running.
+  void tap() => _taps.add(null);
+
+  /// The moments, first to last.
+  List<DateTime> get moments => waitingAt.values.toList()..sort();
+
+  @override
+  final bool outlivesRestart;
+
+  @override
+  bool get supported => true;
+
+  @override
+  Future<bool> allowed() async => permitted && !silenced;
+
+  @override
+  Future<bool> onTime() async =>
+      onTimeFails ? throw StateError('The test cut the phone off.') : exact;
+
+  @override
+  Future<bool> ask() async {
+    if (askFails) throw StateError('The test cut the phone off.');
+    asks++;
+    return permitted = answer;
+  }
+
+  @override
+  Future<void> schedule(int id, {required DateTime atUtc}) async {
+    if (broken || refusesToSet.contains(id)) {
+      throw StateError('The test cut the phone off.');
+    }
+    scheduled++;
+    waitingAt[id] = live[id] = atUtc;
+  }
+
+  @override
+  Future<void> takeBack(int id) async {
+    if (broken || refusesToTakeBack.contains(id)) {
+      throw StateError('The test cut the phone off.');
+    }
+    waitingAt.remove(id);
+    live.remove(id);
+  }
+
+  @override
+  Future<Map<int, DateTime?>> waiting() async => <int, DateTime?>{...waitingAt};
+
+  @override
+  Stream<void> get taps => _taps.stream;
+
+  @override
+  Future<bool> startedTheApp() async => launched;
+}
+
 /// What a test holds on to after starting the app.
 class AppHarness {
   AppHarness({required this.store, required this.clock, this.restAlerts});
@@ -647,6 +775,7 @@ Future<AppHarness> pumpApp(
   TestClock? clock,
   DevotionalLibrary? library,
   RestAlerts? restAlerts,
+  DevotionalReminders? reminders,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -667,6 +796,10 @@ Future<AppHarness> pumpApp(
         clockProvider.overrideWithValue(harness.clock),
         if (restAlerts != null)
           restAlertsProvider.overrideWithValue(restAlerts),
+        if (reminders != null)
+          devotionalRemindersProvider.overrideWithValue(
+            remindersFor(reminders, storageFailed: storageFailed),
+          ),
         eventIdProvider.overrideWithValue(() => 'e${++issued}'),
         devotionalLibraryProvider.overrideWith(
           (ref) async => library ?? loadBundledLibrary(),

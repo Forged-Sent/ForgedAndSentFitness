@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'src/alerts/devotional_reminders.dart';
 import 'src/alerts/open_rest_alerts.dart';
 import 'src/alerts/rest_alerts.dart';
 import 'src/app/forged_sent_app.dart';
@@ -50,6 +51,12 @@ Future<void> startApp({Clock? testClock}) async {
   // in the web preview. Nothing is asked of him here. He is asked, once,
   // when he first starts a rest timer.
   final restAlerts = openRestAlerts();
+  // The morning devotional's reminder, the same way. It is off until he turns
+  // it on in Settings, and he is asked there.
+  final reminders = remindersFor(
+    openDevotionalReminders(),
+    storageFailed: storageFailed,
+  );
 
   void start(String mode, {String? startupError}) {
     runApp(
@@ -57,6 +64,7 @@ Future<void> startApp({Clock? testClock}) async {
         overrides: [
           localStoreProvider.overrideWithValue(store),
           restAlertsProvider.overrideWithValue(restAlerts),
+          devotionalRemindersProvider.overrideWithValue(reminders),
           if (clock != null) ...[
             clockProvider.overrideWithValue(clock),
             // A test's clock stands on another day than the phone's. The

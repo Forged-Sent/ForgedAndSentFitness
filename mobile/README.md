@@ -124,6 +124,22 @@ The first starts today's workout, adds two sets to the first lift, logs the seco
 
 It passed on 2026-11-22 on `FS_S1_Restart_API_36`, a Sunday, with the clock moved to Monday.
 
+## The reminder test
+
+`integration_test/devotional_reminder_test.dart` proves that the phone gives the morning devotional's reminder at its minute, that a tap opens the reading, and that turning it off leaves none. It takes about four minutes and needs a hand from outside the app.
+
+```sh
+flutter test integration_test/devotional_reminder_test.dart -d <device id>
+# when it prints "allow notifications":
+adb shell pm grant com.forgedandsent.forged_and_sent android.permission.POST_NOTIFICATIONS
+# Android only, for a reminder at its very minute instead of one the phone may give late:
+adb shell appops set com.forgedandsent.forged_and_sent SCHEDULE_EXACT_ALARM allow
+# when it prints "given ... after its minute": open the list and tap "Today's reading is ready"
+adb shell cmd statusbar expand-notifications
+```
+
+**Not run yet** on any device.
+
 ## The upgrade test
 
 Three files prove that this build can be installed over the one before it: a database at schema version 2 (the day's boxes and the journal) becomes this build's version, 4 (the workout tables, and the superset mark a session keeps), with nothing lost. Part 1 runs from a checkout of the older build, so it is copied there first; it uses only what both builds have.
