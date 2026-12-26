@@ -57,7 +57,7 @@ void main() {
     return app;
   }
 
-  group('swap a lift for this session (built on choice A of the open record '
+  group('swap a lift for this session (choice A of the decision '
       '2026-12-06-workout-swaps)', () {
     testWidgets('"Alt" opens the seed\'s alternates under their reason, with '
         'the seed\'s own line, and asks nothing about his body', (

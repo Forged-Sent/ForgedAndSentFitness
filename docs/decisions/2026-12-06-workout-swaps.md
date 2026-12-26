@@ -13,6 +13,7 @@ code: Workout-Q18
 option: A
 proposed_by: sfcsmithc-afk
 answer_number: 251
+updated: FNS-004, FNS-007, FNS-008, P07, docs/knowledge/WORK.md
 ---
 
 ## Question

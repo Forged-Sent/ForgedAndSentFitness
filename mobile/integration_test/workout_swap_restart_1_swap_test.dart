@@ -13,7 +13,7 @@ final Finder firstAlternate = find.byKey(
 );
 
 /// First half of the device test for swapping a lift for one session (built
-/// on choice A of the open record `2026-12-06-workout-swaps`). Run like the
+/// on choice A of the decided record `2026-12-06-workout-swaps`). Run like the
 /// workout restart test (see `workout_restart_support.dart`), with the app
 /// not installed when it starts:
 ///

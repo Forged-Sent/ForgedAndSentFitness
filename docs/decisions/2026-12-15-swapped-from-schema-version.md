@@ -13,9 +13,9 @@ atlas_item: swapped-from-schema
 
 ## Question
 
-Choice A of the open record `2026-12-06-workout-swaps` says a lift he swapped shows "Swapped from Back Squat", and that this takes one more field on a workout's exercise for the planned movement. Nothing the phone stores today holds it, so it is a new schema version of the database. `main` is at schema version 4. The stack of pull requests for the sign-in build (S4a), still open, already holds versions 5 and 6. Where does this change go?
+Choice A of the record `2026-12-06-workout-swaps`, decided on 2026-12-26, says a lift he swapped shows "Swapped from Back Squat", and that this takes one more field on a workout's exercise for the planned movement. Nothing the phone stores today holds it, so it is a new schema version of the database. `main` is at schema version 4. The stack of pull requests for the sign-in build (S4a), still open, already holds versions 5 and 6. Where does this change go?
 
-The rest of that choice is built on this branch without a schema change: he picks another lift for this workout, it is kept, and he can put the plan's lift back. Only the line that names the planned lift is missing. If the maintainer chooses "no swap" in that record, this question goes with it.
+The rest of that choice is built on this branch without a schema change: he picks another lift for this workout, it is kept, and he can put the plan's lift back. Only the line that names the planned lift is missing.
 
 - **A.** He gets the line once the stack of the sign-in build (S4a) is merged: it is added then, as version 7. Claude's pick.
 - **B.** He gets the line sooner: it is added on `main` now as version 5, and the versions of the sign-in build (S4a) are renumbered 6 and 7.
@@ -49,7 +49,7 @@ Not answered yet.
 
 What waits on it: the line "Swapped from ..." on the workout page and in the finished workout's summary, part of choice A of record `2026-12-06-workout-swaps`; and the Atlas item `swapped-from-schema`.
 
-This record does not decide whether he can swap a lift at all, or from which list: that is `2026-12-06-workout-swaps`, still open.
+This record does not decide whether he can swap a lift at all, or from which list: that is `2026-12-06-workout-swaps`, decided on 2026-12-26.
 
 ## Source
 

@@ -13,7 +13,7 @@ atlas_item: swap-reps-and-time
 
 ## Question
 
-A lift he swaps in takes the sets of the lift it replaces: "3 x 8" stays "3 x 8". `seed/alternates.json` also lists a few lifts that are held or done for time in place of one done for reps, such as Wall Sit for Leg Press and Plank for Pallof Press, and the other way round. Nothing in `seed/` says whether a movement is done for reps or for time. So today, on the branch that builds choice A of the open record `2026-12-06-workout-swaps`, a Wall Sit can ask for "8 reps per set". What should its sets ask for?
+A lift he swaps in takes the sets of the lift it replaces: "3 x 8" stays "3 x 8". `seed/alternates.json` also lists a few lifts that are held or done for time in place of one done for reps, such as Wall Sit for Leg Press and Plank for Pallof Press, and the other way round. Nothing in `seed/` says whether a movement is done for reps or for time. So today, on the branch that builds choice A of the record `2026-12-06-workout-swaps`, decided on 2026-12-26, a Wall Sit can ask for "8 reps per set". What should its sets ask for?
 
 - **A.** He is not offered a lift that is counted another way than the one it replaces. Claude's pick.
 - **B.** He is offered it, and the sets keep the plan's words, as the prototype does.
@@ -45,9 +45,9 @@ Not answered yet.
 
 ## Consequences
 
-What waits on it: the list of alternates in "Built ahead of a decision: swap a lift for this session" of FNS-004, which keeps the plan's words until this is answered (choice B's behaviour), and the Atlas item `swap-reps-and-time`.
+What waits on it: the list of alternates in "Built after the approval: swap a lift for this session" of FNS-004, which keeps the plan's words until this is answered (choice B's behaviour), and the Atlas item `swap-reps-and-time`.
 
-This record does not decide whether he can swap a lift at all (`2026-12-06-workout-swaps`, still open) or which lifts the seed lists.
+This record does not decide whether he can swap a lift at all (`2026-12-06-workout-swaps`, decided on 2026-12-26) or which lifts the seed lists.
 
 ## Source
 
