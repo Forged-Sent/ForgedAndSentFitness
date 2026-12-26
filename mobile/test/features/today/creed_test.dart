@@ -2,11 +2,11 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forged_and_sent/src/core/local_date.dart';
 import 'package:forged_and_sent/src/design/fs_box_row.dart';
+import 'package:forged_and_sent/src/design/fs_button.dart';
 import 'package:forged_and_sent/src/design/fs_text_area.dart';
 import 'package:forged_and_sent/src/features/settings/data/settings_repository.dart';
 import 'package:forged_and_sent/src/features/today/domain/completion_event.dart';
@@ -65,6 +65,19 @@ class _SlowDays extends TestDayRepository {
   Future<RecordOutcome> record(CompletionEvent event) async {
     await gate?.future;
     return super.record(event);
+  }
+}
+
+/// Days that can be slow to read, or fail to be read.
+class _HardToRead extends TestDayRepository {
+  Completer<void>? gate;
+  bool failReads = false;
+
+  @override
+  Stream<DayRecord> watchDay(String ownerId, LocalDate day) async* {
+    await gate?.future;
+    if (failReads) throw StateError('refused');
+    yield* super.watchDay(ownerId, day);
   }
 }
 
@@ -274,14 +287,18 @@ void main() {
     tester,
   ) async {
     final days = TestDayRepository()..failWrites = true;
-    await _withCreed(tester, days: days);
+    final app = await _withCreed(tester, days: days);
     await _open(tester);
     await tapVisible(tester, _key('complete'));
     expect(find.byType(CreedPage), findsOneWidget);
     expect(_message(tester), CreedText.failed);
+    expect(find.text(CreedText.done.toUpperCase()), findsNothing);
+    expect((await app.savedDay(tester, _today)).items, isEmpty);
+    expect(await app.savedEvents(tester, _today, DayItems.creed), isEmpty);
     days.failWrites = false;
     await tapVisible(tester, _key('complete'));
     expect(find.text('1/7'), findsOneWidget);
+    expect(await app.savedEvents(tester, _today, DayItems.creed), hasLength(1));
   });
 
   testWidgets('a check stored while he is on another tab does not take him '
@@ -333,6 +350,71 @@ void main() {
     expect(_key('complete'), findsOneWidget);
   });
 
+  testWidgets('a day that is slow to load, or cannot be, never shows the day '
+      'before\'s check as this day\'s', (tester) async {
+    final clock = TestClock(DateTime(2026, 11, 10, 7));
+    final days = _HardToRead();
+    final app = await _withCreed(tester, clock: clock, days: days);
+    await _open(tester);
+    await tapVisible(tester, _key('complete'));
+    await _open(tester);
+    expect(_key('undo'), findsOneWidget);
+
+    days
+      ..gate = Completer<void>()
+      ..failReads = true;
+    clock.time = DateTime(2026, 11, 11, 7);
+    await backgroundAndResume(tester);
+    expect(find.text('WEDNESDAY, NOVEMBER 11'), findsOneWidget);
+    expect(tester.widget<Text>(_key('words')).data, '“$_creed”');
+    expect(tester.widget<Text>(_key('state')).data, CreedText.loading);
+    expect(_key('undo'), findsNothing);
+    expect(_key('complete'), findsNothing);
+
+    days.gate!.complete();
+    await tester.pumpAndSettle();
+    expect(tester.widget<Text>(_key('state')).data, CreedText.dayUnreadable);
+    expect(_key('undo'), findsNothing);
+    days
+      ..gate = null
+      ..failReads = false;
+    await tapVisible(tester, _key('retry'));
+    expect(_key('complete'), findsOneWidget);
+    expect((await app.savedDay(tester, _today)).isDone(DayItems.creed), isTrue);
+  });
+
+  testWidgets('"Mark not done" clears the check it was drawn from, also when '
+      'the day changes in the same moment', (tester) async {
+    final clock = TestClock(DateTime(2026, 11, 10, 23, 59));
+    final app = await _withCreed(tester, clock: clock);
+    await _open(tester);
+    await tapVisible(tester, _key('complete'));
+    await _open(tester);
+    final undo = tester.widget<FsButton>(_key('undo')).onPressed!;
+    clock.time = DateTime(2026, 11, 11, 0, 0, 5);
+    await backgroundAndResume(tester);
+    undo();
+    await tester.pumpAndSettle();
+    expect(
+      (await app.savedDay(tester, _today)).isDone(DayItems.creed),
+      isFalse,
+    );
+    expect(
+      await app.savedEvents(tester, _today.addDays(1), DayItems.creed),
+      isEmpty,
+    );
+  });
+
+  testWidgets('the box stops at eighty as the rule counts them, so what it '
+      'lets him write can be saved', (tester) async {
+    await _withCreed(tester, settings: _Settings());
+    await _open(tester);
+    // An emoji counts as two, here and in the prototype.
+    await typeInto(tester, _box, '😀' * 50);
+    await tapVisible(tester, _key('save'));
+    expect(tester.widget<Text>(_key('words')).data, '“${'😀' * 40}”');
+  });
+
   testWidgets('a creed that cannot be read says so and offers no box to '
       'write over it; "Try again" reads it', (tester) async {
     final settings = _Settings(creed: _creed)..failReads = true;
@@ -351,10 +433,9 @@ void main() {
     expect(find.text(CreedText.notKept), findsOneWidget);
   });
 
-  testWidgets('his sentence is in no address, no printed line and no message '
-      'to the phone but the keyboard\'s, which is asked not to learn', (
-    tester,
-  ) async {
+  testWidgets('saved, refused, changed and said, his sentence is in no '
+      'address, no printed line and no channel message in plain text but the '
+      'keyboard\'s, which is asked not to learn', (tester) async {
     const words = 'Zebra quartz stands firm.';
     final carriers = <String>{};
     final printed = <String>[];
@@ -384,13 +465,17 @@ void main() {
       debugPrint('heard by debugPrint');
       // ignore: avoid_print
       print('heard by print');
-      await _withCreed(tester, settings: _Settings());
+      final settings = _Settings()..failWrites = true;
+      await _withCreed(tester, settings: settings);
       await _open(tester);
       expect(
         tester.widget<TextField>(_box).enableIMEPersonalizedLearning,
         isFalse,
       );
       await typeInto(tester, _box, words);
+      await tapVisible(tester, _key('save'));
+      expect(_message(tester), CreedText.failed);
+      settings.failWrites = false;
       await tapVisible(tester, _key('save'));
       expect(
         GoRouter.of(
@@ -425,30 +510,39 @@ void main() {
     expect(printed.where((line) => line.contains(words)), isEmpty);
   });
 
-  testWidgets('at twice the text size every word is drawn whole, and a '
-      'screen reader hears the sentence and each button', (tester) async {
+  testWidgets('at twice the text size no word is broken, and a screen reader '
+      'hears the sentence and each button', (tester) async {
     final handle = tester.ensureSemantics();
+    void expectButtons(List<String> labels) {
+      for (final label in labels) {
+        expect(
+          tester.getSemantics(find.bySemanticsLabel(label)),
+          isSemantics(label: label, isButton: true, hasTapAction: true),
+        );
+      }
+    }
+
+    void expectWhole(String text) {
+      final lines = linesOf(tester, find.text(text));
+      expect(lines.join(' '), text);
+    }
+
     await _withCreed(tester, textScale: 2);
     await _open(tester);
-    for (final words in <Finder>[
-      find.descendant(of: _key('words'), matching: find.byType(RichText)),
-      find.descendant(of: _key('complete'), matching: find.byType(RichText)),
-      find.descendant(of: _key('change'), matching: find.byType(RichText)),
-    ]) {
-      expect(
-        tester.renderObject<RenderParagraph>(words).didExceedMaxLines,
-        isFalse,
-      );
-    }
+    expectWhole('“$_creed”');
+    expectWhole(CreedText.say);
     expect(find.bySemanticsLabel('“$_creed”'), findsOneWidget);
-    for (final label in <String>[CreedText.complete, CreedText.change]) {
-      expect(
-        tester.getSemantics(find.bySemanticsLabel(label)),
-        isSemantics(label: label, isButton: true, hasTapAction: true),
-      );
-    }
+    expectButtons(<String>[CreedText.complete, CreedText.change]);
     await tapVisible(tester, _key('change'));
     expect(find.byType(FsTextArea), findsOneWidget);
+    expectWhole(CreedText.write);
+    expectWhole(CreedText.private);
+    expect(find.bySemanticsLabel('Your creed'), findsOneWidget);
+    expectButtons(<String>[CreedText.save, CreedText.cancel]);
+    await tapVisible(tester, _key('cancel'));
+    await tapVisible(tester, _key('complete'));
+    await _open(tester);
+    expectButtons(<String>[CreedText.notDone, CreedText.change]);
     expect(tester.takeException(), isNull);
     handle.dispose();
   });

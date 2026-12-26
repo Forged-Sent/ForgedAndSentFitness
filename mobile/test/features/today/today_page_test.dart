@@ -169,7 +169,7 @@ void main() {
   ) async {
     await pumpApp(tester);
 
-    for (final id in <String>['t_devo', ..._inactive]) {
+    for (final id in <String>['t_devo', 't_motto', ..._inactive]) {
       expect(_row(tester, id).points, isNull, reason: id);
     }
     expect(find.textContaining('PTS'), findsNothing);
@@ -511,7 +511,7 @@ void main() {
     ) async {
       await pumpApp(tester, textScale: scale);
       expect(tester.takeException(), isNull);
-      for (final id in <String>['t_devo', ..._inactive]) {
+      for (final id in <String>['t_devo', 't_motto', ..._inactive]) {
         await showBox(tester, id);
         expect(tester.takeException(), isNull, reason: id);
       }
@@ -523,7 +523,7 @@ void main() {
   ) async {
     await pumpApp(tester, size: const Size(320, 568), textScale: 1.3);
     expect(tester.takeException(), isNull);
-    for (final id in <String>['t_devo', ..._inactive]) {
+    for (final id in <String>['t_devo', 't_motto', ..._inactive]) {
       await showBox(tester, id);
       expect(tester.takeException(), isNull, reason: id);
     }

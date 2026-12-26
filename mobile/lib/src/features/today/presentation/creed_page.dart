@@ -32,7 +32,8 @@ abstract final class CreedText {
       'Write your creed: one sentence to live by. You will read it here '
       'every day.';
   static const String private =
-      'Private. It is not sent to any server. Only you can read it.';
+      'Private. The app keeps it on this phone. It sends it to no server and '
+      'shows it to no one else.';
   static const String hint = 'One sentence.';
   static const String save = 'Save';
   static const String saving = 'Saving…';
@@ -43,6 +44,7 @@ abstract final class CreedText {
   static const String notKept = 'Nothing you write or check here is saved.';
   static const String loading = 'Loading…';
   static const String unreadable = 'Your creed could not be read.';
+  static const String dayUnreadable = 'Today could not be loaded.';
 }
 
 /// His creed, straight from the store: null until he has written one.
@@ -174,11 +176,14 @@ class _CreedPageState extends ConsumerState<CreedPage> {
     }
     final colors = FsColors.of(context);
     final stored = ref.watch(creedProvider);
+    final date = ref.watch(todayDateProvider);
     final today = ref.watch(todayViewModelProvider);
-    final view = today.value;
+    // The model keeps the day before while a new day is read, or if that
+    // read fails. Its check is not this day's.
+    final view = today.value?.date == date ? today.value : null;
 
     final List<Widget> body;
-    if (stored.hasError || (today.hasError && view == null)) {
+    if (stored.hasError) {
       body = <Widget>[
         Text(
           CreedText.unreadable,
@@ -186,16 +191,9 @@ class _CreedPageState extends ConsumerState<CreedPage> {
           style: FsText.body.copyWith(color: colors.text),
         ),
         const SizedBox(height: 14),
-        FsButton.ghost(
-          key: const ValueKey<String>('fs-creed-retry'),
-          label: 'Try again',
-          onPressed: () {
-            ref.invalidate(creedProvider);
-            ref.read(todayViewModelProvider.notifier).retry();
-          },
-        ),
+        _retry(),
       ];
-    } else if (!stored.hasValue || view == null) {
+    } else if (!stored.hasValue) {
       body = <Widget>[
         Text(
           CreedText.loading,
@@ -207,7 +205,7 @@ class _CreedPageState extends ConsumerState<CreedPage> {
       final creed = _stored ?? stored.value;
       body = creed == null || _changing
           ? _writing(colors, isNew: creed == null)
-          : _reading(colors, creed, view);
+          : _reading(colors, creed, view, dayFailed: today.hasError);
     }
 
     // Not a lazy list: the page is short, and every control on it should
@@ -226,7 +224,7 @@ class _CreedPageState extends ConsumerState<CreedPage> {
             onBack: () {
               if (!_busy) widget.onBack();
             },
-            trailing: heroDateLine(ref.watch(todayDateProvider)),
+            trailing: heroDateLine(date),
           ),
           const SizedBox(height: FsSpacing.block),
           const FsSectionHead(title: CreedText.title),
@@ -249,7 +247,7 @@ class _CreedPageState extends ConsumerState<CreedPage> {
                     ),
                   ),
           ),
-          if (view != null && !view.durable) ...<Widget>[
+          if (!ref.watch(localStoreProvider).days.durable) ...<Widget>[
             const SizedBox(height: 12),
             Text(
               CreedText.notKept,
@@ -260,6 +258,15 @@ class _CreedPageState extends ConsumerState<CreedPage> {
       ),
     );
   }
+
+  Widget _retry() => FsButton.ghost(
+    key: const ValueKey<String>('fs-creed-retry'),
+    label: 'Try again',
+    onPressed: () {
+      ref.invalidate(creedProvider);
+      ref.read(todayViewModelProvider.notifier).retry();
+    },
+  );
 
   List<Widget> _writing(FsColors colors, {required bool isNew}) => <Widget>[
     Text(CreedText.write, style: FsText.body.copyWith(color: colors.text)),
@@ -299,8 +306,14 @@ class _CreedPageState extends ConsumerState<CreedPage> {
     ],
   ];
 
-  List<Widget> _reading(FsColors colors, String creed, TodayView view) {
-    final done = view.record.isDone(DayItems.creed);
+  /// [view] is null while this day's boxes are not known: then nothing says
+  /// whether he has said it, and there is nothing to tap.
+  List<Widget> _reading(
+    FsColors colors,
+    String creed,
+    TodayView? view, {
+    required bool dayFailed,
+  }) {
     return <Widget>[
       FsRuled(
         color: colors.accent,
@@ -313,7 +326,14 @@ class _CreedPageState extends ConsumerState<CreedPage> {
       const SizedBox(height: 12),
       Text(CreedText.say, style: FsText.body.copyWith(color: colors.textMuted)),
       const SizedBox(height: FsSpacing.block),
-      if (done) ...<Widget>[
+      if (view == null) ...<Widget>[
+        Text(
+          dayFailed ? CreedText.dayUnreadable : CreedText.loading,
+          key: const ValueKey<String>('fs-creed-state'),
+          style: FsText.body.copyWith(color: colors.textMuted),
+        ),
+        if (dayFailed) ...<Widget>[const SizedBox(height: 14), _retry()],
+      ] else if (view.record.isDone(DayItems.creed)) ...<Widget>[
         FsLabelCaps(
           CreedText.done,
           style: FsText.kicker,
@@ -323,7 +343,9 @@ class _CreedPageState extends ConsumerState<CreedPage> {
         FsButton.ghost(
           key: const ValueKey<String>('fs-creed-undo'),
           label: CreedText.notDone,
-          onPressed: _busy ? null : () => _mark((model) => model.undoCreed()),
+          onPressed: _busy
+              ? null
+              : () => _mark((model) => model.undoCreed(view)),
         ),
       ] else
         FsButton(

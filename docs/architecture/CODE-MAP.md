@@ -948,6 +948,7 @@ flowchart LR
 - fn _mark()
 - fn _change()
 - fn build()
+- fn _retry()
 - class _StayWhileBusy
 - fn onPopInvoked()
 - fn onPopInvokedWithResult()

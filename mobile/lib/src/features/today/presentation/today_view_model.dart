@@ -235,17 +235,16 @@ class TodayViewModel extends AsyncNotifier<TodayView> {
     );
   }
 
-  /// Records an undo of the creed's completion on screen, by the same rule
-  /// as [undoDevotional].
-  Future<bool> undoCreed() => _undo(DayItems.creed);
+  /// Records an undo of the creed's completion in [shown], the day the
+  /// button he tapped was drawn from, by the same rule as [undoDevotional].
+  Future<bool> undoCreed(TodayView shown) => _undo(DayItems.creed, shown);
 
   /// Records an undo of the completion on screen. It clears the box on the
   /// day that completion was recorded, also when the clock has moved to
   /// another day since. Returns false if it could not be saved.
-  Future<bool> undoDevotional() => _undo(DayItems.devotional);
+  Future<bool> undoDevotional() => _undo(DayItems.devotional, state.value);
 
-  Future<bool> _undo(String item) async {
-    final view = state.value;
+  Future<bool> _undo(String item, TodayView? view) async {
     final completion = view?.record.items[item];
     if (view == null || completion == null || !completion.done) return true;
     final store = ref.read(localStoreProvider);
