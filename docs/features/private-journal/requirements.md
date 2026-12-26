@@ -44,7 +44,7 @@ The decision it rests on is the maintainer's Q8 answer on the [Decisions](../../
 
 **Decided by the maintainer on 2026-11-17** (while approving an earlier plan for this step, on the Windows workstation): the phone's own backups stay on, and "device-only" means never on our servers and never in scoring; sign-out is decided in step S4. Item 1 below is therefore answered and kept here for the facts. Item 3 was decided on 2026-12-26. Items 2 and 4 were open when this page was approved; the section below says what has been decided since.
 
-**Not settled when this page was approved.** Each says where it stands now; what is still open is BLOCKED on the maintainer:
+**Unknown, so not approved. BLOCKED on the maintainer:**
 
 1. **Phone backups: answered, they stay on.** Checked on 2026-11-19 in the host projects and the `path_provider` source, not by making and restoring a backup. Android: the manifest sets no `android:allowBackup`, `fullBackupContent` or `dataExtractionRules`, and the database is under `getFilesDir()`, which Auto Backup includes; with his phone's backup on, the file goes to his Google account and travels in a device-to-device transfer. iOS: the file is in `Library/Application Support`, which iCloud Backup and a computer backup include, and nothing sets the exclude-from-backup flag. So a man's journal, not encrypted by the app, can be in his own Google or iCloud backup. The other choices were to turn backups off for the app (which also stops Today's completions being restored on a new phone) or to exclude only the database. Not changed in this step.
 2. **Sign-out.** Q8's question also asked whether the journal is kept after sign-out. The answer does not say. There is no sign-in yet (step S4), so nothing is built either way.
@@ -131,4 +131,4 @@ The decision it rests on is the maintainer's Q8 answer on the [Decisions](../../
 
 **Failure and offline.** All local, as above. A tag or "Mark answered" that cannot be stored says "That did not save. Try again." and keeps the entry as it was; an export that cannot be written says so and leaves nothing half written behind.
 
-**Not verified:** nothing in this section but item 6 is built or run. Item 6 is tested on real database files on a computer; it was not looked at in the files of a phone.
+**Not verified:** nothing in this section but item 6 is built or run. Item 6 is tested on real database files on a computer; and on an Android emulator, where the words were gone from the file after the delete; it was not looked at in the files of a phone.
