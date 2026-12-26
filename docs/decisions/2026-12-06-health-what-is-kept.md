@@ -40,6 +40,14 @@ The app stores nothing about his body (FNS-004, approved); a step count, typed o
 
 **Cons of C:** Health data leaves the phone, against Q8 · Needs a change to FNS-005 and server storage to secure and delete · Store rules on health data apply.
 
+Open note, 2026-12-26: sfcsmithc-afk answered "None of these" in [answer 318](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/318), and the maintainer accepted that. Nothing is decided. The choices above need another look.
+
+What sfcsmithc-afk wrote, as typed:
+
+```
+> We want to pull steps from Apple Health and whatever the health app is on Android. Keep the daily count on his phone for the chart, and send it to the server for scoring once he agrees.
+```
+
 ## Answer
 
 Not answered yet.

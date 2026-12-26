@@ -2,14 +2,17 @@
 kind: decision
 decision_id: 2026-12-06-journal-deleted-words
 title: When he deletes a journal entry, are its words removed from the app's files at once?
-status: open
-decided_on:
+status: decided
+decided_on: 2026-12-26
 decided_by: maintainer
 recorded_from: the overnight run of 2026-12-06, drafting the rest of the journal as a proposed section of FNS-003, from item 3 of its open list
 affects: FNS-003
 supersedes: none
 atlas_item: c-journal-deleted
 code: Journal-Q3
+option: A
+proposed_by: sfcsmithc-afk
+answer_number: 265
 ---
 
 ## Question
@@ -42,7 +45,9 @@ Deleting an entry empties its words and its question in the database and marks t
 
 ## Answer
 
-Not answered yet.
+**A.** Yes, as far as the app can reach: the database overwrites the space it frees, and a cleanup after each journal delete empties the write-ahead file, at once or at the next start if something held it up.
+
+Proposed by sfcsmithc-afk in [answer 265](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/265). Accepted by the maintainer on 2026-12-26.
 
 ## Consequences
 
@@ -53,3 +58,5 @@ This record does not decide phone backups (answered on 2026-11-17), sync, or how
 ## Source
 
 FNS-003 (`docs/features/private-journal/requirements.md`, item 3 of its open list, and `design.md` on the text codec); Q8 on the Decisions page; the storage on `main` (`mobile/lib/src/storage/native_storage.dart`). Written as an open record by the overnight run of 2026-12-06 (decisions D1 and D4 of 2026-12-05), branch `claude/contract-journal`.
+
+Recorded on 2026-12-26 by the workflow `decision-record.yml` from [answer 265](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/265), which sfcsmithc-afk posted and the maintainer accepted. It is decided only once the pull request that carries this change is merged.
