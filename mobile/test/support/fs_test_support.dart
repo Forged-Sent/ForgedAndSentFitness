@@ -25,7 +25,9 @@ import 'package:forged_and_sent/src/features/today/domain/completion_event.dart'
 import 'package:forged_and_sent/src/features/today/presentation/today_page.dart';
 import 'package:forged_and_sent/src/features/workout/data/memory_workout_repository.dart';
 import 'package:forged_and_sent/src/features/workout/data/workout_library.dart';
+import 'package:forged_and_sent/src/features/workout/domain/workout_plan.dart';
 import 'package:forged_and_sent/src/features/workout/domain/workout_session.dart';
+import 'package:forged_and_sent/src/features/workout/domain/workout_swap.dart';
 import 'package:forged_and_sent/src/features/workout/presentation/workout_page.dart';
 
 /// The size the prototype reference screenshots were taken at.
@@ -163,6 +165,20 @@ class TestWorkoutRepository extends MemoryWorkoutRepository {
   /// goes on.
   bool failSingleSessionReads = false;
 
+  /// When true, the plan cannot be read.
+  bool failPlanReads = false;
+
+  @override
+  Stream<WorkoutPlan?> watchPlan(String ownerId) => failPlanReads
+      ? Stream<WorkoutPlan?>.error(StateError('The test refused this read.'))
+      : super.watchPlan(ownerId).asyncMap((WorkoutPlan? plan) async {
+          await planGate?.future;
+          return plan;
+        });
+
+  /// When set, reading the plan waits here, as behind a slow disk.
+  Completer<void>? planGate;
+
   Completer<void>? _held;
 
   /// From now on a change to a set waits, as it would behind a slow disk,
@@ -260,6 +276,17 @@ class TestWorkoutRepository extends MemoryWorkoutRepository {
     await _held?.future;
     _refuse();
     return super.discardSession(sessionId);
+  }
+
+  @override
+  Future<bool> swapExercise(
+    String exerciseId,
+    SwapLift lift, {
+    required String Function() newId,
+  }) async {
+    await _held?.future;
+    _refuse();
+    return super.swapExercise(exerciseId, lift, newId: newId);
   }
 
   @override
@@ -630,6 +657,16 @@ Future<AppHarness> relaunchApp(
   );
 }
 
+/// The ids given out so far for each store. A store that is started again
+/// goes on from them: the app never makes the same id twice.
+final Expando<_Ids> _ids = Expando<_Ids>();
+
+class _Ids {
+  int _issued = 0;
+
+  String next() => 'e${++_issued}';
+}
+
 /// Starts the app on a screen of [size] and waits for it to settle.
 ///
 /// The app gets a [testStore], a clock fixed at [referenceTime] and event
@@ -659,7 +696,7 @@ Future<AppHarness> pumpApp(
     clock: clock ?? TestClock(),
     restAlerts: restAlerts,
   );
-  var issued = 0;
+  final ids = _ids[harness.store] ??= _Ids();
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
@@ -667,7 +704,7 @@ Future<AppHarness> pumpApp(
         clockProvider.overrideWithValue(harness.clock),
         if (restAlerts != null)
           restAlertsProvider.overrideWithValue(restAlerts),
-        eventIdProvider.overrideWithValue(() => 'e${++issued}'),
+        eventIdProvider.overrideWithValue(ids.next),
         devotionalLibraryProvider.overrideWith(
           (ref) async => library ?? loadBundledLibrary(),
         ),

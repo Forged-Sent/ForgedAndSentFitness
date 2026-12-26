@@ -9,11 +9,13 @@ import '../../../core/date_text.dart';
 import '../../../core/event_id.dart';
 import '../../../core/local_date.dart';
 import '../application/rest_alert_keeper.dart';
+import '../data/workout_alternates.dart';
 import '../data/workout_library.dart';
 import '../data/workout_repository.dart';
 import '../domain/prescription.dart';
 import '../domain/workout_plan.dart';
 import '../domain/workout_session.dart';
+import '../domain/workout_swap.dart';
 
 /// The member's plan. He gets one, with the default settings, the first
 /// time a screen asks for it; after that it is his stored plan.
@@ -291,6 +293,35 @@ class WorkoutWrites {
     });
   }
 
+  /// The lifts he picked in an exercise's place, by exercise id: the one
+  /// answer, for every opening of the page, to what became of each.
+  ///
+  /// It is kept apart from [failed]. A change to a set that failed is over
+  /// once that box is stored. A pick is over only when the lift is in its
+  /// place, or when he says that he keeps the one he has ([keepLift]):
+  /// nothing he types or clears in the rows says that for him.
+  final ValueNotifier<Map<String, SwapPick>> picks =
+      ValueNotifier<Map<String, SwapPick>>(const <String, SwapPick>{});
+
+  void _pick(String exerciseId, SwapPick pick) =>
+      picks.value = <String, SwapPick>{...picks.value, exerciseId: pick};
+
+  /// He keeps the lift [exerciseId] has: the pick that was not made is over.
+  void keepLift(String exerciseId) =>
+      picks.value = <String, SwapPick>{...picks.value}..remove(exerciseId);
+
+  /// The exercises of [session] whose picked lift was not put there, and
+  /// which he has not said he keeps. Finish asks him about each.
+  List<({SessionExercise exercise, SwapPick pick})> notMade(
+    WorkoutSession session,
+  ) => <({SessionExercise exercise, SwapPick pick})>[
+    for (final exercise in session.exercises)
+      if (picks.value[exercise.id] case final pick?
+          when pick.state == SwapState.notMade &&
+              pick.movementId != exercise.movementId)
+        (exercise: exercise, pick: pick),
+  ];
+
   /// The sessions whose finish is on its way to the store, or was stored,
   /// by id. Their boxes take nothing, on whichever opening of the page: a
   /// change made now would take its turn behind the finish, and the store
@@ -301,11 +332,47 @@ class WorkoutWrites {
   );
 
   /// The session [sessionId] was discarded: nothing of it is waited on.
-  void discarded(String sessionId) => _failed.remove(sessionId);
+  void discarded(String sessionId) {
+    _failed.remove(sessionId);
+    picks.value = <String, SwapPick>{
+      for (final pick in picks.value.entries)
+        if (pick.value.sessionId != sessionId) pick.key: pick.value,
+    };
+  }
 
   /// How many sessions have a change waiting. Read by tests only.
   @visibleForTesting
   int get waiting => _waiting.length;
+}
+
+/// What became of a lift he picked in another one's place.
+enum SwapState {
+  /// It waits for its turn, or is being stored. The exercise's rows take
+  /// nothing: the swap gives them new ids, and what he typed in the old ones
+  /// would be dropped.
+  onItsWay,
+
+  /// It is stored. The rows stay closed until the page shows it.
+  made,
+
+  /// It was not put there: it could not be stored, or something he entered
+  /// kept the lift he has.
+  notMade,
+}
+
+/// A lift he picked in the place of another. See [WorkoutWrites.picks].
+class SwapPick {
+  const SwapPick({
+    required this.sessionId,
+    required this.movementId,
+    required this.name,
+    required this.state,
+  });
+
+  final String? sessionId;
+  final String movementId;
+  final String name;
+  final SwapState state;
 }
 
 /// The name the finish of a workout is known by while it is not stored, as
@@ -324,6 +391,13 @@ abstract final class SetChange {
   static String reps(String setId) => '${prefix}reps:$setId';
   static String weight(String setId) => '${prefix}weight:$setId';
   static String tick(String setId) => '${prefix}tick:$setId';
+
+  /// Every change there can be to what the set [setId] holds.
+  static List<String> of(String setId) => <String>[
+    reps(setId),
+    weight(setId),
+    tick(setId),
+  ];
 }
 
 /// The one [WorkoutWrites] of the store in use. It outlives every workout
@@ -388,7 +462,9 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
   /// The last rest timer change made on this page, by exercise id.
   final Map<String, _Rest> _rest = <String, _Rest>{};
 
-  String? _lastTimesSession;
+  /// What [_lastTimes] was looked up for: the session and its movements. A
+  /// swap puts another movement in, whose last time is then its own.
+  String? _lastTimesFor;
   Map<String, LastTime> _lastTimes = const <String, LastTime>{};
 
   @override
@@ -402,14 +478,18 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
     // opens even when the plan or the program cannot be read.
     final session = await ref.watch(sessionForDayProvider(day).future);
     if (session != null) {
-      if (session.id != _lastTimesSession) {
-        // Looked up once per session, by movement id.
+      final lastTimesFor = <String>[
+        session.id,
+        for (final exercise in session.exercises) exercise.movementId,
+      ].join('\n');
+      if (lastTimesFor != _lastTimesFor) {
+        // Looked up once for the session's movements, by movement id.
         _lastTimes = await store.workouts.lastTimes(
           store.ownerId,
           before: session.day,
           movementIds: session.exercises.map((e) => e.movementId),
         );
-        _lastTimesSession = session.id;
+        _lastTimesFor = lastTimesFor;
       }
       return WorkoutView(
         day: day,
@@ -649,6 +729,105 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
     return removed ? SetRemoval.removed : SetRemoval.kept;
   }
 
+  /// What he can put in [exercise]'s place: the seed's alternates for it,
+  /// and, if it was swapped in, the lifts of today's plan this session no
+  /// longer holds, first. Throws if the plan or the program cannot be read
+  /// within three seconds.
+  Future<List<SwapGroup>> swapsFor(
+    WorkoutSession session,
+    SessionExercise exercise,
+  ) async {
+    // Listened to while it is waited for: a provider nobody listens to is
+    // paused, and one still loading would then never answer. Not through
+    // [ref], whose listeners go when this is built again, as after "Add set".
+    final listening = ref.container.listen(storedPlanProvider, (_, _) {});
+    final WorkoutLibrary library;
+    final WorkoutPlan? plan;
+    try {
+      // Waited for together, so a failure of either is answered here, and not
+      // for long: a plan that cannot be read is tried again for a while before
+      // it is given up, and he has tapped a button.
+      (library, plan) = await (
+        ref.read(workoutLibraryProvider.future),
+        // As it is stored: reading it here never makes him one.
+        ref.read(storedPlanProvider.future),
+      ).wait.timeout(const Duration(seconds: 3));
+    } finally {
+      listening.close();
+    }
+    final equipment = plan?.equipment ?? WorkoutPlan.defaultEquipment;
+    final planned = plannedLiftOf(library, session, exercise);
+    return <SwapGroup>[
+      if (planned != null)
+        SwapGroup(
+          title: backToThePlan,
+          note: 'The lift the plan has here today.',
+          lifts: <SwapLift>[
+            SwapLift(
+              movementId: planned,
+              name: library.nameFor(planned, equipment),
+              weightMode: library.weightModeOf(planned, equipment),
+            ),
+          ],
+        ),
+      ...alternatesFor(
+        library,
+        exercise.movementId,
+        equipment,
+        without: notOffered(library, session),
+      ),
+    ];
+  }
+
+  /// Puts [lift] in [exercise]'s place for this session only. What became of
+  /// it is in [WorkoutWrites.picks], which closes the rows until then; true
+  /// if it was put there.
+  ///
+  /// It takes its turn behind every change already made, on this page or on
+  /// an earlier opening of it. Each of those has its answer by then: what he
+  /// typed a moment before is stored, and then keeps the lift as it is; or
+  /// it could not be stored, and keeps the lift too, since its row would go
+  /// and what he typed with it. The rows are those the store holds at that
+  /// moment: he may have added one since he tapped "Alt".
+  Future<bool> swap(SessionExercise exercise, SwapLift lift) async {
+    final store = ref.read(localStoreProvider);
+    final writes = _writes;
+    final newId = ref.read(eventIdProvider);
+    final sessionId = state.value?.session?.id;
+    SwapPick pick(SwapState state) => SwapPick(
+      sessionId: sessionId,
+      movementId: lift.movementId,
+      name: lift.name,
+      state: state,
+    );
+    final mine = pick(SwapState.onItsWay);
+    writes._pick(exercise.id, mine);
+    var swapped = false;
+    await _write(() async {
+      final now = await store.workouts.readSession(store.ownerId, day);
+      final failed = writes.failed(sessionId);
+      final kept = now?.exercises
+          .where((SessionExercise e) => e.id == exercise.id)
+          .expand((SessionExercise e) => e.sets)
+          .any((SessionSet set) => SetChange.of(set.id).any(failed.contains));
+      // Null where the exercise's workout is gone.
+      if (kept ?? true) return;
+      swapped = await store.workouts.swapExercise(
+        exercise.id,
+        lift,
+        newId: newId,
+      );
+    });
+    // A pick made after this one speaks for itself.
+    if (identical(writes.picks.value[exercise.id], mine)) {
+      writes._pick(
+        exercise.id,
+        pick(swapped ? SwapState.made : SwapState.notMade),
+      );
+    }
+    return swapped;
+  }
+
   /// Where [exercise]'s rest timer stands as far as this page knows: the
   /// last change made here, or else what the store holds.
   ///
@@ -803,6 +982,54 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
     }
     return saved;
   }
+}
+
+/// The heading over the plan's own lift in the list of swaps.
+const String backToThePlan = 'Today\u2019s plan';
+
+/// The movements no swap offers in [session]: those it holds, so none stands
+/// in it twice, and those the program has on its plan day, also one he has
+/// swapped out. Each of those has its own place, which can then always get
+/// it back.
+Set<String> notOffered(WorkoutLibrary? library, WorkoutSession session) =>
+    <String>{
+      ...session.movementIds,
+      if (library != null && session.program == WorkoutLibrary.program)
+        for (final workout in library.days)
+          if (workout.day == session.planDay)
+            for (final planned in workout.exercises) planned.movementId,
+    };
+
+/// The movement the plan has where [exercise] stands now, if he swapped it
+/// in and the plan's own is not in the session; else null.
+///
+/// The session does not keep which lift was swapped, so it is worked out
+/// from the bundled program: a lift of the session's plan day that the
+/// session no longer holds and that was prescribed in the very words this
+/// exercise still carries. Where more than one fits, it is the one at this
+/// exercise's place; where none of them is, nothing is offered rather than
+/// another exercise's lift.
+String? plannedLiftOf(
+  WorkoutLibrary library,
+  WorkoutSession session,
+  SessionExercise exercise,
+) {
+  if (session.program != WorkoutLibrary.program) return null;
+  final held = session.movementIds;
+  for (final workout in library.days) {
+    if (workout.day != session.planDay) continue;
+    final planned = workout.exercises;
+    if (planned.any((e) => e.movementId == exercise.movementId)) return null;
+    bool fits(PlannedExercise e) =>
+        !held.contains(e.movementId) && e.prescription == exercise.prescription;
+    final fitting = planned.where(fits).toList();
+    if (fitting.length == 1) return fitting.single.movementId;
+    final place = exercise.position;
+    return place < planned.length && fits(planned[place])
+        ? planned[place].movementId
+        : null;
+  }
+  return null;
 }
 
 /// What is stored for one rest timer.

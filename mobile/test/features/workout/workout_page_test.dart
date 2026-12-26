@@ -1345,7 +1345,12 @@ void main() {
             exercises: <SessionExercise>[
               exercise('e-row', position: 0, movementId: 'Barbell Row'),
               exercise('e-press', position: 1, movementId: 'Overhead Press'),
-              exercise('e-squat', position: 2, movementId: 'Back Squat'),
+              exercise(
+                'e-squat',
+                position: 2,
+                movementId: 'Back Squat',
+                name: 'Barbell Back Squat',
+              ),
             ],
           ),
         );
@@ -1402,7 +1407,12 @@ void main() {
             DateTime(2026, 11, 4, 18),
             owner: app.ownerId,
             exercises: <SessionExercise>[
-              exercise('e-squat', position: 0, movementId: 'Back Squat'),
+              exercise(
+                'e-squat',
+                position: 0,
+                movementId: 'Back Squat',
+                name: 'Barbell Back Squat',
+              ),
             ],
           ),
         );

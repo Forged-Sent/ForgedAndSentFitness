@@ -115,6 +115,10 @@ class SessionExercise {
   bool get canAddSet =>
       measure != SetMeasure.tick && sets.isNotEmpty && sets.length < maxSets;
 
+  /// Whether another movement can be put in this one's place: only while
+  /// nothing is entered in any of its sets.
+  bool get canSwap => sets.every((SessionSet set) => set.isBlank);
+
   /// True for a row he added during the workout, after the plan's own.
   bool isAdded(SessionSet set) =>
       measure != SetMeasure.tick && set.position >= plannedSets;
@@ -270,6 +274,11 @@ class WorkoutSession {
     exercises.length,
   );
 
+  /// Every movement the session holds.
+  Set<String> get movementIds => <String>{
+    for (final exercise in exercises) exercise.movementId,
+  };
+
   bool get finished => finishedAtUtc != null;
 
   /// The time on the phone's clock when the session started.
@@ -359,9 +368,14 @@ class NewSession {
 
 /// What was logged for one movement the last time it was done.
 class LastTime {
-  const LastTime({required this.day, required this.sets});
+  const LastTime({required this.day, required this.name, required this.sets});
 
   final LocalDate day;
+
+  /// The name the lift had that day. It is found by its movement, and one
+  /// movement has other names with other equipment: "Floor Press" is done
+  /// with a barbell or with dumbbells.
+  final String name;
 
   /// The sets with reps entered, in the order they were done. A set left
   /// empty that day is not here, and the sets after it keep their own

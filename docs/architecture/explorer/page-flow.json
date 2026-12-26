@@ -794,7 +794,7 @@
       "type": "decision",
       "label": "The rest of the workout page: a proposed section of FNS-004, not approved",
       "waitingOn": "maintainer-approval",
-      "detail": "Proposed section of FNS-004 for what S3 left out of the workout page. Eleven questions in it are open records: swaps, adding an exercise, warm-up sets, auto-fill, personal records, sharing a finished workout, weight advice, lift notes, pausing the clock, changing a finished workout, and whether the guidance speaks as a named coach. Proposed without a question: the warm-up and cool-down overview and a lift's history. Readiness and Stop · Pain are FNS-008 and the set timer FNS-009, proposed in #109; the after-workout ratings stay out, as FNS-004 was approved. Approve the section or change it once they are answered.",
+      "detail": "Proposed section of FNS-004 for what S3 left out of the workout page. Eleven questions in it are records, some still open: swaps (decided 2026-12-26), adding an exercise, warm-up sets, auto-fill, personal records, sharing a finished workout, weight advice, lift notes, pausing the clock, changing a finished workout, and whether the guidance speaks as a named coach. Proposed without a question: the warm-up and cool-down overview and a lift's history. Readiness and Stop · Pain are FNS-008 and the set timer FNS-009, proposed in #109; the after-workout ratings stay out, as FNS-004 was approved. Approve the section or change it once they are answered.",
       "prompts": [
         "p17",
         "p15"
@@ -831,7 +831,7 @@
       "type": "decision",
       "label": "When he swaps a lift, which reasons he may pick from",
       "waitingOn": "maintainer-decision",
-      "detail": "Three choices: alternates for equipment and low impact, with body areas left to plan setup; every reason the seed lists, body areas included, as the prototype; or no swap on the page. Session only in every choice; Stop · Pain's two outcomes stand.",
+      "detail": "Decided 2026-12-26: A, alternates for equipment and low impact, with body areas left to plan setup. The others were B, every reason the seed lists, body areas included, as the prototype; and C, no swap on the page. Session only in every choice; Stop · Pain's two outcomes stand.",
       "prompts": [
         "p17"
       ],
@@ -857,6 +857,40 @@
       "evidence": [
         {
           "path": "docs/decisions/2026-12-06-workout-add-exercise-and-own-workouts.md"
+        }
+      ]
+    },
+    {
+      "id": "swap-reps-and-time",
+      "type": "decision",
+      "label": "What a swapped lift's sets ask for when one is done for reps and the other for time",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: such a lift is not offered; it is offered with the plan's words, as the prototype; or its sets ask for a time or reps of their own.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-15-swap-between-reps-and-time.md",
+      "family": "Workout area (FNS-004 sections, FNS-020): questions open in the proposal",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-15-swap-between-reps-and-time.md"
+        }
+      ]
+    },
+    {
+      "id": "swapped-from-schema",
+      "type": "decision",
+      "label": "Where the database change for \"Swapped from ...\" goes, beside the S4a versions",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: after the S4a stack, as version 7; on main now, renumbering the stack; or on top of its slice 4.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-15-swapped-from-schema-version.md",
+      "family": "Workout area (FNS-004 sections, FNS-020): questions open in the proposal",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-15-swapped-from-schema-version.md"
         }
       ]
     },
@@ -3727,7 +3761,7 @@
       "group": "train",
       "availability": "implemented",
       "outcome": "Log sets, rest, and finish into a summary that stays.",
-      "gap": "Fixes named under its remaining items are ready to build. The rest alert and three additions to the contract await approval, 28 names' weight settings await a decision, and it has never run on a phone. Swaps, warm-ups, coaching and history are not built.",
+      "gap": "Fixes named under its remaining items are ready to build. The rest alert and three additions to the contract await approval, 28 names' weight settings await a decision, and it has never run on a phone. Warm-ups, coaching and history are not built.",
       "nextAction": "Answer the open record 'Which doubtful names change their weight setting?' (2026-12-05): Band Pull-Apart is the one a pilot man meets, from plan day 57.",
       "waitingOn": "maintainer-decision",
       "items": [
@@ -4123,11 +4157,33 @@
           ]
         },
         {
-          "label": "Swaps",
+          "label": "Swap a lift for this session",
+          "state": "built",
+          "blockedBy": [
+            "c-workout-swaps",
+            "swap-reps-and-time"
+          ],
+          "note": "Choice A of the record, decided on 2026-12-26. The line \"Swapped from ...\" is not built.",
+          "work": [
+            "Swap a lift for this session"
+          ],
+          "tests": [
+            {
+              "path": "mobile/test/features/workout/workout_swap_test.dart",
+              "contains": "picking one puts it in the lift\\'s place and stores it; the "
+            },
+            {
+              "path": "mobile/test/features/workout/workout_alternates_test.dart",
+              "contains": "no body area and no discomfort is ever a reason"
+            }
+          ]
+        },
+        {
+          "label": "\"Swapped from ...\" on a swapped lift",
           "state": "remaining",
           "blockedBy": [
-            "c-workout",
-            "c-workout-swaps"
+            "c-workout-swaps",
+            "swapped-from-schema"
           ]
         },
         {

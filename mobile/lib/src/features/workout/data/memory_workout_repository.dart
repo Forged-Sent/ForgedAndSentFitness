@@ -6,6 +6,7 @@ import '../../today/domain/completion_event.dart';
 import '../domain/prescription.dart';
 import '../domain/workout_plan.dart';
 import '../domain/workout_session.dart';
+import '../domain/workout_swap.dart';
 import 'workout_repository.dart';
 
 /// The member's plan and sessions held in memory only. Everything is gone
@@ -239,6 +240,55 @@ class MemoryWorkoutRepository implements WorkoutRepository {
     return false;
   });
 
+  @override
+  Future<bool> swapExercise(
+    String exerciseId,
+    SwapLift lift, {
+    required String Function() newId,
+  }) => _inTurn(() async {
+    for (var i = 0; i < _sessions.length; i++) {
+      final session = _sessions[i];
+      // A finished session is locked.
+      if (session.finished) continue;
+      final found = session.exercises.where((e) => e.id == exerciseId);
+      if (found.isEmpty) continue;
+      if (!found.first.canSwap ||
+          session.exercises.any(
+            (e) => e.id != exerciseId && e.movementId == lift.movementId,
+          )) {
+        return false;
+      }
+      _sessions[i] = _withExercises(session, <SessionExercise>[
+        for (final exercise in session.exercises)
+          exercise.id == exerciseId
+              ? SessionExercise(
+                  id: exercise.id,
+                  position: exercise.position,
+                  movementId: lift.movementId,
+                  name: lift.name,
+                  prescription: exercise.prescription,
+                  measure: exercise.measure,
+                  weightMode: lift.weightMode,
+                  restBaseSeconds: exercise.restBaseSeconds,
+                  restEndsAtUtc: exercise.restEndsAtUtc,
+                  restPausedSeconds: exercise.restPausedSeconds,
+                  sets: List<SessionSet>.unmodifiable(<SessionSet>[
+                    for (final set in exercise.sets)
+                      SessionSet(
+                        id: newId(),
+                        position: set.position,
+                        target: set.target,
+                      ),
+                  ]),
+                )
+              : exercise,
+      ]);
+      _changes.add(null);
+      return true;
+    }
+    return false;
+  });
+
   /// Gives one exercise of the session at [index] the rows [sets].
   void _replaceSets(int index, String exerciseId, List<SessionSet> sets) {
     final session = _sessions[index];
@@ -377,12 +427,14 @@ class MemoryWorkoutRepository implements WorkoutRepository {
     final found = <String, LastTime>{};
     for (final session in earlier) {
       final onThisDay = <String, List<LastSet>>{};
+      final names = <String, String>{};
       for (final exercise in session.exercises) {
         if (!wanted.contains(exercise.movementId)) continue;
         if (found.containsKey(exercise.movementId)) continue;
         if (exercise.measure != SetMeasure.reps) continue;
         for (final set in exercise.sets) {
           if ((set.reps ?? 0) <= 0) continue;
+          names.putIfAbsent(exercise.movementId, () => exercise.name);
           onThisDay
               .putIfAbsent(exercise.movementId, () => <LastSet>[])
               .add(
@@ -397,6 +449,7 @@ class MemoryWorkoutRepository implements WorkoutRepository {
       for (final entry in onThisDay.entries) {
         found[entry.key] = LastTime(
           day: session.day,
+          name: names[entry.key]!,
           sets: List<LastSet>.unmodifiable(entry.value),
         );
       }
