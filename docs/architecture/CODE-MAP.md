@@ -491,6 +491,7 @@ flowchart LR
 ### mobile/lib/src/app/fs_router.dart
 
 - fn _topPageHoldsHim()
+- fn _openTrain()
 
 ### mobile/lib/src/app/local_store.dart
 
@@ -1139,6 +1140,7 @@ flowchart LR
 - fn _toTop()
 - fn _noteTopHeight()
 - fn _showTheBoxHeTypesIn()
+- fn didUpdateWidget()
 - fn build()
 - fn _meta()
 - class _ReportsHeight
@@ -1148,7 +1150,6 @@ flowchart LR
 - class _Notice
 - class _EverySecond
 - class _EverySecondState
-- fn didUpdateWidget()
 - fn _sync()
 - class _ClockBar
 - fn marked()

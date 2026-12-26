@@ -371,11 +371,16 @@ flutter test integration_test/workout_finish_now_restart_1_start_test.dart -d $S
 flutter test integration_test/workout_finish_now_restart_2_finish_test.dart -d $SIM
 ```
 
+Added on 2026-12-26, not run on a Mac yet: "Write about this workout". One file, with the app removed first:
+
+```bash
+flutter test integration_test/workout_write_about_test.dart -d $SIM
+```
+
 Single files, each with the app removed first:
 
 ```bash
 flutter test integration_test/workout_finish_check_test.dart -d $SIM
-flutter test integration_test/workout_write_about_test.dart -d $SIM
 flutter test integration_test/workout_rest_timer_test.dart -d $SIM
 flutter test integration_test/storage_failure_test.dart -d $SIM
 flutter test integration_test/midnight_reading_test.dart -d $SIM

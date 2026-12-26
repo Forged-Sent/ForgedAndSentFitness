@@ -188,6 +188,10 @@ class WorkoutPage extends ConsumerStatefulWidget {
 class _WorkoutPageState extends ConsumerState<WorkoutPage> {
   bool _busy = false;
 
+  /// The summary says that an entry about the workout was saved. Said until
+  /// he goes to another tab or page: he can delete the entry there.
+  late bool _sayWrote = widget.wroteAboutIt;
+
   /// The day it was when the page was opened.
   late final LocalDate _openedOn;
 
@@ -741,9 +745,18 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
   }
 
   @override
+  void didUpdateWidget(WorkoutPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.wroteAboutIt != oldWidget.wroteAboutIt) {
+      _sayWrote = widget.wroteAboutIt;
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     final state = ref.watch(workoutViewModelProvider(widget.day));
     final view = state.value;
+    if (!TickerMode.valuesOf(context).enabled) _sayWrote = false;
     _onScreen =
         TickerMode.valuesOf(context).enabled &&
         (ModalRoute.isCurrentOf(context) ?? true);
@@ -942,7 +955,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
           key: const ValueKey<String>('fs-workout-row-summary'),
           session: session,
           onWriteAbout: widget.onWriteAbout,
-          wroteAboutIt: widget.wroteAboutIt,
+          wroteAboutIt: _sayWrote,
         )
       else ...<Widget>[
         ..._withSupersets(<Widget>[

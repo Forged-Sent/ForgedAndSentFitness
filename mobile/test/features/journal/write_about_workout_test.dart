@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forged_and_sent/src/core/local_date.dart';
@@ -40,6 +42,24 @@ class _NotKept extends TestJournalRepository {
   bool get durable => false;
 }
 
+/// Walks the workout page from its top to its foot and expects the button
+/// at no stop: only a finished workout has it.
+Future<void> _expectNoButton(WidgetTester tester, String when) async {
+  final position = tester.state<ScrollableState>(workoutScrollable).position;
+  position.jumpTo(0);
+  await tester.pumpAndSettle();
+  while (true) {
+    expect(_write, findsNothing, reason: when);
+    if (position.pixels >= position.maxScrollExtent) break;
+    position.jumpTo(
+      (position.pixels + 250).clamp(0, position.maxScrollExtent).toDouble(),
+    );
+    await tester.pumpAndSettle();
+  }
+  position.jumpTo(0);
+  await tester.pumpAndSettle();
+}
+
 /// Starts today's workout, logs one set and finishes it.
 Future<AppHarness> _finished(
   WidgetTester tester, {
@@ -53,10 +73,11 @@ Future<AppHarness> _finished(
     store: journal == null ? null : testStore(journal: journal),
   );
   await openTodaysWorkout(tester);
+  await _expectNoButton(tester, 'before the start');
   await startWorkout(tester);
   await typeNumber(tester, repsField(0, 0), '5');
   await typeNumber(tester, weightField(0, 0), '135');
-  expect(_write, findsNothing, reason: 'only a finished workout has it');
+  await _expectNoButton(tester, 'while it is in progress');
   await showOnWorkoutPage(tester, finishWorkoutButton);
   await tester.tap(finishWorkoutButton);
   await tester.pumpAndSettle();
@@ -77,18 +98,44 @@ Future<void> _openEntry(WidgetTester tester) async {
 String _typed(WidgetTester tester) =>
     tester.widget<TextField>(entryBox).controller!.text;
 
-/// Everything the workout holds that a write could have changed.
-Object _all(WorkoutSession session) => (
+/// Everything the store holds of the workout, field by field.
+String _all(WorkoutSession session) => <Object?>[
   session.id,
-  session.title,
+  session.ownerId,
   session.day,
+  session.program,
+  session.planDay,
+  session.planWeek,
+  session.title,
+  session.sessionType,
+  session.minutes,
+  session.startedAtUtc,
+  session.startUtcOffset,
   session.finishedAtUtc,
-  <Object>[
-    for (final exercise in session.exercises)
-      for (final set in exercise.sets)
-        (exercise.id, exercise.name, set.id, set.reps, set.weightLb),
-  ].join('|'),
-);
+  session.finishUtcOffset,
+  session.finishEventId,
+  session.superset,
+  for (final exercise in session.exercises) ...<Object?>[
+    exercise.id,
+    exercise.position,
+    exercise.movementId,
+    exercise.name,
+    exercise.prescription,
+    exercise.measure,
+    exercise.weightMode,
+    exercise.restBaseSeconds,
+    exercise.restEndsAtUtc,
+    exercise.restPausedSeconds,
+    for (final set in exercise.sets) ...<Object?>[
+      set.id,
+      set.position,
+      set.target,
+      set.reps,
+      set.weightLb,
+      set.ticked,
+    ],
+  ],
+].join('|');
 
 void main() {
   setUpAll(loadAppFonts);
@@ -107,8 +154,11 @@ void main() {
       'its question; saved, it is an ordinary entry and the workout is as it '
       'was', (tester) async {
     final app = await _finished(tester);
-    final before = _all((await app.savedSession(tester, _monday))!);
-    final eventsBefore = (await app.savedDoneDays(tester)).toString();
+    Future<(String, String)> workoutAndBoxes() async => (
+      _all((await app.savedSession(tester, _monday))!),
+      (await app.savedDoneDays(tester)).toString(),
+    );
+    final before = await workoutAndBoxes();
 
     await _openEntry(tester);
     expect(find.text(_question), findsOneWidget);
@@ -134,8 +184,7 @@ void main() {
     expect(entry.ownerId, app.ownerId);
     expect(entry.day, _monday);
     expect(entry.revision, 1);
-    expect(_all((await app.savedSession(tester, _monday))!), before);
-    expect((await app.savedDoneDays(tester)).toString(), eventsBefore);
+    expect(await workoutAndBoxes(), before, reason: 'after the save');
 
     // It stands in his journal like any other, and can be changed and
     // deleted there.
@@ -153,6 +202,7 @@ void main() {
     expect(changed.text, 'The last set was a fight. I won.');
     expect(changed.source, JournalSource.workout);
     expect(changed.prompt, _question);
+    expect(await workoutAndBoxes(), before, reason: 'after the change');
     await tester.tap(
       find.byKey(ValueKey<String>('fs-journal-entry-${entry.id}')),
     );
@@ -160,7 +210,12 @@ void main() {
     await tapVisible(tester, entryDelete);
     await tapVisible(tester, entryDelete);
     expect(await app.savedJournal(tester), isEmpty);
-    expect(_all((await app.savedSession(tester, _monday))!), before);
+    expect(await workoutAndBoxes(), before, reason: 'after the delete');
+
+    // The summary no longer speaks of an entry that may be gone.
+    await openTab(tester, 'Train');
+    await showOnWorkoutPage(tester, _write);
+    expect(_wrote, findsNothing);
   });
 
   testWidgets('Close, the page bar\'s Back and the phone\'s Back all return to '
@@ -240,6 +295,61 @@ void main() {
     expect(find.text(_question), findsOneWidget);
   });
 
+  testWidgets('the Workout box on Today brings him back to the entry he is '
+      'writing, not to a Train page without it', (tester) async {
+    await _finished(tester);
+    await _openEntry(tester);
+    await typeInto(tester, entryBox, 'Half a thought');
+    await openTab(tester, 'Today');
+    await showBox(tester, 't_workout');
+    await tester.tap(box('t_workout'));
+    await tester.pumpAndSettle();
+    expect(find.byType(JournalEntryPage), findsOneWidget);
+    expect(_typed(tester), 'Half a thought');
+
+    // With no entry open it opens Train's first page, as before.
+    await systemBack(tester);
+    await openTab(tester, 'Today');
+    await tester.tap(box('t_workout'));
+    await tester.pumpAndSettle();
+    expect(find.byType(TrainPage), findsOneWidget);
+    expect(find.byType(WorkoutPage), findsNothing);
+  });
+
+  for (final fails in <bool>[false, true]) {
+    testWidgets('a slow save that ${fails ? 'fails' : 'is stored'} while he '
+        'is on Today leaves him there, and Train tells him', (tester) async {
+      final journal = TestJournalRepository()..gate = Completer<void>();
+      final app = await _finished(tester, journal: journal);
+      await _openEntry(tester);
+      await typeInto(tester, entryBox, 'Slow.');
+      await tester.ensureVisible(entrySave);
+      await tester.tap(entrySave);
+      await tester.pump();
+      await tester.tap(tab('Today'));
+      await tester.pumpAndSettle();
+      journal.failWrites = fails;
+      journal.gate!.complete();
+      journal.gate = null;
+      await tester.pumpAndSettle();
+      expect(find.byType(TodayPage), findsOneWidget);
+
+      await showBox(tester, 't_workout');
+      await tester.tap(box('t_workout'));
+      await tester.pumpAndSettle();
+      if (fails) {
+        expect(tester.widget<Text>(entryMessage).data, JournalEntryText.failed);
+        expect(_typed(tester), 'Slow.');
+        expect(await app.savedJournal(tester), isEmpty);
+      } else {
+        expect(find.byType(JournalEntryPage), findsNothing);
+        await showOnWorkoutPage(tester, _wrote);
+        expect(tester.widget<Text>(_wrote).data, WriteItDownText.saved);
+        expect(await app.savedJournal(tester), hasLength(1));
+      }
+    });
+  }
+
   testWidgets('its address alone opens the workout, not an entry about '
       'nothing', (tester) async {
     await _finished(tester);
@@ -282,7 +392,11 @@ void main() {
     final oldPrint = debugPrint;
     debugPrint = (String? message, {int? wrapWidth}) =>
         printed.add(message ?? '');
-    try {
+    Future<void> walk() async {
+      // Both ways to print are heard, or the check below proves nothing.
+      debugPrint('heard by debugPrint');
+      // ignore: avoid_print
+      print('heard by print');
       await _finished(tester);
       sent.clear();
       await _openEntry(tester);
@@ -299,6 +413,16 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(entryBox);
       await tester.pumpAndSettle();
+    }
+
+    try {
+      await runZoned(
+        walk,
+        zoneSpecification: ZoneSpecification(
+          print: (Zone self, ZoneDelegate parent, Zone zone, String line) =>
+              printed.add(line),
+        ),
+      );
     } finally {
       debugPrint = oldPrint;
     }
@@ -315,12 +439,13 @@ void main() {
       reason: 'the address is reported, so the check below can see it',
     );
     expect(
-      sent.where(
-        (message) =>
-            message.$1 == 'flutter/navigation' &&
-            message.$2.contains('Full Body'),
-      ),
+      sent.where((message) => message.$2.contains('Full Body')),
       isEmpty,
+      reason: 'the title goes to no channel at all',
+    );
+    expect(
+      printed,
+      containsAll(<String>['heard by debugPrint', 'heard by print']),
     );
     expect(
       printed.where(
@@ -343,8 +468,16 @@ void main() {
     expect((await app.savedJournal(tester)).single.text, 'For now.');
   });
 
-  testWidgets('at twice the text size the button and the line are whole, and '
-      'a screen reader gets both', (tester) async {
+  /// The words have the room they need: no line is dropped and none is
+  /// wider than the box.
+  void expectWhole(WidgetTester tester, Finder words) {
+    final drawn = tester.renderObject<RenderParagraph>(words);
+    expect(drawn.didExceedMaxLines, isFalse);
+    expect(drawn.size.width, lessThanOrEqualTo(358));
+  }
+
+  testWidgets('at twice the text size the button and the line are drawn whole, '
+      'and a screen reader gets both', (tester) async {
     final handle = tester.ensureSemantics();
     await _finished(tester, textScale: 2);
     await showOnWorkoutPage(tester, _write);
@@ -357,6 +490,10 @@ void main() {
         hasTapAction: true,
       ),
     );
+    expectWhole(
+      tester,
+      find.descendant(of: _write, matching: find.byType(RichText)),
+    );
     await _openEntry(tester);
     await typeInto(tester, entryBox, 'Large.');
     await tapVisible(tester, entrySave);
@@ -364,6 +501,10 @@ void main() {
     expect(
       tester.getSemantics(find.bySemanticsLabel(WriteItDownText.saved)),
       isSemantics(label: WriteItDownText.saved, isLiveRegion: true),
+    );
+    expectWhole(
+      tester,
+      find.descendant(of: _wrote, matching: find.byType(RichText)),
     );
     expect(tester.takeException(), isNull);
     handle.dispose();

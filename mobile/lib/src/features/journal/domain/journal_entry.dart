@@ -81,7 +81,8 @@ class JournalEntry {
   final JournalSource source;
 
   /// The reflection question the entry answers, for an entry written under
-  /// a reading. Empty otherwise.
+  /// a reading; the workout's day and title, for one written about a
+  /// workout. Empty for an entry from the pen.
   final String prompt;
 
   /// When it was last changed, or null if it never was.

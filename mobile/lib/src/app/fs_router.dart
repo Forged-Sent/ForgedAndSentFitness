@@ -83,7 +83,7 @@ GoRouter buildFsRouter({
                         context.go(ShellDestinations.devotionalPath),
                     onOpenSettings: () =>
                         context.go(ShellDestinations.settingsPath),
-                    onOpenTrain: () => context.go(ShellDestinations.trainPath),
+                    onOpenTrain: () => _openTrain(context),
                     onNewJournalEntry: () =>
                         context.go(ShellDestinations.journalNewPath),
                   );
@@ -190,7 +190,8 @@ GoRouter buildFsRouter({
                           // save all return to it, and an entry left open
                           // on the Journal page is not touched.
                           GoRoute(
-                            path: 'write',
+                            path: _writePath,
+                            name: _writePath,
                             // The workout's day and title come with the tap,
                             // never in the address. Without them there is
                             // nothing to write about here.
@@ -261,6 +262,28 @@ bool _topPageHoldsHim(GlobalKey<NavigatorState> tab) {
     return true;
   });
   return top?.popDisposition == RoutePopDisposition.doNotPop;
+}
+
+/// The page of a new journal entry about a finished workout, under it.
+const String _writePath = 'write';
+
+/// Opens Train from the Workout box on Today: Train's first page, unless he
+/// left an entry about a workout open there. That page stands in the way of
+/// nothing and holds words of his that are kept nowhere else, so he comes
+/// back to it instead, as a tap on the Train tab brings him.
+void _openTrain(BuildContext context) {
+  final shell = StatefulNavigationShell.of(context);
+  final train = ShellDestinations.all.indexOf(ShellDestinations.train);
+  Route<dynamic>? top;
+  shell.route.branches[train].navigatorKey.currentState?.popUntil((route) {
+    top = route;
+    return true;
+  });
+  if (top?.settings.name == _writePath) {
+    shell.goBranch(train);
+  } else {
+    context.go(ShellDestinations.trainPath);
+  }
 }
 
 /// What goes back to the workout page after an entry about the workout was

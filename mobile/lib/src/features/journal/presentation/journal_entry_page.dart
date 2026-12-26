@@ -81,7 +81,9 @@ class JournalEntryPage extends ConsumerStatefulWidget {
   final AboutWorkout? about;
 
   /// Leaves the page after a save. Null when that is no different from
-  /// [onDone].
+  /// [onDone]. It is called only while the page is on screen: a save that is
+  /// stored after he went to another tab does not take him away from there,
+  /// and the page leaves once he comes back to it.
   final VoidCallback? onSaved;
 
   @override
@@ -124,6 +126,10 @@ class _JournalEntryPageState extends ConsumerState<JournalEntryPage> {
   ({String changeId, String text})? _attempt;
 
   bool _busy = false;
+
+  /// The save was stored and [JournalEntryPage.onSaved] is still to be
+  /// called. The page stays busy, so nothing is saved a second time.
+  bool _savedAndLeaving = false;
   String? _message;
   bool _deleteArmed = false;
 
@@ -176,7 +182,11 @@ class _JournalEntryPageState extends ConsumerState<JournalEntryPage> {
     if (!mounted) return;
     switch (result) {
       case EntrySave.saved:
-        (widget.onSaved ?? widget.onDone)();
+        if (widget.onSaved == null) {
+          widget.onDone();
+        } else {
+          setState(() => _savedAndLeaving = true);
+        }
       case EntrySave.failed:
         setState(() {
           _busy = false;
@@ -235,6 +245,13 @@ class _JournalEntryPageState extends ConsumerState<JournalEntryPage> {
 
   @override
   Widget build(BuildContext context) {
+    // Another tab's pages are kept with their tickers off.
+    if (TickerMode.valuesOf(context).enabled && _savedAndLeaving) {
+      _savedAndLeaving = false;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) widget.onSaved!();
+      });
+    }
     final colors = FsColors.of(context);
     final durable = ref.watch(journalDurableProvider);
     final today = ref.watch(todayDateProvider);
