@@ -356,9 +356,9 @@ class NewSession {
   /// The plan's superset mark for the day: see [WorkoutSession.superset].
   final List<int> superset;
 
-  /// The plan and the week's order this session was taken from. The store
-  /// starts nothing if it holds another of either by then: the day may
-  /// have another workout now, or rest.
+  /// The plan, the week's order and the week's workouts this session was
+  /// taken from. The store starts nothing if it holds another of any by
+  /// then: the day may have another workout now, or rest.
   final WeekSeen seen;
 
   /// Whether [other], a workout the store holds, is this same session of
@@ -376,25 +376,46 @@ class NewSession {
   LocalDate get day => LocalDate.of(startedAt);
 }
 
-/// What a week was worked out from: his plan and the week's order, exactly
-/// as the store held them. Either is null where it held none.
+/// What a week was worked out from: his plan, the week's order and the
+/// workouts on its days, exactly as the store held them. Plan and order are
+/// null where it held none.
 ///
-/// The one rule for a week: whoever trades or resets its days, or starts or
-/// discards a workout in it, says what he worked from, and the store does it
-/// only if it still holds both, in the same step.
+/// These three are all a week is worked out from. The one rule for it:
+/// whoever trades or resets its days, or starts or discards a workout in it,
+/// says what he worked from, and the store does it only if it still holds
+/// all three, in the same step.
 class WeekSeen {
-  const WeekSeen(this.plan, this.order);
+  const WeekSeen(
+    this.plan,
+    this.order, {
+    this.started = const <LocalDate, String>{},
+  });
 
   final WorkoutPlan? plan;
   final WeekOrder? order;
 
-  @override
-  bool operator ==(Object other) =>
-      other is WeekSeen && other.plan == plan && other.order == order;
+  /// The days of the week with a workout on them, started or finished, each
+  /// with the workout's id.
+  final Map<LocalDate, String> started;
 
   @override
-  int get hashCode => Object.hash(plan, order);
+  bool operator ==(Object other) =>
+      other is WeekSeen &&
+      other.plan == plan &&
+      other.order == order &&
+      other.started.length == started.length &&
+      started.entries.every((day) => other.started[day.key] == day.value);
+
+  @override
+  int get hashCode => Object.hash(plan, order, started.length);
 }
+
+/// The days [sessions] are on, as [WeekSeen.started] has them.
+Map<LocalDate, String> startedDays(Iterable<WorkoutSession?> sessions) =>
+    <LocalDate, String>{
+      for (final session in sessions)
+        if (session != null) session.day: session.id,
+    };
 
 /// What was logged for one movement the last time it was done.
 class LastTime {

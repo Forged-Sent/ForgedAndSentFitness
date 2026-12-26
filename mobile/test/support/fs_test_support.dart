@@ -249,13 +249,19 @@ class TestWorkoutRepository extends MemoryWorkoutRepository {
     String ownerId,
     LocalDate monday,
     WorkoutPlan plan,
-    WeekOrder order,
-  ) => super.changeWeekOrder(
+    WeekOrder order, {
+    Iterable<WorkoutSession?> sessions = const <WorkoutSession?>[],
+  }) => super.changeWeekOrder(
     ownerId,
     monday,
     (_, _) => order,
-    seen: WeekSeen(plan, null),
+    seen: WeekSeen(plan, null, started: startedDays(sessions)),
   );
+
+  /// Starts [session] in the store itself, ahead of every change that waits
+  /// ([hold]).
+  Future<WorkoutSession> startAheadOfHeld(NewSession session) =>
+      super.startSession(session);
 
   /// When true, the order of a week's days cannot be stored; everything
   /// else can.

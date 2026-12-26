@@ -269,7 +269,10 @@ void main() {
       );
       await first.workouts.setReps('s12-squat-s0', 5);
       await first.workouts.setWeight('s12-squat-s0', 135);
-      expect(await first.workouts.discard('s12'), DiscardOutcome.discarded);
+      expect(
+        await first.workouts.discard('s12', owner: owner),
+        DiscardOutcome.discarded,
+      );
       await first.close();
 
       // The file itself: one session left, with its own rows only.

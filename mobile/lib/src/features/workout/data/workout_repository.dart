@@ -41,13 +41,13 @@ abstract interface class WorkoutRepository {
   ///
   /// [change] is given the stored order and the days of that week on which
   /// the owner has started or finished a workout, each with the workout's
-  /// id, as the store holds them at that moment, and answers with the new order. If it answers null
-  /// nothing is stored, and this returns false. The look and the change are
+  /// id, as the store holds them at that moment, and answers with the new
+  /// order. If it answers null nothing is stored, and this returns false. The look and the change are
   /// one step: no workout can be started in between.
   ///
   /// Nothing is stored, [change] is not asked and the answer is false unless
-  /// the store still holds [seen], the plan and order the change was made
-  /// from ([WeekSeen]).
+  /// the store still holds [seen], the plan, order and workouts the change
+  /// was made from ([WeekSeen]).
   Future<bool> changeWeekOrder(
     String ownerId,
     LocalDate monday,
@@ -146,7 +146,8 @@ abstract interface class WorkoutRepository {
   ///
   /// A finished workout is locked: it is not deleted, and its Workout box
   /// stays checked. Nor is anything deleted unless the store still holds
-  /// [seen], the plan and the order of the session's week: that order may
+  /// [seen], the plan, the order and the workouts of the session's week:
+  /// that order may
   /// be all that keeps the days of the week as he traded them once the
   /// workout is gone. Where that order could not be kept [seen] is null,
   /// and the answer only says what became of the workout. No box changes: a

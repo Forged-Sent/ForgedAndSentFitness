@@ -10,6 +10,7 @@ import '../../../design/fs_dialog.dart';
 import '../../../design/fs_typography.dart';
 import '../../../design/fs_typography_workout.dart';
 import '../domain/week_order.dart';
+import '../domain/workout_session.dart';
 import 'train_view_model.dart';
 
 /// "Move": he picks the day of this week that [day] trades sessions with.
@@ -46,7 +47,8 @@ class _MoveDayDialogState extends ConsumerState<_MoveDayDialog> {
   String? _problem;
   final GlobalKey _problemLine = GlobalKey();
 
-  Future<void> _trade(LocalDate other) async {
+  /// [seen] is the week the row he taps was drawn from.
+  Future<void> _trade(WeekSeen seen, LocalDate other) async {
     if (_busy) return;
     setState(() {
       _busy = true;
@@ -54,7 +56,7 @@ class _MoveDayDialogState extends ConsumerState<_MoveDayDialog> {
     });
     final result = await ref
         .read(trainViewModelProvider.notifier)
-        .trade(widget.day, other);
+        .trade(seen, widget.day, other);
     if (!mounted) return;
     if (result == WeekChange.stored) {
       Navigator.of(context).pop();
@@ -82,7 +84,8 @@ class _MoveDayDialogState extends ConsumerState<_MoveDayDialog> {
   Widget build(BuildContext context) {
     final colors = FsColors.of(context);
     final weekday = weekdayName(widget.day);
-    final week = ref.watch(trainViewModelProvider).value?.week;
+    final view = ref.watch(trainViewModelProvider).value;
+    final week = view?.week;
     final others = <TrainDay>[
       for (final day in week ?? const <TrainDay>[])
         if (day.date != widget.day) day,
@@ -138,7 +141,9 @@ class _MoveDayDialogState extends ConsumerState<_MoveDayDialog> {
                   ? '${weekdayName(day.date)}: ${day.title}'
                   : '${weekdayName(day.date)}: ${day.title}. '
                         '${_reason(day.moveBar!)}',
-              onTap: open(day) && !_busy ? () => _trade(day.date) : null,
+              onTap: open(day) && !_busy
+                  ? () => _trade(view!.seen, day.date)
+                  : null,
             ),
           if (_problem != null)
             Padding(

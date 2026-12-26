@@ -121,11 +121,14 @@ class WeekOrder {
         : next;
   }
 
-  /// "Reset week": undoes the trades whose two days [canMove] still, as many
-  /// of them as can go while every other day keeps what it shows. A trade
-  /// with a day that is past or started stays, and so do those that such a
-  /// day's session came through. Several can go together where none could
-  /// alone. Where that would change no day, the order is left as it is.
+  /// "Reset week": undoes trades whose two days [canMove] still, so that as
+  /// many days as can be show their own session again while every other day
+  /// keeps what it shows. A trade with a day that is past or started stays,
+  /// and so do those that such a day's session came through. Several can go
+  /// together where none could alone. Of the ways that put the most days
+  /// back, the one that keeps the fewest trades is taken. Where no way puts
+  /// back more days than show their own already, the order is left as it
+  /// is: a reset takes no day away from the plan.
   WeekOrder reset(bool Function(LocalDate day) canMove) {
     // For each order of the days that can be reached by keeping some of
     // the trades, the fewest that reach it, and how many of those he could
@@ -160,6 +163,11 @@ class WeekOrder {
       }
       reached = next;
     }
+    int ownDays(Map<LocalDate, LocalDate> from) => <int>[
+      for (var i = 0; i < 7; i++) i,
+    ].where((i) => !from.containsKey(monday.addDays(i))).length;
+
+    var most = ownDays(_from);
     (int, List<(LocalDate, LocalDate)>)? best;
     for (final way in reached.values) {
       final from = _orderOf(way.$2);
@@ -167,11 +175,15 @@ class WeekOrder {
         final day = monday.addDays(i);
         return canMove(day) || (from[day] ?? day) == sourceOf(day);
       });
-      if (keeps && (best == null || way.$1 < best.$1)) best = way;
+      if (!keeps) continue;
+      final own = ownDays(from);
+      if (own > most || (best != null && own == most && way.$1 < best.$1)) {
+        most = own;
+        best = way;
+      }
     }
-    // All of them kept is always one of the ways.
-    final left = best!.$2;
-    if (shownBy(left) == shownBy(trades)) return this;
+    if (best == null) return this;
+    final left = best.$2;
     return _orderOf(left).isEmpty
         ? WeekOrder._(monday, scheduleKey, const <(LocalDate, LocalDate)>[])
         : WeekOrder._(monday, scheduleKey, left);

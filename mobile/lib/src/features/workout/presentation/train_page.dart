@@ -21,12 +21,17 @@ import '../../today/presentation/today_page.dart' show notSavedNotice;
 import '../domain/workout_session.dart';
 import 'move_day_dialog.dart';
 import 'train_view_model.dart';
+import 'workout_view_model.dart' show sessionForDayProvider;
 import 'workout_page.dart' show FinishNowRequest;
 
 /// What the "Workout in progress" card says when a discard could not be
 /// stored.
 const String trainDiscardFailedNotice =
     'That did not discard. Your workout is still here. Try again.';
+
+/// The same for a workout of [day] that has no card on Train.
+String trainDiscardFailedNoticeOf(LocalDate day) =>
+    'Your workout of ${heroDateLine(day)} did not discard. It is still there.';
 
 /// What Train says when the workout was finished before the discard.
 const String trainDiscardFinishedNotice =
@@ -59,15 +64,20 @@ class TrainPage extends ConsumerWidget {
     final view = state.value;
     final destination = ShellDestinations.train;
     // A discard that did not happen is said on the workout's card. It is
-    // said here if that card is gone: the workout was finished first, or it
-    // is today's, because the phone's date went back to its day.
+    // said here if that card is not there: the workout was finished first, or
+    // the phone's date went back to its day or before it. It is said for as
+    // long as the workout is still there and not finished.
     final problem = ref.watch(discardProblemProvider);
-    final today = view?.todaySession;
+    final named = problem == null
+        ? null
+        : ref.watch(sessionForDayProvider(problem.day)).value;
     final problemHere =
         problem != null &&
         problem.sessionId != view?.carriedOver?.id &&
         (problem.result == DiscardResult.finished ||
-            (problem.sessionId == today?.id && !today!.finished));
+            (named != null &&
+                named.id == problem.sessionId &&
+                !named.finished));
 
     return ListView(
       padding: EdgeInsets.zero,
@@ -95,7 +105,14 @@ class TrainPage extends ConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: <Widget>[
                     if (problemHere) ...<Widget>[
-                      FsCard(child: _DiscardProblemLine(problem.result)),
+                      FsCard(
+                        child: _DiscardProblemLine(
+                          problem.result,
+                          elsewhere: problem.sessionId == view.todaySession?.id
+                              ? null
+                              : problem.day,
+                        ),
+                      ),
                       const SizedBox(height: FsSpacing.block),
                     ],
                     if (view.carriedOver != null) ...<Widget>[
@@ -241,14 +258,19 @@ class _CarriedOverCardState extends ConsumerState<_CarriedOverCard> {
 
 /// Why his "Discard" did not happen, in words.
 class _DiscardProblemText extends StatelessWidget {
-  const _DiscardProblemText(this.result);
+  const _DiscardProblemText(this.result, {this.elsewhere});
 
   final DiscardResult result;
+
+  /// The workout's day, where no card on Train shows the workout.
+  final LocalDate? elsewhere;
 
   @override
   Widget build(BuildContext context) => Text(
     result == DiscardResult.finished
         ? trainDiscardFinishedNotice
+        : elsewhere != null
+        ? trainDiscardFailedNoticeOf(elsewhere!)
         : trainDiscardFailedNotice,
     key: const ValueKey<String>('fs-train-discard-failed'),
     style: FsText.bodySmall.copyWith(
@@ -261,15 +283,16 @@ class _DiscardProblemText extends StatelessWidget {
 /// The same on Train itself, once the workout's card is gone: its own stop
 /// for a screen reader, which reads it out.
 class _DiscardProblemLine extends StatelessWidget {
-  const _DiscardProblemLine(this.result);
+  const _DiscardProblemLine(this.result, {this.elsewhere});
 
   final DiscardResult result;
+  final LocalDate? elsewhere;
 
   @override
   Widget build(BuildContext context) => Semantics(
     container: true,
     liveRegion: true,
-    child: _DiscardProblemText(result),
+    child: _DiscardProblemText(result, elsewhere: elsewhere),
   );
 }
 
@@ -491,14 +514,15 @@ class _WeekCardState extends ConsumerState<_WeekCard> {
   String? _failed;
   final GlobalKey _failedLine = GlobalKey();
 
-  Future<void> _reset() async {
+  /// [view] is the week the button he taps was drawn with.
+  Future<void> _reset(TrainView view) async {
     setState(() {
       _resetting = true;
       _failed = null;
     });
     final result = await ref
         .read(trainViewModelProvider.notifier)
-        .resetWeek(widget.view.week.first.date);
+        .resetWeek(view.seen, view.week.first.date);
     if (!mounted) return;
     setState(() {
       _resetting = false;
@@ -575,7 +599,7 @@ class _WeekCardState extends ConsumerState<_WeekCard> {
             FsButton.ghost(
               key: const ValueKey<String>('fs-reset-week'),
               label: 'Reset week',
-              onPressed: _resetting ? null : _reset,
+              onPressed: _resetting ? null : () => _reset(view),
             ),
           ],
           if (_failed != null) ...<Widget>[

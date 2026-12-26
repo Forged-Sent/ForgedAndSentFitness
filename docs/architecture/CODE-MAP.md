@@ -376,6 +376,7 @@ flowchart LR
     N78 --> N42
     N78 --> N43
     N78 --> N75
+    N78 --> N77
     N78 --> N80
     N79 --> N12
     N79 --> N14
@@ -1076,6 +1077,7 @@ flowchart LR
 - fn tradable()
 - fn shownBy()
 - fn reach()
+- fn ownDays()
 - fn hashCode()
 
 ### mobile/lib/src/features/workout/domain/workout_plan.dart
@@ -1131,6 +1133,7 @@ flowchart LR
 
 ### mobile/lib/src/features/workout/presentation/train_page.dart
 
+- fn trainDiscardFailedNoticeOf()
 - class TrainPage
 - fn build()
 - class _CarriedOverCard

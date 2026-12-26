@@ -105,8 +105,13 @@ class MemoryWorkoutRepository implements WorkoutRepository {
   });
 
   /// What the store holds now that a week is worked out from.
-  WeekSeen _seenNow(String ownerId, LocalDate monday) =>
-      WeekSeen(_plans[ownerId], _weekOrders[(ownerId, monday)]);
+  WeekSeen _seenNow(String ownerId, LocalDate monday) => WeekSeen(
+    _plans[ownerId],
+    _weekOrders[(ownerId, monday)],
+    started: startedDays(
+      _sessions.where((s) => s.ownerId == ownerId && mondayOf(s.day) == monday),
+    ),
+  );
 
   @override
   Stream<WeekOrder?> watchWeekOrder(String ownerId, LocalDate monday) =>
@@ -121,11 +126,7 @@ class MemoryWorkoutRepository implements WorkoutRepository {
     required WeekSeen seen,
   }) => _inTurn(() async {
     if (_seenNow(ownerId, monday) != seen) return false;
-    final changed = change(seen.order, <LocalDate, String>{
-      for (final session in _sessions)
-        if (session.ownerId == ownerId && mondayOf(session.day) == monday)
-          session.day: session.id,
-    });
+    final changed = change(seen.order, seen.started);
     if (changed == null) return false;
     if (changed.isPlanned) {
       _weekOrders.remove((ownerId, monday));

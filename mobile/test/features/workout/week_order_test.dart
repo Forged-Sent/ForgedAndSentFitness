@@ -105,8 +105,21 @@ void main() {
       expect(shown(reset(order, today: tuesday)), <int>[3, 2, 1, 4, 5, 6, 7]);
     });
 
+    test('takes no day away from its own session: five trades that come to '
+        'one, of a past day with Tuesday', () {
+      final order = planned
+          .trade(monday, tuesday)
+          .trade(monday, wednesday)
+          .trade(monday, friday)
+          .trade(monday, wednesday)
+          .trade(wednesday, friday);
+      expect(shown(order), <int>[2, 1, 3, 4, 5, 6, 7]);
+      expect(reset(order, today: tuesday), order);
+    });
+
     test('never changes a past day, whatever three trades he made, never '
-        'loses or doubles a session, and leaves no trade it could undo', () {
+        'loses or doubles a session, puts back as many days as undoing some '
+        'of the trades can, and then keeps the fewest trades', () {
       final days = <LocalDate>[for (var i = 0; i < 6; i++) monday.addDays(i)];
       final pairs = <(LocalDate, LocalDate)>[
         for (var i = 0; i < 6; i++)
@@ -135,13 +148,18 @@ void main() {
               expect(after.reset(canMove), after);
 
               // Every way to undo some of the trades he could undo, worked
-              // out one by one: the fewest of them that can stay while the
-              // past days keep what they show.
+              // out one by one: of those in which the past days keep what
+              // they show, the ones that put the most days back, and of
+              // those the ones that keep the fewest trades. Where none puts
+              // back more days than the order as it is, that order stays.
               final made = order.trades;
               bool free((LocalDate, LocalDate) t) =>
                   canMove(t.$1) && canMove(t.$2);
-              var fewest = made.where(free).length;
-              final comesTo = <int, Set<String>>{};
+              int back(WeekOrder way) =>
+                  days.where((day) => way.sourceOf(day) == day).length;
+              var most = back(order);
+              var fewest = 0;
+              var comesTo = <String>{'${shown(order)}'};
               for (var bits = 0; bits < 1 << made.length; bits++) {
                 bool kept(int i) => bits & (1 << i) != 0;
                 if (<int>[
@@ -162,11 +180,18 @@ void main() {
                 )) {
                   continue;
                 }
-                (comesTo[left] ??= <String>{}).add('${shown(way)}');
-                if (left < fewest) fewest = left;
+                final puts = back(way);
+                if (puts > most || (puts == most && left < fewest)) {
+                  comesTo = <String>{};
+                  most = puts;
+                  fewest = left;
+                }
+                if (puts == most && left == fewest && puts > back(order)) {
+                  comesTo.add('${shown(way)}');
+                }
               }
               expect(
-                comesTo[fewest],
+                comesTo,
                 contains('${shown(after)}'),
                 reason: '${order.encode()} on ${today.iso}',
               );

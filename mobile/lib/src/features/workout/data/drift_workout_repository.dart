@@ -128,8 +128,25 @@ class DriftWorkoutRepository implements WorkoutRepository {
   }
 
   /// What the store holds now that a week is worked out from.
-  Future<WeekSeen> _seenNow(String ownerId, LocalDate monday) async =>
-      WeekSeen(await _storedPlan(ownerId), await _weekOrder(ownerId, monday));
+  Future<WeekSeen> _seenNow(String ownerId, LocalDate monday) async {
+    final sessions =
+        await (_db.select(_db.workoutSessions)..where(
+              (t) =>
+                  t.ownerId.equals(ownerId) &
+                  t.day.isIn(<String>[
+                    for (var i = 0; i < 7; i++) monday.addDays(i).iso,
+                  ]),
+            ))
+            .get();
+    return WeekSeen(
+      await _storedPlan(ownerId),
+      await _weekOrder(ownerId, monday),
+      started: <LocalDate, String>{
+        for (final session in sessions)
+          LocalDate.parse(session.day): session.id,
+      },
+    );
+  }
 
   @override
   Stream<WeekOrder?> watchWeekOrder(String ownerId, LocalDate monday) {
@@ -151,19 +168,7 @@ class DriftWorkoutRepository implements WorkoutRepository {
     final key = _weekOrderKey(ownerId, monday);
     return _db.transaction(() async {
       if (await _seenNow(ownerId, monday) != seen) return false;
-      final sessions =
-          await (_db.select(_db.workoutSessions)..where(
-                (t) =>
-                    t.ownerId.equals(ownerId) &
-                    t.day.isIn(<String>[
-                      for (var i = 0; i < 7; i++) monday.addDays(i).iso,
-                    ]),
-              ))
-              .get();
-      final changed = change(seen.order, <LocalDate, String>{
-        for (final session in sessions)
-          LocalDate.parse(session.day): session.id,
-      });
+      final changed = change(seen.order, seen.started);
       if (changed == null) return false;
       if (changed.isPlanned) {
         await (_db.delete(
