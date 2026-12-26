@@ -220,7 +220,8 @@ class TestWorkoutRepository extends MemoryWorkoutRepository {
   Future<bool> changeWeekOrder(
     String ownerId,
     LocalDate monday,
-    WeekOrder? Function(WeekOrder? stored, Set<LocalDate> started) change, {
+    WeekOrder? Function(WeekOrder? stored, Map<LocalDate, String> started)
+    change, {
     required WeekSeen seen,
   }) async {
     await _held?.future;
@@ -229,11 +230,17 @@ class TestWorkoutRepository extends MemoryWorkoutRepository {
       failNextWeekOrderWrite = false;
       throw StateError('The test refused this save.');
     }
-    weekOrderWrites++;
-    return super.changeWeekOrder(ownerId, monday, change, seen: seen);
+    final stored = await super.changeWeekOrder(
+      ownerId,
+      monday,
+      change,
+      seen: seen,
+    );
+    if (stored) weekOrderWrites++;
+    return stored;
   }
 
-  /// How many changes of a week's order reached the store.
+  /// How many changes of a week's order the store took.
   int weekOrderWrites = 0;
 
   /// Stores [order] in the store itself, ahead of every change that waits
@@ -313,7 +320,7 @@ class TestWorkoutRepository extends MemoryWorkoutRepository {
   @override
   Future<DiscardOutcome> discardSession(
     String sessionId, {
-    required WeekSeen seen,
+    required WeekSeen? seen,
   }) async {
     await _held?.future;
     _refuse();
@@ -869,7 +876,11 @@ Future<void> showOnWorkoutPage(WidgetTester tester, Finder finder) async {
 }
 
 /// Taps Start workout and answers the workout prayer with Amen.
-Future<void> startWorkout(WidgetTester tester) async {
+/// [beforeAmen] runs with the prayer open.
+Future<void> startWorkout(
+  WidgetTester tester, {
+  Future<void> Function()? beforeAmen,
+}) async {
   await tester.ensureVisible(startWorkoutButton);
   await tester.pumpAndSettle();
   await tester.tap(startWorkoutButton);
@@ -878,6 +889,7 @@ Future<void> startWorkout(WidgetTester tester) async {
   // below the fold.
   await tester.ensureVisible(prayerAmenButton);
   await tester.pumpAndSettle();
+  await beforeAmen?.call();
   await tester.tap(prayerAmenButton);
   await tester.pumpAndSettle();
 }

@@ -116,14 +116,15 @@ class MemoryWorkoutRepository implements WorkoutRepository {
   Future<bool> changeWeekOrder(
     String ownerId,
     LocalDate monday,
-    WeekOrder? Function(WeekOrder? stored, Set<LocalDate> started) change, {
+    WeekOrder? Function(WeekOrder? stored, Map<LocalDate, String> started)
+    change, {
     required WeekSeen seen,
   }) => _inTurn(() async {
     if (_seenNow(ownerId, monday) != seen) return false;
-    final changed = change(seen.order, <LocalDate>{
+    final changed = change(seen.order, <LocalDate, String>{
       for (final session in _sessions)
         if (session.ownerId == ownerId && mondayOf(session.day) == monday)
-          session.day,
+          session.day: session.id,
     });
     if (changed == null) return false;
     if (changed.isPlanned) {
@@ -412,7 +413,7 @@ class MemoryWorkoutRepository implements WorkoutRepository {
   @override
   Future<DiscardOutcome> discardSession(
     String sessionId, {
-    required WeekSeen seen,
+    required WeekSeen? seen,
   }) => _inTurn(() async {
     final index = _sessions.indexWhere((s) => s.id == sessionId);
     if (index < 0) return DiscardOutcome.gone;

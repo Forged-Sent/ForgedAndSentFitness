@@ -105,7 +105,8 @@ extension AskedOfAWeek on WorkoutRepository {
   Future<bool> orderWeek(
     String owner,
     LocalDate monday,
-    WeekOrder? Function(WeekOrder? stored, Set<LocalDate> started) change,
+    WeekOrder? Function(WeekOrder? stored, Map<LocalDate, String> started)
+    change,
   ) async =>
       changeWeekOrder(owner, monday, change, seen: await seen(owner, monday));
 
@@ -723,12 +724,12 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
       await workouts.startSession(
         newSession('s3', DateTime(2026, 11, 11, 18), owner: ownerB),
       );
-      late Set<LocalDate> told;
+      late Map<LocalDate, String> told;
       await workouts.orderWeek(ownerA, nov9, (_, started) {
         told = started;
         return null;
       });
-      expect(told, <LocalDate>{nov9, nov12});
+      expect(told, <LocalDate, String>{nov9: 's1', nov12: 's2'});
     });
 
     test('a start, a trade and a discard are each refused, and change '
@@ -906,7 +907,7 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
       final trading = workouts.changeWeekOrder(
         ownerA,
         nov9,
-        (_, started) => started.contains(nov12) ? null : traded,
+        (_, started) => started.containsKey(nov12) ? null : traded,
         seen: nothingSeen,
       );
       await starting;

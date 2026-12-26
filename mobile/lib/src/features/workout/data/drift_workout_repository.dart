@@ -144,7 +144,8 @@ class DriftWorkoutRepository implements WorkoutRepository {
   Future<bool> changeWeekOrder(
     String ownerId,
     LocalDate monday,
-    WeekOrder? Function(WeekOrder? stored, Set<LocalDate> started) change, {
+    WeekOrder? Function(WeekOrder? stored, Map<LocalDate, String> started)
+    change, {
     required WeekSeen seen,
   }) {
     final key = _weekOrderKey(ownerId, monday);
@@ -159,8 +160,9 @@ class DriftWorkoutRepository implements WorkoutRepository {
                     ]),
               ))
               .get();
-      final changed = change(seen.order, <LocalDate>{
-        for (final session in sessions) LocalDate.parse(session.day),
+      final changed = change(seen.order, <LocalDate, String>{
+        for (final session in sessions)
+          LocalDate.parse(session.day): session.id,
       });
       if (changed == null) return false;
       if (changed.isPlanned) {
@@ -516,7 +518,7 @@ class DriftWorkoutRepository implements WorkoutRepository {
   @override
   Future<DiscardOutcome> discardSession(
     String sessionId, {
-    required WeekSeen seen,
+    required WeekSeen? seen,
   }) {
     return _db.transaction(() async {
       final row = await (_db.select(

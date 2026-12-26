@@ -62,9 +62,11 @@ class _MoveDayDialogState extends ConsumerState<_MoveDayDialog> {
     }
     setState(() {
       _busy = false;
-      _problem = result == WeekChange.refused
-          ? 'One of these days can no longer be moved.'
-          : 'That did not save. Try again.';
+      _problem = switch (result) {
+        WeekChange.refused => 'One of these days can no longer be moved.',
+        WeekChange.changed => weekChangedNotice,
+        _ => 'That did not save. Try again.',
+      };
     });
     bringIntoView(_problemLine);
   }

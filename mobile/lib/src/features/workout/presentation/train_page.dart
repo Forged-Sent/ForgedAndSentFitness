@@ -505,6 +505,7 @@ class _WeekCardState extends ConsumerState<_WeekCard> {
       _failed = switch (result) {
         WeekChange.stored => null,
         WeekChange.refused => 'These days can no longer be put back.',
+        WeekChange.changed => weekChangedNotice,
         WeekChange.failed => 'The week was not reset. Try again.',
       };
     });

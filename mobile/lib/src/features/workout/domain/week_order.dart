@@ -121,37 +121,60 @@ class WeekOrder {
         : next;
   }
 
-  /// "Reset week": undoes each trade whose two days [canMove] still, the
-  /// latest first. A trade with a day that is past or started stays, and so
-  /// does one that such a day's session came through: a day for which
-  /// [canMove] is false always keeps what it shows. Where that would change
-  /// no day, the order is left as it is.
+  /// "Reset week": undoes the trades whose two days [canMove] still, as many
+  /// of them as can go while every other day keeps what it shows. A trade
+  /// with a day that is past or started stays, and so do those that such a
+  /// day's session came through. Several can go together where none could
+  /// alone. Where that would change no day, the order is left as it is.
   WeekOrder reset(bool Function(LocalDate day) canMove) {
-    final kept = <LocalDate>[
-      for (var i = 0; i < 7; i++)
-        if (!canMove(monday.addDays(i))) monday.addDays(i),
-    ];
-    var left = trades.toList();
-    for (var i = left.length - 1; i >= 0; i--) {
-      final (a, b) = left[i];
-      if (!canMove(a) || !canMove(b)) continue;
-      final without = <(LocalDate, LocalDate)>[...left]..removeAt(i);
-      final order = _orderOf(without);
-      if (kept.every((day) => (order[day] ?? day) == sourceOf(day))) {
-        left = without;
-        // A later trade may be free to go now.
-        i = left.length;
-      }
+    // For each order of the days that can be reached by keeping some of
+    // the trades, the fewest that reach it, and how many of those he could
+    // still undo. There are no more orders than ways to place six days,
+    // however often he traded.
+    String shownBy(List<(LocalDate, LocalDate)> trades) {
+      final from = _orderOf(trades);
+      return <String>[
+        for (var i = 0; i < 7; i++)
+          (from[monday.addDays(i)] ?? monday.addDays(i)).iso,
+      ].join();
     }
-    final after = WeekOrder._(monday, scheduleKey, left);
-    final changes = <int>[0, 1, 2, 3, 4, 5, 6].any((i) {
-      final day = monday.addDays(i);
-      return after.sourceOf(day) != sourceOf(day);
-    });
-    if (!changes) return this;
-    return after.isPlanned
+
+    var reached = <String, (int, List<(LocalDate, LocalDate)>)>{
+      '': (0, const <(LocalDate, LocalDate)>[]),
+    };
+    for (final trade in trades) {
+      final free = canMove(trade.$1) && canMove(trade.$2);
+      final next = <String, (int, List<(LocalDate, LocalDate)>)>{};
+      void reach(int undoable, List<(LocalDate, LocalDate)> kept) {
+        final key = shownBy(kept);
+        final known = next[key];
+        if (known == null || undoable < known.$1) next[key] = (undoable, kept);
+      }
+
+      for (final (undoable, kept) in reached.values) {
+        if (free) reach(undoable, kept);
+        reach(free ? undoable + 1 : undoable, <(LocalDate, LocalDate)>[
+          ...kept,
+          trade,
+        ]);
+      }
+      reached = next;
+    }
+    (int, List<(LocalDate, LocalDate)>)? best;
+    for (final way in reached.values) {
+      final from = _orderOf(way.$2);
+      final keeps = <int>[0, 1, 2, 3, 4, 5, 6].every((i) {
+        final day = monday.addDays(i);
+        return canMove(day) || (from[day] ?? day) == sourceOf(day);
+      });
+      if (keeps && (best == null || way.$1 < best.$1)) best = way;
+    }
+    // All of them kept is always one of the ways.
+    final left = best!.$2;
+    if (shownBy(left) == shownBy(trades)) return this;
+    return _orderOf(left).isEmpty
         ? WeekOrder._(monday, scheduleKey, const <(LocalDate, LocalDate)>[])
-        : after;
+        : WeekOrder._(monday, scheduleKey, left);
   }
 
   /// What is left of this order for the days in [started] once his plan is

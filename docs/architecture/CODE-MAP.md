@@ -1074,6 +1074,8 @@ flowchart LR
 - fn isPlanned()
 - fn holdsUnder()
 - fn tradable()
+- fn shownBy()
+- fn reach()
 - fn hashCode()
 
 ### mobile/lib/src/features/workout/domain/workout_plan.dart

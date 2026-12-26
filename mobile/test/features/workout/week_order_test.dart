@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forged_and_sent/src/core/local_date.dart';
 import 'package:forged_and_sent/src/features/workout/domain/week_order.dart';
@@ -93,6 +92,19 @@ void main() {
       expect(reset(order, today: tuesday), order);
     });
 
+    test('undoes trades together where none could be undone alone', () {
+      // The first three between them bring Wednesday back to its own, and
+      // leave Thursday and Friday changed over. Then Monday took
+      // Wednesday's.
+      final order = planned
+          .trade(wednesday, thursday)
+          .trade(thursday, friday)
+          .trade(friday, wednesday)
+          .trade(monday, wednesday);
+      expect(shown(order), <int>[3, 2, 1, 5, 4, 6, 7]);
+      expect(shown(reset(order, today: tuesday)), <int>[3, 2, 1, 4, 5, 6, 7]);
+    });
+
     test('never changes a past day, whatever three trades he made, never '
         'loses or doubles a session, and leaves no trade it could undo', () {
       final days = <LocalDate>[for (var i = 0; i < 6; i++) monday.addDays(i)];
@@ -120,51 +132,44 @@ void main() {
                   expect(after.sourceOf(day), order.sourceOf(day));
                 }
               }
-              if (order.trades.every((t) => canMove(t.$1) && canMove(t.$2))) {
-                expect(after.isPlanned, isTrue);
-              }
-              if (order.trades.every((t) => !canMove(t.$1) || !canMove(t.$2))) {
-                expect(after, order);
-              }
               expect(after.reset(canMove), after);
-              // What it comes to, with the fewest trades: two trades of
-              // the same two days cancel, and undoing one of them alone
-              // is not a way to put anything back.
-              WeekOrder of(Iterable<(LocalDate, LocalDate)> trades) =>
-                  trades.fold(planned, (o, t) => o.trade(t.$1, t.$2));
-              final made = after.trades;
-              var fewest = made;
+
+              // Every way to undo some of the trades he could undo, worked
+              // out one by one: the fewest of them that can stay while the
+              // past days keep what they show.
+              final made = order.trades;
+              bool free((LocalDate, LocalDate) t) =>
+                  canMove(t.$1) && canMove(t.$2);
+              var fewest = made.where(free).length;
+              final comesTo = <int, Set<String>>{};
               for (var bits = 0; bits < 1 << made.length; bits++) {
-                final some = <(LocalDate, LocalDate)>[
-                  for (var i = 0; i < made.length; i++)
-                    if (bits & (1 << i) != 0 ||
-                        !canMove(made[i].$1) ||
-                        !canMove(made[i].$2))
-                      made[i],
-                ];
-                if (some.length < fewest.length &&
-                    listEquals(shown(of(some)), shown(after))) {
-                  fewest = some;
+                bool kept(int i) => bits & (1 << i) != 0;
+                if (<int>[
+                  for (var i = 0; i < made.length; i++) i,
+                ].any((i) => !kept(i) && !free(made[i]))) {
+                  continue;
                 }
+                var way = planned;
+                var left = 0;
+                for (var i = 0; i < made.length; i++) {
+                  if (!kept(i)) continue;
+                  way = way.trade(made[i].$1, made[i].$2);
+                  if (free(made[i])) left++;
+                }
+                if (days.any(
+                  (day) =>
+                      !canMove(day) && way.sourceOf(day) != order.sourceOf(day),
+                )) {
+                  continue;
+                }
+                (comesTo[left] ??= <String>{}).add('${shown(way)}');
+                if (left < fewest) fewest = left;
               }
-              // Undoing any one of those that he could undo would change
-              // a past day.
-              for (final trade in fewest) {
-                if (!canMove(trade.$1) || !canMove(trade.$2)) continue;
-                final without = of(<(LocalDate, LocalDate)>[
-                  for (final other in fewest)
-                    if (other != trade) other,
-                ]);
-                expect(
-                  days.any(
-                    (day) =>
-                        !canMove(day) &&
-                        without.sourceOf(day) != after.sourceOf(day),
-                  ),
-                  isTrue,
-                  reason: '${order.encode()} on ${today.iso}',
-                );
-              }
+              expect(
+                comesTo[fewest],
+                contains('${shown(after)}'),
+                reason: '${order.encode()} on ${today.iso}',
+              );
             }
           }
         }

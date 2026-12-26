@@ -79,6 +79,7 @@ class TrainView {
     required this.todaySession,
     required this.carriedOver,
     required this.durable,
+    required this.seen,
     this.canReset = false,
   });
 
@@ -106,9 +107,17 @@ class TrainView {
   /// False where nothing is kept after the app closes (the web preview).
   final bool durable;
 
+  /// What [week] was worked out from. A trade or a reset is made on the week
+  /// he sees, so the store takes it only if it still holds these.
+  final WeekSeen seen;
+
   /// Whether "Reset week" would put any day back.
   final bool canReset;
 }
+
+/// Said when a trade or a reset was made on a week that is not the stored
+/// one any more. Train has drawn the week again by then.
+const String weekChangedNotice = 'Your week has changed. Look at it again.';
 
 /// What came of a trade, or of "Reset week".
 enum WeekChange {
@@ -116,6 +125,9 @@ enum WeekChange {
 
   /// A day can no longer be moved: it is past, or its workout was started.
   refused,
+
+  /// His plan or the order of the week is not the one he saw any more.
+  changed,
 
   /// It could not be stored, and nothing changed.
   failed,
@@ -208,7 +220,16 @@ class TrainViewModel extends AsyncNotifier<TrainView> {
       stored,
       sessions: sessions.values,
     );
-    unawaited(keepWeekOrder(store, library, plan, stored, order));
+    unawaited(
+      keepWeekOrder(
+        store,
+        library,
+        plan,
+        stored,
+        order,
+        sessions: sessions.values,
+      ),
+    );
 
     TrainDay dayOf(LocalDate day) {
       final planDay = library.dayFor(plan, day, order);
@@ -293,6 +314,7 @@ class TrainViewModel extends AsyncNotifier<TrainView> {
       todaySession: todaySession,
       carriedOver: carriedOver,
       durable: store.workouts.durable,
+      seen: WeekSeen(plan, stored),
       canReset:
           order.reset(
             (day) => week.firstWhere((line) => line.date == day).canMove,
@@ -336,7 +358,12 @@ class TrainViewModel extends AsyncNotifier<TrainView> {
     final store = ref.read(localStoreProvider);
     final clock = ref.read(clockProvider);
     final libraryLoading = ref.read(workoutLibraryProvider.future);
-    final planLoading = ref.read(workoutPlanProvider.future);
+    final view = state.value;
+    if (view == null) return WeekChange.failed;
+    // Rows of last week, tapped after the week has turned.
+    if (view.week.first.date != mondayOf(shown)) return WeekChange.refused;
+    final plan = view.seen.plan!;
+    final before = view.seen.order;
     final doneLoading = ref.read(doneByDayProvider.future);
     final sessionsLoading = weekSessionsOf(
       (LocalDate day) => ref.read(sessionForDayProvider(day).future),
@@ -344,29 +371,26 @@ class TrainViewModel extends AsyncNotifier<TrainView> {
     );
     try {
       final library = await libraryLoading;
-      final plan = await planLoading;
       final doneByDay = await doneLoading;
       // An order brought into line with the workouts already started is
       // stored first, in a step of its own. The store then makes the change
       // only if it still holds that very order and this plan.
       final sessions = await Future.wait(sessionsLoading);
-      final before = await ref.read(
-        storedWeekOrderProvider(mondayOf(shown)).future,
-      );
-      // If that order cannot be stored, nothing is changed: the change
-      // would be made on an order that is not the one he sees.
       final seen = await keepWeekOrder(
         store,
         library,
         plan,
         before,
         weekOrderUnder(library, plan, shown, before, sessions: sessions),
+        sessions: sessions,
       );
       if (seen == null) return WeekChange.failed;
+      var asked = false;
       final stored = await store.workouts.changeWeekOrder(
         store.ownerId,
         mondayOf(shown),
         (stored, started) {
+          asked = true;
           final order = weekOrderUnder(
             library,
             plan,
@@ -386,7 +410,7 @@ class TrainViewModel extends AsyncNotifier<TrainView> {
                   plan: plan,
                   kind: library.dayFor(plan, day, order).kind,
                   started:
-                      started.contains(day) ||
+                      started.containsKey(day) ||
                       sessionHeldOn(library, plan, day, order, sessions) !=
                           null ||
                       (doneByDay[day]?.contains(DayItems.workout) ?? false),
@@ -399,7 +423,7 @@ class TrainViewModel extends AsyncNotifier<TrainView> {
       if (stored) return WeekChange.stored;
       // The day may have turned under the page: draw the one it is.
       if (ref.mounted) ref.read(todayDateProvider.notifier).refresh();
-      return WeekChange.refused;
+      return asked ? WeekChange.refused : WeekChange.changed;
     } catch (_) {
       return WeekChange.failed;
     }
@@ -447,8 +471,9 @@ class TrainViewModel extends AsyncNotifier<TrainView> {
       // lost is worked out again from the workout started under it. It is
       // stored before the workout goes, or the days of that week, a past
       // day among them, would go back to what the plan first gave them.
-      // If it cannot be stored, nothing is discarded.
-      final WeekSeen? seen;
+      // If it cannot be stored nothing is deleted, but the store is asked
+      // all the same: the workout may be finished, or gone.
+      WeekSeen? seen;
       try {
         final library = await libraryLoading;
         final plan = await planLoading;
@@ -460,11 +485,11 @@ class TrainViewModel extends AsyncNotifier<TrainView> {
           plan,
           before,
           weekOrderUnder(library, plan, monday, before, sessions: sessions),
+          sessions: sessions,
         );
       } catch (_) {
-        return DiscardResult.failed;
+        seen = null;
       }
-      if (seen == null) return DiscardResult.failed;
       final from = seen;
       var outcome = DiscardOutcome.weekChanged;
       final saved = await writes.add(session.day, () async {

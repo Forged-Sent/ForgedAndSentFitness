@@ -121,7 +121,9 @@ WeekOrder weekOrderUnder(
 /// Stores [order] as the week's order if it is not what the [stored] one
 /// comes to: it was brought into line with a workout already started
 /// ([weekOrderUnder]). From then on the store holds it like any trade, and
-/// it stays if that workout is discarded.
+/// it stays if that workout is discarded. [sessions] are the workouts it
+/// was brought into line with: if the week holds others by now, it is not
+/// stored.
 ///
 /// Answers with what the store holds now, for the change that is made next
 /// ([WeekSeen]). Null if a write was needed and was not made: nothing may
@@ -131,8 +133,9 @@ Future<WeekSeen?> keepWeekOrder(
   WorkoutLibrary library,
   WorkoutPlan plan,
   WeekOrder? stored,
-  WeekOrder order,
-) async {
+  WeekOrder order, {
+  required Iterable<WorkoutSession?> sessions,
+}) async {
   final seen = WeekSeen(plan, stored);
   final counted = weekOrderUnder(
     library,
@@ -142,11 +145,15 @@ Future<WeekSeen?> keepWeekOrder(
     sessions: const <WorkoutSession?>[],
   );
   if (order == counted) return seen;
+  final from = <LocalDate, String>{
+    for (final session in sessions)
+      if (session != null) session.day: session.id,
+  };
   try {
     final kept = await store.workouts.changeWeekOrder(
       store.ownerId,
       order.monday,
-      (_, _) => order,
+      (_, started) => mapEquals(started, from) ? order : null,
       seen: seen,
     );
     // Of an order that is back in the plan's own the store keeps nothing.
@@ -635,7 +642,9 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
       stored,
       sessions: sessions,
     );
-    unawaited(keepWeekOrder(store, library, plan, stored, order));
+    unawaited(
+      keepWeekOrder(store, library, plan, stored, order, sessions: sessions),
+    );
     final planDay = library.dayFor(plan, day, order);
     final plannedLabels = planDay.isTrain
         ? supersetLabels(
@@ -729,7 +738,14 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
     // An order brought into line with a workout already started is stored
     // first. The store then starts this workout only under that very
     // order, and it holds whatever becomes of the other workout.
-    final seen = await keepWeekOrder(store, library, plan, stored, order);
+    final seen = await keepWeekOrder(
+      store,
+      library,
+      plan,
+      stored,
+      order,
+      sessions: sessions,
+    );
     if (seen == null) return StartOutcome.failed;
     final planDay = library.dayFor(plan, day, order);
     final workout = planDay.workout;

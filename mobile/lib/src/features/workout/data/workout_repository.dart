@@ -40,8 +40,8 @@ abstract interface class WorkoutRepository {
   /// Changes the order of the days of the week that starts on [monday].
   ///
   /// [change] is given the stored order and the days of that week on which
-  /// the owner has started or finished a workout, as the store holds them
-  /// at that moment, and answers with the new order. If it answers null
+  /// the owner has started or finished a workout, each with the workout's
+  /// id, as the store holds them at that moment, and answers with the new order. If it answers null
   /// nothing is stored, and this returns false. The look and the change are
   /// one step: no workout can be started in between.
   ///
@@ -51,7 +51,8 @@ abstract interface class WorkoutRepository {
   Future<bool> changeWeekOrder(
     String ownerId,
     LocalDate monday,
-    WeekOrder? Function(WeekOrder? stored, Set<LocalDate> started) change, {
+    WeekOrder? Function(WeekOrder? stored, Map<LocalDate, String> started)
+    change, {
     required WeekSeen seen,
   });
 
@@ -83,8 +84,9 @@ abstract interface class WorkoutRepository {
   /// that day, nothing is stored and the existing session is returned, so a
   /// double tap on Amen starts one workout.
   ///
-  /// A session whose day he has traded since it was made is refused with a
-  /// [StateError] ([NewSession.isOfItsDay]).
+  /// Refused with a [StateError] if the store holds another plan or order
+  /// of the week than [NewSession.seen], or a workout with the same session
+  /// of the plan on another day of the week ([NewSession.isHeldBy]).
   Future<WorkoutSession> startSession(NewSession session);
 
   /// Sets what was entered for one set. Null clears a value.
@@ -146,11 +148,12 @@ abstract interface class WorkoutRepository {
   /// stays checked. Nor is anything deleted unless the store still holds
   /// [seen], the plan and the order of the session's week: that order may
   /// be all that keeps the days of the week as he traded them once the
-  /// workout is gone. No box changes: a session in progress has checked
-  /// none.
+  /// workout is gone. Where that order could not be kept [seen] is null,
+  /// and the answer only says what became of the workout. No box changes: a
+  /// session in progress has checked none.
   Future<DiscardOutcome> discardSession(
     String sessionId, {
-    required WeekSeen seen,
+    required WeekSeen? seen,
   });
 
   /// For each of [movementIds], what the owner logged the last time he did
