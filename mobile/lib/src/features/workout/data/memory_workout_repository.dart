@@ -427,12 +427,14 @@ class MemoryWorkoutRepository implements WorkoutRepository {
     final found = <String, LastTime>{};
     for (final session in earlier) {
       final onThisDay = <String, List<LastSet>>{};
+      final names = <String, String>{};
       for (final exercise in session.exercises) {
         if (!wanted.contains(exercise.movementId)) continue;
         if (found.containsKey(exercise.movementId)) continue;
         if (exercise.measure != SetMeasure.reps) continue;
         for (final set in exercise.sets) {
           if ((set.reps ?? 0) <= 0) continue;
+          names.putIfAbsent(exercise.movementId, () => exercise.name);
           onThisDay
               .putIfAbsent(exercise.movementId, () => <LastSet>[])
               .add(
@@ -447,6 +449,7 @@ class MemoryWorkoutRepository implements WorkoutRepository {
       for (final entry in onThisDay.entries) {
         found[entry.key] = LastTime(
           day: session.day,
+          name: names[entry.key]!,
           sets: List<LastSet>.unmodifiable(entry.value),
         );
       }

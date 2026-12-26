@@ -368,9 +368,14 @@ class NewSession {
 
 /// What was logged for one movement the last time it was done.
 class LastTime {
-  const LastTime({required this.day, required this.sets});
+  const LastTime({required this.day, required this.name, required this.sets});
 
   final LocalDate day;
+
+  /// The name the lift had that day. It is found by its movement, and one
+  /// movement has other names with other equipment: "Floor Press" is done
+  /// with a barbell or with dumbbells.
+  final String name;
 
   /// The sets with reps entered, in the order they were done. A set left
   /// empty that day is not here, and the sets after it keep their own

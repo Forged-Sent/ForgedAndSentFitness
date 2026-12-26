@@ -483,12 +483,14 @@ class DriftWorkoutRepository implements WorkoutRepository {
           ]);
 
     final latestDay = <String, String>{};
+    final names = <String, String>{};
     final found = <String, List<LastSet>>{};
     for (final row in await query.get()) {
       final movement = row.readTable(exercises).movementId;
       final day = row.readTable(sessions).day;
       // Rows come newest day first; only that day's sets are "last time".
       if (latestDay.putIfAbsent(movement, () => day) != day) continue;
+      names.putIfAbsent(movement, () => row.readTable(exercises).name);
       final set = row.readTable(sets);
       found
           .putIfAbsent(movement, () => <LastSet>[])
@@ -504,6 +506,7 @@ class DriftWorkoutRepository implements WorkoutRepository {
       for (final entry in found.entries)
         entry.key: LastTime(
           day: LocalDate.parse(latestDay[entry.key]!),
+          name: names[entry.key]!,
           sets: List<LastSet>.unmodifiable(entry.value),
         ),
     };

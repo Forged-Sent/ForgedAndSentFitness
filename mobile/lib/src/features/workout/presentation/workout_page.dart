@@ -568,6 +568,8 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
       }
       if (!mounted || _boxesClosed(session)) return;
       final lift = await showSwapDialog(context, exercise.name, groups);
+      // The other lifts have their own lists while this one is stored.
+      _choosing = false;
       if (!mounted || lift == null || _boxesClosed(session)) return;
       // Until the page shows it, the rows of the old lift take nothing.
       await _model.swap(exercise, lift);
@@ -1662,7 +1664,7 @@ class _LiveExercise extends StatelessWidget {
         ],
         if (last != null && last.sets.isNotEmpty) ...<Widget>[
           const SizedBox(height: 6),
-          _LastTimeLine(last: last, loaded: loaded),
+          _LastTimeLine(last: last, name: exercise.name, loaded: loaded),
         ],
         if (exercise.weightMode == WeightMode.optional &&
             exercise.measure == SetMeasure.reps) ...<Widget>[
@@ -1847,9 +1849,17 @@ class _Closed extends StatelessWidget {
 /// `lastTimeEl`, without its weight advice, which needs ratings this build
 /// step does not collect.
 class _LastTimeLine extends StatelessWidget {
-  const _LastTimeLine({required this.last, required this.loaded});
+  const _LastTimeLine({
+    required this.last,
+    required this.name,
+    required this.loaded,
+  });
 
   final LastTime last;
+
+  /// The lift's name now. Where it had another that day, the line says so:
+  /// a weight for a barbell is not one for two dumbbells.
+  final String name;
   final bool loaded;
 
   @override
@@ -1875,7 +1885,8 @@ class _LastTimeLine extends StatelessWidget {
               ),
               Text(
                 '${loaded && weight != null && weight > 0 ? '${FsNumberField.format(weight)} lb × ' : ''}'
-                '${set.reps} reps on your last working set',
+                '${set.reps} reps on your last working set'
+                '${last.name == name ? '' : ', as ${last.name}'}',
                 style: FsText.bodySmall.copyWith(color: colors.text),
               ),
             ],

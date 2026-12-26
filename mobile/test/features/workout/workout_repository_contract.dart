@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forged_and_sent/src/core/local_date.dart';
 import 'package:forged_and_sent/src/features/today/data/day_repository.dart';
@@ -1360,16 +1362,21 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
       );
       expect(last.keys, <String>['Goblet Squat']);
       expect(last['Goblet Squat']!.sets.single.weightLb, 50);
+      // With the name it had that day.
+      expect(last['Goblet Squat']!.name, goblet.name);
     });
 
     test('whoever watches the session hears of it', () async {
       await workouts.startSession(newSession('s1', DateTime(2026, 11, 9, 18)));
+      final before = Completer<void>();
       final heard = expectLater(
-        workouts
-            .watchSession(ownerA, nov9)
-            .map((s) => s!.exercises.first.movementId),
-        emitsThrough('Goblet Squat'),
+        workouts.watchSession(ownerA, nov9).map((s) {
+          if (!before.isCompleted) before.complete();
+          return s!.exercises.first.movementId;
+        }),
+        emitsInOrder(<Object>['Back Squat', emitsThrough('Goblet Squat')]),
       );
+      await before.future;
       await swap('s1-squat', goblet);
       await heard;
     });

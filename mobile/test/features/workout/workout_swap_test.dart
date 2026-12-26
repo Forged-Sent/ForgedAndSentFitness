@@ -29,6 +29,19 @@ Finder _alt(int place) => find.byKey(ValueKey<String>('fs-swap-$place'));
 Finder _option(int group, int lift) =>
     find.byKey(ValueKey<String>('fs-swap-option-$group-$lift'));
 
+/// Every lift the open list offers.
+List<FsButton> _options(WidgetTester tester) => tester
+    .widgetList<FsButton>(
+      find.byWidgetPredicate(
+        (Widget w) =>
+            w is FsButton &&
+            w.key is ValueKey<String> &&
+            (w.key! as ValueKey<String>).value.startsWith('fs-swap-option-'),
+        skipOffstage: false,
+      ),
+    )
+    .toList();
+
 final Finder _keep = find.byKey(const ValueKey<String>('fs-swap-keep'));
 
 Future<void> _tapOnPage(WidgetTester tester, Finder finder) async {
@@ -204,6 +217,39 @@ void main() {
       expect(tester.widget<Text>(last).data, '50×12');
     });
 
+    testWidgets('"last time" says it where the movement had another name that '
+        'day: a barbell\'s weight is not one for dumbbells', (tester) async {
+      final app = await pumpApp(tester, clock: TestClock(liftingEvening));
+      await tester.runAsync(() async {
+        await app.store.workouts.startSession(
+          newSession(
+            'earlier',
+            DateTime(2026, 11, 2, 18),
+            owner: app.ownerId,
+            exercises: <SessionExercise>[
+              exercise(
+                'e-squat',
+                position: 0,
+                movementId: 'Back Squat',
+                name: 'Dumbbell Squat',
+              ),
+            ],
+          ),
+        );
+        await app.store.workouts.setReps('e-squat-s0', 12);
+        await app.store.workouts.setWeight('e-squat-s0', 40);
+      });
+      await openTodaysWorkout(tester);
+      await startWorkout(tester);
+      await showOnWorkoutPage(tester, repsField(0, 0));
+      expect(
+        find.text(
+          '40 lb × 12 reps on your last working set, as Dumbbell Squat',
+        ),
+        findsOneWidget,
+      );
+    });
+
     testWidgets('he can put the plan\'s lift back', (tester) async {
       final app = await started(tester);
       await _swapSquat(tester);
@@ -269,7 +315,12 @@ void main() {
       await tester.tap(_alt(0), warnIfMissed: false);
       await tester.pumpAndSettle();
       expect(find.byType(FsDialog), findsNothing);
-      // Another lift is not held up.
+      // Another lift is not held up, and has its own list meanwhile.
+      await _tapOnPage(tester, _alt(1));
+      expect(find.byType(FsDialog), findsOneWidget);
+      await tester.ensureVisible(_keep);
+      await tester.tap(_keep);
+      await tester.pumpAndSettle();
       await typeNumber(tester, repsField(1, 0), '8');
 
       workouts.release();
@@ -855,12 +906,20 @@ void main() {
       );
       await tester.tap(_alt(0));
       await tester.pumpAndSettle();
-      expect(
-        find.bySemanticsLabel(
-          RegExp(r'^Do .+ in place of Barbell Back Squat$'),
-        ),
-        findsWidgets,
-      );
+      final options = _options(tester);
+      expect(options.length, greaterThan(3));
+      for (final option in options) {
+        final node = find.byWidget(option);
+        await tester.ensureVisible(node);
+        await tester.pumpAndSettle();
+        expect(
+          tester.getSemantics(node),
+          isSemantics(
+            label: 'Do ${option.label} in place of Barbell Back Squat',
+            hasTapAction: true,
+          ),
+        );
+      }
       semantics.dispose();
     });
 
@@ -890,6 +949,12 @@ void main() {
       await tester.ensureVisible(_keep);
       await tester.pumpAndSettle();
       expect(tester.getRect(_keep).bottom, lessThanOrEqualTo(667));
+      expect(_keep.hitTestable(), findsOneWidget);
+      for (final option in _options(tester)) {
+        await tester.ensureVisible(find.byWidget(option));
+        await tester.pumpAndSettle();
+        expect(find.byWidget(option).hitTestable(), findsOneWidget);
+      }
       await tester.ensureVisible(_option(0, 1));
       await tester.pumpAndSettle();
       await tester.tap(_option(0, 1));
