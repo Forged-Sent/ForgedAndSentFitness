@@ -178,9 +178,13 @@ class _CreedPageState extends ConsumerState<CreedPage> {
     final stored = ref.watch(creedProvider);
     final date = ref.watch(todayDateProvider);
     final today = ref.watch(todayViewModelProvider);
-    // The model keeps the day before while a new day is read, or if that
-    // read fails. Its check is not this day's.
-    final view = today.value?.date == date ? today.value : null;
+    // The model keeps what it had while a new day is read, or if a read
+    // fails. The day before's check is not this day's, and after a failed
+    // read nothing here says what is stored.
+    final kept = today.value;
+    final view = kept != null && kept.date == date && !today.hasError
+        ? kept
+        : null;
 
     final List<Widget> body;
     if (stored.hasError) {
@@ -298,10 +302,15 @@ class _CreedPageState extends ConsumerState<CreedPage> {
         label: CreedText.cancel,
         onPressed: _busy
             ? null
-            : () => setState(() {
-                _changing = false;
-                _message = null;
-              }),
+            : () {
+                // A tap in the same moment as Save comes here before the
+                // button is drawn as off.
+                if (_busy) return;
+                setState(() {
+                  _changing = false;
+                  _message = null;
+                });
+              },
       ),
     ],
   ];

@@ -73,11 +73,29 @@ class _HardToRead extends TestDayRepository {
   Completer<void>? gate;
   bool failReads = false;
 
+  /// Completed to break the stream already being read.
+  final Completer<void> breakNow = Completer<void>();
+
   @override
-  Stream<DayRecord> watchDay(String ownerId, LocalDate day) async* {
-    await gate?.future;
-    if (failReads) throw StateError('refused');
-    yield* super.watchDay(ownerId, day);
+  Stream<DayRecord> watchDay(String ownerId, LocalDate day) {
+    final out = StreamController<DayRecord>();
+    Future<void> start() async {
+      await gate?.future;
+      if (failReads) {
+        out.addError(StateError('refused'));
+        return;
+      }
+      final reading = super.watchDay(ownerId, day).listen(out.add);
+      out.onCancel = reading.cancel;
+      unawaited(
+        breakNow.future.then((_) {
+          if (!out.isClosed) out.addError(StateError('broken'));
+        }),
+      );
+    }
+
+    unawaited(start());
+    return out.stream;
   }
 }
 
@@ -162,7 +180,7 @@ void main() {
     await showBox(tester, 't_motto');
     expect(_row(tester).checked, isTrue);
     expect(_row(tester).subtitle, 'Said today');
-    // Neither the event nor the day holds a word of it.
+    // The event is the box, the day and ids: none of it is his words.
     final event = (await app.savedEvents(
       tester,
       _today,
@@ -170,6 +188,13 @@ void main() {
     )).single;
     expect(event.done, isTrue);
     expect(event.day, _today);
+    for (final id in <String?>[
+      event.id,
+      event.ownerId,
+      event.replacesEventId,
+    ]) {
+      expect('$id', isNot(contains('family')));
+    }
     expect((await app.savedDay(tester, _today)).items.keys, <String>[
       DayItems.creed,
     ]);
@@ -217,6 +242,10 @@ void main() {
     await typeInto(tester, _box, 'Stand firm.');
     await tapVisible(tester, _key('save'));
     expect(tester.widget<Text>(_key('words')).data, '“Stand firm.”');
+    expect(
+      await tester.runAsync(() => app.store.settings.watchCreed().first),
+      'Stand firm.',
+    );
     expect((await app.savedDay(tester, _today)).isDone(DayItems.creed), isTrue);
   });
 
@@ -233,6 +262,7 @@ void main() {
     await tapVisible(tester, _key('save'));
     expect(_key('message'), findsNothing);
     expect(tester.widget<Text>(_key('words')).data, '“$_creed”');
+    expect(await tester.runAsync(() => settings.watchCreed().first), _creed);
   });
 
   testWidgets('while the sentence is being saved he stays on the page and a '
@@ -281,6 +311,27 @@ void main() {
       await tester.pumpWidget(const SizedBox());
       await tester.pumpAndSettle();
     }
+  });
+
+  testWidgets('Cancel tapped in the same moment as Save does not put away '
+      'what he typed when the save fails', (tester) async {
+    final settings = _Settings(creed: _creed)
+      ..gate = Completer<void>()
+      ..failWrites = true;
+    await _withCreed(tester, settings: settings);
+    await _open(tester);
+    await tapVisible(tester, _key('change'));
+    await typeInto(tester, _box, 'Stand firm.');
+    await tester.ensureVisible(_key('cancel'));
+    await tester.pumpAndSettle();
+    // No frame between the two.
+    await tester.tap(_key('save'));
+    await tester.tap(_key('cancel'));
+    await tester.pumpAndSettle();
+    settings.gate!.complete();
+    await tester.pumpAndSettle();
+    expect(_message(tester), CreedText.failed);
+    expect(tester.widget<TextField>(_box).controller!.text, 'Stand firm.');
   });
 
   testWidgets('a check that cannot be saved says so and checks nothing', (
@@ -383,6 +434,21 @@ void main() {
     expect((await app.savedDay(tester, _today)).isDone(DayItems.creed), isTrue);
   });
 
+  testWidgets('when the day being shown can no longer be read, no check is '
+      'shown and he can try again', (tester) async {
+    final days = _HardToRead();
+    await _withCreed(tester, days: days);
+    await _open(tester);
+    expect(_key('complete'), findsOneWidget);
+    days
+      ..failReads = true
+      ..breakNow.complete();
+    await tester.pumpAndSettle();
+    expect(tester.widget<Text>(_key('state')).data, CreedText.dayUnreadable);
+    expect(_key('complete'), findsNothing);
+    expect(_key('retry'), findsOneWidget);
+  });
+
   testWidgets('"Mark not done" clears the check it was drawn from, also when '
       'the day changes in the same moment', (tester) async {
     final clock = TestClock(DateTime(2026, 11, 10, 23, 59));
@@ -437,6 +503,9 @@ void main() {
       'address, no printed line and no channel message in plain text but the '
       'keyboard\'s, which is asked not to learn', (tester) async {
     const words = 'Zebra quartz stands firm.';
+    const changed = 'Zebra quartz stands taller.';
+    // Both sentences hold it.
+    const marker = 'Zebra quartz';
     final carriers = <String>{};
     final printed = <String>[];
     tester.binding.defaultBinaryMessenger.allMessagesHandler =
@@ -450,7 +519,7 @@ void main() {
                     ),
                     allowMalformed: true,
                   )
-                  .contains(words)) {
+                  .contains(marker)) {
             carriers.add(channel);
           }
           return handler?.call(message) ?? Future<ByteData?>.value();
@@ -487,8 +556,22 @@ void main() {
       // that this is seen shows the recorder can see his words at all.
       await tapVisible(tester, _key('change'));
       await tapVisible(tester, _box);
-      await tapVisible(tester, _key('cancel'));
+      await typeInto(tester, _box, changed);
+      await tapVisible(tester, _key('save'));
+      expect(tester.widget<Text>(_key('words')).data, '“$changed”');
+      expect(
+        GoRouter.of(
+          tester.element(find.byType(CreedPage)),
+        ).state.uri.toString(),
+        '/today/creed',
+      );
       await tapVisible(tester, _key('complete'));
+      expect(
+        GoRouter.of(
+          tester.element(find.byType(TodayPage)),
+        ).state.uri.toString(),
+        '/today',
+      );
     }
 
     try {
@@ -507,7 +590,7 @@ void main() {
       printed,
       containsAll(<String>['heard by debugPrint', 'heard by print']),
     );
-    expect(printed.where((line) => line.contains(words)), isEmpty);
+    expect(printed.where((line) => line.contains(marker)), isEmpty);
   });
 
   testWidgets('at twice the text size no word is broken, and a screen reader '
