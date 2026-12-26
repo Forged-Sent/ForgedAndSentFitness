@@ -5,7 +5,12 @@ import '../../../core/clock.dart';
 import '../../../core/date_text.dart';
 import '../../../core/event_id.dart';
 import '../../../core/local_date.dart';
+import '../../workout/data/workout_library.dart' show workoutLibraryProvider;
+import '../../workout/domain/workout_plan.dart' show PlanDayKind;
+import '../../workout/presentation/workout_view_model.dart'
+    show storedPlanProvider;
 import '../domain/journal_entry.dart';
+import '../domain/self_check.dart';
 
 /// What every journal screen says where nothing is kept after the app
 /// closes (the web preview).
@@ -26,6 +31,34 @@ final journalEntriesProvider = StreamProvider<List<JournalEntry>>((ref) {
   final store = ref.watch(localStoreProvider);
   return store.journal.watchEntries(store.ownerId);
 }, retry: (retryCount, error) => null);
+
+/// One entry as the store holds it, for the saved card: null once it is no
+/// longer in his journal. It is asked for after the save, so its first
+/// answer is never older than that.
+final savedEntryProvider = StreamProvider.autoDispose
+    .family<JournalEntry?, String>((ref, entryId) {
+      final store = ref.watch(localStoreProvider);
+      return store.journal.watchEntries(store.ownerId).map((entries) {
+        for (final entry in entries) {
+          if (entry.id == entryId) return entry;
+        }
+        return null;
+      });
+    }, retry: (retryCount, error) => null);
+
+/// Whether today is his Sabbath: the weekly rest day of his stored plan, from
+/// the plan's start to its end, as Train has it. A man with no plan yet has
+/// none, and asking never makes him one. The optional fourth day while it is
+/// off is not his Sabbath. False, too, while the plan and the program are
+/// being read, and if they cannot be: the journal opens all the same.
+final sabbathTodayProvider = Provider<bool>((ref) {
+  final plan = ref.watch(storedPlanProvider).value;
+  final today = ref.watch(todayDateProvider);
+  if (plan == null || today.weekday != plan.restWeekday) return false;
+  final library = ref.watch(workoutLibraryProvider).value;
+  return library != null &&
+      library.dayFor(plan, today).kind == PlanDayKind.rest;
+});
 
 /// Whether what he writes survives closing the app.
 final journalDurableProvider = Provider<bool>(
@@ -297,7 +330,8 @@ class JournalActions {
   /// The page says what it knows of the entry, so that it never replaces
   /// words it has not shown him: [baseRevision], the revision its box was
   /// filled from (null for a new entry), and [knownChanges], every change
-  /// the page itself has sent for this entry.
+  /// the page itself has sent for this entry. [source] says where
+  /// a new entry is written, and [prompt] what it answers, if anything.
   Future<EntrySave> save({
     required String changeId,
     required String entryId,
@@ -305,6 +339,8 @@ class JournalActions {
     required DateTime at,
     required int? baseRevision,
     required Set<String> knownChanges,
+    JournalSource source = JournalSource.pen,
+    String prompt = '',
   }) async {
     final store = _ref.read(localStoreProvider);
     try {
@@ -314,8 +350,9 @@ class JournalActions {
           ownerId: store.ownerId,
           entryId: entryId,
           text: text,
-          source: JournalSource.pen,
+          source: source,
           at: at,
+          prompt: prompt,
           baseRevision: baseRevision,
           knownChanges: knownChanges,
         ),
@@ -327,6 +364,21 @@ class JournalActions {
       };
     } catch (_) {
       return EntrySave.failed;
+    }
+  }
+
+  /// Whether the store holds a self-check of [day] now, other than the entry
+  /// [besides]. Null if it cannot be read: then it is not known.
+  Future<bool?> hasSelfCheck(LocalDate day, {required String? besides}) async {
+    try {
+      // Read again, not the list as it was last heard.
+      final entries = await _ref.refresh(journalEntriesProvider.future);
+      return SelfCheck.doneOn(
+        entries.where((JournalEntry entry) => entry.id != besides),
+        day,
+      );
+    } catch (_) {
+      return null;
     }
   }
 

@@ -5,6 +5,7 @@ import '../../../core/clock.dart';
 import '../../../core/date_text.dart';
 import '../../../core/event_id.dart';
 import '../../../design/fs_button.dart';
+import '../../../design/fs_card.dart';
 import '../../../design/fs_colors.dart';
 import '../../../design/fs_label_caps.dart';
 import '../../../design/fs_page_bar.dart';
@@ -14,7 +15,9 @@ import '../../../design/fs_text_area.dart';
 import '../../../design/fs_tokens.dart';
 import '../../../design/fs_typography.dart';
 import '../domain/journal_entry.dart';
+import 'journal_page.dart' show journalPreview;
 import 'journal_view_model.dart';
+import 'write_it_down.dart' show WriteItDownText;
 
 /// What the entry page says, in each case.
 abstract final class JournalEntryText {
@@ -31,6 +34,10 @@ abstract final class JournalEntryText {
   static const String deleteSure = 'Tap again to delete this entry';
   static const String gone = 'This entry is no longer in your journal.';
 
+  /// The saved card, after a new entry is saved.
+  static const String saved = 'Saved to your journal.';
+  static const String onlyYou = 'Only you can read it.';
+
   /// A save was refused because the entry was changed or deleted
   /// somewhere else after this page was filled from it.
   static const String separate = journalSeparateNotice;
@@ -44,13 +51,22 @@ abstract final class JournalEntryText {
 /// one clear meaning. Leaving without saving keeps nothing, as closing the
 /// prototype's dialog does.
 class JournalEntryPage extends ConsumerStatefulWidget {
-  const JournalEntryPage({super.key, this.entryId, required this.onDone});
+  const JournalEntryPage({
+    super.key,
+    this.entryId,
+    required this.onDone,
+    VoidCallback? onFinished,
+  }) : onFinished = onFinished ?? onDone;
 
   /// The entry to edit, or null to write a new one.
   final String? entryId;
 
   /// Returns to the Journal page.
   final VoidCallback onDone;
+
+  /// "Done" on the saved card: returns to the page he came from to write a
+  /// new entry, which is Today from its pen. Without one it is [onDone].
+  final VoidCallback onFinished;
 
   @override
   ConsumerState<JournalEntryPage> createState() => _JournalEntryPageState();
@@ -90,6 +106,14 @@ class _JournalEntryPageState extends ConsumerState<JournalEntryPage> {
   /// The last save sent and not known to have been stored: its change id
   /// and its text. Trying the same text again sends the same change.
   ({String changeId, String text})? _attempt;
+
+  /// The id of the new entry this page has saved. While it is set the saved
+  /// card stands in place of the box.
+  ///
+  /// The card takes the words from the store and never from what was typed
+  /// here: he may change or delete the entry on the other tab, also before
+  /// this page has heard that it was saved.
+  String? _saved;
 
   bool _busy = false;
   String? _message;
@@ -141,7 +165,16 @@ class _JournalEntryPageState extends ConsumerState<JournalEntryPage> {
     if (!mounted) return;
     switch (result) {
       case EntrySave.saved:
-        widget.onDone();
+        // A new entry from the pen or "New entry" shows the saved card. An
+        // entry he changed goes back to the Journal page.
+        if (widget.entryId != null) {
+          widget.onDone();
+          return;
+        }
+        setState(() {
+          _busy = false;
+          _saved = entryId;
+        });
       case EntrySave.failed:
         setState(() {
           _busy = false;
@@ -154,6 +187,19 @@ class _JournalEntryPageState extends ConsumerState<JournalEntryPage> {
           _goOnAsNewEntry();
         });
     }
+  }
+
+  /// "Write another": an empty box for an entry of its own.
+  void _writeAnother() {
+    setState(() {
+      _saved = null;
+      _newId = null;
+      _newAt = null;
+      _attempt = null;
+      _sent.clear();
+      _message = null;
+      _text.clear();
+    });
   }
 
   /// His words stay in the box and stop being the entry's: the next save
@@ -204,6 +250,23 @@ class _JournalEntryPageState extends ConsumerState<JournalEntryPage> {
     final durable = ref.watch(journalDurableProvider);
     final today = ref.watch(todayDateProvider);
     final entries = ref.watch(journalEntriesProvider);
+
+    final saved = _saved;
+    if (saved != null) {
+      final stored = ref.watch(savedEntryProvider(saved));
+      return _SavedCard(
+        words: stored.value?.text,
+        gone: stored.hasValue && stored.value == null,
+        // Where the journal cannot be read, the store's own answer to the
+        // save still stands.
+        asked: stored.hasValue || stored.hasError,
+        durable: durable,
+        onBack: widget.onDone,
+        onWriteAnother: _writeAnother,
+        onOpenJournal: widget.onDone,
+        onDone: widget.onFinished,
+      );
+    }
 
     JournalEntry? editing;
     if (widget.entryId != null && !_separate) {
@@ -364,6 +427,128 @@ class _JournalEntryPageState extends ConsumerState<JournalEntryPage> {
           style: FsText.body.copyWith(color: colors.text),
         ),
       ],
+    );
+  }
+}
+
+/// After a new entry is saved: that it is, the start of what he wrote, and
+/// where to go from here. The prototype's saved card, without its line about
+/// prayers, which the app does not have yet.
+class _SavedCard extends StatelessWidget {
+  const _SavedCard({
+    required this.words,
+    required this.gone,
+    required this.asked,
+    required this.durable,
+    required this.onBack,
+    required this.onWriteAnother,
+    required this.onOpenJournal,
+    required this.onDone,
+  });
+
+  /// What the entry holds, or null until it has been read, and once it is
+  /// no longer there.
+  final String? words;
+
+  /// The entry was in his journal and is not any more.
+  final bool gone;
+
+  /// The journal has answered. Until then the card says nothing of the
+  /// entry.
+  final bool asked;
+
+  final bool durable;
+  final VoidCallback onBack;
+  final VoidCallback onWriteAnother;
+  final VoidCallback onOpenJournal;
+  final VoidCallback onDone;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = FsColors.of(context);
+    final words = this.words;
+    return SingleChildScrollView(
+      key: const ValueKey<String>('fs-entry-saved'),
+      padding: const EdgeInsets.fromLTRB(
+        FsSpacing.page,
+        20,
+        FsSpacing.page,
+        FsSpacing.pageBottom,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          FsPageBar(onBack: onBack, trailing: 'Write it down'),
+          const SizedBox(height: FsSpacing.block),
+          FsCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                // Announced when the card comes; his words are not.
+                Semantics(
+                  container: true,
+                  liveRegion: true,
+                  child: Text(
+                    !asked
+                        ? ''
+                        : gone
+                        ? JournalEntryText.gone
+                        : durable
+                        ? JournalEntryText.saved
+                        : WriteItDownText.savedNotKept,
+                    key: const ValueKey<String>('fs-entry-saved-line'),
+                    style: FsText.body.copyWith(
+                      color: colors.text,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                if (words != null) ...<Widget>[
+                  const SizedBox(height: 10),
+                  FsRuled(
+                    color: colors.accent,
+                    child: Text(
+                      journalPreview(words),
+                      key: const ValueKey<String>('fs-entry-saved-words'),
+                      style: FsText.body.copyWith(color: colors.text),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    JournalEntryText.onlyYou,
+                    style: FsText.bodySmall.copyWith(color: colors.textMuted),
+                  ),
+                ],
+                if (!durable) ...<Widget>[
+                  const SizedBox(height: 10),
+                  Text(
+                    journalNotSavedNotice,
+                    style: FsText.bodySmall.copyWith(color: colors.danger),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+          FsButton(
+            key: const ValueKey<String>('fs-entry-saved-done'),
+            label: 'Done',
+            onPressed: onDone,
+          ),
+          const SizedBox(height: 10),
+          FsButton.ghost(
+            key: const ValueKey<String>('fs-entry-saved-another'),
+            label: 'Write another',
+            onPressed: onWriteAnother,
+          ),
+          const SizedBox(height: 10),
+          FsButton.ghost(
+            key: const ValueKey<String>('fs-entry-saved-journal'),
+            label: 'My journal',
+            onPressed: onOpenJournal,
+          ),
+        ],
+      ),
     );
   }
 }

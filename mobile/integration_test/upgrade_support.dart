@@ -132,6 +132,14 @@ final Finder entrySaveButton = find.byKey(
   const ValueKey<String>('fs-entry-save'),
 );
 
+/// The card a build that has it shows after a new entry is saved, and its
+/// "My journal". Kept here and not with the other journal helpers: this file
+/// is copied into the older build, which has neither.
+final Finder savedCard = find.byKey(const ValueKey<String>('fs-entry-saved'));
+final Finder savedCardOpenJournal = find.byKey(
+  const ValueKey<String>('fs-entry-saved-journal'),
+);
+
 /// The journal rows that hold [words].
 Finder rowsWith(String words) =>
     find.ancestor(of: find.textContaining(words), matching: journalRows);

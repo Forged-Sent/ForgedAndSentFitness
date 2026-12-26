@@ -6,7 +6,10 @@ enum JournalSource {
   devotional('devotional'),
 
   /// The pen: a new entry started from the Journal page or Today's header.
-  pen('pen');
+  pen('pen'),
+
+  /// The Sabbath self-check: see `self_check.dart`.
+  watch('watch');
 
   const JournalSource(this.stored);
 
@@ -75,7 +78,7 @@ class JournalEntry {
   final JournalSource source;
 
   /// The reflection question the entry answers, for an entry written under
-  /// a reading. Empty otherwise.
+  /// a reading, or the self-check's name. Empty otherwise.
   final String prompt;
 
   /// When it was last changed, or null if it never was.

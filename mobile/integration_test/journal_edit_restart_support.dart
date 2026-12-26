@@ -49,9 +49,12 @@ Finder rowsWith(String words) =>
     find.ancestor(of: find.textContaining(words), matching: journalRows);
 
 /// Types [words] into the open entry's box and saves, then waits for the
-/// Journal page.
+/// Journal page. A new entry shows its saved card first, which "My journal"
+/// leaves.
 Future<void> saveOpenEntryAs(WidgetTester tester, String words) async {
-  expect(find.byType(JournalEntryPage), findsOneWidget);
+  final isNew =
+      tester.widget<JournalEntryPage>(find.byType(JournalEntryPage)).entryId ==
+      null;
   await tester.enterText(fieldIn('fs-entry-box'), words);
   await tester.pumpAndSettle();
   FocusManager.instance.primaryFocus?.unfocus();
@@ -59,6 +62,7 @@ Future<void> saveOpenEntryAs(WidgetTester tester, String words) async {
   await tester.ensureVisible(entrySaveButton);
   await tester.pumpAndSettle();
   await tester.tap(entrySaveButton);
+  if (isNew) await leaveSavedCard(tester);
   // On a device the save is real work on another thread: the page closes a
   // moment after the tap.
   for (

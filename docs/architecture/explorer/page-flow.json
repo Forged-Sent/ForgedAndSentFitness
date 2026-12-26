@@ -4873,7 +4873,7 @@
       "group": "walk",
       "availability": "implemented",
       "outcome": "Read his private journal entries and open or start one.",
-      "gap": "The Walk tab opens on the journal. Tags, the prayer tabs, search, 'On this day', the saved card and export are not built, and the journal stays on the phone, unencrypted (Q8). They are a proposed section of FNS-003 with seven open records.",
+      "gap": "The Walk tab opens on the journal. 'On this day', the saved card and the Sabbath self-check are built ahead of their decisions. Tags, the prayer tabs, search and export are not built, and the journal stays on the phone, unencrypted (Q8). They are a proposed section of FNS-003 with seven open records.",
       "nextAction": "Answer the seven open records of the proposed journal section (tags and prayers, export, deleted words, the Sabbath self-check, 'On this day', the landing after a save, 'Write about this workout'), then approve the section or change it.",
       "waitingOn": "maintainer-decision",
       "items": [
@@ -4962,18 +4962,36 @@
         },
         {
           "label": "'On this day'",
-          "state": "remaining",
+          "state": "built",
           "blockedBy": [
-            "c-journal",
             "c-journal-otd"
+          ],
+          "note": "Built ahead on choice A of the open record, Claude's pick; not decided.",
+          "work": [
+            "\"On this day\" in the journal"
+          ],
+          "tests": [
+            {
+              "path": "mobile/test/features/journal/on_this_day_test.dart",
+              "contains": "the date and \"Read it\" stand above the list with none of his "
+            }
           ]
         },
         {
           "label": "Saved card with its shortcuts",
-          "state": "remaining",
+          "state": "built",
           "blockedBy": [
-            "c-journal",
             "c-journal-saved"
+          ],
+          "note": "Built ahead on choice A of the open record, Claude's pick; not decided.",
+          "work": [
+            "The saved card in the journal"
+          ],
+          "tests": [
+            {
+              "path": "mobile/test/features/journal/saved_card_test.dart",
+              "contains": "after a save from the pen it says the entry is saved, shows "
+            }
           ]
         },
         {
@@ -4986,10 +5004,19 @@
         },
         {
           "label": "Sabbath self-check, 'Be watchful'",
-          "state": "remaining",
+          "state": "built",
           "blockedBy": [
-            "c-journal",
             "c-journal-watch"
+          ],
+          "note": "Built ahead on choice A of the open record, Claude's pick; not decided. No share button.",
+          "work": [
+            "The Sabbath self-check in the journal"
+          ],
+          "tests": [
+            {
+              "path": "mobile/test/features/journal/self_check_test.dart",
+              "contains": "the card opens three questions; his answers are one private "
+            }
           ]
         },
         {
@@ -5019,6 +5046,10 @@
         "mobile/test/features/journal/journal_golden_test.dart",
         "mobile/test/features/journal/drift_journal_repository_test.dart",
         "mobile/test/features/journal/journal_privacy_test.dart",
+        "mobile/test/features/journal/on_this_day_test.dart",
+        "mobile/test/features/journal/saved_card_test.dart",
+        "mobile/test/features/journal/self_check_test.dart",
+        "mobile/test/features/journal/journal_features_together_test.dart",
         "mobile/integration_test/journal_restart_1_write_test.dart",
         "mobile/integration_test/journal_restart_2_verify_test.dart"
       ],
@@ -5047,6 +5078,16 @@
           "kind": "page",
           "label": "Journal page",
           "path": "mobile/lib/src/features/journal/presentation/journal_page.dart"
+        },
+        {
+          "kind": "page",
+          "label": "Sabbath self-check page (draft), be-watchful under the journal",
+          "path": "mobile/lib/src/features/journal/presentation/self_check_page.dart"
+        },
+        {
+          "kind": "rules",
+          "label": "On this day (draft)",
+          "path": "mobile/lib/src/features/journal/domain/on_this_day.dart"
         },
         {
           "kind": "view-model",
@@ -6770,6 +6811,18 @@
           "after": "path: 'entry/:entryId'",
           "contains": "onDone: () => context.go(location)",
           "label": "Existing-entry return"
+        }
+      ]
+    },
+    {
+      "from": "journal-entry",
+      "to": "today",
+      "label": "Done on the saved card, from Today's pen (draft)",
+      "state": "implemented",
+      "evidence": [
+        {
+          "path": "mobile/lib/src/app/fs_router.dart",
+          "contains": "onFinished:"
         }
       ]
     },

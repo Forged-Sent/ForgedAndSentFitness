@@ -6,6 +6,7 @@ import '../design/fs_shell.dart';
 import '../features/devotional/presentation/devotional_page.dart';
 import '../features/journal/presentation/journal_entry_page.dart';
 import '../features/journal/presentation/journal_page.dart';
+import '../features/journal/presentation/self_check_page.dart';
 import '../features/settings/presentation/settings_page.dart';
 import '../features/today/presentation/today_page.dart';
 import '../features/workout/presentation/train_page.dart';
@@ -85,7 +86,7 @@ GoRouter buildFsRouter({
                         context.go(ShellDestinations.settingsPath),
                     onOpenTrain: () => context.go(ShellDestinations.trainPath),
                     onNewJournalEntry: () =>
-                        context.go(ShellDestinations.journalNewPath),
+                        context.go(ShellDestinations.journalNewFromTodayPath),
                   );
                 },
                 routes: <RouteBase>[
@@ -225,8 +226,8 @@ bool _topPageHoldsHim(GlobalKey<NavigatorState> tab) {
   return top?.popDisposition == RoutePopDisposition.doNotPop;
 }
 
-/// The Journal page at [location], with its two entry pages under it:
-/// `new` and `entry/:entryId`. [path] is this route's own path segment.
+/// The Journal page at [location], with its two entry pages under it, `new`
+/// and `entry/:entryId`, and the Sabbath self-check, `be-watchful`. [path] is this route's own path segment.
 /// Back on the Journal page goes to [backTo]; with none, the page has no
 /// Back, because it is a tab's first page.
 GoRoute _journalRoute({
@@ -240,6 +241,7 @@ GoRoute _journalRoute({
       return JournalPage(
         onBack: backTo == null ? null : () => context.go(backTo),
         onNewEntry: () => context.go('$location/new'),
+        onSelfCheck: () => context.go('$location/be-watchful'),
         onOpenEntry: (String entryId) =>
             context.go('$location/entry/${Uri.encodeComponent(entryId)}'),
       );
@@ -248,7 +250,22 @@ GoRoute _journalRoute({
       GoRoute(
         path: 'new',
         builder: (BuildContext context, GoRouterState state) {
-          return JournalEntryPage(onDone: () => context.go(location));
+          return JournalEntryPage(
+            onDone: () => context.go(location),
+            // "Done" after a save: back to Today from its pen, and to the
+            // Journal page from "New entry".
+            onFinished: () => context.go(
+              state.uri.queryParameters['from'] == 'today'
+                  ? ShellDestinations.todayPath
+                  : location,
+            ),
+          );
+        },
+      ),
+      GoRoute(
+        path: 'be-watchful',
+        builder: (BuildContext context, GoRouterState state) {
+          return SelfCheckPage(onDone: () => context.go(location));
         },
       ),
       GoRoute(
