@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 
 import '../../../core/local_date.dart';
+import '../../../core/send_state.dart';
 import '../../../storage/app_database.dart';
 import '../domain/completion_event.dart';
 import '../domain/rule_r2.dart';
@@ -124,7 +125,8 @@ class DriftDayRepository implements DayRepository {
         if (event.chainLength == null) {
           throw ArgumentError.value(event.id, 'events', 'has no chain length');
         }
-        await _insert(event);
+        // The server holds it: it is where the event came from.
+        await _insert(event, sendState: SendState.uploaded);
         stored.add(event.id);
       }
       if (stored.isNotEmpty) await _settle(stored);
@@ -139,7 +141,10 @@ class DriftDayRepository implements DayRepository {
   /// Stores [event] at the next place in this database's order of events.
   /// SQLite runs one write transaction at a time, so two events cannot get
   /// the same place; the unique index would refuse it if they did.
-  Future<void> _insert(CompletionEvent event) async {
+  Future<void> _insert(
+    CompletionEvent event, {
+    SendState sendState = SendState.pending,
+  }) async {
     final highest = _db.completionEvents.counter.max();
     final last = await (_db.selectOnly(
       _db.completionEvents,
@@ -158,6 +163,7 @@ class DriftDayRepository implements DayRepository {
             utcOffsetMinutes: event.utcOffset.inMinutes,
             replacesEventId: Value(event.replacesEventId),
             chainLength: Value(event.chainLength!),
+            sendState: Value(sendState.name),
           ),
         );
   }

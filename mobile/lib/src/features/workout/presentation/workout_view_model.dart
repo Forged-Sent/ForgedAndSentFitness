@@ -698,27 +698,38 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
   /// The store, read now. See [_write].
   WorkoutRepository get _workouts => ref.read(localStoreProvider).workouts;
 
-  Future<bool> setReps(String setId, int? reps) {
+  /// The three changes to a set name the workout the set is in, by
+  /// [sessionId], as the page drew it: the day can show another by the time
+  /// he types, and a change that fails is kept for the workout it was made
+  /// in. Without it, the one this view model holds.
+  Future<bool> setReps(String setId, int? reps, {String? sessionId}) {
     final workouts = _workouts;
     return _write(
       () => workouts.setReps(setId, reps),
       change: SetChange.reps(setId),
+      sessionId: sessionId,
     );
   }
 
-  Future<bool> setWeight(String setId, double? weightLb) {
+  Future<bool> setWeight(String setId, double? weightLb, {String? sessionId}) {
     final workouts = _workouts;
     return _write(
       () => workouts.setWeight(setId, weightLb),
       change: SetChange.weight(setId),
+      sessionId: sessionId,
     );
   }
 
-  Future<bool> setTicked(String setId, {required bool ticked}) {
+  Future<bool> setTicked(
+    String setId, {
+    required bool ticked,
+    String? sessionId,
+  }) {
     final workouts = _workouts;
     return _write(
       () => workouts.setTicked(setId, ticked: ticked),
       change: SetChange.tick(setId),
+      sessionId: sessionId,
     );
   }
 

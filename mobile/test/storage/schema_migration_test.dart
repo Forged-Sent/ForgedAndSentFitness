@@ -11,7 +11,6 @@ import 'package:forged_and_sent/src/storage/app_database.dart';
 import 'package:forged_and_sent/src/storage/native_storage.dart';
 import 'package:sqlite3/sqlite3.dart';
 
-import '../features/workout/workout_repository_contract.dart';
 import 'generated_migrations/schema.dart';
 import 'generated_migrations/schema_v1.dart' as v1;
 import '../support/event_ids.dart';
@@ -239,37 +238,32 @@ void main() {
     addTearDown(() async {
       if (await folder.exists()) await folder.delete(recursive: true);
     });
-    final first = await openLocalStoreIn(folder, background: false);
-    final ownerId = first.ownerId;
-    await first.journal.apply(
-      JournalChange.save(
-        id: 'c1',
-        ownerId: ownerId,
-        entryId: 'j1',
-        text: 'Written before the update was cut off.',
-        source: JournalSource.pen,
-        at: DateTime(2026, 11, 19, 7),
-      ),
-    );
-    await first.close();
-
-    // Every workout table and index is in the file, and the version number
-    // still says 2: the step's transaction was committed and the phone died
-    // before the new number was written.
+    final ownerId = await loadOrCreateLocalProfileId(folder);
     final file = databaseFileFor(folder, ownerId);
-    final cut = sqlite3.open(file.path);
-    final workoutParts = cut.select(
-      "SELECT name FROM sqlite_master WHERE name LIKE 'workout_%' "
-      "AND type IN ('table', 'index') AND name NOT LIKE 'sqlite_%'",
-    );
-    // Four tables and four indexes, the sessions' (owner, day) one
-    // since version 6.
-    expect(workoutParts, hasLength(8));
-    // Without what later versions added, as version 3 left it.
-    cut.execute('ALTER TABLE completion_events DROP COLUMN chain_length');
-    cut.execute('ALTER TABLE workout_sessions DROP COLUMN superset_places');
-    cut.execute('PRAGMA user_version = 2');
-    cut.close();
+
+    // Version 3 exactly as it was, and the version number still says 2: the
+    // step's transaction was committed and the phone died before the new
+    // number was written.
+    final schema = await SchemaVerifier(GeneratedHelper()).schemaAt(3);
+    schema.rawDatabase
+      ..execute(
+        'INSERT INTO journal_entries (id, owner_id, day, created_at_utc_ms, '
+        'utc_offset_minutes, body, body_format, source, prompt, revision) '
+        "VALUES ('j1', ?, '2026-11-19', 1795100400000, -420, "
+        "'Written before the update was cut off.', 'plain-v1', 'pen', '', 1)",
+        <Object?>[ownerId],
+      )
+      ..execute(
+        'INSERT INTO workout_sessions (id, owner_id, day, program, plan_day, '
+        'plan_week, title, session_type, minutes, started_at_utc_ms, '
+        "start_utc_offset_minutes, finish_event_id) VALUES ('s1', ?, "
+        "'2026-11-12', 'Forged', 1, 1, 'Full Body A', 'Core', 45, "
+        "1794500000000, -420, '${eid('s1-finish')}')",
+        <Object?>[ownerId],
+      )
+      ..execute('PRAGMA user_version = 2')
+      ..execute('VACUUM INTO ?', <Object?>[file.path])
+      ..close();
 
     // Twice: the first open finishes the update, the second finds it done.
     for (var launch = 0; launch < 2; launch++) {
@@ -278,6 +272,9 @@ void main() {
         (await store.journal.watchEntries(ownerId).first).single.text,
         'Written before the update was cut off.',
       );
+      final session = await store.workouts.readSessionById('s1');
+      expect(session!.title, 'Full Body A');
+      expect(session.sendState, isNull);
       await store.close();
     }
 
@@ -293,35 +290,26 @@ void main() {
     addTearDown(() async {
       if (await folder.exists()) await folder.delete(recursive: true);
     });
-    final first = await openLocalStoreIn(folder, background: false);
-    final ownerId = first.ownerId;
-    await first.workouts.startSession(
-      newSession(
-        's1',
-        DateTime(2026, 11, 12, 18, 10),
-        owner: ownerId,
-        superset: <int>[0, 1],
-      ),
-    );
-    await first.close();
-
-    // The new column is in the file, and the version number still says 3:
-    // the step's transaction was committed and the phone died before the
-    // new number was written. Adding the column again would fail on every
-    // later launch.
+    final ownerId = await loadOrCreateLocalProfileId(folder);
     final file = databaseFileFor(folder, ownerId);
-    final cut = sqlite3.open(file.path);
-    expect(
-      cut.select(
-        "SELECT name FROM pragma_table_info('workout_sessions') "
-        "WHERE name = 'superset_places'",
-      ),
-      hasLength(1),
-    );
-    // Without what version 5 added, as version 4 left it.
-    cut.execute('ALTER TABLE completion_events DROP COLUMN chain_length');
-    cut.execute('PRAGMA user_version = 3');
-    cut.close();
+
+    // Version 4 exactly as it was, and the version number still says 3: the
+    // step's transaction was committed and the phone died before the new
+    // number was written. Adding the column again would fail on every later
+    // launch.
+    final schema = await SchemaVerifier(GeneratedHelper()).schemaAt(4);
+    schema.rawDatabase
+      ..execute(
+        'INSERT INTO workout_sessions (id, owner_id, day, program, plan_day, '
+        'plan_week, title, session_type, minutes, started_at_utc_ms, '
+        'start_utc_offset_minutes, finish_event_id, superset_places) VALUES '
+        "('s1', ?, '2026-11-12', 'Forged', 1, 1, 'Full Body A', 'Core', 45, "
+        "1794500000000, -420, '${eid('s1-finish')}', '0,1')",
+        <Object?>[ownerId],
+      )
+      ..execute('PRAGMA user_version = 3')
+      ..execute('VACUUM INTO ?', <Object?>[file.path])
+      ..close();
 
     // Twice: the first open finishes the update, the second finds it done.
     for (var launch = 0; launch < 2; launch++) {
@@ -331,10 +319,20 @@ void main() {
           .first)!;
       expect(session.id, 's1');
       expect(session.superset, <int>[0, 1]);
+      expect(session.sendState, isNull);
       await store.close();
     }
 
     final check = sqlite3.open(file.path);
+    // The table was made again without its key of one workout a day.
+    check.execute(
+      'INSERT INTO workout_sessions (id, owner_id, day, program, plan_day, '
+      'plan_week, title, session_type, minutes, started_at_utc_ms, '
+      "start_utc_offset_minutes, finish_event_id) SELECT 's2', owner_id, day, "
+      'program, plan_day, plan_week, title, session_type, minutes, '
+      "started_at_utc_ms, start_utc_offset_minutes, '${eid('s2-finish')}' "
+      'FROM workout_sessions',
+    );
     addTearDown(check.close);
     expect(check.select('PRAGMA user_version').single.values.single, 6);
   });

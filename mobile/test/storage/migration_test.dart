@@ -8,6 +8,7 @@ import 'package:forged_and_sent/src/app/open_local_store_native.dart';
 import 'package:forged_and_sent/src/core/local_date.dart';
 import 'package:forged_and_sent/src/features/today/data/drift_day_repository.dart';
 import 'package:forged_and_sent/src/features/today/domain/completion_event.dart';
+import 'package:forged_and_sent/src/features/today/domain/rule_r2.dart';
 import 'package:forged_and_sent/src/features/workout/domain/workout_plan.dart';
 import 'package:forged_and_sent/src/storage/app_database.dart';
 import 'package:forged_and_sent/src/storage/native_storage.dart';
@@ -992,7 +993,12 @@ void main() {
     await expectBoxes(devotional10: false);
   });
 
-  Future<void> writeV4Rows(GeneratedDatabase old) async {
+  /// [branched] is for a version 5 file: there `d4` asks for done, as `d3`
+  /// does, and both replace `d2` (see the version 5 test).
+  Future<void> writeV4Rows(
+    GeneratedDatabase old, {
+    bool branched = false,
+  }) async {
     Future<void> event(
       String id,
       String item,
@@ -1003,9 +1009,9 @@ void main() {
     }) => old.customStatement(
       'INSERT INTO completion_events (id, owner_id, day, item, done, counter, '
       'tapped_at_utc_ms, utc_offset_minutes, replaces_event_id) VALUES '
-      "('$id', 'local-a', '$day', '$item', ${done ? 1 : 0}, $counter, "
+      "('${eid(id)}', 'local-a', '$day', '$item', ${done ? 1 : 0}, $counter, "
       '${1794560000000 + counter}, -420, '
-      "${replaces == null ? 'NULL' : "'$replaces'"})",
+      "${replaces == null ? 'NULL' : "'${eid(replaces)}'"})",
     );
     // The devotional and the workout box, tapped in turn: the counter runs
     // across both, so it cannot be copied as a chain length.
@@ -1016,7 +1022,7 @@ void main() {
     // A recheck stored before version 5 could name no event, or an older
     // one: the migration links it to the event before it in its box.
     await event('d3', 'devotional', 5, done: true);
-    await event('d4', 'devotional', 8, done: false, replaces: 'd2');
+    await event('d4', 'devotional', 8, done: branched, replaces: 'd2');
     // Another day starts again at 1.
     await event('n1', 'devotional', 6, done: true, day: '2026-12-11');
     // A link to an event of another item on the same day does not continue
@@ -1029,17 +1035,20 @@ void main() {
       day: '2026-12-11',
       replaces: 'n1',
     );
+    // The finish of workout s1, by the id the workout keeps.
+    await event('s1-finish', 'workout', 9, done: true, day: '2026-11-11');
     for (final (day, item, done, latest, counter)
         in <(String, String, bool, String, int)>[
-          ('2026-12-10', 'devotional', false, 'd4', 8),
+          ('2026-12-10', 'devotional', branched, 'd4', 8),
           ('2026-12-10', 'workout', false, 'w2', 4),
           ('2026-12-11', 'devotional', true, 'n1', 6),
           ('2026-12-11', 'workout', true, 'x1', 7),
+          ('2026-11-11', 'workout', true, 's1-finish', 9),
         ]) {
       await old.customStatement(
         'INSERT INTO day_states (owner_id, day, item, done, latest_event_id, '
         "latest_counter) VALUES ('local-a', '$day', '$item', ${done ? 1 : 0}, "
-        "'$latest', $counter)",
+        "'${eid(latest)}', $counter)",
       );
     }
     await old.customStatement(
@@ -1058,7 +1067,7 @@ void main() {
         "finish_utc_offset_minutes, finish_event_id) VALUES ('$id', "
         "'local-a', '$day', 'Forged', 1, 1, 'Full Body A', 'Core', 45, "
         "1794500000000, -420, ${finished ? '1794503000000' : 'NULL'}, "
-        "${finished ? '-420' : 'NULL'}, '$id-finish')",
+        "${finished ? '-420' : 'NULL'}, '${eid('$id-finish')}')",
       );
       // A superset mark saved at version 4 on the finished one.
       if (finished) {
@@ -1098,6 +1107,7 @@ void main() {
     ('x1', 1, null),
     // It named d2, which skips d3: it is linked to d3.
     ('d4', 4, 'd3'),
+    ('s1-finish', 1, null),
   ];
 
   Future<void> setChains(
@@ -1107,8 +1117,8 @@ void main() {
     for (final (id, chain, replaces) in chains) {
       await database.customStatement(
         'UPDATE completion_events SET chain_length = $chain, '
-        "replaces_event_id = ${replaces == null ? 'NULL' : "'$replaces'"} "
-        "WHERE id = '$id'",
+        "replaces_event_id = ${replaces == null ? 'NULL' : "'${eid(replaces)}'"} "
+        "WHERE id = '${eid(id)}'",
       );
     }
   }
@@ -1122,11 +1132,24 @@ void main() {
     AppDatabase database, {
     List<(String, int, String?)> chains = builtByStep5,
     String eventSendState = 'pending',
+    bool branched = false,
   }) async {
     final events = await (database.select(
       database.completionEvents,
     )..orderBy([(t) => OrderingTerm.asc(t.counter)])).get();
-    expect(events.map((r) => (r.id, r.chainLength, r.replacesEventId)), chains);
+    expect(
+      events.map((r) => (r.id, r.chainLength, r.replacesEventId)),
+      <(String, int, String?)>[
+        for (final (id, chain, replaces) in chains)
+          (eid(id), chain, replaces == null ? null : eid(replaces)),
+      ],
+    );
+    // The finish of s1 is the event it was, whole.
+    final finish = events.singleWhere((e) => e.id == eid('s1-finish'));
+    expect(
+      (finish.ownerId, finish.day, finish.item, finish.done, finish.counter),
+      ('local-a', '2026-11-11', 'workout', true, 9),
+    );
     expect(events.map((r) => r.sendState).toSet(), {eventSendState});
     final states = await (database.select(
       database.dayStates,
@@ -1134,10 +1157,11 @@ void main() {
     expect(
       states.map((s) => (s.day, s.item, s.done, s.latestEventId)),
       <(String, String, bool, String)>[
-        ('2026-12-10', 'workout', false, 'w2'),
-        ('2026-12-11', 'devotional', true, 'n1'),
-        ('2026-12-11', 'workout', true, 'x1'),
-        ('2026-12-10', 'devotional', false, 'd4'),
+        ('2026-12-10', 'workout', false, eid('w2')),
+        ('2026-12-11', 'devotional', true, eid('n1')),
+        ('2026-12-11', 'workout', true, eid('x1')),
+        ('2026-12-10', 'devotional', branched, eid('d4')),
+        ('2026-11-11', 'workout', true, eid('s1-finish')),
       ],
     );
     final sessions = await (database.select(
@@ -1162,10 +1186,10 @@ void main() {
           1794500000000,
           1794503000000,
           -420,
-          's1-finish',
+          eid('s1-finish'),
           '0,1',
         ),
-        ('s2', '2026-11-12', 1794500000000, null, null, 's2-finish', null),
+        ('s2', '2026-11-12', 1794500000000, null, null, eid('s2-finish'), null),
       ],
     );
     // The exercises still name their sessions, and what he logged is there.
@@ -1213,7 +1237,7 @@ void main() {
       'plan_week, title, session_type, minutes, started_at_utc_ms, '
       "start_utc_offset_minutes, finish_event_id) VALUES ('s3', 'local-a', "
       "'2026-11-12', 'Forged', 1, 1, 'Second', 'Core', 45, 1794560000000, "
-      "-420, 's3-finish')",
+      "-420, '${eid('s3-finish')}')",
     );
     expect(await database.select(database.workoutSessions).get(), hasLength(3));
   }
@@ -1246,10 +1270,10 @@ void main() {
       'and the send states are added', () async {
     final schema = await verifier.schemaAt(5);
     final old = v5.DatabaseAtV5(schema.newConnection());
-    await writeV4Rows(old);
+    await writeV4Rows(old, branched: true);
     // A valid version 5 history that differs from the counter's order: d3
-    // and d4 each replace d2 (an event that arrived from elsewhere, as R2
-    // allows), both with chain length 3.
+    // and d4 each replace d2 and ask for done (one arrived from elsewhere, as
+    // R2 allows), both with chain length 3.
     final branched = <(String, int, String?)>[
       ('d1', 1, null),
       ('w1', 1, null),
@@ -1259,6 +1283,7 @@ void main() {
       ('n1', 1, null),
       ('x1', 1, null),
       ('d4', 3, 'd2'),
+      ('s1-finish', 1, null),
     ];
     await setChains(old, branched);
     await old.close();
@@ -1266,8 +1291,44 @@ void main() {
     final database = AppDatabase(schema.newConnection());
     addTearDown(database.close);
     await verifier.migrateAndValidate(database, 6);
-    await expectV4RowsAtV6(database, chains: branched);
+    await expectV4RowsAtV6(database, chains: branched, branched: true);
     await expectStep6Marks(database);
+
+    // R2 finds every event of the box in order, with d4 the one that counts,
+    // and goes on from there when one that replaces d3 arrives.
+    final days = DriftDayRepository(database);
+    const dec10 = LocalDate(2026, 12, 10);
+    final held = await days.eventsFor('local-a', dec10, 'devotional');
+    expect(
+      standingsOf(held, (id) => held.where((e) => e.id == id).firstOrNull),
+      <String, EventStanding>{
+        for (final id in <String>['d1', 'd2', 'd3', 'd4'])
+          eid(id): EventStanding.confirmed,
+      },
+    );
+    CompletionEvent next(String id, String replaces, int chain, bool done) =>
+        CompletionEvent(
+          id: eid(id),
+          ownerId: 'local-a',
+          day: dec10,
+          item: 'devotional',
+          done: done,
+          tappedAtUtc: DateTime.utc(2026, 12, 10, 21),
+          utcOffset: const Duration(hours: -7),
+          replacesEventId: eid(replaces),
+          chainLength: chain,
+        );
+    // One more child of d2, of a lower id than d4: d4 still counts.
+    await days.storeArrived('local-a', [next('d0', 'd2', 3, true)]);
+    Future<DayStateRow> box() =>
+        (database.select(database.dayStates)..where(
+              (t) => t.day.equals('2026-12-10') & t.item.equals('devotional'),
+            ))
+            .getSingle();
+    expect((await box()).latestEventId, eid('d4'));
+    await days.storeArrived('local-a', [next('d5', 'd3', 4, false)]);
+    expect((await box()).latestEventId, eid('d5'));
+    expect((await box()).done, isFalse);
   });
 
   test('an update to version 5 that was cut off after its step and before '

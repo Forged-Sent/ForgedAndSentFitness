@@ -226,10 +226,19 @@ void main() {
       find.byKey(const ValueKey<String>('fs-discard-confirm')),
     );
     expect(row('w-b').onTap, isNull);
-    expect(row('w-a').onTap, isNotNull);
+    await tapVisible(
+      tester,
+      find.byKey(const ValueKey<String>('fs-week-workout-w-a')),
+    );
+    expect(
+      tester.widget<WorkoutPage>(find.byType(WorkoutPage)).sessionId,
+      'w-a',
+    );
+    expect(find.text('THE EARLIER ONE'), findsOneWidget);
 
     workouts.release();
     await tester.pumpAndSettle();
+    expect(find.text('THE EARLIER ONE'), findsOneWidget);
     final both = await tester.runAsync(
       () async => (
         await store.workouts.readSessionById('w-a'),

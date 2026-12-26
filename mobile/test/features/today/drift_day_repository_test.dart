@@ -86,6 +86,31 @@ void main() {
     });
   }
 
+  test('a tap waits to be sent; an event that came from the server does not '
+      '(S4a slice 4)', () async {
+    final database = AppDatabase(NativeDatabase.memory());
+    addTearDown(database.close);
+    final days = DriftDayRepository(database);
+    CompletionEvent first(String id, LocalDate day) => CompletionEvent(
+      id: eid(id),
+      ownerId: ownerA,
+      day: day,
+      item: devotional,
+      done: true,
+      tappedAtUtc: DateTime.utc(2026, 11, 12, 13),
+      utcOffset: Duration.zero,
+      chainLength: 1,
+    );
+    await days.record(first('tap', nov12));
+    await days.storeArrived(ownerA, [first('arrived', nov13)]);
+
+    final rows = await database.select(database.completionEvents).get();
+    expect(
+      <String, String>{for (final row in rows) row.id: row.sendState},
+      <String, String>{eid('tap'): 'pending', eid('arrived'): 'uploaded'},
+    );
+  });
+
   group('DriftDayRepository on a real SQLite file', () {
     test(
       'complete, close the database, reopen: still complete (P05 acceptance 1)',

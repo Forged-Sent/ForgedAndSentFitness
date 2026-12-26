@@ -293,6 +293,7 @@ flowchart LR
     N61 --> N17
     N61 --> N65
     N62 --> N17
+    N62 --> N18
     N62 --> N61
     N62 --> N65
     N62 --> N67
@@ -1156,6 +1157,8 @@ flowchart LR
 - class _WorkoutPageState
 - fn initState()
 - fn _listen()
+- fn _listenAfterThisFrame()
+- fn _shownIsGone()
 - fn _loaded()
 - fn _takeEarlierFailures()
 - fn _finishOnceLoaded()

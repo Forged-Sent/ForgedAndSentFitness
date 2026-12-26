@@ -15,7 +15,12 @@ import 'package:forged_and_sent/src/features/workout/presentation/train_page.dar
 import 'package:forged_and_sent/src/features/workout/presentation/workout_page.dart';
 import 'package:forged_and_sent/src/features/workout/presentation/workout_prayer_dialog.dart';
 import 'package:forged_and_sent/src/features/workout/presentation/workout_view_model.dart'
-    show SetChange, WorkoutKey, workoutViewModelProvider, workoutWritesProvider;
+    show
+        SetChange,
+        WorkoutKey,
+        finishChange,
+        workoutViewModelProvider,
+        workoutWritesProvider;
 
 import '../../support/event_ids.dart';
 import '../../support/fs_test_support.dart';
@@ -2372,19 +2377,27 @@ void main() {
       await tester.pump();
       workouts.release();
       await tester.pumpAndSettle();
-      final anyway = find.byKey(const ValueKey<String>('fs-finish-anyway'));
-      if (anyway.evaluate().isNotEmpty) {
-        await tester.tap(anyway);
-        await tester.pumpAndSettle();
-      }
+      // Its other sets are empty, so it asks first, and nothing is finished.
+      Future<(WorkoutSession?, WorkoutSession?)> both() async =>
+          (await tester.runAsync(
+            () async => (
+              await workouts.readSessionById(tapped.id),
+              await workouts.readSessionById('w-later'),
+            ),
+          ))!;
+      final asked = await both();
+      expect(asked.$1!.finished, isFalse);
+      expect(asked.$2!.finished, isFalse);
+      await tester.tap(find.byKey(const ValueKey<String>('fs-finish-anyway')));
+      await tester.pumpAndSettle();
 
-      final stored = await tester.runAsync(
-        () async => (
-          await workouts.readSessionById(tapped.id),
-          await workouts.readSessionById('w-later'),
-        ),
-      );
-      expect(stored!.$1!.finished, isTrue);
+      // The page shows the summary of the workout he finished, not the later
+      // one with its boxes.
+      expect(lockedSummary, findsOneWidget);
+      expect(find.text('5 reps × 135 lb'), findsOneWidget);
+      expect(finishWorkoutButton, findsNothing);
+      final stored = await both();
+      expect(stored.$1!.finished, isTrue);
       expect(stored.$1!.exercises.first.sets.first.reps, 5);
       expect(stored.$2!.finished, isFalse);
     });
@@ -2455,8 +2468,7 @@ void main() {
         find.text('• ${shown.exercises.first.name}, Set 1: add the weight'),
         findsOneWidget,
       );
-      // The page itself now shows the later workout, the day's; the
-      // question does not name it.
+      // The question does not name the later workout.
       expect(
         find.descendant(
           of: find.byType(FsDialog),
@@ -2502,16 +2514,19 @@ void main() {
       final fix = find.byKey(const ValueKey<String>('fs-finish-fix'));
       expect(fix, findsOneWidget);
 
-      // While the check is open, a later workout of the day arrives and the
-      // page behind the check is drawn with it.
+      // While the check is open, a later workout of the day arrives, and its
+      // own finish has failed: that is the later workout's to say.
+      ProviderScope.containerOf(
+        tester.element(find.byType(WorkoutPage)),
+      ).read(workoutWritesProvider).failedFor('w-later', finishChange);
       await tester.runAsync(
         () => workouts.storeOtherWorkout(_laterWorkoutOfTheDay(shown.ownerId)),
       );
       await tester.pumpAndSettle();
       expect(
         find.text('The later lift', skipOffstage: false),
-        findsOneWidget,
-        reason: 'the page behind the check shows the later workout',
+        findsNothing,
+        reason: 'the page behind the check stays on his workout',
       );
 
       await tester.tap(fix);
@@ -2519,6 +2534,10 @@ void main() {
 
       expect(find.byType(FsDialog), findsNothing);
       expect(find.text('The later lift', skipOffstage: false), findsNothing);
+      expect(
+        find.text('That did not save. Try again.', skipOffstage: false),
+        findsNothing,
+      );
       await showOnWorkoutPage(tester, weightField(0, 0));
       expect(
         find.byKey(
@@ -2592,6 +2611,112 @@ void main() {
       );
       expect(stored!.$1!.finished, isTrue);
       expect(stored.$2!.finished, isFalse);
+    });
+
+    testWidgets('a set that could not be stored holds Finish up, also when a '
+        'later workout of the day arrives while it is on its way', (
+      tester,
+    ) async {
+      final app = await pumpApp(tester, clock: TestClock(liftingEvening));
+      await openTodaysWorkout(tester);
+      await startWorkout(tester);
+      final workouts = app.store.workouts as TestWorkoutRepository;
+      final shown = (await app.savedSession(tester, _monday))!;
+      await tester.runAsync(() => _logEverySet(workouts, shown));
+      await tester.pumpAndSettle();
+
+      workouts.hold();
+      await typeNumber(tester, repsField(0, 0), '7');
+      workouts.failWrites = true;
+      await _tapOnPage(tester, finishWorkoutButton);
+      await tester.runAsync(
+        () => workouts.storeOtherWorkout(_laterWorkoutOfTheDay(shown.ownerId)),
+      );
+      await tester.pump();
+      workouts.release();
+      await tester.pumpAndSettle();
+      workouts.failWrites = false;
+
+      // Nothing is locked without the 7 he typed, and his page says why.
+      expect(find.byType(FsDialog), findsNothing);
+      expect(_saveFailedNotice, findsOneWidget);
+      expect(find.text('The later lift', skipOffstage: false), findsNothing);
+      final held = await tester.runAsync(
+        () => workouts.readSessionById(shown.id),
+      );
+      expect(held!.finished, isFalse);
+
+      // Typed again and stored, it finishes with it.
+      await typeNumber(tester, repsField(0, 0), '7');
+      await _finish(tester);
+      expect(lockedSummary, findsOneWidget);
+      final stored = await tester.runAsync(
+        () => workouts.readSessionById(shown.id),
+      );
+      expect(stored!.finished, isTrue);
+      expect(stored.exercises.first.sets.first.reps, 7);
+    });
+
+    testWidgets('what he types before the page is drawn again, and cannot be '
+        'stored, is kept as a failure of the workout he typed it in, not of '
+        'the later one the day shows by then', (tester) async {
+      final app = await pumpApp(tester, clock: TestClock(liftingEvening));
+      await openTodaysWorkout(tester);
+      await startWorkout(tester);
+      final workouts = app.store.workouts as TestWorkoutRepository;
+      final shown = (await app.savedSession(tester, _monday))!;
+      await showOnWorkoutPage(tester, repsField(0, 0));
+
+      await _laterWorkoutReachesTheModelOnly(tester, workouts, shown.ownerId);
+      workouts.failWrites = true;
+      tester.widget<FsNumberField>(repsField(0, 0)).onChanged(5);
+      await tester.pumpAndSettle();
+      workouts.failWrites = false;
+
+      final writes = ProviderScope.containerOf(
+        tester.element(find.byType(WorkoutPage)),
+      ).read(workoutWritesProvider);
+      expect(writes.failed(shown.id), <String>{
+        SetChange.reps(shown.exercises.first.sets.first.id),
+      });
+      expect(writes.failed('w-later'), isEmpty);
+      expect(find.text('The later lift', skipOffstage: false), findsNothing);
+    });
+
+    testWidgets('typing goes on in the same box, keyboard and all, when a '
+        'later workout of the day arrives', (tester) async {
+      final app = await pumpApp(tester, clock: TestClock(liftingEvening));
+      await openTodaysWorkout(tester);
+      await startWorkout(tester);
+      final workouts = app.store.workouts as TestWorkoutRepository;
+      final shown = (await app.savedSession(tester, _monday))!;
+      await showOnWorkoutPage(tester, weightField(0, 0));
+      await tester.tap(weightField(0, 0));
+      await tester.pumpAndSettle();
+      final box = tester.state<EditableTextState>(
+        find.descendant(
+          of: weightField(0, 0),
+          matching: find.byType(EditableText),
+        ),
+      );
+      expect(box.widget.focusNode.hasFocus, isTrue);
+
+      await tester.runAsync(
+        () => workouts.storeOtherWorkout(_laterWorkoutOfTheDay(shown.ownerId)),
+      );
+      for (var i = 0; i < 6; i++) {
+        await tester.pump();
+        expect(find.text('Loading the workout…'), findsNothing);
+        expect(box.mounted, isTrue);
+      }
+      await tester.pumpAndSettle();
+      expect(box.widget.focusNode.hasFocus, isTrue);
+      tester.testTextInput.enterText('140');
+      await tester.pumpAndSettle();
+      final stored = await tester.runAsync(
+        () => workouts.readSessionById(shown.id),
+      );
+      expect(stored!.exercises.first.sets.first.weightLb, 140);
     });
 
     testWidgets('the finish time is the moment Finish was tapped, not the '

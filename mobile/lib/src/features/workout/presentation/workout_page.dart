@@ -174,23 +174,27 @@ class WorkoutPage extends ConsumerStatefulWidget {
 }
 
 class _WorkoutPageState extends ConsumerState<WorkoutPage> {
-  /// The workout this page shows: the one it was opened by, or the one the
-  /// day shows, or, once [_onlyFixing] is true, the one he is fixing.
-  WorkoutKey get _key => WorkoutKey(
-    widget.day,
-    widget.sessionId ?? (_onlyFixing ? _fixing : null),
-  );
+  /// What this page asks for: the workout it was opened by, or what the day
+  /// shows, or, once [_byId] is true, the workout it shows.
+  WorkoutKey get _key =>
+      WorkoutKey(widget.day, widget.sessionId ?? (_byId ? _shown : null));
 
-  /// The id of the workout "Fix it" closed onto: the one he tapped Finish
-  /// on. Null until then.
-  String? _fixing;
+  /// The id of the workout this page shows: the first one it was drawn with.
+  /// The page stays on it, whatever else the day comes to hold: a later
+  /// workout of the same day, from his other phone, never takes the place of
+  /// the one he is logging, finishing or reading. Null until a workout is
+  /// drawn, and again if that one is no longer in the store.
+  String? _shown;
 
-  /// True once the day shows another workout than [_fixing]: a later
-  /// workout of the day reached the page while the check was open, or after.
-  /// From then on the page asks for [_fixing] by its id, so he stays on the
-  /// workout whose sets are outlined. While the day shows that workout
-  /// itself, the page is as it was.
-  bool _onlyFixing = false;
+  /// True once the day shows another workout than [_shown]. From then on the
+  /// page asks for [_shown] by its id. Until then it asks for the day's, so
+  /// a page whose day never holds a second workout reads nothing twice.
+  bool _byId = false;
+
+  /// What the page was last drawn with for [_shown]. It stays drawn while
+  /// the workout is read by its id for the first time, so the boxes keep
+  /// the keyboard and what he is typing.
+  WorkoutView? _drawn;
 
   bool _busy = false;
 
@@ -290,6 +294,21 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
     );
   }
 
+  /// [_key] changed while the page was being drawn.
+  void _listenAfterThisFrame() =>
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _listen();
+      });
+
+  /// Whether what the page asks for now says that [_shown] is not in the
+  /// store any more.
+  bool _shownIsGone(AsyncValue<WorkoutView> state) {
+    final view = state.value;
+    return widget.sessionId == null &&
+        view != null &&
+        (_byId ? view.notFound : view.session == null);
+  }
+
   /// Set at the end of [initState]: from then on a change to [_unsaved]
   /// is drawn.
   bool _opened = false;
@@ -297,9 +316,9 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
   /// The id of the workout whose earlier failures this page has taken.
   String? _failuresTakenFor;
 
-  /// The workout this page shows, as the view model holds it now, or null.
+  /// The workout this page shows, or the one it is about to show, or null.
   String? get _sessionId =>
-      ref.read(workoutViewModelProvider(_key)).value?.session?.id;
+      _shown ?? ref.read(workoutViewModelProvider(_key)).value?.session?.id;
 
   /// Each time the page's workout is loaded or changes. The first time it
   /// shows a workout, the page takes the changes to its sets that failed
@@ -307,9 +326,9 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
   /// told about. Then "Finish now", if it opened the page.
   void _loaded(WorkoutView? view) {
     final session = view?.session;
-    // Another workout of the day, while he fixes the one he tapped Finish
-    // on: the page stays on his, and takes nothing of the other.
-    if (_fixing != null && session != null && session.id != _fixing) return;
+    // Another workout of the day: the page stays on the one it shows, and
+    // takes nothing of the other.
+    if (_shown != null && session != null && session.id != _shown) return;
     if ((session?.finished ?? false) && _unsaved.remove(_finishChange)) {
       // Finished after all, perhaps from an earlier opening.
       if (_opened && mounted) setState(() {});
@@ -682,7 +701,6 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
       setState(() {
         _busy = false;
         _needsFixing = <String>{for (final issue in check.fixes) issue.setId};
-        _fixing = tappedOn;
       });
       return;
     }
@@ -765,18 +783,26 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
   @override
   Widget build(BuildContext context) {
     var state = ref.watch(workoutViewModelProvider(_key));
-    final ofTheDay = state.value?.session;
-    if (_fixing != null &&
-        !_onlyFixing &&
-        ofTheDay != null &&
-        ofTheDay.id != _fixing) {
-      _onlyFixing = true;
-      state = ref.watch(workoutViewModelProvider(_key));
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _listen();
-      });
+    if (_shown != null && _shownIsGone(state)) {
+      // Discarded, on Train: the page shows what the day shows.
+      _shown = null;
+      _drawn = null;
+      if (_byId) {
+        _byId = false;
+        state = ref.watch(workoutViewModelProvider(_key));
+        _listenAfterThisFrame();
+      }
     }
-    final view = state.value;
+    final found = state.value?.session;
+    if (_shown == null) {
+      _shown = found?.id;
+    } else if (found != null && found.id != _shown) {
+      _byId = true;
+      state = ref.watch(workoutViewModelProvider(_key));
+      _listenAfterThisFrame();
+    }
+    if (state.value?.session != null) _drawn = state.value;
+    final view = state.value ?? (state.hasError ? null : _drawn);
     _onScreen =
         TickerMode.valuesOf(context).enabled &&
         (ModalRoute.isCurrentOf(context) ?? true);
@@ -1017,6 +1043,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
               onRemove: _removeSet,
               closed: _boxesClosed(session),
               model: _model,
+              sessionId: session.id,
               track: _track,
             ),
         ], view.supersetLabels),
@@ -1507,6 +1534,7 @@ class _LiveExercise extends StatelessWidget {
     required this.onRemove,
     required this.closed,
     required this.model,
+    required this.sessionId,
     required this.track,
   });
 
@@ -1537,6 +1565,9 @@ class _LiveExercise extends StatelessWidget {
   final bool closed;
 
   final WorkoutViewModel model;
+
+  /// The id of the workout these rows were drawn for.
+  final String sessionId;
 
   /// Follows one write, named by what it changes.
   final void Function(String change, Future<bool> write) track;
@@ -1583,7 +1614,11 @@ class _LiveExercise extends StatelessWidget {
               exercise: exercise,
               onChanged: (bool ticked) => track(
                 _tickChange(exercise.sets.first),
-                model.setTicked(exercise.sets.first.id, ticked: ticked),
+                model.setTicked(
+                  exercise.sets.first.id,
+                  ticked: ticked,
+                  sessionId: sessionId,
+                ),
               ),
             ),
           )
@@ -1609,11 +1644,19 @@ class _LiveExercise extends StatelessWidget {
                   needsFixing: needsFixing.contains(exercise.sets[i].id),
                   onReps: (double? reps) => track(
                     _repsChange(exercise.sets[i]),
-                    model.setReps(exercise.sets[i].id, reps?.round()),
+                    model.setReps(
+                      exercise.sets[i].id,
+                      reps?.round(),
+                      sessionId: sessionId,
+                    ),
                   ),
                   onWeight: (double? weight) => track(
                     _weightChange(exercise.sets[i]),
-                    model.setWeight(exercise.sets[i].id, weight),
+                    model.setWeight(
+                      exercise.sets[i].id,
+                      weight,
+                      sessionId: sessionId,
+                    ),
                   ),
                 ),
               ),
