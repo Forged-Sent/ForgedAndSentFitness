@@ -5,6 +5,9 @@ import '../domain/appearance.dart';
 
 /// Device-only settings: two choices of his, and one thing the app remembers.
 abstract interface class SettingsRepository {
+  /// Whether what is set here is still there after the app is closed.
+  bool get durable;
+
   /// Decision Q5: point values are hidden until the server scores them.
   /// This switch, off by default, shows the prototype's values, labelled
   /// "preview, not official".
@@ -34,6 +37,9 @@ class DriftSettingsRepository implements SettingsRepository {
   static const String _appearance = 'appearance';
 
   final AppDatabase _db;
+
+  @override
+  bool get durable => true;
 
   @override
   Stream<bool> watchShowPreviewPoints() {
@@ -95,6 +101,9 @@ class MemorySettingsRepository implements SettingsRepository {
   bool _show;
   bool _asked;
   Appearance _appearance;
+
+  @override
+  bool get durable => false;
 
   @override
   Stream<bool> watchShowPreviewPoints() {

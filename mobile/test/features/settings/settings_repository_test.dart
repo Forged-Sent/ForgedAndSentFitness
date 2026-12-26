@@ -61,6 +61,10 @@ void main() {
   }
 
   group('MemorySettingsRepository', () {
+    test('says that it keeps nothing', () {
+      expect(MemorySettingsRepository().durable, isFalse);
+    });
+
     contract(() async => MemorySettingsRepository());
   });
 
@@ -81,12 +85,14 @@ void main() {
       expect(await settings.watchAppearance().first, Appearance.phone);
     });
 
-    test('choose light, close the database, reopen: still light', () async {
+    test('choose light, close the database, reopen: still light, as it says '
+        'it keeps', () async {
       final folder = await Directory.systemTemp.createTemp('fs-look-test-');
       addTearDown(() async {
         if (await folder.exists()) await folder.delete(recursive: true);
       });
       final first = await openLocalStoreIn(folder, background: false);
+      expect(first.settings.durable, isTrue);
       await first.settings.setAppearance(Appearance.light);
       await first.close();
 

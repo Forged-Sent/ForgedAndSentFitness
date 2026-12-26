@@ -1,11 +1,11 @@
 # Settings design (proposed)
 
-Design page for [FNS-015](requirements.md). **Proposed, not approved, and not built.** Everything here is a proposal for the implementing pull requests to confirm or change in review.
+Design page for [FNS-015](requirements.md). **Proposed, not approved, and not built, apart from appearance.** Everything here is a proposal for the implementing pull requests to confirm or change in review.
 
 ## Shape
 
 - Settings stays one page, reached from the profile button in Today's header (FNS-002). Each section is a small widget that the feature it serves registers when it is built, so a section that is not built is simply not there.
-- Each section reads and writes through its own feature's repository (ADR-0005); Settings itself holds only appearance and reminders, if their records keep them, in the phone's own store.
+- Each section reads and writes through its own feature's repository (ADR-0005); Settings itself holds only appearance (record `2026-12-06-settings-appearance`, B) and reminders, if their record keeps them, in the phone's own store.
 - The export follows its record. Choice A: Settings asks each built feature for its part through one interface, writes one file on the phone, and hands it to the phone's save or share sheet. Choice B: Settings has no export; each area's export lives where its own contract puts it. Choice C: Settings writes one file of the journal and the body data only, the same way as A.
 - A reminder, if its record chooses one, is a notification the phone schedules itself, behind the same kind of capability the rest-timer alert uses (ADR-0011, proposed), so the UI never imports the plugin.
 

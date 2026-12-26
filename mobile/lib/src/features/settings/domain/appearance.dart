@@ -1,5 +1,5 @@
-/// How the app looks: his choice in Settings (record
-/// `2026-12-06-settings-appearance`, choice B, open). Kept on this phone.
+/// How the app looks: his choice in Settings, kept on this phone (decision
+/// `2026-12-06-settings-appearance`, choice B).
 enum Appearance {
   dark,
   light,

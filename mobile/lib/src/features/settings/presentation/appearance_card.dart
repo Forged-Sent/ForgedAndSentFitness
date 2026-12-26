@@ -20,24 +20,32 @@ final appearanceProvider = StreamProvider<Appearance>(
 /// it.
 final startAppearanceProvider = Provider<Appearance>((ref) => Appearance.phone);
 
-/// The look the app is in: his choice, or what the app was started with
-/// until the store has answered. If his choice cannot be read, the phone's.
+/// The look the app is in: his choice as the store holds it. Until the store
+/// has answered, or if it cannot be read, it is the choice last saved since
+/// the app was opened. With none, it is what the app was started with while
+/// the store has not answered, and the phone's if it cannot be read.
 final shownAppearanceProvider = Provider<Appearance>((ref) {
   final stored = ref.watch(appearanceProvider);
-  if (stored.hasError) return Appearance.phone;
-  return stored.value ?? ref.watch(startAppearanceProvider);
+  if (stored.hasValue && !stored.hasError) return stored.requireValue;
+  final saved = ref.watch(appearanceSaveProvider.select((s) => s.saved));
+  if (saved != null) return saved;
+  return stored.hasError
+      ? Appearance.phone
+      : ref.watch(startAppearanceProvider);
 });
 
-/// The saving of his choice; its state is null, or after a save that failed
-/// the number of that failure. It outlives the Settings page: a choice still
+/// Where the saving of his choice stands: the choice last saved since the
+/// app was opened, and, after a save that failed, the number of that failure.
+typedef AppearanceSaving = ({Appearance? saved, int? failure});
+
+/// The saving of his choice. It outlives the Settings page: a choice still
 /// being saved when he leaves keeps its place before the next one, and its
 /// failure is told when he is back. A choice that is saved after one that
 /// failed is what he asked for last, so nothing is left to tell.
-final appearanceSaveProvider = NotifierProvider<AppearanceSave, int?>(
-  AppearanceSave.new,
-);
+final appearanceSaveProvider =
+    NotifierProvider<AppearanceSave, AppearanceSaving>(AppearanceSave.new);
 
-class AppearanceSave extends Notifier<int?> {
+class AppearanceSave extends Notifier<AppearanceSaving> {
   /// The choice being stored now, and the one after it. While one is being
   /// saved the last tap waits, so what he tapped last is what he gets.
   Appearance? _now;
@@ -46,7 +54,7 @@ class AppearanceSave extends Notifier<int?> {
   int _failures = 0;
 
   @override
-  int? build() => null;
+  AppearanceSaving build() => (saved: null, failure: null);
 
   Future<void> choose(Appearance appearance) async {
     if (_now != null) {
@@ -56,27 +64,24 @@ class AppearanceSave extends Notifier<int?> {
     }
     // The notice goes while he tries again, so a screen reader says it
     // again if it comes back.
-    state = null;
+    state = (saved: state.saved, failure: null);
     final settings = ref.read(localStoreProvider).settings;
-    var saved = true;
-    var anySaved = false;
+    var failed = false;
     _now = appearance;
     while (_now != null) {
       try {
-        await settings.setAppearance(_now!);
-        saved = anySaved = true;
+        final saving = _now!;
+        await settings.setAppearance(saving);
+        failed = false;
+        if (ref.mounted) state = (saved: saving, failure: null);
       } catch (_) {
-        saved = false;
+        failed = true;
       }
       _now = _next;
       _next = null;
     }
-    if (!ref.mounted) return;
-    state = saved ? null : ++_failures;
-    // A choice that could not be read before is read again now that one is
-    // stored, or the app would not follow it until it is opened again.
-    if (anySaved && ref.read(appearanceProvider).hasError) {
-      ref.invalidate(appearanceProvider);
+    if (failed && ref.mounted) {
+      state = (saved: state.saved, failure: ++_failures);
     }
   }
 }
@@ -100,9 +105,8 @@ class AppearanceCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = FsColors.of(context);
     final chosen = ref.watch(shownAppearanceProvider);
-    final failure = ref.watch(appearanceSaveProvider);
-    // The settings are kept where the day's boxes are: in one store.
-    final kept = ref.watch(localStoreProvider).days.durable;
+    final failure = ref.watch(appearanceSaveProvider).failure;
+    final kept = ref.watch(localStoreProvider).settings.durable;
     return FsCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

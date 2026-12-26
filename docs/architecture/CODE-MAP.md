@@ -874,6 +874,7 @@ flowchart LR
 - fn restAlertAsked()
 - fn markRestAlertAsked()
 - class DriftSettingsRepository
+- fn durable()
 - class MemorySettingsRepository
 
 ### mobile/lib/src/features/settings/domain/appearance.dart

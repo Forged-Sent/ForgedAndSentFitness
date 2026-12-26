@@ -13,7 +13,6 @@ import 'package:forged_and_sent/src/features/settings/data/settings_repository.d
 import 'package:forged_and_sent/src/features/settings/domain/appearance.dart';
 import 'package:forged_and_sent/src/features/settings/presentation/appearance_card.dart';
 import 'package:forged_and_sent/src/features/settings/presentation/settings_page.dart';
-import 'package:forged_and_sent/src/features/today/data/memory_day_repository.dart';
 
 import '../../support/fs_test_support.dart';
 
@@ -22,10 +21,16 @@ Finder _choice(Appearance look) =>
 
 /// A settings store that can refuse to save, and to be read.
 class _Settings extends MemorySettingsRepository {
-  _Settings({super.appearance});
+  _Settings({super.appearance, this.durable = true});
+
+  @override
+  final bool durable;
 
   bool failWrites = false;
   bool failReads = false;
+
+  /// Set to a read that never answers.
+  StreamController<Appearance>? silentReads;
 
   /// The one look it refuses to save.
   Appearance? failOnly;
@@ -37,7 +42,9 @@ class _Settings extends MemorySettingsRepository {
   Completer<void>? held;
 
   @override
-  Stream<Appearance> watchAppearance() => held != null
+  Stream<Appearance> watchAppearance() => silentReads != null
+      ? silentReads!.stream
+      : held != null
       ? Stream<void>.fromFuture(
           held!.future,
         ).asyncExpand((_) => super.watchAppearance())
@@ -283,19 +290,10 @@ void main() {
 
   testWidgets('in a store that keeps nothing, as the web preview has, the '
       'card does not promise it is kept', (tester) async {
-    final days = MemoryDayRepository();
-    await pumpApp(
-      tester,
-      store: LocalStore(
-        ownerId: 'local-test',
-        days: days,
-        journal: TestJournalRepository(),
-        settings: _Settings(),
-        workouts: TestWorkoutRepository(days),
-        close: () async {},
-      ),
-      themeMode: ThemeMode.system,
-    );
+    // It is the settings that count: the days of this store are kept.
+    final store = _storeWith(_Settings(durable: false));
+    expect(store.days.durable, isTrue);
+    await pumpApp(tester, store: store, themeMode: ThemeMode.system);
     await openSettings(tester);
     await tapVisible(tester, _choice(Appearance.dark));
     expect(find.text('Kept on this phone.'), findsNothing);
@@ -461,6 +459,45 @@ void main() {
     );
   });
 
+  test('a first read that takes too long is given up, not left open', () async {
+    var open = false;
+    final reads = StreamController<Appearance>(
+      onListen: () => open = true,
+      onCancel: () => open = false,
+    );
+    final started = startAppearance(
+      _storeWith(_Settings()..silentReads = reads),
+      wait: const Duration(milliseconds: 20),
+    );
+    expect(open, isTrue);
+    expect(await started, Appearance.phone);
+    expect(open, isFalse);
+  });
+
+  testWidgets('while the stored choice is never read, a choice that is saved '
+      'is the look and the one marked on the card', (tester) async {
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.light;
+    addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+    final reads = StreamController<Appearance>();
+    addTearDown(reads.close);
+    final settings = _Settings()..silentReads = reads;
+    await pumpApp(
+      tester,
+      store: _storeWith(settings),
+      themeMode: ThemeMode.system,
+    );
+    await openSettings(tester);
+    expect(_look(tester), Brightness.light);
+    for (final (choice, look) in <(Appearance, Brightness)>[
+      (Appearance.dark, Brightness.dark),
+      (Appearance.light, Brightness.light),
+    ]) {
+      await tapVisible(tester, _choice(choice));
+      expect(_look(tester), look);
+      expect(tester.widget<FsButton>(_choice(choice)).selected, isTrue);
+    }
+  });
+
   testWidgets('a screen reader hears which look is chosen and can change it', (
     tester,
   ) async {
@@ -515,8 +552,8 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  // NOT APPROVED. Built ahead on an open record: these record what the
-  // screen looks like, not what it should look like. Windows only.
+  // These record what the screen looks like. The maintainer decided that
+  // there is a choice; he has not approved these images. Windows only.
   for (final (look, phoneLook) in <(Appearance, Brightness)>[
     (Appearance.dark, Brightness.light),
     (Appearance.light, Brightness.dark),
