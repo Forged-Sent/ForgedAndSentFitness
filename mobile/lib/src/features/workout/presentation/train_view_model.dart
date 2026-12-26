@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/local_store.dart';
@@ -407,6 +408,11 @@ class TrainViewModel extends AsyncNotifier<TrainView> {
       // stored first, in a step of its own. The store then makes the change
       // only if it still holds that very order and this plan.
       final sessions = await sessionsLoading;
+      // No order is worked out from a workout that was not there when he
+      // tapped: it can be gone again before the store is asked.
+      if (!mapEquals(startedDays(sessions), seen.started)) {
+        return WeekChange.changed;
+      }
       final kept = await keepWeekOrder(
         store,
         library,
@@ -511,7 +517,10 @@ class TrainViewModel extends AsyncNotifier<TrainView> {
         final library = await libraryLoading;
         final sessions = await sessionsLoading;
         final plan = seen?.plan;
-        if (seen != null && plan != null) {
+        // As a trade is refused: not on a workout that was not there.
+        if (seen != null &&
+            plan != null &&
+            mapEquals(startedDays(sessions), seen.started)) {
           from = await keepWeekOrder(
             store,
             library,

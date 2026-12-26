@@ -202,6 +202,13 @@ class TestWorkoutRepository extends MemoryWorkoutRepository {
     }
   }
 
+  /// Discards [session] in the store itself, ahead of every change that
+  /// waits ([hold]).
+  Future<DiscardOutcome> discardAheadOfHeld(
+    WorkoutSession session,
+    WeekSeen seen,
+  ) => super.discardSession(session.id, seen: seen);
+
   @override
   Stream<WorkoutSession?> watchSession(String ownerId, LocalDate day) =>
       failSessionReads

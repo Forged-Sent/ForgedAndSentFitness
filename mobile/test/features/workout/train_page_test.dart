@@ -1316,6 +1316,145 @@ void main() {
       );
     });
 
+    testWidgets('a workout started since he opened the box, and discarded '
+        'again while his trade is on its way, leaves no trade of its own', (
+      tester,
+    ) async {
+      final store = testStore();
+      final workouts = store.workouts as TestWorkoutRepository;
+      await pumpApp(
+        tester,
+        store: store,
+        clock: TestClock(DateTime(2026, 11, 11, 7)),
+      );
+      await openTab(tester, 'Train');
+      final plan = (await tester.runAsync(
+        () => store.workouts.watchPlan(store.ownerId).first,
+      ))!;
+      await openMove(tester, thursday);
+      // Monday takes the session the plan gives Friday: with it on Monday
+      // the week reads as those two traded.
+      final session = await workouts.startAheadOfHeld(
+        NewSession(
+          id: 'mon',
+          ownerId: store.ownerId,
+          program: plan.program,
+          planDay: 5,
+          planWeek: 1,
+          title: 'Friday\'s session',
+          sessionType: 'Core',
+          minutes: 45,
+          startedAt: DateTime(2026, 11, 9, 18),
+          finishEventId: 'mon-finish',
+          exercises: const <SessionExercise>[],
+          seen: WeekSeen(plan, null),
+        ),
+      );
+      // Only the box keeps the week without it; Train may not repair yet.
+      workouts.failWeekOrderWrites = true;
+      await tester.pumpAndSettle();
+      workouts
+        ..failWeekOrderWrites = false
+        ..hold();
+      await tester.tap(target(saturday));
+      await tester.pump();
+      expect(
+        await workouts.discardAheadOfHeld(
+          session,
+          WeekSeen(
+            plan,
+            null,
+            started: startedDays(<WorkoutSession?>[session]),
+          ),
+        ),
+        DiscardOutcome.discarded,
+      );
+      workouts.release();
+      await tester.pumpAndSettle();
+      expect(
+        await tester.runAsync(
+          () => store.workouts.watchWeekOrder(store.ownerId, monday).first,
+        ),
+        isNull,
+      );
+      expect(find.text(weekChangedNotice), findsOneWidget);
+    });
+
+    testWidgets('a workout started while the question "Discard?" is open, and '
+        'discarded again while the answer is on its way, leaves no trade', (
+      tester,
+    ) async {
+      final store = testStore();
+      final workouts = store.workouts as TestWorkoutRepository;
+      final clock = TestClock(DateTime(2026, 11, 11, 7));
+      final app = await pumpApp(tester, store: store, clock: clock);
+      await openTab(tester, 'Train');
+      await tapVisible(tester, trainTodayRow);
+      await tester.pumpAndSettle();
+      await startWorkout(tester);
+      await systemBack(tester);
+      final open = (await app.savedSession(tester, wednesday))!;
+      final plan = (await tester.runAsync(
+        () => store.workouts.watchPlan(store.ownerId).first,
+      ))!;
+      clock.time = DateTime(2026, 11, 12, 7);
+      await backgroundAndResume(tester);
+      await tapVisible(
+        tester,
+        find.byKey(const ValueKey<String>('fs-train-discard')),
+      );
+      final other = await workouts.startAheadOfHeld(
+        NewSession(
+          id: 'mon',
+          ownerId: store.ownerId,
+          program: plan.program,
+          planDay: 5,
+          planWeek: 1,
+          title: 'Friday\'s session',
+          sessionType: 'Core',
+          minutes: 45,
+          startedAt: DateTime(2026, 11, 9, 18),
+          finishEventId: 'mon-finish',
+          exercises: const <SessionExercise>[],
+          seen: WeekSeen(
+            plan,
+            null,
+            started: startedDays(<WorkoutSession?>[open]),
+          ),
+        ),
+      );
+      workouts.failWeekOrderWrites = true;
+      await tester.pumpAndSettle();
+      workouts
+        ..failWeekOrderWrites = false
+        ..hold();
+      await tester.tap(
+        find.byKey(const ValueKey<String>('fs-discard-confirm')),
+      );
+      await tester.pump();
+      expect(
+        await workouts.discardAheadOfHeld(
+          other,
+          WeekSeen(
+            plan,
+            null,
+            started: startedDays(<WorkoutSession?>[other, open]),
+          ),
+        ),
+        DiscardOutcome.discarded,
+      );
+      workouts.release();
+      await tester.pumpAndSettle();
+      expect(
+        await tester.runAsync(
+          () => store.workouts.watchWeekOrder(store.ownerId, monday).first,
+        ),
+        isNull,
+      );
+      expect(await app.savedSession(tester, wednesday), isNotNull);
+      expect(find.text(trainDiscardFailedNotice), findsOneWidget);
+    });
+
     testWidgets('a workout started while a trade is on its way: the trade is '
         'refused, though the order stored is still the same', (tester) async {
       final store = testStore();
