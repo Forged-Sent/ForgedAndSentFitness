@@ -225,6 +225,32 @@ bool _topPageHoldsHim(GlobalKey<NavigatorState> tab) {
   return top?.popDisposition == RoutePopDisposition.doNotPop;
 }
 
+/// Opens today's reading: he tapped the morning devotional's reminder.
+///
+/// The app may have been in the background with a journal entry open under
+/// Today, and leaving that page keeps nothing of what he typed. So where an
+/// entry is open there, or a page is holding him, he is brought to it
+/// instead. The reading is one Back away.
+void openTodaysReading(GoRouter router) {
+  final shell = router.configuration.routes.first as StatefulShellRoute;
+  final today = shell.branches.first.navigatorKey;
+  Route<dynamic>? top;
+  today.currentState?.popUntil((Route<dynamic> route) {
+    top = route;
+    return true;
+  });
+  final here = today.currentContext;
+  final entryOpen = _entryPaths.contains(top?.settings.name);
+  if (here != null && (entryOpen || _topPageHoldsHim(today))) {
+    StatefulNavigationShell.of(here).goBranch(0);
+  } else {
+    router.go(ShellDestinations.devotionalPath);
+  }
+}
+
+/// The two pages of a journal entry, under the Journal page.
+const Set<String> _entryPaths = <String>{'new', 'entry/:entryId'};
+
 /// The Journal page at [location], with its two entry pages under it:
 /// `new` and `entry/:entryId`. [path] is this route's own path segment.
 /// Back on the Journal page goes to [backTo]; with none, the page has no

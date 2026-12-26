@@ -1,8 +1,11 @@
 import 'dart:async';
 
-import '../../../storage/app_database.dart';
+import 'package:drift/drift.dart' show SimpleSelectStatement;
 
-/// Device-only settings: one switch, and one thing the app remembers.
+import '../../../storage/app_database.dart';
+import '../domain/devotional_reminder.dart';
+
+/// Device-only settings.
 abstract interface class SettingsRepository {
   /// Decision Q5: point values are hidden until the server scores them.
   /// This switch, off by default, shows the prototype's values, labelled
@@ -18,6 +21,16 @@ abstract interface class SettingsRepository {
 
   /// Remembers that he has been asked. It is never set back.
   Future<void> markRestAlertAsked();
+
+  /// The morning devotional's reminder (record
+  /// `2026-12-06-settings-reminders`, choice B). Off until he turns it on.
+  Stream<DevotionalReminder> watchDevotionalReminder();
+
+  /// The same, read once.
+  Future<DevotionalReminder> devotionalReminder();
+
+  /// Whether it is on and its time are stored together, in one step.
+  Future<void> setDevotionalReminder(DevotionalReminder reminder);
 }
 
 class DriftSettingsRepository implements SettingsRepository {
@@ -25,6 +38,7 @@ class DriftSettingsRepository implements SettingsRepository {
 
   static const String _showPreviewPoints = 'show_preview_points';
   static const String _restAlertAsked = 'rest_alert_asked';
+  static const String _devotionalReminder = 'devotional_reminder';
 
   final AppDatabase _db;
 
@@ -58,6 +72,31 @@ class DriftSettingsRepository implements SettingsRepository {
       .insertOnConflictUpdate(
         AppSettingsCompanion.insert(key: _restAlertAsked, value: 'true'),
       );
+
+  @override
+  Stream<DevotionalReminder> watchDevotionalReminder() => _reminderRow
+      .watchSingleOrNull()
+      .map((row) => DevotionalReminder.fromStored(row?.value));
+
+  @override
+  Future<DevotionalReminder> devotionalReminder() async =>
+      DevotionalReminder.fromStored(
+        (await _reminderRow.getSingleOrNull())?.value,
+      );
+
+  SimpleSelectStatement<$AppSettingsTable, AppSettingRow> get _reminderRow =>
+      _db.select(_db.appSettings)
+        ..where((t) => t.key.equals(_devotionalReminder));
+
+  @override
+  Future<void> setDevotionalReminder(DevotionalReminder reminder) => _db
+      .into(_db.appSettings)
+      .insertOnConflictUpdate(
+        AppSettingsCompanion.insert(
+          key: _devotionalReminder,
+          value: reminder.stored,
+        ),
+      );
 }
 
 /// Settings held in memory only: the web preview and widget tests.
@@ -71,6 +110,7 @@ class MemorySettingsRepository implements SettingsRepository {
   final StreamController<void> _changes = StreamController<void>.broadcast();
   bool _show;
   bool _asked;
+  DevotionalReminder _reminder = const DevotionalReminder();
 
   @override
   Stream<bool> watchShowPreviewPoints() {
@@ -92,4 +132,22 @@ class MemorySettingsRepository implements SettingsRepository {
 
   @override
   Future<void> markRestAlertAsked() async => _asked = true;
+
+  @override
+  Stream<DevotionalReminder> watchDevotionalReminder() {
+    return Stream<DevotionalReminder>.multi((controller) {
+      controller.add(_reminder);
+      final changes = _changes.stream.listen((_) => controller.add(_reminder));
+      controller.onCancel = changes.cancel;
+    });
+  }
+
+  @override
+  Future<DevotionalReminder> devotionalReminder() async => _reminder;
+
+  @override
+  Future<void> setDevotionalReminder(DevotionalReminder reminder) async {
+    _reminder = reminder;
+    _changes.add(null);
+  }
 }

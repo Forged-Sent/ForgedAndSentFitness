@@ -1,9 +1,13 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/clock.dart';
 import '../design/fs_theme.dart';
+import '../alerts/devotional_reminders.dart';
+import '../features/settings/application/devotional_reminder_keeper.dart';
 import '../features/workout/application/rest_alert_keeper.dart';
 import 'fs_router.dart';
 
@@ -48,6 +52,7 @@ class _ForgedSentAppState extends ConsumerState<ForgedSentApp> {
     onResume: () {
       ref.read(todayDateProvider.notifier).refresh();
       _syncRestAlerts();
+      _syncReminders();
     },
   );
 
@@ -59,13 +64,42 @@ class _ForgedSentAppState extends ConsumerState<ForgedSentApp> {
     // put in line with the stored rest timers: one alert for each that is
     // still running, none for any other. This asks him nothing.
     _syncRestAlerts();
+    // The next weeks' reminders of the reading, if he has turned them on.
+    _syncReminders();
+    unawaited(_followReminders());
   }
 
   void _syncRestAlerts() => ref.read(restAlertKeeperProvider).sync();
 
+  /// He may be in another time zone than when he last had the app open.
+  void _syncReminders() => ref.read(devotionalReminderKeeperProvider).sync();
+
+  StreamSubscription<void>? _reminderTaps;
+
+  /// A tap on a reminder opens today's reading, also when it is what started
+  /// the app.
+  Future<void> _followReminders() async {
+    final reminders = ref.read(devotionalRemindersProvider);
+    if (!reminders.supported) return;
+    _reminderTaps = reminders.taps.listen((_) => _openReading());
+    try {
+      if (await reminders.startedTheApp()) _openReading();
+    } on Object {
+      // The phone did not say. The app opens on Today, one tap away.
+    }
+  }
+
+  void _openReading() {
+    if (!mounted) return;
+    // The app may have been away since yesterday.
+    ref.read(todayDateProvider.notifier).refresh();
+    openTodaysReading(_router);
+  }
+
   @override
   void dispose() {
     _lifecycle.dispose();
+    unawaited(_reminderTaps?.cancel());
     _router.dispose();
     super.dispose();
   }

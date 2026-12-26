@@ -1,3 +1,4 @@
+import 'devotional_reminders.dart';
 import 'rest_alerts.dart';
 
 /// The web preview has no rest alerts: a browser cannot be asked to show
@@ -6,3 +7,7 @@ import 'rest_alerts.dart';
 /// notification package there. (Flutter still registers the package's own
 /// web part, as for every plugin that has one.)
 RestAlerts openRestAlerts() => const UnsupportedRestAlerts();
+
+/// Nor any reminder, for the same reason.
+DevotionalReminders openDevotionalReminders() =>
+    const UnsupportedDevotionalReminders();

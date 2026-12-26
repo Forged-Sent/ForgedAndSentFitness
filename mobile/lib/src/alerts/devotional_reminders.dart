@@ -1,0 +1,83 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+/// The phone's part in the morning devotional's reminder: a notification
+/// the phone itself gives at a set moment, also while the app is closed.
+///
+/// A capability interface, as `RestAlerts` is (ADR-0011): the adapter in
+/// `local_notification_devotional_reminders.dart` on Android and iOS, and
+/// [UnsupportedDevotionalReminders] everywhere else.
+///
+/// **A reminder carries no words from the app.** [schedule] takes a number
+/// and a moment. The adapter has one fixed line, which says nothing of his
+/// journal or his day and quotes no scripture (record
+/// `2026-12-06-settings-reminders`, choice B).
+abstract interface class DevotionalReminders {
+  /// False where the platform has no such reminder (the web preview).
+  /// Nothing else here is called then.
+  bool get supported;
+
+  /// Whether the phone still gives a waiting reminder after it was
+  /// restarted or the app was updated, without the app being opened.
+  bool get outlivesRestart;
+
+  /// Whether the phone shows this app's notifications now. It never asks.
+  Future<bool> allowed();
+
+  /// Asks him, with the phone's own prompt, to allow notifications, and
+  /// answers whether they are allowed afterwards.
+  Future<bool> ask();
+
+  /// Has the phone give a reminder at [atUtc]. One already waiting under
+  /// [id] is replaced in one step.
+  Future<void> schedule(int id, {required DateTime atUtc});
+
+  /// Takes back the reminder waiting under [id], if there is one.
+  Future<void> takeBack(int id);
+
+  /// The numbers of the reminders that wait, by the adapter's own record. A
+  /// restarted phone may have dropped one that is still listed.
+  Future<Set<int>> waiting();
+
+  /// He tapped a reminder while the app was running.
+  Stream<void> get taps;
+
+  /// Whether a tap on a reminder is what started the app.
+  Future<bool> startedTheApp();
+}
+
+/// No reminders: the web preview, desktop, and tests that give the app none.
+class UnsupportedDevotionalReminders implements DevotionalReminders {
+  const UnsupportedDevotionalReminders();
+
+  @override
+  bool get supported => false;
+
+  @override
+  bool get outlivesRestart => false;
+
+  @override
+  Future<bool> allowed() async => false;
+
+  @override
+  Future<bool> ask() async => false;
+
+  @override
+  Future<void> schedule(int id, {required DateTime atUtc}) async {}
+
+  @override
+  Future<void> takeBack(int id) async {}
+
+  @override
+  Future<Set<int>> waiting() async => const <int>{};
+
+  @override
+  Stream<void> get taps => const Stream<void>.empty();
+
+  @override
+  Future<bool> startedTheApp() async => false;
+}
+
+/// The phone's reminders. `main` supplies the phone's own.
+final devotionalRemindersProvider = Provider<DevotionalReminders>(
+  (ref) => const UnsupportedDevotionalReminders(),
+);

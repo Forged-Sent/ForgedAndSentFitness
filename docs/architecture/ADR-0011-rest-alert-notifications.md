@@ -23,7 +23,7 @@ The feature contract is [FNS-004](../features/workout-logging/feature.md), in it
 
 `RestAlerts` (`mobile/lib/src/alerts/rest_alerts.dart`) is the only thing the rest of the app knows about the phone's alerts. One adapter, `local_notification_rest_alerts.dart`, implements it with the package `flutter_local_notifications` (pinned at 22.3.3; `timezone` 0.11.2 is named beside it because the scheduling call takes a date of its type). The web preview and every other platform get `UnsupportedRestAlerts`, which reports "not supported" and does nothing.
 
-- No file outside `mobile/lib/src/alerts/` imports the package or `timezone`, and only the file that picks the adapter on a phone imports the adapter. A test (`rest_alerts_import_test.dart`) fails otherwise.
+- No file outside `mobile/lib/src/alerts/` imports the package or `timezone`, and only the file that picks the adapters on a phone imports them. A test (`rest_alerts_import_test.dart`) fails otherwise.
 - Screens and view models never see the package. `RestAlertKeeper` (`features/workout/application/`) is plain Dart on the interface; tests give it a fake phone.
 - The interface has no parameter for text. An alert takes a number (worked out from the exercise's id) and moments, so nothing about a workout, a weight, reps, his body or his journal can be put into one. The adapter's one fixed line is "Rest is over".
 - The package can be replaced by rewriting the one adapter. That is why [ADR-0005](ADR-0005-flutter-client-stack.md), which decides the client stack, does not name it.
@@ -57,7 +57,7 @@ The maintainer's decision of 2026-11-29: the app declares `SCHEDULE_EXACT_ALARM`
 - **No boot receiver** and no `RECEIVE_BOOT_COMPLETED`. A rest lasts ten minutes at most; the app puts its alerts right when it is next opened.
 - **No receiver for the broadcast Android sends when the permission is granted** (`ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED`), which Android's guide recommends. The app looks again whenever he comes back to it, which is where he is after the setting. If he switches the setting on from the phone's own menus during a rest and does not return to the app, that one rest's alert stays inexact.
 - **No sound or vibration of the app's own**, and no switch in the app to turn alerts off. The phone's settings do both.
-- **Nothing else uses notifications.** Reminders, group messages and anything sent from a server are not decided here and need their own decision.
+- **Nothing else uses notifications by this record.** Group messages and anything sent from a server are not decided here and need their own decision. The morning devotional's reminder has one (record `2026-12-06-settings-reminders`, choice B, 2026-12-26) and comes through a capability of its own, `DevotionalReminders`; both adapters work through one set-up of the package, `phone_notifications.dart`. It adds no permission.
 
 ## What was measured
 
