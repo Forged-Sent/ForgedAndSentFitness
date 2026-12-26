@@ -58,12 +58,9 @@ void main() {
     );
     final said = fullDayLineFor(sunday);
     expect(find.text(said.line), findsOneWidget);
-    final verse = readingWithVerse(
-      ProviderScope.containerOf(
-        tester.element(find.byType(MaterialApp)),
-      ).read(devotionalLibraryProvider).requireValue.all,
-      said.reference,
-    )!;
+    final verse = ProviderScope.containerOf(
+      tester.element(find.byType(MaterialApp)),
+    ).read(devotionalLibraryProvider).requireValue.withVerse(said.reference)!;
     expect(
       find.descendant(
         of: fullDayDialog,

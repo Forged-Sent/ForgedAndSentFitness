@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Shared by the two halves of the device test for a full day on Today
-/// (built on choice A of the open record
+/// (choice A of the decision
 /// `2026-12-06-today-mission-complete`). Run them in order on the same real
 /// day, starting with the app not installed:
 ///

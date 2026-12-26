@@ -533,7 +533,7 @@
       "type": "decision",
       "label": "Today's remaining cards and boxes: a proposed section of FNS-002, not approved",
       "waitingOn": "maintainer-approval",
-      "detail": "Proposed section of FNS-002 for the cards and boxes S1 left out. Eight questions in it are open records: the My Creed box, first orders, habits of his own, grace after a missed day, sitting out a week, the Sabbath weigh-in, the Sabbath photos box, and what a full day does and which boxes count. Proposed without a question: the Stand Firm creed card, from bundled scripture under Q7. Nothing in it reaches a group read or a sync; the phone's own backup copies it, as it copies the journal. Hydrate and Calories are FNS-011's, Rally Call FNS-012's, Steps c-steps'. Approve the section or change it once they are answered.",
+      "detail": "Proposed section of FNS-002 for the cards and boxes S1 left out. First orders, grace after a missed day and what a full day does are decided and built. The My Creed box, habits of his own and sitting out a week are decided and not built. The Sabbath weigh-in and the Sabbath photos box are open records. Proposed without a question: the Stand Firm creed card, from bundled scripture under Q7. Nothing in it reaches a group read or a sync; the phone's own backup copies it, as it copies the journal. Hydrate and Calories are FNS-011's, Rally Call FNS-012's, Steps c-steps'. Approve the section or change it once they are answered.",
       "prompts": [
         "p17",
         "p15"
@@ -2427,7 +2427,7 @@
           "blockedBy": [
             "c-today-orders"
           ],
-          "note": "Built ahead on choice A of the open record, Claude's pick; not decided.",
+          "note": "Choice A of the record, decided on 2026-12-26.",
           "work": [
             "First orders for a new man"
           ],
@@ -2467,7 +2467,7 @@
           "blockedBy": [
             "c-today-grace"
           ],
-          "note": "Built ahead on choice A of the open record, Claude's pick; not decided. No reset of the streak.",
+          "note": "Choice A of the record, decided on 2026-12-26. No reset of the streak.",
           "work": [
             "A line of grace after a missed day"
           ],
@@ -2509,7 +2509,7 @@
             "c-today-complete",
             "today-ring-not-active"
           ],
-          "note": "Built ahead on choice A of the open record, Claude's pick; not decided.",
+          "note": "Choice A of the record, decided on 2026-12-26. What the ring counts beside it is still an open record.",
           "work": [
             "A full day on Today"
           ],
@@ -2585,17 +2585,17 @@
         },
         {
           "kind": "rules",
-          "label": "Full day (draft)",
+          "label": "Full day",
           "path": "mobile/lib/src/features/today/domain/full_day.dart"
         },
         {
           "kind": "rules",
-          "label": "Line of grace (draft)",
+          "label": "Line of grace",
           "path": "mobile/lib/src/features/today/domain/grace.dart"
         },
         {
           "kind": "rules",
-          "label": "First orders (draft)",
+          "label": "First orders",
           "path": "mobile/lib/src/features/today/domain/first_orders.dart"
         },
         {

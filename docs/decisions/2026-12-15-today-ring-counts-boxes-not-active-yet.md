@@ -13,7 +13,7 @@ atlas_item: today-ring-not-active
 
 ## Question
 
-Today lists seven boxes. Two can be checked, the devotional and the workout; the other five say "Not active yet". The ring and the tally count all seven, less the Workout box on a rest day, so the best a man can reach today is "2/7". The open record `2026-12-06-today-mission-complete` was written as if the ring counted only the boxes that are active, and its choice A marks a full day when every active box is checked. Built as that choice says, Today then says the day is full beside a ring that reads "2/7". While some boxes are not active yet, what does the ring count?
+Today lists seven boxes. Two can be checked, the devotional and the workout; the other five say "Not active yet". The ring and the tally count all seven, less the Workout box on a rest day, so the best a man can reach today is "2/7". Record `2026-12-06-today-mission-complete` (choice A, decided on 2026-12-26) was written as if the ring counted only the boxes that are active, and marks a full day when every active box is checked. Built as it says, Today says "Every box checked today." beside a ring that reads "2/7". While some boxes are not active yet, what does the ring count?
 
 - **A.** The ring counts only the boxes he can check that day, so a full day reads "2/2". Claude's pick.
 - **B.** The ring goes on counting all seven, and a full day is still marked when every active box is checked.
@@ -27,9 +27,9 @@ Today lists seven boxes. Two can be checked, the devotional and the workout; the
 
 **Cons of A:** Changes the approved ring and its pictures · The total grows as boxes become active.
 
-**B in full.** What he sees: the ring as it is, at most "2/7", and on a full day "Every box open today is checked." under the boxes, with the dialog once. To build: nothing more than choice A of the other record. Makes harder later: nothing. No privacy, safety, scoring or licence consequence.
+**B in full.** What he sees: the ring as it is, at most "2/7", and on a full day "Every box checked today." under the boxes, with the dialog once. To build: nothing more; the app does this now. Makes harder later: nothing. No privacy, safety, scoring or licence consequence.
 
-**Pros of B:** Nothing approved changes · Already built this way on the branch.
+**Pros of B:** Nothing approved changes · Already built this way.
 
 **Cons of B:** The day is called full beside a ring that is mostly empty.
 
@@ -45,9 +45,9 @@ Not answered yet.
 
 ## Consequences
 
-What waits on it: how the full-day line reads beside the ring, in "Built ahead of a decision: a full day" of FNS-002, and the Atlas item `today-ring-not-active`.
+What waits on it: how the full-day line reads beside the ring, in "A full day" of FNS-002, and the Atlas item `today-ring-not-active`.
 
-This record does not decide whether a full day is marked at all (`2026-12-06-today-mission-complete`, still open) or which boxes become active.
+This record does not decide whether a full day is marked at all (`2026-12-06-today-mission-complete` decides that) or which boxes become active.
 
 ## Source
 

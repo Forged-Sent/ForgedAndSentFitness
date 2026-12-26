@@ -87,7 +87,7 @@ void main() {
     });
   });
 
-  group('on Today (built on choice A of the open record '
+  group('on Today (choice A of the decision '
       '2026-12-06-today-first-orders)', () {
     /// A new man opens the app at [time].
     Future<AppHarness> newMan(

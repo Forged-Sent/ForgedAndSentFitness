@@ -31,10 +31,11 @@ const String notSavedNotice = 'Nothing you check here is saved.';
 /// What stands beside point values wherever they are shown (decision Q5).
 const String previewPointsNotice = 'Points: preview, not official';
 
-/// The line under the boxes once every box he could check today is. It says
-/// "open today", because the ring and the list also hold boxes that are not
-/// active yet.
-const String fullDayNotice = 'Every box open today is checked.';
+/// The line under the boxes once every box he could check today is, in the
+/// words of decision `2026-12-06-today-mission-complete`. A box that is not
+/// active yet does not count for it; what the ring beside it counts is the
+/// open record `2026-12-15-today-ring-counts-boxes-not-active-yet`.
+const String fullDayNotice = 'Every box checked today.';
 
 /// The line of grace on a day after one he missed.
 const String graceLine = 'Grace for yesterday. Today is a new start.';
@@ -127,6 +128,8 @@ class _TodayPageState extends ConsumerState<TodayPage> {
         // stopped in between shows it the next time.
         onShown: () => unawaited(model.markFullDayShown(day)),
       );
+      // He closed it, maybe while it was still coming up: once that day.
+      await model.markFullDayShown(day);
     } finally {
       _offeringFullDay = false;
     }

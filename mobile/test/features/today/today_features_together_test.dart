@@ -7,8 +7,7 @@ import 'package:forged_and_sent/src/features/workout/domain/workout_plan.dart';
 
 import '../../support/fs_test_support.dart';
 
-// First orders, the line of grace and the full-day dialog, each built ahead
-// of its own decision, on one Today.
+// First orders, the line of grace and the full-day dialog on one Today.
 
 final Finder _orders = find.byKey(
   const ValueKey<String>('fs-first-orders'),

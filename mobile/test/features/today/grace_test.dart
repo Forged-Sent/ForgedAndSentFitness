@@ -66,7 +66,7 @@ void main() {
     expect(verse.esvText, isNotNull);
   });
 
-  group('on Today (built on choice A of the open record '
+  group('on Today (choice A of the decision '
       '2026-12-06-today-grace-reset)', () {
     Future<void> read(AppHarness app, int daysAgo) => app.store.days.record(
       CompletionEvent.complete(
@@ -128,21 +128,19 @@ void main() {
       expect(find.text('1 DAY'), findsOneWidget);
     });
 
-    testWidgets(
-      'it checks no devotional box, for today or for the day he missed',
-      (tester) async {
-        final app = await openAfter(tester, <int>[2]);
-        expect(_card, findsOneWidget);
-        expect(
-          await app.savedEvents(tester, _today, DayItems.devotional),
-          isEmpty,
-        );
-        expect(
-          await app.savedEvents(tester, _today.previous, DayItems.devotional),
-          isEmpty,
-        );
-      },
-    );
+    testWidgets('it checks no box, for today or for the day he missed', (
+      tester,
+    ) async {
+      final app = await openAfter(tester, <int>[2]);
+      expect(_card, findsOneWidget);
+      final done = await tester.runAsync(
+        () => app.store.days.watchDoneByDay(app.ownerId).first,
+      );
+      done!.removeWhere((LocalDate day, Set<String> items) => items.isEmpty);
+      expect(done, <LocalDate, Set<String>>{
+        _today.previous.previous: <String>{DayItems.devotional},
+      });
+    });
 
     testWidgets('a new man, and a man who read yesterday, see Today as it '
         'was: the boxes stand where they stood', (tester) async {

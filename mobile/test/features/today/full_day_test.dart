@@ -66,7 +66,7 @@ void main() {
   group('the lines of a full day', () {
     test('each has a verse the app bundles, in the BSB and in the ESV', () {
       for (final said in fullDayLines) {
-        final reading = readingWithVerse(library.all, said.reference);
+        final reading = library.withVerse(said.reference);
         expect(reading, isNotNull, reason: said.reference);
         expect(reading!.bsbText, isNotEmpty);
         expect(reading.esvText, isNotNull, reason: said.reference);
@@ -97,7 +97,7 @@ void main() {
     }
   });
 
-  group('a full day (built on choice A of the open record '
+  group('a full day (choice A of the decision '
       '2026-12-06-today-mission-complete)', () {
     final sunday = DateTime(2026, 11, 15, 9);
 
@@ -124,7 +124,7 @@ void main() {
       expect(find.byType(TodayPage), findsOneWidget);
       expect(_dialog, findsOneWidget);
       final said = fullDayLineFor(const LocalDate(2026, 11, 15));
-      final verse = readingWithVerse(library.all, said.reference)!;
+      final verse = library.withVerse(said.reference)!;
       expect(find.text(said.line), findsOneWidget);
       expect(find.textContaining(verse.bsbText), findsOneWidget);
       expect(find.text(ScriptureNotices.bsb), findsOneWidget);
@@ -133,7 +133,8 @@ void main() {
       await tapVisible(tester, _close);
       expect(_dialog, findsNothing);
       expect(_line, findsOneWidget);
-      expect(tester.widget<Text>(_line).data, fullDayNotice);
+      // The words of the decision record.
+      expect(tester.widget<Text>(_line).data, 'Every box checked today.');
     });
 
     testWidgets('the ESV tab shows the ESV with Crossway\'s notice (Q7)', (
@@ -142,7 +143,7 @@ void main() {
       await pumpOn(tester, sunday);
       await completeDevotional(tester);
       final said = fullDayLineFor(const LocalDate(2026, 11, 15));
-      final verse = readingWithVerse(library.all, said.reference)!;
+      final verse = library.withVerse(said.reference)!;
 
       await tapVisible(
         tester,
@@ -187,6 +188,24 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(_dialog, findsOneWidget);
+    });
+
+    testWidgets('closed while it is still coming up, it has had its time that '
+        'day: it does not come again after the app is closed', (tester) async {
+      final app = await pumpOn(tester, sunday);
+      await openDevotional(tester);
+      await scrollReaderToEnd(tester);
+      await tester.tap(amenButton);
+      while (_dialog.evaluate().isEmpty) {
+        await tester.pump(const Duration(milliseconds: 10));
+      }
+      expect(await app.store.settings.fullDayShownOn(), isNull);
+      await systemBack(tester);
+      expect(_dialog, findsNothing);
+
+      await relaunchApp(tester, app);
+      expect(_dialog, findsNothing);
+      expect(_line, findsOneWidget);
     });
 
     testWidgets('on a lifting day it takes the workout too, and the dialog '

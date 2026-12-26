@@ -8,7 +8,7 @@ import 'device_walk_support.dart';
 import 'restart_support.dart' show amenButton, readToTheEnd;
 import 'workout_restart_support.dart' show scrollableOf;
 
-/// "First orders" on Today (built on choice A of the open record
+/// "First orders" on Today (choice A of the decision
 /// `2026-12-06-today-first-orders`).
 final Finder firstOrdersCard = find.byKey(
   const ValueKey<String>('fs-first-orders'),

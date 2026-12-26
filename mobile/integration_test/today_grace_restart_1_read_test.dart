@@ -9,8 +9,8 @@ import 'device_walk_support.dart';
 import 'restart_support.dart'
     show amenButton, devotionalBox, readToTheEnd, showDevotionalBox;
 
-/// The line of grace on Today the day after a missed day (built on choice A
-/// of the open record `2026-12-06-today-grace-reset`).
+/// The line of grace on Today the day after a missed day (choice A of the
+/// decision `2026-12-06-today-grace-reset`).
 final Finder graceCard = find.byKey(const ValueKey<String>('fs-grace'));
 
 /// First half of its device test. Run both on the same real day, starting

@@ -1,5 +1,4 @@
 import '../../../core/local_date.dart';
-import '../../devotional/domain/devotional.dart';
 
 /// One line for a day on which every box he could check is checked, and the
 /// reference of the verse that stands under it.
@@ -49,12 +48,4 @@ FullDayLine fullDayLineFor(LocalDate date) {
     date.day,
   ).difference(DateTime.utc(2026)).inDays;
   return fullDayLines[days % fullDayLines.length];
-}
-
-/// The bundled reading that carries the verse [reference], or null.
-Devotional? readingWithVerse(Iterable<Devotional> readings, String reference) {
-  for (final reading in readings) {
-    if (reading.reference == reference) return reading;
-  }
-  return null;
 }
