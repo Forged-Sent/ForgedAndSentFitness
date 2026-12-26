@@ -2,14 +2,17 @@
 kind: decision
 decision_id: 2026-12-05-fuel-water-goal
 title: Does the app give him a daily water goal, or does he set his own?
-status: open
-decided_on:
+status: decided
+decided_on: 2026-12-26
 decided_by: maintainer
 recorded_from: the overnight run of 2026-12-05, drafting the proposed contract FNS-011 (Fuel)
 affects: FNS-011, FNS-002
 supersedes: none
 atlas_item: c-fuel-water
 code: Fuel-Q6
+option: B
+proposed_by: sfcsmithc-afk
+answer_number: 227
 ---
 
 ## Question
@@ -42,7 +45,9 @@ Every choice for the first release of Fuel has a water total (record `2026-12-05
 
 ## Answer
 
-Not answered yet.
+**B.** Every man starts at 3 L a day, as the prototype does, and can change it.
+
+Proposed by sfcsmithc-afk in [answer 227](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/227). Accepted by the maintainer on 2026-12-26.
 
 ## Consequences
 
@@ -51,3 +56,5 @@ What waits on it: the water bar of the proposed contract FNS-011 (`docs/features
 ## Source
 
 The prototype v254 (`WATER_GOAL_OZ` and the water section of `drawFuel` in `versions/app-v254.html` on branch `app/v241-bold`), described here and not decided. Written as an open record by the overnight run of 2026-12-05 (decisions D1 and D4 of that day), branch `claude/contract-fuel`.
+
+Recorded on 2026-12-26 by the workflow `decision-record.yml` from [answer 227](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/227), which sfcsmithc-afk posted and the maintainer accepted. It is decided only once the pull request that carries this change is merged.
