@@ -367,10 +367,23 @@ class TierPageTests(unittest.TestCase):
         self.assertLess(self.page.index('<p id="decide-rule">'), self.page.index("## Start here"))
         self.assertIn("holds up the next build &#40;now S4a, FNS-005&#41;", self.page.replace(JOINER, ""))
 
+    def test_the_page_has_a_place_to_jump_to_a_code(self):
+        self.assertIn('<div id="decide-jump"></div>', self.page)
+        script = (HERE / "decide.inline.js").read_text(encoding="utf-8")
+        self.assertIn("byId('decide-jump')", script)
+
+    def test_a_short_name_is_the_record_id_in_words(self):
+        name = lambda ident: decide.short_name({"id": ident})  # noqa: E731
+        self.assertEqual(name("2026-12-06-today-mission-complete"), "Today mission complete")
+        self.assertEqual(name("2026-12-06-workout-personal-records"), "Workout personal records")
+        self.assertEqual(name("2026-12-10-fns-005-k30-refusal-of-an-id-ahead"), "FNS-005 K30 refusal of an id ahead")
+        self.assertEqual(name("2026-11-30-s4a-w1-two-phones-change-one-workout"), "S4a W1 two phones change one workout")
+        self.assertEqual(name("atlas-c-fuel"), "")
+
     def test_start_here_lists_needed_now_then_next_with_code_and_tier(self):
         start = self.page[self.page.index("## Start here"):self.page.index("## Needed now")]
         self.assertLess(start.index(f'href="#{W1}"'), start.index(f'href="#{FUEL}"'))
-        self.assertIn("S4a-W1</a> · <strong>Needed now</strong> · Does a PR count when two phones change one workout? Its",
+        self.assertIn("S4a-W1</a> · <em>Which phone wins</em> · <strong>Needed now</strong> · Does a PR count when two phones change one workout? Its",
                       start.replace(JOINER, ""))
         self.assertIn("Its answer alone frees 2 items", start.replace(JOINER, "").replace("&#46;", "."))
         self.assertNotIn(AREA, start)
@@ -384,9 +397,9 @@ class TierPageTests(unittest.TestCase):
         self.assertIn("## Needed now · 1", self.page)
 
     def test_every_card_shows_its_tier_and_code_as_a_badge(self):
-        self.assertIn(f'<p id="tier-{W1}"><strong>Needed now</strong> · S4a-W1</p>', card(self.page, W1))
+        self.assertIn(f'<p id="tier-{W1}"><strong>Needed now</strong> · S4a-W1 · <em>Which phone wins</em></p>', card(self.page, W1))
         # Not stored yet, so marked: only a stored code is fixed.
-        self.assertIn(f'<p id="tier-{FUEL}"><strong>Next</strong> · Fuel-Q1 &#40;provisional&#41;</p>', card(self.page, FUEL))
+        self.assertIn(f'<p id="tier-{FUEL}"><strong>Next</strong> · Fuel-Q1 &#40;provisional&#41; · <em>What fuel logs</em></p>', card(self.page, FUEL))
         self.assertIn(f'<p id="tier-{AREA}"><strong>Later</strong></p>', card(self.page, AREA))
 
     def test_an_area_note_says_so_and_offers_no_post_button(self):
@@ -747,6 +760,29 @@ class PendingTests(unittest.TestCase):
         self.assertIn("<strong>R2</strong>: rule R2.", words)
         self.assertIn("<strong>UUID</strong>: universally unique identifier.", words)
         self.assertIn("Under rule R2 an id that is not a lowercase universally unique identifier &#40;UUID&#41; waits", shown)
+
+    def test_a_question_in_a_pull_request_shows_the_code_it_would_be_given(self):
+        view = decide.view(ROOT, pending_snapshot(pr_with(176)))
+        question = view["pending"][0]
+        self.assertRegex(question["code"], r"^S4a-Q\d+$")
+        self.assertFalse(question["codeStored"])
+        # Never a code a card from main shows, stored or provisional.
+        main = {code for code in (decide.code_rules.assign(decide.code_rules.load(ROOT),
+                                                           decide.code_rules.contract_paths(ROOT)).values())
+                for code in [code["code"]] if code}
+        self.assertNotIn(question["code"], main)
+        shown = card(decide.page(view), PENDING_ID)
+        self.assertIn(f'<p id="tier-{PENDING_ID}"><strong>Needed now</strong> · {question["code"]} &#40;provisional&#41; · <em>What the terms page shows</em></p>', shown)
+
+    def test_a_pull_request_never_takes_a_code_a_card_from_main_shows(self):
+        main = decide.code_rules.assign(decide.code_rules.load(ROOT), decide.code_rules.contract_paths(ROOT))
+        taken = sorted(c["code"] for c in main.values() if c["code"])[0]
+        early = "2026-01-01-an-early-question"
+        record = PENDING_RECORD.format(ident=early, status="open").replace("affects: FNS-005", f"affects: FNS-005\ncode: {taken}")
+        view = decide.view(ROOT, {"answers": [], "pull_requests": [{"number": 9, "documents": {f"docs/decisions/{early}.md": record}}]})
+        question = view["pending"][0]
+        self.assertNotEqual(question["code"], taken)
+        self.assertRegex(question["code"], r"^S4a-Q\d+$")
 
     def test_main_wins_over_a_pull_request_for_the_same_id(self):
         view = decide.view(ROOT, {"answers": [answer(9103, "fixture-anders", W1, OPTION_A)], "pull_requests": [pr_with(1, ident=W1)]})

@@ -41,7 +41,11 @@
     posted: 'Opened in a new tab. Press the green button there, then come back to this tab: you are still here.',
     mine: 'You opened the answer form for this one from this device. Once posted, your answer shows under the question within a few minutes.',
     next: 'Next question nobody has answered',
-    back: 'You were last answering this question.'
+    back: 'You were last answering this question.',
+    jump: 'Jump to a question by its code',
+    jumpGo: 'Go',
+    jumpHint: 'Type a code such as Today-Q4 or S4a-W2. Every card shows its code beside its tier.',
+    jumpNone: 'No question on this page has that code.'
   };
   // Which cards he posted from, on this device only, so he finds his place again when he comes back.
   var STORE = 'decide-posted', KEEP_DAYS = 30, RETURN_HOURS = 2;
@@ -185,6 +189,43 @@
     if (tier && tier.textContent === 'Needed now') line.classList.add('decide-badge-now');
   });
 
+  // Each card's code, read from its badge ("Next · Today-Q4 · Today mission complete").
+  var byCode = {}, codes = [];
+  function squash(text) { return String(text || '').toLowerCase().replace(/\(provisional\)/g, '').replace(/[^a-z0-9]/g, ''); }
+  Array.prototype.forEach.call(article.querySelectorAll('p[id^="' + PREFIX + 'tier-"]'), function (line) {
+    var parts = (line.textContent || '').split(' \u00b7 ');
+    var code = parts.length > 1 ? parts[1].replace(/\s*\(provisional\)\s*$/, '').trim() : '';
+    var section = line.closest ? line.closest('section') : null;
+    if (!code || !section || !/^[A-Za-z][A-Za-z0-9-]*-[A-Z][0-9]{1,4}$/.test(code)) return;
+    if (!byCode[squash(code)]) { byCode[squash(code)] = {section: section, code: code}; codes.push(code); }
+  });
+  function goTo(code) {
+    var found = byCode[squash(code)];
+    if (!found) return false;
+    found.section.classList.remove('decide-hidden');
+    found.section.scrollIntoView();
+    if (history.replaceState) history.replaceState(null, '', '#' + found.code);
+    return true;
+  }
+  var jumpHost = byId('decide-jump');
+  if (jumpHost && codes.length) {
+    var jumpForm = el('form', 'decide-jump'), jumpLabel = el('label', 'decide-jump-label', TEXT.jump);
+    var jumpBox = el('input', 'decide-jump-box'), jumpList = el('datalist'), jumpButton = el('button', 'decide-copy', TEXT.jumpGo);
+    var jumpStatus = el('p', 'decide-status');
+    jumpBox.id = 'decide-jump-box'; jumpLabel.htmlFor = jumpBox.id; jumpBox.type = 'text';
+    jumpBox.autocomplete = 'off'; jumpBox.placeholder = 'Today-Q4';
+    jumpList.id = 'decide-jump-codes'; jumpBox.setAttribute('list', jumpList.id);
+    jumpStatus.setAttribute('role', 'status'); jumpButton.type = 'submit';
+    codes.slice().sort().forEach(function (code) { var option = el('option'); option.value = code; jumpList.appendChild(option); });
+    jumpForm.addEventListener('submit', function (event) {
+      event.preventDefault();
+      jumpStatus.textContent = goTo(jumpBox.value) ? '' : TEXT.jumpNone;
+    });
+    jumpForm.appendChild(jumpLabel); jumpForm.appendChild(jumpBox); jumpForm.appendChild(jumpButton);
+    jumpForm.appendChild(jumpList); jumpForm.appendChild(el('p', 'decide-hint', TEXT.jumpHint)); jumpForm.appendChild(jumpStatus);
+    jumpHost.appendChild(jumpForm);
+  }
+
   // "Not answered by anyone yet"
   var filterHost = byId('decide-filter'), real = cards.filter(function (c) { return !c.practice; });
   if (filterHost && real.length) {
@@ -222,7 +263,13 @@
   // A short address (#question-id) opens the same card as the full one.
   var wanted = '';
   try { wanted = decodeURIComponent((location.hash || '').slice(1)); } catch (error) { wanted = ''; }   // "#%" is not an address
-  if (wanted && wanted.indexOf(PREFIX) !== 0 && /^[a-z0-9-]+$/.test(wanted)) {
+  if (wanted && wanted.indexOf(PREFIX) !== 0 && !byId(wanted) && byCode[squash(wanted)]) {
+    // A code in the address (#Today-Q4) opens that card.
+    var coded = function () { goTo(wanted); };
+    coded();
+    window.addEventListener('load', coded, {once: true});
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(coded);
+  } else if (wanted && wanted.indexOf(PREFIX) !== 0 && /^[a-z0-9-]+$/.test(wanted)) {
     var target = byId(wanted);
     // The page above the card settles after this runs (fonts, the controls of earlier cards),
     // so go to the card now and again once it has.

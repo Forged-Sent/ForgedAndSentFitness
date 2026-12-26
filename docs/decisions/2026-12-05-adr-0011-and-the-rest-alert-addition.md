@@ -2,14 +2,17 @@
 kind: decision
 decision_id: 2026-12-05-adr-0011-and-the-rest-alert-addition
 title: Is ADR-0011 (rest alert notifications), with its proposed addition to FNS-004, approved for the pilot?
-status: open
-decided_on:
+status: decided
+decided_on: 2026-12-26
 decided_by: maintainer
 recorded_from: the overnight run of 2026-12-05, from the Atlas item adr-0011
 affects: ADR-0011, FNS-004
 supersedes: none
 atlas_item: adr-0011
 code: Workout-Q1
+option: B
+proposed_by: sfcsmithc-afk
+answer_number: 222
 ---
 
 ## Question
@@ -42,7 +45,9 @@ The rest timer alerts at zero with a scheduled local notification, built in pull
 
 ## Answer
 
-Not answered yet.
+**B.** Approve ADR-0011 and the addition for Android now, with these named changes, and their iOS part only after it has run on an iPhone: the way to the "Alarms & reminders" setting moves onto the "alerts are off" line, as he first asked; the app also listens for the setting being switched on, to set the alert of a running rest again as an exact one; and the High finding of the third review of #106 (post the alert first, take the alarm back second) is fixed first.
+
+Proposed by sfcsmithc-afk in [answer 222](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/222). Accepted by the maintainer on 2026-12-26.
 
 ## Consequences
 
@@ -53,3 +58,5 @@ Approving this record does not approve the ADR or the contract by itself. After 
 ## Source
 
 ADR-0011 and its status line; the proposed section of `docs/features/workout-logging/feature.md`; the work-board row; and pull request #106's description: its "Your call" items 1 (the way to the setting), 3 (no receiver for the setting being switched on) and 5 (iOS heard twice), and its third review (one High, five Medium, one Low, none addressed). `git log` shows no change to `mobile/lib/src/alerts/local_notification_rest_alerts.dart` or `rest_alert_keeper.dart` on `main` since #106. Written as an open record by the overnight run of 2026-12-05 (decision D1 of that day), branch `claude/open-questions-seven`, for the Atlas item `adr-0011`.
+
+Recorded on 2026-12-26 by the workflow `decision-record.yml` from [answer 222](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/222), which sfcsmithc-afk posted and the maintainer accepted. It is decided only once the pull request that carries this change is merged.

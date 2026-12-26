@@ -2,14 +2,17 @@
 kind: decision
 decision_id: 2026-12-06-today-my-creed
 title: What is the My Creed box on Today, and where is his creed kept?
-status: open
-decided_on:
+status: decided
+decided_on: 2026-12-26
 decided_by: maintainer
 recorded_from: the overnight run of 2026-12-06, drafting Today's remaining cards and boxes as a proposed section of FNS-002
 affects: FNS-002
 supersedes: none
 atlas_item: c-today-creed
 code: Today-Q5
+option: A
+proposed_by: sfcsmithc-afk
+answer_number: 239
 ---
 
 ## Question
@@ -42,7 +45,9 @@ Today shows the box the app labels "My Mission" (v254's name; `seed/tasks.json` 
 
 ## Answer
 
-Not answered yet.
+**A.** The box opens his creed, one sentence he writes on the box itself, kept on his phone and private; he reads it and taps to check the box.
+
+Proposed by sfcsmithc-afk in [answer 239](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/239). Accepted by the maintainer on 2026-12-26.
 
 ## Consequences
 
@@ -53,3 +58,5 @@ This record does not decide the Profile, the Stand Firm creed card (proposed in 
 ## Source
 
 FNS-002 (Today's seven boxes); Q5 on the Decisions page; `seed/tasks.json` (`t_motto`: "My Creed", "Say it today"); the prototype v254 (`openMotto`, `drawReady` in `versions/app-v254.html` on branch `app/v241-bold`), described here and not decided. Written as an open record by the overnight run of 2026-12-06 (decisions D1 and D4 of 2026-12-05), branch `claude/contract-today`.
+
+Recorded on 2026-12-26 by the workflow `decision-record.yml` from [answer 239](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/239), which sfcsmithc-afk posted and the maintainer accepted. It is decided only once the pull request that carries this change is merged.

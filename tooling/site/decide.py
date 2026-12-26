@@ -19,6 +19,7 @@ from content import REPO_URL, cell
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "decide"))
 import answers as answer_rules  # noqa: E402
+import codes as code_rules  # noqa: E402
 import effects as decision_effects  # noqa: E402
 import glossary  # noqa: E402
 import pending as pending_source  # noqa: E402
@@ -167,10 +168,34 @@ def pending_questions(root: Path, snapshot: dict, data: dict) -> list[dict]:
     several pull requests is one entry, with the words of the newest of them.
     """
     found = pending_source.from_documents(snapshot.get("pull_requests") or [], _main_ids(root, data))
+    shown = pending_codes(root, list(found.values()))
     for question in found.values():
         question["tier"], question["tierReason"] = _tier_by_contract(question["affects"], data)
+        given = shown.get(question["id"]) or {}
+        question["code"], question["codeStored"] = given.get("code", ""), bool(given.get("stored"))
     rank = {tier: n for n, tier in enumerate(priority.TIERS)}
     return sorted(found.values(), key=lambda q: (rank[q["tier"]], -len(q["numbers"]), q["id"]))
+
+
+def pending_codes(root: Path, questions: list[dict]) -> dict[str, dict]:
+    """A short code for each question still in a pull request, as codes.py would give it once it lands.
+
+    Main's codes come first and are kept as they are shown, stored or not, so a question still in
+    a pull request takes the next number after them and never a code a card from main shows.
+    """
+    try:
+        main = code_rules.load(root)
+        contracts = code_rules.contract_paths(root)
+    except OSError:
+        return {}
+    given = code_rules.assign(main, contracts)
+    held = [{**record, "code": (given.get(record["id"]) or {}).get("code") or record.get("code", "")} for record in main]
+    # A code a pull request stores is kept only when no card from main shows it: main's card keeps its own.
+    shown = {record["code"] for record in held if record["code"]}
+    extra = [{"id": q["id"], "status": "open", "affects": q["affects"], "practice": False,
+              "code": "" if q.get("code", "") in shown else q.get("code", "")} for q in questions]
+    result = code_rules.assign(held + extra, contracts)
+    return {q["id"]: result[q["id"]] for q in questions if q["id"] in result}
 
 
 def contracts_waiting(data: dict) -> list[dict]:
@@ -286,11 +311,41 @@ def shown_code(card: dict) -> str:
     return card["code"] + ("" if card.get("codeStored") else " (provisional)")
 
 
+_UPPER = re.compile(r"(?:[a-z]\d+[a-z]?|ai|adr|pr|prs|uuid|fns)\Z")
+
+
+def short_name(card: dict) -> str:
+    """The few words people use for a question: its record's id without the date, as words.
+
+    "2026-12-06-today-mission-complete" is "Today mission complete", "...-s4a-w2-two-phones" is
+    "S4a W2 two phones". A question with no record has no short name: its title is its name.
+    """
+    ident = str(card.get("id") or "")
+    if not record_reader.DECISION_ID.fullmatch(ident):
+        return ""
+    words = ident[11:].split("-")
+    out = []
+    for word in words:
+        if out and out[-1] == "FNS" and word.isdigit():
+            out[-1] = f"FNS-{word}"
+            continue
+        if word in ("prs",):
+            out.append("PRs")
+        elif _UPPER.fullmatch(word):
+            out.append(word.upper() if not re.fullmatch(r"[a-z]\d+[a-z]", word) else word[0].upper() + word[1:])
+        else:
+            out.append(word)
+    text = " ".join(out)
+    return text[:1].upper() + text[1:]
+
+
 def badge(card: dict) -> str:
-    """The tier and the short code, as the card, Start here and the Atlas show them."""
+    """The tier, the short code and the short name, as the card, Start here and the Atlas show them."""
     parts = [f"<strong>{cell(priority.LABELS[card['tier']])}</strong>"] if card.get("tier") else []
     if card.get("code"):
         parts.append(cell(shown_code(card)))
+    if short_name(card):
+        parts.append(f"<em>{cell(short_name(card))}</em>")
     return " · ".join(parts)
 
 
@@ -470,7 +525,9 @@ def pending_html(question: dict, terms: list[dict] | None = None) -> str:
     tier = cell(priority.LABELS[question["tier"]])
     parts = [f"<strong>{tier}</strong>"]
     if question.get("code"):
-        parts.append(cell(question["code"]))
+        parts.append(cell(shown_code(question)))
+    if short_name(question):
+        parts.append(f"<em>{cell(short_name(question))}</em>")
     links = ", ".join(f'<a href="{REPO_URL}/pull/{n}">#{n}</a>' for n in question["numbers"])
     out = [f'<section id="{ident}">', f'<p id="tier-{ident}">{" · ".join(parts)}</p>',
            f"<h3>{cell(plain(question['title']))}</h3>"]
@@ -536,6 +593,8 @@ def page(data: dict, fixtures: bool = False) -> str:
                  + " worded in a proposed change Chad has not approved yet. They can be answered too."
                  if data.get("pending") else "") + "</p>"]
     # "Only the questions nobody has answered" cannot be offered when that is not known.
+    # Where the page's script puts "Jump to a question": type a code such as Today-Q4 and go to its card.
+    lines += ['<div id="decide-jump"></div>']
     lines += ([] if data.get("unread") else ['<div id="decide-filter"></div>']) + [""]
     lines += contracts_html(data.get("contracts") or [])
     start = data.get("start") or []
@@ -545,8 +604,9 @@ def page(data: dict, fixtures: bool = False) -> str:
                   "answer alone frees something in the Atlas.</p>", '<ol id="decide-start">']
         for card in start:
             alone = (f" Its answer alone frees {plural(card['unblocksAlone'], 'item')}." if card.get("unblocksAlone") else "")
-            lines.append(f'<li><a href="#{card["id"]}">{cell(shown_code(card) or card["title"])}</a> · '
-                         f'{badge({**card, "code": ""})} · {cell(card["title"].rstrip())}'
+            name = f' · <em>{cell(short_name(card))}</em>' if short_name(card) else ""
+            lines.append(f'<li><a href="#{card["id"]}">{cell(shown_code(card) or card["title"])}</a>{name} · '
+                         f'{badge({**card, "code": "", "id": ""})} · {cell(card["title"].rstrip())}'
                          f'{"" if card["title"].rstrip()[-1:] in ".?!" else "."}{cell(alone)}</li>')
         lines += ["</ol>", ""]
     for tier in priority.TIERS:

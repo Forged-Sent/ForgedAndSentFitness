@@ -7,7 +7,7 @@ owner: maintainer
 source_ref: claude/contract-profile
 source_sha: 4f26f6e301be26dc37a7162fbe8d34181a47e719
 approved_by: none
-test_plan: rules tests in the emulator that another member reads only the fields the visibility record allows and never a private field; a man of another group and a signed-out client read nothing; PRs as the PR record decides (worked out from stored sets with close and reopen on a real SQLite file, or typed lifts with entry tests and the sharing it chooses); unsharing a field and leaving the group remove what others read, in rules tests; a rules test that the man cannot write his shared projection himself; a rules test that two men who share a second group, after one leaves the first, cannot read each other through the first group's path; progress photos and weigh-ins kept as their record says and removed with his data; the mission line shown to others only as its record says; widget tests for his own profile and another man's; text scale 1.3 and 390 by 844 golden images in dark and light
+test_plan: rules tests in the emulator that another member reads only the fields the visibility record allows and never a private field; a man of another group and a signed-out client read nothing; PRs as the PR record decides (worked out from stored sets with close and reopen on a real SQLite file, or typed lifts with entry tests and the sharing it chooses); unsharing a field and leaving the group remove what others read, in rules tests; a rules test that the man cannot write his shared projection himself; a rules test that two men who share a second group, after one leaves the first, cannot read each other through the first group's path; progress photos and weigh-ins kept as their record says and removed with his data; the mission line shown to every member of his group and to no one outside it, as its record decided; widget tests for his own profile and another man's; text scale 1.3 and 390 by 844 golden images in dark and light
 verified_tests: none
 implementation_paths: none
 verification: none
@@ -39,7 +39,7 @@ Proposed acceptance:
 2. **Personal records.** Which records are his PRs, and who sees them, is **BLOCKED** on record `2026-12-05-profile-personal-records`.
 3. **Another man's profile.** What a brother sees is **BLOCKED** on record `2026-12-05-profile-what-others-see`. Whatever is chosen, it never shows a private field (the list in `AGENTS.md`), a per-category breakdown, or anything from which his faith participation per day can be read (Q2, ADR-0009).
 4. **Progress photos and weigh-ins.** Whether they are in the pilot and where they are kept is **BLOCKED** on record `2026-12-05-profile-progress-photos`. They are never seen by anyone but him.
-5. **The mission line.** Who sees it is **BLOCKED** on record `2026-12-05-profile-mission-line`.
+5. **The mission line.** Decided by [`2026-12-05-profile-mission-line`](../../decisions/2026-12-05-profile-mission-line.md) (A, 2026-12-26): his group always sees it, as in the prototype, and the box where he writes it tells him so before he writes. It is a shared field, not a private one, and is part of his shared profile; it is the one field shared without a per-item choice, an exception to ADR-0009 that the ADR now records. It is also shown on Today (FNS-002). A man of another group never sees it.
 6. **Invite** belongs to joining a group (S4b, B6); this contract draws no invite of its own.
 7. **Out of scope:** Paul and Timothy (archived, D3a of 2026-11-30); the Bold Step (Q1); points for recruiting.
 
@@ -77,4 +77,3 @@ Proposed acceptance:
 | Which PRs does the app keep, and who sees them? | `2026-12-05-profile-personal-records` | Lift PRs |
 | What does another man see on a profile? | `2026-12-05-profile-what-others-see` | Another man's profile, its rules |
 | Progress photos and weigh-ins: in the pilot, and where kept? | `2026-12-05-profile-progress-photos` | Progress photos, private |
-| Who sees the mission line? | `2026-12-05-profile-mission-line` | The mission line on Today and the profile |

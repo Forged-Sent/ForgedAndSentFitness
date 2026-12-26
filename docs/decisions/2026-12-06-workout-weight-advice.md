@@ -2,14 +2,17 @@
 kind: decision
 decision_id: 2026-12-06-workout-weight-advice
 title: Does the workout page suggest what weight to lift today?
-status: open
-decided_on:
+status: decided
+decided_on: 2026-12-26
 decided_by: maintainer
 recorded_from: the overnight run of 2026-12-06, drafting the rest of the workout page as a proposed section of FNS-004
 affects: FNS-004, FNS-008
 supersedes: none
 atlas_item: c-workout-advice
 code: Workout-Q20
+option: A
+proposed_by: sfcsmithc-afk
+answer_number: 253
 ---
 
 ## Question
@@ -44,7 +47,9 @@ B and C are built only with that progression feature's own contract, and if FNS-
 
 ## Answer
 
-Not answered yet.
+**A.** No suggestion: last time stands beside each set, as built; progression waits for a contract of its own.
+
+Proposed by sfcsmithc-afk in [answer 253](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/253). Accepted by the maintainer on 2026-12-26.
 
 ## Consequences
 
@@ -55,3 +60,5 @@ This record does not decide FNS-008's check-in or lighter session, the after-wor
 ## Source
 
 FNS-004's rule U3 and "Nothing about the body"; FNS-007 and FNS-008 in pull request #109 (each lists progression from the log as out of scope); the prototype v254 (`lastTimeEl`, the reps-left question and the after-workout card in `drawWorkoutPageNow`, in `versions/app-v254.html` on branch `app/v241-bold`), described here and not decided. Written as an open record by the overnight run of 2026-12-06 (decisions D1 and D4 of 2026-12-05), branch `claude/contract-workout-area`.
+
+Recorded on 2026-12-26 by the workflow `decision-record.yml` from [answer 253](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/253), which sfcsmithc-afk posted and the maintainer accepted. It is decided only once the pull request that carries this change is merged.
