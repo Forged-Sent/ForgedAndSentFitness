@@ -8,6 +8,10 @@ abstract final class DayItems {
   /// Checked by finishing a workout session, never by a tap on the box.
   /// It is filed under the day the session was started on.
   static const String workout = 'workout';
+
+  /// Checked by "Mark complete" under his creed, on the page the My Mission
+  /// box opens (record `2026-12-06-today-my-creed`, choice A).
+  static const String creed = 'creed';
 }
 
 /// One tap that checks or clears a box. Events are only ever added: an undo

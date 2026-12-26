@@ -361,6 +361,13 @@ flutter test integration_test/rest_restart_1_start_test.dart -d $SIM --no-uninst
 flutter test integration_test/rest_restart_2_verify_test.dart -d $SIM
 ```
 
+Added on 2026-12-26, not run on a Mac yet: his creed on the My Mission box. Remove the app first, and run both on one day:
+
+```bash
+flutter test integration_test/creed_restart_1_write_test.dart -d $SIM --no-uninstall
+flutter test integration_test/creed_restart_2_verify_test.dart -d $SIM
+```
+
 Added on 2026-12-13, not run yet: "Finish now" and "Discard" on Train's "Workout in progress" card, each after a kill. Two pairs; the first file of each starts a workout on a lifting day, the second ends it from the card the next day (the app's clock moves; run both files of a pair on one real day):
 
 ```bash

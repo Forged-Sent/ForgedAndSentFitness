@@ -519,13 +519,18 @@ void main() {
     });
 
     test(
-      'the devotional and the workout are the boxes that can be checked',
+      'the devotional, his creed and the workout are the boxes that can be checked',
       () {
         final active = content.boxes.where((box) => box.active).toList();
 
-        expect(active.map((box) => box.id), <String>['t_devo', 't_workout']);
+        expect(active.map((box) => box.id), <String>[
+          't_devo',
+          't_motto',
+          't_workout',
+        ]);
         expect(active.map((box) => box.item), <String>[
           DayItems.devotional,
+          DayItems.creed,
           DayItems.workout,
         ]);
       },

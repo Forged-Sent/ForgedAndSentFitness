@@ -45,6 +45,35 @@ void main() {
       );
     }, skip: skip);
 
+    testWidgets('his creed, written and still to be written, $name', (
+      tester,
+    ) async {
+      await pumpApp(tester, themeMode: themeMode, clock: clock());
+      await showBox(tester, 't_motto');
+      await tester.tap(box('t_motto'));
+      await tester.pumpAndSettle();
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('goldens/creed_writing_$name.png'),
+      );
+      await typeInto(
+        tester,
+        find.descendant(
+          of: find.byKey(const ValueKey<String>('fs-creed-box')),
+          matching: find.byType(TextField),
+        ),
+        'Lead my family and train men who train others.',
+      );
+      await tapVisible(
+        tester,
+        find.byKey(const ValueKey<String>('fs-creed-save')),
+      );
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('goldens/creed_$name.png'),
+      );
+    }, skip: skip);
+
     testWidgets('Today\'s boxes with the devotional done, $name', (
       tester,
     ) async {

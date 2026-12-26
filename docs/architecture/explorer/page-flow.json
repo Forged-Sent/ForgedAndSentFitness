@@ -380,7 +380,7 @@
       "type": "decision",
       "label": "What the My Creed box is, and where his creed is kept",
       "waitingOn": "maintainer-decision",
-      "detail": "Three choices: a sentence he writes on the box, kept on his phone; a plain check with no words kept; or the box stays faded for now.",
+      "detail": "Decided 2026-12-26: A, a sentence he writes on the box, kept on his phone and private. The others were a plain check with no words kept, and the box staying faded.",
       "prompts": [
         "p17"
       ],
@@ -2195,8 +2195,8 @@
       "group": "today",
       "availability": "implemented",
       "outcome": "See today's mission and what he has done today.",
-      "gap": "Two of the seven daily boxes work. Five are drawn faded and say 'Not active yet', and the cards around them are not built.",
-      "nextAction": "Answer the eight open records of the proposed Today section (My Creed, first orders, habits, grace, sitting out, weigh-in, photos, a full day), then approve the section or change it; the Hydrate, Calories, Rally Call and Steps boxes wait on their own contracts.",
+      "gap": "Three of the seven daily boxes work. Four are drawn faded and say 'Not active yet', and the cards around them are not built.",
+      "nextAction": "Answer the open records of the proposed Today section (first orders, habits, grace, sitting out, weigh-in, photos, a full day), then approve the section or change it; the Hydrate, Calories, Rally Call and Steps boxes wait on their own contracts.",
       "waitingOn": "maintainer-decision",
       "items": [
         {
@@ -2361,10 +2361,16 @@
         },
         {
           "label": "My Creed box",
-          "state": "remaining",
-          "blockedBy": [
-            "c-today",
-            "c-today-creed"
+          "state": "built",
+          "tests": [
+            {
+              "path": "mobile/test/features/today/creed_test.dart",
+              "contains": "checks the box, the ring and Spirit count it, "
+            },
+            {
+              "path": "mobile/integration_test/creed_restart_2_verify_test.dart",
+              "contains": "after the app was killed and started again, his creed and the "
+            }
           ]
         },
         {
