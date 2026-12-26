@@ -116,6 +116,55 @@ void main() {
     });
   }
 
+  testWidgets('the app is in the look he taps at once, while it is still being '
+      'saved, and goes back to the last saved one if that fails', (
+    tester,
+  ) async {
+    final settings = _Settings(appearance: Appearance.light);
+    await pumpApp(
+      tester,
+      store: _storeWith(settings),
+      themeMode: ThemeMode.system,
+    );
+    await openSettings(tester);
+    void expectShown(Appearance choice, Brightness look) {
+      expect(_look(tester), look);
+      for (final other in Appearance.values) {
+        expect(
+          tester.widget<FsButton>(_choice(other)).selected,
+          other == choice,
+          reason: other.name,
+        );
+      }
+    }
+
+    var held = settings.held = Completer<void>();
+    await tapVisible(tester, _choice(Appearance.dark));
+    expectShown(Appearance.dark, Brightness.dark);
+    settings.failWrites = true;
+    held.complete();
+    await tester.pumpAndSettle();
+    expectShown(Appearance.light, Brightness.light);
+
+    // The same after one that was saved since the app was opened.
+    settings
+      ..held = null
+      ..failWrites = false;
+    await tapVisible(tester, _choice(Appearance.dark));
+    held = settings.held = Completer<void>();
+    await tapVisible(tester, _choice(Appearance.light));
+    expectShown(Appearance.light, Brightness.light);
+    settings.failWrites = true;
+    held.complete();
+    await tester.pumpAndSettle();
+    expectShown(Appearance.dark, Brightness.dark);
+    settings.held = null;
+    expect(
+      await tester.runAsync(() => settings.watchAppearance().first),
+      Appearance.dark,
+    );
+  });
+
   testWidgets('a choice that cannot be saved changes nothing and says so; '
       'one saved after it leaves no notice', (tester) async {
     final settings = _Settings(appearance: Appearance.dark)..failWrites = true;
@@ -337,7 +386,7 @@ void main() {
   });
 
   testWidgets('if his choice can be read at the start and not after it, the '
-      'app follows the phone', (tester) async {
+      'app stays in it', (tester) async {
     tester.platformDispatcher.platformBrightnessTestValue = Brightness.light;
     addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
     await tester.pumpWidget(
@@ -354,7 +403,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(
       Theme.of(tester.element(find.byType(Navigator).first)).brightness,
-      Brightness.light,
+      Brightness.dark,
     );
   });
 
@@ -496,6 +545,32 @@ void main() {
       expect(_look(tester), look);
       expect(tester.widget<FsButton>(_choice(choice)).selected, isTrue);
     }
+    // The read is answered at last, with what was stored before he chose.
+    reads.add(Appearance.dark);
+    await tester.pumpAndSettle();
+    expect(_look(tester), Brightness.light);
+    expect(tester.widget<FsButton>(_choice(Appearance.light)).selected, isTrue);
+  });
+
+  testWidgets('when the first read was given up, the app takes the stored look '
+      'once the read it makes itself is answered', (tester) async {
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.light;
+    addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+    final settings = _Settings()..silentReads = StreamController<Appearance>();
+    final store = _storeWith(settings);
+    final start = await tester.runAsync(
+      () => startAppearance(store, wait: const Duration(milliseconds: 20)),
+    );
+    expect(start, Appearance.phone);
+    final reads = settings.silentReads = StreamController<Appearance>();
+    addTearDown(reads.close);
+    await pumpApp(tester, store: store, themeMode: ThemeMode.system);
+    await openSettings(tester);
+    expect(_look(tester), Brightness.light);
+    reads.add(Appearance.dark);
+    await tester.pumpAndSettle();
+    expect(_look(tester), Brightness.dark);
+    expect(tester.widget<FsButton>(_choice(Appearance.dark)).selected, isTrue);
   });
 
   testWidgets('a screen reader hears which look is chosen and can change it', (

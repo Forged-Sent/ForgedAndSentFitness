@@ -1,6 +1,6 @@
 # Settings design (proposed)
 
-Design page for [FNS-015](requirements.md). **Proposed, not approved, and not built, apart from appearance.** Everything here is a proposal for the implementing pull requests to confirm or change in review.
+Design page for [FNS-015](requirements.md). **Proposed, not approved, and not built, apart from appearance.** Appearance is decided (record `2026-12-06-settings-appearance`, B). Everything else here is a proposal for the implementing pull requests to confirm or change in review.
 
 ## Shape
 

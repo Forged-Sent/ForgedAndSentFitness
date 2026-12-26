@@ -7,7 +7,7 @@ owner: maintainer
 source_ref: claude/contract-settings
 source_sha: c41f76bf58667cdd192d6ed76d9919624f31e3a6
 approved_by: none
-test_plan: a Settings section is drawn only when the feature it serves is built, so no row does nothing, checked on every section; each section opens the page or setting its own contract describes; appearance kept across close and reopen if its record chooses it; a reminder scheduled, moved and cancelled with a controlled clock and a change of time zone, if its record chooses one; the download in Settings holds each built area's part and nothing of another man, if its record chooses one download there; the Crossway notice and the preview points switch unchanged; screen reader labels and text scale 1.3 on every section
+test_plan: a Settings section is drawn only when the feature it serves is built, so no row does nothing, checked on every section; each section opens the page or setting its own contract describes; appearance kept across close and reopen; a reminder scheduled, moved and cancelled with a controlled clock and a change of time zone, if its record chooses one; the download in Settings holds each built area's part and nothing of another man, if its record chooses one download there; the Crossway notice and the preview points switch unchanged; screen reader labels and text scale 1.3 on every section
 verified_tests: mobile/test/features/settings/appearance_test.dart, mobile/test/features/settings/settings_repository_test.dart
 implementation_paths: mobile/lib/src/features/settings/domain/appearance.dart, mobile/lib/src/features/settings/presentation/appearance_card.dart
 verification: none
@@ -15,7 +15,7 @@ verification: none
 
 # Settings: the rest of the page
 
-**Proposed and not approved. Appearance is decided and built** (see "Appearance" below); the rest is not built. Drafted by Claude in the overnight run of 2026-12-06 with prompt P08's method, as the maintainer's decision D4 of 2026-12-05 asks: a proposal whose open questions are decision records. Companion pages: [design](design.md) and [tasks](tasks.md). Nothing here is decided until the maintainer approves this contract; each open question is decided only by its record.
+**Proposed and not approved. Appearance is decided and built** (see "Appearance" below); the rest is not built. Drafted by Claude in the overnight run of 2026-12-06 with prompt P08's method, as the maintainer's decision D4 of 2026-12-05 asks: a proposal whose open questions are decision records. Companion pages: [design](design.md) and [tasks](tasks.md). But for appearance, nothing here is decided until the maintainer approves this contract; each open question is decided only by its record.
 
 This contract covers the Atlas item `c-settings`: the sections of Settings that are not built. Settings today is built under FNS-002 (Today and the devotional) and holds the preview points switch (Q5), the way into the journal (FNS-003), the scripture credits and the way to Build status. Those stay as FNS-002 and FNS-003 describe them; this contract does not change them.
 
@@ -66,9 +66,9 @@ Proposed acceptance:
 **Decided by the maintainer on 2026-12-26:** choice B of [`2026-12-06-settings-appearance`](../../decisions/2026-12-06-settings-appearance.md), a choice of Dark, Light or follow the phone, kept on this phone. It is built. The rest of this contract stays proposed.
 
 - Settings' first card, "Appearance", offers Dark, Light and Follow the phone. The app follows the phone until he chooses, as it does today.
-- The app changes once the phone has stored his choice. If it cannot be stored, nothing changes and the card says so, also if he had left Settings meanwhile.
-- It is read before the first frame, so the app does not open in the other look first. If it cannot be read, the app follows the phone. If it has not been read after 3 seconds, the app opens all the same, following the phone, gives that read up, and takes his look when its next read is answered: only then can he see it change after it opened.
-- If the stored choice cannot be read or does not come, a choice he makes and that is saved is the look of the app until it is closed.
+- The app changes at once, while the phone stores his choice. If it cannot be stored, the app goes back to the last look that was, and the card says so, also if he had left Settings meanwhile.
+- It is read before the first frame, so the app does not open in the other look first. If it cannot be read, the app follows the phone. If it has not been read after 3 seconds, the app opens all the same, following the phone, gives that read up, and takes his look when its next read is answered, so he may see it change just after it opened.
+- What he chose since the app was opened comes before anything read from the phone. If the read after the start fails, the app stays in the look it was started with.
 - The card says "Kept on this phone." where the settings are kept, and "Kept until the app is closed." where they are not, as in the web preview.
 - It is one row in the settings table the phone already has. The database does not change. The app sends it nowhere, so a new install starts at Follow the phone, unless the phone's own backup puts the old data back; that was not tried.
 

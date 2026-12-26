@@ -883,7 +883,7 @@ flowchart LR
 
 ### mobile/lib/src/features/settings/presentation/appearance_card.dart
 
-- class AppearanceSave
+- class AppearanceChooser
 - fn choose()
 - class AppearanceCard
 - fn build()
