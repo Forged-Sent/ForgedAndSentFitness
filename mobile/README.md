@@ -124,6 +124,19 @@ The first starts today's workout, adds two sets to the first lift, logs the seco
 
 It passed on 2026-11-22 on `FS_S1_Restart_API_36`, a Sunday, with the clock moved to Monday.
 
+## The added-exercise restart test
+
+Two files prove that an exercise he added during a workout survives the app being killed. They are run like the workout restart test, with the same clock, and start with the app not installed.
+
+```sh
+flutter test integration_test/workout_exercise_restart_1_add_test.dart -d <device id> --no-uninstall
+flutter test integration_test/workout_exercise_restart_2_verify_test.dart -d <device id>
+```
+
+The first starts today's workout, adds two exercises from the library, logs a set of the second and removes the first, which is empty, and checks the database file. The second starts a new process, expects the second exercise in its place, marked "Added by you", with the set he logged and no "Remove exercise", clears the set, removes the exercise and checks the file again. It uninstalls the app.
+
+It passed on 2026-12-15 on `FS_S1_Restart_API_36`, a Tuesday, with the clock moved to Wednesday.
+
 ## The upgrade test
 
 Three files prove that this build can be installed over the one before it: a database at schema version 2 (the day's boxes and the journal) becomes this build's version, 4 (the workout tables, and the superset mark a session keeps), with nothing lost. Part 1 runs from a checkout of the older build, so it is copied there first; it uses only what both builds have.

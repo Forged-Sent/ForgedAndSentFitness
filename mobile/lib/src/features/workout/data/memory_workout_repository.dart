@@ -125,7 +125,17 @@ class MemoryWorkoutRepository implements WorkoutRepository {
       startUtcOffset: session.startedAt.timeZoneOffset,
       finishEventId: session.finishEventId,
       superset: List<int>.unmodifiable(session.superset),
-      exercises: List<SessionExercise>.unmodifiable(session.exercises),
+      // What a session starts with is the plan's, whatever the caller says.
+      exercises: List<SessionExercise>.unmodifiable(<SessionExercise>[
+        for (final exercise in session.exercises)
+          _copyExercise(
+            exercise,
+            restBaseSeconds: exercise.restBaseSeconds,
+            restEndsAtUtc: exercise.restEndsAtUtc,
+            restPausedSeconds: exercise.restPausedSeconds,
+            added: false,
+          ),
+      ]),
     );
     _sessions.add(started);
     _changes.add(null);
@@ -235,6 +245,80 @@ class MemoryWorkoutRepository implements WorkoutRepository {
         ]);
         return true;
       }
+    }
+    return false;
+  });
+
+  @override
+  Future<bool> addExercise(String sessionId, SessionExercise exercise) =>
+      _inTurn(() async {
+        final index = _sessions.indexWhere((s) => s.id == sessionId);
+        // A finished session is locked.
+        if (index < 0 || _sessions[index].finished) return false;
+        final session = _sessions[index];
+        if (exercise.sets.isEmpty || exercise.sets.length > maxSets) {
+          return false;
+        }
+        if (session.exercises.any((e) => e.movementId == exercise.movementId)) {
+          return false;
+        }
+        // An id is the only key of an exercise, and of a set.
+        final setIds = <String>{for (final set in exercise.sets) set.id};
+        final taken =
+            setIds.length != exercise.sets.length ||
+            _sessions.any(
+              (s) => s.exercises.any(
+                (e) =>
+                    e.id == exercise.id ||
+                    e.sets.any((set) => setIds.contains(set.id)),
+              ),
+            );
+        if (taken) return false;
+        var position = 0;
+        for (final other in session.exercises) {
+          if (other.position >= position) position = other.position + 1;
+        }
+        _sessions[index] = _withExercises(session, <SessionExercise>[
+          ...session.exercises,
+          SessionExercise(
+            id: exercise.id,
+            position: position,
+            movementId: exercise.movementId,
+            name: exercise.name,
+            prescription: exercise.prescription,
+            measure: exercise.measure,
+            weightMode: exercise.weightMode,
+            restBaseSeconds: exercise.restBaseSeconds,
+            sets: List<SessionSet>.unmodifiable(<SessionSet>[
+              for (var i = 0; i < exercise.sets.length; i++)
+                SessionSet(
+                  id: exercise.sets[i].id,
+                  position: i,
+                  target: exercise.sets[i].target,
+                ),
+            ]),
+            added: true,
+          ),
+        ]);
+        _changes.add(null);
+        return true;
+      });
+
+  @override
+  Future<bool> removeExercise(String exerciseId) => _inTurn(() async {
+    for (var i = 0; i < _sessions.length; i++) {
+      final session = _sessions[i];
+      // A finished session is locked.
+      if (session.finished) continue;
+      final found = session.exercises.where((e) => e.id == exerciseId);
+      if (found.isEmpty) continue;
+      if (!found.first.canBeRemoved) return false;
+      _sessions[i] = _withExercises(session, <SessionExercise>[
+        for (final exercise in session.exercises)
+          if (exercise.id != exerciseId) exercise,
+      ]);
+      _changes.add(null);
+      return true;
     }
     return false;
   });
@@ -466,6 +550,7 @@ class MemoryWorkoutRepository implements WorkoutRepository {
     required DateTime? restEndsAtUtc,
     required int? restPausedSeconds,
     List<SessionSet>? sets,
+    bool? added,
   }) => SessionExercise(
     id: exercise.id,
     position: exercise.position,
@@ -478,6 +563,7 @@ class MemoryWorkoutRepository implements WorkoutRepository {
     restEndsAtUtc: restEndsAtUtc,
     restPausedSeconds: restPausedSeconds,
     sets: List<SessionSet>.unmodifiable(sets ?? exercise.sets),
+    added: added ?? exercise.added,
   );
 
   /// The current value at once, then again after every change.

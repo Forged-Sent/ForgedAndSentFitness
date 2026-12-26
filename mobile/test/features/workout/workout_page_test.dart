@@ -680,6 +680,123 @@ void main() {
       );
     });
 
+    for (final refused in <bool>[false, true]) {
+      testWidgets('a change that reaches a set box after the tap on Finish, '
+          'while "Finish anyway" is still being asked'
+          '${refused ? ', and that the store would refuse' : ''}: it is '
+          'not taken, and the workout is locked as it was checked', (
+        tester,
+      ) async {
+        final app = await pumpApp(tester, clock: TestClock(liftingEvening));
+        await openTodaysWorkout(tester);
+        await startWorkout(tester);
+        await typeNumber(tester, repsField(0, 0), '5');
+        await typeNumber(tester, weightField(0, 0), '135');
+        // The box's own callbacks, as the phone holds them before the tap.
+        TextField box(Finder field) => tester.widget<TextField>(
+          find.descendant(
+            of: field,
+            matching: find.byType(TextField),
+            matchRoot: true,
+          ),
+        );
+        final lateReps = box(repsField(0, 1)).onChanged!;
+        final lateWeight = box(weightField(0, 0)).onChanged!;
+        await showOnWorkoutPage(tester, finishWorkoutButton);
+        await tester.tap(finishWorkoutButton);
+        await tester.pumpAndSettle();
+        final anyway = find.byKey(const ValueKey<String>('fs-finish-anyway'));
+        expect(anyway, findsOneWidget);
+
+        final workouts = app.store.workouts as TestWorkoutRepository;
+        workouts.failWrites = refused;
+        lateReps('9');
+        lateWeight('');
+        await tester.pump();
+        workouts.failWrites = false;
+        await tester.tap(anyway);
+        await tester.pumpAndSettle();
+
+        final session = (await app.savedSession(tester, _monday))!;
+        expect(session.finished, isTrue);
+        expect(session.exercises.first.sets[0].reps, 5);
+        expect(session.exercises.first.sets[0].weightLb, 135);
+        expect(session.exercises.first.sets[1].reps, isNull);
+        expect(
+          find.byKey(const ValueKey<String>('fs-workout-locked')),
+          findsOneWidget,
+        );
+        expect(_saveFailedNotice, findsNothing);
+      });
+    }
+
+    for (final stored in <bool>[true, false]) {
+      testWidgets('he leaves while a finish is being stored and comes back: '
+          'the page takes nothing until it is '
+          '${stored ? 'stored' : 'refused'}', (tester) async {
+        final app = await pumpApp(tester, clock: TestClock(liftingEvening));
+        await openTodaysWorkout(tester);
+        await startWorkout(tester);
+        await typeNumber(tester, repsField(0, 0), '5');
+        await typeNumber(tester, weightField(0, 0), '135');
+        await showOnWorkoutPage(tester, finishWorkoutButton);
+        await tester.tap(finishWorkoutButton);
+        await tester.pumpAndSettle();
+        final workouts = app.store.workouts as TestWorkoutRepository;
+        workouts.hold();
+        await tester.tap(
+          find.byKey(const ValueKey<String>('fs-finish-anyway')),
+        );
+        await tester.pumpAndSettle();
+        await systemBack(tester);
+        expect(find.byType(WorkoutPage), findsNothing);
+        await tester.tap(trainTodayRow);
+        await tester.pumpAndSettle();
+
+        await showOnWorkoutPage(tester, repsField(0, 1));
+        await tester.tap(repsField(0, 1), warnIfMissed: false);
+        await tester.pump();
+        expect(tester.testTextInput.isVisible, isFalse);
+        await showOnWorkoutPage(tester, finishWorkoutButton);
+        expect(tester.widget<FsButton>(finishWorkoutButton).onPressed, isNull);
+
+        // A finish is refused when the day's box cannot be checked.
+        (app.store.days as TestDayRepository).failWrites = !stored;
+        workouts.release();
+        await tester.pumpAndSettle();
+        final session = (await app.savedSession(tester, _monday))!;
+        expect(session.finished, stored);
+        expect(session.exercises.first.sets[1].reps, isNull);
+        final locked = find.byKey(const ValueKey<String>('fs-workout-locked'));
+        if (stored) expect(locked, findsOneWidget);
+        if (!stored) {
+          // This opening of the page says so, though it did not ask.
+          expect(
+            find.byKey(const ValueKey<String>('fs-workout-save-failed')),
+            findsOneWidget,
+          );
+          await typeNumber(tester, repsField(0, 1), '4');
+          expect(
+            (await app.savedSession(
+              tester,
+              _monday,
+            ))!.exercises.first.sets[1].reps,
+            4,
+          );
+          (app.store.days as TestDayRepository).failWrites = false;
+          await typeNumber(tester, weightField(0, 1), '135');
+          await showOnWorkoutPage(tester, finishWorkoutButton);
+          await tester.tap(finishWorkoutButton);
+          await tester.pumpAndSettle();
+          await tester.tap(
+            find.byKey(const ValueKey<String>('fs-finish-anyway')),
+          );
+          await tester.pumpAndSettle();
+          expect(locked, findsOneWidget);
+        }
+      });
+    }
+
     testWidgets('if the session cannot be stored, it is not started', (
       tester,
     ) async {
@@ -1779,8 +1896,28 @@ void main() {
       expect((await app.savedSession(tester, _monday))!.finished, isFalse);
       // The box that is missing its number is outlined.
       await showOnWorkoutPage(tester, weightField(0, 0));
-      expect(tester.widget<FsNumberField>(weightField(0, 0)).invalid, isTrue);
-      expect(tester.widget<FsNumberField>(repsField(0, 0)).invalid, isFalse);
+      expect(
+        tester
+            .widget<FsNumberField>(
+              find.descendant(
+                of: weightField(0, 0),
+                matching: find.byType(FsNumberField),
+              ),
+            )
+            .invalid,
+        isTrue,
+      );
+      expect(
+        tester
+            .widget<FsNumberField>(
+              find.descendant(
+                of: repsField(0, 0),
+                matching: find.byType(FsNumberField),
+              ),
+            )
+            .invalid,
+        isFalse,
+      );
 
       // Fixed, the workout finishes.
       await typeNumber(tester, weightField(0, 0), '135');

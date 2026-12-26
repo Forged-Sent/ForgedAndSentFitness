@@ -1,4 +1,5 @@
 import '../../../core/local_date.dart';
+import '../domain/prescription.dart' show maxSets;
 import '../domain/workout_plan.dart';
 import '../domain/workout_session.dart';
 
@@ -76,6 +77,29 @@ abstract interface class WorkoutRepository {
   /// (it stands after the rows the plan asked for), nothing is entered in
   /// it, and its session is not finished.
   Future<bool> removeSet(String setId);
+
+  /// Adds [exercise] after the last exercise of the session [sessionId],
+  /// marked as one he added. True if it was added.
+  ///
+  /// The store gives it its place: [SessionExercise.position] is not read.
+  /// Its sets start empty and its rest timer at its full length.
+  ///
+  /// Nothing is added, and the answer is false, when the session is
+  /// finished or does not exist, when it already has an exercise of the
+  /// same movement (so a double tap adds one, and "last time" never has two
+  /// to choose from), when the exercise has no sets or more than
+  /// [maxSets], or when the id of the exercise or of one of its sets is
+  /// already in use.
+  Future<bool> addExercise(String sessionId, SessionExercise exercise);
+
+  /// Removes an exercise he added, with its sets and its rest timer. True
+  /// if it was removed.
+  ///
+  /// Nothing is removed, and the answer is false, unless all of this is
+  /// so, as the store holds it at that moment: he added the exercise,
+  /// nothing is entered in any of its sets, and its session is not
+  /// finished. The other exercises keep their places.
+  Future<bool> removeExercise(String exerciseId);
 
   /// Stores an exercise's rest timer: its full length, and either the
   /// instant it reaches zero (running), the seconds left (paused), or

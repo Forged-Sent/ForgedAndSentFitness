@@ -189,11 +189,32 @@ class TestWorkoutRepository extends MemoryWorkoutRepository {
     }
   }
 
+  /// While set, what [watchSession] has to tell waits: the store has
+  /// changed, and the screens are not yet drawn again from it.
+  Completer<void>? _sessionsHeld;
+
+  void holdSessions() => _sessionsHeld = Completer<void>();
+
+  void releaseSessions() {
+    _sessionsHeld?.complete();
+    _sessionsHeld = null;
+  }
+
   @override
   Stream<WorkoutSession?> watchSession(String ownerId, LocalDate day) =>
       failSessionReads
       ? Stream<WorkoutSession?>.error(StateError('The test refused this read.'))
-      : super.watchSession(ownerId, day);
+      : super.watchSession(ownerId, day).asyncMap((session) async {
+          await _sessionsHeld?.future;
+          if (failSessionRefresh) {
+            throw StateError('The test refused this reading.');
+          }
+          return session;
+        });
+
+  /// When true, what a stream the screens already listen to has to tell
+  /// next is an error: the store changed, and reading it again failed.
+  bool failSessionRefresh = false;
 
   @override
   Future<WorkoutSession?> readSession(String ownerId, LocalDate day) async {
@@ -209,8 +230,15 @@ class TestWorkoutRepository extends MemoryWorkoutRepository {
     return super.startSession(session);
   }
 
+  /// How often the store was asked to remove an exercise.
+  int exerciseRemovals = 0;
+
+  /// How often reps were sent to the store.
+  int repsSent = 0;
+
   @override
   Future<void> setReps(String setId, int? reps) async {
+    repsSent++;
     await _held?.future;
     _refuse();
     return super.setReps(setId, reps);
@@ -263,12 +291,31 @@ class TestWorkoutRepository extends MemoryWorkoutRepository {
   }
 
   @override
+  Future<bool> addExercise(String sessionId, SessionExercise exercise) async {
+    await _held?.future;
+    _refuse();
+    return super.addExercise(sessionId, exercise);
+  }
+
+  @override
+  Future<bool> removeExercise(String exerciseId) async {
+    exerciseRemovals++;
+    await _held?.future;
+    _refuse();
+    return super.removeExercise(exerciseId);
+  }
+
+  /// How often the store was asked to change a rest timer.
+  int restChanges = 0;
+
+  @override
   Future<void> setRest(
     String exerciseId, {
     required int baseSeconds,
     DateTime? endsAtUtc,
     int? pausedSeconds,
   }) async {
+    restChanges++;
     _refuse();
     return super.setRest(
       exerciseId,

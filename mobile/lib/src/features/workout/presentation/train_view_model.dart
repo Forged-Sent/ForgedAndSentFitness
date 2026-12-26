@@ -86,7 +86,8 @@ class TrainView {
 }
 
 /// The day of the workout being discarded, from his "Discard" in the
-/// question until the store answers; null at any other time. Train opens
+/// question until the store answers, and, once it is deleted, until the
+/// day is read from the store again without it; null at any other time. Train opens
 /// nothing of that workout meanwhile: neither the card's row nor its day
 /// in "Your week".
 final workoutBeingDiscardedProvider =
@@ -100,6 +101,45 @@ class WorkoutBeingDiscarded extends Notifier<LocalDate?> {
 
   // ignore: use_setters_to_change_properties
   void set(LocalDate? day) => state = day;
+
+  /// Called once [session] is deleted. Its day stays closed until the
+  /// store's own reading of that day no longer gives that workout: the
+  /// screens are drawn again a moment after a write, and until then a row
+  /// could still open a workout that is gone, and take typing the store
+  /// would drop without a word. A reading that fails lets go of the day
+  /// too, so that it is not closed for good: the workout itself stays
+  /// closed by its id, in [discardedSessionsProvider].
+  void releaseOnceGone(WorkoutSession session) {
+    ProviderSubscription<AsyncValue<WorkoutSession?>>? reading;
+    var gone = false;
+    reading = ref.listen(sessionForDayProvider(session.day), (
+      AsyncValue<WorkoutSession?>? _,
+      AsyncValue<WorkoutSession?> now,
+    ) {
+      if (gone || now.isLoading) return;
+      if (now.hasError || now.value?.id != session.id) {
+        gone = true;
+        if (state == session.day) state = null;
+        reading?.close();
+      }
+    }, fireImmediately: true);
+    if (gone) reading.close();
+  }
+}
+
+/// The ids of the workouts deleted by "Discard" since the app started. A
+/// screen may still hold one of them from an earlier reading, above all
+/// when the reading after the deletion failed: it shows nothing of it and
+/// takes no change to it, whatever [workoutBeingDiscardedProvider] says of
+/// its day. An id is never used again, so none is taken out.
+final discardedSessionsProvider =
+    NotifierProvider<DiscardedSessions, Set<String>>(DiscardedSessions.new);
+
+class DiscardedSessions extends Notifier<Set<String>> {
+  @override
+  Set<String> build() => const <String>{};
+
+  void add(String sessionId) => state = <String>{...state, sessionId};
 }
 
 /// Presentation state for the Train tab: loading, an error, or the view.
@@ -181,7 +221,9 @@ class TrainViewModel extends AsyncNotifier<TrainView> {
   /// finished, once he has confirmed it on the "Workout in progress" card
   /// (record `2026-12-05-workout-never-finished`, choice A): it is deleted
   /// with every set of it, and no box changes. True if the store was
-  /// reached; the store deletes nothing of a workout that is finished.
+  /// reached; the store deletes nothing of a workout that is finished, and
+  /// Train is then drawn again from the store, so the card shows what is
+  /// so.
   ///
   /// It takes its turn behind every change to that session still on its
   /// way to the store, as a change made on the workout page does, so no
@@ -193,18 +235,32 @@ class TrainViewModel extends AsyncNotifier<TrainView> {
     final writes = ref.read(workoutWritesProvider);
     final alerts = ref.read(restAlertKeeperProvider);
     final discarding = ref.read(workoutBeingDiscardedProvider.notifier);
+    final discarded = ref.read(discardedSessionsProvider.notifier);
     discarding.set(session.day);
+    var refused = false;
+    var deleted = false;
     try {
       final saved = await writes.add(session.day, () async {
         // What of it could not be stored is gone with it.
         if (await workouts.discardSession(session.id)) {
           writes.discarded(session.id);
+          discarded.add(session.id);
+          deleted = true;
+        } else {
+          refused = true;
         }
       });
+      if (refused && ref.mounted) ref.invalidateSelf();
       unawaited(alerts.sync());
       return saved;
     } finally {
-      discarding.set(null);
+      // Deleted: closed until the day is read again without it. Refused
+      // or failed: the workout is still there, and open again at once.
+      if (deleted) {
+        discarding.releaseOnceGone(session);
+      } else {
+        discarding.set(null);
+      }
     }
   }
 
