@@ -2,14 +2,17 @@
 kind: decision
 decision_id: 2026-12-05-fuel-calorie-targets
 title: Does the app suggest a daily calorie target?
-status: open
-decided_on:
+status: decided
+decided_on: 2026-12-26
 decided_by: maintainer
 recorded_from: the overnight run of 2026-12-05, drafting the proposed contract FNS-011 (Fuel)
 affects: FNS-011
 supersedes: none
 atlas_item: c-fuel-targets
 code: Fuel-Q1
+option: B
+proposed_by: sfcsmithc-afk
+answer_number: 271
 ---
 
 ## Question
@@ -42,7 +45,15 @@ In the prototype, Settings works out a daily calorie target from his age, height
 
 ## Answer
 
-Not answered yet.
+**B.** Yes, worked out from his age, height, weight and activity, as the prototype does, with a floor and a line to talk to his doctor.
+
+Proposed by sfcsmithc-afk in [answer 271](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/271). Accepted by the maintainer on 2026-12-26.
+
+The note sfcsmithc-afk wrote with it, as typed:
+
+```
+> Make it clear that it is a calculated recommendation and that speaking to a clinician, dietician or doctor is always appropriate as your body is unique.
+```
 
 ## Consequences
 
@@ -53,3 +64,5 @@ This record does not decide whether there is a food log, the "I don't count calo
 ## Source
 
 The prototype v254 (`calcPlan`, the targets section of Settings, `FOOD_MODES` in `versions/app-v254.html` on branch `app/v241-bold`), described here and not decided; Q8 on the Decisions page. Written as an open record by the overnight run of 2026-12-05 (decisions D1 and D4 of that day), branch `claude/contract-fuel`.
+
+Recorded on 2026-12-26 by the workflow `decision-record.yml` from [answer 271](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/271), which sfcsmithc-afk posted and the maintainer accepted. It is decided only once the pull request that carries this change is merged.
