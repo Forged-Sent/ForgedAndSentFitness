@@ -1168,6 +1168,7 @@ flowchart LR
 - class _OrderBlock
 - fn _superset()
 - fn _spoken()
+- fn _row()
 - class _HandleMark
 - class _HandlePainter
 - fn paint()
@@ -1220,6 +1221,7 @@ flowchart LR
 - fn forget()
 - fn forgetTold()
 - fn _forgetWhere()
+- fn ordersAsked()
 - fn askOrder()
 - fn orderAnswered()
 - fn discarded()

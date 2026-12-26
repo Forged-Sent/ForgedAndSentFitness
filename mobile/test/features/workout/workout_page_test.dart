@@ -2197,8 +2197,10 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('a drag he cancels leaves nothing picked up: Move up on the '
-        'third row then moves the third row', (tester) async {
+    testWidgets('after a drag he cancels, Move up on the third row moves the '
+        'third row, and the next row he drags is the one that moves', (
+      tester,
+    ) async {
       final app = await pumpApp(tester, clock: TestClock(liftingEvening));
       await openTodaysWorkout(tester);
       await startWorkout(tester);
@@ -2459,15 +2461,82 @@ void main() {
       final drag = await dragPastTwo(tester);
       await drag.up();
       await tester.pump(const Duration(milliseconds: 50));
-      expect(
-        tester.getSemantics(_orderBlock(1)).label,
-        'Dumbbell Bench Press, 1 of 6',
-      );
+      // The press is first now and the squat third; the rows are still drawn
+      // at their old places.
+      String heard(int drawn) => tester.getSemantics(_orderBlock(drawn)).label;
+      expect(heard(1), 'Dumbbell Bench Press, 1 of 6');
+      expect(heard(2), 'Barbell Bent-Over Row, 2 of 6');
+      expect(heard(0), 'Barbell Back Squat, 3 of 6');
+      // The squat can go up now, which it could not before.
+      expect(_offers(tester, _orderBlock(0), 'Move up'), isTrue);
+      expect(_offers(tester, _orderBlock(0), 'Move to the start'), isTrue);
+      expect(_offers(tester, _orderBlock(0), 'Move down'), isTrue);
+      expect(_offers(tester, _orderBlock(1), 'Move down'), isTrue);
+      // The press is first. Flutter's list still offers "Move up" on it for
+      // this quarter of a second; it stays where it is.
+      if (_offers(tester, _orderBlock(1), 'Move up')) {
+        _screenReaderNow(tester, _orderBlock(1), 'Move up');
+      }
       await tester.pumpAndSettle();
-      expect(
-        tester.getSemantics(_orderBlock(0)).label,
-        'Dumbbell Bench Press, 1 of 6',
-      );
+      expect(heard(0), 'Dumbbell Bench Press, 1 of 6');
+      expect(heard(1), 'Barbell Bent-Over Row, 2 of 6');
+      expect(heard(2), 'Barbell Back Squat, 3 of 6');
+      expect(_offers(tester, _orderBlock(0), 'Move up'), isFalse);
+      expect(_offers(tester, _orderBlock(0), 'Move down'), isTrue);
+    });
+
+    testWidgets('a row that was first can be moved up while it comes down in '
+        'its new place', (tester) async {
+      final app = await pumpApp(tester, clock: TestClock(liftingEvening));
+      await openTodaysWorkout(tester);
+      await startWorkout(tester);
+      await _openReorder(tester);
+      final drag = await dragPastTwo(tester);
+      await drag.up();
+      await tester.pump(const Duration(milliseconds: 50));
+      _screenReaderNow(tester, _orderBlock(0), 'Move up');
+      await tester.pumpAndSettle();
+      expect(await _storedOrder(tester, app), <String>[
+        'Dumbbell Bench Press',
+        'Barbell Back Squat',
+        'Barbell Bent-Over Row',
+        ..._mondayOrder.skip(3),
+      ]);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a move of other rows that fails while he holds a row, and '
+        'then a move that takes its place: put down where it was, it leaves '
+        'that move alone', (tester) async {
+      final app = await pumpApp(tester, clock: TestClock(liftingEvening));
+      await openTodaysWorkout(tester);
+      await startWorkout(tester);
+      final workouts = app.store.workouts as TestWorkoutRepository;
+      await _openReorder(tester);
+      await showOnWorkoutPage(tester, _orderBlock(0));
+
+      workouts.hold();
+      _screenReaderNow(tester, _orderBlock(2), 'Move down');
+      await tester.pumpAndSettle();
+      final drag = await tester.startGesture(tester.getCenter(_orderHandle(0)));
+      await drag.moveBy(const Offset(0, 8));
+      await tester.pump();
+      workouts.failWrites = true;
+      workouts.release();
+      await tester.pump();
+      await tester.pump();
+      workouts.failWrites = false;
+      expect(await _storedOrder(tester, app), _mondayOrder);
+      _screenReaderNow(tester, _orderBlock(1), 'Move up');
+      await drag.up();
+      await tester.pumpAndSettle();
+
+      expect(await _storedOrder(tester, app), <String>[
+        'Dumbbell Bench Press',
+        'Barbell Back Squat',
+        ..._mondayOrder.skip(2),
+      ]);
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('a screen reader\'s move of another row before the row he '

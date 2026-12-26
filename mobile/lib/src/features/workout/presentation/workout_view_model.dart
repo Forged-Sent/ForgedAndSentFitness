@@ -312,16 +312,21 @@ class WorkoutWrites {
   final ValueNotifier<Map<String, List<String>>> orders =
       ValueNotifier<Map<String, List<String>>>(const <String, List<String>>{});
 
-  /// How often an order that could not be stored was taken back, and the
-  /// exercises went back to where they stood before it.
-  int ordersTakenBack = 0;
+  final Map<String, int> _ordersAsked = <String, int>{};
+
+  /// How many orders he has asked for in [sessionId]. While it stays the
+  /// same, an exercise changes its place only because a move that could not
+  /// be stored was taken back.
+  int ordersAsked(String sessionId) => _ordersAsked[sessionId] ?? 0;
 
   /// The last order that was stored, by session id.
   final Map<String, List<String>> _storedOrders = <String, List<String>>{};
 
   /// He asks for [order] in [sessionId].
-  void askOrder(String sessionId, List<String> order) =>
-      orders.value = <String, List<String>>{...orders.value, sessionId: order};
+  void askOrder(String sessionId, List<String> order) {
+    _ordersAsked[sessionId] = ordersAsked(sessionId) + 1;
+    orders.value = <String, List<String>>{...orders.value, sessionId: order};
+  }
 
   /// The write of [order] has its answer.
   void orderAnswered(
@@ -335,7 +340,6 @@ class WorkoutWrites {
     }
     // He has asked for another since.
     if (!identical(orders.value[sessionId], order)) return;
-    ordersTakenBack++;
     orders.value = <String, List<String>>{
       for (final MapEntry(:key, :value) in orders.value.entries)
         if (key != sessionId) key: value,
@@ -357,6 +361,7 @@ class WorkoutWrites {
   void discarded(String sessionId) {
     _failed.remove(sessionId);
     _storedOrders.remove(sessionId);
+    _ordersAsked.remove(sessionId);
     orders.value = <String, List<String>>{...orders.value}..remove(sessionId);
   }
 

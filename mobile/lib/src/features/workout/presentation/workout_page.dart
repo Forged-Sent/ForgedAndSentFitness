@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart'
     show RenderAbstractViewport, RenderProxyBox;
@@ -194,10 +195,15 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
   bool _reordering = false;
 
   /// The block he is dragging by its handle: its first exercise, where it
-  /// stood when he picked it up, and how many orders had been taken back by
-  /// then ([WorkoutWrites.ordersTakenBack]). Flutter does not tell the page of a drag
+  /// stood when he picked it up, and how many orders he had asked for by
+  /// then ([WorkoutWrites.ordersAsked]). Flutter does not tell the page of a drag
   /// that is cancelled, so this may be of one that is over.
-  ({String id, int place, int takenBack})? _pickedUp;
+  ({String id, int place, int asked})? _pickedUp;
+
+  /// The place each block has in the workout now, by its first exercise's
+  /// id. It is not where the block is drawn while a dropped row comes down.
+  final ValueNotifier<Map<String, int>> _places =
+      ValueNotifier<Map<String, int>>(const <String, int>{});
 
   /// Whether the row he let go of is down already. Flutter says so before it
   /// says that he let go, where he does so before the row began to rise.
@@ -299,6 +305,12 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
   /// told about. Then "Finish now", if it opened the page.
   void _loaded(WorkoutView? view) {
     final session = view?.session;
+    if (session != null) {
+      final blocks = exerciseBlocks(session);
+      _places.value = <String, int>{
+        for (var i = 0; i < blocks.length; i++) blocks[i].first.id: i,
+      };
+    }
     if ((session?.finished ?? false) && _unsaved.remove(_finishChange)) {
       // Finished after all, perhaps from an earlier opening.
       if (_opened && mounted) setState(() {});
@@ -388,6 +400,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
       ..forgetTold(_told);
     _lifecycle.dispose();
     _scroll.dispose();
+    _places.dispose();
     super.dispose();
   }
 
@@ -586,7 +599,9 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
   /// He picks up the block at [place], whose first exercise is [id].
   void _pickUp(int place, String id) {
     _forgetPickedUp();
-    _pickedUp = (id: id, place: place, takenBack: _writes.ordersTakenBack);
+    final session = _sessionId;
+    if (session == null) return;
+    _pickedUp = (id: id, place: place, asked: _writes.ordersAsked(session));
   }
 
   /// He lets go of it at [insertAt], a place counted with the row still in
@@ -602,10 +617,10 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
     _isDown = false;
     if (picked == null || session == null) return;
     // Dropped where it was picked up. Nothing moves, unless a move that
-    // failed has taken it from there while he held it. Where another row was
-    // moved meanwhile, that move stands.
+    // failed has taken it from there while he held it, and he has moved
+    // nothing since: a move he made meanwhile stands.
     if (insertAt == picked.place || insertAt == picked.place + 1) {
-      if (picked.takenBack != _writes.ordersTakenBack) {
+      if (picked.asked == _writes.ordersAsked(session.id)) {
         _moveRow(picked.id, picked.place);
       }
       return;
@@ -647,18 +662,6 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
       _Move.down => place == last ? last : place + 1,
       _Move.toEnd => last,
     });
-  }
-
-  /// The place the block whose first exercise is [id] has in the workout now,
-  /// which is not where it is drawn while a dropped row comes down.
-  int? _standsAt(String id) {
-    final session = ref
-        .read(workoutViewModelProvider(widget.day))
-        .value
-        ?.session;
-    if (session == null) return null;
-    final place = _placeOf(session, id);
-    return place < 0 ? null : place;
   }
 
   static int _placeOf(WorkoutSession session, String id) => exerciseBlocks(
@@ -1312,7 +1315,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
       itemBuilder: (BuildContext context, int place) => _OrderBlock(
         key: ValueKey<String>('fs-order-block-${blocks[place].first.id}'),
         place: place,
-        standsAt: _standsAt(blocks[place].first.id) ?? place,
+        places: _places,
         count: blocks.length,
         block: blocks[place],
         onMove: (_Move move) => _moveBy(blocks[place].first.id, move),
@@ -1369,19 +1372,22 @@ class _OrderBlock extends StatelessWidget {
   const _OrderBlock({
     super.key,
     required this.place,
-    required this.standsAt,
+    required this.places,
     required this.count,
     required this.block,
     required this.onMove,
   });
 
-  /// Where the block is drawn among the blocks, from 0. The actions a screen
-  /// reader offers go by it, because Flutter's list gives the row its own by
-  /// it, and these must take the place of each of those.
+  /// Where the block is drawn among the blocks, from 0. Flutter's list gives
+  /// the row its own actions by it.
   final int place;
 
-  /// Where it stands in the workout, which a screen reader says.
-  final int standsAt;
+  /// Where each block stands in the workout: what a screen reader says, and
+  /// what the row can do. It differs from the place drawn only while a
+  /// dropped row comes down.
+  /// While he drags it and while it comes down, the row is drawn over the
+  /// page and not built again with it, so it listens for its place itself.
+  final ValueListenable<Map<String, int>> places;
   final int count;
 
   /// One exercise, or the superset's lifts in their own order.
@@ -1392,7 +1398,7 @@ class _OrderBlock extends StatelessWidget {
 
   bool get _superset => block.length > 1;
 
-  String get _spoken {
+  String _spoken(int standsAt) {
     final names = _superset
         ? 'Superset: ${block.map((e) => e.name).join(', then ')}'
         : block.single.name;
@@ -1400,7 +1406,14 @@ class _OrderBlock extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      ValueListenableBuilder<Map<String, int>>(
+        valueListenable: places,
+        builder: (context, places, _) =>
+            _row(context, places[block.first.id] ?? place),
+      );
+
+  Widget _row(BuildContext context, int standsAt) {
     final colors = FsColors.of(context);
     final nameStyle = FsWorkoutText.exerciseName.copyWith(color: colors.text);
     final words = WidgetsLocalizations.of(context);
@@ -1408,15 +1421,18 @@ class _OrderBlock extends StatelessWidget {
         CustomSemanticsAction(label: label);
     return Semantics(
       key: ValueKey<String>('fs-order-$place'),
-      label: _spoken,
+      label: _spoken(standsAt),
       // Named as Flutter's list names its own, whose place they take: of two
-      // actions with one name on a row, the inner one is kept.
+      // actions with one name on a row, the inner one is kept. So what the
+      // list offers by the place drawn is taken over too: asked at an end, it
+      // leaves the row there.
       customSemanticsActions: <CustomSemanticsAction, VoidCallback>{
-        if (place > 0) ...<CustomSemanticsAction, VoidCallback>{
+        if (standsAt > 0 || place > 0) ...<CustomSemanticsAction, VoidCallback>{
           named(words.reorderItemToStart): () => onMove(_Move.toStart),
           named(words.reorderItemUp): () => onMove(_Move.up),
         },
-        if (place < count - 1) ...<CustomSemanticsAction, VoidCallback>{
+        if (standsAt < count - 1 ||
+            place < count - 1) ...<CustomSemanticsAction, VoidCallback>{
           named(words.reorderItemDown): () => onMove(_Move.down),
           named(words.reorderItemToEnd): () => onMove(_Move.toEnd),
         },
