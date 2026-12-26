@@ -31,15 +31,15 @@ abstract interface class SettingsRepository {
   Future<DevotionalReminder> devotionalReminder();
 
   /// Whether it is on and its time are stored together, in one step.
-  /// What was remembered of the setting before it ([remindedThrough]) goes
-  /// with it, in one step.
+  /// What was remembered of the setting before it ([remindersGiven]) goes in
+  /// the same step.
   Future<void> setDevotionalReminder(DevotionalReminder reminder);
 
-  /// The last day for which the phone was given a reminder as it is set now,
-  /// or null.
-  Future<LocalDate?> remindedThrough();
+  /// The days for which the phone was given a reminder as it is set now, each
+  /// with its moment.
+  Future<Map<LocalDate, DateTime>> remindersGiven();
 
-  Future<void> setRemindedThrough(LocalDate day);
+  Future<void> setRemindersGiven(Map<LocalDate, DateTime> given);
 }
 
 class DriftSettingsRepository implements SettingsRepository {
@@ -48,7 +48,7 @@ class DriftSettingsRepository implements SettingsRepository {
   static const String _showPreviewPoints = 'show_preview_points';
   static const String _restAlertAsked = 'rest_alert_asked';
   static const String _devotionalReminder = 'devotional_reminder';
-  static const String _remindedThrough = 'devotional_reminder_through';
+  static const String _remindersGiven = 'devotional_reminders_given';
 
   final AppDatabase _db;
 
@@ -111,29 +111,40 @@ class DriftSettingsRepository implements SettingsRepository {
             );
         await (_db.delete(
           _db.appSettings,
-        )..where((t) => t.key.equals(_remindedThrough))).go();
+        )..where((t) => t.key.equals(_remindersGiven))).go();
       });
 
   @override
-  Future<LocalDate?> remindedThrough() async {
+  Future<Map<LocalDate, DateTime>> remindersGiven() async {
     final row = await (_db.select(
       _db.appSettings,
-    )..where((t) => t.key.equals(_remindedThrough))).getSingleOrNull();
-    if (row == null) return null;
+    )..where((t) => t.key.equals(_remindersGiven))).getSingleOrNull();
+    if (row == null || row.value.isEmpty) return <LocalDate, DateTime>{};
     try {
-      return LocalDate.parse(row.value);
+      return <LocalDate, DateTime>{
+        for (final one in row.value.split(','))
+          LocalDate.parse(
+            one.split('=').first,
+          ): DateTime.fromMillisecondsSinceEpoch(
+            int.parse(one.split('=').last),
+            isUtc: true,
+          ),
+      };
     } on FormatException {
-      return null;
+      return <LocalDate, DateTime>{};
     }
   }
 
   @override
-  Future<void> setRemindedThrough(LocalDate day) => _db
+  Future<void> setRemindersGiven(Map<LocalDate, DateTime> given) => _db
       .into(_db.appSettings)
       .insertOnConflictUpdate(
         AppSettingsCompanion.insert(
-          key: _remindedThrough,
-          value: day.toString(),
+          key: _remindersGiven,
+          value: <String>[
+            for (final MapEntry(key: day, value: at) in given.entries)
+              '$day=${at.millisecondsSinceEpoch}',
+          ].join(','),
         ),
       );
 }
@@ -187,15 +198,16 @@ class MemorySettingsRepository implements SettingsRepository {
   @override
   Future<void> setDevotionalReminder(DevotionalReminder reminder) async {
     _reminder = reminder;
-    _through = null;
+    _givenReminders = <LocalDate, DateTime>{};
     _changes.add(null);
   }
 
-  LocalDate? _through;
+  Map<LocalDate, DateTime> _givenReminders = <LocalDate, DateTime>{};
 
   @override
-  Future<LocalDate?> remindedThrough() async => _through;
+  Future<Map<LocalDate, DateTime>> remindersGiven() async => _givenReminders;
 
   @override
-  Future<void> setRemindedThrough(LocalDate day) async => _through = day;
+  Future<void> setRemindersGiven(Map<LocalDate, DateTime> given) async =>
+      _givenReminders = given;
 }

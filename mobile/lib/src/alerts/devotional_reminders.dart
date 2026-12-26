@@ -85,6 +85,13 @@ class UnsupportedDevotionalReminders implements DevotionalReminders {
   Future<bool> startedTheApp() async => false;
 }
 
+/// [phone], or none where his file could not be opened: the app does not know
+/// his setting then, and must leave what the phone holds as it is.
+DevotionalReminders remindersFor(
+  DevotionalReminders phone, {
+  required bool storageFailed,
+}) => storageFailed ? const UnsupportedDevotionalReminders() : phone;
+
 /// The phone's reminders. `main` supplies the phone's own.
 final devotionalRemindersProvider = Provider<DevotionalReminders>(
   (ref) => const UnsupportedDevotionalReminders(),

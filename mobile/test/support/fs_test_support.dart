@@ -588,6 +588,12 @@ class FakeReminders implements DevotionalReminders {
   /// How often the phone's prompt was shown.
   int asks = 0;
 
+  /// When true, the prompt cannot be shown.
+  bool askFails = false;
+
+  /// Whether he has turned off this kind of notification alone.
+  bool silenced = false;
+
   /// When true, the phone takes no reminder and takes none back.
   bool broken = false;
 
@@ -598,19 +604,35 @@ class FakeReminders implements DevotionalReminders {
   /// Whether the phone may give them exactly at their moment.
   bool exact = false;
 
-  /// His phone gives the reminder that waits longest, if its moment has come
-  /// by [now], and it no longer waits. Answers its moment.
+  /// When true, the phone does not say whether it can be exact.
+  bool onTimeFails = false;
+
+  /// The alarms the phone really has. A restarted one still lists what it
+  /// has dropped.
+  final Map<int, DateTime> live = <int, DateTime>{};
+
+  /// The moments of the reminders he has seen.
+  final List<DateTime> shown = <DateTime>[];
+
+  /// He turns his phone off and on.
+  void restart() => live.clear();
+
+  /// The moment of the longest waiting reminder comes, if it has by [now]:
+  /// it no longer waits, and he sees it if the phone shows them. Answers its
+  /// moment.
   DateTime? deliver(DateTime now) {
     final due = <MapEntry<int, DateTime>>[
-      for (final entry in waitingAt.entries)
+      for (final entry in live.entries)
         if (!entry.value.isAfter(now.toUtc())) entry,
     ]..sort((a, b) => a.value.compareTo(b.value));
     if (due.isEmpty) return null;
+    live.remove(due.first.key);
     waitingAt.remove(due.first.key);
+    if (permitted && !silenced) shown.add(due.first.value);
     return due.first.value;
   }
 
-  /// The moments the phone will give a reminder at, by number.
+  /// The phone's list: the moments it says it will give one at, by number.
   final Map<int, DateTime> waitingAt = <int, DateTime>{};
 
   /// How often the app gave the phone a reminder.
@@ -631,23 +653,26 @@ class FakeReminders implements DevotionalReminders {
   bool get supported => true;
 
   @override
-  Future<bool> allowed() async => permitted;
+  Future<bool> allowed() async => permitted && !silenced;
 
   @override
-  Future<bool> onTime() async => exact;
+  Future<bool> onTime() async =>
+      onTimeFails ? throw StateError('The test cut the phone off.') : exact;
 
   @override
   Future<bool> ask() async {
+    if (askFails) throw StateError('The test cut the phone off.');
     asks++;
     return permitted = answer;
   }
 
   @override
   Future<void> schedule(int id, {required DateTime atUtc}) async {
-    if (broken || refusesToSet.contains(id))
+    if (broken || refusesToSet.contains(id)) {
       throw StateError('The test cut the phone off.');
+    }
     scheduled++;
-    waitingAt[id] = atUtc;
+    waitingAt[id] = live[id] = atUtc;
   }
 
   @override
@@ -656,6 +681,7 @@ class FakeReminders implements DevotionalReminders {
       throw StateError('The test cut the phone off.');
     }
     waitingAt.remove(id);
+    live.remove(id);
   }
 
   @override
@@ -771,7 +797,9 @@ Future<AppHarness> pumpApp(
         if (restAlerts != null)
           restAlertsProvider.overrideWithValue(restAlerts),
         if (reminders != null)
-          devotionalRemindersProvider.overrideWithValue(reminders),
+          devotionalRemindersProvider.overrideWithValue(
+            remindersFor(reminders, storageFailed: storageFailed),
+          ),
         eventIdProvider.overrideWithValue(() => 'e${++issued}'),
         devotionalLibraryProvider.overrideWith(
           (ref) async => library ?? loadBundledLibrary(),

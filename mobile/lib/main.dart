@@ -53,7 +53,10 @@ Future<void> startApp({Clock? testClock}) async {
   final restAlerts = openRestAlerts();
   // The morning devotional's reminder, the same way. It is off until he turns
   // it on in Settings, and he is asked there.
-  final reminders = openDevotionalReminders();
+  final reminders = remindersFor(
+    openDevotionalReminders(),
+    storageFailed: storageFailed,
+  );
 
   void start(String mode, {String? startupError}) {
     runApp(

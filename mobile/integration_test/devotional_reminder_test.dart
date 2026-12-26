@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forged_and_sent/main.dart' as app;
@@ -37,6 +38,9 @@ void main() {
     final phone = container.read(devotionalRemindersProvider);
     final keeper = container.read(devotionalReminderKeeperProvider);
     expect(phone.supported, isTrue, reason: 'This device has none.');
+    var taps = 0;
+    final listening = phone.taps.listen((_) => taps++);
+    addTearDown(listening.cancel);
 
     /// Waits in real time, drawing the app meanwhile.
     Future<bool> until(
@@ -95,6 +99,13 @@ void main() {
       'exact alarms ${exact ? 'allowed' : 'not allowed'}',
     );
     expect(late, greaterThanOrEqualTo(const Duration(seconds: -1)));
+    final shown = await FlutterLocalNotificationsPlugin()
+        .getActiveNotifications();
+    expect(
+      shown.where((one) => one.id == first).map((one) => one.title),
+      <String>['Today’s reading is ready'],
+      reason: 'It no longer waits, and is not among what the phone shows.',
+    );
     if (exact) expect(late, lessThan(const Duration(seconds: 15)));
 
     expect(
@@ -106,6 +117,7 @@ void main() {
       reason: 'The reminder was not tapped, or the tap opened nothing.',
     );
     expect(await phone.waiting(), isNot(contains(first)));
+    expect(taps, 1, reason: 'The reading was opened without a tap on it.');
     debugPrint('DEVICE TEST: the tap opened the reading.');
 
     await keeper.change(const DevotionalReminder());

@@ -160,6 +160,15 @@ void main() {
     expect(find.byType(DevotionalPage), findsNothing);
   });
 
+  testWidgets('his file cannot be opened at one start: the phone keeps the '
+      'reminders it has', (tester) async {
+    final phone = FakeReminders(launched: false)
+      ..waitingAt[-1] = DateTime.utc(2026, 11, 11, 11);
+    await pumpApp(tester, reminders: phone, storageFailed: true);
+
+    expect(phone.waitingAt, hasLength(1));
+  });
+
   testWidgets('the app stays open past midnight: the row is made full '
       'again', (tester) async {
     final phone = FakeReminders();

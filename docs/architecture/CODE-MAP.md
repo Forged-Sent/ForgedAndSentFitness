@@ -931,9 +931,13 @@ flowchart LR
 - fn watchTrouble()
 - fn change()
 - fn _change()
+- fn _mayRemind()
 - fn sync()
+- fn _inTurn()
 - fn dispose()
 - fn _sync()
+- fn ask()
+- fn Function()
 - fn _takeBack()
 - fn _say()
 
@@ -946,8 +950,7 @@ flowchart LR
 - fn watchDevotionalReminder()
 - fn devotionalReminder()
 - fn setDevotionalReminder()
-- fn remindedThrough()
-- fn setRemindedThrough()
+- fn setRemindersGiven()
 - class DriftSettingsRepository
 - class MemorySettingsRepository
 

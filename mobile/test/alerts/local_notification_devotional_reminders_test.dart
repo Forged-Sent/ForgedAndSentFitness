@@ -99,6 +99,17 @@ void main() {
     expect(details['timeoutAfter'], const Duration(hours: 20).inMilliseconds);
   });
 
+  test('at that very moment, by universal time, also when it is given in the '
+      'phone\'s own', () async {
+    final at = DateTime.utc(DateTime.now().year + 1, 3, 14, 10, 5);
+    for (final given in <DateTime>[at, at.toLocal()]) {
+      calls.clear();
+      await LocalNotificationDevotionalReminders().schedule(-3, atUtc: given);
+      expect(sent()['scheduledDateTime'], '${at.year}-03-14T10:05:00');
+      expect(sent()['timeZoneName'], 'Etc/UTC');
+    }
+  });
+
   test('exact where he has allowed that, else inexact', () async {
     for (exact in <bool>[true, false]) {
       calls.clear();

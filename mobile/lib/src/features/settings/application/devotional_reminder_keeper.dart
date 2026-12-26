@@ -128,40 +128,52 @@ class DevotionalReminderKeeper {
   Future<void> _changes = Future<void>.value();
 
   Future<ReminderChange> _change(DevotionalReminder reminder) async {
-    final DevotionalReminder before;
     try {
-      before = await _settings.devotionalReminder();
-    } on Object {
-      return ReminderChange.notSaved;
-    }
-    if (reminder.on && !before.on) {
-      try {
-        if (!await _reminders.allowed()) {
-          // The phone has one permission for this and the rest timer's
-          // alert. The rest timer asks for it by itself, once: not again
-          // after he has answered here.
-          await _settings.markRestAlertAsked();
-          if (!await _reminders.ask()) return ReminderChange.refused;
-        }
-      } on Object {
+      final before = await _settings.devotionalReminder();
+      if (reminder.on && !before.on && !await _mayRemind()) {
         return ReminderChange.refused;
       }
-    }
-    try {
-      await _settings.setDevotionalReminder(reminder);
     } on Object {
       return ReminderChange.notSaved;
     }
-    await sync();
-    return ReminderChange.done;
+    // In one turn with what the phone is given: a sync of the setting before
+    // this one is over by then, and leaves nothing behind it.
+    var stored = false;
+    await _inTurn(() async {
+      await _settings.setDevotionalReminder(reminder);
+      stored = true;
+      await _sync();
+    });
+    return stored ? ReminderChange.done : ReminderChange.notSaved;
+  }
+
+  /// Whether the phone shows these reminders, after he was asked if it has to
+  /// ask him.
+  Future<bool> _mayRemind() async {
+    try {
+      if (await _reminders.allowed()) return true;
+      if (await _reminders.ask()) {
+        // The app's notifications are on. This kind may still be turned off
+        // by itself.
+        return await _reminders.allowed();
+      }
+    } on Object {
+      return false;
+    }
+    // The phone has one permission for this and the rest timer's alert. The
+    // rest timer asks for it by itself, once: not after his "no" here.
+    await _settings.markRestAlertAsked();
+    return false;
   }
 
   /// Brings the phone in line with the store. Never throws and never asks
   /// him anything.
-  Future<void> sync() {
+  Future<void> sync() => _inTurn(_sync);
+
+  Future<void> _inTurn(Future<void> Function() work) {
     if (!supported || _disposed) return Future<void>.value();
     return _turn = _turn
-        .then((_) => _sync())
+        .then((_) => work())
         .then<void>(
           (_) {},
           onError: (Object _) => _say(ReminderTrouble.phoneFailed),
@@ -182,59 +194,84 @@ class DevotionalReminderKeeper {
       _say(back ? ReminderTrouble.none : ReminderTrouble.phoneFailed);
       return;
     }
+    var failed = false;
+    // A phone that does not answer one of these is still given the reminders.
+    Future<bool> ask(Future<bool> Function() question, bool otherwise) async {
+      try {
+        return await question();
+      } on Object {
+        failed = true;
+        return otherwise;
+      }
+    }
+
+    final allowed = await ask(_reminders.allowed, true);
     // An alarm the phone may give late is set again once it can be exact.
-    final onTime = await _reminders.onTime();
+    final onTime = await ask(_reminders.onTime, _givenOnTime ?? false);
     if (onTime != _givenOnTime) _given.clear();
     _givenOnTime = onTime;
 
     final now = _clock.now();
     final ahead = _clockAhead();
     final today = LocalDate.of(now);
-    final row = await _row(reminder, now, waiting, ahead);
-    var failed = false;
-    LocalDate? through;
-    var unbroken = true;
+    final before = await _settings.remindersGiven();
+    // Reminded today: the phone was given one for today as it is set now, its
+    // moment is over, and it no longer waits. While the phone shows none he
+    // has seen none.
+    final todays = before[today];
+    final reminded =
+        allowed &&
+        todays != null &&
+        !todays.isAfter(now.toUtc()) &&
+        !waiting.containsKey(numberOf(today));
+    final row = _row(reminder, now, reminded: reminded);
+
+    final taken = <LocalDate, DateTime>{};
     for (final (:day, :at) in row) {
       final id = numberOf(day);
-      if (_given[id] != at) {
+      final phoneAt = at.subtract(ahead);
+      // Given since the app was started, and still in the phone's list. The
+      // list alone does not say so: a restarted phone's names what it has
+      // dropped.
+      if (_given[id] != at || waiting[id] != phoneAt) {
         try {
-          await _reminders.schedule(id, atUtc: at.subtract(ahead));
+          await _reminders.schedule(id, atUtc: phoneAt);
           _given[id] = at;
         } on Object {
           _given.remove(id);
           failed = true;
-          unbroken = false;
           // One that waits under this number is for a moment he no longer
           // wants, unless it is this very one.
-          if (waiting.containsKey(id) && waiting[id] != at.subtract(ahead)) {
+          if (waiting.containsKey(id) && waiting[id] != phoneAt) {
             await _takeBack(<int>[id]);
           }
           continue;
         }
       }
-      if (unbroken) through = day;
+      taken[day] = at;
     }
 
     // Everything else that waits is of an earlier row. Only today's own, due
     // already and not given yet, is left to come: the phone may be late.
     final wanted = <int>{for (final (:day, at: _) in row) numberOf(day)};
     final due = _timeOn(today, reminder.hour, reminder.minute).subtract(ahead);
+    final late = waiting[numberOf(today)] == due && !row.any(_isOn(today));
     final stale = <int>[
-      for (final MapEntry(key: id, value: at) in waiting.entries)
-        if (!wanted.contains(id) && !(id == numberOf(today) && at == due)) id,
+      for (final id in waiting.keys)
+        if (!wanted.contains(id) && !(late && id == numberOf(today))) id,
     ];
     if (!await _takeBack(stale)) failed = true;
 
-    if (through != null) {
-      try {
-        await _settings.setRemindedThrough(through);
-      } on Object {
-        // Only a day on which he travels west can then have two.
-      }
+    try {
+      await _settings.setRemindersGiven(<LocalDate, DateTime>{
+        if (todays != null && (reminded || late)) today: todays,
+        ...taken,
+      });
+    } on Object {
+      // Only a day on which he travels west can then have two.
     }
     // They are set even while the phone shows none: if he allows them in the
     // phone's settings they come, without the app being opened first.
-    final allowed = await _reminders.allowed();
     _say(
       !allowed
           ? ReminderTrouble.notAllowed
@@ -244,27 +281,22 @@ class DevotionalReminderKeeper {
     );
   }
 
+  static bool Function(({LocalDate day, DateTime at})) _isOn(LocalDate day) =>
+      (one) => one.day == day;
+
   /// The next [days] days on which he is to be reminded, each with its
-  /// moment. Today is one of them if its moment is still to come and the
-  /// phone has not reminded him today: a day that was given to it, as the
-  /// reminder is set now, and no longer waits there. So a man who travels
-  /// west after his reminder is not reminded twice on one day. A time he has
-  /// set since is new: it comes today too.
-  Future<List<({LocalDate day, DateTime at})>> _row(
+  /// moment. Today is one of them if its moment is still to come and he was
+  /// not [reminded] today, so a man who travels west after his reminder is
+  /// not reminded twice on one day. A time he has set since is new: it comes
+  /// today too.
+  List<({LocalDate day, DateTime at})> _row(
     DevotionalReminder reminder,
-    DateTime now,
-    Map<int, DateTime?> waiting,
-    Duration ahead,
-  ) async {
-    final today = LocalDate.of(now);
-    final through = await _settings.remindedThrough();
-    final reminded =
-        through != null &&
-        today.compareTo(through) <= 0 &&
-        !waiting.containsKey(numberOf(today));
+    DateTime now, {
+    required bool reminded,
+  }) {
     final row = <({LocalDate day, DateTime at})>[];
     for (var n = 0; row.length < days; n++) {
-      final day = LocalDate.of(DateTime(now.year, now.month, now.day + n));
+      final day = LocalDate.of(now).addDays(n);
       final at = _timeOn(day, reminder.hour, reminder.minute);
       if (!at.isAfter(now.toUtc()) || (n == 0 && reminded)) continue;
       row.add((day: day, at: at));

@@ -84,9 +84,8 @@ class _ForgedSentAppState extends ConsumerState<ForgedSentApp> {
     final reminders = ref.read(devotionalRemindersProvider);
     if (!reminders.supported) return;
     _reminderTaps = reminders.taps.listen((_) => _openReading());
-    // A start that failed shows its own page first, which says that nothing
-    // is saved.
-    if (widget.storageFailed || widget.startupError != null) return;
+    // A start that failed shows its own page first.
+    if (widget.startupError != null) return;
     try {
       if (await reminders.startedTheApp()) _openReading();
     } on Object {
