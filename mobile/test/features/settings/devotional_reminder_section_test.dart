@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -280,6 +282,8 @@ void main() {
         find.byType(MaterialApp),
         matchesGoldenFile('goldens/settings_reminder_$name.png'),
       );
-    });
+      // As every other image: text is drawn slightly differently on each
+      // operating system, and these were drawn on Windows.
+    }, skip: !Platform.isWindows);
   }
 }
