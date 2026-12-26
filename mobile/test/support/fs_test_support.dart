@@ -644,6 +644,16 @@ Future<AppHarness> relaunchApp(
   );
 }
 
+/// The ids given out so far for each store. A store that is started again
+/// goes on from them: the app never makes the same id twice.
+final Expando<_Ids> _ids = Expando<_Ids>();
+
+class _Ids {
+  int _issued = 0;
+
+  String next() => 'e${++_issued}';
+}
+
 /// Starts the app on a screen of [size] and waits for it to settle.
 ///
 /// The app gets a [testStore], a clock fixed at [referenceTime] and event
@@ -673,7 +683,7 @@ Future<AppHarness> pumpApp(
     clock: clock ?? TestClock(),
     restAlerts: restAlerts,
   );
-  var issued = 0;
+  final ids = _ids[harness.store] ??= _Ids();
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
@@ -681,7 +691,7 @@ Future<AppHarness> pumpApp(
         clockProvider.overrideWithValue(harness.clock),
         if (restAlerts != null)
           restAlertsProvider.overrideWithValue(restAlerts),
-        eventIdProvider.overrideWithValue(() => 'e${++issued}'),
+        eventIdProvider.overrideWithValue(ids.next),
         devotionalLibraryProvider.overrideWith(
           (ref) async => library ?? loadBundledLibrary(),
         ),

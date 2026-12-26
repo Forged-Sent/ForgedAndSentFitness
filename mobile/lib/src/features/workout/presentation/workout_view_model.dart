@@ -312,6 +312,10 @@ class WorkoutWrites {
   final ValueNotifier<Map<String, List<String>>> orders =
       ValueNotifier<Map<String, List<String>>>(const <String, List<String>>{});
 
+  /// How often an order that could not be stored was taken back, and the
+  /// exercises went back to where they stood before it.
+  int ordersTakenBack = 0;
+
   /// The last order that was stored, by session id.
   final Map<String, List<String>> _storedOrders = <String, List<String>>{};
 
@@ -331,6 +335,7 @@ class WorkoutWrites {
     }
     // He has asked for another since.
     if (!identical(orders.value[sessionId], order)) return;
+    ordersTakenBack++;
     orders.value = <String, List<String>>{
       for (final MapEntry(:key, :value) in orders.value.entries)
         if (key != sessionId) key: value,
@@ -359,6 +364,11 @@ class WorkoutWrites {
   @visibleForTesting
   int get waiting => _waiting.length;
 }
+
+/// The name adding a set to the exercise [exerciseId], or removing one he
+/// added, is known by while it is not stored. It holds nothing up: nothing he
+/// entered is missing.
+String rowsChange(String exerciseId) => 'rows:$exerciseId';
 
 /// The name a new order of the exercises is known by while it is not stored.
 /// It holds nothing up: nothing he entered is missing.
@@ -728,7 +738,10 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
   Future<bool> addSet(SessionExercise exercise) {
     final workouts = _workouts;
     final setId = ref.read(eventIdProvider)();
-    return _write(() => workouts.addSet(exercise.id, setId: setId));
+    return _write(
+      () => workouts.addSet(exercise.id, setId: setId),
+      change: rowsChange(exercise.id),
+    );
   }
 
   /// Removes a set he added, if nothing is entered in it, and says what
@@ -737,9 +750,9 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
   /// It takes its turn behind every change already made. So if he typed
   /// in the row a moment before, that is stored first, the store then
   /// finds the row is not empty, and nothing is removed. What the store
-  /// cannot know is a change to the row that failed to be stored: the
-  /// page knows that, and does not ask for the removal then.
-  Future<SetRemoval> removeSet(String setId) async {
+  /// cannot know is a change to the row that failed to be stored: the queue
+  /// knows that, and the store is then not asked.
+  Future<SetRemoval> removeSet(SessionExercise exercise, String setId) async {
     final workouts = _workouts;
     final writes = _writes;
     final sessionId = state.value?.session?.id;
@@ -755,7 +768,7 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
         return;
       }
       removed = await workouts.removeSet(setId);
-    });
+    }, change: rowsChange(exercise.id));
     if (removed) {
       writes.forget(SetChange.of(setId));
     } else {

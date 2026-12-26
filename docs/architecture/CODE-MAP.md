@@ -1224,6 +1224,7 @@ flowchart LR
 - fn orderAnswered()
 - fn discarded()
 - fn waiting()
+- fn rowsChange()
 - fn reps()
 - fn weight()
 - fn tick()

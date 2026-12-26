@@ -960,6 +960,34 @@ void main() {
       expect((await squat(app, tester)).sets.last.reps, 5);
     });
 
+    testWidgets('a removal that fails after he left the page is told when he '
+        'is back, and the row is there', (tester) async {
+      final app = await pumpApp(tester, clock: TestClock(liftingEvening));
+      await openTodaysWorkout(tester);
+      await startWorkout(tester);
+      await _tapOnPage(tester, addSetButton(0));
+      final workouts = app.store.workouts as TestWorkoutRepository;
+
+      workouts.hold();
+      await _tapOnPage(tester, removeSetButton(0, 3));
+      await tester.tap(find.text('‹ BACK'));
+      await tester.pumpAndSettle();
+      workouts.failNextWrite = true;
+      workouts.release();
+      await tester.pumpAndSettle();
+      await tester.tap(trainTodayRow);
+      await tester.pumpAndSettle();
+      expect(_saveFailedNotice, findsOneWidget);
+      expect((await squat(app, tester)).sets, hasLength(4));
+
+      // Tried again and done, there is nothing left to say.
+      await _tapOnPage(tester, removeSetButton(0, 3));
+      expect((await squat(app, tester)).sets, hasLength(3));
+      tester.state<ScrollableState>(workoutScrollable).position.jumpTo(0);
+      await tester.pumpAndSettle();
+      expect(_saveFailedNotice, findsNothing);
+    });
+
     testWidgets('a row he is typing in keeps the keyboard when the row '
         'above it loses its Remove', (tester) async {
       final app = await pumpApp(tester, clock: TestClock(liftingEvening));
@@ -2398,6 +2426,48 @@ void main() {
       tester.state<ScrollableState>(workoutScrollable).position.jumpTo(0);
       await tester.pumpAndSettle();
       expect(_saveFailedNotice, findsOneWidget);
+    });
+
+    testWidgets('a screen reader\'s move of another row while he holds one, '
+        'which he then puts down where it was, is kept', (tester) async {
+      final app = await pumpApp(tester, clock: TestClock(liftingEvening));
+      await openTodaysWorkout(tester);
+      await startWorkout(tester);
+      await _openReorder(tester);
+      await showOnWorkoutPage(tester, _orderBlock(0));
+
+      final drag = await tester.startGesture(tester.getCenter(_orderHandle(0)));
+      await drag.moveBy(const Offset(0, 8));
+      _screenReaderNow(tester, _orderBlock(1), 'Move up');
+      await drag.up();
+      await tester.pumpAndSettle();
+
+      expect(await _storedOrder(tester, app), <String>[
+        'Dumbbell Bench Press',
+        'Barbell Back Squat',
+        ..._mondayOrder.skip(2),
+      ]);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('while a row he let go of comes down, a screen reader hears '
+        'each row\'s place in the new order', (tester) async {
+      await pumpApp(tester, clock: TestClock(liftingEvening));
+      await openTodaysWorkout(tester);
+      await startWorkout(tester);
+      await _openReorder(tester);
+      final drag = await dragPastTwo(tester);
+      await drag.up();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(
+        tester.getSemantics(_orderBlock(1)).label,
+        'Dumbbell Bench Press, 1 of 6',
+      );
+      await tester.pumpAndSettle();
+      expect(
+        tester.getSemantics(_orderBlock(0)).label,
+        'Dumbbell Bench Press, 1 of 6',
+      );
     });
 
     testWidgets('a screen reader\'s move of another row before the row he '

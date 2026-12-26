@@ -72,7 +72,7 @@ String _restChange(SessionExercise exercise) => 'rest:${exercise.id}';
 /// Adding a set to an exercise, or removing one he added. Not a change to
 /// what a set holds: nothing he entered is lost if it fails, so Finish does
 /// not wait for it.
-String _rowsChange(SessionExercise exercise) => 'rows:${exercise.id}';
+String _rowsChange(SessionExercise exercise) => rowsChange(exercise.id);
 
 /// How the name of every change to what a set holds begins: its reps or
 /// seconds, its weight, its tick. These are what a finished workout keeps,
@@ -193,10 +193,11 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
   /// handle. From the tap on "Reorder" until "Done".
   bool _reordering = false;
 
-  /// The block he is dragging by its handle: its first exercise, and where
-  /// it stood when he picked it up. Flutter does not tell the page of a drag
+  /// The block he is dragging by its handle: its first exercise, where it
+  /// stood when he picked it up, and how many orders had been taken back by
+  /// then ([WorkoutWrites.ordersTakenBack]). Flutter does not tell the page of a drag
   /// that is cancelled, so this may be of one that is over.
-  ({String id, int place})? _pickedUp;
+  ({String id, int place, int takenBack})? _pickedUp;
 
   /// Whether the row he let go of is down already. Flutter says so before it
   /// says that he let go, where he does so before the row began to rise.
@@ -334,7 +335,12 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
     // later attempt of that page's: the queue knows, and it holds nothing
     // up any more.
     final stored = _unsaved
-        .where((String c) => _isSetChange(c) || c == orderChange)
+        .where(
+          (String c) =>
+              _isSetChange(c) ||
+              c == orderChange ||
+              c.startsWith(rowsChange('')),
+        )
         .toSet()
         .difference(failed);
     if (earlier.isEmpty && stored.isEmpty) return;
@@ -496,7 +502,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
     // Every box goes back to showing what is stored: the rows after this
     // one move up.
     FocusManager.instance.primaryFocus?.unfocus();
-    final removal = _model.removeSet(set.id);
+    final removal = _model.removeSet(exercise, set.id);
     _track(
       _rowsChange(exercise),
       removal.then((SetRemoval outcome) => outcome != SetRemoval.failed),
@@ -580,7 +586,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
   /// He picks up the block at [place], whose first exercise is [id].
   void _pickUp(int place, String id) {
     _forgetPickedUp();
-    _pickedUp = (id: id, place: place);
+    _pickedUp = (id: id, place: place, takenBack: _writes.ordersTakenBack);
   }
 
   /// He lets go of it at [insertAt], a place counted with the row still in
@@ -596,9 +602,12 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
     _isDown = false;
     if (picked == null || session == null) return;
     // Dropped where it was picked up. Nothing moves, unless a move that
-    // failed has taken it from there while he held it.
+    // failed has taken it from there while he held it. Where another row was
+    // moved meanwhile, that move stands.
     if (insertAt == picked.place || insertAt == picked.place + 1) {
-      _moveRow(picked.id, picked.place);
+      if (picked.takenBack != _writes.ordersTakenBack) {
+        _moveRow(picked.id, picked.place);
+      }
       return;
     }
     if (!isDown) {
@@ -638,6 +647,18 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
       _Move.down => place == last ? last : place + 1,
       _Move.toEnd => last,
     });
+  }
+
+  /// The place the block whose first exercise is [id] has in the workout now,
+  /// which is not where it is drawn while a dropped row comes down.
+  int? _standsAt(String id) {
+    final session = ref
+        .read(workoutViewModelProvider(widget.day))
+        .value
+        ?.session;
+    if (session == null) return null;
+    final place = _placeOf(session, id);
+    return place < 0 ? null : place;
   }
 
   static int _placeOf(WorkoutSession session, String id) => exerciseBlocks(
@@ -1291,6 +1312,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
       itemBuilder: (BuildContext context, int place) => _OrderBlock(
         key: ValueKey<String>('fs-order-block-${blocks[place].first.id}'),
         place: place,
+        standsAt: _standsAt(blocks[place].first.id) ?? place,
         count: blocks.length,
         block: blocks[place],
         onMove: (_Move move) => _moveBy(blocks[place].first.id, move),
@@ -1347,13 +1369,19 @@ class _OrderBlock extends StatelessWidget {
   const _OrderBlock({
     super.key,
     required this.place,
+    required this.standsAt,
     required this.count,
     required this.block,
     required this.onMove,
   });
 
-  /// Where the block stands among the blocks, from 0.
+  /// Where the block is drawn among the blocks, from 0. The actions a screen
+  /// reader offers go by it, because Flutter's list gives the row its own by
+  /// it, and these must take the place of each of those.
   final int place;
+
+  /// Where it stands in the workout, which a screen reader says.
+  final int standsAt;
   final int count;
 
   /// One exercise, or the superset's lifts in their own order.
@@ -1368,7 +1396,7 @@ class _OrderBlock extends StatelessWidget {
     final names = _superset
         ? 'Superset: ${block.map((e) => e.name).join(', then ')}'
         : block.single.name;
-    return '$names, ${place + 1} of $count';
+    return '$names, ${standsAt + 1} of $count';
   }
 
   @override
