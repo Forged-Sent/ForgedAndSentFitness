@@ -56,6 +56,17 @@ Future<String> loadOrCreateLocalProfileId(
 File databaseFileFor(Directory folder, String ownerId) =>
     File('${folder.path}${Platform.pathSeparator}forged_$ownerId.sqlite');
 
+/// SQLite leaves the bytes of what is deleted or changed in the file until
+/// the space is used again. This makes it overwrite them, in the same
+/// transaction, so the words of a journal entry he deleted are not in the
+/// file any more (record `2026-12-06-journal-deleted-words`, choice A).
+///
+/// The app keeps no write-ahead file, where they could stay longer: while a
+/// change is being stored, what was there before is in a file beside this
+/// one, which SQLite deletes as it stores the change.
+void _overwriteFreedSpace(Database database) =>
+    database.execute('PRAGMA secure_delete = ON');
+
 /// Opens [file], creating it if it does not exist.
 ///
 /// On a phone the database work runs on a background isolate, so a slow
@@ -63,7 +74,9 @@ File databaseFileFor(Directory folder, String ownerId) =>
 /// everything in one isolate.
 AppDatabase openAppDatabase(File file, {bool background = true}) {
   return AppDatabase(
-    background ? NativeDatabase.createInBackground(file) : NativeDatabase(file),
+    background
+        ? NativeDatabase.createInBackground(file, setup: _overwriteFreedSpace)
+        : NativeDatabase(file, setup: _overwriteFreedSpace),
   );
 }
 
@@ -93,5 +106,34 @@ Future<AppDatabase> openCheckedAppDatabase(
     }
     rethrow;
   }
+  await _overwriteSpaceFreedBefore(database);
   return database;
+}
+
+/// The setting that says the file was rewritten once by a build that
+/// overwrites the space it frees.
+const String freedSpaceOverwritten = 'freed_space_overwritten';
+
+/// Rewrites a file from an earlier build once, without the space it had
+/// freed: words he deleted then could still be in it.
+///
+/// It is not a schema version: no table changes. If it cannot be done the
+/// file is as it was, the app starts all the same, and the next start tries
+/// again.
+Future<void> _overwriteSpaceFreedBefore(AppDatabase database) async {
+  try {
+    final settings = database.appSettings;
+    final done = await (database.select(
+      settings,
+    )..where((t) => t.key.equals(freedSpaceOverwritten))).getSingleOrNull();
+    if (done != null) return;
+    await database.customStatement('VACUUM');
+    await database
+        .into(settings)
+        .insertOnConflictUpdate(
+          AppSettingsCompanion.insert(key: freedSpaceOverwritten, value: 'yes'),
+        );
+  } catch (_) {
+    // Asked again at the next start.
+  }
 }

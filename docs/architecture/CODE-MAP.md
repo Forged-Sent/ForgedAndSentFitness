@@ -1283,7 +1283,9 @@ flowchart LR
 - fn useAppTemporaryDirectoryForSqlite()
 - fn loadOrCreateLocalProfileId()
 - fn Function()
+- fn _overwriteFreedSpace()
 - fn openCheckedAppDatabase()
+- fn _overwriteSpaceFreedBefore()
 
 ## Limitations
 
