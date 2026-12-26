@@ -56,6 +56,7 @@ void main() {
     await tester.pump(const Duration(seconds: 2));
 
     await reachOnToday(tester, devotionalStep);
+    expect(tester.widget<FsBoxRow>(devotionalStep).checked, isFalse);
     await showAndTap(tester, devotionalStep);
     await readToTheEnd(tester);
     await tester.tap(amenButton);

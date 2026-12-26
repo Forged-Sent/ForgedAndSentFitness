@@ -126,7 +126,7 @@ One deliberate difference: the prototype works out the day of the year from elap
 - **The mission line he writes himself** (FNS-014): his group always sees it, and the box where he writes it says so before he writes ([`2026-12-05-profile-mission-line`](../../decisions/2026-12-05-profile-mission-line.md), A, decided 2026-12-26). The record has it shown on Today too. It is not built, and it is not the bundled line Today shows now (the day of the year modulo 14, above); how the two sit together on Today is designed with FNS-014.
 - **Out of every proposal here:** Bold Step (left out until scoring is decided, Q1), and the legacy log, the family report and the junior challenge (archived, D3a of 2026-11-30).
 
-**What he sees, as proposed.** Each item is either proposed here, or waits on the open record named beside it.
+**What he sees, as proposed.** Each item is proposed here, or is decided or waits as the record named beside it says.
 
 1. **The My Creed box** (the app labels it "My Mission", v254's name; the seed calls it "My Creed"). What it holds and where his creed is kept: **BLOCKED** on record `2026-12-06-today-my-creed`.
 2. **First orders.** Decided by [`2026-12-06-today-first-orders`](../../decisions/2026-12-06-today-first-orders.md) (A, 2026-12-26): from his first day, a short list of first steps that exist in the build, each checking itself when done, which he can close. Built; see [First orders](#first-orders) below.
@@ -156,7 +156,7 @@ Where a card above appears "on his Sabbath", that is the weekly rest day of his 
 
 ## A full day
 
-**This section and the two after it are one pull request,** because all three change the same page. Together: a man on his first day has first orders and no line of grace. A man who read on his first day, has not trained and then missed a day has both, the line of grace above the first orders, unless reading had already put the list away, as it does on a day with no workout step. Amen takes the line of grace away, so on a full day the dialog opens over Today without it. A new man with no plan yet has no rest day, so on his first Sunday Amen ends his first orders and brings no dialog. `today_features_together_test.dart` holds this.
+**This section and the two after it are one pull request,** because all three change the same page. Together: a man on his first day has first orders and no line of grace. A man who read on his first day, has not trained and then missed a day has both, the line of grace above the first orders, unless reading had already put the list away, as it does on a day with no workout step. Amen takes the line of grace away, so on a full day the dialog opens over Today without it. A new man with no plan yet has no rest day, and his Workout box is an ordinary one (the approved rule in the [workout contract](../workout-logging/feature.md)), so on his first Sunday Amen ends his first orders and brings no dialog. `today_features_together_test.dart` holds this.
 
 **Decided by the maintainer on 2026-12-26:** choice A of [`2026-12-06-today-mission-complete`](../../decisions/2026-12-06-today-mission-complete.md). Built on 2026-12-15, before the answer, and checked against it since. This section was written after his approval of 2026-11-19 and is not part of it.
 
@@ -166,7 +166,7 @@ Where a card above appears "on his Sabbath", that is the weekly rest day of his 
 
 - **Which boxes count:** the boxes on the list that are active that day. A box that says "Not active yet" does not count, nor does the Workout box on a day with no workout, so on a rest day Amen alone makes a full day. The Sabbath weigh-in and photos, and habits of his own, are not boxes in the app.
 - **The ring is unchanged** and counts every box on the list, so "Every box checked today." can stand beside "2/7" and five boxes that say "Not active yet". The words are the decision's. What the ring should count, and so how the line reads beside it, is not decided: it is the open record [`2026-12-15-today-ring-counts-boxes-not-active-yet`](../../decisions/2026-12-15-today-ring-counts-boxes-not-active-yet.md).
-- **Once a day:** once the dialog is on the screen, or he has closed it while it was still coming up, the day is kept in the settings table that was already there, so it does not come again after an undo and a second Amen, or after the app is closed. If it cannot be kept or read, the dialog is shown all the same, and may come again after a restart.
+- **Once a day:** once the dialog is on the screen, or he has closed it while it was still coming up, the day is kept in the settings table that was already there, so it does not come again after an undo and a second Amen, or after the app is closed. The last three such days are kept, so it does not come again either when the phone's date goes on a day and back. If a day cannot be kept or read, the dialog is shown all the same, and may come again after a restart; so it may if the app is stopped in the moment the day is being written.
 - **Only on Today, and only for today:** if he has gone to another tab by the time it is ready, it waits until he is back; after midnight it does not come for the day before. One that is open at midnight stays until he closes it.
 - **The lines** are five of the prototype's eight, one a day in order. Two are left out because the BSB text of their verse is not bundled (1 Corinthians 16:13 and Galatians 6:9), and one because it says he trained his body and stood with his brothers, which is not so on a rest day or without Rally.
 - **The verse** is that of a bundled reading, never typed, under Q7 as a whole: the BSB every time it opens, a BSB and ESV tab, and the translation's notice.
@@ -182,10 +182,10 @@ Where a card above appears "on his Sabbath", that is the weekly rest day of his 
 
 **The rules:**
 
-- A missed day is one with no devotional done, as the streak counts (Q6). The card shows when yesterday was missed, some day before it was not, and today's devotional is still to do. A man who has never read is new, not late, and sees nothing; a man away for a week sees it too.
+- A missed day is one with no devotional done, as the streak counts (Q6). The card shows when yesterday was missed, today's devotional is still to do, and he did something in the app, a devotional or a workout, on a day before today. A man with nothing done on an earlier day is new, not late, and sees nothing; a man away for a week sees it, and so does one who trained yesterday and did not read.
 - The streak, its line in the header and every count are as they were.
 - The verse is that of the bundled reading of January 2, never typed, under Q7 as a whole: the BSB every time, a BSB and ESV tab, and the translation's notice.
-- Nothing is stored: the card is worked out from the days he has read. Nothing is sent.
+- Nothing is stored: the card is worked out from what he has done each day. Nothing is sent.
 
 **Tests:** `grace_test.dart` (the rule, the card, the ESV tab, the largest text size). Device test: `today_grace_restart_1_read_test.dart`, `today_grace_restart_2_missed_test.dart`; the pull request says where they ran. No schema change. **Not verified:** a real phone; Android; a screen reader on a device.
 
@@ -199,7 +199,7 @@ Where a card above appears "on his Sabbath", that is the weekly rest day of his 
 
 - **The devotional step** is done once he has said Amen on any day; **the workout step** once he has finished a workout on any day.
 - **The workout step shows only on a day he could start a workout:** a training day of his plan or, before he has one, of the plan Train would give him. On any other day it is left out, and nothing says why. Looking at Today never makes him a plan. Plan setup's health check (FNS-007) and a day of rest for pain (FNS-008) are not built; whoever builds them leaves the step out on those days.
-- **Who is new:** a man who, when the app first asks, has no plan and nothing done on an earlier day. So a man who trained or read before this list existed never sees it; one who had only written in his journal does.
+- **Who is new:** a man who, when Today first opens, has no plan and nothing done on an earlier day. The plan Train makes him if he goes there at once does not count. So a man who trained or read before this list existed never sees it; one who had only written in his journal does.
 - **Gone is for good.** On a day with no workout the devotional is the whole list, so reading it puts the list away, and the workout step does not come later. Where the plan or the program cannot be read, the workout step is left out and the list is not put away. A list that is done but could not be put away, because the phone had no room, is put away the next time Today is read; if the app was stopped before that, it can come back with the workout step.
 - One mark is kept, that he has the list or that it is gone, in the settings table that was already there. Nothing is sent. The steps are not boxes: the ring, the counts and the streak are as they were.
 - If closing it cannot be stored, the list stays and says "That did not save. Try again."

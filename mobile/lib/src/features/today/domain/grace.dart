@@ -6,7 +6,8 @@ import 'streak.dart';
 const String graceReference = 'Lamentations 3:22\u201323';
 
 /// Whether Today gives him grace for yesterday: [rule]'s day was not kept
-/// yesterday, it was on some day before that, and today's is still to do.
+/// yesterday, today's is still to do, and he did something in the app,
+/// whatever it was, on a day before today.
 ///
 /// A man with no such earlier day is new, not late, and sees nothing. The
 /// streak itself is not touched: it counts as decision Q6 says.
@@ -16,9 +17,9 @@ bool graceForYesterday({
   required LocalDate today,
 }) {
   bool kept(LocalDate day) => doneByDay[day]?.containsAll(rule.items) ?? false;
-  final yesterday = today.previous;
-  if (kept(today) || kept(yesterday)) return false;
-  return doneByDay.keys.any(
-    (LocalDate day) => day.compareTo(yesterday) < 0 && kept(day),
+  if (kept(today) || kept(today.previous)) return false;
+  return doneByDay.entries.any(
+    (MapEntry<LocalDate, Set<String>> day) =>
+        day.key.compareTo(today) < 0 && day.value.isNotEmpty,
   );
 }

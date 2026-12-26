@@ -357,6 +357,7 @@ flowchart LR
     N73 --> N68
     N73 --> N69
     N73 --> N70
+    N73 --> N80
     N74 --> N5
     N74 --> N8
     N74 --> N14
@@ -1006,6 +1007,7 @@ flowchart LR
 - fn fullDayToShow()
 - fn markFullDayShown()
 - fn ever()
+- fn _askForFirstPlan()
 - fn closeFirstOrders()
 - fn retry()
 - fn completeDevotional()

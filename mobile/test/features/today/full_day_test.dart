@@ -100,6 +100,7 @@ void main() {
   group('a full day (choice A of the decision '
       '2026-12-06-today-mission-complete)', () {
     final sunday = DateTime(2026, 11, 15, 9);
+    final day = LocalDate.of(sunday);
 
     testWidgets('on a rest day Amen alone makes it: the line under the boxes, '
         'and once a dialog with a line and its verse', (tester) async {
@@ -114,12 +115,9 @@ void main() {
         await tester.pump(const Duration(milliseconds: 10));
       }
       // Coming up, not yet whole: not remembered as shown.
-      expect(await app.store.settings.fullDayShownOn(), isNull);
+      expect(await app.store.settings.fullDayShownOn(day), isFalse);
       await tester.pumpAndSettle();
-      expect(
-        await app.store.settings.fullDayShownOn(),
-        const LocalDate(2026, 11, 15),
-      );
+      expect(await app.store.settings.fullDayShownOn(day), isTrue);
 
       expect(find.byType(TodayPage), findsOneWidget);
       expect(_dialog, findsOneWidget);
@@ -190,6 +188,36 @@ void main() {
       expect(_dialog, findsOneWidget);
     });
 
+    testWidgets('nor when the phone\'s date goes on a day and back again, '
+        'both days full, also after closing the app', (tester) async {
+      final app = await pumpOn(tester, sunday);
+      await completeDevotional(tester);
+      await tapVisible(tester, _close);
+      final next = DateTime(2026, 11, 22, 9);
+      app.clock.time = next;
+      await backgroundAndResume(tester);
+      await tester.runAsync(
+        () => app.store.days.record(
+          CompletionEvent.complete(
+            id: 'next-sunday',
+            ownerId: app.ownerId,
+            item: DayItems.devotional,
+            tappedAt: next,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tapVisible(tester, _close);
+
+      app.clock.time = sunday;
+      await backgroundAndResume(tester);
+      expect(_line, findsOneWidget);
+      expect(_dialog, findsNothing);
+      await relaunchApp(tester, app);
+      expect(_line, findsOneWidget);
+      expect(_dialog, findsNothing);
+    });
+
     testWidgets('closed while it is still coming up, it has had its time that '
         'day: it does not come again after the app is closed', (tester) async {
       final app = await pumpOn(tester, sunday);
@@ -199,7 +227,7 @@ void main() {
       while (_dialog.evaluate().isEmpty) {
         await tester.pump(const Duration(milliseconds: 10));
       }
-      expect(await app.store.settings.fullDayShownOn(), isNull);
+      expect(await app.store.settings.fullDayShownOn(day), isFalse);
       await systemBack(tester);
       expect(_dialog, findsNothing);
 
@@ -257,11 +285,11 @@ void main() {
       settings.gate = null;
       await tester.pumpAndSettle();
       expect(_dialog, findsNothing);
-      expect(await settings.fullDayShownOn(), isNull);
+      expect(await settings.fullDayShownOn(day), isFalse);
 
       await openTab(tester, 'Today');
       expect(_dialog, findsOneWidget);
-      expect(await settings.fullDayShownOn(), const LocalDate(2026, 11, 15));
+      expect(await settings.fullDayShownOn(day), isTrue);
     });
 
     testWidgets('nor when the answer comes in the very moment he taps '
@@ -285,7 +313,7 @@ void main() {
       settings.gate = null;
       await tester.pumpAndSettle();
       expect(_dialog, findsNothing);
-      expect(await settings.fullDayShownOn(), isNull);
+      expect(await settings.fullDayShownOn(day), isFalse);
     });
 
     testWidgets('it never opens for a day that is over', (tester) async {
@@ -309,7 +337,7 @@ void main() {
       settings.gate = null;
       await tester.pumpAndSettle();
       expect(_dialog, findsNothing);
-      expect(await settings.fullDayShownOn(), isNull);
+      expect(await settings.fullDayShownOn(day), isFalse);
     });
 
     testWidgets('the app closed between the last box and Today: the dialog '
@@ -373,9 +401,9 @@ class _SlowSettings extends MemorySettingsRepository {
   Completer<void>? gate;
 
   @override
-  Future<LocalDate?> fullDayShownOn() async {
+  Future<bool> fullDayShownOn(LocalDate day) async {
     await gate?.future;
-    return super.fullDayShownOn();
+    return super.fullDayShownOn(day);
   }
 }
 

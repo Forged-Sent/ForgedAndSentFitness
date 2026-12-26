@@ -7,6 +7,10 @@ import '../../../storage/app_database.dart';
 
 /// Device-only settings: one switch, and two things the app remembers.
 abstract interface class SettingsRepository {
+  /// How many days with a full-day dialog are remembered: enough for a
+  /// clock or a time zone that moves the date back and forth.
+  static const int fullDaysKept = 3;
+
   /// Decision Q5: point values are hidden until the server scores them.
   /// This switch, off by default, shows the prototype's values, labelled
   /// "preview, not official".
@@ -22,9 +26,10 @@ abstract interface class SettingsRepository {
   /// Remembers that he has been asked. It is never set back.
   Future<void> markRestAlertAsked();
 
-  /// The last day Today's full-day dialog was shown, or null. It is shown
-  /// once a day, also when the app is closed and opened again.
-  Future<LocalDate?> fullDayShownOn();
+  /// Whether Today's full-day dialog was shown on [day]. It is shown once a
+  /// day, also when the app is closed and opened again, or the phone's date
+  /// goes back a day. The last [fullDaysKept] days are remembered.
+  Future<bool> fullDayShownOn(LocalDate day);
 
   /// Remembers that the dialog was shown on [day].
   Future<void> markFullDayShown(LocalDate day);
@@ -41,6 +46,13 @@ abstract interface class SettingsRepository {
 
   /// Remembers that they are gone. It is never set back.
   Future<void> markFirstOrdersGone();
+}
+
+/// [days] with [day] as the last of them, and no more than are kept.
+List<String> _withFullDay(List<String> days, LocalDate day) {
+  final all = <String>[...days.where((String d) => d != day.iso), day.iso];
+  final over = all.length - SettingsRepository.fullDaysKept;
+  return over > 0 ? all.sublist(over) : all;
 }
 
 class DriftSettingsRepository implements SettingsRepository {
@@ -85,19 +97,29 @@ class DriftSettingsRepository implements SettingsRepository {
       );
 
   @override
-  Future<LocalDate?> fullDayShownOn() async {
-    final query = _db.select(_db.appSettings)
-      ..where((t) => t.key.equals(_fullDayShown));
-    final value = (await query.getSingleOrNull())?.value;
-    return value == null ? null : LocalDate.parse(value);
-  }
+  Future<bool> fullDayShownOn(LocalDate day) async =>
+      (await _fullDays()).contains(day.iso);
 
   @override
-  Future<void> markFullDayShown(LocalDate day) => _db
-      .into(_db.appSettings)
-      .insertOnConflictUpdate(
-        AppSettingsCompanion.insert(key: _fullDayShown, value: day.iso),
-      );
+  Future<void> markFullDayShown(LocalDate day) => _db.transaction(() async {
+    final days = _withFullDay(await _fullDays(), day);
+    await _db
+        .into(_db.appSettings)
+        .insertOnConflictUpdate(
+          AppSettingsCompanion.insert(
+            key: _fullDayShown,
+            value: days.join(','),
+          ),
+        );
+  });
+
+  /// The days the dialog was shown on, the last one last.
+  Future<List<String>> _fullDays() async {
+    final query = _db.select(_db.appSettings)
+      ..where((t) => t.key.equals(_fullDayShown));
+    return (await query.getSingleOrNull())?.value.split(',') ??
+        const <String>[];
+  }
 
   @override
   Stream<bool?> watchFirstOrdersGone() {
@@ -160,13 +182,15 @@ class MemorySettingsRepository implements SettingsRepository {
   @override
   Future<void> markRestAlertAsked() async => _asked = true;
 
-  LocalDate? _fullDay;
+  List<String> _fullDays = const <String>[];
 
   @override
-  Future<LocalDate?> fullDayShownOn() async => _fullDay;
+  Future<bool> fullDayShownOn(LocalDate day) async =>
+      _fullDays.contains(day.iso);
 
   @override
-  Future<void> markFullDayShown(LocalDate day) async => _fullDay = day;
+  Future<void> markFullDayShown(LocalDate day) async =>
+      _fullDays = _withFullDay(_fullDays, day);
 
   @override
   Stream<bool?> watchFirstOrdersGone() {

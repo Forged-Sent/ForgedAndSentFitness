@@ -38,19 +38,26 @@ void main() {
       expect(await settings.watchShowPreviewPoints().first, isFalse);
     });
 
-    test(
-      'the full-day dialog was never shown on a new install, and then was '
-      'last shown on the day marked last, apart from the other settings',
-      () async {
-        final settings = await create();
-        expect(await settings.fullDayShownOn(), isNull);
-        await settings.markFullDayShown(const LocalDate(2026, 11, 15));
-        await settings.markFullDayShown(const LocalDate(2026, 11, 16));
-        expect(await settings.fullDayShownOn(), const LocalDate(2026, 11, 16));
-        expect(await settings.restAlertAsked(), isFalse);
-        expect(await settings.watchShowPreviewPoints().first, isFalse);
-      },
-    );
+    test('the full-day dialog was never shown on a new install, and then was '
+        'shown on the days marked, the last three of them, apart from the '
+        'other settings', () async {
+      final settings = await create();
+      const first = LocalDate(2026, 11, 15);
+      expect(await settings.fullDayShownOn(first), isFalse);
+      await settings.markFullDayShown(first);
+      await settings.markFullDayShown(first.addDays(1));
+      // Marked again, it is one day and not two.
+      await settings.markFullDayShown(first.addDays(1));
+      await settings.markFullDayShown(first.addDays(2));
+      for (var ago = 0; ago < 3; ago++) {
+        expect(await settings.fullDayShownOn(first.addDays(ago)), isTrue);
+      }
+      await settings.markFullDayShown(first.addDays(3));
+      expect(await settings.fullDayShownOn(first), isFalse);
+      expect(await settings.fullDayShownOn(first.addDays(3)), isTrue);
+      expect(await settings.restAlertAsked(), isFalse);
+      expect(await settings.watchShowPreviewPoints().first, isFalse);
+    });
 
     test('the first orders: not asked on a new install, then his, then gone '
         'for good, apart from the other settings', () async {

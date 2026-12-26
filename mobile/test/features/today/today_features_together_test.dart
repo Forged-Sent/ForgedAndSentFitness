@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forged_and_sent/src/core/local_date.dart';
+import 'package:forged_and_sent/src/design/fs_box_row.dart';
 import 'package:forged_and_sent/src/features/settings/data/settings_repository.dart';
 import 'package:forged_and_sent/src/features/today/domain/completion_event.dart';
 import 'package:forged_and_sent/src/features/workout/domain/workout_plan.dart';
@@ -104,6 +105,16 @@ void main() {
       expect(_dialog, findsNothing);
       expect(_grace, findsNothing);
       expect(_orders, findsOneWidget);
+      bool checked(String step) => tester
+          .widget<FsBoxRow>(
+            find.byKey(
+              ValueKey<String>('fs-first-order-$step'),
+              skipOffstage: false,
+            ),
+          )
+          .checked;
+      expect(checked('devotional'), isTrue);
+      expect(checked('workout'), isFalse);
       expect(tester.takeException(), isNull);
     });
   }

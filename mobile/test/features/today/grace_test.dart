@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:forged_and_sent/src/core/clock.dart' show clockCheckInterval;
 import 'package:forged_and_sent/src/core/local_date.dart';
 import 'package:forged_and_sent/src/design/fs_box_row.dart';
+import 'package:forged_and_sent/src/design/fs_card.dart';
 import 'package:forged_and_sent/src/features/devotional/domain/devotional.dart';
 import 'package:forged_and_sent/src/features/today/domain/completion_event.dart';
 import 'package:forged_and_sent/src/features/today/domain/grace.dart';
@@ -46,12 +47,16 @@ void main() {
       expect(grace(<int>[2, 0]), isFalse);
     });
 
-    test('a man who has never read is new, not late: none', () {
+    test('a man with nothing done on an earlier day is new, not late: '
+        'none', () {
       expect(grace(<int>[]), isFalse);
+      expect(grace(<int>[0], item: <String>{DayItems.workout}), isFalse);
     });
 
-    test('only the devotional counts, as the streak does (Q6)', () {
-      expect(grace(<int>[2], item: <String>{DayItems.workout}), isFalse);
+    test('a man who trained and never read has missed the devotional: grace; '
+        'a workout does not make the day kept, as in the streak (Q6)', () {
+      expect(grace(<int>[2], item: <String>{DayItems.workout}), isTrue);
+      expect(grace(<int>[1], item: <String>{DayItems.workout}), isTrue);
     });
 
     test('a day in the future, after the clock was set back, is not a day he '
@@ -142,11 +147,14 @@ void main() {
       });
     });
 
-    testWidgets('a new man, and a man who read yesterday, see Today as it '
-        'was: the boxes stand where they stood', (tester) async {
+    testWidgets('a man past his first orders who has done nothing yet, and a '
+        'man who read yesterday, have the boxes in the same place, under the '
+        'header', (tester) async {
       await openAfter(tester, <int>[]);
       expect(_card, findsNothing);
       final before = tester.getTopLeft(find.byType(FsBoxRow).first);
+      // Nothing between the ring's panel and the card of the boxes.
+      expect(find.byType(FsCard, skipOffstage: false), findsOneWidget);
 
       await openAfter(tester, <int>[2, 1]);
       expect(_card, findsNothing);

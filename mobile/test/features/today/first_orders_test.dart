@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:forged_and_sent/src/core/clock.dart' show todayDateProvider;
 import 'package:forged_and_sent/src/core/local_date.dart';
 import 'package:forged_and_sent/src/design/fs_box_row.dart';
 import 'package:forged_and_sent/src/design/fs_progress_ring.dart';
@@ -144,6 +145,74 @@ void main() {
       expect(find.byType(TrainPage), findsOneWidget);
     });
 
+    testWidgets('a new man who opens Train before the app has worked out that '
+        'he is new keeps the list, though Train has made him a plan', (
+      tester,
+    ) async {
+      final settings = _SlowMark()..gate = Completer<void>();
+      final app = await newMan(tester, liftingEvening, settings: settings);
+      expect(_card, findsNothing);
+      await openTab(tester, 'Train');
+      expect(
+        await tester.runAsync(
+          () => app.store.workouts.watchPlan(app.ownerId).first,
+        ),
+        isNotNull,
+      );
+      settings.gate!.complete();
+      await tester.pumpAndSettle();
+      await openTab(tester, 'Today');
+      expect(_checked(tester, FirstOrder.devotional), isFalse);
+      expect(_checked(tester, FirstOrder.workout), isFalse);
+    });
+
+    testWidgets('over midnight into a lifting day, while it is not known yet '
+        'whether he can train, the list is not put away', (tester) async {
+      final library = loadBundledWorkoutLibrary();
+      final monday = Completer<WorkoutLibrary>();
+      var reads = 0;
+      final store = testStore(settings: MemorySettingsRepository());
+      final clock = TestClock(DateTime(2026, 11, 15, 9));
+      await pumpApp(
+        tester,
+        store: store,
+        clock: clock,
+        program: () => reads++ == 0 ? Future.value(library) : monday.future,
+      );
+      expect(_step(FirstOrder.devotional), findsOneWidget);
+      expect(_step(FirstOrder.workout), findsNothing);
+
+      // Monday, with the program still being read again: Sunday's answer,
+      // no workout, must not stand for it when he says Amen.
+      clock.time = DateTime(2026, 11, 16, 9);
+      ProviderScope.containerOf(tester.element(find.byType(TodayPage)))
+        ..invalidate(workoutLibraryProvider)
+        ..read(todayDateProvider.notifier).refresh();
+      await tester.pumpAndSettle();
+      await tester.runAsync(
+        () => store.days.record(
+          CompletionEvent.complete(
+            id: 'monday',
+            ownerId: store.ownerId,
+            item: DayItems.devotional,
+            tappedAt: clock.time,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        await tester.runAsync(
+          () => store.settings.watchFirstOrdersGone().first,
+        ),
+        isFalse,
+      );
+
+      monday.complete(library);
+      await tester.pumpAndSettle();
+      expect(_checked(tester, FirstOrder.devotional), isTrue);
+      expect(_checked(tester, FirstOrder.workout), isFalse);
+    });
+
     testWidgets('looking at the list makes him no plan', (tester) async {
       final app = await newMan(tester, liftingEvening);
       expect(_step(FirstOrder.workout), findsOneWidget);
@@ -163,6 +232,13 @@ void main() {
 
       await record(tester, app, 'w', DayItems.workout, liftingEvening);
       expect(_card, findsNothing);
+      // The mark itself, not only that both steps read as done.
+      expect(
+        await tester.runAsync(
+          () => app.store.settings.watchFirstOrdersGone().first,
+        ),
+        isTrue,
+      );
 
       app.clock.time = liftingEvening.add(const Duration(days: 2));
       await relaunchApp(tester, app);
@@ -176,6 +252,26 @@ void main() {
       final app = await newMan(tester, DateTime(2026, 11, 15, 9));
       expect(_step(FirstOrder.devotional), findsOneWidget);
       expect(_step(FirstOrder.workout), findsNothing);
+      // The heading, the one step and "Close", and not a word more.
+      expect(
+        tester
+            .widgetList<Text>(
+              find.descendant(
+                of: _card,
+                matching: find.byType(Text, skipOffstage: false),
+                skipOffstage: false,
+              ),
+            )
+            .map((Text text) => text.data!.toLowerCase()),
+        <String>[
+          'first orders',
+          'stand firm',
+          'read today’s devotional',
+          'tap to open today’s reading',
+          '›',
+          'close',
+        ],
+      );
       // The next Sunday, the rest day of the plan he has by then.
       await tester.runAsync(
         () => app.store.workouts.ensurePlan(
@@ -199,6 +295,8 @@ void main() {
       expect(_card, findsNothing);
       app.clock.time = DateTime(2026, 11, 16, 9);
       await backgroundAndResume(tester);
+      expect(_card, findsNothing);
+      await relaunchApp(tester, app);
       expect(_card, findsNothing);
     });
 
@@ -398,6 +496,16 @@ void main() {
       expect(_card, findsNothing);
     });
   });
+}
+
+/// Settings whose mark of the first orders is read only once [gate] opens.
+class _SlowMark extends MemorySettingsRepository {
+  Completer<void>? gate;
+
+  @override
+  Stream<bool?> watchFirstOrdersGone() => Stream<void>.fromFuture(
+    gate?.future ?? Future<void>.value(),
+  ).asyncExpand((_) => super.watchFirstOrdersGone());
 }
 
 /// Settings on a full disk: the first orders cannot be put away.

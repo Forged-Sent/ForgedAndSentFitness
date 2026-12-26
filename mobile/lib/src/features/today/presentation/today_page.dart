@@ -79,9 +79,9 @@ class TodayPage extends ConsumerStatefulWidget {
 }
 
 class _TodayPageState extends ConsumerState<TodayPage> {
-  /// The day the full-day dialog was shown on, or was found to have been,
+  /// The days the full-day dialog was shown on, or was found to have been,
   /// since this page was opened.
-  LocalDate? _fullDayOn;
+  final Set<LocalDate> _fullDaysOn = <LocalDate>{};
 
   /// True while it is asked whether to show it, and while it is open.
   bool _offeringFullDay = false;
@@ -96,14 +96,14 @@ class _TodayPageState extends ConsumerState<TodayPage> {
   /// dialog waits until he is back. If he has gone on to another page by the
   /// time the answer is there, it is not shown there, and waits again.
   Future<void> _offerFullDay(LocalDate day) async {
-    if (_offeringFullDay || _fullDayOn == day) return;
+    if (_offeringFullDay || _fullDaysOn.contains(day)) return;
     _offeringFullDay = true;
     try {
       final model = ref.read(todayViewModelProvider.notifier);
       final toShow = await model.fullDayToShow(day);
       if (!mounted) return;
       if (toShow == null) {
-        _fullDayOn = day;
+        _fullDaysOn.add(day);
         return;
       }
       // A tap on another tab, or a page, may have come a moment ago: the
@@ -119,7 +119,7 @@ class _TodayPageState extends ConsumerState<TodayPage> {
           LocalDate.of(ref.read(clockProvider).now()) != day) {
         return;
       }
-      _fullDayOn = day;
+      _fullDaysOn.add(day);
       await showFullDayDialog(
         context,
         line: toShow.line,

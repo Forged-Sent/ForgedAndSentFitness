@@ -6,6 +6,7 @@ import '../../../core/event_id.dart';
 import '../../../core/local_date.dart';
 import '../../devotional/data/devotional_library.dart';
 import '../../devotional/domain/devotional.dart';
+import '../../workout/domain/workout_plan.dart';
 import '../../workout/presentation/workout_view_model.dart'
     show canTrainTodayProvider, dayWithoutWorkoutProvider, storedPlanProvider;
 import '../data/today_content.dart';
@@ -154,6 +155,8 @@ class TodayViewModel extends AsyncNotifier<TodayView> {
   Future<TodayView> build() async {
     final date = ref.watch(todayDateProvider);
     final store = ref.watch(localStoreProvider);
+    ref.listen(storedPlanProvider, (_, _) {});
+    _askForFirstPlan(store);
     final content = await ref.watch(todayContentProvider.future);
     final library = await ref.watch(devotionalLibraryProvider.future);
     final record = await ref.watch(dayRecordProvider(date).future);
@@ -205,7 +208,7 @@ class TodayViewModel extends AsyncNotifier<TodayView> {
     final settings = ref.read(localStoreProvider).settings;
     final library = ref.read(devotionalLibraryProvider).value;
     try {
-      if (await settings.fullDayShownOn() == day) return null;
+      if (await settings.fullDayShownOn(day)) return null;
     } catch (_) {
       // Shown, rather than lost.
     }
@@ -247,8 +250,7 @@ class TodayViewModel extends AsyncNotifier<TodayView> {
           (MapEntry<LocalDate, Set<String>> day) =>
               day.value.isNotEmpty && day.key.compareTo(today) < 0,
         );
-        final plan = await ref.read(storedPlanProvider.future);
-        if (!isNew || plan != null) {
+        if (!isNew || await _firstPlan != null) {
           await settings.markFirstOrdersGone();
           return none;
         }
@@ -259,7 +261,10 @@ class TodayViewModel extends AsyncNotifier<TodayView> {
     }
     if (gone ?? false) return none;
     if (_ordersDone && await closeFirstOrders()) return none;
-    final canTrain = ref.watch(canTrainTodayProvider).value;
+    // While it is worked out again, as after midnight, the last answer is
+    // another day's.
+    final training = ref.watch(canTrainTodayProvider);
+    final canTrain = training.isLoading ? null : training.value;
     bool ever(String item) =>
         doneByDay.values.any((Set<String> items) => items.contains(item));
     final orders = firstStepsFor(
@@ -271,6 +276,22 @@ class TodayViewModel extends AsyncNotifier<TodayView> {
     if (canTrain == null || orders.any((step) => !step.done)) return orders;
     _ordersDone = true;
     return await closeFirstOrders() ? none : orders;
+  }
+
+  /// The plan he had when Today was first opened, and the store it is from.
+  LocalStore? _firstPlanFrom;
+  Future<WorkoutPlan?>? _firstPlan;
+
+  /// Asks for his plan before Today waits for anything else. Train makes him
+  /// one as soon as he opens it, and a new man may open it before the app has
+  /// worked out that he is new: that plan must not make him an old hand.
+  void _askForFirstPlan(LocalStore store) {
+    if (_firstPlanFrom == store && _firstPlan != null) return;
+    _firstPlanFrom = store;
+    final plan = ref.read(storedPlanProvider.future);
+    // Its failure is met where it is awaited.
+    plan.ignore();
+    _firstPlan = plan;
   }
 
   /// Every step the list showed is done, and putting it away has not been
@@ -298,6 +319,7 @@ class TodayViewModel extends AsyncNotifier<TodayView> {
     ref.invalidate(canTrainTodayProvider);
     ref.invalidate(storedPlanProvider);
     ref.invalidate(dayWithoutWorkoutProvider);
+    _firstPlan = null;
     ref.invalidateSelf();
     await future.then<void>((_) {}, onError: (Object _) {});
   }
