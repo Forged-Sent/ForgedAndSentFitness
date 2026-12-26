@@ -2,14 +2,17 @@
 kind: decision
 decision_id: 2026-12-05-fuel-first-release
 title: What does the Fuel tab hold in the first release?
-status: open
-decided_on:
+status: decided
+decided_on: 2026-12-26
 decided_by: maintainer
 recorded_from: the overnight run of 2026-12-05, drafting the proposed contract FNS-011 (Fuel)
 affects: FNS-011
 supersedes: none
 atlas_item: c-fuel-scope
 code: Fuel-Q2
+option: D
+proposed_by: sfcsmithc-afk
+answer_number: 269
 ---
 
 ## Question
@@ -85,7 +88,9 @@ What the maintainer wrote, as typed:
 
 ## Answer
 
-Not answered yet.
+**D.** C, with macro bars, copy day and a 7-day chart.
+
+Proposed by sfcsmithc-afk in [answer 269](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/269). Accepted by the maintainer on 2026-12-26.
 
 ## Consequences
 
@@ -96,3 +101,5 @@ This record does not decide Today's boxes or whether a fast touches one (record 
 ## Source
 
 The Atlas screen `fuel` and its items; Q3, Q5 and Q8 on the Decisions page; `AGENTS.md`; the prototype v254 (`drawFuel`, `drawFast`, `openAdd`, `drawIdeas` in `versions/app-v254.html` on branch `app/v241-bold`), described here and not decided. Written as an open record by the overnight run of 2026-12-05 (decisions D1 and D4 of that day), branch `claude/contract-fuel`.
+
+Recorded on 2026-12-26 by the workflow `decision-record.yml` from [answer 269](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/269), which sfcsmithc-afk posted and the maintainer accepted. It is decided only once the pull request that carries this change is merged.
