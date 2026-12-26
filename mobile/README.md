@@ -135,7 +135,7 @@ flutter test integration_test/train_trade_restart_2_verify_test.dart -d <device 
 
 The first trades today's workout with tomorrow's session. The second starts a new process, expects the week as he traded it, taps "Reset week" and expects the plan's week. It uninstalls the app.
 
-**Not run yet** on any device.
+Both passed on 2026-12-26 on an Android emulator (API 36). Not run on an iPhone simulator or on a phone.
 
 ## The upgrade test
 
