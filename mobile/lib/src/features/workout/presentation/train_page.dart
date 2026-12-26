@@ -19,13 +19,23 @@ import '../../../design/fs_typography.dart';
 import '../../../design/fs_typography_workout.dart';
 import '../../today/presentation/today_page.dart' show notSavedNotice;
 import '../domain/workout_session.dart';
+import 'move_day_dialog.dart';
 import 'train_view_model.dart';
+import 'workout_view_model.dart' show sessionForDayProvider, weekChangedNotice;
 import 'workout_page.dart' show FinishNowRequest;
 
 /// What the "Workout in progress" card says when a discard could not be
 /// stored.
 const String trainDiscardFailedNotice =
     'That did not discard. Your workout is still here. Try again.';
+
+/// The same for a workout of [day] that has no card on Train.
+String trainDiscardFailedNoticeOf(LocalDate day) =>
+    'Your workout of ${heroDateLine(day)} did not discard. It is still there.';
+
+/// What Train says when the workout was finished before the discard.
+const String trainDiscardFinishedNotice =
+    'This workout was finished first, so it was kept.';
 
 /// Train: today's session and this week, Monday to Sunday.
 ///
@@ -53,6 +63,21 @@ class TrainPage extends ConsumerWidget {
     // While a new value is on its way the last one stays on screen.
     final view = state.value;
     final destination = ShellDestinations.train;
+    // A discard that did not happen is said on the workout's card. It is
+    // said here if that card is not there: the workout was finished first, or
+    // the phone's date went back to its day or before it. It is said for as
+    // long as the workout is still there and not finished.
+    final problem = ref.watch(discardProblemProvider);
+    final named = problem == null
+        ? null
+        : ref.watch(sessionForDayProvider(problem.day)).value;
+    final problemHere =
+        problem != null &&
+        problem.sessionId != view?.carriedOver?.id &&
+        (problem.result == DiscardResult.finished ||
+            (named != null &&
+                named.id == problem.sessionId &&
+                !named.finished));
 
     return ListView(
       padding: EdgeInsets.zero,
@@ -79,9 +104,21 @@ class TrainPage extends ConsumerWidget {
               : Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: <Widget>[
+                    if (problemHere) ...<Widget>[
+                      FsCard(
+                        child: _DiscardProblemLine(
+                          problem.result,
+                          elsewhere: problem.sessionId == view.todaySession?.id
+                              ? null
+                              : problem.day,
+                        ),
+                      ),
+                      const SizedBox(height: FsSpacing.block),
+                    ],
                     if (view.carriedOver != null) ...<Widget>[
                       _CarriedOverCard(
                         session: view.carriedOver!,
+                        seen: view.carriedOverSeen,
                         onOpen: () => onOpenWorkout(view.carriedOver!.day),
                         onFinishNow: onFinishWorkout,
                       ),
@@ -90,6 +127,7 @@ class TrainPage extends ConsumerWidget {
                     _TodayCard(
                       view: view,
                       onOpen: () => onOpenWorkout(view.today.date),
+                      discarding: ref.watch(workoutBeingDiscardedProvider),
                     ),
                     const SizedBox(height: FsSpacing.block),
                     _WeekCard(
@@ -117,11 +155,15 @@ class TrainPage extends ConsumerWidget {
 class _CarriedOverCard extends ConsumerStatefulWidget {
   const _CarriedOverCard({
     required this.session,
+    required this.seen,
     required this.onOpen,
     required this.onFinishNow,
   });
 
   final WorkoutSession session;
+
+  /// The week the card is drawn from: a discard is made on it.
+  final WeekSeen? seen;
   final VoidCallback onOpen;
   final ValueChanged<FinishNowRequest> onFinishNow;
 
@@ -130,10 +172,6 @@ class _CarriedOverCard extends ConsumerStatefulWidget {
 }
 
 class _CarriedOverCardState extends ConsumerState<_CarriedOverCard> {
-  /// The id of the workout whose discard could not be stored, while the
-  /// card says so.
-  String? _failedFor;
-
   /// "Finish now": a request for this workout, at the moment of the tap.
   void _finishNow() => widget.onFinishNow(
     FinishNowRequest.issue(
@@ -146,26 +184,27 @@ class _CarriedOverCardState extends ConsumerState<_CarriedOverCard> {
   Future<void> _discard() async {
     if (ref.read(workoutBeingDiscardedProvider) != null) return;
     final session = widget.session;
+    final seen = widget.seen;
+    // Train's own, taken before the question: the workout can be finished
+    // while it is open, and this card is then gone.
+    final train = ref.read(trainViewModelProvider.notifier);
     final sure = await showFsDialog<bool>(
       context,
       builder: (BuildContext context) => _DiscardDialog(session: session),
     );
     // Android back, and "Keep it", answer no.
-    if (sure != true || !mounted) return;
-    final saved = await ref
-        .read(trainViewModelProvider.notifier)
-        .discard(session);
-    if (!mounted) return;
+    if (sure != true) return;
     // Once it is stored the card goes when Train is drawn again from the
     // store, or shows the next workout left open, if there is one.
-    setState(() => _failedFor = saved ? null : session.id);
+    await train.discard(session, seen);
   }
 
   @override
   Widget build(BuildContext context) {
     final colors = FsColors.of(context);
     final session = widget.session;
-    final failed = _failedFor == session.id;
+    final problem = ref.watch(discardProblemProvider);
+    final failed = problem?.sessionId == session.id;
     // From his "Discard" in the question until the store answers, neither
     // button takes a tap, nor the row.
     final discarding = ref.watch(workoutBeingDiscardedProvider) != null;
@@ -213,14 +252,7 @@ class _CarriedOverCardState extends ConsumerState<_CarriedOverCard> {
             child: failed
                 ? Padding(
                     padding: const EdgeInsets.only(top: 8),
-                    child: Text(
-                      trainDiscardFailedNotice,
-                      key: const ValueKey<String>('fs-train-discard-failed'),
-                      style: FsText.bodySmall.copyWith(
-                        color: colors.danger,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
+                    child: _DiscardProblemText(problem!.result),
                   )
                 : const SizedBox.shrink(),
           ),
@@ -228,6 +260,46 @@ class _CarriedOverCardState extends ConsumerState<_CarriedOverCard> {
       ),
     );
   }
+}
+
+/// Why his "Discard" did not happen, in words.
+class _DiscardProblemText extends StatelessWidget {
+  const _DiscardProblemText(this.result, {this.elsewhere});
+
+  final DiscardResult result;
+
+  /// The workout's day, where no card on Train shows the workout.
+  final LocalDate? elsewhere;
+
+  @override
+  Widget build(BuildContext context) => Text(
+    result == DiscardResult.finished
+        ? trainDiscardFinishedNotice
+        : elsewhere != null
+        ? trainDiscardFailedNoticeOf(elsewhere!)
+        : trainDiscardFailedNotice,
+    key: const ValueKey<String>('fs-train-discard-failed'),
+    style: FsText.bodySmall.copyWith(
+      color: FsColors.of(context).danger,
+      fontWeight: FontWeight.w600,
+    ),
+  );
+}
+
+/// The same on Train itself, once the workout's card is gone: its own stop
+/// for a screen reader, which reads it out.
+class _DiscardProblemLine extends StatelessWidget {
+  const _DiscardProblemLine(this.result, {this.elsewhere});
+
+  final DiscardResult result;
+  final LocalDate? elsewhere;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    container: true,
+    liveRegion: true,
+    child: _DiscardProblemText(result, elsewhere: elsewhere),
+  );
 }
 
 /// Two buttons side by side, each half the width, where every word of
@@ -347,10 +419,18 @@ class _DiscardDialog extends StatelessWidget {
 /// Today: the date, where the day stands, and the session to open. The
 /// prototype's `.day-panel`.
 class _TodayCard extends StatelessWidget {
-  const _TodayCard({required this.view, required this.onOpen});
+  const _TodayCard({
+    required this.view,
+    required this.onOpen,
+    required this.discarding,
+  });
 
   final TrainView view;
   final VoidCallback onOpen;
+
+  /// The day of the workout being discarded, or null. If the phone's date
+  /// has gone back to it, today's row would open that workout: it does not.
+  final LocalDate? discarding;
 
   @override
   Widget build(BuildContext context) {
@@ -400,7 +480,7 @@ class _TodayCard extends StatelessWidget {
               title: today.title,
               subtitle: detail,
               mark: today.done ? FsRowMark.check : FsRowMark.chevron,
-              onTap: onOpen,
+              onTap: today.date == discarding ? null : onOpen,
             )
           else
             Text(
@@ -415,8 +495,9 @@ class _TodayCard extends StatelessWidget {
 }
 
 /// "Your week": one row per day, Monday to Sunday. The prototype's
-/// `drawWeek`.
-class _WeekCard extends StatelessWidget {
+/// `drawWeek`, with "Move" on each day he can trade and "Reset week" while
+/// there is a trade to put back.
+class _WeekCard extends ConsumerStatefulWidget {
   const _WeekCard({
     required this.view,
     required this.onOpenWorkout,
@@ -431,7 +512,50 @@ class _WeekCard extends StatelessWidget {
   final LocalDate? discarding;
 
   @override
+  ConsumerState<_WeekCard> createState() => _WeekCardState();
+}
+
+class _WeekCardState extends ConsumerState<_WeekCard> {
+  bool _resetting = false;
+  String? _failed;
+  final GlobalKey _failedLine = GlobalKey();
+
+  /// [view] is the week the button he taps was drawn with.
+  Future<void> _reset(TrainView view) async {
+    setState(() {
+      _resetting = true;
+      _failed = null;
+    });
+    final result = await ref
+        .read(trainViewModelProvider.notifier)
+        .resetWeek(view.seen, view.week.first.date);
+    if (!mounted) return;
+    setState(() {
+      _resetting = false;
+      _failed = switch (result) {
+        WeekChange.stored => null,
+        WeekChange.refused => 'These days can no longer be put back.',
+        WeekChange.changed => weekChangedNotice,
+        WeekChange.failed => 'The week was not reset. Try again.',
+      };
+    });
+    if (_failed != null) bringIntoView(_failedLine);
+  }
+
+  Future<void> _move(TrainView view, TrainDay day) async {
+    setState(() => _failed = null);
+    final changed = await showMoveDayDialog(context, day.date, view);
+    if (!mounted || !changed) return;
+    setState(() => _failed = weekChangedNotice);
+    bringIntoView(_failedLine);
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final view = widget.view;
+    final onOpenWorkout = widget.onOpenWorkout;
+    final colors = FsColors.of(context);
+    final movable = view.week.where((day) => day.canMove).length;
     return FsCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -449,6 +573,8 @@ class _WeekCard extends StatelessWidget {
               subtitle: <String>[
                 if (day.isToday) 'Today',
                 if (day.detail.isNotEmpty) day.detail,
+                if (day.movedFrom != null)
+                  'From ${weekdayName(day.movedFrom!)}',
               ].join(' · '),
               dim: day.dim,
               mark: day.done
@@ -459,12 +585,47 @@ class _WeekCard extends StatelessWidget {
               semanticLabel: <String>[
                 '${heroDateLine(day.date)}: ${day.title}',
                 if (day.detail.isNotEmpty) day.detail,
+                if (day.movedFrom != null)
+                  'Moved here from ${weekdayName(day.movedFrom!)}',
                 if (day.done) 'Workout complete',
               ].join('. '),
-              onTap: day.opens && day.date != discarding
+              onTap: day.opens && day.date != widget.discarding
                   ? () => onOpenWorkout(day.date)
                   : null,
+              // With no other day to trade with there is nothing to pick.
+              action: day.canMove && movable > 1
+                  ? FsButton.mini(
+                      key: ValueKey<String>('fs-move-${day.date.iso}'),
+                      label: 'Move',
+                      semanticLabel:
+                          'Move ${weekdayName(day.date)}: ${day.title}',
+                      onPressed: _resetting ? null : () => _move(view, day),
+                    )
+                  : null,
             ),
+          if (view.canReset) ...<Widget>[
+            const SizedBox(height: 12),
+            FsButton.ghost(
+              key: const ValueKey<String>('fs-reset-week'),
+              label: 'Reset week',
+              onPressed: _resetting ? null : () => _reset(view),
+            ),
+          ],
+          if (_failed != null) ...<Widget>[
+            const SizedBox(height: 8),
+            // Its own stop for a screen reader: joined to the page's, the
+            // whole page would be what is said.
+            Semantics(
+              key: _failedLine,
+              container: true,
+              liveRegion: true,
+              child: Text(
+                _failed!,
+                key: const ValueKey<String>('fs-reset-problem'),
+                style: FsText.bodySmall.copyWith(color: colors.danger),
+              ),
+            ),
+          ],
         ],
       ),
     );

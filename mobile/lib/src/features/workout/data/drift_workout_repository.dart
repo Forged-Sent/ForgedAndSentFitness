@@ -7,6 +7,7 @@ import '../../../storage/app_database.dart';
 import '../../today/data/day_repository.dart';
 import '../../today/domain/completion_event.dart';
 import '../domain/prescription.dart';
+import '../domain/week_order.dart';
 import '../domain/workout_plan.dart';
 import '../domain/workout_session.dart';
 import 'workout_repository.dart';
@@ -53,9 +54,136 @@ class DriftWorkoutRepository implements WorkoutRepository {
   }
 
   @override
-  Future<void> savePlan(String ownerId, WorkoutPlan plan) => _db
-      .into(_db.workoutPlans)
-      .insertOnConflictUpdate(_planRow(ownerId, plan));
+  Future<void> savePlan(String ownerId, WorkoutPlan plan) {
+    return _db.transaction(() async {
+      final stored = await (_db.select(
+        _db.workoutPlans,
+      )..where((t) => t.ownerId.equals(ownerId))).getSingleOrNull();
+      await _db
+          .into(_db.workoutPlans)
+          .insertOnConflictUpdate(_planRow(ownerId, plan));
+      if (stored == null || _plan(stored) == plan) return;
+
+      // The owner's id is matched whole, here and not by the database: it
+      // may hold a character a pattern would read as "any".
+      final prefix = _weekOrderKey(ownerId, const LocalDate(2000, 1, 3));
+      final start = prefix.substring(0, prefix.length - 10);
+      final rows = await _db.select(_db.appSettings).get();
+      for (final row in rows) {
+        if (!row.key.startsWith(start)) continue;
+        final LocalDate monday;
+        try {
+          monday = LocalDate.parse(row.key.substring(start.length));
+        } on FormatException {
+          continue;
+        }
+        final order = WeekOrder.decode(monday, row.value);
+        if (order == null) continue;
+        final sessions =
+            await (_db.select(_db.workoutSessions)..where(
+                  (t) =>
+                      t.ownerId.equals(ownerId) &
+                      t.day.isIn(<String>[
+                        for (var i = 0; i < 7; i++) monday.addDays(i).iso,
+                      ]),
+                ))
+                .get();
+        final left = order.keptFor(<LocalDate>{
+          for (final session in sessions) LocalDate.parse(session.day),
+        });
+        if (left == order) continue;
+        if (left.isPlanned) {
+          await (_db.delete(
+            _db.appSettings,
+          )..where((t) => t.key.equals(row.key))).go();
+        } else {
+          await _db
+              .into(_db.appSettings)
+              .insertOnConflictUpdate(
+                AppSettingsCompanion.insert(key: row.key, value: left.encode()),
+              );
+        }
+      }
+    });
+  }
+
+  /// The settings row that holds one week's order. It is kept after the
+  /// week, so the days of a past week stay as he traded them.
+  static String _weekOrderKey(String ownerId, LocalDate monday) =>
+      'workout_week_order:$ownerId:${monday.iso}';
+
+  Future<WorkoutPlan?> _storedPlan(String ownerId) async {
+    final row = await (_db.select(
+      _db.workoutPlans,
+    )..where((t) => t.ownerId.equals(ownerId))).getSingleOrNull();
+    return row == null ? null : _plan(row);
+  }
+
+  Future<WeekOrder?> _weekOrder(String ownerId, LocalDate monday) async {
+    final row =
+        await (_db.select(_db.appSettings)
+              ..where((t) => t.key.equals(_weekOrderKey(ownerId, monday))))
+            .getSingleOrNull();
+    return row == null ? null : WeekOrder.decode(monday, row.value);
+  }
+
+  /// What the store holds now that a week is worked out from.
+  Future<WeekSeen> _seenNow(String ownerId, LocalDate monday) async {
+    final sessions =
+        await (_db.select(_db.workoutSessions)..where(
+              (t) =>
+                  t.ownerId.equals(ownerId) &
+                  t.day.isIn(<String>[
+                    for (var i = 0; i < 7; i++) monday.addDays(i).iso,
+                  ]),
+            ))
+            .get();
+    return WeekSeen(
+      await _storedPlan(ownerId),
+      await _weekOrder(ownerId, monday),
+      started: <LocalDate, String>{
+        for (final session in sessions)
+          LocalDate.parse(session.day): session.id,
+      },
+    );
+  }
+
+  @override
+  Stream<WeekOrder?> watchWeekOrder(String ownerId, LocalDate monday) {
+    final query = _db.select(_db.appSettings)
+      ..where((t) => t.key.equals(_weekOrderKey(ownerId, monday)));
+    return query.watchSingleOrNull().map(
+      (row) => row == null ? null : WeekOrder.decode(monday, row.value),
+    );
+  }
+
+  @override
+  Future<bool> changeWeekOrder(
+    String ownerId,
+    LocalDate monday,
+    WeekOrder? Function(WeekOrder? stored, Map<LocalDate, String> started)
+    change, {
+    required WeekSeen seen,
+  }) {
+    final key = _weekOrderKey(ownerId, monday);
+    return _db.transaction(() async {
+      if (await _seenNow(ownerId, monday) != seen) return false;
+      final changed = change(seen.order, seen.started);
+      if (changed == null) return false;
+      if (changed.isPlanned) {
+        await (_db.delete(
+          _db.appSettings,
+        )..where((t) => t.key.equals(key))).go();
+      } else {
+        await _db
+            .into(_db.appSettings)
+            .insertOnConflictUpdate(
+              AppSettingsCompanion.insert(key: key, value: changed.encode()),
+            );
+      }
+      return true;
+    });
+  }
 
   @override
   Stream<WorkoutSession?> watchSession(String ownerId, LocalDate day) =>
@@ -115,6 +243,25 @@ class DriftWorkoutRepository implements WorkoutRepository {
               ))
               .getSingleOrNull();
       if (existing != null) return _session(existing);
+      final monday = mondayOf(session.day);
+      if (await _seenNow(session.ownerId, monday) != session.seen) {
+        throw const WeekChanged();
+      }
+      final held =
+          await (_db.select(_db.workoutSessions)..where(
+                (t) =>
+                    t.ownerId.equals(session.ownerId) &
+                    t.program.equals(session.program) &
+                    t.planWeek.equals(session.planWeek) &
+                    t.planDay.equals(session.planDay) &
+                    t.day.isIn(<String>[
+                      for (var i = 0; i < 7; i++) monday.addDays(i).iso,
+                    ]),
+              ))
+              .get();
+      if (held.isNotEmpty) {
+        throw StateError('Another day of the week holds this session.');
+      }
 
       await _db
           .into(_db.workoutSessions)
@@ -374,14 +521,22 @@ class DriftWorkoutRepository implements WorkoutRepository {
   }
 
   @override
-  Future<bool> discardSession(String sessionId) {
+  Future<DiscardOutcome> discardSession(
+    String sessionId, {
+    required WeekSeen? seen,
+  }) {
     return _db.transaction(() async {
       final row = await (_db.select(
         _db.workoutSessions,
       )..where((t) => t.id.equals(sessionId))).getSingleOrNull();
       // A finished workout is locked here, not just on the screen: it is
       // never deleted, and its box stays checked.
-      if (row == null || row.finishedAtUtcMs != null) return false;
+      if (row == null) return DiscardOutcome.gone;
+      if (row.finishedAtUtcMs != null) return DiscardOutcome.finished;
+      final monday = mondayOf(LocalDate.parse(row.day));
+      if (await _seenNow(row.ownerId, monday) != seen) {
+        return DiscardOutcome.weekChanged;
+      }
       // Sets first, then exercises, then the session: each row refers to
       // the one after it, and SQLite checks those references.
       final exercisesOfSession = _db.selectOnly(_db.workoutExercises)
@@ -396,7 +551,7 @@ class DriftWorkoutRepository implements WorkoutRepository {
       await (_db.delete(
         _db.workoutSessions,
       )..where((t) => t.id.equals(sessionId))).go();
-      return true;
+      return DiscardOutcome.discarded;
     });
   }
 

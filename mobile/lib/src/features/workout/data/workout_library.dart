@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/local_date.dart';
 import '../../devotional/data/devotional_library.dart' show assetBundleProvider;
 import '../domain/prescription.dart';
+import '../domain/week_order.dart';
 import '../domain/workout_plan.dart';
 
 /// The workout content bundled with the app. Nothing is fetched at runtime.
@@ -131,9 +132,13 @@ class WorkoutLibrary {
   WeightMode weightModeOf(String movementId, String equipment) =>
       _weights[movementId]?[equipment] ?? WeightMode.optional;
 
-  /// What [plan] holds for [date].
-  PlanDay dayFor(WorkoutPlan plan, LocalDate date) =>
-      planDayFor(plan, days, date);
+  /// What [plan] holds for [date], in the order he gave that week's days:
+  /// [order], which must be the order of the week [date] is in. Without one
+  /// it is the plan's own order.
+  PlanDay dayFor(WorkoutPlan plan, LocalDate date, [WeekOrder? order]) {
+    assert(order == null || order.monday == mondayOf(date));
+    return planDayFor(plan, days, order?.sourceOf(date) ?? date);
+  }
 }
 
 /// One value of `weightByEquipment`: `required`, `optional` or `none`, the

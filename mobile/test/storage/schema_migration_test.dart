@@ -289,7 +289,7 @@ void main() {
     });
     final first = await openLocalStoreIn(folder, background: false);
     final ownerId = first.ownerId;
-    await first.workouts.startSession(
+    await first.workouts.seedSession(
       newSession(
         's1',
         DateTime(2026, 11, 12, 18, 10),

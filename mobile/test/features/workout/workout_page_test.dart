@@ -15,7 +15,8 @@ import 'package:forged_and_sent/src/features/workout/presentation/workout_page.d
 import 'package:forged_and_sent/src/features/workout/presentation/workout_prayer_dialog.dart';
 
 import '../../support/fs_test_support.dart';
-import 'workout_repository_contract.dart' show exercise, newSession;
+import 'workout_repository_contract.dart'
+    show AskedOfAWeek, exercise, newSession;
 
 const LocalDate _monday = LocalDate(2026, 11, 9);
 
@@ -989,7 +990,7 @@ void main() {
       final app = await pumpApp(tester, clock: TestClock(liftingEvening));
       await tester.runAsync(() async {
         final workouts = app.store.workouts;
-        await workouts.startSession(
+        await workouts.seedSession(
           newSession(
             'earlier',
             DateTime(2026, 11, 4, 18),
@@ -1217,7 +1218,7 @@ void main() {
       final day1 = library.days.first;
       expect(day1.superset, <int>[5, 6]);
       await tester.runAsync(
-        () => app.store.workouts.startSession(
+        () => app.store.workouts.seedSession(
           newSession(
             'before',
             liftingEvening,
@@ -1250,7 +1251,7 @@ void main() {
       // A session that holds a mark of its own, at its first two
       // exercises: it is drawn from that, and the program is not asked.
       await tester.runAsync(
-        () => app.store.workouts.startSession(
+        () => app.store.workouts.seedSession(
           newSession(
             'own',
             liftingEvening,
@@ -1337,7 +1338,7 @@ void main() {
       // lifts, and where the first exercise was a row.
       await tester.runAsync(() async {
         final workouts = app.store.workouts;
-        await workouts.startSession(
+        await workouts.seedSession(
           newSession(
             'earlier',
             DateTime(2026, 11, 4, 18),
@@ -1396,7 +1397,7 @@ void main() {
       // An earlier workout where only the squat's second set was logged.
       await tester.runAsync(() async {
         final workouts = app.store.workouts;
-        await workouts.startSession(
+        await workouts.seedSession(
           newSession(
             'earlier',
             DateTime(2026, 11, 4, 18),
@@ -2269,7 +2270,7 @@ void main() {
       // added, and a hold with none.
       await tester.runAsync(() async {
         final workouts = app.store.workouts;
-        await workouts.startSession(
+        await workouts.seedSession(
           newSession(
             'timed',
             liftingEvening,

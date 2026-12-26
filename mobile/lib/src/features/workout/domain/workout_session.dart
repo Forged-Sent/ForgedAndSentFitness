@@ -1,7 +1,8 @@
 import '../../../core/local_date.dart';
 import 'prescription.dart';
+import 'week_order.dart';
 import 'workout_plan.dart' as plan;
-import 'workout_plan.dart' show readSupersetMark;
+import 'workout_plan.dart' show WorkoutPlan, readSupersetMark;
 
 /// One set of an exercise in a session.
 class SessionSet {
@@ -332,6 +333,7 @@ class NewSession {
     required this.startedAt,
     required this.finishEventId,
     required this.exercises,
+    required this.seen,
     this.superset = const <int>[],
   });
 
@@ -354,8 +356,66 @@ class NewSession {
   /// The plan's superset mark for the day: see [WorkoutSession.superset].
   final List<int> superset;
 
+  /// The plan, the week's order and the week's workouts this session was
+  /// taken from. The store starts nothing if it holds another of any by
+  /// then: the day may have another workout now, or rest.
+  final WeekSeen seen;
+
+  /// Whether [other], a workout the store holds, is this same session of
+  /// the plan in the same week, on another day. A session of the plan is
+  /// started once in its week, also where that other day is one he may not
+  /// trade.
+  bool isHeldBy(WorkoutSession other) =>
+      other.ownerId == ownerId &&
+      other.day != day &&
+      mondayOf(other.day) == mondayOf(day) &&
+      other.program == program &&
+      other.planWeek == planWeek &&
+      other.planDay == planDay;
+
   LocalDate get day => LocalDate.of(startedAt);
 }
+
+/// What a week was worked out from: his plan, the week's order and the
+/// workouts on its days, exactly as the store held them. Plan and order are
+/// null where it held none.
+///
+/// These three are all a week is worked out from. The one rule for it:
+/// whoever trades or resets its days, or starts or discards a workout in it,
+/// says what he worked from, and the store does it only if it still holds
+/// all three, in the same step.
+class WeekSeen {
+  const WeekSeen(
+    this.plan,
+    this.order, {
+    this.started = const <LocalDate, String>{},
+  });
+
+  final WorkoutPlan? plan;
+  final WeekOrder? order;
+
+  /// The days of the week with a workout on them, started or finished, each
+  /// with the workout's id.
+  final Map<LocalDate, String> started;
+
+  @override
+  bool operator ==(Object other) =>
+      other is WeekSeen &&
+      other.plan == plan &&
+      other.order == order &&
+      other.started.length == started.length &&
+      started.entries.every((day) => other.started[day.key] == day.value);
+
+  @override
+  int get hashCode => Object.hash(plan, order, started.length);
+}
+
+/// The days [sessions] are on, as [WeekSeen.started] has them.
+Map<LocalDate, String> startedDays(Iterable<WorkoutSession?> sessions) =>
+    <LocalDate, String>{
+      for (final session in sessions)
+        if (session != null) session.day: session.id,
+    };
 
 /// What was logged for one movement the last time it was done.
 class LastTime {
@@ -456,6 +516,21 @@ FinishCheck checkBeforeFinish(WorkoutSession session) {
     }
   }
   return FinishCheck(fixes: fixes, uncounted: uncounted);
+}
+
+/// What came of asking the store to discard a session.
+enum DiscardOutcome {
+  discarded,
+
+  /// It is finished, and so locked. Nothing was deleted.
+  finished,
+
+  /// There is no such session.
+  gone,
+
+  /// The plan or the week's order is not the one it was asked from.
+  /// Nothing was deleted.
+  weekChanged,
 }
 
 /// What finishing a session did.

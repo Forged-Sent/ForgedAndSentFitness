@@ -124,6 +124,19 @@ The first starts today's workout, adds two sets to the first lift, logs the seco
 
 It passed on 2026-11-22 on `FS_S1_Restart_API_36`, a Sunday, with the clock moved to Monday.
 
+## The traded-days restart test
+
+Two files prove that two days he traded on Train stay traded after the app is killed. They are run like the workout restart test, with the same clock, and start with the app not installed.
+
+```sh
+flutter test integration_test/train_trade_restart_1_trade_test.dart -d <device id> --no-uninstall
+flutter test integration_test/train_trade_restart_2_verify_test.dart -d <device id>
+```
+
+The first trades today's workout with tomorrow's session. The second starts a new process, expects the week as he traded it, taps "Reset week" and expects the plan's week. It uninstalls the app.
+
+Both passed on 2026-12-26 on an Android emulator (API 36). Not run on an iPhone simulator or on a phone.
+
 ## The upgrade test
 
 Three files prove that this build can be installed over the one before it: a database at schema version 2 (the day's boxes and the journal) becomes this build's version, 4 (the workout tables, and the superset mark a session keeps), with nothing lost. Part 1 runs from a checkout of the older build, so it is copied there first; it uses only what both builds have.

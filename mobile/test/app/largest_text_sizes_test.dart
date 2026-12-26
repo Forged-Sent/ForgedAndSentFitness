@@ -9,7 +9,7 @@ import 'package:forged_and_sent/src/features/workout/domain/workout_session.dart
 import 'package:forged_and_sent/src/features/workout/presentation/workout_page.dart';
 
 import '../features/workout/workout_repository_contract.dart'
-    show exercise, newSession;
+    show AskedOfAWeek, exercise, newSession;
 import '../support/fs_test_support.dart';
 
 // What the built screens do where their words do not fit at the largest
@@ -58,7 +58,7 @@ Future<void> _openBodyweightLift(
     clock: TestClock(liftingEvening),
   );
   await tester.runAsync(
-    () => app.store.workouts.startSession(
+    () => app.store.workouts.seedSession(
       newSession(
         'fit',
         liftingEvening,

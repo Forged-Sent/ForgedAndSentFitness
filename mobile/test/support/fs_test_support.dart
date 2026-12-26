@@ -25,6 +25,8 @@ import 'package:forged_and_sent/src/features/today/domain/completion_event.dart'
 import 'package:forged_and_sent/src/features/today/presentation/today_page.dart';
 import 'package:forged_and_sent/src/features/workout/data/memory_workout_repository.dart';
 import 'package:forged_and_sent/src/features/workout/data/workout_library.dart';
+import 'package:forged_and_sent/src/features/workout/domain/week_order.dart';
+import 'package:forged_and_sent/src/features/workout/domain/workout_plan.dart';
 import 'package:forged_and_sent/src/features/workout/domain/workout_session.dart';
 import 'package:forged_and_sent/src/features/workout/presentation/workout_page.dart';
 
@@ -175,6 +177,17 @@ class TestWorkoutRepository extends MemoryWorkoutRepository {
     _held = null;
   }
 
+  /// Fills in the set [setId] and finishes [sessionId] in the store itself,
+  /// ahead of every change that waits ([hold]).
+  Future<FinishOutcome> finishAheadOfHeld(
+    String setId,
+    String sessionId,
+    DateTime now,
+  ) async {
+    await super.setReps(setId, 5);
+    return super.finishSession(sessionId, now);
+  }
+
   @override
   bool get durable => true;
 
@@ -189,6 +202,13 @@ class TestWorkoutRepository extends MemoryWorkoutRepository {
     }
   }
 
+  /// Discards [session] in the store itself, ahead of every change that
+  /// waits ([hold]).
+  Future<DiscardOutcome> discardAheadOfHeld(
+    WorkoutSession session,
+    WeekSeen seen,
+  ) => super.discardSession(session.id, seen: seen);
+
   @override
   Stream<WorkoutSession?> watchSession(String ownerId, LocalDate day) =>
       failSessionReads
@@ -202,6 +222,61 @@ class TestWorkoutRepository extends MemoryWorkoutRepository {
     }
     return super.readSession(ownerId, day);
   }
+
+  @override
+  Future<bool> changeWeekOrder(
+    String ownerId,
+    LocalDate monday,
+    WeekOrder? Function(WeekOrder? stored, Map<LocalDate, String> started)
+    change, {
+    required WeekSeen seen,
+  }) async {
+    await _held?.future;
+    _refuse();
+    if (failWeekOrderWrites || failNextWeekOrderWrite) {
+      failNextWeekOrderWrite = false;
+      throw StateError('The test refused this save.');
+    }
+    final stored = await super.changeWeekOrder(
+      ownerId,
+      monday,
+      change,
+      seen: seen,
+    );
+    if (stored) weekOrderWrites++;
+    return stored;
+  }
+
+  /// How many changes of a week's order the store took.
+  int weekOrderWrites = 0;
+
+  /// Stores [order] in the store itself, ahead of every change that waits
+  /// ([hold]).
+  Future<bool> orderAheadOfHeld(
+    String ownerId,
+    LocalDate monday,
+    WorkoutPlan plan,
+    WeekOrder order, {
+    Iterable<WorkoutSession?> sessions = const <WorkoutSession?>[],
+  }) => super.changeWeekOrder(
+    ownerId,
+    monday,
+    (_, _) => order,
+    seen: WeekSeen(plan, null, started: startedDays(sessions)),
+  );
+
+  /// Starts [session] in the store itself, ahead of every change that waits
+  /// ([hold]).
+  Future<WorkoutSession> startAheadOfHeld(NewSession session) =>
+      super.startSession(session);
+
+  /// When true, the order of a week's days cannot be stored; everything
+  /// else can.
+  bool failWeekOrderWrites = false;
+
+  /// When true, the next write of a week's order fails, and the ones after
+  /// it are stored again.
+  bool failNextWeekOrderWrite = false;
 
   @override
   Future<WorkoutSession> startSession(NewSession session) async {
@@ -256,10 +331,13 @@ class TestWorkoutRepository extends MemoryWorkoutRepository {
   /// Discarding waits behind a slow disk, and is refused by [failWrites],
   /// like a change to a set.
   @override
-  Future<bool> discardSession(String sessionId) async {
+  Future<DiscardOutcome> discardSession(
+    String sessionId, {
+    required WeekSeen? seen,
+  }) async {
     await _held?.future;
     _refuse();
-    return super.discardSession(sessionId);
+    return super.discardSession(sessionId, seen: seen);
   }
 
   @override
@@ -811,7 +889,11 @@ Future<void> showOnWorkoutPage(WidgetTester tester, Finder finder) async {
 }
 
 /// Taps Start workout and answers the workout prayer with Amen.
-Future<void> startWorkout(WidgetTester tester) async {
+/// [beforeAmen] runs with the prayer open.
+Future<void> startWorkout(
+  WidgetTester tester, {
+  Future<void> Function()? beforeAmen,
+}) async {
   await tester.ensureVisible(startWorkoutButton);
   await tester.pumpAndSettle();
   await tester.tap(startWorkoutButton);
@@ -820,6 +902,7 @@ Future<void> startWorkout(WidgetTester tester) async {
   // below the fold.
   await tester.ensureVisible(prayerAmenButton);
   await tester.pumpAndSettle();
+  await beforeAmen?.call();
   await tester.tap(prayerAmenButton);
   await tester.pumpAndSettle();
 }
