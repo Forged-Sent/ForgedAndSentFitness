@@ -2,14 +2,17 @@
 kind: decision
 decision_id: 2026-12-06-workout-swaps
 title: When he swaps a lift on the workout page, what can he pick from, and for how long does the swap hold?
-status: open
-decided_on:
+status: decided
+decided_on: 2026-12-26
 decided_by: maintainer
 recorded_from: the overnight run of 2026-12-06, drafting the rest of the workout page as a proposed section of FNS-004
 affects: FNS-004, FNS-007, FNS-008
 supersedes: none
 atlas_item: c-workout-swaps
 code: Workout-Q18
+option: A
+proposed_by: sfcsmithc-afk
+answer_number: 251
 ---
 
 ## Question
@@ -44,7 +47,9 @@ A lasting swap ("always swap this lift", as the prototype offers) is plan data a
 
 ## Answer
 
-Not answered yet.
+**A.** For this session only, he picks from the alternates the seed lists for missing equipment or low impact; alternates for a body area come only through plan setup.
+
+Proposed by sfcsmithc-afk in [answer 251](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/251). Accepted by the maintainer on 2026-12-26.
 
 ## Consequences
 
@@ -55,3 +60,5 @@ This record does not decide plan setup (FNS-007), which alternates the seed list
 ## Source
 
 `seed/alternates.json`; the prototype v254 (`openSwap`, `drawSwap`, `effSwap` in `versions/app-v254.html` on branch `app/v241-bold`), described here and not decided; FNS-004's rules U3 and "Nothing about the body"; FNS-007 and FNS-008 in pull request #109; the record `2026-11-28-fns-008-item-7-one-emergency-line`. Written as an open record by the overnight run of 2026-12-06 (decisions D1 and D4 of 2026-12-05), branch `claude/contract-workout-area`.
+
+Recorded on 2026-12-26 by the workflow `decision-record.yml` from [answer 251](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/251), which sfcsmithc-afk posted and the maintainer accepted. It is decided only once the pull request that carries this change is merged.
