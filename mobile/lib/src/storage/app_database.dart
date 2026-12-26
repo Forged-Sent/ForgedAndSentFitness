@@ -94,7 +94,7 @@ class JournalEntries extends Table {
   TextColumn get body => text()();
   TextColumn get bodyFormat => text()();
 
-  /// Where it was written: `devotional` or `pen`.
+  /// Where it was written: `devotional`, `pen` or `workout`.
   TextColumn get source => text()();
 
   /// The reflection question it answers, if any. Empty once deleted.

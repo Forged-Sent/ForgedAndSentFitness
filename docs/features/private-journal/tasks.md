@@ -72,7 +72,7 @@ The step adds two tables and changes none. Removing the feature's screens leaves
 
 ## Proposed addition, written after the approval: the rest of the journal
 
-**Not part of what the maintainer approved on 2026-11-19, and nothing here is started.** Tasks for the proposed section in [requirements.md](requirements.md), once he approves it and answers the records it names. Each task is a pull request with its tests, its work-board row and its Atlas items.
+**Not part of what the maintainer approved on 2026-11-19, and nothing here is started except task 7.** Tasks for the proposed section in [requirements.md](requirements.md), once he approves it and answers the records it names. Each task is a pull request with its tests, its work-board row and its Atlas items.
 
 1. Search: the Journal page reading what it holds; widget tests with deleted entries left out; screen reader and text scale 1.3.
 2. "On this day", as record `2026-12-06-journal-on-this-day` says.
@@ -81,5 +81,5 @@ The step adds two tables and changes none. Removing the feature's screens leaves
 4. Export, as record `2026-12-06-journal-export` says.
 5. Deleted words, as record `2026-12-06-journal-deleted-words` says.
 6. The Sabbath self-check, as record `2026-12-06-journal-sabbath-self-check` says.
-7. "Write about this workout", as record `2026-12-06-journal-write-about-a-workout` says.
+7. "Write about this workout", as record `2026-12-06-journal-write-about-a-workout` says. **Built**: see [requirements.md](requirements.md).
 8. Each task updates the parity row, this contract's status fields and the Atlas items in the same pull request.

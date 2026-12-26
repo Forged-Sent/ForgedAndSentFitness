@@ -11,7 +11,7 @@ Two tables in the member's Drift database (`mobile/lib/src/storage/app_database.
 | `journal_entries` | What one entry says now | Entry id: a UUID made once on the phone | Yes: `body` and `prompt` |
 | `journal_changes` | One save or one delete, in order | Change id: a UUID made per tap | No |
 
-`journal_entries` columns: `id`, `owner_id`, `day` (local date first saved), `created_at_utc_ms` and `utc_offset_minutes` (the instant and the phone's offset, kept apart as completions are), `body`, `body_format`, `source` (`devotional` or `pen`), `prompt` (the reflection question), `edited_at_utc_ms`, `deleted_at_utc_ms`, `revision`.
+`journal_entries` columns: `id`, `owner_id`, `day` (local date first saved), `created_at_utc_ms` and `utc_offset_minutes` (the instant and the phone's offset, kept apart as completions are), `body`, `body_format`, `source` (`devotional`, `pen` or, since the button on a finished workout, `workout`), `prompt` (the reflection question, or the workout's date and title), `edited_at_utc_ms`, `deleted_at_utc_ms`, `revision`.
 
 `journal_changes` columns: `id`, `owner_id`, `entry_id`, `kind` (`save` or `delete`), `revision` (the entry's revision after the change), `counter` (unique, this database's order of journal changes), `at_utc_ms`, `utc_offset_minutes`.
 
@@ -55,7 +55,7 @@ Q8 asks for device-only storage now, and a design that sync and encryption can b
 
 The shared box is `FsTextArea` in the design system. Its length limit and the save's are the same measure, UTF-16 code units, as the prototype's `maxlength` is, so the box never accepts what the save refuses. An edit in the middle of a full box is refused, not made to fit by cutting words from the end. The box asks the keyboard not to learn from what is typed (`enableIMEPersonalizedLearning: false`); Android keyboards honor that, and iOS has no such setting.
 
-**A page that holds him is not left by a tab tap.** While a save or a delete is on its way the entry page refuses Back with a `PopScope`. Tapping the tab he is already on returns that tab to its first page, which would close the page as surely as Back, so `fs_router.dart` asks the page on top of that tab's stack first and does nothing while it refuses. The rule is about the page, not the journal: any page that refuses Back this way is treated the same.
+**A page that holds him is not left by a tab tap.** While a save or a delete is on its way the entry page refuses Back, from the moment he taps and not only once the page is drawn again (`StayWhileBusy`, a `PopEntry` on its route). Tapping the tab he is already on returns that tab to its first page, which would close the page as surely as Back, so `fs_router.dart` asks the page on top of that tab's stack first and does nothing while it refuses. The rule is about the page, not the journal: any page that refuses Back this way is treated the same.
 
 **An entry deleted somewhere else while it is open.** The entry page remembers the words its box was filled with. If the entry disappears from the list while the box holds other words, those are his and unsaved: the page keeps the box, shows the sentence for a refused save and goes on as a new entry. Otherwise it shows that the entry is gone.
 
