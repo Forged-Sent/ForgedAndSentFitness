@@ -2,13 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:forged_and_sent/main.dart' as app;
 import 'package:forged_and_sent/src/alerts/devotional_reminders.dart';
 import 'package:forged_and_sent/src/core/local_date.dart';
 import 'package:forged_and_sent/src/features/devotional/presentation/devotional_page.dart';
 import 'package:forged_and_sent/src/features/settings/application/devotional_reminder_keeper.dart';
 import 'package:forged_and_sent/src/features/settings/domain/devotional_reminder.dart';
 import 'package:integration_test/integration_test.dart';
+
+import 'restart_support.dart';
 
 /// Device test for the morning devotional's reminder: on a real device, the
 /// phone takes thirty reminders, shows the first at the minute he set, a tap
@@ -30,8 +31,7 @@ void main() {
 
   testWidgets('the phone gives the reminder at its minute, a tap opens the '
       'reading, and turned off none is left', (tester) async {
-    await app.main();
-    await tester.pumpAndSettle();
+    await launchApp(tester);
     final container = ProviderScope.containerOf(
       tester.element(find.byType(MaterialApp)),
     );

@@ -3,8 +3,8 @@ kind: decision
 decision_id: 2026-12-26-devotional-reminder-after-a-restart
 title: Does the morning reminder come back by itself after an Android phone restarts?
 status: open
-decided_on: none
-decided_by: none
+decided_on:
+decided_by: maintainer
 recorded_from: the overnight run of 2026-12-26, building the reminder of record 2026-12-06-settings-reminders
 affects: FNS-015, ADR-0011
 supersedes: none
