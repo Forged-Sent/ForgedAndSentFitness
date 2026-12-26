@@ -361,6 +361,16 @@ flutter test integration_test/rest_restart_1_start_test.dart -d $SIM --no-uninst
 flutter test integration_test/rest_restart_2_verify_test.dart -d $SIM
 ```
 
+Added on 2026-12-13, not run yet: "Finish now" and "Discard" on Train's "Workout in progress" card, each after a kill. Two pairs; the first file of each starts a workout on a lifting day, the second ends it from the card the next day (the app's clock moves; run both files of a pair on one real day):
+
+```bash
+flutter test integration_test/workout_discard_restart_1_start_test.dart -d $SIM --no-uninstall
+flutter test integration_test/workout_discard_restart_2_discard_test.dart -d $SIM
+
+flutter test integration_test/workout_finish_now_restart_1_start_test.dart -d $SIM --no-uninstall
+flutter test integration_test/workout_finish_now_restart_2_finish_test.dart -d $SIM
+```
+
 Single files, each with the app removed first:
 
 ```bash

@@ -4,12 +4,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forged_and_sent/src/app/local_store.dart';
 import 'package:forged_and_sent/src/design/fs_button.dart';
+import 'package:forged_and_sent/src/design/fs_chevron_row.dart';
 import 'package:forged_and_sent/src/core/local_date.dart';
 import 'package:forged_and_sent/src/features/workout/domain/workout_session.dart';
 import 'package:forged_and_sent/src/features/workout/presentation/train_page.dart';
 import 'package:forged_and_sent/src/features/workout/presentation/workout_page.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../support/event_ids.dart';
 import '../../support/fs_test_support.dart';
 import 'workout_repository_contract.dart' show newSession;
 
@@ -39,7 +41,7 @@ WorkoutSession _workout(
     startUtcOffset: start.timeZoneOffset,
     finishedAtUtc: finish?.toUtc(),
     finishUtcOffset: finish?.timeZoneOffset,
-    finishEventId: '$id-finish',
+    finishEventId: eid('$id-finish'),
     exercises: made.exercises,
   );
 }
@@ -147,6 +149,95 @@ void main() {
     );
     expect(a!.finished, isTrue);
     expect(b!.finished, isFalse);
+  });
+
+  testWidgets('"Finish now" finishes the workout its card shows, also when '
+      'another of that day arrives before the card is drawn again', (
+    tester,
+  ) async {
+    final store = testStore();
+    await tester.runAsync(
+      () => store.workouts.storeOtherWorkout(
+        _workout('w-a', 'The earlier one', DateTime(2026, 11, 9, 6)),
+      ),
+    );
+    await pumpApp(
+      tester,
+      store: store,
+      clock: TestClock(DateTime(2026, 11, 10, 7)),
+    );
+    await openTab(tester, 'Train');
+    final finishNow = find.byKey(const ValueKey<String>('fs-train-finish-now'));
+    await tester.ensureVisible(finishNow);
+    await tester.pumpAndSettle();
+    // In progress and started later: from now on it is the one Monday shows.
+    await tester.runAsync(
+      () => store.workouts.storeOtherWorkout(
+        _workout('w-b', 'The later one', DateTime(2026, 11, 9, 17)),
+      ),
+    );
+    await tester.tap(finishNow);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey<String>('fs-finish-anyway')));
+    await tester.pumpAndSettle();
+
+    final both = await tester.runAsync(
+      () async => (
+        await store.workouts.readSessionById('w-a'),
+        await store.workouts.readSessionById('w-b'),
+      ),
+    );
+    expect(both!.$1!.finished, isTrue);
+    expect(both.$1!.finishedAtUtc, DateTime(2026, 11, 10, 7).toUtc());
+    expect(both.$2!.finished, isFalse);
+    expect(lockedSummary, findsOneWidget);
+  });
+
+  testWidgets('while one of two workouts of a day is being discarded, its row '
+      'opens nothing and the other still opens; the other is kept', (
+    tester,
+  ) async {
+    final store = testStore();
+    await tester.runAsync(() async {
+      await store.workouts.storeOtherWorkout(
+        _workout('w-a', 'The earlier one', DateTime(2026, 11, 9, 6)),
+      );
+      await store.workouts.storeOtherWorkout(
+        _workout('w-b', 'The later one', DateTime(2026, 11, 9, 17)),
+      );
+    });
+    await pumpApp(
+      tester,
+      store: store,
+      clock: TestClock(DateTime(2026, 11, 10, 7)),
+    );
+    await openTab(tester, 'Train');
+    FsChevronRow row(String id) => tester.widget<FsChevronRow>(
+      find.byKey(ValueKey<String>('fs-week-workout-$id'), skipOffstage: false),
+    );
+    final workouts = store.workouts as TestWorkoutRepository;
+    workouts.hold();
+    await tapVisible(
+      tester,
+      find.byKey(const ValueKey<String>('fs-train-discard')),
+    );
+    await tapVisible(
+      tester,
+      find.byKey(const ValueKey<String>('fs-discard-confirm')),
+    );
+    expect(row('w-b').onTap, isNull);
+    expect(row('w-a').onTap, isNotNull);
+
+    workouts.release();
+    await tester.pumpAndSettle();
+    final both = await tester.runAsync(
+      () async => (
+        await store.workouts.readSessionById('w-a'),
+        await store.workouts.readSessionById('w-b'),
+      ),
+    );
+    expect(both!.$1, isNotNull);
+    expect(both.$2, isNull);
   });
 
   testWidgets('a page asked for with an id of another day, or with an id '

@@ -23,9 +23,21 @@ From the failure section of [FNS-008](../features/session-check-in-and-pain/requ
 
 **A in full.** He sees a Back at the top of the Stop screen. It, and Android back, close the screen and return him to the lift as it was, with nothing recorded and nothing skipped; the emergency line and the two choices are unchanged. This matches FNS-004's decision of 2026-11-13 that Android back on the workout prayer does what "Not now" does. It costs little: one button, the back gesture, a screen-reader label, and a test that nothing is stored. Later, a stop is recorded only when he chooses skip or end, so the phone never holds a pain tap he did not mean. Safety: a man who opened it in pain and backs out has still read "Stop this lift" and the emergency line; nothing stops him carrying on with that lift, as nothing would had he never tapped. Privacy: the least is kept. No scoring or licence consequence.
 
+**Pros of A:** A mistaken tap leaves no pain record and no skipped lift · Matches how Android back works on the workout prayer · Costs little.
+
+**Cons of A:** Nothing is kept when he backs out of real pain.
+
 **B in full.** He sees the same Back; on the phone a stop is kept with its lift and its time and no choice. It costs what A costs, and a third kind of stop record with its tests. Later, the record has no reader: nothing is built to report pain (record `2026-11-28-fns-008-item-8-he-asks-the-men`), and a tap by mistake cannot be told from a pain he backed out of. Privacy: more health-related data on the phone, and in its backup if record `2026-12-06-fns-008-phone-backups` lets it go there. No safety, scoring or licence consequence.
 
+**Pros of B:** Keeps that he opened Stop Pain.
+
+**Cons of B:** Keeps more about his body · Nothing reads it, and a mistaken tap looks like real pain.
+
 **C in full.** He sees only the two choices and the emergency line; Android back does nothing on this screen. After a mistaken tap he chooses "skip this lift and carry on", then "Bring it back" on the skipped lift, which the prototype (v256) has and FNS-008 does not describe yet. It costs more: Android back held on the screen, a way to bring a skipped lift back, and their tests. Later, the stop is recorded as a skip although there was no pain, so the stop records say less that is true. Safety: a button he cannot step back from may make a man slower to tap it when he does feel pain. Privacy: a pain record he did not mean stays on his phone. No scoring or licence consequence.
+
+**Pros of C:** Every opening of the screen ends in a choice.
+
+**Cons of C:** A mistaken tap means skipping and bringing back the lift · Costs more.
 
 ## Answer
 

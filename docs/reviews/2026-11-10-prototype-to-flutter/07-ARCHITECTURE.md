@@ -201,7 +201,7 @@ A and B are named as replaced. C and D are not, and they replace different event
 The rule:
 
 - It is applied separately to each (owner, date, item).
-- A new tap replaces the event that sets the day state on that device at that moment, as S1 already does (`replacesEventId`).
+- A new tap replaces the event that sets the day state on that device at that moment (`replacesEventId`). S1 stored such a link too, but not always the right one; slice 3 keeps this rule.
 - Each event carries a **chain length**: 1 when it replaces nothing, otherwise one more than the chain length of the event it replaces. The device that makes the event writes the number, and it travels with the event.
 - The time of the tap is never used to order events. Replaying an event changes nothing: the event id is the key.
 
@@ -213,9 +213,9 @@ The rule:
 | **Rejected** | Any one of these. Its id is not a lowercase UUID. It names itself. It names a held event of another owner, date or item. It is on a loop of links. It replaces nothing, and its chain length is not 1 or it asks for not done. The event it replaces is held, and its own chain length is not exactly one more or it asks for the same thing. The event it replaces is held and rejected | Kept for the record. Counts for nothing and supersedes nothing |
 | **Provisional** | Every other case: the event it replaces is not held yet, or is held and is itself provisional | Counts for nothing and supersedes nothing, for now |
 
-- **A provisional event is waiting, not wrong.** An event is never rejected because an earlier event in its chain has not arrived. Rejection comes only from a check that fails between two held events, or from a rejected event further up the chain.
+- **A provisional event is waiting, not wrong.** An event is never rejected because an earlier event in its chain has not arrived. Rejection comes only from a check the event fails by itself (its id, or a first event's length or target, or naming itself), from a check that fails between two held events, or from a rejected event further up the chain.
 - **States are worked out again when an event arrives.** When a missing event arrives, every event whose chain leads back to it is checked again, in order from the arrival outward: each becomes confirmed, rejected, or stays provisional if something further up is still missing.
-- **A missing event can still come.** A device can only replace an event it holds, and it got that event from itself or from the server. So a missing event is either on the server already or still in the outbox of the device that made it, which sends it again. Until it comes, the events that wait for it do not count.
+- **A missing event can still come.** An honest device can only replace an event it holds, and it got that event from itself or from the server. So a missing event is either on the server already or still in the outbox of the device that made it, which sends it again. Until it comes, the events that wait for it do not count. A faulty or altered client can name an event that was never made; an event that does so waits for good and counts for nothing. What to do with one that names a malformed id, which can never arrive, is open (record `2026-12-12-r2-an-event-that-names-a-malformed-id`); until it is answered such an event stays provisional.
 - **A device's own taps are confirmed on that device at once.** A tap replaces the event that sets the day state there, and only a confirmed event sets it.
 - An honest client cannot make a loop or a wrong chain length, because a tap can only name an event that already existed. The rejected state is there for a faulty or altered client.
 
@@ -237,7 +237,7 @@ The example. "Arrival order" is the order one device, or the server, receives th
 
 While an event is provisional, the answer on the way can differ from the final one. Once the same events are held, every device gives the same answer.
 
-**Cost and weakness.** One new column on the event row; the check, with its three states, on the phone and later in the Function; and a migration that fills the column for S1's rows by following the replacement links within each owner, date and item. S1's counter cannot be copied: it counts every event in the database, across all items, so an item's second event can hold counter 3. Within one item on one device, a higher counter does mean a longer chain. Weakness: when two devices tapped without seeing each other, the device with more taps wins, which is not always the later tap.
+**Cost and weakness.** One new column on the event row; the check, with its three states, on the phone and later in the Function; and a migration that first links each of S1's rows to the one stored before it within its owner, date and item, in counter order, and then fills the column by following those links (decided 2026-12-26, record `2026-12-16-fns-005-k102-links-from-before-version-5`, choice A). S1's counter cannot be copied: it counts every event in the database, across all items, so an item's second event can hold counter 3. Within one item on one device, a higher counter does mean a longer chain. Weakness: when two devices tapped without seeing each other, the device with more taps wins, which is not always the later tap.
 
 **Considered and not chosen:**
 
@@ -256,7 +256,7 @@ Tests the rule needs, beyond those above:
 - An event that names itself is rejected. Two events that name each other are both rejected, whichever arrives first, and the day state is the same in both orders. A link to an event of another owner, date or item is rejected.
 - A tie on chain length is broken by event id, and both tied events ask for the same thing. An event whose id is not a lowercase UUID is rejected, so two ids that differ only by case can never tie. A first event that is valid in every other way but has such an id never changes the day state. Two events that claim the same chain length with different targets cannot both be confirmed.
 - A new tap beats everything that counted on the device.
-- The migration is tested with writes to two items interleaved, and gives each row the chain length its links imply, whatever its counter.
+- The migration is tested with writes to two items interleaved, links each event to the one stored before it on the same box, and gives each row the chain length those links imply, not its counter (decided 2026-12-26, record `2026-12-16-fns-005-k102-links-from-before-version-5`, choice A).
 
 **J2. Workout (core, most demanding)**
 

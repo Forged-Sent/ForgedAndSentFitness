@@ -17,6 +17,7 @@ import 'package:forged_and_sent/src/features/workout/domain/workout_session.dart
 import 'package:forged_and_sent/src/features/workout/presentation/workout_page.dart';
 import 'package:forged_and_sent/src/features/workout/presentation/workout_view_model.dart';
 
+import '../../support/event_ids.dart';
 import '../../support/fs_test_support.dart';
 import 'workout_repository_contract.dart' show newSession;
 
@@ -100,7 +101,7 @@ void main() {
         overrides: [
           localStoreProvider.overrideWithValue(store),
           clockProvider.overrideWithValue(TestClock(liftingEvening)),
-          eventIdProvider.overrideWithValue(() => 'id${++issued}'),
+          eventIdProvider.overrideWithValue(() => eid('id${++issued}')),
           workoutLibraryProvider.overrideWith(
             (ref) async => programReadable
                 ? loadBundledWorkoutLibrary()
@@ -177,7 +178,7 @@ void main() {
           ),
         ),
         clockProvider.overrideWithValue(TestClock(liftingEvening)),
-        eventIdProvider.overrideWithValue(() => 'id'),
+        eventIdProvider.overrideWithValue(() => eid('id')),
         workoutLibraryProvider.overrideWith((ref) => loading.future),
       ],
     );
@@ -221,7 +222,7 @@ void main() {
             ),
           ),
           clockProvider.overrideWithValue(TestClock(liftingEvening)),
-          eventIdProvider.overrideWithValue(() => 'id${++issued}'),
+          eventIdProvider.overrideWithValue(() => eid('id${++issued}')),
           workoutLibraryProvider.overrideWith(
             (ref) async => loadBundledWorkoutLibrary(),
           ),
@@ -452,6 +453,24 @@ void main() {
       expect((await stored()).reps, 5);
     });
 
+    test('a finish asked for one workout never finishes another: "Finish '
+        'now" names the workout it was tapped for', () async {
+      final finishing = model.finish('another-workout');
+
+      expect(await finishing, isFalse);
+      final session = (await workouts
+          .watchSession('local-test', _monday)
+          .first)!;
+      expect(session.finished, isFalse);
+
+      // Named for the workout the page holds, it finishes.
+      expect(await model.finish(session.id), isTrue);
+      expect(
+        (await workouts.watchSession('local-test', _monday).first)!.finished,
+        isTrue,
+      );
+    });
+
     test('a session keeps its queue only while a change is waiting', () async {
       final writes = container.read(workoutWritesProvider);
       expect(writes.waiting, 0);
@@ -529,7 +548,7 @@ void main() {
         minutes: made.minutes,
         startedAtUtc: start.toUtc(),
         startUtcOffset: start.timeZoneOffset,
-        finishEventId: '$id-finish',
+        finishEventId: eid('$id-finish'),
         exercises: made.exercises,
       );
     }

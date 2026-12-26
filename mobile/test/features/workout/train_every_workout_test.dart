@@ -11,6 +11,7 @@ import 'package:forged_and_sent/src/features/workout/presentation/train_page.dar
 import 'package:forged_and_sent/src/features/workout/presentation/workout_page.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../support/event_ids.dart';
 import '../../support/fs_test_support.dart';
 import 'workout_repository_contract.dart' show newSession;
 
@@ -46,7 +47,7 @@ WorkoutSession _workout(
     startUtcOffset: start.timeZoneOffset,
     finishedAtUtc: finish?.toUtc(),
     finishUtcOffset: finish?.timeZoneOffset,
-    finishEventId: '$id-finish',
+    finishEventId: eid('$id-finish'),
     exercises: made.exercises,
   );
 }

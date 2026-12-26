@@ -24,9 +24,21 @@ The app stores and asks for nothing about his body (FNS-004, approved), and Toda
 
 **A in full.** He sees, on the weekly rest day of his stored plan (on Sunday, the default plan's rest day, if he has no stored plan; a stop by plan setup's health check does not change it), a card above Today's boxes, "Sabbath weigh-in", that opens a page with one box in pounds, the last weigh-in as a hint, and "Save weight"; on Train, a chart of his weigh-ins. Whether that box uses the app's own keypad is FNS-009's open item, in pull request #109. It costs a medium slice: a weight per date in his database file, the card, the Train chart (the proposed section on Train in pull request #132, whose Atlas item waits on Today's weigh-in), and tests. It amends FNS-004's rule that the app stores nothing about his body, for this one value, after the answer with prompt P18. Later, a weight read from the phone's health store is possible only as the open health-import question of the steps and health data contract allows. Privacy: the weight, when he weighed in and the card's state are never sent to the project (not with his days under FNS-005, not in a group read, a log line or a score); in an export only as an export record decides. The phone's own backup copies his database file, as it copies the journal (kept on for the journal by the maintainer on 2026-11-17); whether body data should be kept out of that backup is not decided here. Safety: a weekly number, with no target, no comparison and no advice. No scoring or licence consequence.
 
+**Pros of A:** Private, once a week, on his phone only, as Q8 allows · A man who would rather not weigh himself never sees an unfilled box.
+
+**Cons of A:** Medium slice · Keeps body data on the phone.
+
 **B in full.** He sees A as a Weigh-In box among Today's boxes on his Sabbath, which his ring counts that day. It costs A and the box's rules on Today. Later, a man who skips the weigh-in sees an unfilled ring every Sabbath. Privacy as A: the box's check is never sent either. Scoring: none; the ring is his alone. Safety as A, and a small push to weigh in weekly. No licence consequence.
 
+**Pros of B:** Matches the prototype's Sabbath box.
+
+**Cons of B:** A man who skips it sees an unfilled ring every Sabbath · A small push to weigh in weekly.
+
 **C in full.** He sees what he sees today, and Train's weight chart stays unbuilt. It costs nothing. Later, a weigh-in is added on its own. No privacy, safety, scoring or licence consequence.
+
+**Pros of C:** Costs nothing; the app keeps nothing about his body.
+
+**Cons of C:** No weight chart on Train.
 
 ## Answer
 

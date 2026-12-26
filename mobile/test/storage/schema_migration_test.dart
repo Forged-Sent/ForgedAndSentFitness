@@ -14,6 +14,7 @@ import 'package:sqlite3/sqlite3.dart';
 import '../features/workout/workout_repository_contract.dart';
 import 'generated_migrations/schema.dart';
 import 'generated_migrations/schema_v1.dart' as v1;
+import '../support/event_ids.dart';
 
 /// The tables of schema version 1 (build step S1), exactly as Drift made
 /// them: read from `sqlite_master` of a version 1 database.
@@ -77,7 +78,7 @@ void main() {
           .into(old.completionEvents)
           .insert(
             v1.CompletionEventsCompanion.insert(
-              id: 'e1',
+              id: eid('e1'),
               ownerId: 'local-a',
               day: '2026-11-12',
               item: 'devotional',
@@ -96,7 +97,7 @@ void main() {
               day: '2026-11-12',
               item: 'devotional',
               done: 1,
-              latestEventId: 'e1',
+              latestEventId: eid('e1'),
               latestCounter: 1,
             ),
           );
@@ -116,14 +117,14 @@ void main() {
 
       final event =
           (await database.select(database.completionEvents).get()).single;
-      expect(event.id, 'e1');
+      expect(event.id, eid('e1'));
       expect(event.done, isTrue);
       expect(event.tappedAtUtcMs, 1794483000000);
       expect(event.utcOffsetMinutes, -300);
       final state = (await database.select(database.dayStates).get()).single;
       expect(
         (state.day, state.done, state.latestEventId),
-        ('2026-11-12', true, 'e1'),
+        ('2026-11-12', true, eid('e1')),
       );
       final setting =
           (await database.select(database.appSettings).get()).single;
@@ -264,6 +265,9 @@ void main() {
     // Four tables and four indexes, the sessions' (owner, day) one
     // since version 6.
     expect(workoutParts, hasLength(8));
+    // Without what later versions added, as version 3 left it.
+    cut.execute('ALTER TABLE completion_events DROP COLUMN chain_length');
+    cut.execute('ALTER TABLE workout_sessions DROP COLUMN superset_places');
     cut.execute('PRAGMA user_version = 2');
     cut.close();
 
@@ -314,6 +318,8 @@ void main() {
       ),
       hasLength(1),
     );
+    // Without what version 5 added, as version 4 left it.
+    cut.execute('ALTER TABLE completion_events DROP COLUMN chain_length');
     cut.execute('PRAGMA user_version = 3');
     cut.close();
 
@@ -350,12 +356,12 @@ void main() {
       }
       old.execute(
         'INSERT INTO completion_events VALUES '
-        "('e1', ?, '2026-11-12', 'devotional', 1, 1, 1794483000000, -300, NULL)",
+        "('${eid('e1')}', ?, '2026-11-12', 'devotional', 1, 1, 1794483000000, -300, NULL)",
         <Object?>[ownerId],
       );
       old.execute(
         'INSERT INTO day_states VALUES '
-        "(?, '2026-11-12', 'devotional', 1, 'e1', 1)",
+        "(?, '2026-11-12', 'devotional', 1, '${eid('e1')}', 1)",
         <Object?>[ownerId],
       );
       old.execute(

@@ -15,8 +15,9 @@ import 'package:forged_and_sent/src/features/workout/presentation/train_page.dar
 import 'package:forged_and_sent/src/features/workout/presentation/workout_page.dart';
 import 'package:forged_and_sent/src/features/workout/presentation/workout_prayer_dialog.dart';
 import 'package:forged_and_sent/src/features/workout/presentation/workout_view_model.dart'
-    show WorkoutKey, workoutViewModelProvider;
+    show SetChange, WorkoutKey, workoutViewModelProvider, workoutWritesProvider;
 
+import '../../support/event_ids.dart';
 import '../../support/fs_test_support.dart';
 import 'workout_repository_contract.dart' show exercise, newSession;
 
@@ -151,7 +152,7 @@ WorkoutSession _laterWorkoutOfTheDay(String ownerId) {
     minutes: made.minutes,
     startedAtUtc: later.toUtc(),
     startUtcOffset: later.timeZoneOffset,
-    finishEventId: '${made.id}-finish',
+    finishEventId: eid('${made.id}-finish'),
     exercises: made.exercises,
   );
 }
@@ -2362,7 +2363,7 @@ void main() {
             minutes: made.minutes,
             startedAtUtc: later.toUtc(),
             startUtcOffset: later.timeZoneOffset,
-            finishEventId: '${made.id}-finish',
+            finishEventId: eid('${made.id}-finish'),
             exercises: made.exercises,
           ),
         ),
@@ -2563,11 +2564,19 @@ void main() {
       await tester.tap(find.byKey(const ValueKey<String>('fs-finish-fix')));
       await tester.pumpAndSettle();
 
+      // Something of the later one failed: it is that workout's to say.
+      ProviderScope.containerOf(tester.element(find.byType(WorkoutPage)))
+          .read(workoutWritesProvider)
+          .failedFor('w-later', SetChange.reps('later-set'));
       await tester.runAsync(
         () => workouts.storeOtherWorkout(_laterWorkoutOfTheDay(shown.ownerId)),
       );
       await tester.pumpAndSettle();
 
+      expect(
+        find.text('That did not save. Try again.', skipOffstage: false),
+        findsNothing,
+      );
       expect(find.text('The later lift', skipOffstage: false), findsNothing);
       await showOnWorkoutPage(tester, weightField(0, 0));
       expect(tester.widget<FsNumberField>(weightField(0, 0)).invalid, isTrue);

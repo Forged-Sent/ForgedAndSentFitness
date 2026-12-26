@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/local_store.dart';
@@ -6,6 +8,7 @@ import '../../../core/date_text.dart';
 import '../../../core/local_date.dart';
 import '../../today/domain/completion_event.dart';
 import '../../today/presentation/today_view_model.dart' show doneByDayProvider;
+import '../application/rest_alert_keeper.dart';
 import '../data/workout_library.dart';
 import '../domain/workout_plan.dart';
 import '../domain/workout_session.dart';
@@ -108,6 +111,21 @@ class TrainView {
 
   /// False where nothing is kept after the app closes (the web preview).
   final bool durable;
+}
+
+/// The id of the workout being discarded, from his "Discard" in the
+/// question until the store answers; null at any other time. Train opens
+/// nothing of that workout meanwhile: neither the card's row nor the row of
+/// that workout on its day. Another workout of the same day still opens.
+final workoutBeingDiscardedProvider =
+    NotifierProvider<WorkoutBeingDiscarded, String?>(WorkoutBeingDiscarded.new);
+
+class WorkoutBeingDiscarded extends Notifier<String?> {
+  @override
+  String? build() => null;
+
+  // ignore: use_setters_to_change_properties
+  void set(String? id) => state = id;
 }
 
 /// Presentation state for the Train tab: loading, an error, or the view.
@@ -225,6 +243,37 @@ class TrainViewModel extends AsyncNotifier<TrainView> {
       carriedOver: carriedOver,
       durable: store.workouts.durable,
     );
+  }
+
+  /// Discards [session], a workout begun on an earlier day and not
+  /// finished, once he has confirmed it on the "Workout in progress" card
+  /// (record `2026-12-05-workout-never-finished`, choice A): it is deleted
+  /// with every set of it, and no box changes. True if the store was
+  /// reached; the store deletes nothing of a workout that is finished.
+  ///
+  /// It takes its turn behind every change to that session still on its
+  /// way to the store, as a change made on the workout page does, so no
+  /// change he made there comes after it. A rest left running in it goes
+  /// with it, and the phone's alert follows.
+  Future<bool> discard(WorkoutSession session) async {
+    // Taken from the ref before the first wait, as the workout page does.
+    final workouts = ref.read(localStoreProvider).workouts;
+    final writes = ref.read(workoutWritesProvider);
+    final alerts = ref.read(restAlertKeeperProvider);
+    final discarding = ref.read(workoutBeingDiscardedProvider.notifier);
+    discarding.set(session.id);
+    try {
+      final saved = await writes.add(session.day, () async {
+        // What of it could not be stored is gone with it.
+        if (await workouts.discardSession(session.id)) {
+          writes.discarded(session.id);
+        }
+      });
+      unawaited(alerts.sync());
+      return saved;
+    } finally {
+      discarding.set(null);
+    }
   }
 
   /// Loads again after an error: everything [build] reads is read again,

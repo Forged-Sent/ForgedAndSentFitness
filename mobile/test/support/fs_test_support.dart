@@ -28,6 +28,8 @@ import 'package:forged_and_sent/src/features/workout/data/workout_library.dart';
 import 'package:forged_and_sent/src/features/workout/domain/workout_session.dart';
 import 'package:forged_and_sent/src/features/workout/presentation/workout_page.dart';
 
+import 'event_ids.dart';
+
 /// The size the prototype reference screenshots were taken at.
 const Size phone = Size(390, 844);
 
@@ -162,6 +164,10 @@ class TestWorkoutRepository extends MemoryWorkoutRepository {
   /// database file.
   bool failSessionReads = false;
 
+  /// When true, only a single read fails; the stream the screens listen to
+  /// goes on.
+  bool failSingleSessionReads = false;
+
   Completer<void>? _held;
 
   /// From now on a change to a set waits, as it would behind a slow disk,
@@ -196,7 +202,9 @@ class TestWorkoutRepository extends MemoryWorkoutRepository {
 
   @override
   Future<WorkoutSession?> readSession(String ownerId, LocalDate day) async {
-    if (failSessionReads) throw StateError('The test refused this read.');
+    if (failSessionReads || failSingleSessionReads) {
+      throw StateError('The test refused this read.');
+    }
     return super.readSession(ownerId, day);
   }
 
@@ -254,6 +262,15 @@ class TestWorkoutRepository extends MemoryWorkoutRepository {
     await _held?.future;
     _refuse();
     return super.removeSet(setId);
+  }
+
+  /// Discarding waits behind a slow disk, and is refused by [failWrites],
+  /// like a change to a set.
+  @override
+  Future<bool> discardSession(String sessionId) async {
+    await _held?.future;
+    _refuse();
+    return super.discardSession(sessionId);
   }
 
   @override
@@ -661,7 +678,7 @@ Future<AppHarness> pumpApp(
         clockProvider.overrideWithValue(harness.clock),
         if (restAlerts != null)
           restAlertsProvider.overrideWithValue(restAlerts),
-        eventIdProvider.overrideWithValue(() => 'e${++issued}'),
+        eventIdProvider.overrideWithValue(() => eid('e${++issued}')),
         devotionalLibraryProvider.overrideWith(
           (ref) async => library ?? loadBundledLibrary(),
         ),

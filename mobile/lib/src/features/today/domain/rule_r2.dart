@@ -21,8 +21,10 @@ enum EventStanding {
   /// reason alone.
   provisional,
 
-  /// It is kept for the record and counts for nothing: a check between two
-  /// held events failed, or an event further up its chain is rejected.
+  /// It is kept for the record and counts for nothing: a check of its own
+  /// failed (its id, a first event's length or target, naming itself), or a
+  /// check between two held events, or an event further up its chain is
+  /// rejected.
   rejected,
 }
 
@@ -33,6 +35,15 @@ final RegExp _lowercaseUuid = RegExp(
 
 /// Whether [id] has the only form an event id may have.
 bool isEventId(String id) => _lowercaseUuid.hasMatch(id);
+
+/// Throws if [id] could not be an event's. A store checks a tap of this
+/// phone with it: such a tap would be kept and never count, so it must not
+/// be called saved.
+void checkEventId(String id) {
+  if (!isEventId(id)) {
+    throw ArgumentError.value(id, 'id', 'is not a lowercase UUID');
+  }
+}
 
 /// The standing of each of [events] under R2. [held] finds any event the
 /// phone holds by its id, of any box, or null if it holds none with that id.
@@ -95,10 +106,10 @@ Map<String, EventStanding> standingsOf(
   if (chain == null) {
     throw ArgumentError.value(event.id, 'event', 'has no chain length');
   }
-  // The rule that an event id is a lowercase UUID is kept at the door: an
-  // event that comes from elsewhere with any other id is never stored
-  // ([isEventId], `DayRepository.storeArrived`), and the phone makes only
-  // such ids itself. So no held event is judged on its id here.
+  // An event's own id is a lowercase UUID, or it is rejected whatever else
+  // is right about it. An event from elsewhere with any other id is not even
+  // stored (`DayRepository.storeArrived`).
+  if (!isEventId(event.id)) return (EventStanding.rejected, null);
   final replaces = event.replacesEventId;
   if (replaces == null) {
     // A first event: chain length 1, and it asks for done.

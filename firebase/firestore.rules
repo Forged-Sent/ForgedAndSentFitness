@@ -2,7 +2,7 @@ rules_version = '2';
 
 // Forged & Sent: what a signed-in man may read and write of his own data.
 //
-// Built from the rules table of FNS-005, which is proposed and not approved:
+// Built from the rules table of FNS-005, approved on 2026-12-16 (decision D15):
 // docs/features/sign-in-own-data-sync/design.md, "Firestore rules as a table".
 // These rules run in the Local Emulator Suite only. No cloud project uses them.
 //
@@ -72,7 +72,7 @@ service cloud.firestore {
     // say when its session began: it could not be held against a cutoff.
     function isAccountSignIn() {
       return request.auth.token.firebase.sign_in_provider in ['password', 'google.com', 'apple.com']
-        && request.auth.token.auth_time is number;
+        && request.auth.token.auth_time is int;
     }
 
     // The two conditions every "Own" row carries, from one document read.
@@ -95,7 +95,8 @@ service cloud.firestore {
           !('deletion' in state.data)
           && (
             !('signOutEverywhereAt' in state.data)
-            || request.auth.token.auth_time * 1000 > state.data.signOutEverywhereAt.toMillis()
+            || request.auth.token.auth_time is int
+              && request.auth.token.auth_time * 1000 > state.data.signOutEverywhereAt.toMillis()
           )
         );
     }
@@ -106,6 +107,9 @@ service cloud.firestore {
 
     // ---- His events --------------------------------------------------------
 
+    // `item` is one of the two boxes the app records as events. Fasting, water
+    // and food never leave the phone (FNS-005, "Data, and who owns it"), so no
+    // other name is taken: a new box that does sync is added here first.
     function isEvent(data, uid, eventId) {
       return hasExactly(data, [
           'id', 'owner', 'localDate', 'item', 'done', 'tappedAtUtc', 'utcOffsetMinutes',
@@ -115,8 +119,7 @@ service cloud.firestore {
         && isUuid(data.id)
         && data.owner == uid
         && isDay(data.localDate)
-        && data.item is string
-        && data.item.matches('^[a-z][a-z0-9_]{0,39}$')
+        && data.item in ['devotional', 'workout']
         && data.done is bool
         && data.tappedAtUtc is timestamp
         && isUtcOffset(data.utcOffsetMinutes)

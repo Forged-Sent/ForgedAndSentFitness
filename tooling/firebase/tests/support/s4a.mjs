@@ -1,10 +1,13 @@
 // What the S4a rules tests share: who is asking, and well-formed documents.
 //
-// Every document here is one the rules must accept as it stands. A test that
-// expects a refusal takes one of these and breaks exactly one thing, then
-// sends the unbroken one under the same id and expects it to be accepted. So a
-// refusal is known to come from the fault, and each such test fails against a
-// ruleset that refuses everything.
+// Every document here is one the rules must accept as it stands. Where it can,
+// a test that expects a refusal takes one of these and breaks exactly one
+// thing, then sends the unbroken one under the same id and expects it to be
+// accepted. So that refusal is known to come from the fault, and the test
+// fails against a ruleset that refuses everything. Not every refusal can be
+// set apart like that: a wrong id has no sound twin under the same id, the
+// parts of a workout and a plan with its record are refused together, and
+// some paths accept nothing at all. Those tests say so where they stand.
 //
 // Contract: docs/features/sign-in-own-data-sync/design.md, "Firestore rules as
 // a table". Emulator only, project demo-forgedandsent, no real account.
@@ -61,12 +64,15 @@ export const nowSeconds = () => Math.floor(Date.now() / 1000);
 // A test token for a man signed in as S4a signs him in. `began` is the second
 // his session began (the token's auth_time); `issued` is when this token was
 // made, which moves on every refresh while `began` stays.
+// `verified` is whether his email address is confirmed; left out, the token
+// does not say.
 // `omit` leaves a claim out of the token altogether: 'provider' or 'auth_time'.
-function tokenOf({ provider = 'password', began, issued, omit = [] } = {}) {
+function tokenOf({ provider = 'password', began, issued, verified, omit = [] } = {}) {
   const authTime = began ?? nowSeconds() - 60;
   return {
     // A key that is undefined is dropped when the token is written out.
     auth_time: omit.includes('auth_time') ? undefined : authTime,
+    email_verified: verified,
     iat: issued ?? Math.max(authTime, nowSeconds() - 30),
     firebase: omit.includes('provider')
       ? { identities: {} }

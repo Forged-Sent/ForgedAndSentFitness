@@ -23,9 +23,21 @@ Some workouts end with a circuit written as rounds of work and rest, from "3 rou
 
 **A in full.** He sees the circuit as he does today: its prescription and one Done tick. It costs nothing. Later, nothing to keep in step. No privacy, safety, scoring or licence consequence.
 
+**Pros of A:** Costs nothing.
+
+**Cons of A:** He watches a clock at every change.
+
 **B in full.** He taps Start once; the screen shows the round and whether it is work or rest, counts each period down and chimes at each change; when the last round ends the exercise is ticked, and Stop ends it early and leaves the tick to him. It costs a repeating work-and-rest phase in FNS-009's timer, with tests on a controlled clock, and a way to read the rounds and seconds: today they are only words in the prescription, so either the words are parsed or `seed/` gains fields for them, which is a seed change with its own review. Later, a new circuit wording that cannot be read falls back to the Done tick. Safety: the screen shows each change, so sound is never the only signal. No privacy, scoring or licence consequence: nothing new is stored.
 
+**Pros of B:** No clock-watching during circuits, which FNS-009 sets out to remove.
+
+**Cons of B:** A repeating timer phase to build and test.
+
 **C in full.** As B, and the rounds he finished are kept with the workout and shown in its summary. It costs B plus a new stored value, which is a change to the workout database with a tested migration, so FNS-004 is amended for it; and because S4a's contract (FNS-005) lists the fields a finished workout sends, sending the count needs that list amended too, or the count stays on the phone. Later, a stored count is something a score could read, which would need a decision of its own. No safety or licence consequence.
+
+**Pros of C:** The summary shows how far he got.
+
+**Cons of C:** Needs FNS-004 and FNS-005 amended for a new stored value.
 
 ## Answer
 

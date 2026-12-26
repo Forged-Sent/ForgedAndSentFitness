@@ -24,9 +24,21 @@ An exercise's rows are the plan's sets and any he added, up to twelve, and every
 
 **A in full.** He sees "Add warm-up set" on a lift, rows W1 to W4 above Set 1, and a summary that lists them apart. It costs a medium slice: a kind for each set row (a schema change with its migration), the rules that keep warm-ups out of every total and of last time, the summary, and tests in both stores including close and reopen. Later, every feature that reads sets has to know the kind. Whether the kind travels with a workout that is sent is FNS-005's payload, which does not have it; until FNS-005 says so it stays on the phone, and a warm-up row is not sent. The limit of four is a proposal, not the prototype's. A warm-up row is removed while it is empty, like a row he added; one entered halfway is listed as not counted, by decision 6. No privacy, safety, scoring or licence consequence.
 
+**Pros of A:** He can log what the program tells him to · Light sets never swell totals or skew last time.
+
+**Cons of A:** Medium slice with a schema change · Every feature that reads sets must know the kind.
+
 **B in full.** He sees what he sees today. It costs nothing. Later, a ramp-up set logged as an added set counts toward pounds moved and sits in last time's line, so the next workout shows his light set as a working set. No privacy, safety, scoring or licence consequence.
 
+**Pros of B:** Costs nothing.
+
+**Cons of B:** A ramp-up logged as an added set counts in totals and shows as a working set next time.
+
 **C in full.** He sees warm-up rows, and totals that include them, on the summary and on Train's volume chart alike. It costs A, less the rules for totals. Later, pounds moved rise with every warm-up; a PR, of weight or of volume, never counts a warm-up row. Scoring: none now. No privacy, safety or licence consequence.
+
+**Pros of C:** Warm-ups logged, and never in a PR or last time.
+
+**Cons of C:** Pounds moved rise with every warm-up.
 
 ## Answer
 

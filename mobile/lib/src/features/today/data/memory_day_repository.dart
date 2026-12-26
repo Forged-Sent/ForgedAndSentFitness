@@ -17,11 +17,18 @@ class MemoryDayRepository implements DayRepository {
   final Map<String, int> _counters = <String, int>{};
   final Map<(String, LocalDate, String), ItemState> _states =
       <(String, LocalDate, String), ItemState>{};
-  final StreamController<void> _changes = StreamController<void>.broadcast();
+  // Told at once, so each change is read as it is made and not after the next.
+  final StreamController<void> _changes = StreamController<void>.broadcast(
+    sync: true,
+  );
   int _counter = 0;
 
   @override
   bool get durable => false;
+
+  /// For tests only: takes away what every box shows, and no event, so a
+  /// test can see which boxes the next arrival works out again.
+  void forgetStatesForTest() => _states.clear();
 
   @override
   Stream<DayRecord> watchDay(String ownerId, LocalDate day) =>
@@ -43,6 +50,7 @@ class MemoryDayRepository implements DayRepository {
     CompletionEvent event, {
     bool alsoInState = false,
   }) async {
+    checkEventId(event.id);
     final key = (event.ownerId, event.day, event.item);
     final current = _states[key];
     final outcome = decideOutcome(
@@ -55,7 +63,7 @@ class MemoryDayRepository implements DayRepository {
     // An id an event already held names as replaced is not new here (see
     // the Drift store).
     if (_events.any((held) => held.replacesEventId == event.id)) {
-      return RecordOutcome.duplicate;
+      return RecordOutcome.idNamed;
     }
 
     // The event that sets the box at the moment of the write, whatever the

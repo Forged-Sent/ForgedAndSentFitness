@@ -2,14 +2,17 @@
 kind: decision
 decision_id: 2026-12-06-workout-weight-advice
 title: Does the workout page suggest what weight to lift today?
-status: open
-decided_on:
+status: decided
+decided_on: 2026-12-26
 decided_by: maintainer
 recorded_from: the overnight run of 2026-12-06, drafting the rest of the workout page as a proposed section of FNS-004
 affects: FNS-004, FNS-008
 supersedes: none
 atlas_item: c-workout-advice
 code: Workout-Q20
+option: A
+proposed_by: sfcsmithc-afk
+answer_number: 253
 ---
 
 ## Question
@@ -26,13 +29,27 @@ B and C are built only with that progression feature's own contract, and if FNS-
 
 **A in full.** He sees last time beside each set and decides the weight himself. It costs nothing. Later, progression is designed once, with the check-in of FNS-008, not twice. No privacy, safety, scoring or licence consequence.
 
+**Pros of A:** Costs nothing · Avoids load advice with no coach watching · Progression is designed once, with FNS-008.
+
+**Cons of A:** He decides the weight himself.
+
 **B in full.** He sees one line under last time with a weight to try. It costs a small slice: a rule by movement over his own finished workouts, which lifts are lower-body (a field the seed does not have yet), the line and tests. Later, FNS-008's lighter session (proposed) has to agree with it, and a missed set has to be told apart from a set he left empty. Safety: the app tells a man to add weight with nobody watching his form; a jump of 10 lb is large on a light lift. Privacy: it reads his own workouts only. No scoring or licence consequence.
+
+**Pros of B:** A clear weight to try, from his own log.
+
+**Cons of B:** The app tells him to add weight with nobody watching his form · Must agree with FNS-008's lighter session.
 
 **C in full.** He sees B, and one row of answers after the last set of a lift. It costs B and the answer stored with the set. Later, every lift has one more question to answer. The prototype also used his after-workout answers about form and pain; they are in no choice here: FNS-004 as approved stores nothing about his body, FNS-008 (proposed) leaves the after-workout check out, and using them would be a question of its own. Safety as B. Privacy: an effort answer is about the lift, not his body; it stays on the phone, and whether it ever travels with a sent workout is FNS-005's question, not settled here. No scoring or licence consequence.
 
+**Pros of C:** The suggestion follows how hard it felt.
+
+**Cons of C:** Costs B plus a question after every lift · Same safety concern as B.
+
 ## Answer
 
-Not answered yet.
+**A.** No suggestion: last time stands beside each set, as built; progression waits for a contract of its own.
+
+Proposed by sfcsmithc-afk in [answer 253](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/253). Accepted by the maintainer on 2026-12-26.
 
 ## Consequences
 
@@ -43,3 +60,5 @@ This record does not decide FNS-008's check-in or lighter session, the after-wor
 ## Source
 
 FNS-004's rule U3 and "Nothing about the body"; FNS-007 and FNS-008 in pull request #109 (each lists progression from the log as out of scope); the prototype v254 (`lastTimeEl`, the reps-left question and the after-workout card in `drawWorkoutPageNow`, in `versions/app-v254.html` on branch `app/v241-bold`), described here and not decided. Written as an open record by the overnight run of 2026-12-06 (decisions D1 and D4 of 2026-12-05), branch `claude/contract-workout-area`.
+
+Recorded on 2026-12-26 by the workflow `decision-record.yml` from [answer 253](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/253), which sfcsmithc-afk posted and the maintainer accepted. It is decided only once the pull request that carries this change is merged.

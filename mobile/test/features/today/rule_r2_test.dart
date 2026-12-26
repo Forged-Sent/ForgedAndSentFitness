@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:forged_and_sent/src/core/event_id.dart';
 import 'package:forged_and_sent/src/core/local_date.dart';
 import 'package:forged_and_sent/src/features/today/domain/completion_event.dart';
 import 'package:forged_and_sent/src/features/today/domain/rule_r2.dart';
@@ -99,11 +100,11 @@ void main() {
     test('a rejected event rejects every event that replaces it', () {
       final events = [
         ev('a', 1, true),
-        ev('x', 5, false, replaces: 'a'),
-        ev('y', 6, true, replaces: 'x'),
+        ev('b', 5, false, replaces: 'a'),
+        ev('c', 6, true, replaces: 'b'),
       ];
-      expect(standingOf(events, 'x'), EventStanding.rejected);
-      expect(standingOf(events, 'y'), EventStanding.rejected);
+      expect(standingOf(events, 'b'), EventStanding.rejected);
+      expect(standingOf(events, 'c'), EventStanding.rejected);
       // A is not superseded: A wins, done.
       expect(winner(events)!.id, id('a'));
     });
@@ -115,11 +116,21 @@ void main() {
         EventStanding.rejected,
       );
       final loop = [
-        ev('p', 2, false, replaces: 'q'),
-        ev('q', 3, true, replaces: 'p'),
+        ev('e', 2, false, replaces: 'f'),
+        ev('f', 3, true, replaces: 'e'),
       ];
-      expect(standingOf(loop, 'p'), EventStanding.rejected);
-      expect(standingOf(loop, 'q'), EventStanding.rejected);
+      for (final events in [loop, loop.reversed.toList()]) {
+        expect(standingOf(events, 'e'), EventStanding.rejected);
+        expect(standingOf(events, 'f'), EventStanding.rejected);
+        expect(winner(events), isNull);
+      }
+      // Judged one at a time too, each with only its own first link.
+      for (final only in loop) {
+        expect(
+          standingOf([only], only == loop.first ? 'e' : 'f'),
+          EventStanding.provisional,
+        );
+      }
     });
 
     test('an event that names a held event of another date, item or owner '
@@ -145,7 +156,35 @@ void main() {
       expect(isEventId(id('a')), isTrue);
       expect(isEventId(id('a').toUpperCase()), isFalse);
       expect(isEventId('e1'), isFalse);
+      // What the phone makes for its own taps always has it.
+      for (var i = 0; i < 1000; i++) {
+        expect(isEventId(newEventId()), isTrue);
+      }
       expect(isEventId(id('a').replaceAll('-', '')), isFalse);
+    });
+
+    test('an event whose own id is not a lowercase UUID is rejected, right '
+        'as the rest of it is, and so is one that replaces it', () {
+      for (final bad in <String>['e1', id('a').toUpperCase()]) {
+        final first = ev(bad, 1, true, rawId: true);
+        final next = CompletionEvent(
+          id: id('b'),
+          ownerId: first.ownerId,
+          day: first.day,
+          item: first.item,
+          done: false,
+          tappedAtUtc: first.tappedAtUtc,
+          utcOffset: Duration.zero,
+          replacesEventId: bad,
+          chainLength: 2,
+        );
+        final standings = judge([first, next]);
+        expect(standings[bad], EventStanding.rejected);
+        expect(standings[id('b')], EventStanding.rejected);
+        expect(winner([first, next]), isNull);
+        // Beside a sound event of the same box, it changes nothing.
+        expect(winner([ev('a', 1, true), first])!.id, id('a'));
+      }
     });
   });
 

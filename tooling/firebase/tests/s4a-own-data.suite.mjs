@@ -14,20 +14,23 @@
 // of a path nobody may use has no such twin, and says so.
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
 import {
   Timestamp, collection, collectionGroup, deleteDoc, doc, getDoc, getDocs, query,
   serverTimestamp, setDoc, updateDoc, where, writeBatch,
 } from 'firebase/firestore';
-import { deleteObject, getBytes, getMetadata, listAll, ref, uploadBytes } from 'firebase/storage';
+import { deleteObject, getBytes, getMetadata, listAll, ref, updateMetadata, uploadBytes } from 'firebase/storage';
 import {
   BUCKET, agreementData, asServer, changeData, commitPlan, commitWorkout, eventData, exerciseData,
   newId, newUid, nowSeconds, openEnvironment, planData, planOf, rulesText,
-  setData, setDeletionMarker, setSignOutEverywhere, signedIn, signedInStorage, signedOut,
+  sessionData, setData, setDeletionMarker, setSignOutEverywhere, signedIn, signedInStorage, signedOut,
   statePath, storageRulesText, without, withoutSmokePath, workoutIds, workoutIdsWithSets, workoutOf,
 } from './support/s4a.mjs';
 
 let env;
+
+const SEED = new URL('../../../seed/workouts.json', import.meta.url);
 
 // A time the phone chose, where the server's own time belongs.
 const PHONE_TIME = Timestamp.fromDate(new Date('2020-01-01T00:00:00Z'));
@@ -38,6 +41,11 @@ const planAt = (db, uid) => doc(db, 'users', uid, 'workoutPlan', 'current');
 const changeAt = (db, uid, id) => doc(db, 'users', uid, 'workoutPlanChanges', id);
 const agreementAt = (db, uid, version) => doc(db, 'users', uid, 'agreements', version);
 const decisionAt = (db, uid, id) => doc(db, 'users', uid, 'deletionDecisions', id);
+
+// A finished session and none of its pieces, which the rules accept from its
+// owner (K24). Sent by anyone else, only the session's own rule can refuse
+// it; in a whole workout a piece's rule could, and would hide a fault here.
+const sessionAlone = (uid) => ({ session: workoutOf(uid, workoutIds(1, 1)).session });
 
 // A man with one of everything on his account, written as the rules allow.
 async function manWithEverything() {
@@ -68,7 +76,7 @@ function everyDocumentOf(db, man) {
     set: doc(db, 'users', uid, 'workoutSets', man.ids.exercises[0].sets[0]),
     plan: planAt(db, uid),
     planChange: changeAt(db, uid, man.changeId),
-    agreement: agreementAt(db, uid, 'v1'),
+    agreement: agreementAt(db, uid, man.version ?? 'v1'),
     accountState: statePath(db, uid),
     deletionDecision: decisionAt(db, uid, man.decisionId),
   };
@@ -105,6 +113,19 @@ describe('S4a rules (FNS-005, slice 1)', () => {
       const second = newId();
       await assertSucceeds(setDoc(eventAt(db, uid, first), eventData(uid, first)));
       await assertSucceeds(setDoc(eventAt(db, uid, second),
+        eventData(uid, second, { done: false, replaces: first, chainLength: 2 })));
+    });
+
+    // The rules do not look the named event up. An event that names one of
+    // another box is stored, and the phone rejects it (R2; design, "The three
+    // states").
+    test('an event that replaces one of another item is stored: rejecting it is the phone\'s work', async () => {
+      const uid = newUid();
+      const db = signedIn(env, uid);
+      const first = newId();
+      const second = newId();
+      await assertSucceeds(setDoc(eventAt(db, uid, first), eventData(uid, first)));
+      await assertSucceeds(setDoc(eventAt(db, uid, second),
         eventData(uid, second, { done: false, replaces: first, chainLength: 2, item: 'workout' })));
     });
 
@@ -130,7 +151,9 @@ describe('S4a rules (FNS-005, slice 1)', () => {
       ['whose tap time is a number', ({ id, data }) => ({ id, data: { ...data, tappedAtUtc: 1765199100000 } })],
       ['whose UTC offset is over 840 minutes', ({ id, data }) => ({ id, data: { ...data, utcOffsetMinutes: 841 } })],
       ['whose UTC offset is under -840 minutes', ({ id, data }) => ({ id, data: { ...data, utcOffsetMinutes: -841 } })],
-      ['whose item is longer than its bound', ({ id, data }) => ({ id, data: { ...data, item: 'a'.repeat(41) } })],
+      ['whose item is fasting, which stays on the phone', ({ id, data }) => ({ id, data: { ...data, item: 'fasting' } })],
+      ['whose item is water, which stays on the phone', ({ id, data }) => ({ id, data: { ...data, item: 'water' } })],
+      ['whose item is no box of the app', ({ id, data }) => ({ id, data: { ...data, item: 'stretching' } })],
       ['whose item is a sentence', ({ id, data }) => ({ id, data: { ...data, item: 'read and prayed' } })],
       ['whose item is empty', ({ id, data }) => ({ id, data: { ...data, item: '' } })],
       ['whose local date is not a date', ({ id, data }) => ({ id, data: { ...data, localDate: '2026-13-08' } })],
@@ -205,15 +228,68 @@ describe('S4a rules (FNS-005, slice 1)', () => {
     });
 
     // Known problem K28, fixed in the contract: no workout the app can make
-    // today comes near 250. The largest in seed/workouts.json has 8 exercises.
-    test('the largest workout the app can make today, 8 exercises of 12 sets, 105 documents, is accepted in one write', async () => {
+    // today comes near 250. The largest is read from seed/workouts.json and
+    // sent with the words it holds there, and no other workout's. The seed
+    // holds a name and a prescription for each exercise; how it is measured,
+    // whether it takes a weight and its rest are worked out by the app, and
+    // here they are the fixture's, as are the reps and the weight of each set.
+    const seedDays = () => Object.entries(JSON.parse(readFileSync(SEED, 'utf8')))
+      .flatMap(([program, all]) => all.map((day) => ({ program, ...day })))
+      .filter((day) => Array.isArray(day.exercises));
+    // "3 x 6-8 (RPE 7, rest 90 sec)" asks for "6-8" of each set.
+    const targetOf = (prescription) => /\d+ x ([^ (.]+)/.exec(prescription)?.[1] ?? '';
+
+    test('the largest workout in the seed, 8 exercises with the words the seed holds for it, with 12 sets each, 105 documents, is accepted in one write', async () => {
       const uid = newUid();
       const db = signedIn(env, uid);
-      const workout = workoutOf(uid, workoutIds(8, 12));
+      const days = seedDays();
+      const largest = days.reduce((a, b) => (b.exercises.length > a.exercises.length ? b : a));
+      assert.equal(largest.exercises.length, 8);
+      const ids = workoutIds(largest.exercises.length, 12);
+      const workout = workoutOf(uid, ids);
+      Object.assign(workout.session.data, {
+        program: largest.program,
+        planDay: largest.day,
+        planWeek: largest.week,
+        title: largest.title,
+        sessionType: largest.sessionType,
+        minutes: largest.minutes,
+        supersetPlaces: largest.superset.join(','),
+      });
+      largest.exercises.forEach(([name, prescription], place) => {
+        Object.assign(workout.exercises[place].data, { movementId: name, name, prescription });
+        for (const set of workout.sets.filter((one) => one.data.exerciseId === ids.exercises[place].id)) {
+          set.data.target = targetOf(prescription);
+        }
+      });
+      assert.deepEqual(
+        workout.exercises.map((one) => [one.data.name, one.data.prescription]), largest.exercises);
+      assert.equal(workout.sets[0].data.target, '6-8');
       assert.equal(1 + workout.exercises.length + workout.sets.length, 105);
       await assertSucceeds(commitWorkout(db, uid, workout));
       const sets = await assertSucceeds(getDocs(collection(db, 'users', uid, 'workoutSets')));
       assert.equal(sets.size, 96);
+    });
+
+    test('the longest program, title, session type, exercise name and prescription anywhere in the seed are within the bounds', async () => {
+      const uid = newUid();
+      const db = signedIn(env, uid);
+      const days = seedDays();
+      const all = days.flatMap((day) => day.exercises);
+      const longest = (texts) => texts.reduce((a, b) => (b.length > a.length ? b : a));
+      const workout = workoutOf(uid, workoutIds(1, 1));
+      Object.assign(workout.session.data, {
+        program: longest(days.map((day) => day.program)),
+        title: longest(days.map((day) => day.title)),
+        sessionType: longest(days.map((day) => day.sessionType)),
+      });
+      Object.assign(workout.exercises[0].data, {
+        movementId: longest(all.map(([name]) => name)),
+        name: longest(all.map(([name]) => name)),
+        prescription: longest(all.map(([, prescription]) => prescription)),
+      });
+      workout.sets[0].data.target = longest(all.map(([, prescription]) => targetOf(prescription)));
+      await assertSucceeds(commitWorkout(db, uid, workout));
     });
 
     test('the largest workout is accepted also when his account has a "Sign out everywhere" behind it', async () => {
@@ -236,7 +312,35 @@ describe('S4a rules (FNS-005, slice 1)', () => {
       await assertSucceeds(commitWorkout(db, uid, workout));
     });
 
+    // A session sent alone: no exercise and no set is there to refuse it for
+    // another reason, so only its own checks can.
+    test('refused: a session alone with another man\'s uid in owner, that names no exercise, or whose finish time is a number; accepted without that fault', async () => {
+      for (const [fault, sound] of [
+        [{ owner: newUid() }, {}],
+        [{ exerciseCount: 0, setCount: 0 }, { exerciseCount: 1, setCount: 0 }],
+        [{ finishedAtUtc: 1765202280000 }, {}],
+      ]) {
+        const uid = newUid();
+        const db = signedIn(env, uid);
+        const id = newId();
+        await assertFails(commitWorkout(db, uid, { session: { id, data: sessionData(uid, id, fault) } }));
+        await assertSucceeds(commitWorkout(db, uid, { session: { id, data: sessionData(uid, id, sound) } }));
+      }
+    });
+
+    // Known problem K101: the rules bound all the sets of a session, twelve
+    // for each exercise it names, and cannot count those of one exercise.
+    test('thirteen sets of one exercise are stored when the session names two: the rules cannot count them', async () => {
+      const uid = newUid();
+      const db = signedIn(env, uid);
+      const ids = workoutIds(2, 0);
+      ids.exercises[0].sets = Array.from({ length: 13 }, () => newId());
+      await assertSucceeds(commitWorkout(db, uid, workoutOf(uid, ids)));
+    });
+
     // Each entry breaks one thing in a sound workout of two exercises, three sets each.
+    // An uppercase or malformed id of a session, exercise or set is refused by
+    // more than one rule: a piece must also name a session of the same write.
     const faults = [
       ['whose session document id differs from its id', (w) => { w.session.data.id = newId(); }],
       ['whose session id is in uppercase', (w) => {
@@ -440,6 +544,15 @@ describe('S4a rules (FNS-005, slice 1)', () => {
       // piece is create only, and its session is on the server already.
       await assertFails(setDoc(exercise, workoutOf(uid, ids).exercises[0].data));
       await assertFails(setDoc(set, workoutOf(uid, ids).sets[0].data));
+      // The same id again in the place of a new workout's exercise or set. Its
+      // session is new here, so only "create only" refuses it. Each write is
+      // sent again with that one id fresh, and is accepted.
+      const another = workoutIds(1, 1);
+      const usedExercise = { ...another, exercises: [{ ...another.exercises[0], id: ids.exercises[0].id }] };
+      const usedSet = { ...another, exercises: [{ ...another.exercises[0], sets: [ids.exercises[0].sets[0]] }] };
+      await assertFails(commitWorkout(db, uid, workoutOf(uid, usedExercise)), 'an exercise id already used');
+      await assertFails(commitWorkout(db, uid, workoutOf(uid, usedSet)), 'a set id already used');
+      await assertSucceeds(commitWorkout(db, uid, workoutOf(uid, another)));
       // The whole write again is refused, as a replay of an event is.
       await assertFails(commitWorkout(db, uid, workoutOf(uid, ids)));
       await assertFails(deleteDoc(session));
@@ -615,13 +728,51 @@ describe('S4a rules (FNS-005, slice 1)', () => {
       beside.set(doc(db, 'users', uid, 'workoutPlan', 'next'), spare.plan);
       beside.set(changeAt(db, uid, spare.change.id), spare.change.data);
       await assertFails(beside.commit());
+      // Alone, and beside a sound change of his plan: refused too, and that
+      // change is accepted once nothing stands beside it.
+      await assertFails(setDoc(doc(db, 'users', uid, 'workoutPlan', 'next'), planData(uid, first.change.id)));
+      const both = writeBatch(db);
+      both.set(planAt(db, uid), spare.plan);
+      both.set(changeAt(db, uid, spare.change.id), spare.change.data);
+      both.set(doc(db, 'users', uid, 'workoutPlan', 'next'), spare.plan);
+      await assertFails(both.commit());
       await assertSucceeds(commitPlan(db, uid, spare));
       await assertFails(getDoc(doc(db, 'users', uid, 'workoutPlan', 'next')));
       // His one plan is read by its path; the rules allow no listing beside it.
       await assertFails(getDocs(collection(db, 'users', uid, 'workoutPlan')));
     });
 
-    test('refused: the record of a change whose id is not a lowercase UUID, or that carries another field, also when it is sent alone', async () => {
+    // A record that is there is never written again, also in a write where
+    // his plan takes on its id a second time. Two rules refuse that write:
+    // the record's (create only) and the plan's (the record of its change
+    // must not have been there before). From a client they cannot be set
+    // apart, since a record's rule passes only in a write that changes his
+    // plan to its id. Checked on 2026-12-23: with the record's rule widened
+    // to updates, this write is still refused, by the plan's rule.
+    test('refused: a change record that is there is not written again, also together with a plan that takes on its id again; the same write under a new id is accepted', async () => {
+      const uid = newUid();
+      const db = signedIn(env, uid);
+      const first = planOf(uid);
+      await assertSucceeds(commitPlan(db, uid, first));
+      // His plan moves on to another change, so it no longer carries the
+      // first one's id.
+      await assertSucceeds(commitPlan(db, uid, planOf(uid)));
+      const before = await assertSucceeds(getDoc(changeAt(db, uid, first.change.id)));
+      for (const write of ['set', 'update']) {
+        const again = writeBatch(db);
+        again.set(planAt(db, uid), planData(uid, first.change.id));
+        if (write === 'set') again.set(changeAt(db, uid, first.change.id), changeData(uid, first.change.id));
+        else again.update(changeAt(db, uid, first.change.id), { receivedAt: serverTimestamp() });
+        await assertFails(again.commit(), `the record written again by ${write}`);
+      }
+      const after = await assertSucceeds(getDoc(changeAt(db, uid, first.change.id)));
+      assert.ok(after.data().receivedAt.isEqual(before.data().receivedAt), 'the record is as it was');
+      await assertSucceeds(commitPlan(db, uid, planOf(uid)));
+    });
+
+    // Sent alone, a record is refused for more than one reason: no plan takes
+    // on its change. Each fault on its own is in the list above, with a plan.
+    test('refused: the record of a change sent without its plan, whatever its id or fields', async () => {
       const uid = newUid();
       const db = signedIn(env, uid);
       const sound = newId();
@@ -629,6 +780,7 @@ describe('S4a rules (FNS-005, slice 1)', () => {
         await assertFails(setDoc(changeAt(db, uid, id), changeData(uid, id)));
       }
       await assertFails(setDoc(changeAt(db, uid, sound), { ...changeData(uid, sound), program: 'Forged' }));
+      await assertFails(setDoc(changeAt(db, uid, sound), changeData(uid, sound)));
       // The same record, sound, is accepted with its plan.
       await assertSucceeds(commitPlan(db, uid, planOf(uid, sound)));
     });
@@ -675,6 +827,145 @@ describe('S4a rules (FNS-005, slice 1)', () => {
       await assertFails(setDoc(changeAt(db, uid, first.change.id), changeData(uid, first.change.id)));
       // A new change, with its plan, still goes through.
       await assertSucceeds(commitPlan(db, uid, planOf(uid)));
+    });
+  });
+
+  // The refusals above stand one step outside each bound. These stand on the
+  // bound itself, and name every permitted value of each field that takes one
+  // of a few: a rule that refused a value the contract allows would leave
+  // every refusal test passing.
+  describe('the edge of every bound, and every permitted value, is accepted', () => {
+    const workoutEdges = [
+      ['a program of 1 character', (w) => { w.session.data.program = 'F'; }],
+      ['a program of 40 characters', (w) => { w.session.data.program = 'p'.repeat(40); }],
+      ['a title of 1 character', (w) => { w.session.data.title = 'A'; }],
+      ['a title of 120 characters', (w) => { w.session.data.title = 't'.repeat(120); }],
+      ['a session type of 1 character', (w) => { w.session.data.sessionType = 'A'; }],
+      ['a session type of 24 characters', (w) => { w.session.data.sessionType = 's'.repeat(24); }],
+      ['0 minutes', (w) => { w.session.data.minutes = 0; }],
+      ['600 minutes', (w) => { w.session.data.minutes = 600; }],
+      ['plan day 1', (w) => { w.session.data.planDay = 1; }],
+      ['plan day 1,000', (w) => { w.session.data.planDay = 1000; }],
+      ['plan week 1', (w) => { w.session.data.planWeek = 1; }],
+      ['plan week 200', (w) => { w.session.data.planWeek = 200; }],
+      ['a start offset of -840 minutes', (w) => { w.session.data.startUtcOffsetMinutes = -840; }],
+      ['a start offset of 840 minutes', (w) => { w.session.data.startUtcOffsetMinutes = 840; }],
+      ['a finish offset of -840 minutes', (w) => { w.session.data.finishUtcOffsetMinutes = -840; }],
+      ['a finish offset of 840 minutes', (w) => { w.session.data.finishUtcOffsetMinutes = 840; }],
+      ['a superset mark of 1 character', (w) => { w.session.data.supersetPlaces = '0'; }],
+      ['a superset mark of 120 characters', (w) => {
+        w.session.data.supersetPlaces = [...Array(39).fill('10'), '1', '2'].join(',');
+        assert.equal(w.session.data.supersetPlaces.length, 120);
+      }],
+      ['a session that names 1 exercise and its 12 sets', (w) => { w.session.data.exerciseCount = 1; w.session.data.setCount = 12; }],
+      ['a session that names no set', (w) => { w.session.data.setCount = 0; }],
+      ['a session that names 40 exercises', (w) => { w.session.data.exerciseCount = 40; }],
+      ['counts that add up to 250 documents', (w) => { w.session.data.exerciseCount = 40; w.session.data.setCount = 209; }],
+
+      ['an exercise at position 0', (w) => { w.exercises[0].data.position = 0; }],
+      ['an exercise at position 63', (w) => { w.exercises[0].data.position = 63; }],
+      ['a movement id of 1 character', (w) => { w.exercises[0].data.movementId = 'm'; }],
+      ['a movement id of 80 characters', (w) => { w.exercises[0].data.movementId = 'm'.repeat(80); }],
+      ['an exercise name of 1 character', (w) => { w.exercises[0].data.name = 'n'; }],
+      ['an exercise name of 120 characters', (w) => { w.exercises[0].data.name = 'n'.repeat(120); }],
+      ['a prescription of 1 character', (w) => { w.exercises[0].data.prescription = 'p'; }],
+      ['a prescription of 200 characters', (w) => { w.exercises[0].data.prescription = 'p'.repeat(200); }],
+      ['an exercise measured in reps', (w) => { w.exercises[0].data.measure = 'reps'; }],
+      ['an exercise measured in seconds', (w) => { w.exercises[0].data.measure = 'seconds'; }],
+      ['an exercise measured by a tick', (w) => { w.exercises[0].data.measure = 'tick'; }],
+      ['an exercise whose weight is required', (w) => { w.exercises[0].data.weightMode = 'required'; }],
+      ['an exercise whose weight is optional', (w) => { w.exercises[0].data.weightMode = 'optional'; }],
+      ['an exercise that takes no weight', (w) => { w.exercises[0].data.weightMode = 'none'; }],
+      ['a rest of 0 seconds', (w) => { w.exercises[0].data.restBaseSeconds = 0; }],
+      ['a rest of 3,600 seconds', (w) => { w.exercises[0].data.restBaseSeconds = 3600; }],
+
+      ['a set at position 0', (w) => { w.sets[0].data.position = 0; }],
+      ['a set at position 63', (w) => { w.sets[0].data.position = 63; }],
+      ['a set with an empty target', (w) => { w.sets[0].data.target = ''; }],
+      ['a set with a target of 200 characters', (w) => { w.sets[0].data.target = 't'.repeat(200); }],
+      ['a set with no reps entered', (w) => { w.sets[0].data.reps = null; }],
+      ['a set of 0 reps', (w) => { w.sets[0].data.reps = 0; }],
+      ['a set of exactly 10,000 reps', (w) => { w.sets[0].data.reps = 10000; }],
+      ['a set with no weight entered', (w) => { w.sets[0].data.weightLb = null; }],
+      ['a set of 0 lb', (w) => { w.sets[0].data.weightLb = 0; }],
+      ['a set of exactly 2,000 lb', (w) => { w.sets[0].data.weightLb = 2000; }],
+      ['a set of a weight that is not a whole number', (w) => { w.sets[0].data.weightLb = 1999.5; }],
+      ['a set that is ticked', (w) => { w.sets[0].data.ticked = true; }],
+      ['a set that is not ticked', (w) => { w.sets[0].data.ticked = false; }],
+    ];
+    for (const [name, edge] of workoutEdges) {
+      test(`accepted: a workout with ${name}, and it is stored as sent`, async () => {
+        const uid = newUid();
+        const db = signedIn(env, uid);
+        const ids = workoutIds(2, 3);
+        const workout = workoutOf(uid, ids);
+        edge(workout);
+        await assertSucceeds(commitWorkout(db, uid, workout));
+        // Stored as sent: the value at the edge is the one on the server.
+        const pieces = [
+          ['workoutSessions', workout.session], ['workoutExercises', workout.exercises[0]], ['workoutSets', workout.sets[0]],
+        ];
+        for (const [name, piece] of pieces) {
+          const stored = (await assertSucceeds(getDoc(doc(db, 'users', uid, name, piece.id)))).data();
+          assert.deepEqual(without(stored, 'receivedAt'), without(piece.data, 'receivedAt'), `${name} is as sent`);
+        }
+      });
+    }
+
+    const eventEdges = [
+      ['the devotional box', { item: 'devotional' }],
+      ['the workout box', { item: 'workout' }],
+      ['a box unticked', { done: false }],
+      ['a UTC offset of -840 minutes', { utcOffsetMinutes: -840 }],
+      ['a UTC offset of 840 minutes', { utcOffsetMinutes: 840 }],
+      ['a chain length of 1', { chainLength: 1 }],
+      ['a chain length of 100,000', { chainLength: 100000 }],
+    ];
+    for (const [name, over] of eventEdges) {
+      test(`accepted: an event with ${name}, and it is stored as sent`, async () => {
+        const uid = newUid();
+        const db = signedIn(env, uid);
+        const id = newId();
+        const data = eventData(uid, id, over);
+        await assertSucceeds(setDoc(eventAt(db, uid, id), data));
+        const stored = (await assertSucceeds(getDoc(eventAt(db, uid, id)))).data();
+        assert.deepEqual(without(stored, 'receivedAt'), without(data, 'receivedAt'));
+      });
+    }
+
+    const planEdges = [
+      ['a program of 1 character', { program: 'F' }],
+      ['a program of 40 characters', { program: 'p'.repeat(40) }],
+      ['equipment of 1 character', { equipment: 'e' }],
+      ['equipment of 60 characters', { equipment: 'e'.repeat(60) }],
+      ['rest on weekday 1', { restWeekday: 1, liftWeekdays: '2,4,6' }],
+      ['rest on weekday 7', { restWeekday: 7, liftWeekdays: '1,3,5' }],
+      ['lifting days 1, 2 and 7', { restWeekday: 4, liftWeekdays: '1,2,7' }],
+      ['a fourth day', { fourthDay: true }],
+      ['no fourth day', { fourthDay: false }],
+    ];
+    for (const [name, over] of planEdges) {
+      test(`accepted: a plan with ${name}, and it is stored as sent`, async () => {
+        const uid = newUid();
+        const db = signedIn(env, uid);
+        const sent = planOf(uid);
+        sent.plan = planData(uid, sent.change.id, over);
+        await assertSucceeds(commitPlan(db, uid, sent));
+        const stored = (await assertSucceeds(getDoc(planAt(db, uid)))).data();
+        assert.deepEqual(without(stored, 'receivedAt'), without(sent.plan, 'receivedAt'));
+      });
+    }
+
+    test('accepted: an agreement to a version of 1 character and to one of 40; refused: one of 41, and an empty one', async () => {
+      const uid = newUid();
+      const db = signedIn(env, uid);
+      for (const version of ['v', `v${'1'.repeat(39)}`, 'a.b_c-9']) {
+        await assertSucceeds(setDoc(agreementAt(db, uid, version), agreementData(uid, version)), `version ${version}`);
+        assert.equal((await assertSucceeds(getDoc(agreementAt(db, uid, version)))).data().version, version);
+      }
+      await assertFails(setDoc(agreementAt(db, uid, `v${'1'.repeat(40)}`), agreementData(uid, `v${'1'.repeat(40)}`)));
+      // A version that begins with a mark, where a letter or digit belongs.
+      await assertFails(setDoc(agreementAt(db, uid, '.v1'), agreementData(uid, '.v1')));
     });
   });
 
@@ -869,14 +1160,33 @@ describe('S4a rules (FNS-005, slice 1)', () => {
         const eventId = newId();
         await assertFails(setDoc(eventAt(other, man.uid, eventId), eventData(owner, eventId)));
         await assertFails(commitWorkout(other, man.uid, workoutOf(owner, workoutIds(1, 1))));
+        // The session alone: no exercise or set rule can refuse it for him.
+        await assertFails(commitWorkout(other, man.uid, sessionAlone(owner)), 'a session alone, for another man');
         await assertFails(commitPlan(other, man.uid, planOf(owner)));
         await assertFails(setDoc(agreementAt(other, man.uid, 'v2'), agreementData(owner, 'v2')));
         const changeId = newId();
         await assertFails(setDoc(changeAt(other, man.uid, changeId), changeData(owner, changeId)));
       }
       await assertFails(setDoc(statePath(other, man.uid), {}));
-      await assertFails(deleteDoc(eventAt(other, man.uid, man.eventId)));
-      await assertFails(deleteDoc(planAt(other, man.uid)));
+      // Every document of his that is there: not changed, not deleted.
+      const kept = {};
+      await asServer(env, async (server) => {
+        for (const [name, path] of Object.entries(everyDocumentOf(server, man))) {
+          kept[name] = (await getDoc(path)).data();
+        }
+      });
+      for (const [name, path] of Object.entries(everyDocumentOf(other, man))) {
+        await assertFails(updateDoc(path, { owner: otherUid }), `another man changes his ${name}`);
+        await assertFails(setDoc(path, { owner: man.uid }, { merge: true }), `another man merges into his ${name}`);
+        await assertFails(deleteDoc(path), `another man deletes his ${name}`);
+      }
+      await asServer(env, async (server) => {
+        for (const [name, path] of Object.entries(everyDocumentOf(server, man))) {
+          const now = await getDoc(path);
+          assert.ok(now.exists(), `his ${name} is still there`);
+          assert.deepEqual(now.data(), kept[name], `his ${name} is as it was`);
+        }
+      });
 
       // Under the path of a man who has nothing yet: here a plan would be
       // created, where above it would be replaced.
@@ -899,6 +1209,70 @@ describe('S4a rules (FNS-005, slice 1)', () => {
       await assertSucceeds(setDoc(eventAt(other, otherUid, eventId), eventData(otherUid, eventId)));
       await assertSucceeds(commitWorkout(other, otherUid, workoutOf(otherUid, workoutIds(1, 1))));
       await assertSucceeds(commitPlan(other, otherUid, planOf(otherUid)));
+    });
+
+    // In the writes above, a piece comes with a session the asker may not
+    // create, and a plan with a record he may not create: that refusal alone
+    // would refuse the write. Here each document comes by itself, so that
+    // only its own rule answers. A piece alone and a plan alone have no sound
+    // twin: sent by the owner they are refused too (an orphan piece, a plan
+    // without its record), so these show that the path stays closed, not
+    // which condition closes it. What is there afterwards is checked instead.
+    test('refused: an exercise alone, a set alone and a plan alone, from another signed-in man and from a signed-out client, where he has them and where he has none', async () => {
+      const man = await manWithEverything();
+      const newcomer = newUid();
+      const otherUid = newUid();
+      const askers = [['another man', signedIn(env, otherUid), otherUid], ['a signed-out client', signedOut(env), null]];
+      const planBefore = {};
+      await asServer(env, async (server) => {
+        planBefore.data = (await getDoc(planAt(server, man.uid))).data();
+      });
+      for (const [who, db, askerUid] of askers) {
+        for (const target of [man.uid, newcomer]) {
+          const where = target === man.uid ? 'where he has one' : 'where he has none';
+          for (const owner of askerUid ? [target, askerUid] : [target]) {
+            // Pieces of a session that is not there, and of the one that is.
+            const fresh = workoutOf(owner, workoutIds(1, 1));
+            const sessions = target === man.uid ? [fresh.session.id, man.ids.session] : [fresh.session.id];
+            for (const sessionId of sessions) {
+              const exerciseId = newId();
+              const setId = newId();
+              await assertFails(
+                setDoc(doc(db, 'users', target, 'workoutExercises', exerciseId), exerciseData(owner, exerciseId, sessionId, 0)),
+                `${who}, an exercise alone, ${where}`);
+              await assertFails(
+                setDoc(doc(db, 'users', target, 'workoutSets', setId), setData(owner, setId, sessionId, exerciseId, 0)),
+                `${who}, a set alone, ${where}`);
+              await assertFails(commitWorkout(db, target, { exercises: fresh.exercises, sets: fresh.sets }), `${who}, pieces without a session, ${where}`);
+            }
+            // The plan alone: created where there is none, replaced where there is one.
+            await assertFails(setDoc(planAt(db, target), planData(owner, newId())), `${who}, a plan alone, ${where}`);
+            await assertFails(commitPlan(db, target, { plan: planData(owner, newId()) }), `${who}, a plan alone in a batch, ${where}`);
+            // Under the id of the change his plan carries, whose record is there.
+            await assertFails(setDoc(planAt(db, target), planData(owner, man.changeId)), `${who}, a plan alone under a recorded change, ${where}`);
+            await assertFails(updateDoc(planAt(db, target), { fourthDay: true }), `${who}, changes one field of the plan, ${where}`);
+            await assertFails(setDoc(planAt(db, target), { fourthDay: true }, { merge: true }), `${who}, merges into the plan, ${where}`);
+          }
+        }
+      }
+      // Nothing came of it: his one exercise, his one set and his plan as they
+      // were, and nothing under the path of the man who had nothing.
+      await asServer(env, async (server) => {
+        assert.equal((await getDocs(collection(server, 'users', man.uid, 'workoutExercises'))).size, 1);
+        assert.equal((await getDocs(collection(server, 'users', man.uid, 'workoutSets'))).size, 1);
+        assert.deepEqual((await getDoc(planAt(server, man.uid))).data(), planBefore.data, 'his plan is as it was');
+        assert.equal((await getDocs(collection(server, 'users', man.uid, 'workoutPlanChanges'))).size, 1);
+        for (const name of ['workoutSessions', 'workoutExercises', 'workoutSets', 'workoutPlan', 'workoutPlanChanges']) {
+          assert.equal((await getDocs(collection(server, 'users', newcomer, name))).size, 0, `${name} of the man with nothing is empty`);
+        }
+      });
+      // The paths are not closed to their owners: each sends a whole workout
+      // and a plan with its record.
+      for (const uid of [man.uid, newcomer]) {
+        const own = signedIn(env, uid);
+        await assertSucceeds(commitWorkout(own, uid, workoutOf(uid, workoutIds(1, 1))));
+        await assertSucceeds(commitPlan(own, uid, planOf(uid)));
+      }
     });
 
     test('refused: a collection-group query over any of his collections, also by the owner and also narrowed to one owner', async () => {
@@ -927,6 +1301,8 @@ describe('S4a rules (FNS-005, slice 1)', () => {
       const eventId = newId();
       await assertFails(setDoc(eventAt(guest, man.uid, eventId), eventData(man.uid, eventId)));
       await assertFails(commitWorkout(guest, man.uid, workoutOf(man.uid, workoutIds(1, 1))));
+      await assertFails(commitWorkout(guest, man.uid, sessionAlone(man.uid)), 'a session alone, signed out');
+      await assertSucceeds(commitWorkout(man.db, man.uid, sessionAlone(man.uid)));
       await assertFails(commitPlan(guest, man.uid, planOf(man.uid)));
       await assertFails(setDoc(agreementAt(guest, man.uid, 'v2'), agreementData(man.uid, 'v2')));
       await assertFails(setDoc(statePath(guest, man.uid), {}));
@@ -944,16 +1320,55 @@ describe('S4a rules (FNS-005, slice 1)', () => {
         await assertFails(setDoc(eventAt(db, uid, eventId), eventData(uid, eventId)), `${provider}: event`);
         await assertFails(getDocs(events(db, uid)), `${provider}: list events`);
         await assertFails(commitWorkout(db, uid, workoutOf(uid, workoutIds(1, 1))), `${provider}: workout`);
+        await assertFails(commitWorkout(db, uid, sessionAlone(uid)), `${provider}: a session alone`);
         await assertFails(commitPlan(db, uid, planOf(uid)), `${provider}: plan`);
         await assertFails(getDoc(planAt(db, uid)), `${provider}: read plan`);
         await assertFails(setDoc(agreementAt(db, uid, 'v1'), agreementData(uid, 'v1')), `${provider}: agreement`);
         await assertFails(getDoc(statePath(db, uid)), `${provider}: account state`);
+      }
+      // What a real sign-in of his stored: each document by its path, and
+      // each collection by listing, in a session of the same uid that is not
+      // one of the three.
+      const man = await manWithEverything();
+      for (const provider of ['anonymous', 'custom', 'phone']) {
+        const db = signedIn(env, man.uid, { provider });
+        for (const [name, path] of Object.entries(everyDocumentOf(db, man))) {
+          await assertFails(getDoc(path), `${provider}: reads his ${name}`);
+        }
+        for (const name of HIS_COLLECTIONS) {
+          await assertFails(getDocs(collection(db, 'users', man.uid, name)), `${provider}: lists his ${name}`);
+        }
+      }
+      for (const provider of ['password', 'google.com', 'apple.com']) {
+        const db = signedIn(env, man.uid, { provider });
+        for (const [name, path] of Object.entries(everyDocumentOf(db, man))) {
+          if (name === 'deletionDecision') continue;
+          assert.ok((await assertSucceeds(getDoc(path))).exists(), `${provider}: reads his ${name}`);
+        }
       }
       for (const provider of ['password', 'google.com', 'apple.com']) {
         const uid = newUid();
         const db = signedIn(env, uid, { provider });
         const eventId = newId();
         await assertSucceeds(setDoc(eventAt(db, uid, eventId), eventData(uid, eventId)), `${provider}: event`);
+        await assertSucceeds(commitWorkout(db, uid, sessionAlone(uid)), `${provider}: a session alone`);
+      }
+    });
+
+    // FNS-005: an address he has not confirmed yet holds back nothing.
+    test('an email account uses S4a whether its address is confirmed or not, and neither reaches another man\'s', async () => {
+      const man = await manWithEverything();
+      for (const verified of [true, false]) {
+        const uid = newUid();
+        const db = signedIn(env, uid, { provider: 'password', verified });
+        const eventId = newId();
+        await assertSucceeds(setDoc(eventAt(db, uid, eventId), eventData(uid, eventId)));
+        await assertSucceeds(commitWorkout(db, uid, workoutOf(uid, workoutIds(1, 1))));
+        await assertSucceeds(commitPlan(db, uid, planOf(uid)));
+        assert.equal((await assertSucceeds(getDocs(events(db, uid)))).size, 1);
+        await assertFails(getDocs(events(db, man.uid)));
+        const other = newId();
+        await assertFails(setDoc(eventAt(db, man.uid, other), eventData(man.uid, other)));
       }
     });
   });
@@ -967,6 +1382,7 @@ describe('S4a rules (FNS-005, slice 1)', () => {
         await assertFails(setDoc(eventAt(db, uid, eventId), eventData(uid, eventId)), `no ${omit}: event`);
         await assertFails(getDocs(events(db, uid)), `no ${omit}: list events`);
         await assertFails(commitWorkout(db, uid, workoutOf(uid, workoutIds(1, 1))), `no ${omit}: workout`);
+        await assertFails(commitWorkout(db, uid, sessionAlone(uid)), `no ${omit}: a session alone`);
         await assertFails(commitPlan(db, uid, planOf(uid)), `no ${omit}: plan`);
         await assertFails(getDoc(planAt(db, uid)), `no ${omit}: read plan`);
         await assertFails(getDoc(statePath(db, uid)), `no ${omit}: account state`);
@@ -1016,6 +1432,24 @@ describe('S4a rules (FNS-005, slice 1)', () => {
       await assertFails(uploadBytes(ref(storage, `users/${uid}/photo.txt`), new Uint8Array([1])));
       await assertFails(getMetadata(ref(storage, `users/${uid}/photo.txt`)));
       await assertFails(uploadBytes(ref(storage, 'groups/group-1/proof.txt'), new Uint8Array([1])));
+      // And what is there already, whoever asks.
+      const path = `users/${uid}/kept.txt`;
+      await env.withSecurityRulesDisabled(async (context) => {
+        await uploadBytes(ref(context.storage(BUCKET), path), new Uint8Array([1, 2, 3]));
+      });
+      for (const [who, other] of [
+        ['its owner', storage],
+        ['another man', signedInStorage(env, newUid())],
+        ['a signed-out phone', env.unauthenticatedContext().storage(BUCKET)],
+      ]) {
+        const kept = ref(other, path);
+        await assertFails(getMetadata(kept), `${who} reads its details`);
+        await assertFails(getBytes(kept), `${who} downloads it`);
+        await assertFails(uploadBytes(kept, new Uint8Array([9])), `${who} writes over it`);
+        await assertFails(updateMetadata(kept, { contentType: 'text/plain' }), `${who} changes its details`);
+        await assertFails(deleteObject(kept), `${who} deletes it`);
+        await assertFails(listAll(ref(other, `users/${uid}`)), `${who} lists it`);
+      }
     });
   });
 
@@ -1023,10 +1457,35 @@ describe('S4a rules (FNS-005, slice 1)', () => {
     // Everything a session of his may do, tried once: used for sessions that
     // must pass and for sessions that must be refused.
     async function tryEverything(db, uid, check, label) {
+      // One of each is on his account already, so that a read that passes
+      // finds something and a read that is refused is refused for his session.
+      const held = { eventId: newId(), ids: workoutIds(1, 1), changeId: newId(), decisionId: newId(), version: `v-${newId()}` };
+      const there = workoutOf(uid, held.ids);
+      await asServer(env, async (server) => {
+        const at = everyDocumentOf(server, { uid, ...held });
+        await setDoc(at.event, eventData(uid, held.eventId));
+        await setDoc(at.session, there.session.data);
+        await setDoc(at.exercise, there.exercises[0].data);
+        await setDoc(at.set, there.sets[0].data);
+        await setDoc(at.planChange, changeData(uid, held.changeId));
+        await setDoc(at.agreement, agreementData(uid, held.version));
+      });
+      const his = everyDocumentOf(db, { uid, ...held });
+      for (const name of ['event', 'session', 'exercise', 'set', 'planChange', 'agreement']) {
+        const read = getDoc(his[name]);
+        await check(read, `${label}: read his ${name}`);
+        if (check === assertSucceeds) assert.ok((await read).exists(), `${label}: his ${name} is there`);
+      }
+      // Taken away again, so that what is there afterwards came from him.
+      await asServer(env, async (server) => {
+        const at = everyDocumentOf(server, { uid, ...held });
+        for (const name of ['event', 'session', 'exercise', 'set', 'planChange', 'agreement']) await deleteDoc(at[name]);
+      });
       const eventId = newId();
       await check(setDoc(eventAt(db, uid, eventId), eventData(uid, eventId)), `${label}: create an event`);
       await check(getDocs(events(db, uid)), `${label}: list his events`);
       await check(commitWorkout(db, uid, workoutOf(uid, workoutIds(1, 1))), `${label}: send a workout`);
+      await check(commitWorkout(db, uid, sessionAlone(uid)), `${label}: send a session alone`);
       await check(getDocs(collection(db, 'users', uid, 'workoutSessions')), `${label}: list his workouts`);
       await check(commitPlan(db, uid, planOf(uid)), `${label}: send his plan`);
       await check(getDoc(planAt(db, uid)), `${label}: read his plan`);
@@ -1036,7 +1495,6 @@ describe('S4a rules (FNS-005, slice 1)', () => {
       await check(getDoc(eventAt(db, uid, eventId)), `${label}: read one event`);
       await check(getDocs(collection(db, 'users', uid, 'workoutExercises')), `${label}: list his exercises`);
       await check(getDocs(collection(db, 'users', uid, 'workoutSets')), `${label}: list his sets`);
-      await check(getDoc(changeAt(db, uid, newId())), `${label}: read the record of a change`);
       await check(getDocs(collection(db, 'users', uid, 'workoutPlanChanges')), `${label}: list the records of his changes`);
       await check(getDoc(agreementAt(db, uid, version)), `${label}: read an agreement`);
       await check(getDocs(collection(db, 'users', uid, 'agreements')), `${label}: list his agreements`);
@@ -1058,6 +1516,32 @@ describe('S4a rules (FNS-005, slice 1)', () => {
       await setSignOutEverywhere(env, uid, cutoff * 1000);
       const refreshed = signedIn(env, uid, { began: cutoff - 3600, issued: cutoff + 30 });
       await tryEverything(refreshed, uid, assertFails, 'refreshed after the cutoff');
+    });
+
+    test('a session that began before the cutoff cannot replace a plan that is there; a later one can', async () => {
+      const man = await manWithEverything();
+      const cutoff = nowSeconds() - 600;
+      await setSignOutEverywhere(env, man.uid, cutoff * 1000);
+      const next = planOf(man.uid);
+      await assertFails(commitPlan(signedIn(env, man.uid, { began: cutoff - 3600 }), man.uid, next));
+      await asServer(env, async (server) => {
+        assert.equal((await getDoc(planAt(server, man.uid))).data().changeId, man.changeId);
+        assert.equal((await getDoc(changeAt(server, man.uid, next.change.id))).exists(), false);
+      });
+      await assertSucceeds(commitPlan(signedIn(env, man.uid, { began: cutoff + 60 }), man.uid, next));
+    });
+
+    test('a token whose session began at a fraction of a second is refused: it could pass a cutoff in that second', async () => {
+      const uid = newUid();
+      const cutoff = nowSeconds() - 600;
+      await setSignOutEverywhere(env, uid, cutoff * 1000 + 250);
+      await tryEverything(signedIn(env, uid, { began: cutoff + 0.5 }), uid, assertFails, 'half a second');
+      // On the smoke path too, in the session the health check makes.
+      const smoke = { provider: 'anonymous', began: cutoff + 0.5 };
+      await assertFails(getDoc(doc(signedIn(env, uid, smoke), 'developer_smoke', uid)));
+      await assertFails(getMetadata(ref(
+        signedInStorage(env, uid, smoke), `developer_smoke/${uid}/__healthcheck_missing__.txt`)));
+      await assertSucceeds(getDoc(doc(signedIn(env, uid, { ...smoke, began: cutoff + 1 }), 'developer_smoke', uid)));
     });
 
     test('a session that began in the same second as the cutoff is refused; the next second passes', async () => {
@@ -1099,6 +1583,41 @@ describe('S4a rules (FNS-005, slice 1)', () => {
         assert.equal((await getDocs(events(server, man.uid))).size, 1);
         assert.equal((await getDocs(collection(server, 'users', man.uid, 'workoutSessions'))).size, 1);
         assert.equal((await getDocs(collection(server, 'developer_smoke', man.uid, 'docs'))).size, 0);
+        const agreements = await getDocs(collection(server, 'users', man.uid, 'agreements'));
+        assert.deepEqual(agreements.docs.map((one) => one.id), ['v1']);
+        assert.equal((await getDoc(planAt(server, man.uid))).data().changeId, man.changeId);
+      });
+    });
+
+    // tryEverything creates a smoke document and reads the smoke root. This
+    // takes one that is already there through every other verb.
+    test('while the deletion marker is set, a smoke document of his that is already there is not read, listed, changed or deleted, and stays as it was', async () => {
+      const uid = newUid();
+      const child = (db) => doc(db, 'developer_smoke', uid, 'docs', 'kept');
+      const list = (db) => getDocs(collection(db, 'developer_smoke', uid, 'docs'));
+      const owner = signedIn(env, uid);
+      await assertSucceeds(setDoc(child(owner), { marker: 'one' }));
+      // Before the marker, every one of these is his to do.
+      assert.equal((await assertSucceeds(getDoc(child(owner)))).data().marker, 'one');
+      assert.equal((await assertSucceeds(list(owner))).size, 1);
+      await assertSucceeds(updateDoc(child(owner), { marker: 'two' }));
+
+      await setDeletionMarker(env, uid);
+      for (const [label, db] of [
+        ['the session he had', owner],
+        ['a session begun a moment ago', signedIn(env, uid, { began: nowSeconds() - 1 })],
+        ['the session the health check makes', signedIn(env, uid, { provider: 'anonymous' })],
+      ]) {
+        await assertFails(getDoc(child(db)), `${label}: reads it`);
+        await assertFails(list(db), `${label}: lists it`);
+        await assertFails(updateDoc(child(db), { marker: 'three' }), `${label}: changes it`);
+        await assertFails(setDoc(child(db), { marker: 'three' }), `${label}: writes over it`);
+        await assertFails(setDoc(child(db), { other: 'x' }, { merge: true }), `${label}: merges into it`);
+        await assertFails(deleteDoc(child(db)), `${label}: deletes it`);
+      }
+      await asServer(env, async (server) => {
+        const all = await getDocs(collection(server, 'developer_smoke', uid, 'docs'));
+        assert.deepEqual(all.docs.map((one) => [one.id, one.data()]), [['kept', { marker: 'two' }]], 'it is as it was');
       });
     });
 
@@ -1141,6 +1660,23 @@ describe('S4a rules (FNS-005, slice 1)', () => {
         await assertSucceeds(getDoc(doc(db, 'developer_smoke', uid)));
         await assertSucceeds(deleteDoc(doc(db, 'developer_smoke', uid, 'docs', provider)));
       }
+      const smoke = (db) => doc(db, 'developer_smoke', uid, 'docs', 'kept');
+      const list = (db) => getDocs(collection(db, 'developer_smoke', uid, 'docs'));
+      const owner = signedIn(env, uid);
+      await assertSucceeds(setDoc(smoke(owner), { marker: 'one' }));
+      for (const [who, db] of [['another man', signedIn(env, newUid())], ['a signed-out phone', signedOut(env)]]) {
+        await assertFails(updateDoc(smoke(db), { marker: 'two' }), `${who} changes it`);
+        await assertFails(list(db), `${who} lists it`);
+        await assertFails(deleteDoc(smoke(db)), `${who} deletes it`);
+      }
+      await assertSucceeds(updateDoc(smoke(owner), { marker: 'two' }));
+      assert.ok((await assertSucceeds(list(owner))).size >= 1);
+      await setSignOutEverywhere(env, uid, (nowSeconds() + 60) * 1000);
+      await assertFails(updateDoc(smoke(owner), { marker: 'three' }));
+      await assertFails(list(owner));
+      await assertFails(deleteDoc(smoke(owner)));
+      await setSignOutEverywhere(env, uid, 1000);
+      await assertSucceeds(deleteDoc(smoke(owner)));
       const other = signedIn(env, newUid());
       await assertFails(getDoc(doc(other, 'developer_smoke', uid)));
       await assertFails(setDoc(doc(other, 'developer_smoke', uid, 'docs', 'x'), { marker: 'x' }));
@@ -1167,6 +1703,8 @@ describe('S4a rules (FNS-005, slice 1)', () => {
         await assertFails(uploadBytes(missing, new Uint8Array([1])));
         await assertFails(uploadBytes(ref(storage, `developer_smoke/${uid}/photo.txt`), new Uint8Array([1])));
         await assertFails(listAll(ref(storage, `developer_smoke/${uid}`)));
+        // Nor at the one path he may ask after: asking is not listing.
+        await assertFails(listAll(missing));
         await assertFails(deleteObject(missing));
       }
       const other = signedInStorage(env, newUid());
@@ -1188,11 +1726,48 @@ describe('S4a rules (FNS-005, slice 1)', () => {
         const storage = signedInStorage(env, uid, { provider });
         await assertFails(getMetadata(ref(storage, HEALTH_CHECK(uid))));
         await assertFails(getBytes(ref(storage, HEALTH_CHECK(uid))));
+        await assertFails(uploadBytes(ref(storage, HEALTH_CHECK(uid)), new Uint8Array([9])));
+        await assertFails(updateMetadata(ref(storage, HEALTH_CHECK(uid)), { contentType: 'text/plain' }));
+        await assertFails(deleteObject(ref(storage, HEALTH_CHECK(uid))));
       }
+      await env.withSecurityRulesDisabled(async (context) => {
+        const still = await getBytes(ref(context.storage(BUCKET), HEALTH_CHECK(uid)));
+        assert.deepEqual([...new Uint8Array(still)], [1, 2, 3], 'it is as it was stored');
+      });
       // Another man's object of that name, not there, still answers "not
       // found" to its own owner.
       const other = newUid();
       await assert.rejects(getMetadata(ref(signedInStorage(env, other), HEALTH_CHECK(other))), notFound);
+    });
+
+    test('in Storage the health check\'s object, once something is stored under its name, is refused to another man and to a signed-out client: its details, its contents, and every change', async () => {
+      const uid = newUid();
+      await env.withSecurityRulesDisabled(async (context) => {
+        await uploadBytes(ref(context.storage(BUCKET), HEALTH_CHECK(uid)), new Uint8Array([1, 2, 3]), { contentType: 'text/plain' });
+      });
+      const askers = [
+        ['another man', signedInStorage(env, newUid())],
+        ['another man in the session the health check makes', signedInStorage(env, newUid(), { provider: 'anonymous' })],
+        ['a signed-out client', env.unauthenticatedContext().storage(BUCKET)],
+      ];
+      for (const [who, storage] of askers) {
+        const there = ref(storage, HEALTH_CHECK(uid));
+        await assertFails(getMetadata(there), `${who} asks after it`);
+        await assertFails(getBytes(there), `${who} downloads it`);
+        await assertFails(uploadBytes(there, new Uint8Array([9])), `${who} writes over it`);
+        await assertFails(updateMetadata(there, { contentType: 'application/json' }), `${who} changes its details`);
+        await assertFails(deleteObject(there), `${who} deletes it`);
+        await assertFails(listAll(ref(storage, `developer_smoke/${uid}`)), `${who} lists beside it`);
+      }
+      await env.withSecurityRulesDisabled(async (context) => {
+        const there = ref(context.storage(BUCKET), HEALTH_CHECK(uid));
+        assert.deepEqual([...new Uint8Array(await getBytes(there))], [1, 2, 3], 'it is as it was stored');
+        assert.equal((await getMetadata(there)).contentType, 'text/plain', 'its details are as they were');
+      });
+      // The askers are not refused everything: each signed-in one still asks
+      // after his own object, which is not there.
+      const self = newUid();
+      await assert.rejects(getMetadata(ref(signedInStorage(env, self), HEALTH_CHECK(self))), notFound);
     });
 
     // The same edge cases as the Firestore rules' account state: an empty
@@ -1243,6 +1818,12 @@ describe('S4a rules (FNS-005, slice 1)', () => {
       await setSignOutEverywhere(env, same, second * 1000 + 500);
       await assertFails(getMetadata(ref(signedInStorage(env, same, { began: second }), HEALTH_CHECK(same))));
       await assert.rejects(getMetadata(ref(signedInStorage(env, same, { began: second + 1 }), HEALTH_CHECK(same))), notFound);
+      // A cutoff exactly on a second: a session that began in that second is
+      // refused, as one that began at the cutoff, not after it.
+      const exact = newUid();
+      await setSignOutEverywhere(env, exact, second * 1000);
+      await assertFails(getMetadata(ref(signedInStorage(env, exact, { began: second }), HEALTH_CHECK(exact))));
+      await assert.rejects(getMetadata(ref(signedInStorage(env, exact, { began: second + 1 }), HEALTH_CHECK(exact))), notFound);
       const marked = newUid();
       await assert.rejects(getMetadata(ref(signedInStorage(env, marked), HEALTH_CHECK(marked))), notFound);
       await setDeletionMarker(env, marked);

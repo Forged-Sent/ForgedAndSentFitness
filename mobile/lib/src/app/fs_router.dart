@@ -144,8 +144,15 @@ GoRouter buildFsRouter({
                             context.go(ShellDestinations.workoutPath(day.iso)),
                         onOpenSession: (LocalDate day, String sessionId) =>
                             context.go(
-                              '${ShellDestinations.workoutPath(day.iso)}'
-                              '?session=${Uri.encodeQueryComponent(sessionId)}',
+                              ShellDestinations.sessionPath(day, sessionId),
+                            ),
+                        onFinishWorkout: (FinishNowRequest request) =>
+                            context.go(
+                              ShellDestinations.sessionPath(
+                                request.day,
+                                request.sessionId,
+                              ),
+                              extra: request,
                             ),
                       );
                     },
@@ -178,6 +185,11 @@ GoRouter buildFsRouter({
                             sessionId: sessionId,
                             onBack: () =>
                                 context.go(ShellDestinations.trainPath),
+                            // "Finish now" on Train's card, and only that.
+                            finishNow: switch (state.extra) {
+                              final FinishNowRequest request => request,
+                              _ => null,
+                            },
                           );
                         },
                       ),

@@ -141,6 +141,7 @@ flowchart LR
     N10 --> N72
     N10 --> N88
     N11 --> N8
+    N12 --> N17
     N12 --> N27
     N12 --> N28
     N13 --> N12
@@ -368,6 +369,7 @@ flowchart LR
     N78 --> N18
     N78 --> N76
     N79 --> N12
+    N79 --> N14
     N79 --> N15
     N79 --> N17
     N79 --> N19
@@ -375,6 +377,7 @@ flowchart LR
     N79 --> N23
     N79 --> N24
     N79 --> N25
+    N79 --> N26
     N79 --> N27
     N79 --> N29
     N79 --> N36
@@ -388,6 +391,7 @@ flowchart LR
     N80 --> N15
     N80 --> N17
     N80 --> N65
+    N80 --> N71
     N80 --> N74
     N80 --> N77
     N80 --> N78
@@ -521,6 +525,7 @@ flowchart LR
 - class ShellDestination
 - fn journalEntryPath()
 - fn workoutPath()
+- fn sessionPath()
 
 ### mobile/lib/src/app/tab_pages.dart
 
@@ -896,6 +901,7 @@ flowchart LR
 
 - class MemoryDayRepository
 - fn durable()
+- fn forgetStatesForTest()
 - fn watchDay()
 - fn record()
 - fn storeArrived()
@@ -925,6 +931,7 @@ flowchart LR
 ### mobile/lib/src/features/today/domain/rule_r2.dart
 
 - fn isEventId()
+- fn checkEventId()
 
 ### mobile/lib/src/features/today/domain/streak.dart
 
@@ -999,6 +1006,7 @@ flowchart LR
 - fn removeSet()
 - fn setRest()
 - fn finishSession()
+- fn discardSession()
 - fn emit()
 - fn _session()
 
@@ -1021,6 +1029,7 @@ flowchart LR
 - fn _replaceSets()
 - fn setRest()
 - fn finishSession()
+- fn discardSession()
 - fn watchSessionById()
 - fn readSessionById()
 - fn storeOtherWorkout()
@@ -1051,6 +1060,7 @@ flowchart LR
 - fn removeSet()
 - fn setRest()
 - fn finishSession()
+- fn discardSession()
 
 ### mobile/lib/src/features/workout/domain/prescription.dart
 
@@ -1104,6 +1114,12 @@ flowchart LR
 - class TrainPage
 - fn build()
 - class _CarriedOverCard
+- class _CarriedOverCardState
+- fn _finishNow()
+- fn _discard()
+- class _SideBySideOrStacked
+- fn _oneLine()
+- class _DiscardDialog
 - class _TodayCard
 - class _WeekCard
 - class _OtherDaysCard
@@ -1118,8 +1134,11 @@ flowchart LR
 - fn listsWorkouts()
 - fn dim()
 - class TrainView
+- class WorkoutBeingDiscarded
+- fn set()
 - class TrainViewModel
 - fn build()
+- fn discard()
 - fn retry()
 
 ### mobile/lib/src/features/workout/presentation/workout_page.dart
@@ -1131,13 +1150,22 @@ flowchart LR
 - fn _rowsChange()
 - fn _isSetChange()
 - fn _unsavedIn()
+- class FinishNowRequest
+- fn claim()
 - class WorkoutPage
 - class _WorkoutPageState
 - fn initState()
+- fn _listen()
+- fn _loaded()
+- fn _takeEarlierFailures()
+- fn _finishOnceLoaded()
 - fn dispose()
 - fn _flush()
 - fn _mark()
 - fn _track()
+- fn _checkTold()
+- fn _failedLineInSight()
+- fn _finishingChanged()
 - fn _setChangesStored()
 - fn _removeSet()
 - fn _start()
@@ -1198,8 +1226,17 @@ flowchart LR
 - fn locked()
 - class WorkoutWrites
 - fn add()
+- fn Function()
+- fn failedFor()
 - fn settled()
+- fn forget()
+- fn forgetTold()
+- fn _forgetWhere()
+- fn discarded()
 - fn waiting()
+- fn reps()
+- fn weight()
+- fn tick()
 - class WorkoutViewModel
 - fn build()
 - fn retry()

@@ -145,8 +145,20 @@ abstract interface class WorkoutRepository {
   /// transaction.
   ///
   /// Finishing a session that is already finished changes nothing: the
-  /// finish time stays, and no second completion is recorded.
+  /// finish time stays, and no second completion is recorded. Fails, and
+  /// leaves the session in progress, if its completion cannot be stored.
   Future<FinishOutcome> finishSession(String sessionId, DateTime now);
+
+  /// Deletes a session that is not finished, with every exercise and set
+  /// of it, in one transaction. True if it was deleted. This is "Discard"
+  /// on Train's "Workout in progress" card (decision
+  /// 2026-12-05-workout-never-finished, choice A).
+  ///
+  /// Nothing is deleted, and the answer is false, when the session is
+  /// finished or does not exist: a finished workout is locked, and its
+  /// Workout box stays checked. No box changes: a session in progress has
+  /// checked none.
+  Future<bool> discardSession(String sessionId);
 
   /// For each of [movementIds], what the owner logged the last time he did
   /// that movement on a day before [before]. Matched by movement id, never

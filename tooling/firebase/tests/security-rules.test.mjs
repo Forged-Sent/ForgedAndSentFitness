@@ -40,13 +40,13 @@ test('Firestore: user owns their smoke test document', async () => {
 });
 
 test('Firestore: unauthenticated and other-user access are denied', async () => {
-  const anonymous = env.unauthenticatedContext();
+  const signedOut = env.unauthenticatedContext();
   const bob = env.authenticatedContext('bob');
-  await assertFails(getDoc(doc(anonymous.firestore(), 'developer_smoke', 'alice', 'docs', 'first')));
+  await assertFails(getDoc(doc(signedOut.firestore(), 'developer_smoke', 'alice', 'docs', 'first')));
   await assertFails(setDoc(doc(bob.firestore(), 'developer_smoke', 'alice', 'docs', 'new'), { bad: true }));
 });
 
-test('Firestore: everything outside developer_smoke is denied', async () => {
+test('Firestore: a group and a private prayer are denied to a signed-in man', async () => {
   const alice = env.authenticatedContext('alice');
   await assertFails(setDoc(doc(alice.firestore(), 'groups', 'group-1'), { members: ['alice'] }));
   await assertFails(getDoc(doc(alice.firestore(), 'private_prayers', 'secret-1')));
@@ -65,7 +65,7 @@ test('Storage: nobody writes a smoke object, its owner included', async () => {
   await assertFails(uploadBytes(ref(storageB, 'developer_smoke/alice/other.txt'), new Uint8Array([4])));
 });
 
-test('Storage: anonymous and non-smoke objects are denied', async () => {
+test('Storage: a signed-out phone, and an object outside the smoke path, are denied', async () => {
   const guest = env.unauthenticatedContext();
   const alice = env.authenticatedContext('alice');
   const bucket = 'gs://demo-forgedandsent.appspot.com';

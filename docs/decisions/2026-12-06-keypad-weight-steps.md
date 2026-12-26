@@ -23,9 +23,21 @@ The keypad of FNS-009 (set timer and keypad, proposed in pull request #109), app
 
 **A in full.** He sees the keypad as approved; for 137.5 he types it. It costs nothing beyond FNS-009. Later, adding a key is a small change. No privacy, safety, scoring or licence consequence.
 
+**Pros of A:** Keys stay as approved; 2.5 can be typed.
+
+**Cons of A:** 2.5 changes need typing.
+
 **B in full.** He sees two more keys on the weight page of the keypad. It costs two buttons with labels for screen readers and their tests, and a little less room on a small phone. Later, nothing to keep in step. No privacy, safety, scoring or licence consequence.
 
+**Pros of B:** One-tap 2.5 changes.
+
+**Cons of B:** Less room on a small phone.
+
 **C in full.** He sets his smallest step once, and the minus and plus keys move by it. It costs B's tests plus a setting, where it lives, and its tests. Later, it is one more setting; as proposed it stays on the phone, and whether it travels with his account would be a question of its own (S4a's open question W3 is about his workout plan, not a setting like this). No privacy, safety, scoring or licence consequence while it stays on the phone.
+
+**Pros of C:** Fits how he loads the bar.
+
+**Cons of C:** One more setting to build and test.
 
 ## Answer
 

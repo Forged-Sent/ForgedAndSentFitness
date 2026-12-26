@@ -313,7 +313,7 @@ class MemoryWorkoutRepository implements WorkoutRepository {
         // A second workout of the day is finished too: its own event is
         // stored although the box is checked already, or it could never be
         // sent.
-        await _days.record(
+        final stored = await _days.record(
           CompletionEvent(
             id: session.finishEventId,
             ownerId: session.ownerId,
@@ -325,6 +325,9 @@ class MemoryWorkoutRepository implements WorkoutRepository {
           ),
           alsoInState: true,
         );
+        if (stored != RecordOutcome.applied) {
+          throw StateError('The finish event could not be stored: $stored.');
+        }
         _sessions[index] = WorkoutSession(
           id: session.id,
           ownerId: session.ownerId,
@@ -357,6 +360,17 @@ class MemoryWorkoutRepository implements WorkoutRepository {
         _changes.add(null);
         return FinishOutcome.finished;
       });
+
+  @override
+  Future<bool> discardSession(String sessionId) => _inTurn(() async {
+    final index = _sessions.indexWhere((s) => s.id == sessionId);
+    // A finished session is locked: it is never deleted.
+    if (index < 0 || _sessions[index].finished) return false;
+    // Its exercises and sets are part of it, and go with it.
+    _sessions.removeAt(index);
+    _changes.add(null);
+    return true;
+  });
 
   @override
   Future<Map<String, LastTime>> lastTimes(

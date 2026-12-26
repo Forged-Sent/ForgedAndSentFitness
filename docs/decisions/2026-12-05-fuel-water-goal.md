@@ -24,9 +24,21 @@ Every choice for the first release of Fuel has a water total (record `2026-12-05
 
 **A in full.** He sees a water total and, once he sets one, a goal and a bar. It costs a goal field and its tests. Later, a suggested goal can be added. Privacy: the goal stays on the phone. Safety: the app gives no advice. No scoring or licence consequence; whether Hydrate checks is the record `2026-12-05-fuel-today-boxes`.
 
+**Pros of A:** The number is his; the app gives no health advice · Hydrate can still check once he sets one · A suggested goal can be added later.
+
+**Cons of A:** Until he sets a goal, Hydrate does not check by itself.
+
 **B in full.** He sees a 3 L goal from the first day. It costs the same as A. Later, the app owns a number that does not suit every man (body size, heat, health). Privacy as A. Safety: a fixed amount of water is general advice in the app's voice. No scoring or licence consequence.
 
+**Pros of B:** Works from the first day with no setup.
+
+**Cons of B:** A fixed amount is general health advice in the app's voice · 3 L does not suit every man.
+
 **C in full.** He sees only what he drank. It costs less than A. Later, Hydrate has nothing to check against, so it can only be a box he taps. Privacy as A. No safety, scoring or licence consequence.
+
+**Pros of C:** Cheapest.
+
+**Cons of C:** Hydrate has nothing to check against, so it can only be a tapped box.
 
 ## Answer
 

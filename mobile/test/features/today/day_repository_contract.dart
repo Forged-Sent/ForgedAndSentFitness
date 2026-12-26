@@ -3,6 +3,8 @@ import 'package:forged_and_sent/src/core/local_date.dart';
 import 'package:forged_and_sent/src/features/today/data/day_repository.dart';
 import 'package:forged_and_sent/src/features/today/domain/completion_event.dart';
 
+import '../../support/event_ids.dart';
+
 const String ownerA = 'local-a';
 const String ownerB = 'local-b';
 const String devotional = DayItems.devotional;
@@ -66,13 +68,13 @@ void dayRepositoryContract(Future<DayRepository> Function() create) {
 
   test('a completion checks the box on the day of the tap', () async {
     final outcome = await repository.record(
-      amen('e1', DateTime(2026, 11, 12, 6, 30)),
+      amen(eid('e1'), DateTime(2026, 11, 12, 6, 30)),
     );
 
     expect(outcome, RecordOutcome.applied);
     final record = await day(nov12);
     expect(record.isDone(devotional), isTrue);
-    expect(record.items[devotional]!.latestEventId, 'e1');
+    expect(record.items[devotional]!.latestEventId, eid('e1'));
   });
 
   test('watchDay sends the new state after each change', () async {
@@ -83,10 +85,10 @@ void dayRepositoryContract(Future<DayRepository> Function() create) {
     addTearDown(subscription.cancel);
     await pumpEventQueue();
 
-    await repository.record(amen('e1', DateTime(2026, 11, 12, 6, 30)));
+    await repository.record(amen(eid('e1'), DateTime(2026, 11, 12, 6, 30)));
     await pumpEventQueue();
     await repository.record(
-      await undoOf(repository, 'e2', nov12, DateTime(2026, 11, 12, 6, 31)),
+      await undoOf(repository, eid('e2'), nov12, DateTime(2026, 11, 12, 6, 31)),
     );
     await pumpEventQueue();
 
@@ -96,23 +98,23 @@ void dayRepositoryContract(Future<DayRepository> Function() create) {
   test(
     'replaying the same event id leaves exactly one completion (P05 acceptance 2)',
     () async {
-      final event = amen('e1', DateTime(2026, 11, 12, 6, 30));
+      final event = amen(eid('e1'), DateTime(2026, 11, 12, 6, 30));
 
       expect(await repository.record(event), RecordOutcome.applied);
       expect(await repository.record(event), RecordOutcome.duplicate);
       expect(await repository.record(event), RecordOutcome.duplicate);
 
       final events = await repository.eventsFor(ownerA, nov12, devotional);
-      expect(events.map((e) => e.id), <String>['e1']);
+      expect(events.map((e) => e.id), <String>[eid('e1')]);
       expect((await day(nov12)).isDone(devotional), isTrue);
     },
   );
 
   test('a replayed completion does not re-check a box undone since', () async {
-    final first = amen('e1', DateTime(2026, 11, 12, 6, 30));
+    final first = amen(eid('e1'), DateTime(2026, 11, 12, 6, 30));
     await repository.record(first);
     await repository.record(
-      await undoOf(repository, 'e2', nov12, DateTime(2026, 11, 12, 6, 40)),
+      await undoOf(repository, eid('e2'), nov12, DateTime(2026, 11, 12, 6, 40)),
     );
 
     expect(await repository.record(first), RecordOutcome.duplicate);
@@ -124,50 +126,93 @@ void dayRepositoryContract(Future<DayRepository> Function() create) {
   test(
     'a second tap for the state the box already has stores nothing',
     () async {
-      await repository.record(amen('e1', DateTime(2026, 11, 12, 6, 30)));
+      await repository.record(amen(eid('e1'), DateTime(2026, 11, 12, 6, 30)));
 
       final outcome = await repository.record(
-        amen('e2', DateTime(2026, 11, 12, 6, 30, 1)),
+        amen(eid('e2'), DateTime(2026, 11, 12, 6, 30, 1)),
       );
 
       expect(outcome, RecordOutcome.alreadyInState);
       final events = await repository.eventsFor(ownerA, nov12, devotional);
-      expect(events.map((e) => e.id), <String>['e1']);
+      expect(events.map((e) => e.id), <String>[eid('e1')]);
       expect((await day(nov12)).isDone(devotional), isTrue);
     },
   );
 
+  test('two taps one after the other, the second not waiting for the '
+      'first: one takes effect, for a completion and for an undo', () async {
+    final done = await Future.wait(<Future<RecordOutcome>>[
+      repository.record(amen(eid('e1'), DateTime(2026, 11, 12, 6, 30))),
+      repository.record(amen(eid('e2'), DateTime(2026, 11, 12, 6, 30))),
+    ]);
+    expect(done, <RecordOutcome>[
+      RecordOutcome.applied,
+      RecordOutcome.alreadyInState,
+    ]);
+    expect((await day(nov12)).items[devotional]!.latestEventId, eid('e1'));
+
+    final first = await undoOf(
+      repository,
+      eid('e3'),
+      nov12,
+      DateTime(2026, 11, 12, 7),
+    );
+    final second = await undoOf(
+      repository,
+      eid('e4'),
+      nov12,
+      DateTime(2026, 11, 12, 7),
+    );
+    final undone = await Future.wait(<Future<RecordOutcome>>[
+      repository.record(first),
+      repository.record(second),
+    ]);
+    expect(undone, <RecordOutcome>[
+      RecordOutcome.applied,
+      RecordOutcome.alreadyInState,
+    ]);
+    final record = await day(nov12);
+    expect(record.isDone(devotional), isFalse);
+    expect(record.items[devotional]!.latestEventId, eid('e3'));
+    final events = await repository.eventsFor(ownerA, nov12, devotional);
+    expect(events.map((e) => e.id), <String>[eid('e1'), eid('e3')]);
+  });
+
   test('complete, undo, complete again keeps all three events', () async {
-    await repository.record(amen('e1', DateTime(2026, 11, 12, 6, 30)));
+    await repository.record(amen(eid('e1'), DateTime(2026, 11, 12, 6, 30)));
     await repository.record(
-      await undoOf(repository, 'e2', nov12, DateTime(2026, 11, 12, 6, 40)),
+      await undoOf(repository, eid('e2'), nov12, DateTime(2026, 11, 12, 6, 40)),
     );
     final afterUndo = await day(nov12);
     await repository.record(
       amen(
-        'e3',
+        eid('e3'),
         DateTime(2026, 11, 12, 7),
         replaces: afterUndo.items[devotional]!.latestEventId,
       ),
     );
 
     final events = await repository.eventsFor(ownerA, nov12, devotional);
-    expect(events.map((e) => e.id), <String>['e1', 'e2', 'e3']);
+    expect(events.map((e) => e.id), <String>[eid('e1'), eid('e2'), eid('e3')]);
     expect(events.map((e) => e.done), <bool>[true, false, true]);
-    expect(events.map((e) => e.replacesEventId), <String?>[null, 'e1', 'e2']);
+    expect(events.map((e) => e.replacesEventId), <String?>[
+      null,
+      eid('e1'),
+      eid('e2'),
+    ]);
     final record = await day(nov12);
     expect(record.isDone(devotional), isTrue);
-    expect(record.items[devotional]!.latestEventId, 'e3');
+    expect(record.items[devotional]!.latestEventId, eid('e3'));
   });
 
   test('each stored event gets the next counter', () async {
-    await repository.record(amen('e1', DateTime(2026, 11, 12, 6, 30)));
+    await repository.record(amen(eid('e1'), DateTime(2026, 11, 12, 6, 30)));
     final first = (await day(nov12)).items[devotional]!.latestCounter;
     await repository.record(
-      await undoOf(repository, 'e2', nov12, DateTime(2026, 11, 12, 6, 40)),
+      await undoOf(repository, eid('e2'), nov12, DateTime(2026, 11, 12, 6, 40)),
     );
     final second = (await day(nov12)).items[devotional]!.latestCounter;
-    await repository.record(amen('e3', DateTime(2026, 11, 13, 6)));
+    await repository.record(amen(eid('e3'), DateTime(2026, 11, 13, 6)));
     final third = (await day(nov13)).items[devotional]!.latestCounter;
 
     expect(second, first + 1);
@@ -182,9 +227,11 @@ void dayRepositoryContract(Future<DayRepository> Function() create) {
       test(
         '$label: the box clears on the day the completion was recorded',
         () async {
-          await repository.record(amen('e1', DateTime(2026, 11, 12, 6, 30)));
+          await repository.record(
+            amen(eid('e1'), DateTime(2026, 11, 12, 6, 30)),
+          );
 
-          final undo = await undoOf(repository, 'e2', nov12, undoTime);
+          final undo = await undoOf(repository, eid('e2'), nov12, undoTime);
           expect(await repository.record(undo), RecordOutcome.applied);
 
           // The completion's day is cleared, although the tap was on another.
@@ -196,23 +243,23 @@ void dayRepositoryContract(Future<DayRepository> Function() create) {
             isEmpty,
           );
           final events = await repository.eventsFor(ownerA, nov12, devotional);
-          expect(events.map((e) => e.id), <String>['e1', 'e2']);
+          expect(events.map((e) => e.id), <String>[eid('e1'), eid('e2')]);
           expect(events.last.day, nov12);
-          expect(events.last.replacesEventId, 'e1');
+          expect(events.last.replacesEventId, eid('e1'));
         },
       );
     }
   });
 
   test(
-    'the later event wins by counter, not by the time on the phone',
+    'an undo takes effect also when the phone\'s clock has gone back',
     () async {
-      await repository.record(amen('e1', DateTime(2026, 11, 12, 10)));
+      await repository.record(amen(eid('e1'), DateTime(2026, 11, 12, 10)));
 
       // The clock was moved back an hour before the undo: its tap time is
       // earlier than the completion's, and it must still win.
       await repository.record(
-        await undoOf(repository, 'e2', nov12, DateTime(2026, 11, 12, 9)),
+        await undoOf(repository, eid('e2'), nov12, DateTime(2026, 11, 12, 9)),
       );
 
       expect((await day(nov12)).isDone(devotional), isFalse);
@@ -241,7 +288,7 @@ void dayRepositoryContract(Future<DayRepository> Function() create) {
         test(label, () async {
           await repository.record(
             CompletionEvent(
-              id: 'e1',
+              id: eid('e1'),
               ownerId: ownerA,
               day: nov12,
               item: devotional,
@@ -272,7 +319,7 @@ void dayRepositoryContract(Future<DayRepository> Function() create) {
 
       test('a completion made from a local time keeps that instant', () async {
         final local = DateTime(2026, 11, 12, 6, 30);
-        await repository.record(amen('e1', local));
+        await repository.record(amen(eid('e1'), local));
 
         final stored = (await repository.eventsFor(
           ownerA,
@@ -288,7 +335,7 @@ void dayRepositoryContract(Future<DayRepository> Function() create) {
   );
 
   test('another owner and another day see nothing', () async {
-    await repository.record(amen('e1', DateTime(2026, 11, 12, 6, 30)));
+    await repository.record(amen(eid('e1'), DateTime(2026, 11, 12, 6, 30)));
 
     expect((await day(nov12, owner: ownerB)).items, isEmpty);
     expect((await day(nov13)).items, isEmpty);
@@ -296,10 +343,10 @@ void dayRepositoryContract(Future<DayRepository> Function() create) {
   });
 
   test('watchDoneByDay lists the days that have a done box', () async {
-    await repository.record(amen('e1', DateTime(2026, 11, 11, 6)));
-    await repository.record(amen('e2', DateTime(2026, 11, 12, 6)));
+    await repository.record(amen(eid('e1'), DateTime(2026, 11, 11, 6)));
+    await repository.record(amen(eid('e2'), DateTime(2026, 11, 12, 6)));
     await repository.record(
-      amen('e3', DateTime(2026, 11, 12, 6), owner: ownerB),
+      amen(eid('e3'), DateTime(2026, 11, 13, 6), owner: ownerB),
     );
 
     expect(await repository.watchDoneByDay(ownerA).first, {
@@ -308,7 +355,7 @@ void dayRepositoryContract(Future<DayRepository> Function() create) {
     });
 
     await repository.record(
-      await undoOf(repository, 'e4', nov11, DateTime(2026, 11, 12, 7)),
+      await undoOf(repository, eid('e4'), nov11, DateTime(2026, 11, 12, 7)),
     );
 
     expect(await repository.watchDoneByDay(ownerA).first, {
@@ -342,33 +389,48 @@ void dayRepositoryContract(Future<DayRepository> Function() create) {
 
     test('a tap stores its chain length: 1 first, then one more than the '
         'event it replaces', () async {
-      await repository.record(amen('e1', DateTime(2026, 11, 12, 6)));
+      await repository.record(amen(eid('e1'), DateTime(2026, 11, 12, 6)));
       await repository.record(
-        await undoOf(repository, 'e2', nov12, DateTime(2026, 11, 12, 7)),
+        await undoOf(repository, eid('e2'), nov12, DateTime(2026, 11, 12, 7)),
       );
-      await repository.record(amen('e3', DateTime(2026, 11, 12, 8)));
+      await repository.record(amen(eid('e3'), DateTime(2026, 11, 12, 8)));
       final events = await repository.eventsFor(ownerA, nov12, devotional);
       expect(events.map((e) => e.chainLength), <int>[1, 2, 3]);
       // A completion that named nothing replaces the event that set the box.
-      expect(events.last.replacesEventId, 'e2');
+      expect(events.last.replacesEventId, eid('e2'));
       expect((await day(nov12)).isDone(devotional), isTrue);
     });
 
-    test('an event that arrives before the one it replaces is provisional '
-        'and counts for nothing; once that one arrives, both count', () async {
-      expect(
-        await repository.storeArrived(ownerA, [
-          arrived('b', 2, false, replaces: 'a'),
-        ]),
-        1,
-      );
-      expect((await day(nov12)).items, isEmpty);
+    // What a store shows of R2 is the box, not an event's standing: it
+    // keeps none. That the early event is provisional, and not rejected, is
+    // proved where the standing is worked out, in `rule_r2_test.dart`.
+    test(
+      'an event that arrives before the one it replaces is held and '
+      'changes no box; once that one arrives, the box follows both',
+      () async {
+        expect(
+          await repository.storeArrived(ownerA, [
+            arrived('b', 2, false, replaces: 'a'),
+          ]),
+          1,
+        );
+        expect((await day(nov12)).items, isEmpty);
+        // Held all the same, for the day the one it names comes.
+        expect(
+          (await repository.eventsFor(
+            ownerA,
+            nov12,
+            devotional,
+          )).map((e) => e.id),
+          <String>[uuid('b')],
+        );
 
-      await repository.storeArrived(ownerA, [arrived('a', 1, true)]);
-      final record = await day(nov12);
-      expect(record.isDone(devotional), isFalse);
-      expect(record.items[devotional]!.latestEventId, uuid('b'));
-    });
+        await repository.storeArrived(ownerA, [arrived('a', 1, true)]);
+        final record = await day(nov12);
+        expect(record.isDone(devotional), isFalse);
+        expect(record.items[devotional]!.latestEventId, uuid('b'));
+      },
+    );
 
     test('an event of another date or item that names a late arrival: what '
         'its box shows is the same before and after that arrival comes (H4; '
@@ -389,8 +451,8 @@ void dayRepositoryContract(Future<DayRepository> Function() create) {
       expect((await day(nov12)).isDone(devotional), isTrue);
     });
 
-    test('two phones holding the same events show the same box, whatever '
-        'order they arrived in', () async {
+    test('a batch in reverse order settles as a whole, and sent again '
+        'changes nothing', () async {
       final events = [
         arrived('a', 1, true),
         arrived('b', 2, false, replaces: 'a'),
@@ -403,15 +465,94 @@ void dayRepositoryContract(Future<DayRepository> Function() create) {
       expect(record.items[devotional]!.latestEventId, uuid('d'));
       // Storing them again changes nothing.
       expect(await repository.storeArrived(ownerA, events), 0);
+      expect(await day(nov12), record);
     });
 
-    test('a forged chain length is rejected, and so is what replaces it; '
-        'the box keeps the event before it', () async {
+    test('the four events of the architecture page\'s example, one at a time '
+        'in each of the 24 orders: the same answer on the way for the same '
+        'events held, and D, done, at the end', () async {
+      final events = <String, CompletionEvent>{
+        'a': arrived('a', 1, true),
+        'b': arrived('b', 2, false, replaces: 'a'),
+        'c': arrived('c', 2, false, replaces: 'a'),
+        'd': arrived('d', 3, true, replaces: 'b'),
+      };
+      Iterable<List<String>> orders(List<String> left) sync* {
+        if (left.isEmpty) yield <String>[];
+        for (final first in left) {
+          for (final rest in orders(left.where((id) => id != first).toList())) {
+            yield <String>[first, ...rest];
+          }
+        }
+      }
+
+      /// The winner by hand: without A everything waits; D needs B; of B
+      /// and C the id that sorts last.
+      String? expected(Set<String> held) => !held.contains('a')
+          ? null
+          : held.containsAll(<String>{'b', 'd'})
+          ? 'd'
+          : held.contains('c')
+          ? 'c'
+          : held.contains('b')
+          ? 'b'
+          : 'a';
+
+      final all = orders(events.keys.toList()).toList();
+      expect(all, hasLength(24));
+      for (final order in all) {
+        final phone = await create();
+        final held = <String>{};
+        for (final id in order) {
+          expect(await phone.storeArrived(ownerA, [events[id]!]), 1);
+          held.add(id);
+          final box =
+              (await phone.watchDay(ownerA, nov12).first).items[devotional];
+          final winner = expected(held);
+          final reason = '$order, holding $held';
+          expect(
+            box?.latestEventId,
+            winner == null ? null : uuid(winner),
+            reason: reason,
+          );
+          expect(
+            box?.done ?? false,
+            winner == 'a' || winner == 'd',
+            reason: reason,
+          );
+        }
+      }
+    });
+
+    test('an event stored last, with the highest counter, does not win over '
+        'a longer chain', () async {
       await repository.storeArrived(ownerA, [
         arrived('a', 1, true),
-        arrived('x', 5, false, replaces: 'a'),
-        arrived('y', 6, true, replaces: 'x'),
+        arrived('b', 2, false, replaces: 'a'),
+        arrived('c', 3, true, replaces: 'b'),
       ]);
+      final before = await day(nov12);
+      await repository.storeArrived(ownerA, [
+        arrived('f', 2, false, replaces: 'a'),
+      ]);
+      expect(
+        (await repository.eventsFor(ownerA, nov12, devotional)).last.id,
+        uuid('f'),
+      );
+      expect(before.items[devotional]!.latestEventId, uuid('c'));
+      expect(await day(nov12), before);
+    });
+
+    test('a forged chain length, and what replaces it, change nothing: the '
+        'box keeps the event before it', () async {
+      expect(
+        await repository.storeArrived(ownerA, [
+          arrived('a', 1, true),
+          arrived('b', 5, false, replaces: 'a'),
+          arrived('c', 6, true, replaces: 'b'),
+        ]),
+        3,
+      );
       final record = await day(nov12);
       expect(record.isDone(devotional), isTrue);
       expect(record.items[devotional]!.latestEventId, uuid('a'));
@@ -422,7 +563,7 @@ void dayRepositoryContract(Future<DayRepository> Function() create) {
         arrived('a', 1, true),
         arrived('b', 2, false, replaces: 'a'),
       ]);
-      await repository.record(amen('e1', DateTime(2026, 11, 12, 9)));
+      await repository.record(amen(eid('e1'), DateTime(2026, 11, 12, 9)));
       final events = await repository.eventsFor(ownerA, nov12, devotional);
       expect(events.last.chainLength, 3);
       expect(events.last.replacesEventId, uuid('b'));
@@ -442,29 +583,42 @@ void dayRepositoryContract(Future<DayRepository> Function() create) {
         chainLength: 1,
       );
       expect(await repository.storeArrived(ownerA, [bad]), 0);
+      expect(await repository.eventsFor(ownerA, nov12, devotional), isEmpty);
       expect((await day(nov12)).items, isEmpty);
     });
 
+    test(
+      'a tap whose id is not a lowercase UUID fails and stores nothing',
+      () async {
+        await expectLater(
+          repository.record(amen('e1', DateTime(2026, 11, 12, 6))),
+          throwsArgumentError,
+        );
+        expect(await repository.eventsFor(ownerA, nov12, devotional), isEmpty);
+        expect((await day(nov12)).items, isEmpty);
+      },
+    );
+
     test('an undo prepared against an older state still takes effect: it '
         'replaces the event that sets the box when it is written', () async {
-      await repository.record(amen('e1', DateTime(2026, 11, 12, 6)));
+      await repository.record(amen(eid('e1'), DateTime(2026, 11, 12, 6)));
       // Prepared now, against e1.
       final staleUndo = await undoOf(
         repository,
-        'e9',
+        eid('e9'),
         nov12,
         DateTime(2026, 11, 12, 9),
       );
       await repository.record(
-        await undoOf(repository, 'e2', nov12, DateTime(2026, 11, 12, 7)),
+        await undoOf(repository, eid('e2'), nov12, DateTime(2026, 11, 12, 7)),
       );
-      await repository.record(amen('e3', DateTime(2026, 11, 12, 8)));
+      await repository.record(amen(eid('e3'), DateTime(2026, 11, 12, 8)));
       expect((await day(nov12)).isDone(devotional), isTrue);
 
       expect(await repository.record(staleUndo), RecordOutcome.applied);
       expect((await day(nov12)).isDone(devotional), isFalse);
       final events = await repository.eventsFor(ownerA, nov12, devotional);
-      expect(events.last.replacesEventId, 'e3');
+      expect(events.last.replacesEventId, eid('e3'));
       expect(events.last.chainLength, 4);
     });
 
@@ -507,7 +661,7 @@ void dayRepositoryContract(Future<DayRepository> Function() create) {
       final batch = <CompletionEvent>[arrived('a', 1, true)];
       final storing = repository.storeArrived(ownerA, batch);
       // The caller changes its own list while the store is at work.
-      batch[0] = arrived('x', 1, true, owner: ownerB);
+      batch[0] = arrived('e', 1, true, owner: ownerB);
       expect(await storing, 1);
       expect(
         (await repository.eventsFor(
@@ -525,14 +679,14 @@ void dayRepositoryContract(Future<DayRepository> Function() create) {
       await expectLater(
         repository.storeArrived(ownerA, [
           arrived('a', 1, true),
-          arrived('x', 1, true, owner: ownerB),
+          arrived('e', 1, true, owner: ownerB),
         ]),
         throwsArgumentError,
       );
       expect(await repository.eventsFor(ownerA, nov12, devotional), isEmpty);
       expect(await repository.eventsFor(ownerB, nov12, devotional), isEmpty);
       await expectLater(
-        repository.storeArrived(ownerA, [arrived('y', 1, true, owner: ownerB)]),
+        repository.storeArrived(ownerA, [arrived('f', 1, true, owner: ownerB)]),
         throwsArgumentError,
       );
       expect(await repository.eventsFor(ownerB, nov12, devotional), isEmpty);
@@ -550,7 +704,20 @@ void dayRepositoryContract(Future<DayRepository> Function() create) {
         tappedAtUtc: DateTime.utc(2026, 11, 12, 13),
         utcOffset: Duration.zero,
       );
+      final before = await day(nov12);
       expect(await repository.storeArrived(ownerA, [again]), 0);
+      expect(await day(nov12), before);
+      final held = (await repository.eventsFor(
+        ownerA,
+        nov12,
+        devotional,
+      )).single;
+      expect(
+        (held.id, held.done, held.chainLength, held.replacesEventId),
+        (uuid('a'), true, 1, null),
+      );
+      expect(held.tappedAtUtc, DateTime.utc(2026, 11, 12, 13));
+      expect(held.utcOffset, const Duration(hours: -7));
     });
 
     test('a chain that arrives one event at a time, last first, ends as it '
@@ -622,7 +789,7 @@ void dayRepositoryContract(Future<DayRepository> Function() create) {
     });
 
     test('a tap whose id an event already held names as replaced is not '
-        'stored', () async {
+        'stored, and is not called a replay', () async {
       await repository.storeArrived(ownerA, [
         arrived('a', 1, true),
         arrived('c', 3, true, replaces: 'b'),
@@ -633,7 +800,7 @@ void dayRepositoryContract(Future<DayRepository> Function() create) {
         nov12,
         DateTime(2026, 11, 12, 9),
       );
-      expect(await repository.record(undo), RecordOutcome.duplicate);
+      expect(await repository.record(undo), RecordOutcome.idNamed);
       expect((await day(nov12)).isDone(devotional), isTrue);
       // Not stored: only the two that arrived are held.
       expect(

@@ -22,7 +22,7 @@ Under the maintainer's decision D8 of 2026-12-10 (record `2026-12-10-d8-fns-005-
 
 **Why A:** it stores nothing that a phone's chosen time can keep, it changes nothing for an honest phone that receives the clock-ahead refusal, and the one id that can get two answers (a clock-ahead refusal, then a decision once in range, K54) is about his own account, which he asked to delete on that phone.
 
-**A in full.** He sees the same as today: his phone's clock is ahead, he is told to check its date and time and ask again, and his file is untouched. To build: in step 0, after the decision held for the id is looked up (an id more than five minutes ahead never has one), the Function answers that refusal and writes nothing; a test sends the id again in range, and it is decided then as a new id. If the answer is lost, an honest phone sends the same id again and can have it decided then, which is the deletion he confirmed on that phone. Makes harder later: nothing. No privacy, scoring or licence consequence.
+**A in full.** He sees the same as today: his phone's clock is ahead, he is told to check its date and time and ask again, and his file is untouched. To build: the Function answers that refusal before its transaction, writes nothing, and a test sends the id again in range. Makes harder later: nothing. No privacy, scoring or licence consequence.
 
 **B in full.** He sees the same. To build: as the pages say now. Makes harder later: the sweep's documents are not bounded in time by the server. No privacy consequence; a storage cost on his own path only.
 
@@ -37,6 +37,8 @@ Under the maintainer's decision D8 of 2026-12-10 (record `2026-12-10-d8-fns-005-
 ## Consequences
 
 Choice A: an id more than five minutes ahead of the server's time is refused, with the reason that the phone's clock is ahead, and no decision is stored for it. FNS-005's design (step 0 and how long a decision is kept), its tests on the tasks page and P19's slice 10 tests say so, in the pull request that answers this record. Nothing else of S4a waits on it.
+
+After the answer, the "A in full" paragraph above was changed (commit `251aabcf`, 2026-12-10 at 15:51; the answer came at 15:11): its build step became "in step 0, after the decision held for the id is looked up (an id more than five minutes ahead never has one), the Function answers that refusal and writes nothing; a test sends the id again in range, and it is decided then as a new id", and it gained "If the answer is lost, an honest phone sends the same id again and can have it decided then, which is the deletion he confirmed on that phone." It is put back above to the text that was answered; that correction now lives in K54's row of FNS-005's [requirements](../features/sign-in-own-data-sync/requirements.md), which names the change to step 0 of FNS-005's design, and in D13's record (`2026-12-10-d13-fns-005-k44-to-k67-fixed-as-their-picks-say`), under which choice A's line and its reason above were also reworded.
 
 ## Source
 
