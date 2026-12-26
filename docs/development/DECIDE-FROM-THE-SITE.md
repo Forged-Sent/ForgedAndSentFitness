@@ -8,17 +8,18 @@ An answer is an opinion. Nothing is decided until Chad accepts an answer **and**
 
 You need a GitHub account, and Chad has to add you to the project once. You do not need git.
 
-1. Open the [Decide page](https://forged-sent.github.io/ForgedAndSentFitness/decide/). Each card is one open question, with its short code (such as S4a-W2) and its tier: **Needed now**, **Next** or **Later**. **Start here** at the top lists at most ten to answer first. A card that says it is an area note is not a question yet and takes no answer.
+1. Open the [Decide page](https://forged-sent.github.io/ForgedAndSentFitness/decide/). Each card is one open question, with its tier (**Needed now**, **Next** or **Later**), its short code (such as Today-Q4 or S4a-W2) and its short name (such as *Today mission complete*), the words people use for it. To go straight to a card, type its code in **Jump to a question by its code** at the top and press **Go**, or add the code to the page's address (`…/decide/#Today-Q4`). **Start here** at the top lists at most ten to answer first. A card that says it is an area note is not a question yet and takes no answer.
 2. Read the card. **What an answer changes** on the card says what is waiting on it.
 3. Pick a choice. Add a note if you want to say why. Where a card has no written choices yet, the note is your answer.
 4. Press **Post my answer**. GitHub opens in a new tab with a form already filled in. Sign in if it asks.
-5. Press the green button at the bottom of that form. You are done.
+5. Press the green button at the bottom of that form. You are done. Come back to the page's tab: you are still on the same card, it says you opened its form from this device, and a link takes you to the next question nobody has answered. If your phone reloaded the page meanwhile, the page goes back to the card you answered last (for two hours). Which cards you opened the form for is kept only in your own browser, for 30 days; the page cannot tell whether you then pressed the green button. Whether posting should skip GitHub's tab altogether is an open question (record `2026-12-16-answer-from-the-site-without-opening-github`).
 
 Within a few minutes a reply appears under your answer on GitHub, and your answer shows on the card under **What people think**.
 
 - **Changed your mind?** Post again from the same card. Your newest answer is the one that counts.
 - **None of the choices fit?** Pick **None of these** or **I need more information** and say what is missing in the note.
 - **Your note is public.** This project is public, so anyone can read your answer and your note once you post. The note also travels to GitHub as soon as the form opens.
+- **Questions whose wording is not approved yet.** A card under **Wording not approved yet** is a question whose record is still in a pull request Chad has not merged. You can answer it now and your answer counts the same way. Its wording may still change; an answer counts for the words its author read. Chad can record a decision once that pull request is merged.
 - **Leave the first two boxes of the form as they are.** They say which question and which choice. To pick something else, go back to the card.
 
 If the reply says your answer was not counted, it also says why and what to do. The usual reason is that Chad has not added you to the project yet.

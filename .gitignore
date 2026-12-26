@@ -25,3 +25,8 @@ docs/knowledge/WORK-FOCUS.md
 # Scratch output of the prototype capture and link checks (docs/architecture/explorer/README.md)
 build/prototype-check/
 build/prototype-links/
+# The Firebase emulator's packages (npm ci --prefix tooling/firebase) and the logs it
+# writes where it is started. A log holds the environment of the process that
+# started the emulator: never commit one, and never print one.
+tooling/firebase/node_modules/
+*-debug.log
