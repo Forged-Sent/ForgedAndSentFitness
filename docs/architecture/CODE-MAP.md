@@ -985,6 +985,7 @@ flowchart LR
 - fn ensurePlan()
 - fn savePlan()
 - fn _weekOrderKey()
+- fn _storedPlan()
 - fn _weekOrder()
 - fn watchWeekOrder()
 - fn changeWeekOrder()
@@ -1109,6 +1110,7 @@ flowchart LR
 - fn isOfItsDay()
 - class SeenWeekOrder
 - class SeenPlan
+- fn isStill()
 - class LastTime
 - class LastSet
 - class SetIssue
@@ -1135,6 +1137,8 @@ flowchart LR
 - class _CarriedOverCardState
 - fn _finishNow()
 - fn _discard()
+- class _DiscardProblemText
+- class _DiscardProblemLine
 - class _SideBySideOrStacked
 - fn _oneLine()
 - class _DiscardDialog
@@ -1154,14 +1158,16 @@ flowchart LR
 - fn opens()
 - fn dim()
 - class TrainView
-- class WorkoutBeingDiscarded
+- class DiscardProblem
 - fn set()
+- class WorkoutBeingDiscarded
 - class TrainViewModel
 - fn build()
 - fn trade()
 - fn resetWeek()
 - fn _change()
 - fn discard()
+- fn _discard()
 - fn retry()
 
 ### mobile/lib/src/features/workout/presentation/workout_page.dart
@@ -1242,6 +1248,7 @@ flowchart LR
 - fn inProgram()
 - fn tradable()
 - fn keepWeekOrder()
+- fn heldOnLine()
 - fn Function()
 - class PlannedLine
 - class WorkoutView

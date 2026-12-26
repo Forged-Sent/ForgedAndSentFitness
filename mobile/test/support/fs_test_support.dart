@@ -176,6 +176,17 @@ class TestWorkoutRepository extends MemoryWorkoutRepository {
     _held = null;
   }
 
+  /// Fills in the set [setId] and finishes [sessionId] in the store itself,
+  /// ahead of every change that waits ([hold]).
+  Future<FinishOutcome> finishAheadOfHeld(
+    String setId,
+    String sessionId,
+    DateTime now,
+  ) async {
+    await super.setReps(setId, 5);
+    return super.finishSession(sessionId, now);
+  }
+
   @override
   bool get durable => true;
 
@@ -208,15 +219,16 @@ class TestWorkoutRepository extends MemoryWorkoutRepository {
   Future<bool> changeWeekOrder(
     String ownerId,
     LocalDate monday,
-    WeekOrder? Function(WeekOrder? stored, Set<LocalDate> started) change,
-  ) async {
+    WeekOrder? Function(WeekOrder? stored, Set<LocalDate> started) change, {
+    SeenPlan? planSeen,
+  }) async {
     await _held?.future;
     _refuse();
     if (failWeekOrderWrites || failNextWeekOrderWrite) {
       failNextWeekOrderWrite = false;
       throw StateError('The test refused this save.');
     }
-    return super.changeWeekOrder(ownerId, monday, change);
+    return super.changeWeekOrder(ownerId, monday, change, planSeen: planSeen);
   }
 
   /// When true, the order of a week's days cannot be stored; everything

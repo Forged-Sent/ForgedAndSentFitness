@@ -144,11 +144,45 @@ Future<bool> keepWeekOrder(
       store.ownerId,
       order.monday,
       (WeekOrder? now, Set<LocalDate> _) => now == stored ? order : null,
+      planSeen: SeenPlan(plan),
     );
   } catch (_) {
     return false;
   }
 }
+
+/// The day of the week of [day] on which he already started the session
+/// the plan gives [day] under [order], or null.
+///
+/// [weekOrderUnder] puts such a week in line by changing two days over. It
+/// cannot where the workout stands on a day he may not trade: his weekly
+/// rest day, or a day outside the program, as after a change of plan. The
+/// workout stays there, and [day] offers it to nobody: a session of the
+/// plan is done once in its week.
+LocalDate? sessionHeldOn(
+  WorkoutLibrary library,
+  WorkoutPlan plan,
+  LocalDate day,
+  WeekOrder order,
+  Iterable<WorkoutSession?> sessions,
+) {
+  final workout = library.dayFor(plan, day, order).workout;
+  if (workout == null) return null;
+  for (final session in sessions) {
+    if (session != null &&
+        session.day != day &&
+        mondayOf(session.day) == mondayOf(day) &&
+        session.program == plan.program &&
+        session.planWeek == workout.week &&
+        session.planDay == workout.day) {
+      return session.day;
+    }
+  }
+  return null;
+}
+
+/// What a day says whose session he did on [day] ([sessionHeldOn]).
+String heldOnLine(LocalDate day) => 'Already started ${weekdayName(day)}';
 
 /// The workouts on the days of the week of [monday], read once: what
 /// [weekOrderUnder] is brought into line with.
@@ -216,11 +250,16 @@ final dayWithoutWorkoutProvider = FutureProvider<String?>((ref) async {
         mondayOf(today),
       ),
     );
-    final planDay = library.dayFor(
+    final order = weekOrderUnder(
+      library,
       plan,
       today,
-      weekOrderUnder(library, plan, today, stored, sessions: sessions),
+      stored,
+      sessions: sessions,
     );
+    final heldOn = sessionHeldOn(library, plan, today, order, sessions);
+    if (heldOn != null) return heldOnLine(heldOn);
+    final planDay = library.dayFor(plan, today, order);
     if (planDay.isTrain) return null;
     return planDay.isRest ? 'Rest day' : planDayLabel(planDay, plan).title;
   } catch (_) {
@@ -271,7 +310,12 @@ class WorkoutView {
     required this.lastTimes,
     required this.durable,
     this.supersetLabels = const <String?>[],
+    this.heldOn,
   });
+
+  /// The day of the same week on which he already started this day's
+  /// session, or null: see [sessionHeldOn].
+  final LocalDate? heldOn;
 
   /// The day the page is for.
   final LocalDate day;
@@ -305,7 +349,10 @@ class WorkoutView {
   /// A session can be started only on the day itself. The prototype's
   /// rule: the Start button shows for today only.
   bool get canStart =>
-      session == null && (planDay?.isTrain ?? false) && day == today;
+      session == null &&
+      heldOn == null &&
+      (planDay?.isTrain ?? false) &&
+      day == today;
 
   /// A started session can be logged and finished on any later day too
   /// (review finding U2).
@@ -611,6 +658,7 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
       session: null,
       lastTimes: const <String, LastTime>{},
       durable: store.workouts.durable,
+      heldOn: sessionHeldOn(library, plan, day, order, sessions),
     );
   }
 
@@ -686,10 +734,19 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
       stored,
       sessions: const <WorkoutSession?>[],
     );
-    final seen = order == counted ? stored : order;
+    // What the store holds now: what it held, or what was just stored. Of
+    // an order that is back in the plan's own it keeps nothing.
+    final seen = order == counted
+        ? stored
+        : order.isPlanned
+        ? null
+        : order;
     final planDay = library.dayFor(plan, day, order);
     final workout = planDay.workout;
     if (!planDay.isTrain || workout == null) return StartOutcome.failed;
+    if (sessionHeldOn(library, plan, day, order, sessions) != null) {
+      return StartOutcome.failed;
+    }
 
     final exercises = <SessionExercise>[];
     for (var i = 0; i < workout.exercises.length; i++) {

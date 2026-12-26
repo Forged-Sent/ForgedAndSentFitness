@@ -1,15 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:forged_and_sent/src/app/shell_destinations.dart';
 import 'package:forged_and_sent/src/core/clock.dart';
 import 'package:forged_and_sent/src/core/local_date.dart';
 import 'package:forged_and_sent/src/design/fs_box_row.dart';
 import 'package:forged_and_sent/src/design/fs_chevron_row.dart';
 import 'package:forged_and_sent/src/features/today/presentation/today_page.dart';
 import 'package:forged_and_sent/src/features/workout/domain/week_order.dart';
+import 'package:forged_and_sent/src/features/workout/domain/workout_plan.dart';
 import 'package:forged_and_sent/src/features/workout/presentation/train_page.dart';
 import 'package:forged_and_sent/src/features/workout/presentation/train_view_model.dart';
 import 'package:forged_and_sent/src/features/workout/presentation/workout_page.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../support/fs_test_support.dart';
 
@@ -900,13 +903,166 @@ void main() {
       expect(_weekRow(tester, thursday).title, planned[thursday]);
       expect(_weekRow(tester, wednesday).title, planned[friday]);
 
-      await trade(tester, thursday, saturday);
+      // The box says so and stays, and the same tap again is the retry.
+      expect(find.text('That did not save. Try again.'), findsOneWidget);
+      await tester.tap(target(saturday));
+      await tester.pumpAndSettle();
+      expect(target(saturday), findsNothing);
       final now = (await stored())!;
       expect(now.sourceOf(wednesday), friday);
       expect(now.sourceOf(friday), wednesday);
       expect(now.sourceOf(thursday), saturday);
       expect(_weekRow(tester, thursday).title, planned[saturday]);
       expect(_weekRow(tester, wednesday).title, planned[friday]);
+    });
+
+    testWidgets('after a change of plan the day of a workout he did is his '
+        'rest day: the workout stays on it, and the day that would give '
+        'him the same session again offers nothing and says why', (
+      tester,
+    ) async {
+      final store = testStore();
+      final clock = TestClock(DateTime(2026, 11, 9, 7));
+      final app = await pumpApp(tester, store: store, clock: clock);
+      await openTab(tester, 'Train');
+      // Monday's session, the plan's first, goes to Wednesday.
+      await trade(tester, monday, wednesday);
+      clock.time = DateTime(2026, 11, 11, 7);
+      await backgroundAndResume(tester);
+      await tapVisible(tester, trainTodayRow);
+      await tester.pumpAndSettle();
+      await startWorkout(tester);
+      final done = (await app.savedSession(tester, wednesday))!.title;
+
+      // The new plan starts on Thursday, after its rest day, Wednesday.
+      // Its first session, the one he did, falls on Friday.
+      final plan = (await tester.runAsync(
+        () => store.workouts.watchPlan(store.ownerId).first,
+      ))!;
+      await store.workouts.savePlan(
+        store.ownerId,
+        WorkoutPlan(
+          program: plan.program,
+          equipment: plan.equipment,
+          start: const LocalDate(2026, 11, 12),
+          liftWeekdays: const <int>[5, 7, 2],
+          fourthDay: plan.fourthDay,
+          restWeekday: DateTime.wednesday,
+        ),
+      );
+      await relaunchApp(tester, app);
+      await openTab(tester, 'Train');
+      expect(_weekRow(tester, wednesday).title, done);
+      expect(_weekRow(tester, friday).title, done);
+      expect(
+        _weekRow(tester, friday).subtitle,
+        contains('Already started Wednesday'),
+      );
+      expect(_weekRow(tester, friday).onTap, isNull);
+      expect(move(friday), findsNothing);
+
+      // Friday itself: nothing to start on Train, on Today or on the page.
+      clock.time = DateTime(2026, 11, 13, 7);
+      await backgroundAndResume(tester);
+      expect(trainTodayRow, findsNothing);
+      expect(
+        tester
+            .widget<Text>(find.byKey(const ValueKey('fs-train-message')))
+            .data,
+        contains('Already started Wednesday'),
+      );
+      await openTab(tester, 'Today');
+      await showBox(tester, 't_workout');
+      final box = tester.widget<FsBoxRow>(
+        find.byKey(const ValueKey<String>('fs-box-t_workout')),
+      );
+      expect(box.subtitle, 'Already started Wednesday');
+      GoRouter.of(
+        tester.element(find.byType(FsBoxRow).first),
+      ).go(ShellDestinations.workoutPath(friday.iso));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('fs-start-workout')), findsNothing);
+      expect(find.textContaining('Already started Wednesday'), findsOneWidget);
+    });
+
+    testWidgets('a stored order that contradicts a workout is put back to '
+        'the plan\'s own, and the start that does it goes through at once', (
+      tester,
+    ) async {
+      final store = testStore();
+      final workouts = store.workouts as TestWorkoutRepository;
+      final clock = TestClock(DateTime(2026, 11, 9, 7));
+      final app = await pumpApp(tester, store: store, clock: clock);
+      await openTab(tester, 'Train');
+      await tapVisible(tester, trainTodayRow);
+      await tester.pumpAndSettle();
+      await startWorkout(tester);
+      await systemBack(tester);
+      final plan = (await tester.runAsync(
+        () => store.workouts.watchPlan(store.ownerId).first,
+      ))!;
+      // Wednesday: the order says Monday's session is on Wednesday, and he
+      // did it on Monday.
+      clock.time = DateTime(2026, 11, 11, 7);
+      workouts.failWeekOrderWrites = false;
+      await workouts.changeWeekOrder(
+        store.ownerId,
+        monday,
+        (_, _) => WeekOrder.planned(monday, plan).trade(monday, wednesday),
+      );
+      workouts.failWeekOrderWrites = true;
+      await relaunchApp(tester, app);
+      await openTab(tester, 'Train');
+      await tapVisible(tester, trainTodayRow);
+      await tester.pumpAndSettle();
+      workouts.failWeekOrderWrites = false;
+      await startWorkout(tester);
+      expect(
+        (await app.savedSession(tester, wednesday))?.title,
+        'Full Body B: Deadlift',
+      );
+    });
+
+    testWidgets('a plan put in place of his while a trade is on its way: the '
+        'trade is refused and nothing of it is stored', (tester) async {
+      final store = testStore();
+      final workouts = store.workouts as TestWorkoutRepository;
+      await pumpApp(
+        tester,
+        store: store,
+        clock: TestClock(DateTime(2026, 11, 11, 7)),
+      );
+      await openTab(tester, 'Train');
+      final plan = (await tester.runAsync(
+        () => store.workouts.watchPlan(store.ownerId).first,
+      ))!;
+      await openMove(tester, wednesday);
+      workouts.hold();
+      await tester.tap(target(friday));
+      await tester.pump();
+      await store.workouts.savePlan(
+        store.ownerId,
+        WorkoutPlan(
+          program: plan.program,
+          equipment: plan.equipment,
+          start: const LocalDate(2026, 11, 7),
+          liftWeekdays: const <int>[6, 1, 3],
+          fourthDay: plan.fourthDay,
+          restWeekday: DateTime.friday,
+        ),
+      );
+      workouts.release();
+      await tester.pumpAndSettle();
+      expect(
+        find.text('One of these days can no longer be moved.'),
+        findsOneWidget,
+      );
+      expect(
+        await tester.runAsync(
+          () => store.workouts.watchWeekOrder(store.ownerId, monday).first,
+        ),
+        isNull,
+      );
     });
 
     testWidgets('while a discard is on its way and the phone\'s date goes '
@@ -942,6 +1098,75 @@ void main() {
       workouts.release();
       await tester.pumpAndSettle();
       expect(await app.savedSession(tester, wednesday), isNull);
+      expect(find.text(trainDiscardFailedNotice), findsNothing);
+    });
+
+    testWidgets('a discard that fails after its card is gone is said on '
+        'Train, and the workout is still there', (tester) async {
+      final store = testStore();
+      final workouts = store.workouts as TestWorkoutRepository;
+      final clock = TestClock(DateTime(2026, 11, 11, 7));
+      final app = await pumpApp(tester, store: store, clock: clock);
+      await openTab(tester, 'Train');
+      await tapVisible(tester, trainTodayRow);
+      await tester.pumpAndSettle();
+      await startWorkout(tester);
+      await systemBack(tester);
+      clock.time = DateTime(2026, 11, 12, 7);
+      await backgroundAndResume(tester);
+      workouts.hold();
+      await tapVisible(
+        tester,
+        find.byKey(const ValueKey<String>('fs-train-discard')),
+      );
+      await tapVisible(
+        tester,
+        find.byKey(const ValueKey<String>('fs-discard-confirm')),
+      );
+      clock.time = DateTime(2026, 11, 11, 20);
+      await backgroundAndResume(tester);
+      expect(
+        find.byKey(const ValueKey<String>('fs-train-discard')),
+        findsNothing,
+      );
+      workouts
+        ..failWrites = true
+        ..release();
+      await tester.pumpAndSettle();
+      expect(find.text(trainDiscardFailedNotice), findsOneWidget);
+      expect(await app.savedSession(tester, wednesday), isNotNull);
+    });
+
+    testWidgets('a workout finished while its discard was on its way is kept, '
+        'and Train says so', (tester) async {
+      final store = testStore();
+      final workouts = store.workouts as TestWorkoutRepository;
+      final clock = TestClock(DateTime(2026, 11, 11, 7));
+      final app = await pumpApp(tester, store: store, clock: clock);
+      await openTab(tester, 'Train');
+      await tapVisible(tester, trainTodayRow);
+      await tester.pumpAndSettle();
+      await startWorkout(tester);
+      await systemBack(tester);
+      final session = (await app.savedSession(tester, wednesday))!;
+      clock.time = DateTime(2026, 11, 12, 7);
+      await backgroundAndResume(tester);
+      workouts.hold();
+      await tapVisible(
+        tester,
+        find.byKey(const ValueKey<String>('fs-train-discard')),
+      );
+      await tapVisible(
+        tester,
+        find.byKey(const ValueKey<String>('fs-discard-confirm')),
+      );
+      final set = session.exercises.first.sets.first.id;
+      // The finish reaches the store first; the discard waits behind it.
+      await workouts.finishAheadOfHeld(set, session.id, clock.now());
+      workouts.release();
+      await tester.pumpAndSettle();
+      expect(find.text(trainDiscardFinishedNotice), findsOneWidget);
+      expect((await app.savedSession(tester, wednesday))?.finished, isTrue);
     });
 
     testWidgets('while a trade is being stored, no second one is taken and '

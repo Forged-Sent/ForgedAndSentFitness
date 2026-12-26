@@ -383,7 +383,7 @@ Android gave each inexact alarm a window of three quarters of the time that was 
 
 ## Proposed addition, written after the approval: the rest of Train
 
-**This section is not part of what the maintainer approved on 2026-11-22, and nothing in it is built, except item 2, which is built ahead and not approved ("trade two days of this week" below).** Drafted with the section above, in the same way and under the same rules. It covers the Atlas item `c-train`. It is **proposed** until he approves it, and each open question is decided only by its record.
+**This section is not part of what the maintainer approved on 2026-11-22, and nothing in it is built, except item 2 ("trade two days of this week" below), whose choice is decided and whose build is not merged.** Drafted with the section above, in the same way and under the same rules. It covers the Atlas item `c-train`. It is **proposed** until he approves it, and each open question is decided only by its record.
 
 **Already decided, or proposed elsewhere, and not asked again here**
 
@@ -396,7 +396,7 @@ Android gave each inexact alarm a window of three quarters of the time that was 
 **What he sees, as proposed.**
 
 1. **Calendar strip and other weeks.** Proposed: a strip of weeks, Monday to Sunday, that he swipes back to earlier weeks and forward to later ones, from the plan's first week to its last. A tap on a day shows that day as "Your week" does today: its session, "Rest day", "Sabbath", or a check if finished. An earlier day opens what is stored for it: its finished summary, or a workout begun that day and not finished, which he can go back into as the card on Train already allows; "No workout logged" only for a day with no stored session. A later day opens its plan, read-only. Only today's session can be started, as approved above, and the card for an unfinished workout stays as it is.
-2. **Move day and reset week.** Whether he can trade a day's session with another day: **BLOCKED** on record `2026-12-06-train-move-day`. It is built ahead on the record's choice A, in the section "trade two days of this week" below, and waits on the same answer.
+2. **Move day and reset week.** Whether he can trade a day's session with another day: decided 2026-12-26, choice A (record `2026-12-06-train-move-day`). It is built in the section "trade two days of this week" below.
 3. **Own workouts.** **BLOCKED** on record `2026-12-06-workout-add-exercise-and-own-workouts`.
 4. **Volume chart.** Proposed: pounds moved on each day of the week shown, and the week's total beside the week before, worked out on his phone from his own finished workouts by the same rule as the summary's pounds moved (so warm-up rows count only if record `2026-12-06-workout-warm-up-sets` says they do); sets not counted are left out, and no body weight is added (approved above). Nothing is scored.
 5. **"New to the gym."** Proposed: the program's own beginner's guide (the part of the `notes` in `seed/workout-themes.json` that opens "New to the gym? Here is how to read your workout."; the prototype's label for it is "New to the gym? Start here"), on a sheet from Train, read-only. Whose voice it speaks in: **BLOCKED** on record `2026-12-06-workout-coach-voice`.
@@ -413,7 +413,7 @@ Android gave each inexact alarm a window of three quarters of the time that was 
 
 ## Proposed addition, written after the approval: trade two days of this week
 
-**This section is not approved, and the choice it is built on is not made.** It is built ahead on Claude's pick, choice A of the open record [`2026-12-06-train-move-day`](../../decisions/2026-12-06-train-move-day.md). It may be merged only after the maintainer answers that record with the same choice.
+**The choice is decided; how it is built is proposed.** Decided 2026-12-26 (record [`2026-12-06-train-move-day`](../../decisions/2026-12-06-train-move-day.md), choice A): "He can trade the sessions of two days of this week, both today or later and with nothing logged, never his weekly rest day; it holds for this week only, and "Reset week" puts the plan back." The rest of this section is how it is built, and is approved with its pull request.
 
 **What he can do**
 
@@ -428,8 +428,8 @@ Android gave each inexact alarm a window of three quarters of the time that was 
 **How it is built**
 
 - **No change to the database.** One row in the phone's existing key and value settings table holds one week's trades, in the order he made them. The row stays after the week, so a past week is not rewritten. A row that cannot be read, or that would move his weekly rest day or a day outside the program, counts as no trade. A workout he has started stays in reach on Train and Today even then: the day shows the workout he started.
-- **A workout cannot start from an order that has changed.** The store starts a workout only if the row it holds is exactly the one the workout was taken from the plan under. If he traded any day of the week in between, it starts nothing.
-- **A session of the week is never on two days.** Each workout he has started says which session of the plan it is. If the row is lost, or does not count any more, the week is put in line with those workouts: the day with the workout shows that session, and the day it came from shows the other one. So the same session cannot be started a second time, and none drops out of the week.
+- **One rule for a plan that was replaced and an order that was lost.** What a week shows is worked out from three stored things: his plan, the week's row, and the workouts already on its days. Whoever changes the week or starts a workout says which plan and which row that was worked out from, and the store does it only if it still holds both, in the same step. If not, nothing is stored and he is told. So nothing is ever done on a week that is not the one stored.
+- **A session of the week is never on two days.** Each workout he has started says which session of the plan it is. If the row is lost, or does not count any more, the week is put in line with those workouts: the day with the workout shows that session, and the day it came from shows the other one. So the same session cannot be started a second time, and none drops out of the week. If the workout stands on a day that cannot be traded (after a change of plan that day can be his rest day), it stays there, and the day the plan gives the same session offers nothing: Train, Today and the workout page say "Already started Wednesday".
 - **The store decides.** Which days may move is checked in the same step as the change. So a trade tapped after midnight, or after a workout was started, is refused and says so. One that cannot be stored changes nothing and says "That did not save. Try again."
 - **A change of plan sets trades aside.** The row names the plan it was made with (program, start, rest day, lifting days and fourth day) and counts only under that plan. When the store replaces his plan with a different one, it clears his trades in the same step, in every week, for good: putting the old plan back does not bring them back. A day with a workout on it, started or finished, keeps the session it shows, and so the trade that gave it. There is no plan setup in the app yet (FNS-007), so nothing in the app replaces a plan today; the store's own tests do.
 
@@ -440,7 +440,7 @@ Android gave each inexact alarm a window of three quarters of the time that was 
 
 **Tests:** `week_order_test.dart` for the rules, with every order three trades can make; both stores in `workout_repository_contract.dart`; close and reopen on a real SQLite file in `drift_workout_repository_test.dart`; `train_page_test.dart` for the screen, a save that fails, midnight, a screen reader and 3.12 times the text size on a 375 by 667 point screen. Golden images, **not approved**: `train_move_day_*` and `train_week_traded_*` are new, and `train_dark`, `train_light`, `train_week_dark` and `train_week_light` are redrawn with "Move" on the rows.
 
-**Not verified:** the device pair `integration_test/train_trade_restart_1_trade_test.dart` and `_2_verify_test.dart`, written and not run; a phone; iOS; a screen reader on a device.
+**Not verified:** the device pair `integration_test/train_trade_restart_1_trade_test.dart` and `_2_verify_test.dart` on an iPhone simulator; a phone; iOS; a screen reader on a device.
 
 ## Proposed addition, written after the approval: what the S4a answers change here
 

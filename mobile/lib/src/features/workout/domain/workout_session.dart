@@ -380,10 +380,7 @@ class NewSession {
   final SeenPlan? planSeen;
 
   /// Whether the session was taken from the plan [stored] now.
-  bool isOfItsPlan(WorkoutPlan? stored) {
-    final seen = planSeen;
-    return seen == null || seen.plan == stored;
-  }
+  bool isOfItsPlan(WorkoutPlan? stored) => planSeen?.isStill(stored) ?? true;
 
   /// Whether [other], a workout the store holds, is the same session of
   /// the plan in the same week on another day. Asked only where
@@ -429,6 +426,9 @@ class SeenPlan {
   const SeenPlan(this.plan);
 
   final WorkoutPlan? plan;
+
+  /// Whether [stored], the plan the store holds now, is the one seen.
+  bool isStill(WorkoutPlan? stored) => plan == stored;
 }
 
 /// What was logged for one movement the last time it was done.

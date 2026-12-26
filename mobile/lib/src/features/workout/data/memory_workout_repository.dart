@@ -112,8 +112,10 @@ class MemoryWorkoutRepository implements WorkoutRepository {
   Future<bool> changeWeekOrder(
     String ownerId,
     LocalDate monday,
-    WeekOrder? Function(WeekOrder? stored, Set<LocalDate> started) change,
-  ) => _inTurn(() async {
+    WeekOrder? Function(WeekOrder? stored, Set<LocalDate> started) change, {
+    SeenPlan? planSeen,
+  }) => _inTurn(() async {
+    if (planSeen != null && !planSeen.isStill(_plans[ownerId])) return false;
     final changed = change(_weekOrders[(ownerId, monday)], <LocalDate>{
       for (final session in _sessions)
         if (session.ownerId == ownerId && mondayOf(session.day) == monday)

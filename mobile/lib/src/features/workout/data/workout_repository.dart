@@ -44,11 +44,17 @@ abstract interface class WorkoutRepository {
   /// at that moment, and answers with the new order. If it answers null
   /// nothing is stored, and this returns false. The look and the change are
   /// one step: no workout can be started in between.
+  ///
+  /// An order means nothing without its plan. [planSeen] is the plan
+  /// [change] works with: if the store holds another by then, [change] is
+  /// not asked, nothing is stored, and this returns false. Null asks for no
+  /// such check.
   Future<bool> changeWeekOrder(
     String ownerId,
     LocalDate monday,
-    WeekOrder? Function(WeekOrder? stored, Set<LocalDate> started) change,
-  );
+    WeekOrder? Function(WeekOrder? stored, Set<LocalDate> started) change, {
+    SeenPlan? planSeen,
+  });
 
   /// The session the owner started on [day], with its exercises and sets:
   /// the current value at once, then again after every change. Null if he

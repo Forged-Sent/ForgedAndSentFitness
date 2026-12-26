@@ -28,6 +28,10 @@ import 'workout_page.dart' show FinishNowRequest;
 const String trainDiscardFailedNotice =
     'That did not discard. Your workout is still here. Try again.';
 
+/// What Train says when the workout was finished before the discard.
+const String trainDiscardFinishedNotice =
+    'This workout was finished first, so it was kept.';
+
 /// Train: today's session and this week, Monday to Sunday.
 ///
 /// The prototype's `drawTrain`, `drawDayWorkout` and `drawWeek`. Its
@@ -54,6 +58,11 @@ class TrainPage extends ConsumerWidget {
     // While a new value is on its way the last one stays on screen.
     final view = state.value;
     final destination = ShellDestinations.train;
+    // Said on the card of the workout it is about, and here if that card
+    // is gone.
+    final problem = ref.watch(discardProblemProvider);
+    final problemHere =
+        problem != null && problem.sessionId != view?.carriedOver?.id;
 
     return ListView(
       padding: EdgeInsets.zero,
@@ -80,6 +89,10 @@ class TrainPage extends ConsumerWidget {
               : Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: <Widget>[
+                    if (problemHere) ...<Widget>[
+                      FsCard(child: _DiscardProblemLine(problem.result)),
+                      const SizedBox(height: FsSpacing.block),
+                    ],
                     if (view.carriedOver != null) ...<Widget>[
                       _CarriedOverCard(
                         session: view.carriedOver!,
@@ -132,10 +145,6 @@ class _CarriedOverCard extends ConsumerStatefulWidget {
 }
 
 class _CarriedOverCardState extends ConsumerState<_CarriedOverCard> {
-  /// The id of the workout whose discard could not be stored, while the
-  /// card says so.
-  String? _failedFor;
-
   /// "Finish now": a request for this workout, at the moment of the tap.
   void _finishNow() => widget.onFinishNow(
     FinishNowRequest.issue(
@@ -154,20 +163,17 @@ class _CarriedOverCardState extends ConsumerState<_CarriedOverCard> {
     );
     // Android back, and "Keep it", answer no.
     if (sure != true || !mounted) return;
-    final saved = await ref
-        .read(trainViewModelProvider.notifier)
-        .discard(session);
-    if (!mounted) return;
     // Once it is stored the card goes when Train is drawn again from the
     // store, or shows the next workout left open, if there is one.
-    setState(() => _failedFor = saved ? null : session.id);
+    await ref.read(trainViewModelProvider.notifier).discard(session);
   }
 
   @override
   Widget build(BuildContext context) {
     final colors = FsColors.of(context);
     final session = widget.session;
-    final failed = _failedFor == session.id;
+    final problem = ref.watch(discardProblemProvider);
+    final failed = problem?.sessionId == session.id;
     // From his "Discard" in the question until the store answers, neither
     // button takes a tap, nor the row.
     final discarding = ref.watch(workoutBeingDiscardedProvider) != null;
@@ -215,14 +221,7 @@ class _CarriedOverCardState extends ConsumerState<_CarriedOverCard> {
             child: failed
                 ? Padding(
                     padding: const EdgeInsets.only(top: 8),
-                    child: Text(
-                      trainDiscardFailedNotice,
-                      key: const ValueKey<String>('fs-train-discard-failed'),
-                      style: FsText.bodySmall.copyWith(
-                        color: colors.danger,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
+                    child: _DiscardProblemText(problem!.result),
                   )
                 : const SizedBox.shrink(),
           ),
@@ -230,6 +229,40 @@ class _CarriedOverCardState extends ConsumerState<_CarriedOverCard> {
       ),
     );
   }
+}
+
+/// Why his "Discard" did not happen, in words.
+class _DiscardProblemText extends StatelessWidget {
+  const _DiscardProblemText(this.result);
+
+  final DiscardResult result;
+
+  @override
+  Widget build(BuildContext context) => Text(
+    result == DiscardResult.finished
+        ? trainDiscardFinishedNotice
+        : trainDiscardFailedNotice,
+    key: const ValueKey<String>('fs-train-discard-failed'),
+    style: FsText.bodySmall.copyWith(
+      color: FsColors.of(context).danger,
+      fontWeight: FontWeight.w600,
+    ),
+  );
+}
+
+/// The same on Train itself, once the workout's card is gone: its own stop
+/// for a screen reader, which reads it out.
+class _DiscardProblemLine extends StatelessWidget {
+  const _DiscardProblemLine(this.result);
+
+  final DiscardResult result;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    container: true,
+    liveRegion: true,
+    child: _DiscardProblemText(result),
+  );
 }
 
 /// Two buttons side by side, each half the width, where every word of

@@ -27,6 +27,7 @@ class TrainDay {
     required this.isToday,
     this.hasSession = false,
     this.movedFrom,
+    this.heldOn,
     this.moveBar,
   });
 
@@ -52,13 +53,17 @@ class TrainDay {
   /// The day whose session this is, if he traded it here.
   final LocalDate? movedFrom;
 
+  /// The day of this week on which he already started this day's session,
+  /// or null ([sessionHeldOn]). The day then offers nothing.
+  final LocalDate? heldOn;
+
   /// Why the day cannot be traded with another, or null if it can.
   final MoveBar? moveBar;
 
   bool get canMove => moveBar == null;
 
   /// A day with a session opens the workout page.
-  bool get opens => planDay.isTrain || hasSession;
+  bool get opens => hasSession || (planDay.isTrain && heldOn == null);
 
   /// Nothing to do on this day: drawn muted.
   bool get dim => !opens;
@@ -114,6 +119,42 @@ enum WeekChange {
 
   /// It could not be stored, and nothing changed.
   failed,
+}
+
+/// What came of a "Discard".
+enum DiscardResult {
+  discarded,
+
+  /// The workout was finished before the store took the discard. A finished
+  /// workout is never deleted.
+  finished,
+
+  /// It could not be stored, and the workout is still there.
+  failed,
+}
+
+/// The last "Discard" that did not happen, and which workout it was for;
+/// null once another is asked for, or none failed. It is Train's and not
+/// the card's: the card can be gone by the time the store answers, because
+/// the workout was finished or the phone's date went back to its day.
+final discardProblemProvider =
+    NotifierProvider<
+      DiscardProblem,
+      ({String sessionId, DiscardResult result})?
+    >(DiscardProblem.new);
+
+class DiscardProblem
+    extends Notifier<({String sessionId, DiscardResult result})?> {
+  @override
+  ({String sessionId, DiscardResult result})? build() {
+    // Of one owner: another store's workouts are not spoken of.
+    ref.watch(localStoreProvider);
+    return null;
+  }
+
+  // ignore: use_setters_to_change_properties
+  void set(({String sessionId, DiscardResult result})? problem) =>
+      state = problem;
 }
 
 /// The day of the workout being discarded, from his "Discard" in the
@@ -180,21 +221,26 @@ class TrainViewModel extends AsyncNotifier<TrainView> {
             );
       final done = doneByDay[day]?.contains(DayItems.workout) ?? false;
       final source = order.sourceOf(day);
+      final heldOn = session == null
+          ? sessionHeldOn(library, plan, day, order, sessions.values)
+          : null;
       return TrainDay(
         date: day,
         planDay: planDay,
         title: label.title,
-        detail: label.detail,
+        detail: heldOn == null ? label.detail : heldOnLine(heldOn),
         done: done,
         isToday: day == date,
         hasSession: session != null,
         movedFrom: source == day ? null : source,
+        heldOn: heldOn,
         moveBar: moveBarOf(
           day,
           today: date,
           plan: plan,
           kind: planDay.kind,
-          started: done || session != null,
+          // A session he did on another day is not moved to a third.
+          started: done || session != null || heldOn != null,
         ),
       );
     }
@@ -218,7 +264,9 @@ class TrainViewModel extends AsyncNotifier<TrainView> {
     final String? message;
     switch (today.planDay.kind) {
       case PlanDayKind.train:
-        message = null;
+        message = today.heldOn == null
+            ? null
+            : '${heldOnLine(today.heldOn!)}. It is done once in a week.';
       case PlanDayKind.rest:
         // The prototype shows the rest day's own line from the program.
         final rest = today.planDay.workout!.exercises;
@@ -341,11 +389,14 @@ class TrainViewModel extends AsyncNotifier<TrainView> {
                   kind: library.dayFor(plan, day, order).kind,
                   started:
                       started.contains(day) ||
+                      sessionHeldOn(library, plan, day, order, sessions) !=
+                          null ||
                       (doneByDay[day]?.contains(DayItems.workout) ?? false),
                 ) ==
                 null,
           );
         },
+        planSeen: SeenPlan(plan),
       );
       if (stored) return WeekChange.stored;
       // The day may have turned under the page: draw the one it is.
@@ -359,14 +410,24 @@ class TrainViewModel extends AsyncNotifier<TrainView> {
   /// Discards [session], a workout begun on an earlier day and not
   /// finished, once he has confirmed it on the "Workout in progress" card
   /// (record `2026-12-05-workout-never-finished`, choice A): it is deleted
-  /// with every set of it, and no box changes. True if the store was
-  /// reached; the store deletes nothing of a workout that is finished.
+  /// with every set of it, and no box changes. The store deletes nothing of
+  /// a workout that is finished. What did not happen is kept for Train to
+  /// say ([discardProblemProvider]), whatever became of the card.
   ///
   /// It takes its turn behind every change to that session still on its
   /// way to the store, as a change made on the workout page does, so no
   /// change he made there comes after it. A rest left running in it goes
   /// with it, and the phone's alert follows.
-  Future<bool> discard(WorkoutSession session) async {
+  Future<DiscardResult> discard(WorkoutSession session) async {
+    final problem = ref.read(discardProblemProvider.notifier)..set(null);
+    final result = await _discard(session);
+    if (result != DiscardResult.discarded && problem.ref.mounted) {
+      problem.set((sessionId: session.id, result: result));
+    }
+    return result;
+  }
+
+  Future<DiscardResult> _discard(WorkoutSession session) async {
     // Taken from the ref before the first wait, as the workout page does.
     final store = ref.read(localStoreProvider);
     final workouts = store.workouts;
@@ -400,19 +461,25 @@ class TrainViewModel extends AsyncNotifier<TrainView> {
           before,
           weekOrderUnder(library, plan, monday, before, sessions: sessions),
         )) {
-          return false;
+          return DiscardResult.failed;
         }
       } catch (_) {
-        return false;
+        return DiscardResult.failed;
       }
+      var finished = false;
       final saved = await writes.add(session.day, () async {
         // What of it could not be stored is gone with it.
         if (await workouts.discardSession(session.id)) {
           writes.discarded(session.id);
+        } else {
+          // Finished first, or gone already. Gone is what he asked for.
+          final now = await workouts.readSession(store.ownerId, session.day);
+          finished = now?.id == session.id;
         }
       });
       unawaited(alerts.sync());
-      return saved;
+      if (!saved) return DiscardResult.failed;
+      return finished ? DiscardResult.finished : DiscardResult.discarded;
     } finally {
       discarding.set(null);
     }

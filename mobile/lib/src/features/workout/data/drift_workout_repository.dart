@@ -111,6 +111,13 @@ class DriftWorkoutRepository implements WorkoutRepository {
   static String _weekOrderKey(String ownerId, LocalDate monday) =>
       'workout_week_order:$ownerId:${monday.iso}';
 
+  Future<WorkoutPlan?> _storedPlan(String ownerId) async {
+    final row = await (_db.select(
+      _db.workoutPlans,
+    )..where((t) => t.ownerId.equals(ownerId))).getSingleOrNull();
+    return row == null ? null : _plan(row);
+  }
+
   Future<WeekOrder?> _weekOrder(String ownerId, LocalDate monday) async {
     final row =
         await (_db.select(_db.appSettings)
@@ -132,10 +139,14 @@ class DriftWorkoutRepository implements WorkoutRepository {
   Future<bool> changeWeekOrder(
     String ownerId,
     LocalDate monday,
-    WeekOrder? Function(WeekOrder? stored, Set<LocalDate> started) change,
-  ) {
+    WeekOrder? Function(WeekOrder? stored, Set<LocalDate> started) change, {
+    SeenPlan? planSeen,
+  }) {
     final key = _weekOrderKey(ownerId, monday);
     return _db.transaction(() async {
+      if (planSeen != null && !planSeen.isStill(await _storedPlan(ownerId))) {
+        return false;
+      }
       final stored = await _weekOrder(ownerId, monday);
       final sessions =
           await (_db.select(_db.workoutSessions)..where(
@@ -228,10 +239,7 @@ class DriftWorkoutRepository implements WorkoutRepository {
         throw StateError('The day was traded after this session was made.');
       }
       if (session.planSeen != null) {
-        final plan = await (_db.select(
-          _db.workoutPlans,
-        )..where((t) => t.ownerId.equals(session.ownerId))).getSingleOrNull();
-        if (!session.isOfItsPlan(plan == null ? null : _plan(plan))) {
+        if (!session.isOfItsPlan(await _storedPlan(session.ownerId))) {
           throw StateError(
             'The plan was replaced after this session was made.',
           );

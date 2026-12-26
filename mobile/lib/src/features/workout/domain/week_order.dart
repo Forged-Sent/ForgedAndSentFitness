@@ -7,7 +7,7 @@ import 'workout_plan.dart';
 LocalDate mondayOf(LocalDate day) => day.addDays(1 - day.weekday);
 
 /// The trades he made in one week, and so which day's session each day of it
-/// shows (choice A of the open record `2026-12-06-train-move-day`).
+/// shows (choice A of the record `2026-12-06-train-move-day`).
 ///
 /// A trade changes nothing in his plan. It says, for one week, that two
 /// days show each other's session. Every session of the week stays in the

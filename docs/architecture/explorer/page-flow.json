@@ -983,8 +983,8 @@
       "id": "c-train-move",
       "type": "decision",
       "label": "Whether he can move a day's workout to another day of the week",
-      "waitingOn": "maintainer-decision",
-      "detail": "Three choices: trade two days of this week, never his rest day, with Reset week; no moving, only plan setup; or moves into next week too.",
+      "waitingOn": "maintainer-approval",
+      "detail": "Decided 2026-12-26, choice A: he can trade two days of this week, never his weekly rest day, and Reset week puts the plan back. Built on branch claude/train-trade-two-days; its pull request waits for review.",
       "prompts": [
         "p17"
       ],

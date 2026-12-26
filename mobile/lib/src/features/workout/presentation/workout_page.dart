@@ -549,6 +549,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
       _openedOn == widget.day &&
       view.today.compareTo(widget.day) > 0 &&
       view.session == null &&
+      view.heldOn == null &&
       (view.planDay?.isTrain ?? false);
 
   /// [at] is the finish time where Finish was tapped elsewhere ("Finish
@@ -861,7 +862,9 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
           // The new-day line says this already, and what to do.
           !_isNewDay(view))
         _Notice(
-          view.day.compareTo(view.today) < 0
+          view.heldOn != null
+              ? '${heldOnLine(view.heldOn!)}. It is done once in a week.'
+              : view.day.compareTo(view.today) < 0
               ? 'No workout was logged on this day.'
               : 'You can start this workout on its day.',
           key: const ValueKey<String>('fs-workout-row-not-started'),

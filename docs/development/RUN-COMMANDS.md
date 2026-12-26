@@ -334,10 +334,15 @@ The two sets that had no Mac recipe, the added-set pair and the superset test:
 ```bash
 flutter test integration_test/workout_sets_restart_1_add_test.dart -d $SIM --no-uninstall
 flutter test integration_test/workout_sets_restart_2_verify_test.dart -d $SIM
-flutter test integration_test/train_trade_restart_1_trade_test.dart -d $SIM --no-uninstall
-flutter test integration_test/train_trade_restart_2_verify_test.dart -d $SIM
 
 flutter test integration_test/workout_superset_test.dart -d $SIM
+```
+
+Two days traded and still traded after a restart. Not run on a Mac yet:
+
+```bash
+flutter test integration_test/train_trade_restart_1_trade_test.dart -d $SIM --no-uninstall
+flutter test integration_test/train_trade_restart_2_verify_test.dart -d $SIM
 ```
 
 The device tests that walk the built screens. Sets of two or three files, each file a new process:
