@@ -117,9 +117,10 @@ const String freedSpaceOverwritten = 'freed_space_overwritten';
 /// Rewrites a file from an earlier build once, without the space it had
 /// freed: words he deleted then could still be in it.
 ///
-/// It is not a schema version: no table changes. If it cannot be done the
-/// file is as it was, the app starts all the same, and the next start tries
-/// again.
+/// It is not a schema version: no table changes. If the file cannot be
+/// rewritten it is as it was. If it is rewritten and the setting that says so
+/// cannot be stored, it is rewritten once more. Either way the app starts all
+/// the same, he has everything he had, and the next start tries again.
 Future<void> _overwriteSpaceFreedBefore(AppDatabase database) async {
   try {
     final settings = database.appSettings;

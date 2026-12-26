@@ -5,11 +5,13 @@ import 'dart:math';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forged_and_sent/src/app/local_store.dart';
 import 'package:forged_and_sent/src/app/open_local_store_native.dart';
+import 'package:forged_and_sent/src/core/local_date.dart';
 import 'package:forged_and_sent/src/features/journal/data/journal_repository.dart';
 import 'package:forged_and_sent/src/features/journal/domain/journal_entry.dart';
 import 'package:forged_and_sent/src/storage/native_storage.dart';
 import 'package:sqlite3/sqlite3.dart';
 
+import '../workout/workout_repository_contract.dart' show newSession;
 import 'drift_journal_repository_test.dart' show temporaryFolder;
 import 'journal_repository_contract.dart' show deleteOf, saveOf;
 
@@ -26,6 +28,34 @@ int _found(Directory folder, String words) {
     found += words.allMatches(bytes).length;
   }
   return found;
+}
+
+/// Everything in [folder]'s database but the mark of the rewrite: each table
+/// with its rows.
+Map<String, List<Row>> _everything(Directory folder, String ownerId) {
+  final file = sqlite3.open(databaseFileFor(folder, ownerId).path);
+  final tables = file
+      .select("SELECT name FROM sqlite_master WHERE type = 'table'")
+      .map((row) => row['name'] as String);
+  final held = <String, List<Row>>{
+    for (final table in tables)
+      table: file
+          .select('SELECT * FROM "$table"')
+          .where((row) => row['key'] != freedSpaceOverwritten)
+          .toList(),
+  };
+  file.close();
+  return held;
+}
+
+/// Whether the mark of the rewrite is in the file.
+bool _marked(Directory folder, String ownerId) {
+  final file = sqlite3.open(databaseFileFor(folder, ownerId).path);
+  final rows = file.select('SELECT 1 FROM app_settings WHERE key = ?', <Object>[
+    freedSpaceOverwritten,
+  ]);
+  file.close();
+  return rows.isNotEmpty;
 }
 
 /// Turns [folder]'s file into one of an app from before this build: space
@@ -65,24 +95,65 @@ void main() {
         prompt: 'asked-words-5520',
       ),
     );
-    await apply(saveOf('c3', 'gone', 'later-words-9914', ownerId: owner));
+    expect(_found(folder, 'first-words-7731'), 1);
+    expect(_found(folder, 'asked-words-5520'), 1);
+    await apply(
+      saveOf(
+        'c3',
+        'gone',
+        'later-words-9914',
+        ownerId: owner,
+        prompt: 'asked-words-5520',
+      ),
+    );
     expect(_found(folder, 'later-words-9914'), 1);
 
     await apply(deleteOf('c4', 'gone', ownerId: owner));
 
-    for (final words in <String>[
-      'first-words-7731',
-      'later-words-9914',
-      'asked-words-5520',
-    ]) {
-      expect(_found(folder, words), 0, reason: words);
+    void gone() {
+      for (final words in <String>[
+        'first-words-7731',
+        'later-words-9914',
+        'asked-words-5520',
+      ]) {
+        expect(_found(folder, words), 0, reason: words);
+      }
+      expect(_found(folder, 'kept-words-1182'), 1);
     }
-    expect(_found(folder, 'kept-words-1182'), 1);
+
+    gone();
     await store.close();
-    expect(_found(folder, 'later-words-9914'), 0);
+    gone();
   });
 
-  test('so are the words of entries of every length, written, changed and '
+  test('so are the words of the longest entry the app takes, in letters of '
+      'more than one byte, which fills several pages of the file', () async {
+    final folder = await temporaryFolder();
+    final store = await open(folder);
+    final owner = store.ownerId;
+    // Ten characters, four of them of two bytes or three.
+    const piece = 'é—ñ 42a€b.';
+    final longest = piece * (JournalText.maxLength ~/ piece.length);
+    expect(longest.length, JournalText.maxLength);
+    // As the bytes stand in the file, one character for each.
+    final asStored = latin1.decode(utf8.encode(piece));
+    expect(
+      await store.journal.apply(saveOf('c1', 'j1', longest, ownerId: owner)),
+      JournalOutcome.applied,
+    );
+    // Whole in the file, but for a piece here and there cut by a page's end.
+    expect(_found(folder, asStored), greaterThan(390));
+
+    expect(
+      await store.journal.apply(deleteOf('c2', 'j1', ownerId: owner)),
+      JournalOutcome.applied,
+    );
+
+    expect(_found(folder, asStored), 0);
+    await store.close();
+  });
+
+  test('so are the words of entries of many lengths, written, changed and '
       'deleted among each other', () async {
     final folder = await temporaryFolder();
     final store = await open(folder);
@@ -91,6 +162,8 @@ void main() {
     final live = <String, String>{};
     final gone = <String>[];
     var changes = 0;
+    Future<void> apply(JournalChange change) async =>
+        expect(await store.journal.apply(change), JournalOutcome.applied);
     String words(int n) {
       final mark = 'mark-$n-end';
       return List<String>.filled(1 + random.nextInt(220), mark).join(' ');
@@ -101,22 +174,16 @@ void main() {
       final change = random.nextInt(3);
       if (change == 0 || ids.length < 4) {
         live['e$n'] = 'mark-$n-end';
-        await store.journal.apply(
-          saveOf('c${changes++}', 'e$n', words(n), ownerId: owner),
-        );
+        await apply(saveOf('c${changes++}', 'e$n', words(n), ownerId: owner));
       } else if (change == 1) {
         final id = ids[random.nextInt(ids.length)];
         gone.add(live[id]!);
         live[id] = 'mark-$n-end';
-        await store.journal.apply(
-          saveOf('c${changes++}', id, words(n), ownerId: owner),
-        );
+        await apply(saveOf('c${changes++}', id, words(n), ownerId: owner));
       } else {
         final id = ids[random.nextInt(ids.length)];
         gone.add(live.remove(id)!);
-        await store.journal.apply(
-          deleteOf('c${changes++}', id, ownerId: owner),
-        );
+        await apply(deleteOf('c${changes++}', id, ownerId: owner));
       }
     }
     expect(gone, isNotEmpty);
@@ -129,10 +196,11 @@ void main() {
     await store.close();
   });
 
-  test('words of an entry deleted before this build are gone once the app has '
-      'started, and everything he has is still there', () async {
+  /// A folder whose file is one of an earlier build, with words of a deleted
+  /// entry still in it, and one row at least in each table a man fills.
+  Future<(Directory, String)> fromAnEarlierBuild() async {
     final folder = await temporaryFolder();
-    var store = await open(folder);
+    final store = await open(folder);
     final owner = store.ownerId;
     await store.journal.apply(
       saveOf('c1', 'keep', 'kept-words-1182', ownerId: owner),
@@ -145,6 +213,18 @@ void main() {
         ownerId: owner,
       ),
     );
+    await store.settings.setShowPreviewPoints(true);
+    await store.workouts.startSession(
+      newSession('s1', DateTime(2026, 11, 12, 18, 10), owner: owner),
+    );
+    await store.workouts.setReps(
+      (await store.workouts.readSession(
+        owner,
+        const LocalDate(2026, 11, 12),
+      ))!.exercises.first.sets.first.id,
+      5,
+    );
+    await store.workouts.finishSession('s1', DateTime(2026, 11, 12, 19));
     await store.close();
     await _asBeforeThisBuild(
       folder,
@@ -155,21 +235,43 @@ void main() {
       ),
     );
     expect(_found(folder, 'old-deleted-words-3307'), isPositive);
+    expect(_marked(folder, owner), isFalse);
+    return (folder, owner);
+  }
 
-    store = await open(folder);
+  test('words of an entry deleted before this build are gone once the app has '
+      'started, and every row of every table is as it was', () async {
+    final (folder, owner) = await fromAnEarlierBuild();
+    final before = _everything(folder, owner);
+    for (final table in <String>[
+      'journal_entries',
+      'journal_changes',
+      'app_settings',
+      'completion_events',
+      'day_states',
+      'workout_sessions',
+      'workout_exercises',
+      'workout_sets',
+    ]) {
+      expect(before[table], isNotEmpty, reason: table);
+    }
 
+    final store = await open(folder);
     expect(_found(folder, 'old-deleted-words-3307'), 0);
     final kept = (await store.journal.watchEntries(owner).first).single;
     expect(kept.text, 'kept-words-1182');
     await store.close();
+
+    expect(_everything(folder, owner), before);
   });
 
-  test('the file is rewritten once, not at every start', () async {
-    final folder = await temporaryFolder();
+  test('a file from an earlier build is rewritten at the first start, and '
+      'not again at the next', () async {
+    final (folder, owner) = await fromAnEarlierBuild();
+    final file = databaseFileFor(folder, owner);
     await (await open(folder)).close();
-    final file = folder.listSync().whereType<File>().singleWhere(
-      (file) => file.path.endsWith('.sqlite'),
-    );
+    expect(_found(folder, 'old-deleted-words-3307'), 0);
+    expect(_marked(folder, owner), isTrue);
     final after = file.readAsBytesSync();
 
     await (await open(folder)).close();
@@ -177,43 +279,53 @@ void main() {
     expect(file.readAsBytesSync(), after);
   });
 
-  test('if the file cannot be rewritten the app starts all the same, and '
-      'tries again at the next start', () async {
-    final folder = await temporaryFolder();
-    var store = await open(folder);
-    final owner = store.ownerId;
-    await store.journal.apply(
-      saveOf(
-        'c1',
-        'gone',
-        List<String>.filled(150, 'old-deleted-words-3307').join(' '),
-        ownerId: owner,
-      ),
-    );
-    await store.close();
-    await _asBeforeThisBuild(
-      folder,
-      owner,
-      (file) => file.execute(
-        "UPDATE journal_entries SET body = '', deleted_at_utc_ms = 1",
-      ),
-    );
+  test('if the file cannot be rewritten the app starts all the same, with '
+      'what he has, and tries again at the next start', () async {
+    final (folder, owner) = await fromAnEarlierBuild();
     // Someone else reads the file: it cannot be written now.
     final reader = sqlite3.open(databaseFileFor(folder, owner).path)
       ..execute('BEGIN')
       ..select('SELECT * FROM journal_entries');
 
-    store = await open(folder);
-    expect(await store.journal.watchEntries(owner).first, isEmpty);
+    var store = await open(folder);
+    Future<String> kept() async =>
+        (await store.journal.watchEntries(owner).first).single.text;
+    expect(await kept(), 'kept-words-1182');
     expect(_found(folder, 'old-deleted-words-3307'), isPositive);
     await store.close();
     reader
       ..execute('COMMIT')
       ..close();
+    expect(_marked(folder, owner), isFalse);
 
     store = await open(folder);
+    expect(await kept(), 'kept-words-1182');
     expect(_found(folder, 'old-deleted-words-3307'), 0);
     await store.close();
+    expect(_marked(folder, owner), isTrue);
+  });
+
+  test('if the file is rewritten and that cannot be marked, the app starts '
+      'with what he has, and marks it at a later start', () async {
+    final (folder, owner) = await fromAnEarlierBuild();
+    void change(String sql) => sqlite3.open(databaseFileFor(folder, owner).path)
+      ..execute(sql)
+      ..close();
+    change(
+      'CREATE TRIGGER no_mark BEFORE INSERT ON app_settings '
+      "BEGIN SELECT RAISE(ABORT, 'full'); END",
+    );
+    final before = _everything(folder, owner);
+
+    await (await open(folder)).close();
+    expect(_found(folder, 'old-deleted-words-3307'), 0);
+    expect(_marked(folder, owner), isFalse);
+    expect(_everything(folder, owner), before);
+
+    change('DROP TRIGGER no_mark');
+    await (await open(folder)).close();
+    expect(_marked(folder, owner), isTrue);
+    expect(_everything(folder, owner), before);
   });
 
   test('a delete that is not stored keeps the entry and its words', () async {
