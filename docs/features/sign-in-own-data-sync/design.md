@@ -37,6 +37,8 @@ flowchart LR
 
 ## Sign-in and the session
 
+How the app moves between these states, and what it does when a step is refused, fails or does not answer, is on a page of its own: [one owner for the session, his file and his agreement](session-states.md).
+
 Decided 2026-11-28 (record `2026-11-28-sign-in-design-approved`): the maintainer approved the [sign-in design](../../design/sign-in.md) as written. The rules below come from it; where this contract adds to it, the addition is proposed.
 
 - **Providers.** Firebase Authentication with Apple, Google, and email and password. The 18+ terms checkbox is in front of all three. No app lock: once signed in, he stays signed in on that phone until he signs out.
