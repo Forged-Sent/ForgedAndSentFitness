@@ -1,6 +1,8 @@
 # S4a: one owner for the session, his file and his agreement
 
-Part of the design for [FNS-005](requirements.md). It says how the app moves between "nobody signed in" and "his account, his file, his agreement", and what happens when a step is refused, fails or never answers. Slice 2 is built on it. It adds no rule to the contract and decides nothing for the maintainer. The one question left open is named at the end; the design fits each answer to it.
+Part of the design for [FNS-005](requirements.md). It says how the app moves between "nobody signed in" and "his account, his file, his agreement", and what happens when a step is refused, fails or never answers. It decides nothing for the maintainer. The questions left open are named at the end; the design fits each answer to them.
+
+**Not built, and not passed by a review.** Codex reviewed this page twice on 2026-12-26, against the code and the 25 findings. The second review still found 16 High. The page was changed for each of them after that (see [what the second review changed](#what-the-second-review-changed)), and nobody has reviewed the change. The code of slice 2 is still the old one. A review of this page comes before any code.
 
 Written 2026-12-26, after four rounds of fixes on slice 2 each left 11 or more High findings. The table at the end gives each finding of the last review the rule that answers it.
 
@@ -31,9 +33,9 @@ These facts are always changed together, in one step.
 1. **Who**: `unknown` (Auth could not start), `nobody`, or `account(uid)`.
 2. **File**: `opening`, `ready`, `not answering`, `failed`, `failed until restart`, or `none for this run`. A ready file also says whether it keeps anything: the web preview's does not.
 3. **Terms of the account**, only for an account whose file is ready. Worked out, never set: see [Which terms state it is](#which-terms-state-it-is).
-4. **Under way**: nothing, `signing in` or `signing out`; with the last problem told, if there is one.
-5. **Not ended**: whether an earlier sign-in or sign-out has passed its limit and has still not ended. It is a fact of its own, because he may go on, and even sign out, meanwhile.
-6. **The owner's number.** It goes up each time a file is taken away. The router, the pages and every provider made from a file belong to one number and end with it; so the same man coming back gets new pages. Work that ends under an old number changes nothing shown.
+4. **Under way**: nothing, `signing in`, `signing out`, or `signed out at the next start` (a sign-out that could not be finished in this run); with the last problem told, if there is one.
+5. **A sign-in not ended**: whether an earlier sign-in has passed its limit and has still not ended. It is a fact of its own, because he may go on meanwhile.
+6. **The owner's number.** It goes up each time a file is taken away. The router, the pages and every provider made from a file belong to one number and end with it; so the same man coming back gets new pages. Work that ends under an old number changes nothing shown. With the number goes whether he has got past the terms under it.
 
 Apart from these the phone has its own agreement: its version, its time, and whether the phone keeps it. It is outside every database file, so it can be kept in a run where no database opens, and not kept in one where it does. Settings' Legal section is written from these, not from the file's state.
 
@@ -45,11 +47,11 @@ The first row that fits is the screen. The terms page comes before every screen 
 |---|---|---|---|
 | 1 | The phone's agreement is not current, whoever it is | Terms page | See the next table |
 | 2 | Who is `unknown` | "Sign-in could not start on this phone" | Try again |
-| 3 | `signing out` | "Signing out…" | Ends within its limits |
+| 3 | `signing out`; `signed out at the next start` | "Signing out…"; "Close the app. When you open it again, you are signed out." | Ends within its limits; closing the app |
 | 4 | An account, file `none for this run` | Status page: nothing is saved | Sign out of this phone; close the app and open it again |
 | 5 | File `opening`, or an account's terms not read yet | "Opening your file on this phone…" | Ends within its limit, in another row |
-| 6 | File `failed`, or an account's terms could not be read | "Your file on this phone could not be opened" | Try again; an account: Sign out of this phone |
-| 7 | File `failed until restart` | The same, and "Close the app and open it again" | An account: Sign out of this phone |
+| 6 | File `failed`, or an account's terms could not be read and he is not past them yet | "Your file on this phone could not be opened" | Try again; an account: Sign out of this phone |
+| 7 | File `failed until restart` | The same, and "Close the app and open it again" in place of "Try again" | Closing the app; an account: Sign out of this phone |
 | 8 | File `not answering` | "Your file on this phone is not answering. What you did last may not be saved yet." His pages stay as they are underneath | Goes by itself when the file answers; close the app and open it again; an account: Sign out of this phone |
 | 9 | An account, terms `needed`, `refused` or `refused again` | Terms page | See the next table |
 | 10 | Everything else, `signing in` included | The app | |
@@ -75,7 +77,7 @@ One function works it out from what his file says and what this run knows of him
 1. This run knows that the server refused him a second time: `refused again`.
 2. This run knows of a refusal his file has not taken yet: `refused`.
 3. His file has not been read, or could not be: `not read yet`, `could not be read`.
-4. The mark is in his file. If he has agreed again in this run and that record is still to be made: `owed`. Otherwise `refused`, so every start asks him (K78).
+4. The mark is in his file. If he has agreed again in this run, that record is still to be made, and no refusal has come since: `owed`. Otherwise `refused`, so every start asks him (K78).
 5. The current version is owed: `owed`.
 6. The current version is recorded: `agreed`. If an older version is still owed, that is said with it.
 7. `needed`.
@@ -96,7 +98,7 @@ The gate for sending is open only for `agreed` with nothing older owed. No row o
 - If the man of the moment is the one already shown, opening or failed, it does nothing. So notifications can come as often as they like, and only "Try again" repeats an open that failed.
 - If the file shown is not his, it is taken away in the same step, before any wait.
 - Then his is opened. The repository is asked again directly before the file is opened, after every wait there was (his earlier file still closing, an open already under way), and once more before it is shown. A file that is no longer the man's of the moment is not opened, or is closed and never shown.
-- **During `signing in` and `signing out` follow does nothing.** The sequence under way owns the state and ends in a follow of its own. Settle, the gate and a file that finishes opening hold back in the same way.
+- **During `signing in`, `signing out` and `signed out at the next start` follow does nothing.** The sequence under way owns the state and ends in a follow of its own. Settle, the gate and a file that finishes opening hold back in the same way.
 - In a run with no file it opens none.
 
 **Settle** makes the records his file says are owed, in that file's turn: one he agreed to again after a refusal first, then the oldest first. It stops at the first that the server does not answer.
@@ -107,55 +109,63 @@ Every wait has one holder: the adapter for each server call, `AccountSession` fo
 
 ### Signing in and out
 
-One call that changes the session runs at a time. While one has not ended, no sign-in is started, so a late answer can never replace a later man. A sign-out can be asked for again at any time: two of them want the same.
+One call that changes the session runs at a time. While a sign-in has not ended, no other is started, so a late answer can never replace a later man.
+
+Only this app's own sign-in ever puts a man in the session. From outside, a session can only end. The adapter's tests hold that. So while no sign-in runs, a session goes from A to nobody and never from A to B, and a sign-out on its way can end no session but the one it was asked for.
+
+**The session decides, not the call.** When a sign-in ends with an error and the session names a man all the same, the sign-in went through: it is handled as done, and no error is told.
 
 | Call | Limit | Done | Refused or failed | No answer in time | A late end |
 |---|---|---|---|---|---|
-| **Sign in, create the account** | 30 s, counted only while the app is in front: Apple's or Google's own page is his to finish or close. The name and the verification email after a new account: 10 s each; neither can fail it | If the session is the uid the call returned: his file is opened, his tick is written there as an owed note before the file is shown, then settle. If the note does not save, the terms page asks him. Otherwise nothing of the tick is used | He is told why. The tick is dropped. Follow: if the session is his all the same, his file decides, and the terms page asks him if it shows no agreement | "The server has not answered yet. If it does, you will be signed in. To try again, close the app and open it again." Follow. The sign-in buttons say the same until the call ends. The rest of the app works | Done, and the session is still that uid: the tick is that account's own agreement, so it is written as an owed note, unless his file shows one already; then follow. Any other end: the buttons work again |
+| **Sign in, create the account** | 30 s, counted only while the app is in front: Apple's or Google's own page is his to finish or close. The name and the verification email after a new account: 10 s each; neither can fail it | His file is opened. If it shows that he still needs to agree, his tick is written there as an owed note before the file is shown; then settle. If the note does not save, the terms page asks him | He is told why. The tick is dropped, nothing was opened, and he is where he was | "The server has not answered yet. If it does, you will be signed in. To try again, close the app and open it again." Follow. The sign-in buttons say the same until the call ends. The rest of the app works | The same as in time. The tick is used only if his file, at that moment, shows no agreement, no note and no mark: whatever he did since on the terms page, or the server answered, stands. A failure: the buttons work again |
 | **Forgot password** | 15 s | He is told | He is told why; whether an account exists is not told | "The server could not be reached"; the page works again | Nothing |
-| **Sign out**, the Auth step | 10 s | Follow: the signed-out profile | Follow. If he is still signed in, his file opens again, and the screen he is then on says that signing out did not work and offers it again | The same. A second tap makes a call of its own | Follow. A sign-in waits for it, so it can end nobody else's session |
+| **Sign out**, the Auth step | 10 s | Follow: the signed-out profile | As no answer | `signed out at the next start` | If the app is still open: follow, the signed-out profile, and the app works again |
 | **Start Auth** | 15 s a step | Follow | Who is `unknown` | The same | Each try has a number. Only the newest try's repository is used and listened to; an older one that comes late is closed |
 | **Check the emulators** | 45 s | | Told on the status page; session and file are as they were | The same | Nothing |
 
 **Sign-out, in the contract's order** ("stop the sync worker and cancel every listener; close his database file; throw away every provider that held his data (architecture 5.7); sign out of Firebase Authentication"). From the slice that has an outbox, he is first told how many days, workouts and plan changes are not sent, and can go back; this holds for every sign-out there is, also the one offered on the terms page and beside a file that failed. Slice 2 sends nothing yet, so it has nothing to count.
 
 1. The state is `signing out`. The gate closes, the worker stops, the pages leave the screen and with them every listener; the phone's rest alerts of his are taken back.
-2. His file closes, once nothing holds it. What was already being saved is waited for. If one of these fails, signing out stops here: his pages come back and he is told where he always is. If the file has not closed after 10 s, signing out stops too: "Your file on this phone is still busy. Close the app and open it again, then sign out." He is still signed in, and a start frees the file whatever held it.
-3. Every provider made from it is thrown away; the owner's number goes up.
-4. If the session is still his, asked in the same step, Auth signs out. If it has moved, it is left alone.
+2. What was already being saved is waited for, up to 10 s. If a save fails, signing out stops here, before anything is closed: if he is still in the session his pages come back and he is told where he always is. From the outbox slice on, what is unsent is counted again now; if the number is not the one he was told, he is asked again.
+3. His file closes. Every provider made from it is thrown away; the owner's number goes up.
+4. Auth signs out.
 5. Follow.
 
-- A close that ends with an error counts as closed here: nothing holds the file and nothing can use it any more. It is only not opened again in this run.
-- For a file that never opened there is nothing to close, so steps 1, 3, 4 and 5 are the whole of it. An open still under way is closed when it ends and never shown.
-- An app killed before step 4 starts signed in, with nothing lost.
+**A sign-out that cannot be finished in this run** is finished by the next start. That is so when the file is not surely closed (the wait of step 2 or the close passes 10 s, the close ends with an error, or an open is still under way or left a handle it is not sure of), and when Auth does not answer or fails. The order of the contract would be broken by going on, and he must not be kept in. So a small file of the app's own, outside every database file, is written: "sign this uid out". It holds the uid and nothing else. The state is `signed out at the next start`: nothing of his is shown, nothing is sent, and the only screen says to close the app. The next start signs that uid out before it opens any file, and only then removes the note; so nothing of his is open and nothing can write. If the note itself cannot be written, he is told that he is still signed in, and to close the app, open it again and sign out.
+
+- For a file that is closed, or that never opened and left nothing behind, there is nothing to close: steps 1, 3, 4 and 5.
+- An app killed before step 4 without that note starts signed in, with nothing lost.
 - A session that ends from outside cannot be put in this order. His file is taken away in the step in which the app hears of it, and closes once nothing holds it.
 
 ### His file
 
 | Call | Limit | Done | Failed | No answer in time | A late end |
 |---|---|---|---|---|---|
-| **Open** | 30 s | Shown, if he is the man of the moment. If not, closed | The opener says whether it closed what it had opened. If it did: `failed`. If it is not sure: as a close that failed | `failed`. The open goes on, and "Try again" shares it: a second handle is never opened beside it | Shown if he is the man of the moment, otherwise closed |
+| **Open** | 30 s | Shown, if he is the man of the moment. If not, closed | The opener says whether it closed what it had opened. If it did: `failed`. If it is not sure: as a close that failed | `failed until restart`, and no "Try again": it could only wait for the same open. The open goes on; a second handle is never opened beside it | Shown if he is the man of the moment, otherwise closed |
 | **Close** | 10 s where sign-out waits for it | The file may be opened again | It is not opened again in this run: `failed until restart` for him, and only for him | The app goes on; for him it is as failed until it ends | Done: if he is waiting for it, it opens |
 | **Anything asked of an open file**: his agreement, a set, a check, a journal entry | 10 s, then the file is `not answering` | | He is told "That did not save", as each page does today | Row 8. Nothing is told as failed, because it may still be stored. Nothing new is asked of the file | The file is `ready` again, his pages are as he left them, and each piece of work tells its own result |
 
-What his agreement needs of the file, one by one:
+That is for a file opened while the app runs. **At the start** a file that fails or passes its limit makes it a run with no file, as today (FNS-002), for a man signed in and for nobody. A handle that comes late then is closed.
+
+What his agreement needs of the file, one by one. The tables from here on say what is stored and tried again; what he sees follows from the state.
 
 | | Done | Failed |
 |---|---|---|
-| **Read** what it says | The terms state follows | `could not be read`. If he is past the terms in this run he stays where he is, nothing is sent, and it is read again at the next settle |
+| **Read** what it says | | Tried again as a record is, below. If he is past the terms already, he stays where he is |
 | **Write the note** (he agreed) | It is sent | "That did not save." Nothing is sent, and the phone's agreement is not kept either |
-| **Write that it is recorded** | `agreed` | The note stands, so it is still `owed` and nothing is sent. The next settle asks the server, finds the record there, and writes it then |
-| **Write the refusal** | `refused` or `refused again` | See [a refusal for good](#a-refusal-for-good) |
+| **Write that it is recorded** | | The note stands, so nothing is sent. Tried again as a record is: the server is asked, the record is there, and it is written then |
+| **Write the refusal** | | See [a refusal for good](#a-refusal-for-good) |
 
 ### His agreement on the server
 
 | Limit | Done | Refused for good | Failed | No answer in time | A late end |
 |---|---|---|---|---|---|
-| 10 s to write, 10 s to read back from the server | The file is told that it is recorded | See below | The note stands: `owed`. He goes on, nothing is sent, and it is tried again after 15 s and then at growing waits up to 5 minutes, at each return to the app and each start | As failed | Done or refused: the same as in time, for the man and the version it was asked for, whoever is signed in then. Failed: nothing |
+| 10 s to write, 10 s to read back from the server | The file is told that it is recorded | See below | The note stands and nothing is sent. Tried again after 15 s and then at growing waits up to 5 minutes, at each return to the app and each start | As failed | Done: if his file is open, it is told; if not, nothing, because the note is there and his next settle finds the record. Refused: kept for his uid (below), whoever is signed in then. Failed: nothing |
 
-- Firestore keeps one ordered queue of writes. A write that is still in it is not made a second time: the second would only wait behind the first. Instead each later try reads the record from the server. There: recorded. Not there: the note stands. A write that never ends is given up by a restart, which finds the note.
-- A read-back decides only together with a write the server has refused. Alone it can say "recorded" and never "refused".
-- A late refusal that comes after a later try found the record is not a refusal: the record is there.
+- Firestore keeps one ordered queue of writes. A write that is still in it is not made a second time: the second would only wait behind the first. Instead each later try reads the record from the server. There: recorded. Not there: the note stands.
+- If three tries have found the server without the record while the write has still not ended, Settings says so beside the agreement: "Your agreement has not been recorded yet. Close the app and open it again." A restart begins with the note and a new write.
+- **A write the server has denied is settled before anything else is asked for that version.** Only a read-back settles it: there, recorded; not there, refused. If the read-back does not answer, each later try is a read-back again and never a new write. So a refusal can not be passed over by a later write that the server would take.
+- A read-back alone can say "recorded" and never "refused".
 
 ### The phone's own agreement
 
@@ -164,7 +174,7 @@ What his agreement needs of the file, one by one:
 | **Read at the start** | 10 s. Failed or late: the run keeps nothing (FNS-002) |
 | **Kept** | 10 s. Done: the app opens. Failed: "That did not save. Try again." No answer: "The phone did not answer. Try again, or close the app and open it again." |
 
-Each save is a new file with the next number, made complete under another name first. The highest number that can be read is the agreement; older files are removed after a later one is in place, and at the start. So a save that hangs holds up no other, and one that lands late, even in its last step, has a lower number and changes nothing. The file of today's builds counts as number 0. When the current version is already recorded for his account and no mark is there, "I agree" only keeps the phone's agreement and asks the server nothing.
+Each save is a new file with the next number, made complete under another name first. The highest number that can be read is the agreement; older files are removed after a later one is in place, and at the start. So a save that hangs holds up no other. The app follows the same rule while it runs: its agreement is the highest number that was kept. A save that ends late after a later one was kept changes nothing; if the later one failed, the late one counts, and the page goes. The file of today's builds counts as number 0. When the current version is already recorded for his account and no mark is there, "I agree" only keeps the phone's agreement and asks the server nothing.
 
 ### Sending, from slice 6 on
 
@@ -185,7 +195,7 @@ Three changes, each one transaction:
 
 - **He agreed to v.** v joins the owed. If the mark is there, `agreed_after` is v, and the answer says so: this agreement is a renewal.
 - **v is recorded.** v leaves the owed. If v is the current version, it is `recorded`. If v is `agreed_after`, the mark and `agreed_after` go.
-- **v is refused for good.** v leaves the owed, and only v: each other version keeps its record to be made. The mark is there. `agreed_after` goes, whichever version it named: he agreed to that before this refusal, so it can not take this mark away.
+- **v is refused for good.** v leaves the owed, and only v: each other version keeps its record to be made. The mark is there. `agreed_after` goes, whichever version it named: he agreed to that before this refusal, so it can not take this mark away. In the run, too, a refusal ends what he agreed to before it: he is asked again.
 
 | The app dies after | When he signs in with the box ticked, the phone's agreement being current | When he agrees on the terms page |
 |---|---|---|
@@ -198,13 +208,13 @@ Three changes, each one transaction:
 | The server refused it, and the file has not taken that yet | The note is still there. The start asks the server again. Refused again: the mark is written. If the server now takes it, the record is made, and it is one he agreed to | The same, and he is asked again |
 | The mark took the note's place | The terms page asks at every start (K78) | The same |
 
-The last row but one is a limit of any design that keeps this in his file: when the file does not take the refusal and the app is then killed, nothing on the phone knows of it. Nothing is sent before the server has answered again.
+The last row but one is [an open question](#left-open): when his file does not take the refusal and the app is then killed, nothing on the phone knows of it.
 
 ### A refusal for good
 
 What the server said is a fact from the moment it is heard, whatever his file does next.
 
-- **Second or not** is settled before the request is made: the note's transaction says whether this agreement is a renewal, and the request carries that. So a refused renewal is `refused again` also when the file then takes nothing (K72).
+- **Second or not** is settled before the request is made. It is the second if he agreed again **in this run** after a refusal: the note's transaction says so, and the request carries it. So it is `refused again` also when the file then takes nothing (K72). A request made at a start for something he agreed to in an earlier run is not: a new start asks him once more, as K72's answer says.
 - **Kept until written.** `AccountSession` keeps the refusal for that uid until his file has it, also through a switch of account. While it is kept, nothing of his is sent.
 - **Written first.** A settle or an "I agree" that finds one unwritten writes it before anything else is asked. If that fails, nothing is sent, no note is written, and the state stays as it is. So a server that is out of reach afterwards cannot turn it into `owed`.
 - **Two facts, two ends.** The refusal still to be written ends when it is written. `refused again` ends when he has signed out. If he signs in again in the same run, a refusal not yet written is written first; then his new tick is a renewal, and its record takes the mark away (K92). If it still cannot be written, he is `refused` and the terms page asks him.
@@ -217,7 +227,7 @@ What the server said is a fact from the moment it is heard, whatever his file do
 - The same holds for each set, a finish, a check on Today, a journal entry and his plan.
 - **What did not save is not lost silently.** At a sign-out he is told before he is signed out (step 2). If his session ended from outside, `AccountSession` keeps for his uid that something did not save, and says so once when his file is next shown in this run. The next man is told nothing of it.
 - **Words he has typed and not saved** are on no file. They go with the pages, as when he closes the app.
-- **Rest alerts are of one owner.** Taking a file away takes back the alerts the phone holds for his rests. Requests to the phone's alerts run one behind the other across owners; an owner's request is dropped if his number has passed when its turn comes. The next owner's first look at the alerts takes back any that is not his, so one that could not be taken back goes then, or at the next start.
+- **Rest alerts are of one owner.** Taking a file away takes back the alerts the phone holds for his rests. Requests to the phone's alerts run one behind the other across owners, each waited for 5 s; an owner's request is dropped if his number has passed when its turn comes. One already on its way when he signs out is followed by the taking back, whenever it ends. Signing out waits 5 s for that and then goes on. The next owner's first look at the alerts takes back any that is not his. What is left: a phone whose alert service answers nothing at all can still show one alert, "Rest is over", after he signed out. The app has no other way to reach it.
 - **A to B to A:** his file is opened again only once its first handle is closed. If it never closes he sees row 6, then his file when it does, or row 7 if the close failed. B is not affected.
 - **Nothing of one man's is known of the next.** Terms, the box on the sign-in screen, pages and their stacks are of one owner's number. Kept by uid are only a refusal not yet written and that something did not save.
 - **The signed-out profile**, when a sign-in ends late, is one he may have gone on using. It follows the same rule: what he was saving is saved there. "Are these yours?" is slice 5's, and it looks at the profile once nothing holds it.
@@ -227,11 +237,11 @@ What the server said is a fact from the moment it is heard, whatever his file do
 Written before the code. The clock is controlled in all but the emulator's: a limit is passed, not waited for.
 
 1. **The table.** For each call, each outcome in time and each late end, with the session unchanged, moved to another man and back: the state, the screen and its buttons, the gate, and the exact calls made. The repository is one the test controls; it can hold back its answer for longer than every limit of the app and then refuse, which must be taken.
-2. **Sequences**, each step checked: a refusal the file does not take, then a settle out of reach, a settle in reach, an agreement and a second refusal, with both gates looked at each time; two versions owed, one refused, a third agreed, in both orders; A to B to A with a close that hangs, fails and ends; a session that moves while a file closes for sign-out; a second tap on everything that has one.
+2. **Sequences**, each step checked: a refusal the file does not take, then a settle out of reach, a settle in reach, an agreement and a second refusal, with both gates looked at each time; two versions owed, one refused, a third agreed, in both orders; A to B to A with a close that hangs, fails and ends; a session that ends while a file closes for sign-out; each way a sign-out cannot be finished, then the next start; a denied write whose read-back answers late; a second tap on everything that has one.
 3. **Kills.** After each stored step the database file is closed and opened from the disk and the app started on it. The offline case: opened again still offline, the note is there; the server back, one request, the note gone; opened once more, no request.
-4. **The whole app**, with its router and pages: a call held open while a second sign-in button is tapped, with uid, page and calls looked at; tabs and an open editor through a change of owner and back in one frame; a start with a delay at each of its steps, and a second try after each.
+4. **The whole app**, with its router, pages and real listeners: a session published before its call fails, ends late or ends well; a refusal the file does not take, with the words and buttons on the page; a call held open while a second sign-in button is tapped, with uid, page and calls looked at; tabs and an open editor through a change of owner and back in one frame; a start with a delay at each of its steps, and a second try after each.
 5. **Work in progress**, through the view model the page uses: the programme's reading held back, then the plan's, then the write, with a change of owner in each; both men's files opened again and read.
-6. **The adapter**: its limits; what it does with a late end; and every request it makes for an agreement, with its path and fields, refused ones too. On the emulator the record is read back: three fields and the server's time.
+6. **The adapter**: its limits; what it does with a late end; that nothing but its own sign-in changes who is signed in. In the shared-phone case every request that leaves the app is caught, refused ones too, whatever it is for: none holds the phone's agreement (its time is one that can be told from every other), and those for an agreement have exactly the path and fields they should. On the emulator the record is read back: three fields and the server's time.
 7. **The phone's agreement**: two saves with different times ending in both orders, with the first held in its last step; a kill after each step; opened again from the disk.
 
 ## The findings, and the rule that answers each
@@ -245,7 +255,7 @@ The last review had 13 High, 12 Medium and one Low. The Low is not about failure
 | H3 | One refusal deletes the other versions still owed | Only the refused version leaves; `agreed_after` says what takes the mark away; one transaction |
 | H4 | The terms page hides the refusal behind "did not save" | The page's words come from the state; a failed save is said beside it |
 | H5 | No limit on sign-in and create | 30 s; one at a time; what its late end does; a restart is the way on |
-| H6 | No limit on sign-out | 10 s for the file, 10 s for Auth; what he sees after each |
+| H6 | No limit on sign-out | 10 s for the file, 10 s for Auth; what cannot be finished is finished by the next start |
 | H7 | A hung save blocks every later save of the phone's agreement | Each save is its own numbered file |
 | H8 | The app acts for a session it was told of earlier | Follow takes no argument and asks directly before opening and before showing |
 | H9 | A failed close is taken for a closed file | Not opened again in this run, for that man only; the opener's own clean-up counts too |
@@ -266,9 +276,28 @@ The last review had 13 High, 12 Medium and one Low. The Low is not about failure
 | M11 | tasks.md ticks K100 and K101 as settled | The line now says what D15 settled; K100 and K101 have a line of their own |
 | M12 | requirements.md calls the terms unapproved and unbuilt | The section now says what is decided, what slice 2 builds and what is a proposal |
 
+## What the second review changed
+
+Its 16 High and 6 Medium, by what they were about. None of this has been reviewed.
+
+| About | Now |
+|---|---|
+| A sign-out whose file is not surely closed, or whose Auth step hangs or is asked twice | Finished by the next start, before any file is opened. No second call beside the first |
+| A sign-in that fails, or ends late, after the session already named him | The session decides. A late tick is used only where his file still shows nothing |
+| A denied write whose read-back is late; a write that never ends | Settled by a read-back before any new write; Settings says when to restart |
+| A late answer for a man who has gone | Done: his note stays for his next settle. Refused: kept for his uid |
+| Second refusal or not, after a restart and after an older version's late refusal | It counts only within one run, and any refusal ends what he agreed to before it |
+| A failed read for a man already past the terms | He stays where he is; whether he is past them is a fact of the state |
+| Retries of what fails in his file | On the same schedule as the server's |
+| An open that never ends; files that fail at the start | No "Try again" that can only wait; the start's rule is FNS-002's |
+| A late save of the phone's agreement | The highest number kept is the agreement, on the disk and in the run |
+| Rest alerts the phone does not take back | Waited for 5 s; what is left is said plainly |
+| Unsent work that changes while he signs out; unsent work that cannot be counted | Counted again after the last save; the second is an open question |
+| A refusal that is lost with the app | An open question |
+| Labels in the call tables that said what the state should | Gone: only the list of terms states says it |
+
 ## Left open
 
-What the terms page offers when his own file cannot be opened: record [`2026-12-10-s4a-terms-page-when-his-file-cannot-be-opened`](../../decisions/2026-12-10-s4a-terms-page-when-his-file-cannot-be-opened.md). Built for now: choice A, "Sign out of this phone". What each other choice would change here:
-
-- **B, "Try again" in its place.** Row 3 of the terms table, and rows 6 and 7 of the screens, lose "Sign out". For `failed`, "Try again" is the open that exists. For `failed until restart`, `not answering` and `none for this run` a try in the same run is not safe or not possible, so the words are "Close the app and open it again".
-- **C, both.** The same "Try again" for `failed`, beside "Sign out".
+- **What the terms page offers when his own file cannot be opened**: record [`2026-12-10-s4a-terms-page-when-his-file-cannot-be-opened`](../../decisions/2026-12-10-s4a-terms-page-when-his-file-cannot-be-opened.md). For now: choice A, "Sign out of this phone". B and C both need a "Try again". For `failed` that is the open that exists. For `none for this run`, which is how a start with a broken file ends, it needs an open that can replace the run's store after the start, which A does not: the cost the record names. For `failed until restart` and `not answering` no choice can offer a try, only closing the app; under B that is then all the page offers.
+- **A refusal the phone could not store before it was closed**: record [`2026-12-26-s4a-a-refusal-the-phone-could-not-store`](../../decisions/2026-12-26-s4a-a-refusal-the-phone-could-not-store.md). For now: choice A, the start asks the server again. B adds one small file, written when his own does not take the refusal.
+- **Signing out when what is unsent cannot be counted**: record [`2026-12-26-s4a-signing-out-when-unsent-cannot-be-counted`](../../decisions/2026-12-26-s4a-signing-out-when-unsent-cannot-be-counted.md). It waits for the slice with the outbox (6); slice 2 sends nothing.
