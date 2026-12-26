@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forged_and_sent/src/app/open_local_store_native.dart';
+import 'package:forged_and_sent/src/core/local_date.dart';
 import 'package:forged_and_sent/src/features/settings/data/settings_repository.dart';
 import 'package:forged_and_sent/src/storage/app_database.dart';
 
@@ -34,6 +35,46 @@ void main() {
       await settings.markRestAlertAsked();
       await settings.setShowPreviewPoints(false);
       expect(await settings.restAlertAsked(), isTrue);
+      expect(await settings.watchShowPreviewPoints().first, isFalse);
+    });
+
+    test('the full-day dialog was never shown on a new install, and then was '
+        'shown on the days marked, the last three of them, apart from the '
+        'other settings', () async {
+      final settings = await create();
+      const first = LocalDate(2026, 11, 15);
+      expect(await settings.fullDayShownOn(first), isFalse);
+      await settings.markFullDayShown(first);
+      await settings.markFullDayShown(first.addDays(1));
+      // Marked again, it is one day and not two.
+      await settings.markFullDayShown(first.addDays(1));
+      await settings.markFullDayShown(first.addDays(2));
+      for (var ago = 0; ago < 3; ago++) {
+        expect(await settings.fullDayShownOn(first.addDays(ago)), isTrue);
+      }
+      await settings.markFullDayShown(first.addDays(3));
+      expect(await settings.fullDayShownOn(first), isFalse);
+      expect(await settings.fullDayShownOn(first.addDays(3)), isTrue);
+      expect(await settings.restAlertAsked(), isFalse);
+      expect(await settings.watchShowPreviewPoints().first, isFalse);
+    });
+
+    test('the first orders: not asked on a new install, then his, then gone '
+        'for good, apart from the other settings', () async {
+      final settings = await create();
+      expect(await settings.watchFirstOrdersGone().first, isNull);
+      await settings.markFirstOrdersOpen();
+      expect(await settings.watchFirstOrdersGone().first, isFalse);
+      final heard = expectLater(
+        settings.watchFirstOrdersGone(),
+        emitsThrough(isTrue),
+      );
+      await settings.markFirstOrdersGone();
+      await settings.markFirstOrdersGone();
+      await settings.markFirstOrdersOpen();
+      await heard;
+      expect(await settings.watchFirstOrdersGone().first, isTrue);
+      expect(await settings.restAlertAsked(), isFalse);
       expect(await settings.watchShowPreviewPoints().first, isFalse);
     });
   }

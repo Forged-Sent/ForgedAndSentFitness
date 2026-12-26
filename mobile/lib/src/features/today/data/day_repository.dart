@@ -25,8 +25,8 @@ abstract interface class DayRepository {
   /// target is the state the box already has is not stored.
   Future<RecordOutcome> record(CompletionEvent event);
 
-  /// Every stored event for one box on one day, oldest first. For tests and
-  /// for later sync; no screen reads it.
+  /// Every stored event for one box on one day, oldest first. Today asks
+  /// it whether a box is still checked, and when a workout was finished.
   Future<List<CompletionEvent>> eventsFor(
     String ownerId,
     LocalDate day,

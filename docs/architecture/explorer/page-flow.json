@@ -495,6 +495,23 @@
       ]
     },
     {
+      "id": "today-ring-not-active",
+      "type": "decision",
+      "label": "What Today's ring counts while five boxes are not active yet",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: only the boxes he can check; all seven, with a full day still marked; or all seven, with no full day until all are active.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-15-today-ring-counts-boxes-not-active-yet.md",
+      "family": "Today (FNS-002 section): questions open in the proposal",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-15-today-ring-counts-boxes-not-active-yet.md"
+        }
+      ]
+    },
+    {
       "id": "c-today-complete",
       "type": "decision",
       "label": "What Today does when every box is checked, and which boxes count",
@@ -516,7 +533,7 @@
       "type": "decision",
       "label": "Today's remaining cards and boxes: a proposed section of FNS-002, not approved",
       "waitingOn": "maintainer-approval",
-      "detail": "Proposed section of FNS-002 for the cards and boxes S1 left out. Eight questions in it are open records: the My Creed box, first orders, habits of his own, grace after a missed day, sitting out a week, the Sabbath weigh-in, the Sabbath photos box, and what a full day does and which boxes count. Proposed without a question: the Stand Firm creed card, from bundled scripture under Q7. Nothing in it reaches a group read or a sync; the phone's own backup copies it, as it copies the journal. Hydrate and Calories are FNS-011's, Rally Call FNS-012's, Steps c-steps'. Approve the section or change it once they are answered.",
+      "detail": "Proposed section of FNS-002 for the cards and boxes S1 left out. First orders, grace after a missed day and what a full day does are decided and built. The My Creed box, habits of his own and sitting out a week are decided and not built. The Sabbath weigh-in and the Sabbath photos box are open records. Proposed without a question: the Stand Firm creed card, from bundled scripture under Q7. Nothing in it reaches a group read or a sync; the phone's own backup copies it, as it copies the journal. Hydrate and Calories are FNS-011's, Rally Call FNS-012's, Steps c-steps'. Approve the section or change it once they are answered.",
       "prompts": [
         "p17",
         "p15"
@@ -2406,10 +2423,19 @@
         },
         {
           "label": "First orders",
-          "state": "remaining",
+          "state": "built",
           "blockedBy": [
-            "c-today",
             "c-today-orders"
+          ],
+          "note": "Choice A of the record, decided on 2026-12-26.",
+          "work": [
+            "First orders for a new man"
+          ],
+          "tests": [
+            {
+              "path": "mobile/test/features/today/first_orders_test.dart",
+              "contains": "a new man on a lifting day sees both steps above his boxes, "
+            }
           ]
         },
         {
@@ -2436,11 +2462,20 @@
           ]
         },
         {
-          "label": "Grace card, and the 'Own it' reset it opens",
-          "state": "remaining",
+          "label": "A line of grace after a missed day",
+          "state": "built",
           "blockedBy": [
-            "c-today",
             "c-today-grace"
+          ],
+          "note": "Choice A of the record, decided on 2026-12-26. No reset of the streak.",
+          "work": [
+            "A line of grace after a missed day"
+          ],
+          "tests": [
+            {
+              "path": "mobile/test/features/today/grace_test.dart",
+              "contains": "the day after a missed day: the line with its verse, BSB "
+            }
           ]
         },
         {
@@ -2469,10 +2504,20 @@
         },
         {
           "label": "Mission-complete dialog",
-          "state": "remaining",
+          "state": "built",
           "blockedBy": [
-            "c-today",
-            "c-today-complete"
+            "c-today-complete",
+            "today-ring-not-active"
+          ],
+          "note": "Choice A of the record, decided on 2026-12-26. What the ring counts beside it is still an open record.",
+          "work": [
+            "A full day on Today"
+          ],
+          "tests": [
+            {
+              "path": "mobile/test/features/today/full_day_test.dart",
+              "contains": "on a rest day Amen alone makes it"
+            }
           ]
         }
       ],
@@ -2503,6 +2548,10 @@
         "mobile/test/features/today/today_golden_test.dart",
         "mobile/test/features/today/streak_test.dart",
         "mobile/test/features/today/drift_day_repository_test.dart",
+        "mobile/test/features/today/full_day_test.dart",
+        "mobile/test/features/today/grace_test.dart",
+        "mobile/test/features/today/first_orders_test.dart",
+        "mobile/test/features/today/today_features_together_test.dart",
         "mobile/integration_test/restart_1_complete_test.dart",
         "mobile/integration_test/restart_2_verify_test.dart",
         "mobile/test/app/largest_text_sizes_test.dart"
@@ -2533,6 +2582,21 @@
           "kind": "rules",
           "label": "Streak rule",
           "path": "mobile/lib/src/features/today/domain/streak.dart"
+        },
+        {
+          "kind": "rules",
+          "label": "Full day",
+          "path": "mobile/lib/src/features/today/domain/full_day.dart"
+        },
+        {
+          "kind": "rules",
+          "label": "Line of grace",
+          "path": "mobile/lib/src/features/today/domain/grace.dart"
+        },
+        {
+          "kind": "rules",
+          "label": "First orders",
+          "path": "mobile/lib/src/features/today/domain/first_orders.dart"
         },
         {
           "kind": "rules",
