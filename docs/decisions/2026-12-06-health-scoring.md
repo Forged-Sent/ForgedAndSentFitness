@@ -13,6 +13,7 @@ code: Steps-Q1
 option: C
 proposed_by: sfcsmithc-afk
 answer_number: 314
+updated: FNS-021, FNS-006, docs/decisions/2026-10-27-private-data-is-never-a-scoring-input-by-default.md
 ---
 
 ## Question

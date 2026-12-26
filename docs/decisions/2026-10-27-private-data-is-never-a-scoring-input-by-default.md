@@ -23,7 +23,7 @@ Asked in conversation on 2026-12-07 whether this was his rule as written, the ma
 
 ## Consequences
 
-- No score, point or bonus is computed from a man's private data. A later decision of his may make an exception for data it names; none has.
+- No score, point or bonus is computed from a man's private data. A later decision of his may make an exception for data it names. One has: record [`2026-12-06-health-scoring`](2026-12-06-health-scoring.md) (decided 2026-12-26) lets the server score his daily step count and Steps check, with a cap.
 - This record does not say which data is private. `AGENTS.md` names private prayers, reflections, nutrition, injuries and body measurements, and each contract marks what it keeps as his alone.
 - It says nothing about whether private data is shown to his group or synced. Those are asked in their own records.
 - S4b's rule set (FNS-006) is bound by it. The proposed steps and health contract (FNS-021), its open question on health scoring (`2026-12-06-health-scoring`) and the Atlas cite this record, from the batch pull request #153.
