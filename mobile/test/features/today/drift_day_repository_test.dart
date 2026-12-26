@@ -3,11 +3,13 @@ import 'dart:io';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forged_and_sent/src/app/open_local_store_native.dart';
+import 'package:forged_and_sent/src/core/local_date.dart';
 import 'package:forged_and_sent/src/features/today/data/drift_day_repository.dart';
 import 'package:forged_and_sent/src/features/today/domain/completion_event.dart';
 import 'package:forged_and_sent/src/storage/app_database.dart';
 import 'package:forged_and_sent/src/storage/native_storage.dart';
 
+import '../../support/event_ids.dart';
 import 'day_repository_contract.dart';
 
 /// A folder that is deleted when the test ends.
@@ -28,6 +30,62 @@ void main() {
     });
   });
 
+  // H4. A box whose event names the arrival shows the same before and after,
+  // so its row is taken away here: it is back only if the box was worked
+  // out again.
+  for (final (label, owner, on, item) in <(String, String, LocalDate, String)>[
+    ('another date', ownerA, nov13, devotional),
+    ('another item', ownerA, nov12, DayItems.workout),
+    ('another owner', ownerB, nov12, devotional),
+  ]) {
+    test('a late arrival: the box of $label that names it is worked out '
+        'again (H4)', () async {
+      final database = AppDatabase(NativeDatabase.memory());
+      addTearDown(database.close);
+      final days = DriftDayRepository(database);
+      String uuid(String short) =>
+          '00000000-0000-4000-8000-${short.padLeft(12, '0')}';
+      CompletionEvent event(
+        String id,
+        int chain,
+        bool done, {
+        String? replaces,
+        String by = ownerA,
+        LocalDate day = nov12,
+        String box = devotional,
+      }) => CompletionEvent(
+        id: uuid(id),
+        ownerId: by,
+        day: day,
+        item: box,
+        done: done,
+        tappedAtUtc: DateTime.utc(2026, 11, 12, 13),
+        utcOffset: Duration.zero,
+        replacesEventId: replaces == null ? null : uuid(replaces),
+        chainLength: chain,
+      );
+      await days.storeArrived(owner, [
+        event('c0', 1, true, by: owner, day: on, box: item),
+        event('c1', 2, false, replaces: 'a', by: owner, day: on, box: item),
+      ]);
+      // A box that names nothing of the arrival is left alone.
+      await days.storeArrived(ownerA, [
+        event('d0', 1, true, day: const LocalDate(2026, 11, 20)),
+      ]);
+      await database.delete(database.dayStates).go();
+
+      await days.storeArrived(ownerA, [event('a', 1, true)]);
+      final box = (await days.watchDay(owner, on).first).items[item];
+      expect(box?.latestEventId, uuid('c0'));
+      expect(box?.done, isTrue);
+      expect(
+        (await days.watchDay(ownerA, const LocalDate(2026, 11, 20)).first)
+            .items,
+        isEmpty,
+      );
+    });
+  }
+
   group('DriftDayRepository on a real SQLite file', () {
     test(
       'complete, close the database, reopen: still complete (P05 acceptance 1)',
@@ -38,7 +96,7 @@ void main() {
         expect(first.days.durable, isTrue);
 
         await first.days.record(
-          amen('e1', DateTime(2026, 11, 12, 6, 30), owner: ownerId),
+          amen(eid('e1'), DateTime(2026, 11, 12, 6, 30), owner: ownerId),
         );
         await first.close();
 
@@ -62,7 +120,7 @@ void main() {
       final folder = await temporaryFolder();
       final first = await openLocalStoreIn(folder, background: false);
       final event = amen(
-        'e1',
+        eid('e1'),
         DateTime(2026, 11, 12, 6, 30),
         owner: first.ownerId,
       );
@@ -84,14 +142,14 @@ void main() {
       final first = await openLocalStoreIn(folder, background: false);
       final ownerId = first.ownerId;
       await first.days.record(
-        amen('e1', DateTime(2026, 11, 12, 6, 30), owner: ownerId),
+        amen(eid('e1'), DateTime(2026, 11, 12, 6, 30), owner: ownerId),
       );
       await first.close();
 
       final reopened = await openLocalStoreIn(folder, background: false);
       addTearDown(reopened.close);
       await reopened.days.record(
-        amen('e2', DateTime(2026, 11, 13, 6, 30), owner: ownerId),
+        amen(eid('e2'), DateTime(2026, 11, 13, 6, 30), owner: ownerId),
       );
 
       final one = await reopened.days.watchDay(ownerId, nov12).first;
@@ -111,7 +169,7 @@ void main() {
       addTearDown(database.close);
       final repository = DriftDayRepository(database);
 
-      await repository.record(amen('e1', DateTime(2026, 11, 12, 6, 30)));
+      await repository.record(amen(eid('e1'), DateTime(2026, 11, 12, 6, 30)));
 
       final events = await database.select(database.completionEvents).get();
       final states = await database.select(database.dayStates).get();
@@ -141,7 +199,7 @@ void main() {
         );
 
         await expectLater(
-          repository.record(amen('e1', DateTime(2026, 11, 12, 6, 30))),
+          repository.record(amen(eid('e1'), DateTime(2026, 11, 12, 6, 30))),
           throwsA(anything),
         );
 
@@ -174,11 +232,17 @@ void main() {
         final idB = await loadOrCreateLocalProfileId(b);
 
         expect(idA, isNot(idB));
+        // Each opens its own store: the file is named for the install's own
+        // id, so the two names differ whatever folder they are in.
+        for (final folder in [a, b]) {
+          final store = await openLocalStoreIn(folder, background: false);
+          addTearDown(store.close);
+          await store.days.watchDay(store.ownerId, nov12).first;
+        }
+        expect(File('${a.path}/forged_$idA.sqlite').existsSync(), isTrue);
+        expect(File('${b.path}/forged_$idB.sqlite').existsSync(), isTrue);
         expect(databaseFileFor(a, idA).path, endsWith('forged_$idA.sqlite'));
-        expect(
-          databaseFileFor(a, idA).path,
-          isNot(databaseFileFor(a, idB).path),
-        );
+        expect(databaseFileFor(b, idB).path, endsWith('forged_$idB.sqlite'));
       },
     );
 

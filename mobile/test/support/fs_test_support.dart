@@ -28,6 +28,8 @@ import 'package:forged_and_sent/src/features/workout/data/workout_library.dart';
 import 'package:forged_and_sent/src/features/workout/domain/workout_session.dart';
 import 'package:forged_and_sent/src/features/workout/presentation/workout_page.dart';
 
+import 'event_ids.dart';
+
 /// The size the prototype reference screenshots were taken at.
 const Size phone = Size(390, 844);
 
@@ -667,7 +669,7 @@ Future<AppHarness> pumpApp(
         clockProvider.overrideWithValue(harness.clock),
         if (restAlerts != null)
           restAlertsProvider.overrideWithValue(restAlerts),
-        eventIdProvider.overrideWithValue(() => 'e${++issued}'),
+        eventIdProvider.overrideWithValue(() => eid('e${++issued}')),
         devotionalLibraryProvider.overrideWith(
           (ref) async => library ?? loadBundledLibrary(),
         ),

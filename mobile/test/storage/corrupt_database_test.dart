@@ -9,6 +9,7 @@ import 'package:forged_and_sent/src/features/today/domain/completion_event.dart'
 import 'package:forged_and_sent/src/features/today/presentation/today_page.dart';
 import 'package:forged_and_sent/src/storage/native_storage.dart';
 
+import '../support/event_ids.dart';
 import '../support/fs_test_support.dart';
 
 /// A folder that is deleted when the test ends.
@@ -90,7 +91,7 @@ void main() {
         final first = await openLocalStoreIn(folder, background: false);
         await first.days.record(
           CompletionEvent.complete(
-            id: 'e1',
+            id: eid('e1'),
             ownerId: first.ownerId,
             item: DayItems.devotional,
             tappedAt: DateTime(2026, 11, 12, 6, 30),
