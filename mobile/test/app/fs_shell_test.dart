@@ -362,6 +362,10 @@ void main() {
     // and the button there opens the status page.
     await semanticsTap(tester, heroButton(FsHeroActionKind.profile));
     expect(find.byType(SettingsPage), findsOneWidget);
+    // Since S4a slice 2 the button is below the Account and Legal cards: a
+    // screen reader scrolls to it, as this does, before it activates it.
+    await tester.ensureVisible(find.widgetWithText(FsButton, 'BUILD STATUS'));
+    await tester.pumpAndSettle();
     await semanticsTap(tester, find.widgetWithText(FsButton, 'BUILD STATUS'));
     expect(find.byType(FoundationHomeScreen), findsOneWidget);
 

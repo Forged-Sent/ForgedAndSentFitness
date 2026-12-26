@@ -80,6 +80,24 @@ abstract final class ShellDestinations {
   /// The developer status page, opened from Settings.
   static const String statusPath = '/today/settings/status';
 
+  /// The first-launch terms page (FNS-005, S4a-Q1). It stands before the
+  /// shell and every tab: nothing else is reached until he agrees.
+  static const String termsPath = '/terms';
+
+  /// The status page when no file could be opened at the start and
+  /// someone is signed in: outside the tabs, and all the app shows him.
+  static const String noStoragePath = '/no-storage';
+
+  /// Sign-in, opened from Settings while nobody is signed in.
+  static const String signInPath = '/today/settings/sign-in';
+
+  /// Email sign-in, opened from the sign-in screen with the terms box ticked.
+  static const String emailSignInPath = '/today/settings/sign-in/email';
+
+  /// Create an account, opened from email sign-in.
+  static const String createAccountPath =
+      '/today/settings/sign-in/email/create';
+
   static const ShellDestination today = ShellDestination(
     label: 'Today',
     path: todayPath,

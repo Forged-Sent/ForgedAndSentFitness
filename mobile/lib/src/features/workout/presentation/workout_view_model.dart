@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../app/active_store.dart';
 import '../../../app/local_store.dart';
 import '../../../core/clock.dart';
 import '../../../core/date_text.dart';
@@ -191,6 +192,14 @@ class WorkoutView {
 /// "That did not save", and Finish waits for it, as it would on the page
 /// that made the change. See [failed].
 class WorkoutWrites {
+  /// [hold] keeps the store the writes go to open until each has had its
+  /// turn, even if the app moves to another owner's store meanwhile (see
+  /// `ActiveStore.hold`): a change he made before his session ended is
+  /// stored in his own file, not lost.
+  WorkoutWrites([Future<bool> Function(Future<bool> Function() work)? hold])
+    : _hold = hold;
+
+  final Future<bool> Function(Future<bool> Function() work)? _hold;
   final Map<LocalDate, Future<void>> _waiting = <LocalDate, Future<void>>{};
 
   /// For each session, by its id, the changes to its sets whose last
@@ -220,7 +229,7 @@ class WorkoutWrites {
     String? change,
     String? sessionId,
   }) {
-    final result = settled(day)
+    Future<bool> run() => settled(day)
         .then((_) => write())
         .then<bool>((_) => true, onError: (Object _) => false)
         .then((bool saved) {
@@ -238,6 +247,8 @@ class WorkoutWrites {
           }
           return saved;
         });
+    final hold = _hold;
+    final result = hold == null ? run() : hold(run);
     late final Future<void> last;
     last = result.then<void>((_) {
       // Nothing was queued behind this one: the queue is empty again.
@@ -329,9 +340,18 @@ abstract final class SetChange {
 /// The one [WorkoutWrites] of the store in use. It outlives every workout
 /// page; see [WorkoutWrites] for why.
 final workoutWritesProvider = Provider<WorkoutWrites>((ref) {
-  // The queues are of the writes to this store.
-  ref.watch(localStoreProvider);
-  return WorkoutWrites();
+  // The queues are of the writes to this store, which each write holds open
+  // until it has had its turn.
+  final store = ref.watch(localStoreProvider);
+  ActiveStore? stores;
+  try {
+    stores = ref.read(activeStoreProvider.notifier);
+  } catch (_) {
+    // A test that gives the store directly has no coordinator to hold it.
+  }
+  final coordinator = stores;
+  if (coordinator == null) return WorkoutWrites();
+  return WorkoutWrites((work) => coordinator.hold(store, work));
 });
 
 /// What asking the store to remove a set did.
