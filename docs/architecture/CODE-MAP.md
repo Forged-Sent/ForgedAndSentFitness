@@ -299,6 +299,7 @@ flowchart LR
     N61 --> N20
     N61 --> N62
     N61 --> N63
+    N62 --> N20
     N62 --> N63
     N62 --> N89
     N64 --> N18
@@ -472,6 +473,7 @@ flowchart LR
 ### mobile/lib/src/alerts/devotional_reminders.dart
 
 - fn allowed()
+- fn onTime()
 - fn ask()
 - fn schedule()
 - fn takeBack()
@@ -484,9 +486,11 @@ flowchart LR
 ### mobile/lib/src/alerts/local_notification_devotional_reminders.dart
 
 - class LocalNotificationDevotionalReminders
+- fn _isOne()
 - fn supported()
 - fn outlivesRestart()
 - fn allowed()
+- fn onTime()
 - fn ask()
 - fn schedule()
 - fn takeBack()
@@ -930,6 +934,7 @@ flowchart LR
 - fn sync()
 - fn dispose()
 - fn _sync()
+- fn _takeBack()
 - fn _say()
 
 ### mobile/lib/src/features/settings/data/settings_repository.dart
@@ -941,6 +946,8 @@ flowchart LR
 - fn watchDevotionalReminder()
 - fn devotionalReminder()
 - fn setDevotionalReminder()
+- fn remindedThrough()
+- fn setRemindedThrough()
 - class DriftSettingsRepository
 - class MemorySettingsRepository
 

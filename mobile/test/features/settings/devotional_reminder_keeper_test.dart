@@ -157,7 +157,13 @@ void main() {
   test('on the morning the clocks change the reminder keeps its time on his '
       'clock', () async {
     // New York goes back an hour on Sunday, November 1, 2026.
-    clock.time = DateTime(2026, 10, 30, 12);
+    clock.time = tz.TZDateTime(
+      tz.getLocation('America/New_York'),
+      2026,
+      10,
+      30,
+      12,
+    );
     await keeper(timeOn: _in('America/New_York')).change(_atSix);
 
     expect(phone.moments.take(4), <DateTime>[
@@ -171,7 +177,13 @@ void main() {
   test('a time the clocks skip is given once that day, and not left '
       'out', () async {
     // New York goes from two to three on Sunday, March 14, 2027.
-    clock.time = DateTime(2027, 3, 13, 12);
+    clock.time = tz.TZDateTime(
+      tz.getLocation('America/New_York'),
+      2027,
+      3,
+      13,
+      12,
+    );
     await keeper(
       timeOn: _in('America/New_York'),
     ).change(_atSix.copyWith(hour: 2, minute: 30));
@@ -189,11 +201,12 @@ void main() {
     final kept = keeper(
       timeOn: (day, hour, minute) => _in(zone)(day, hour, minute),
     );
-    clock.time = DateTime(2026, 11, 10, 15);
+    clock.time = tz.TZDateTime(tz.getLocation(zone), 2026, 11, 10, 15);
     await kept.change(_atSix);
     expect(phone.moments.first, DateTime.utc(2026, 11, 11, 13));
 
     zone = 'Europe/Berlin';
+    clock.time = tz.TZDateTime.from(clock.time, tz.getLocation(zone));
     await kept.sync();
 
     expect(phone.moments, hasLength(30));
@@ -212,6 +225,7 @@ void main() {
     expect(phone.scheduled, 30);
 
     clock.time = DateTime(2026, 11, 11, 7);
+    phone.deliver(clock.time);
     await kept.sync();
     expect(phone.scheduled, 31);
     expect(phone.moments.last, DateTime(2026, 12, 11, 6).toUtc());
@@ -270,16 +284,164 @@ void main() {
     expect(phone.waitingAt, isEmpty);
   });
 
-  test('its numbers are never a rest alert\'s, and thirty days running have '
-      'thirty', () {
+  test(
+    'reminded in Berlin at six, then in New York before six on the same '
+    'day: not a second time that day, also after the app was closed',
+    () async {
+      var zone = 'Europe/Berlin';
+      DateTime at(int day, int hour) =>
+          tz.TZDateTime(tz.getLocation(zone), 2026, 11, day, hour);
+      DateTime phoneTimeHere(LocalDate day, int hour, int minute) =>
+          _in(zone)(day, hour, minute);
+      clock.time = at(10, 15);
+      await keeper(timeOn: phoneTimeHere).change(_atSix);
+      clock.time = at(11, 7);
+      expect(phone.deliver(clock.time), DateTime.utc(2026, 11, 11, 5));
+
+      zone = 'America/New_York';
+      clock.time = at(11, 4);
+      await keeper(timeOn: phoneTimeHere).sync();
+
+      expect(phone.moments.first, DateTime.utc(2026, 11, 12, 11));
+      expect(phone.moments, hasLength(30));
+    },
+  );
+
+  test('reminded at six, he sets it to a time later that day: that is new, '
+      'and it comes today', () async {
+    final kept = keeper();
+    await kept.change(_atSix);
+    clock.time = DateTime(2026, 11, 11, 7);
+    phone.deliver(clock.time);
+
+    await kept.change(_atSix.copyWith(hour: 20));
+
+    expect(phone.moments.first, DateTime(2026, 11, 11, 20).toUtc());
+  });
+
+  test('the phone is late with today\'s and he opens the app first: it still '
+      'comes, and the row behind it is full', () async {
+    final kept = keeper();
+    await kept.change(_atSix);
+    clock.time = DateTime(2026, 11, 11, 6, 1);
+
+    await kept.sync();
+    await keeper().sync();
+
+    expect(phone.waitingAt, hasLength(31));
+    expect(phone.deliver(clock.time), DateTime(2026, 11, 11, 6).toUtc());
+
+    // The next day it is over, given or not.
+    clock.time = DateTime(2026, 11, 12, 5);
+    await kept.sync();
+    expect(phone.moments.first, DateTime(2026, 11, 12, 6).toUtc());
+    expect(phone.waitingAt, hasLength(30));
+  });
+
+  test('one the phone never gave is taken back the next day', () async {
+    final kept = keeper();
+    await kept.change(_atSix);
+    clock.time = DateTime(2026, 11, 12, 5);
+
+    await kept.sync();
+
+    expect(phone.moments.first, DateTime(2026, 11, 12, 6).toUtc());
+    expect(phone.waitingAt, hasLength(30));
+  });
+
+  test('turned off and the phone will not take one of them back: the others '
+      'go, he is told, and that one is tried again', () async {
+    final kept = keeper();
+    await kept.change(_atSix);
+    final stubborn = phone.waitingAt.keys.first;
+    phone.refusesToTakeBack.add(stubborn);
+
+    await kept.change(_atSix.copyWith(on: false));
+    expect(phone.waitingAt.keys, <int>[stubborn]);
+    expect(await kept.watchTrouble().first, ReminderTrouble.phoneFailed);
+
+    phone.refusesToTakeBack.clear();
+    await kept.sync();
+    expect(phone.waitingAt, isEmpty);
+    expect(await kept.watchTrouble().first, ReminderTrouble.none);
+  });
+
+  test('another time, and the phone will not take it for tomorrow: none '
+      'comes tomorrow at the old time, he is told, and it is given at the '
+      'next chance', () async {
+    final kept = keeper();
+    await kept.change(_atSix);
+    final tomorrow = DevotionalReminderKeeper.numberOf(
+      LocalDate.of(DateTime(2026, 11, 11)),
+    );
+    phone.refusesToSet.add(tomorrow);
+
+    await kept.change(_atSix.copyWith(hour: 7));
+    expect(phone.waitingAt, isNot(contains(tomorrow)));
+    expect(phone.moments.first, DateTime(2026, 11, 12, 7).toUtc());
+    expect(await kept.watchTrouble().first, ReminderTrouble.phoneFailed);
+
+    phone.refusesToSet.clear();
+    await kept.sync();
+    expect(phone.moments.first, DateTime(2026, 11, 11, 7).toUtc());
+    expect(await kept.watchTrouble().first, ReminderTrouble.none);
+  });
+
+  test('once he lets the app set exact alarms, those that wait are set '
+      'again', () async {
+    final kept = keeper();
+    await kept.change(_atSix);
+
+    phone.exact = true;
+    await kept.sync();
+    expect(phone.scheduled, 60);
+
+    await kept.sync();
+    expect(phone.scheduled, 60);
+  });
+
+  test('on already and turned off in the phone\'s settings: another time '
+      'asks him nothing and is kept', () async {
+    final kept = keeper();
+    await kept.change(_atSix);
+    phone
+      ..permitted = false
+      ..answer = false;
+
+    expect(await kept.change(_atSix.copyWith(hour: 7)), ReminderChange.done);
+
+    expect(phone.asks, 1);
+    expect((await settings.devotionalReminder()).hour, 7);
+    expect(await kept.watchTrouble().first, ReminderTrouble.notAllowed);
+  });
+
+  test('asked here, the rest timer does not ask for the same permission by '
+      'itself', () async {
+    phone.answer = false;
+    await keeper().change(_atSix);
+
+    expect(await settings.restAlertAsked(), isTrue);
+  });
+
+  test('the phone\'s own time is his clock\'s', () {
+    // This computer's zone. A night on which its clocks change is not
+    // tested: the test cannot choose the zone Dart itself uses.
+    final at = phoneTime(LocalDate.of(DateTime(2026, 11, 11)), 6, 5);
+
+    expect(at.isUtc, isTrue);
+    expect(at.toLocal(), DateTime(2026, 11, 11, 6, 5));
+  });
+
+  test('its numbers are never a rest alert\'s, and today and the thirty days '
+      'after it have one each', () {
     final numbers = <int>{
-      for (var n = 0; n < 30; n++)
+      for (var n = 0; n < 31; n++)
         DevotionalReminderKeeper.numberOf(
           LocalDate.of(DateTime(2026, 12, 20 + n)),
         ),
     };
 
-    expect(numbers, hasLength(30));
+    expect(numbers, hasLength(31));
     expect(numbers.every((int id) => id < 0), isTrue);
   });
 
@@ -296,6 +458,9 @@ void main() {
       const DevotionalReminder(),
     );
     await first.settings.setDevotionalReminder(set);
+    await first.settings.setRemindedThrough(
+      LocalDate.of(DateTime(2026, 12, 9)),
+    );
     await first.close();
 
     final second = await openLocalStoreIn(folder, background: false);
@@ -303,6 +468,9 @@ void main() {
 
     expect(await second.settings.watchDevotionalReminder().first, set);
     expect(await second.settings.watchShowPreviewPoints().first, isFalse);
+    expect('${await second.settings.remindedThrough()}', '2026-12-09');
+    await second.settings.setDevotionalReminder(set.copyWith(hour: 6));
+    expect(await second.settings.remindedThrough(), isNull);
   });
 
   test('a stored value it cannot read is a reminder that is off', () {

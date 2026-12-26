@@ -25,8 +25,8 @@ abstract final class ReminderText {
       'Your phone does not let this app notify you, so the reminder stays '
       'off. Allow notifications for it in your phone’s settings first.';
   static const String notAllowed =
-      'Notifications for this app are off in your phone’s settings, so no '
-      'reminder comes.';
+      'This reminder is turned off in your phone’s notification settings, '
+      'so none comes.';
   static const String phoneFailed =
       'Your phone did not take this change. Close the app and open it again.';
 }

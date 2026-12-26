@@ -591,6 +591,25 @@ class FakeReminders implements DevotionalReminders {
   /// When true, the phone takes no reminder and takes none back.
   bool broken = false;
 
+  /// Numbers the phone alone takes no reminder for, and takes none back for.
+  final Set<int> refusesToSet = <int>{};
+  final Set<int> refusesToTakeBack = <int>{};
+
+  /// Whether the phone may give them exactly at their moment.
+  bool exact = false;
+
+  /// His phone gives the reminder that waits longest, if its moment has come
+  /// by [now], and it no longer waits. Answers its moment.
+  DateTime? deliver(DateTime now) {
+    final due = <MapEntry<int, DateTime>>[
+      for (final entry in waitingAt.entries)
+        if (!entry.value.isAfter(now.toUtc())) entry,
+    ]..sort((a, b) => a.value.compareTo(b.value));
+    if (due.isEmpty) return null;
+    waitingAt.remove(due.first.key);
+    return due.first.value;
+  }
+
   /// The moments the phone will give a reminder at, by number.
   final Map<int, DateTime> waitingAt = <int, DateTime>{};
 
@@ -615,6 +634,9 @@ class FakeReminders implements DevotionalReminders {
   Future<bool> allowed() async => permitted;
 
   @override
+  Future<bool> onTime() async => exact;
+
+  @override
   Future<bool> ask() async {
     asks++;
     return permitted = answer;
@@ -622,19 +644,22 @@ class FakeReminders implements DevotionalReminders {
 
   @override
   Future<void> schedule(int id, {required DateTime atUtc}) async {
-    if (broken) throw StateError('The test cut the phone off.');
+    if (broken || refusesToSet.contains(id))
+      throw StateError('The test cut the phone off.');
     scheduled++;
     waitingAt[id] = atUtc;
   }
 
   @override
   Future<void> takeBack(int id) async {
-    if (broken) throw StateError('The test cut the phone off.');
+    if (broken || refusesToTakeBack.contains(id)) {
+      throw StateError('The test cut the phone off.');
+    }
     waitingAt.remove(id);
   }
 
   @override
-  Future<Set<int>> waiting() async => waitingAt.keys.toSet();
+  Future<Map<int, DateTime?>> waiting() async => <int, DateTime?>{...waitingAt};
 
   @override
   Stream<void> get taps => _taps.stream;

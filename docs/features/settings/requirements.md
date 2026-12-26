@@ -66,18 +66,19 @@ Proposed acceptance:
 **The choice is decided; how it is built is proposed.** Decided 2026-12-26 (record [`2026-12-06-settings-reminders`](../../decisions/2026-12-06-settings-reminders.md), choice B): "One, for the morning devotional, at a time he sets, off until he turns it on, sent by the phone itself." The rest of this section is how it is built, and is approved with its pull request.
 
 - **In Settings**, a section "Morning devotional" with one switch, "Remind me each morning", off. On, it shows the time, 6:00 AM until he picks another with the phone's own time picker. The section is drawn only where the phone can give a reminder, so not in the web preview.
-- **Asking.** Turning it on checks whether the phone shows this app's notifications, and asks him only if it does not. If he says no, the switch stays off and the section says why. Opening the app or Settings never asks.
+- **Asking.** Turning it on checks whether the phone shows this app's notifications, and asks him only if it does not. If he says no, the switch stays off and the section says why. Opening the app or Settings never asks, and neither does another time for a reminder that is on. The phone has one permission for this and the rest timer's alert: once he was asked here, the rest timer does not ask by itself. If he turns this reminder off in the phone's own settings later, the section says that none comes.
 - **What it says:** "Today's reading is ready". One fixed line, on a locked screen too: nothing of his journal or his day, no reading's name, no scripture. It checks nothing: it comes also when he has read already.
 - **A tap opens today's reading**, also when the app was closed or has been away since yesterday. If he left a journal entry open under Today, he is brought to that entry, because leaving it would lose what he typed.
-- **At his time, by his clock.** The phone is given one reminder for each of the next 30 days, each worked out from his calendar. A change of clock time does not move it; a time the clocks skip that night comes an hour later. In another time zone the reminders move to the time there when he next opens the app. Each opening makes the row 30 days long again.
+- **At his time, by his clock.** The phone is given one reminder for each of the next 30 days, each worked out from his calendar. A change of clock time does not move it; a time the clocks skip that night comes an hour later. In another time zone the reminders move to the time there when he next opens the app. Each opening makes the row 30 days long again, and so does each new day while the app stays open.
+- **Once a day.** If he was reminded today and is then in a time zone where that time is still to come, he is not reminded again today. If he sets another time himself and it is still to come today, that is new, and it comes today too.
 - **If he does not open the app for 30 days, the reminders end.** iOS holds 64 for an app, and the rest timer needs a few.
-- **On Android it can be late**, as the rest alert can, unless he has allowed "Alarms & reminders" for the rest timer. It does not ask for that.
+- **On Android it can be late**, as the rest alert can, unless he has allowed "Alarms & reminders" for the rest timer. It does not ask for that. If the phone is late and he opens the app first, the reminder still comes that day.
 - **After the phone restarts or the app is updated, Android has forgotten them** until he opens the app; the section says so. Setting them again by itself needs a permission nobody has decided: BLOCKED on record [`2026-12-26-devotional-reminder-after-a-restart`](../../decisions/2026-12-26-devotional-reminder-after-a-restart.md).
-- **Turning it off** takes every waiting reminder back. If the phone cannot be reached the section says so, and the next opening of the app takes them back.
-- **Stored** as one row of the settings table on this phone. No database version changes, and nothing is sent.
+- **Turning it off** takes every waiting reminder back. If the phone does not take one back, the others still go, the section says so, and the next opening of the app tries that one again. In the same way, a reminder the phone will not move to a new time is taken back, so none comes at the old one.
+- **Stored** as two rows of the settings table on this phone: the setting, and the last day the phone was given a reminder for. The phone's own list holds each reminder's moment. No database version changes, and nothing is sent.
 - **If this section is ever removed from the app,** the build that removes it must also take the waiting reminders back.
 
-NOT VERIFIED: iOS, which has never been run; a real phone; TalkBack or VoiceOver on a device; a real change of time zone on a device.
+NOT VERIFIED: iOS, which has never been run; a real phone; TalkBack or VoiceOver on a device; a real change of time zone on a device; the night the clocks change, by the phone's own clock (the tests use a zone's rules in its place).
 
 ## Authorization, privacy and data ownership
 

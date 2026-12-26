@@ -22,16 +22,35 @@ void main() {
   late Object? launch;
   late List<Map<String, Object?>> pending;
 
+  /// How loud Android lets the reminder's channel be: 0 is not at all.
+  late int importance;
+
   setUp(() {
     calls = <MethodCall>[];
     exact = false;
     launch = null;
+    importance = 3;
     pending = <Map<String, Object?>>[];
     messenger.setMockMethodCallHandler(channel, (call) async {
       calls.add(call);
       return switch (call.method) {
         'initialize' => true,
         'canScheduleExactNotifications' => exact,
+        'areNotificationsEnabled' => true,
+        'getNotificationChannels' => <Map<String, Object?>>[
+          <String, Object?>{
+            'id': 'devotional_reminder',
+            'name': 'Morning devotional',
+            'showBadge': true,
+            'importance': importance,
+            'bypassDnd': false,
+            'playSound': true,
+            'enableLights': false,
+            'enableVibration': false,
+            'ledColor': 0,
+            'audioAttributesUsage': 5,
+          },
+        ],
         'pendingNotificationRequests' => pending,
         'getNotificationAppLaunchDetails' => launch,
         _ => null,
@@ -68,7 +87,10 @@ void main() {
     expect(sent()['id'], -3);
     expect(sent()['title'], 'Today’s reading is ready');
     expect(sent()['body'], isNull);
-    expect(sent()['payload'], 'fs-devotional-reminder');
+    expect(
+      sent()['payload'],
+      'fs-devotional-reminder:${tomorrow.millisecondsSinceEpoch}',
+    );
     expect(sent()['timeZoneName'], 'Etc/UTC');
     expect(sent()['matchDateTimeComponents'], isNull);
     final details = sent()['platformSpecifics']! as Map<Object?, Object?>;
@@ -92,13 +114,25 @@ void main() {
     }
   });
 
+  test('not allowed once he has silenced its own channel, though the app\'s '
+      'other notifications come', () async {
+    final reminders = LocalNotificationDevotionalReminders();
+    expect(await reminders.allowed(), isTrue);
+
+    importance = 0;
+    expect(await reminders.allowed(), isFalse);
+  });
+
   test('lists only its own, not a rest alert', () async {
     pending = <Map<String, Object?>>[
-      <String, Object?>{'id': -4, 'payload': 'fs-devotional-reminder'},
+      <String, Object?>{'id': -4, 'payload': 'fs-devotional-reminder:1000'},
       <String, Object?>{'id': 7, 'payload': 'fs-rest-alert:12'},
     ];
 
-    expect(await LocalNotificationDevotionalReminders().waiting(), <int>{-4});
+    expect(
+      await LocalNotificationDevotionalReminders().waiting(),
+      <int, DateTime?>{-4: DateTime.utc(1970, 1, 1, 0, 0, 1)},
+    );
     expect((await LocalNotificationRestAlerts().waiting()).keys, <int>{7});
   });
 
@@ -117,7 +151,7 @@ void main() {
     await pumpEventQueue();
     expect(taps, 0);
 
-    await tapped('fs-devotional-reminder');
+    await tapped('fs-devotional-reminder:1000');
     await pumpEventQueue();
     expect(taps, 1);
   });
@@ -135,11 +169,11 @@ void main() {
     final reminders = LocalNotificationDevotionalReminders();
 
     expect(await reminders.startedTheApp(), isFalse);
-    launch = by('fs-devotional-reminder');
+    launch = by('fs-devotional-reminder:1000');
     expect(await reminders.startedTheApp(), isTrue);
     launch = by('fs-rest-alert:12');
     expect(await reminders.startedTheApp(), isFalse);
-    launch = by('fs-devotional-reminder', launched: false);
+    launch = by('fs-devotional-reminder:1000', launched: false);
     expect(await reminders.startedTheApp(), isFalse);
   });
 

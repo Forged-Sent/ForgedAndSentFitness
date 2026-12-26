@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:drift/drift.dart' show SimpleSelectStatement;
 
+import '../../../core/local_date.dart';
 import '../../../storage/app_database.dart';
 import '../domain/devotional_reminder.dart';
 
@@ -30,7 +31,15 @@ abstract interface class SettingsRepository {
   Future<DevotionalReminder> devotionalReminder();
 
   /// Whether it is on and its time are stored together, in one step.
+  /// What was remembered of the setting before it ([remindedThrough]) goes
+  /// with it, in one step.
   Future<void> setDevotionalReminder(DevotionalReminder reminder);
+
+  /// The last day for which the phone was given a reminder as it is set now,
+  /// or null.
+  Future<LocalDate?> remindedThrough();
+
+  Future<void> setRemindedThrough(LocalDate day);
 }
 
 class DriftSettingsRepository implements SettingsRepository {
@@ -39,6 +48,7 @@ class DriftSettingsRepository implements SettingsRepository {
   static const String _showPreviewPoints = 'show_preview_points';
   static const String _restAlertAsked = 'rest_alert_asked';
   static const String _devotionalReminder = 'devotional_reminder';
+  static const String _remindedThrough = 'devotional_reminder_through';
 
   final AppDatabase _db;
 
@@ -89,12 +99,41 @@ class DriftSettingsRepository implements SettingsRepository {
         ..where((t) => t.key.equals(_devotionalReminder));
 
   @override
-  Future<void> setDevotionalReminder(DevotionalReminder reminder) => _db
+  Future<void> setDevotionalReminder(DevotionalReminder reminder) =>
+      _db.transaction(() async {
+        await _db
+            .into(_db.appSettings)
+            .insertOnConflictUpdate(
+              AppSettingsCompanion.insert(
+                key: _devotionalReminder,
+                value: reminder.stored,
+              ),
+            );
+        await (_db.delete(
+          _db.appSettings,
+        )..where((t) => t.key.equals(_remindedThrough))).go();
+      });
+
+  @override
+  Future<LocalDate?> remindedThrough() async {
+    final row = await (_db.select(
+      _db.appSettings,
+    )..where((t) => t.key.equals(_remindedThrough))).getSingleOrNull();
+    if (row == null) return null;
+    try {
+      return LocalDate.parse(row.value);
+    } on FormatException {
+      return null;
+    }
+  }
+
+  @override
+  Future<void> setRemindedThrough(LocalDate day) => _db
       .into(_db.appSettings)
       .insertOnConflictUpdate(
         AppSettingsCompanion.insert(
-          key: _devotionalReminder,
-          value: reminder.stored,
+          key: _remindedThrough,
+          value: day.toString(),
         ),
       );
 }
@@ -148,6 +187,15 @@ class MemorySettingsRepository implements SettingsRepository {
   @override
   Future<void> setDevotionalReminder(DevotionalReminder reminder) async {
     _reminder = reminder;
+    _through = null;
     _changes.add(null);
   }
+
+  LocalDate? _through;
+
+  @override
+  Future<LocalDate?> remindedThrough() async => _through;
+
+  @override
+  Future<void> setRemindedThrough(LocalDate day) async => _through = day;
 }

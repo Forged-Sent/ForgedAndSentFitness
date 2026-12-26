@@ -20,8 +20,12 @@ abstract interface class DevotionalReminders {
   /// restarted or the app was updated, without the app being opened.
   bool get outlivesRestart;
 
-  /// Whether the phone shows this app's notifications now. It never asks.
+  /// Whether the phone shows these reminders now. It never asks.
   Future<bool> allowed();
+
+  /// Whether a reminder given to the phone now comes at its moment, and not
+  /// at a later one the phone chooses.
+  Future<bool> onTime();
 
   /// Asks him, with the phone's own prompt, to allow notifications, and
   /// answers whether they are allowed afterwards.
@@ -34,9 +38,10 @@ abstract interface class DevotionalReminders {
   /// Takes back the reminder waiting under [id], if there is one.
   Future<void> takeBack(int id);
 
-  /// The numbers of the reminders that wait, by the adapter's own record. A
+  /// The reminders that wait, by number, each with the moment it is for, or
+  /// null if that is not known. One the phone has given is not among them. A
   /// restarted phone may have dropped one that is still listed.
-  Future<Set<int>> waiting();
+  Future<Map<int, DateTime?>> waiting();
 
   /// He tapped a reminder while the app was running.
   Stream<void> get taps;
@@ -59,6 +64,9 @@ class UnsupportedDevotionalReminders implements DevotionalReminders {
   Future<bool> allowed() async => false;
 
   @override
+  Future<bool> onTime() async => false;
+
+  @override
   Future<bool> ask() async => false;
 
   @override
@@ -68,7 +76,7 @@ class UnsupportedDevotionalReminders implements DevotionalReminders {
   Future<void> takeBack(int id) async {}
 
   @override
-  Future<Set<int>> waiting() async => const <int>{};
+  Future<Map<int, DateTime?>> waiting() async => const <int, DateTime?>{};
 
   @override
   Stream<void> get taps => const Stream<void>.empty();

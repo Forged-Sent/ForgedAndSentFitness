@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forged_and_sent/src/features/devotional/presentation/devotional_page.dart';
 import 'package:forged_and_sent/src/features/settings/domain/devotional_reminder.dart';
@@ -135,8 +136,45 @@ void main() {
     phone.tap();
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('November 11'), findsWidgets);
+    final reading = find.byType(DevotionalPage);
+    expect(reading, findsOneWidget);
+    expect(
+      find.descendant(
+        of: reading,
+        matching: find.textContaining('November 11'),
+      ),
+      findsWidgets,
+    );
     expect(find.textContaining('November 10'), findsNothing);
+  });
+
+  testWidgets('a tap starts the app and his file cannot be opened: the page '
+      'that says so comes first', (tester) async {
+    await pumpApp(
+      tester,
+      reminders: FakeReminders(launched: true),
+      storageFailed: true,
+    );
+
+    expect(find.text('Build status'), findsOneWidget);
+    expect(find.byType(DevotionalPage), findsNothing);
+  });
+
+  testWidgets('the app stays open past midnight: the row is made full '
+      'again', (tester) async {
+    final phone = FakeReminders();
+    final app = await pumpApp(tester, reminders: phone);
+    await openSettings(tester);
+    await _flip(tester);
+    expect(phone.moments.last, DateTime(2026, 12, 10, 6).toUtc());
+
+    app.clock.time = DateTime(2026, 11, 11, 7);
+    phone.deliver(app.clock.time);
+    await tester.pump(const Duration(hours: 24));
+    await tester.pumpAndSettle();
+
+    expect(phone.moments.last, DateTime(2026, 12, 11, 6).toUtc());
+    expect(phone.waitingAt, hasLength(30));
   });
 
   testWidgets('a tap that starts the app opens the reading; a start of his '
@@ -201,6 +239,23 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(_on(tester), isTrue);
+    // Each text of the section has all its lines, inside the section.
+    final section = tester.getRect(find.byType(DevotionalReminderSection));
+    final texts = find.descendant(
+      of: find.byType(DevotionalReminderSection),
+      matching: find.byType(RichText),
+    );
+    expect(texts, findsAtLeastNWidgets(5));
+    for (final element in texts.evaluate()) {
+      final drawn = element.renderObject! as RenderParagraph;
+      expect(drawn.didExceedMaxLines, isFalse);
+      final at = drawn.localToGlobal(Offset.zero) & drawn.size;
+      expect(section.expandToInclude(at), section, reason: '${drawn.text}');
+      expect(
+        drawn.size.height,
+        greaterThanOrEqualTo(drawn.getMaxIntrinsicHeight(drawn.size.width) - 1),
+      );
+    }
   });
 
   for (final (name, mode) in <(String, ThemeMode)>[

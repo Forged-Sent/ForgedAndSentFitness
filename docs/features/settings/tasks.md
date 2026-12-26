@@ -9,4 +9,4 @@ Tasks for [FNS-015](requirements.md), to be carried out once the maintainer appr
 5. Each other section arrives with the contract named for it on the requirements page, in that contract's pull request.
 6. Each step updates the parity row, this contract's status fields and the Atlas items in the same pull request.
 
-Rollback: a section is a widget registered by its feature; removing it removes the row and nothing else, with one exception: a build that removes the reminders section also cancels every reminder the phone has scheduled, so no notification is left that he cannot turn off. A test upgrades from a build with a reminder scheduled and checks that it is gone.
+Rollback: a section is a widget registered by its feature; removing it removes the row and nothing else, with one exception: a build that removes the reminders section also cancels every reminder the phone has scheduled, so no notification is left that he cannot turn off. That build needs a test which upgrades from one with a reminder scheduled and checks that it is gone. It does not exist yet, because no such build does.

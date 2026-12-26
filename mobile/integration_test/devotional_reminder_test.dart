@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forged_and_sent/main.dart' as app;
 import 'package:forged_and_sent/src/alerts/devotional_reminders.dart';
+import 'package:forged_and_sent/src/core/local_date.dart';
 import 'package:forged_and_sent/src/features/devotional/presentation/devotional_page.dart';
 import 'package:forged_and_sent/src/features/settings/application/devotional_reminder_keeper.dart';
 import 'package:forged_and_sent/src/features/settings/domain/devotional_reminder.dart';
@@ -57,7 +58,14 @@ void main() {
       reason: 'Nobody allowed notifications.',
     );
 
-    final at = DateTime.now().add(const Duration(minutes: 2));
+    final soon = DateTime.now().add(const Duration(minutes: 2));
+    final at = DateTime(
+      soon.year,
+      soon.month,
+      soon.day,
+      soon.hour,
+      soon.minute,
+    );
     expect(
       await keeper.change(
         DevotionalReminder(on: true, hour: at.hour, minute: at.minute),
@@ -68,6 +76,27 @@ void main() {
     expect(given, hasLength(DevotionalReminderKeeper.days));
     debugPrint('DEVICE TEST: reminder set for ${at.hour}:${at.minute}');
 
+    // The phone has given it once it no longer waits: not before its
+    // minute, and exactly then where the phone may be exact.
+    final first = DevotionalReminderKeeper.numberOf(LocalDate.of(at));
+    expect(given[first], at.toUtc());
+    final exact = await phone.onTime();
+    expect(
+      await until(
+        () async => !(await phone.waiting()).containsKey(first),
+        atMost: const Duration(minutes: 15),
+      ),
+      isTrue,
+      reason: 'The phone did not give it.',
+    );
+    final late = DateTime.now().difference(at);
+    debugPrint(
+      'DEVICE TEST: given ${late.inSeconds} s after its minute, '
+      'exact alarms ${exact ? 'allowed' : 'not allowed'}',
+    );
+    expect(late, greaterThanOrEqualTo(const Duration(seconds: -1)));
+    if (exact) expect(late, lessThan(const Duration(seconds: 15)));
+
     expect(
       await until(
         () async => find.byType(DevotionalPage).evaluate().isNotEmpty,
@@ -76,8 +105,7 @@ void main() {
       isTrue,
       reason: 'The reminder was not tapped, or the tap opened nothing.',
     );
-    // The phone has given it: it no longer waits.
-    expect(await phone.waiting(), hasLength(given.length - 1));
+    expect(await phone.waiting(), isNot(contains(first)));
     debugPrint('DEVICE TEST: the tap opened the reading.');
 
     await keeper.change(const DevotionalReminder());
