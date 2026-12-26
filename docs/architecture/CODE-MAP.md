@@ -1158,6 +1158,7 @@ flowchart LR
 - fn _swapChange()
 - fn _isSetChange()
 - fn _unsavedIn()
+- fn _isChangeTo()
 - class FinishNowRequest
 - fn claim()
 - class WorkoutPage
@@ -1171,6 +1172,7 @@ flowchart LR
 - fn _flush()
 - fn _mark()
 - fn _track()
+- fn _wentOnWithTheLift()
 - fn _checkTold()
 - fn _failedLineInSight()
 - fn _finishingChanged()
@@ -1245,7 +1247,6 @@ flowchart LR
 - fn discarded()
 - fn waiting()
 - fn swapChange()
-- fn isSwapChange()
 - fn reps()
 - fn weight()
 - fn tick()

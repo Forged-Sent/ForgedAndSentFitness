@@ -3,12 +3,17 @@ import 'seed_alternates.dart';
 import 'workout_library.dart';
 
 /// The words a lift's name may not hold under a reason, and the equipment
-/// setup whose name is used where the member's own does. A full gym calls
+/// setup whose name is used where the member's own does, if there is one. A full gym calls
 /// the seed's "Floor Press" a "Barbell Floor Press", which is no answer to
 /// "No Barbell"; with dumbbells it is a "Dumbbell Floor Press".
-const Map<String, (List<String> words, String setup)> _missing =
-    <String, (List<String>, String)>{
+///
+/// The seed's reasons are for its own names, those of a full gym. In other
+/// setups its "Machine Chest Press" is a "Dumbbell Bench Press", and no
+/// setup has a name for it that is an answer to "No Bench": it is left out.
+const Map<String, (List<String> words, String? setup)> _missing =
+    <String, (List<String>, String?)>{
       'No Barbell': (<String>['Barbell'], 'Dumbbells Only'),
+      'No Bench': (<String>['Bench', 'bench'], null),
       'No Cable or Machine': (
         <String>['Cable', 'Machine'],
         'Home Gym (Barbell + Dumbbells)',
@@ -59,7 +64,7 @@ SwapLift? _liftFor(
       missing != null &&
       missing.$1.any((String w) => library.nameFor(id, setup).contains(w));
   final setup = needsIt(equipment) ? missing!.$2 : equipment;
-  if (needsIt(setup)) return null;
+  if (setup == null || needsIt(setup)) return null;
   return SwapLift(
     movementId: id,
     name: library.nameFor(id, setup),

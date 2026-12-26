@@ -106,12 +106,72 @@ void main() {
             if (group.title == 'No Barbell') {
               expect(lift.name, isNot(contains('Barbell')), reason: movement);
             }
+            if (group.title == 'No Bench') {
+              expect(
+                lift.name.toLowerCase(),
+                isNot(contains('bench')),
+                reason: '$movement, $equipment',
+              );
+            }
+            if (group.title == 'No Pull-Up Bar') {
+              expect(
+                lift.name,
+                isNot(matches('Pull-Up|Chin-Up|Hanging|Parallel Bar')),
+                reason: '$movement, $equipment',
+              );
+            }
             if (group.title == 'No Cable or Machine') {
               expect(lift.name, isNot(contains('Cable')), reason: movement);
               expect(lift.name, isNot(contains('Machine')), reason: movement);
             }
           }
         }
+      }
+    }
+  });
+
+  test('leaving those out leaves the others: known lifts, by name', () {
+    List<String> named(String movement, String reason, String equipment) =>
+        <String>[
+          for (final group in groups(movement, equipment: equipment))
+            if (group.title == reason)
+              for (final lift in group.lifts) lift.name,
+        ];
+    expect(named('Back Squat', 'No Barbell', 'Full Gym'), <String>[
+      'Dumbbell Goblet Squat',
+      'Dumbbell Sumo Squat',
+      'Hack Squat Machine',
+      'Leg Press Machine',
+    ]);
+    const home = 'Home Gym (Barbell + Dumbbells)';
+    for (final equipment in <String>['Full Gym', 'Dumbbells Only', home]) {
+      expect(
+        named('Close-Grip Bench Press', 'No Barbell', equipment),
+        contains('Dumbbell Floor Press'),
+        reason: equipment,
+      );
+      expect(
+        named('Bench Press', 'No Bench', equipment),
+        contains('Push-Up'),
+        reason: equipment,
+      );
+    }
+  });
+
+  test('a lift that has alternates has some to show, with any equipment', () {
+    for (final equipment in <String>[
+      'Full Gym',
+      'Dumbbells Only',
+      'Bodyweight Only',
+      'Home Gym (Barbell + Dumbbells)',
+    ]) {
+      for (final movement in swapAlternates.keys) {
+        if (!hasAlternates(movement, without: const <String>{})) continue;
+        expect(
+          groups(movement, equipment: equipment),
+          isNotEmpty,
+          reason: '$movement, $equipment',
+        );
       }
     }
   });

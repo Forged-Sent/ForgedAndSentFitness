@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:forged_and_sent/src/core/local_date.dart';
 import 'package:forged_and_sent/src/features/workout/data/seed_alternates.dart';
 import 'package:forged_and_sent/src/features/workout/data/workout_library.dart';
+import 'package:forged_and_sent/src/features/workout/domain/prescription.dart';
 import 'package:forged_and_sent/src/features/workout/presentation/workout_view_model.dart';
 import 'package:integration_test/integration_test.dart';
 
@@ -23,6 +24,10 @@ void main() {
     expect(stored, isNotNull, reason: 'Run the first half first.');
     final lift = stored!.exercises.first;
     expect(lift.sets.first.reps, 8);
+    if (lift.weightMode == WeightMode.required) {
+      expect(lift.sets.first.weightLb, 40);
+    }
+    expect(lift.isLogged(lift.sets.first), isTrue);
 
     await openTodaysWorkout(tester);
     final name = find.text(lift.name);

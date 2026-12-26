@@ -1319,12 +1319,19 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
         );
         final ends = DateTime.utc(2026, 11, 10, 1, 30);
         await workouts.setRest('s1-squat', baseSeconds: 135, endsAtUtc: ends);
-        await swap('s1-squat', goblet);
+        expect(await swap('s1-squat', goblet), isTrue);
         var squat = (await session(nov9))!.exercises.first;
+        expect(squat.movementId, 'Goblet Squat');
         expect((squat.restBaseSeconds, squat.restEndsAtUtc), (135, ends));
         await workouts.setRest('s1-squat', baseSeconds: 135, pausedSeconds: 40);
-        await swap('s1-squat', goblet);
+        const sumo = SwapLift(
+          movementId: 'Sumo Squat',
+          name: 'Dumbbell Sumo Squat',
+          weightMode: WeightMode.required,
+        );
+        expect(await swap('s1-squat', sumo), isTrue);
         squat = (await session(nov9))!.exercises.first;
+        expect(squat.movementId, 'Sumo Squat');
         expect((squat.restEndsAtUtc, squat.restPausedSeconds), (null, 40));
       },
     );

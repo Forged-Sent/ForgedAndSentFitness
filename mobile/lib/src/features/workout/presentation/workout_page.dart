@@ -90,6 +90,12 @@ bool _isSetChange(String change) => change.startsWith(_setChange);
 bool _unsavedIn(Set<String> unsaved, SessionSet set) =>
     unsaved.contains(_repsChange(set)) || unsaved.contains(_weightChange(set));
 
+/// Whether [change] is one to what [set] holds.
+bool _isChangeTo(SessionSet set, String change) =>
+    change == _repsChange(set) ||
+    change == _weightChange(set) ||
+    change == _tickChange(set);
+
 /// The largest numbers a set accepts: the prototype's limits.
 const double _maxReps = 999;
 const double _maxWeightLb = 2000;
@@ -275,8 +281,10 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
   String? _failuresTakenFor;
 
   /// The workout this page shows, as the view model holds it now, or null.
-  String? get _sessionId =>
-      ref.read(workoutViewModelProvider(widget.day)).value?.session?.id;
+  String? get _sessionId => _session?.id;
+
+  WorkoutSession? get _session =>
+      ref.read(workoutViewModelProvider(widget.day)).value?.session;
 
   /// Each time the page's workout is loaded or changes. The first time it
   /// shows a workout, the page takes the changes to its sets that failed
@@ -393,11 +401,29 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
   /// answer for a change is the answer for what he entered last.
   void _track(String change, Future<bool> write) {
     final answer = write.then((bool saved) {
+      if (saved && _isSetChange(change)) _wentOnWithTheLift(change);
       // A second failure of the same change changes nothing on the page,
       // but it is drawn again all the same: see [_told].
       if (mounted && (_mark(change, saved: saved) || !saved)) setState(() {});
     });
     _answered = _answered.then((_) => answer);
+  }
+
+  /// [change], to a set, is stored. If a swap of that set's lift had failed,
+  /// he has gone on with the lift he has, and the swap is no longer asked
+  /// for: with something entered it could not be made, and "Alt" is gone.
+  void _wentOnWithTheLift(String change) {
+    if (!mounted) return;
+    for (final exercise in _session?.exercises ?? const <SessionExercise>[]) {
+      if (!exercise.sets.any((SessionSet set) => _isChangeTo(set, change))) {
+        continue;
+      }
+      final swap = _swapChange(exercise);
+      if (!_unsaved.contains(swap)) return;
+      _writes.forget(<String>[swap]);
+      setState(() => _unsaved.remove(swap));
+      return;
+    }
   }
 
   /// The failures he has been told of on this page, each with its attempt
@@ -470,9 +496,13 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
     // One of those may have failed after that page was left: it holds
     // Finish up here as it would have there, and the page says so.
     _takeEarlierFailures();
-    // A swap he asked for too: the workout would be locked with the lift he
-    // did not do.
-    return !_unsaved.any((c) => _isSetChange(c) || isSwapChange(c));
+    // A swap he asked for too, while nothing is entered in the lift: the
+    // workout would be locked with a lift he did not do.
+    final untouched = <String>{
+      for (final exercise in _session?.exercises ?? const <SessionExercise>[])
+        if (exercise.canSwap) _swapChange(exercise),
+    };
+    return !_unsaved.any((c) => _isSetChange(c) || untouched.contains(c));
   }
 
   /// Removes a row he added. See [_removing].

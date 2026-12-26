@@ -44,6 +44,18 @@ Future<void> _swapSquat(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
+final Finder _saveFailed = find.byKey(
+  const ValueKey<String>('fs-workout-save-failed'),
+);
+
+/// Finishes the workout, though it has blank sets.
+Future<void> _finishAnyway(WidgetTester tester) async {
+  await _tapOnPage(tester, finishWorkoutButton);
+  await tester.tap(find.byKey(const ValueKey<String>('fs-finish-anyway')));
+  await tester.pumpAndSettle();
+  expect(lockedSummary, findsOneWidget);
+}
+
 Future<SessionExercise> _first(WidgetTester tester, AppHarness app) async =>
     (await app.savedSession(tester, _monday))!.exercises.first;
 
@@ -394,8 +406,17 @@ void main() {
       await tester.pumpAndSettle();
       workouts.failSingleSessionReads = false;
       expect((await _first(tester, app)).movementId, 'Back Squat');
+      // He picked another lift and did not get it: the page says so.
+      tester.state<ScrollableState>(workoutScrollable).position.jumpTo(0);
+      await tester.pumpAndSettle();
+      expect(_saveFailed, findsOneWidget);
       await typeNumber(tester, weightField(0, 0), '135');
       expect((await _first(tester, app)).sets.first.weightLb, 135);
+      // He went on with the lift he has. That settles it.
+      expect(_saveFailed, findsNothing);
+      await _finishAnyway(tester);
+      expect((await _first(tester, app)).movementId, 'Back Squat');
+      expect((await _first(tester, app)).sets.first.reps, 5);
     });
 
     testWidgets('what he typed a moment before that then does not save keeps '
@@ -521,6 +542,14 @@ void main() {
       final first = await _first(tester, app);
       expect(first.movementId, 'Back Squat');
       expect(first.sets.first.reps, 5);
+      await typeNumber(tester, weightField(0, 0), '135');
+
+      // He did the lift he has: the swap that failed holds nothing up.
+      await _finishAnyway(tester);
+      final finished = await _first(tester, app);
+      expect(finished.movementId, 'Back Squat');
+      expect(finished.sets.first.reps, 5);
+      expect(finished.sets.first.weightLb, 135);
     });
 
     testWidgets('if the plan cannot be read the list says so, and nothing '

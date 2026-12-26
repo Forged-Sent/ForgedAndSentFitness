@@ -319,11 +319,10 @@ class WorkoutWrites {
 }
 
 /// The name a swap of the exercise with this id is known by while it is not
-/// stored, as a set's changes are by theirs ([SetChange]). It holds Finish
-/// up, as they do, until it is stored or he leaves the page that said so.
+/// stored, as a set's changes are by theirs ([SetChange]). While nothing is
+/// entered in the exercise it holds Finish up, as they do, until it is
+/// stored or he leaves the page that said so.
 String swapChange(String exerciseId) => 'swap:$exerciseId';
-
-bool isSwapChange(String change) => change.startsWith('swap:');
 
 /// The name the finish of a workout is known by while it is not stored, as
 /// a set's changes are by theirs ([SetChange]). It holds nothing up: nothing
@@ -741,6 +740,9 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
     final reached = await _write(() async {
       if (writes.failed(sessionId).any(entered.contains)) return;
       swapped = await workouts.swapExercise(exercise.id, lift, newId: newId);
+      // What he typed a moment before is in the lift, so it stays: he did
+      // not get the lift he picked, and is told so.
+      if (!swapped) throw StateError('The store kept the lift.');
     }, change: swapChange(exercise.id));
     if (!swapped) {
       writes.swapping.value = <String, String>{...writes.swapping.value}

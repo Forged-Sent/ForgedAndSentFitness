@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:forged_and_sent/src/features/workout/domain/prescription.dart';
 import 'package:integration_test/integration_test.dart';
 
 import 'workout_restart_support.dart';
@@ -90,9 +91,12 @@ void main() {
     );
     await typeNumber(tester, repsField(0, 0), '8');
     await pumpUntilGone(tester, altButton);
-    expect(
-      (await storedSession(tester, clock))!.exercises.first.sets.first.reps,
-      8,
-    );
+    // A set of most lifts is logged only with its weight.
+    if (swapped.exercises.first.weightMode == WeightMode.required) {
+      await typeNumber(tester, weightField(0, 0), '40');
+    }
+    final lift = (await storedSession(tester, clock))!.exercises.first;
+    expect(lift.sets.first.reps, 8);
+    expect(lift.isLogged(lift.sets.first), isTrue);
   });
 }
