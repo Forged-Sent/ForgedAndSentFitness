@@ -12,7 +12,6 @@ import 'package:forged_and_sent/src/features/workout/presentation/train_page.dar
 import '../../support/fs_test_support.dart';
 
 const List<String> _inactive = <String>[
-  't_motto',
   't_comms',
   't_water',
   't_cal',

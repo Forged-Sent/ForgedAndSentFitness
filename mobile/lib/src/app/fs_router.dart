@@ -7,6 +7,7 @@ import '../features/devotional/presentation/devotional_page.dart';
 import '../features/journal/presentation/journal_entry_page.dart';
 import '../features/journal/presentation/journal_page.dart';
 import '../features/settings/presentation/settings_page.dart';
+import '../features/today/presentation/creed_page.dart';
 import '../features/today/presentation/today_page.dart';
 import '../features/workout/presentation/train_page.dart';
 import '../features/workout/presentation/workout_page.dart';
@@ -20,9 +21,9 @@ import 'tab_pages.dart';
 /// is where the member left it, scroll position included, when he comes back
 /// to it. Android's system back pops the current tab's stack.
 ///
-/// Today has three pages under it: the day's reading, the private journal
-/// (with a page for one entry) and Settings. The developer's build status
-/// page is under Settings. Train has one: a day's workout, at
+/// Today has four pages under it: the day's reading, his creed, the private
+/// journal (with a page for one entry) and Settings. The developer's build
+/// status page is under Settings. Train has one: a day's workout, at
 /// `/train/workout/2026-11-13`.
 ///
 /// The Walk tab is the same journal (the maintainer's decision of
@@ -81,6 +82,7 @@ GoRouter buildFsRouter({
                   return TodayPage(
                     onOpenDevotional: () =>
                         context.go(ShellDestinations.devotionalPath),
+                    onOpenCreed: () => context.go(ShellDestinations.creedPath),
                     onOpenSettings: () =>
                         context.go(ShellDestinations.settingsPath),
                     onOpenTrain: () => context.go(ShellDestinations.trainPath),
@@ -96,6 +98,14 @@ GoRouter buildFsRouter({
                         onBack: () => context.go(ShellDestinations.todayPath),
                         onOpenJournal: () =>
                             context.go(ShellDestinations.journalPath),
+                      );
+                    },
+                  ),
+                  GoRoute(
+                    path: 'creed',
+                    builder: (BuildContext context, GoRouterState state) {
+                      return CreedPage(
+                        onBack: () => context.go(ShellDestinations.todayPath),
                       );
                     },
                   ),

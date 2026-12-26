@@ -39,7 +39,8 @@ class DayBox {
   final int previewPoints;
 
   /// The item this box records under, or null if the box cannot be checked
-  /// yet. The devotional (build step S1) and the workout (S3) can.
+  /// yet. The devotional (build step S1), the workout (S3) and his creed
+  /// can.
   final String? item;
 
   bool get active => item != null;

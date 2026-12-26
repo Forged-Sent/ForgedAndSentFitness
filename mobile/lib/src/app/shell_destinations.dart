@@ -62,6 +62,9 @@ abstract final class ShellDestinations {
   /// Settings, opened from the round profile button in Today's header.
   static const String settingsPath = '/today/settings';
 
+  /// His creed, opened from the My Mission box. The address never holds it.
+  static const String creedPath = '/today/creed';
+
   /// His private journal under Today, opened from the reading, Settings and
   /// the pen in Today's header. The Walk tab ([walkPath]) is the same
   /// journal.

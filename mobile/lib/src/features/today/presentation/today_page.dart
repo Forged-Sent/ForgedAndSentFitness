@@ -35,21 +35,25 @@ String streakLine(int days) => days > 0
     : 'Start today. Grace for yesterday.';
 
 /// Today: the date, the mission line, the progress ring and the day's
-/// boxes. Two boxes are live: the devotional, which opens the day's
-/// reading, and the workout, which opens Train and checks itself when a
-/// workout is finished there. On a day his plan holds no workout the
-/// workout box says so ("Rest day", "Plan starts Monday", "Plan complete")
-/// and is not a to-do.
+/// boxes. Three boxes are live: the devotional, which opens the day's
+/// reading; My Mission, which opens his creed; and the workout, which opens
+/// Train and checks itself when a workout is finished there. On a day his
+/// plan holds no workout the workout box says so ("Rest day", "Plan starts
+/// Monday", "Plan complete") and is not a to-do.
 class TodayPage extends ConsumerWidget {
   const TodayPage({
     super.key,
     required this.onOpenDevotional,
+    required this.onOpenCreed,
     required this.onOpenSettings,
     required this.onOpenTrain,
     required this.onNewJournalEntry,
   });
 
   final VoidCallback onOpenDevotional;
+
+  /// Opens his creed, from the My Mission box.
+  final VoidCallback onOpenCreed;
   final VoidCallback onOpenSettings;
 
   /// Opens the Train tab, where a workout is started and finished.
@@ -109,6 +113,7 @@ class TodayPage extends ConsumerWidget {
               ? _BoxesCard(
                   view: view,
                   onOpenDevotional: onOpenDevotional,
+                  onOpenCreed: onOpenCreed,
                   onOpenTrain: onOpenTrain,
                 )
               : state.hasError
@@ -200,11 +205,13 @@ class _BoxesCard extends StatelessWidget {
   const _BoxesCard({
     required this.view,
     required this.onOpenDevotional,
+    required this.onOpenCreed,
     required this.onOpenTrain,
   });
 
   final TodayView view;
   final VoidCallback onOpenDevotional;
+  final VoidCallback onOpenCreed;
   final VoidCallback onOpenTrain;
 
   @override
@@ -294,6 +301,20 @@ class _BoxesCard extends StatelessWidget {
         points: points,
         showChevron: true,
         onTap: onOpenTrain,
+      );
+    }
+    if (box.item == DayItems.creed) {
+      // The sentence itself is not shown here: Today can be seen by whoever
+      // stands beside him.
+      return FsBoxRow(
+        key: ValueKey<String>('fs-box-${box.id}'),
+        command: box.command,
+        title: box.title,
+        subtitle: boxView.done ? 'Said today' : 'Say it today',
+        checked: boxView.done,
+        points: points,
+        showChevron: true,
+        onTap: onOpenCreed,
       );
     }
     return FsBoxRow(
