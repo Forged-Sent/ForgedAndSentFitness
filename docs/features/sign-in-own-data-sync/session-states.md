@@ -2,7 +2,7 @@
 
 Part of the design for [FNS-005](requirements.md). It says how the app moves between "nobody signed in" and "his account, his file, his agreement", and what happens when a step is refused, fails or never answers. It decides nothing for the maintainer. The questions left open are named at the end; the design fits each answer to them.
 
-**Not built, and not passed by a review yet.** The first two reviews, on 2026-12-26, left 16 High. This is the version after them, made smaller on purpose. The code of slice 2 is still the old one.
+**Not built, and not passed by a review.** Three reviews on 2026-12-26 left 28, 16 and 16 High. This is the version the third one read, made smaller on purpose. What it found is under [What the third review left](#what-the-third-review-left), and nothing on this page is built until a review leaves no High. The code of slice 2 is still the old one.
 
 ## Four rules
 
@@ -240,3 +240,37 @@ The last review of slice 2 had 13 High, 12 Medium and one Low. The Low is a comm
 - **What the terms page offers when his own file cannot be opened**: record [`2026-12-10-s4a-terms-page-when-his-file-cannot-be-opened`](../../decisions/2026-12-10-s4a-terms-page-when-his-file-cannot-be-opened.md). For now: choice A. B and C need a "Try again". For `failed` that is follow. For `none for this run` it needs a start that can be run again, the cost the record names.
 - **A refusal the phone could not store before it was closed**: record [`2026-12-26-s4a-a-refusal-the-phone-could-not-store`](../../decisions/2026-12-26-s4a-a-refusal-the-phone-could-not-store.md). For now: choice A, the server is asked again. B adds one small file.
 - **Signing out when what is unsent cannot be counted**: record [`2026-12-26-s4a-signing-out-when-unsent-cannot-be-counted`](../../decisions/2026-12-26-s4a-signing-out-when-unsent-cannot-be-counted.md). It waits for the slice with the outbox (6); slice 2 sends nothing.
+
+## What the third review left
+
+Sixteen High and eight Medium. The reviewer marked every High as breaking a sentence of the approved contract, or leaving him stuck. None is answered above yet; they are listed by cause, with the direction an answer would take.
+
+**A. A refusal the phone has not stored when the app is closed (2).** The next start asks the server with the old agreement, and that may now succeed. The contract says sync stays held until he agrees again. The same goes for a denied record whose read-back never came. The open record on this is the maintainer's: choice A breaks that sentence as it stands, so A needs the sentence changed, and otherwise the attempt must be noted in his file before the server is asked.
+
+**B. The rules for his agreement say too little (5).** Each has its answer in the contract; the page has to say it:
+
+- The server denies the read-back as well, because the session is no longer accepted. That needs its own outcome: he signs in again.
+- A refusal is the second one if the record that was refused is his renewed agreement, also when he gave that in an earlier run.
+- A remembered refusal is written before any new agreement of his, one given on the terms page too.
+- An older version that is recorded only takes its own note away. It does not make the current one recorded.
+- A record asked for before a refusal, which succeeds after he agreed again, must not count as the new one.
+
+**C. Signing out (5).**
+
+- An open that never ended may still hold his file when Authentication signs him out. The contract closes the file first.
+- The session can end from outside while a save is waited for. His pages must then not come back.
+- A count of unsent work that has changed must be told him again with the way back, not only told.
+- The phone's alert for a rest cannot be taken back in time. The contract says a signed-out phone does not alert him.
+- Authentication says "signed out" before it reports nobody. Until it does, his file must not be opened again.
+
+**D. The start (3).**
+
+- A phone that is slow at every start stops every time. Rule 3 needs another way out there.
+- A phone that cannot keep the first agreement at all never gets past the terms page. FNS-002 wants the tabs to work in such a run.
+- The deletion check of D10 comes before any file is opened, not only before the screens.
+
+**E. "Are these yours?" (1)** has no place in signing in. It belongs to the adoption slice, but its place has to be kept.
+
+The Medium: a failed first read of his agreement; signing in while someone is signed in; the state between a closed file and the next; time that passes while the app is in the background; "only one save in a run"; the values slice 2 already stores; bringing the worker and the alerts back when signing out is given up; and one test that asks for two different things.
+
+**What this says about the design.** Three whole-page reviews each found about as many High as the one before, in new places. The page tries to settle the start, the sign-in, the sign-out and the agreement at once. The proposal for the next step is to split it: his agreement (A and B), signing out (C), and the start (D), each with its own table, its own review and its own pull request, in that order.
