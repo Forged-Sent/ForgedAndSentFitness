@@ -210,12 +210,16 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
   String? _pickedUp;
   int? _pickedUpAt;
 
-  /// The block a drop is about to move: [_pickedUp], from the moment the
-  /// drag ends with a move to follow until that move is made. Only a drop
-  /// sets it, so a screen reader's action, which picks nothing up, always
-  /// moves its own row, also after a drag that was cancelled: Flutter ends
-  /// a cancelled drag without telling the page.
-  String? _dropping;
+  /// How far the row he picked up is lifted, from the first frame that
+  /// draws it lifted. Flutter makes the move of a drop when the row has come
+  /// down, and not before: a move asked for while it is up, or coming down,
+  /// is a screen reader's action on its own row. After a drag that was
+  /// cancelled, which Flutter does not tell the page, it never comes down.
+  Animation<double>? _lift;
+
+  /// True from the moment he lets go of a row, with a move to follow, until
+  /// that move is made.
+  bool _dropping = false;
 
   /// True from a tap on "Reorder" or "Done" until the short rows open or
   /// close, or it is decided they do not. A second tap in that time does
@@ -558,7 +562,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
     try {
       Future<void> answered;
       var frames = 0;
-      bool settling() => _reordering && _dropping != null && frames < 60;
+      bool settling() => _reordering && _dropping && frames < 60;
       do {
         // A row he let go of moves once it has settled in its place, a
         // quarter of a second later. Not waited on for ever: Flutter ends
@@ -608,18 +612,43 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
   void _forgetPickedUp() {
     _pickedUp = null;
     _pickedUpAt = null;
-    _dropping = null;
+    _lift = null;
+    _dropping = false;
+  }
+
+  /// He picks up the block at [place] by its handle.
+  void _pickUp(int place, String id) {
+    _forgetPickedUp();
+    _pickedUp = id;
+    _pickedUpAt = place;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      // Dropped or cancelled before it was drawn lifted: it is over.
+      if (_lift == null) _forgetPickedUp();
+    });
+  }
+
+  /// He lets go of it at [insertAt].
+  void _letGo(int insertAt) {
+    final at = _pickedUpAt;
+    // No move follows if it is dropped where it was picked up.
+    if (at == null || insertAt == at || insertAt == at + 1) {
+      _forgetPickedUp();
+    } else {
+      _dropping = true;
+    }
   }
 
   /// Moves the block at [from] to [to], places among the short rows. The
   /// page shows the new order at once; if it cannot be stored, the page
   /// says so and goes back to the order the store holds.
   ///
-  /// A drop moves the block he picked up ([_dropping]); a screen reader's
-  /// action, which picks nothing up, moves the block at [from].
+  /// A drop moves the block he picked up; a screen reader's action, which
+  /// picks nothing up, moves the block at [from], and leaves a row he is
+  /// dragging or has just let go of to its own drop.
   void _moveBlock(int from, int to) {
-    final pickedUp = _dropping;
-    _forgetPickedUp();
+    final dropped = _lift?.status.isDismissed ?? true;
+    final pickedUp = dropped ? _pickedUp : null;
+    if (dropped) _forgetPickedUp();
     if (from == to && pickedUp == null) return;
     _track(_orderChange, _model.moveBlock(from, to, pickedUp: pickedUp));
   }
@@ -1227,27 +1256,18 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
   Widget _orderList(List<List<SessionExercise>> blocks, FsColors colors) {
     return SliverReorderableList(
       itemCount: blocks.length,
-      onReorderStart: (int place) {
-        _forgetPickedUp();
-        _pickedUp = blocks[place].first.id;
-        _pickedUpAt = place;
-      },
-      onReorderEnd: (int insertAt) {
-        // A move follows unless it was dropped where it was picked up.
-        final at = _pickedUpAt;
-        final moves = at != null && insertAt != at && insertAt != at + 1;
-        final picked = _pickedUp;
-        _forgetPickedUp();
-        if (moves) _dropping = picked;
-      },
+      onReorderStart: (int place) => _pickUp(place, blocks[place].first.id),
+      onReorderEnd: _letGo,
       onReorderItem: _moveBlock,
-      proxyDecorator: (Widget child, int index, Animation<double> animation) =>
-          Material(
-            color: colors.surfaceRaised,
-            elevation: 6,
-            shadowColor: colors.background,
-            child: child,
-          ),
+      proxyDecorator: (Widget child, int index, Animation<double> animation) {
+        if (_pickedUp != null) _lift = animation;
+        return Material(
+          color: colors.surfaceRaised,
+          elevation: 6,
+          shadowColor: colors.background,
+          child: child,
+        );
+      },
       itemBuilder: (BuildContext context, int place) => _OrderBlock(
         key: ValueKey<String>('fs-order-block-${blocks[place].first.id}'),
         place: place,

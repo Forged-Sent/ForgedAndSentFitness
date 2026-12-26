@@ -48,7 +48,7 @@ First drafted in pull request #100 (branch `claude/review-contracts-setup-and-ch
 - **Private (the maintainer's rule):** "Injuries, symptoms, pain reports, body measurements and screening answers are private. They stay on the device unless I decide otherwise, and must never appear in group queries or scoreboards."
 - **Owner.** The answers belong to one owner. Before sign-in the owner is the local profile (decision Q10).
 - **Where they are kept.** On the device only, in his own database file on the phone, as decision Q8 has it for the journal and body data. Not sent to a project server, not part of any shared document, score, log line or analytics event. The red-flag answers and the body areas are the sensitive part; goal, days and equipment are plan settings.
-- **Sign-in and sync.** The proposed S4a contract (FNS-005) sends a man's finished workouts to his own account. Under it the screening record never leaves the phone, and nothing about his body is sent. Whether his plan settings sync is S4a's open question W3, an open decision record of that contract; as its draft stands, they do not.
+- **Sign-in and sync.** The proposed S4a contract (FNS-005) sends a man's finished workouts to his own account. Under it the screening record never leaves the phone, and nothing about his body is sent. Whether his plan settings sync was S4a's question W3, decided on 2026-12-07, choice B (record [`2026-11-30-s4a-w3-workout-plan-sync`](../../decisions/2026-11-30-s4a-w3-workout-plan-sync.md)): they do.
 - **No server authority is involved.** Nothing here writes a score.
 - **Negative tests:** a screening answer, a body area or the fact that plan building was stopped never reaches a group query, a board, a log line, a crash report or a sync request.
 

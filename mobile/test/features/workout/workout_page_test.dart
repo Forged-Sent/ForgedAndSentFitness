@@ -192,6 +192,12 @@ Future<void> _screenReader(
   String label,
 ) async {
   await showOnWorkoutPage(tester, finder);
+  _screenReaderNow(tester, finder, label);
+  await tester.pumpAndSettle();
+}
+
+/// The same on a row that is on the screen, with no frame before or after.
+void _screenReaderNow(WidgetTester tester, Finder finder, String label) {
   expect(_offers(tester, finder, label), isTrue, reason: label);
   final node = tester.getSemantics(finder);
   node.owner!.performAction(
@@ -199,7 +205,6 @@ Future<void> _screenReader(
     SemanticsAction.customAction,
     CustomSemanticsAction.getIdentifier(_action(label)),
   );
-  await tester.pumpAndSettle();
 }
 
 /// The names of the stored session's exercises, in their stored order.
@@ -2083,6 +2088,82 @@ void main() {
 
       await _screenReader(tester, _orderBlock(2), 'Move up');
 
+      expect(await _storedOrder(tester, app), <String>[
+        'Barbell Back Squat',
+        'Barbell Bent-Over Row',
+        'Dumbbell Bench Press',
+        ..._mondayOrder.skip(3),
+      ]);
+    });
+
+    testWidgets('Move up on another row while the row he let go of settles '
+        'moves its own row, and the drop still moves the one he dragged', (
+      tester,
+    ) async {
+      final app = await pumpApp(tester, clock: TestClock(liftingEvening));
+      await openTodaysWorkout(tester);
+      await startWorkout(tester);
+      await _openReorder(tester);
+      await showOnWorkoutPage(tester, _orderBlock(0));
+
+      final step = tester.getSize(_orderBlock(1)).height * 0.75;
+      final drag = await tester.startGesture(tester.getCenter(_orderHandle(0)));
+      for (var i = 0; i < 10; i++) {
+        await drag.moveBy(Offset(0, step / 10));
+        await tester.pump(const Duration(milliseconds: 40));
+      }
+      await drag.up();
+      await tester.pump(const Duration(milliseconds: 50));
+      _screenReaderNow(tester, _orderBlock(2), 'Move up');
+      await tester.pumpAndSettle();
+
+      expect(await _storedOrder(tester, app), <String>[
+        'Barbell Bent-Over Row',
+        'Barbell Back Squat',
+        'Dumbbell Bench Press',
+        ..._mondayOrder.skip(3),
+      ]);
+      expect(tester.takeException(), isNull);
+
+      // And nothing is left picked up.
+      await _screenReader(tester, _orderBlock(2), 'Move up');
+      expect(await _storedOrder(tester, app), <String>[
+        'Barbell Bent-Over Row',
+        'Dumbbell Bench Press',
+        'Barbell Back Squat',
+        ..._mondayOrder.skip(3),
+      ]);
+    });
+
+    testWidgets('a row let go of before the page has drawn it lifted, after a '
+        'move that failed put the rows back, is the row that moves', (
+      tester,
+    ) async {
+      final app = await pumpApp(tester, clock: TestClock(liftingEvening));
+      await openTodaysWorkout(tester);
+      await startWorkout(tester);
+      final workouts = app.store.workouts as TestWorkoutRepository;
+      await _openReorder(tester);
+      await showOnWorkoutPage(tester, _orderBlock(0));
+      final step = tester.getSize(_orderBlock(1)).height * 0.75;
+
+      workouts.hold();
+      _screenReaderNow(tester, _orderBlock(1), 'Move up');
+      await tester.pumpAndSettle();
+      // The bench press is first now, and he picks it up.
+      final drag = await tester.startGesture(tester.getCenter(_orderHandle(0)));
+      await drag.moveBy(Offset(0, step));
+      workouts.failWrites = true;
+      workouts.release();
+      await tester.idle();
+      workouts.failWrites = false;
+      await drag.moveBy(const Offset(0, 1));
+      await drag.up();
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(await _storedOrder(tester, app), _mondayOrder);
+
+      await _screenReader(tester, _orderBlock(2), 'Move up');
       expect(await _storedOrder(tester, app), <String>[
         'Barbell Back Squat',
         'Barbell Bent-Over Row',

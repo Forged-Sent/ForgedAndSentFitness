@@ -1144,6 +1144,8 @@ flowchart LR
 - fn _toggleReorder()
 - fn settling()
 - fn _forgetPickedUp()
+- fn _pickUp()
+- fn _letGo()
 - fn _moveBlock()
 - fn _start()
 - fn _isNewDay()
