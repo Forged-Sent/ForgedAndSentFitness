@@ -321,7 +321,7 @@ jobs:
     needs: changes
     # macOS minutes cost the most: skipped on a draft pull request, run when it is marked ready and on main.
     if: fromJSON(needs.changes.outputs.plan)['mac-checks']
-    runs-on: macos-26-intel
+    runs-on: macos-26
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -430,8 +430,8 @@ jobs:
           print(phones[0]["udid"])')
           xcrun simctl bootstatus "$sim" -b
           # Settings persist across process death without depending on local midnight.
-          flutter test integration_test/settings_restart_1_switch_test.dart -d "$sim" --no-uninstall
-          flutter test integration_test/settings_restart_2_verify_test.dart -d "$sim"
+          flutter test --no-pub --reporter expanded integration_test/settings_restart_1_switch_test.dart -d "$sim" --no-uninstall
+          flutter test --no-pub --reporter expanded integration_test/settings_restart_2_verify_test.dart -d "$sim"
           git diff --exit-code -- pubspec.lock
 
   android-restart:
@@ -468,9 +468,11 @@ jobs:
           zone=Etc/UTC
           if [ "$(date -u +%H)" = 23 ]; then zone=America/Phoenix; fi
           adb start-server
+          # Keep the persistence test on software GLES. The hosted emulator
+          # has crashed with SIGILL during the first launch on automatic GPU selection.
           log="$RUNNER_TEMP/emulator.log"
           emulator -avd fs_ci -port 5554 -no-window -no-audio -no-boot-anim -no-snapshot \
-            -timezone "$zone" -gpu software -accel on -cores 2 -memory 2048 \
+            -timezone "$zone" -gpu swiftshader -feature -Vulkan -accel on -cores 2 -memory 2048 \
             -camera-back none -camera-front none > "$log" 2>&1 &
           pid=$!
           trap 'kill "$pid" 2>/dev/null || true' EXIT
@@ -487,8 +489,11 @@ jobs:
             sleep 2
           done
           adb -s emulator-5554 shell input keyevent 82
-          flutter test integration_test/restart_1_complete_test.dart -d emulator-5554 --no-uninstall
-          flutter test integration_test/restart_2_verify_test.dart -d emulator-5554
+          # Show the failing launch even if the guest dies mid-test. Never
+          # print logcat, app storage or a crash dump from the running app.
+          flutter test --no-pub --reporter expanded integration_test/restart_1_complete_test.dart -d emulator-5554 --no-uninstall
+          kill -0 "$pid"
+          flutter test --no-pub --reporter expanded integration_test/restart_2_verify_test.dart -d emulator-5554
           git diff --exit-code -- pubspec.lock
 
   windows-goldens:
