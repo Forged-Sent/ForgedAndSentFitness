@@ -393,7 +393,9 @@ jobs:
     needs: changes
     # macOS minutes cost the most: skipped on a draft pull request, run when it is marked ready and on main.
     if: fromJSON(needs.changes.outputs.plan)['ios-simulator']
-    runs-on: macos-26-intel
+    # Use Apple silicon for Xcode and the two simulator launches. The Intel
+    # runner can exhaust the job timeout before the first test runs.
+    runs-on: macos-26
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
