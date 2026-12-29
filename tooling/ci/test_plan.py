@@ -61,6 +61,16 @@ class GateTests(unittest.TestCase):
         self.assertLess(job.index("$env:GITHUB_PATH"), job.index("flutter pub get --enforce-lockfile"))
         self.assertIn("flutter test --no-pub --machine", job)
 
+    def test_restart_requires_a_live_emulator_and_both_launches(self):
+        job = GATE.split("  android-restart:\n", 1)[1].split("\n  windows-goldens:", 1)[0]
+        self.assertIn('kill -0 "$pid"', job)
+        self.assertIn("SECONDS >= deadline", job)
+        self.assertIn("exit 1", job)
+        self.assertNotIn("swiftshader_indirect", job)
+        steps = [job.index(word) for word in ("adb start-server", "emulator -avd", "sys.boot_completed",
+                 "restart_1_complete_test.dart", "--no-uninstall", "restart_2_verify_test.dart")]
+        self.assertEqual(steps, sorted(steps))
+
     def test_overnight_draft_and_ready(self):
         draft = plan(["mobile/lib/main.dart"], True, False)
         self.assertTrue(draft["flutter"] and draft["firebase-rules"])
