@@ -479,11 +479,19 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
-        with:
-          channel: stable
-          flutter-version: '3.47.8'
-          cache: true
+      # Use the Windows setup strategy. Git Bash on hosted runners lacks unzip.
+      - name: Install the pinned Flutter SDK from its verified tag
+        shell: pwsh
+        run: |
+          $sdk = Join-Path $env:RUNNER_TEMP 'flutter'
+          $version = (Get-Content -Raw tooling/versions.json | ConvertFrom-Json).flutter
+          if ($version -notmatch '^\d+\.\d+\.\d+$') { throw 'Invalid Flutter version' }
+          git -c core.longpaths=true clone --depth 1 --branch $version https://github.com/flutter/flutter.git $sdk
+          if ($LASTEXITCODE) { throw 'Flutter checkout failed' }
+          if ((git -C $sdk rev-parse HEAD) -ne '737ba8f885dc774b53b442759999a312c9461e4e') {
+            throw 'Unexpected Flutter SDK revision. Review the version and commit pin together.'
+          }
+          (Join-Path $sdk 'bin') >> $env:GITHUB_PATH
       - name: Compare Windows image baselines
         working-directory: mobile
         shell: pwsh

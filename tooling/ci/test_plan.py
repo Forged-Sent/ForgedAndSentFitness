@@ -54,6 +54,13 @@ class GateTests(unittest.TestCase):
         self.assertTrue(plan(paths + ["mobile/lib/main.dart"], True, False)["flutter"])
         self.assertTrue(all(plan([" docs/innocent.md"], False, True).values()))
 
+    def test_windows_golden_job_uses_the_project_pin_before_running_flutter(self):
+        job = GATE.split("  windows-goldens:\n", 1)[1].split("\n  firebase-rules:", 1)[0]
+        self.assertIn("tooling/versions.json", job)
+        self.assertRegex(job, r"rev-parse HEAD\) -ne '[0-9a-f]{40}'")
+        self.assertLess(job.index("$env:GITHUB_PATH"), job.index("flutter pub get --enforce-lockfile"))
+        self.assertIn("flutter test --no-pub --machine", job)
+
     def test_overnight_draft_and_ready(self):
         draft = plan(["mobile/lib/main.dart"], True, False)
         self.assertTrue(draft["flutter"] and draft["firebase-rules"])
