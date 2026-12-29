@@ -15,10 +15,7 @@ jobs:
   changes:
     runs-on: ubuntu-latest
     outputs:
-      windows: ${{ steps.scope.outputs.windows }}
-      mobile: ${{ steps.scope.outputs.mobile }}
-      mac: ${{ steps.scope.outputs.mac }}
-      prototype: ${{ steps.scope.outputs.prototype }}
+      plan: ${{ steps.scope.outputs.plan }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -27,22 +24,22 @@ jobs:
         name: Identify changes without skipping the required workflow
         shell: bash
         env:
+          IS_DRAFT: ${{ github.event.pull_request.draft || false }}
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
           set -euo pipefail
           if [ -z "$BASE_SHA" ] || [[ "$BASE_SHA" =~ ^0+$ ]]; then
-            git ls-files > /tmp/changed
+            git ls-files -z > /tmp/changed
           else
-            git diff --name-only "$BASE_SHA" HEAD > /tmp/changed
+            git diff --no-renames -z --name-only "$BASE_SHA" HEAD > /tmp/changed
           fi
           python3 -m unittest discover -s tooling/ci -p 'test_*.py' -v
-          python3 tooling/ci/path_scope.py /tmp/changed >> "$GITHUB_OUTPUT"
-          cat /tmp/changed
+          python3 tooling/ci/path_scope.py /tmp/changed "$IS_DRAFT" "$GITHUB_EVENT_NAME" | tee -a "$GITHUB_OUTPUT"
 
 
   prototype-checks:
     needs: changes
-    if: needs.changes.outputs.prototype == 'true'
+    if: fromJSON(needs.changes.outputs.plan)['prototype-checks']
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -92,9 +89,8 @@ jobs:
           python3 -m unittest discover -s tooling/onboarding -p 'test_*.py' -v
           python3 -m unittest discover -s tooling/skills -p 'test_*.py' -v
           python3 tooling/skills/sync.py --check
-          python3 -m unittest discover -s tooling/architecture -p 'test_*.py' -v
           python3 tooling/architecture/generate.py --check
-          python3 tooling/architecture/build_explorer.py --check
+          python3 tooling/site/decisions.py
           python3 -m unittest discover -s tooling/decide -p 'test_*.py' -v
           python3 -m unittest discover -s tooling/review -p 'test_*.py' -v
           python3 tooling/review/review.py --help
@@ -109,7 +105,7 @@ jobs:
 
   windows-checks:
     needs: changes
-    if: needs.changes.outputs.windows == 'true'
+    if: fromJSON(needs.changes.outputs.plan)['windows-checks']
     runs-on: windows-latest
     timeout-minutes: 20
     steps:
@@ -238,7 +234,7 @@ jobs:
 
   windows-preview:
     needs: changes
-    if: needs.changes.outputs.windows == 'true'
+    if: fromJSON(needs.changes.outputs.plan)['windows-preview']
     runs-on: windows-latest
     timeout-minutes: 35
     steps:
@@ -274,7 +270,7 @@ jobs:
 
   flutter:
     needs: changes
-    if: needs.changes.outputs.mobile == 'true'
+    if: fromJSON(needs.changes.outputs.plan)['flutter']
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
@@ -290,16 +286,27 @@ jobs:
         run: |
           flutter create --platforms=android,web --project-name=forged_and_sent --org=com.forgedandsent .
           git restore -- pubspec.lock
-      - name: Analyze, test, build Flutter web and debug Android
+      - name: Resolve locked dependencies
         working-directory: mobile
         run: |
           flutter pub get
           git diff --exit-code -- pubspec.lock
-          flutter analyze --no-pub
-          flutter test --no-pub
-          flutter build web --release --no-pub
-          flutter build apk --debug --no-pub
+      - name: Analyze Flutter
+        working-directory: mobile
+        run: flutter analyze --no-pub
+      - name: Unit and widget tests
+        working-directory: mobile
+        run: flutter test --no-pub
+      - name: Package web preview
+        if: github.event.pull_request.draft != true
+        working-directory: mobile
+        run: flutter build web --release --no-pub
+      - name: Build debug APK
+        if: github.event.pull_request.draft != true
+        working-directory: mobile
+        run: flutter build apk --debug --no-pub
       - name: Preserve Android debug APK for human reviewers
+        if: github.event.pull_request.draft != true
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: forged-sent-android-debug
@@ -311,7 +318,7 @@ jobs:
   mac-checks:
     needs: changes
     # macOS minutes cost the most: skipped on a draft pull request, run when it is marked ready and on main.
-    if: needs.changes.outputs.mac == 'true' && github.event.pull_request.draft != true
+    if: fromJSON(needs.changes.outputs.plan)['mac-checks']
     runs-on: macos-26
     timeout-minutes: 15
     steps:
@@ -353,7 +360,7 @@ jobs:
   mac-preview:
     needs: changes
     # macOS minutes cost the most: skipped on a draft pull request, run when it is marked ready and on main.
-    if: needs.changes.outputs.mac == 'true' && github.event.pull_request.draft != true
+    if: fromJSON(needs.changes.outputs.plan)['mac-preview']
     runs-on: macos-26
     timeout-minutes: 35
     steps:
@@ -383,7 +390,7 @@ jobs:
   ios-simulator:
     needs: changes
     # macOS minutes cost the most: skipped on a draft pull request, run when it is marked ready and on main.
-    if: needs.changes.outputs.mobile == 'true' && github.event.pull_request.draft != true
+    if: fromJSON(needs.changes.outputs.plan)['ios-simulator']
     runs-on: macos-26
     timeout-minutes: 45
     steps:
@@ -408,9 +415,93 @@ jobs:
           flutter pub get
           flutter build ios --simulator --debug --no-codesign
 
+      - name: Verify persisted settings across two simulator processes
+        working-directory: mobile
+        shell: bash
+        run: |
+          set -euo pipefail
+          sim=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          devices = json.load(sys.stdin)["devices"]
+          phones = [d for k in sorted(devices, reverse=True) if ".iOS-" in k
+                    for d in devices[k] if d["name"].startswith("iPhone")]
+          print(phones[0]["udid"])')
+          xcrun simctl bootstatus "$sim" -b
+          # Settings persist across process death without depending on local midnight.
+          flutter test integration_test/settings_restart_1_switch_test.dart -d "$sim" --no-uninstall
+          flutter test integration_test/settings_restart_2_verify_test.dart -d "$sim"
+          git diff --exit-code -- pubspec.lock
+
+  android-restart:
+    needs: changes
+    if: fromJSON(needs.changes.outputs.plan)['android-restart']
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
+        with:
+          channel: stable
+          flutter-version: '3.47.8'
+          cache: true
+      - name: Complete a devotional and verify after process death
+        working-directory: mobile
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+          # Ephemeral runner only. Never connect to a contributor device.
+          test -c /dev/kvm
+          sudo chown "$(id -u)" /dev/kvm
+          image='system-images;android-35;google_apis;x86_64'
+          sdkmanager "$image" platform-tools emulator
+          echo no | avdmanager create avd -n fs_ci -k "$image" --device pixel_6
+          flutter pub get --enforce-lockfile
+          zone=Etc/UTC
+          if [ "$(date -u +%H)" = 23 ]; then zone=America/Phoenix; fi
+          emulator -avd fs_ci -port 5554 -no-window -no-audio -no-boot-anim -no-snapshot \
+            -timezone "$zone" -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          pid=$!
+          trap 'kill "$pid" || true' EXIT
+          timeout 300 adb -s emulator-5554 wait-for-device
+          timeout 300 bash -c 'until adb -s emulator-5554 shell getprop sys.boot_completed | grep -q 1; do sleep 2; done'
+          adb -s emulator-5554 shell input keyevent 82
+          flutter test integration_test/restart_1_complete_test.dart -d emulator-5554 --no-uninstall
+          flutter test integration_test/restart_2_verify_test.dart -d emulator-5554
+          git diff --exit-code -- pubspec.lock
+
+  windows-goldens:
+    needs: changes
+    if: fromJSON(needs.changes.outputs.plan)['windows-goldens']
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
+        with:
+          channel: stable
+          flutter-version: '3.47.8'
+          cache: true
+      - name: Compare Windows image baselines
+        working-directory: mobile
+        shell: pwsh
+        run: |
+          flutter pub get --enforce-lockfile
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $tests = @(git ls-files 'test/*golden_test.dart')
+          if (!$tests.Count) { throw 'Missing golden tests' }
+          flutter test --no-pub --machine @tests | Tee-Object -FilePath golden-events.jsonl
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $results = Get-Content golden-events.jsonl | ForEach-Object { $_ | ConvertFrom-Json } |
+            Where-Object { $_.type -eq 'testDone' -and !$_.hidden -and !$_.skipped -and $_.result -eq 'success' }
+          if (@($results).Count -lt 1) { throw 'No image tests ran' }
+          Write-Output "Passed $(@($results).Count) visible golden tests."
+
   firebase-rules:
     needs: changes
-    if: needs.changes.outputs.mobile == 'true'
+    if: fromJSON(needs.changes.outputs.plan)['firebase-rules']
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -454,6 +545,8 @@ jobs:
           node --check docs/architecture/explorer/page-flow.js
           python3 -m unittest discover -s tooling/architecture -p 'test_*.py' -v
           python3 tooling/architecture/build_explorer.py --write
+          python3 tooling/architecture/generate.py --write
+          cp docs/architecture/FLUTTER-INVENTORY.md build/architecture-explorer/CODE-MAP.md
           test -s build/architecture-explorer/data.js
           test -s build/architecture-explorer/index.html
           test -s build/architecture-explorer/Architecture-Atlas.html
@@ -488,7 +581,7 @@ jobs:
           if-no-files-found: error
   ci-gate:
     name: ci-gate
-    needs: [policy, changes, prototype-checks, windows-checks, windows-preview, flutter, mac-checks, mac-preview, ios-simulator, firebase-rules, architecture-atlas]
+    needs: [policy, changes, prototype-checks, windows-checks, windows-preview, flutter, mac-checks, mac-preview, ios-simulator, windows-goldens, android-restart, firebase-rules, architecture-atlas]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -500,10 +593,18 @@ jobs:
         run: |
           set -euo pipefail
           echo "$NEEDS_JSON" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
-          if echo "$NEEDS_JSON" | jq -e 'any(.[]; .result == "failure" or .result == "cancelled")' >/dev/null; then
-            echo "::error::CI dependency failure or cancellation"; exit 1
-          fi
-          if ! echo "$NEEDS_JSON" | jq -e 'all(.[]; .result == "success" or .result == "skipped")' >/dev/null; then
-            echo "::error::Unexpected dependency status"; exit 1
-          fi
-          echo "ci-gate passed"
+          python3 - <<'PY'
+          import json, os
+          needs = json.loads(os.environ["NEEDS_JSON"])
+          raw = needs.get("changes", {}).get("outputs", {}).get("plan")
+          if not raw:
+              raise SystemExit("No validated CI plan")
+          plan = json.loads(raw)
+          if set(plan) != set(needs) or not all(plan[k] is True for k in ("policy", "changes", "architecture-atlas")):
+              raise SystemExit("Incomplete CI plan")
+          for job, required in plan.items():
+              expected = "success" if required else "skipped"
+              if type(required) is not bool or needs[job]["result"] != expected:
+                  raise SystemExit(f"{job}: expected {expected}, got {needs[job]['result']}")
+          print("ci-gate passed")
+          PY

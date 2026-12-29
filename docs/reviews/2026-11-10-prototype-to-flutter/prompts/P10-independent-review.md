@@ -59,7 +59,7 @@ Check, in this order:
    output.
 
 Report findings as a table: severity, file and line, evidence, smallest
-fix. Separate confirmed defects from risks and from preferences. If you
+fix. Include reproduction steps, a failing test or a threatened invariant. Apply the AGENTS.md review limits. Separate confirmed defects from risks and from preferences. If you
 could not run something, say NOT VERIFIED.
 ```
 

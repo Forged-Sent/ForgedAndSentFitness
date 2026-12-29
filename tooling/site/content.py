@@ -15,7 +15,9 @@ REPO_URL = f"https://github.com/{REPOSITORY}"
 # The work views are never committed (decision D1 of 2026-12-06); the site makes
 # them from WORK.md with the same generator the main checkout uses.
 WORK_BOARD = runpy.run_path(str(Path(__file__).resolve().parents[1] / "knowledge" / "work_board.py"))
-GENERATED_VIEWS = ("knowledge/WORK-BOARD-VIEW.md", "knowledge/WORK-FOCUS.md")
+CODE_MAP = runpy.run_path(str(Path(__file__).resolve().parents[1] / "architecture" / "generate.py"))
+GENERATED_VIEWS = ("knowledge/WORK-BOARD-VIEW.md", "knowledge/WORK-FOCUS.md",
+                   "architecture/FLUTTER-INVENTORY.md")
 EXCLUDED = ("knowledge/archive/", "knowledge/handoffs/TEMPLATE.md")
 ASSETS = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".pdf", ".base"}
 RESUME_QUERIES = {
@@ -283,6 +285,8 @@ def prepare(root: Path, destination: Path, snapshot: dict) -> dict:
     # Inline this generated view under HOME's existing heading in the staged copy.
     pages["index.md"] = pages["index.md"].replace("![[LIVE]]", live_page(snapshot, "").split("\n", 1)[1].lstrip())
     work_views(pages)
+    if "architecture/CODE-MAP.md" in pages:
+        pages["architecture/CODE-MAP.md"] = CODE_MAP["inventory"](root)
     decide = snapshot.get("decide")
     if decide:
         # One click from the home page. Only the site has this page, so only the staged copy links it.
