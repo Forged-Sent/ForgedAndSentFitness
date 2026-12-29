@@ -66,7 +66,8 @@ class GateTests(unittest.TestCase):
         self.assertIn('kill -0 "$pid"', job)
         self.assertIn("SECONDS >= deadline", job)
         self.assertIn("exit 1", job)
-        self.assertNotIn("swiftshader_indirect", job)
+        self.assertIn("-gpu swiftshader -feature -Vulkan", job)
+        self.assertEqual(job.count("flutter test --no-pub --reporter expanded integration_test/"), 2)
         steps = [job.index(word) for word in ("adb start-server", "emulator -avd", "sys.boot_completed",
                  "restart_1_complete_test.dart", "--no-uninstall", "restart_2_verify_test.dart")]
         self.assertEqual(steps, sorted(steps))
