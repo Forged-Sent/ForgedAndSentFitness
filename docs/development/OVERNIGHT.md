@@ -21,6 +21,12 @@ Add `--path mobile/lib/src/features/workout` to focus on one directory. Repeat `
 
 **Opt-in local Claude profile.** From the root of a trusted task checkout use `claude --settings .claude/settings.overnight.json --permission-mode dontAsk` with the prompt. Run `python3 tooling/policy/check.py` first. The profile preauthorizes local app edits, test edits, progress notes and specific checks. Use `cd mobile` for Flutter commands. The profile denies publishing. Project commit prompts remain protected. When a tool is denied, keep the diff and continue in another prepared worktree. Use a separate authorized publication session. Keep normal project settings, hooks and managed policies in place. Never run this profile on untrusted code or as a privileged workflow.
 
+## Bringing an older draft forward
+
+After the pipeline change reaches main, merge the fetched main into the feature branch once in its own worktree. Inspect conflicts before resolving them. If the only change to `docs/architecture/CODE-MAP.md` on the old branch is generated Dart output, keep main's landing page with the single inventory embed. Run `python3 tooling/architecture/generate.py --write --check` on the resolved source. Preserve hand-written guidance and all feature code.
+
+For competing board, parity or Atlas edits, preserve current main and move the branch's distinct progress into its own note. Keep substantive route fixes, corrections to inaccurate evidence and new product decisions in the PR. Inspect every shared app file separately. For workout changes, retain the pending-write check before any destructive action, then retest failed saves and restart recovery. Review the resolved diff, run checks and use an ordinary authorized push.
+
 ## Review and landing
 
 1. Use the review rule in AGENTS.md. One independent review, one focused fix check, and one additional risk review for sensitive work. A review stopping is never an approval. Record outstanding risks promptly.
