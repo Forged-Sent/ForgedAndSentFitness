@@ -18,6 +18,20 @@ class DecisionTests(unittest.TestCase):
         self.fixtures = json.loads(FIXTURES.read_text(encoding="utf-8"))
         self.text = self.fixtures[1]["text"]
 
+    def test_repository_rejects_misnamed_or_dangling_records(self):
+        from decisions import validate_repository
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "decisions").mkdir()
+            path = root / "decisions/wrong-name.md"
+            path.write_text(self.text, encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "expected filename"):
+                validate_repository(root)
+            path = path.rename(root / self.fixtures[1]["path"])
+            path.write_text(self.text.replace("supersedes: none", "supersedes: 2026-11-10-missing"), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "invalid supersedes target"):
+                validate_repository(root)
+
     def test_four_tables_and_proposal_separation(self):
         records = [parse_record(f["text"], f["path"], f.get("proposal")) for f in self.fixtures]
         page = render(records)

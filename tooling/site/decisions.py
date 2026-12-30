@@ -222,3 +222,21 @@ def write_register(docs: Path, destination: Path, proposals: list[dict], fixture
         raise ValueError("docs/decisions/index.md: path: reserved for the generated register")
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(render(records, fixtures=fixture_path is not None), encoding="utf-8")
+
+
+def validate_repository(docs: Path) -> None:
+    records = load_records(docs, [])
+    identities = {r.values["decision_id"]: r for r in records}
+    for name, record in identities.items():
+        if record.path != f"decisions/{name}.md":
+            raise ValueError(f"{record.path}: expected filename {name}.md")
+        for target in record.values["supersedes"].split(","):
+            target = target.strip()
+            if target != "none" and (target not in identities or target == name or
+                                     identities[target].values["status"] != "superseded"):
+                raise ValueError(f"{record.path}: invalid supersedes target {target}")
+    print(f"Validated {len(records)} decision records.")
+
+
+if __name__ == "__main__":
+    validate_repository(Path(__file__).resolve().parents[2] / "docs")
