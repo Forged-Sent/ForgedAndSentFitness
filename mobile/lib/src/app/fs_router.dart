@@ -213,9 +213,9 @@ GoRouter buildFsRouter({
                                   return JournalEntryPage(
                                     about: state.extra! as AboutWorkout,
                                     onDone: () => context.go(workout),
-                                    onSaved: () => context.go(
+                                    onSaved: (String entryId) => context.go(
                                       workout,
-                                      extra: WroteAboutWorkout(),
+                                      extra: WroteAboutWorkout(entryId),
                                     ),
                                   );
                                 },
@@ -253,10 +253,10 @@ GoRouter buildFsRouter({
 
 /// True when the page on top of this tab's stack will not let Back leave it:
 /// a `PopEntry` there says so, as the journal's entry page does while a save
-/// or a delete is on its way ([StayWhileBusy]). Returning the tab to its first page would
-/// close that page as surely as Back, so the tab tap waits as Back does. If
-/// it did not, a save that then failed would find no page to keep his words
-/// or to tell him.
+/// or a delete is on its way (`StayWhileBusy`). Returning the tab to its first
+/// page would close that page as surely as Back, so the tab tap waits as Back
+/// does. If it did not, a save that then failed would find no page to keep his
+/// words or to tell him.
 bool _topPageHoldsHim(GlobalKey<NavigatorState> tab) {
   Route<dynamic>? top;
   // Reads the top page and removes nothing: the test is true at once.

@@ -361,38 +361,42 @@ void main() {
     });
   }
 
-  testWidgets('back on Train after a save, and away again before the page has '
-      'left: he stays where he went, and Train tells him the next time', (
-    tester,
-  ) async {
-    final journal = TestJournalRepository()..gate = Completer<void>();
-    await _finished(tester, journal: journal);
-    await _openEntry(tester);
-    await typeInto(tester, entryBox, 'To and fro.');
-    await tester.ensureVisible(entrySave);
-    await tester.tap(entrySave);
-    await tester.pump();
-    await tester.tap(tab('Today'));
-    await tester.pumpAndSettle();
-    journal.gate!.complete();
-    journal.gate = null;
-    await tester.pumpAndSettle();
+  for (final (moment, awayFirst) in <(String, bool)>[
+    ('the save is answered', false),
+    ('he comes back to a page whose save is stored', true),
+  ]) {
+    testWidgets('another tab tapped in the same moment as $moment: he stays '
+        'where he went, and Train tells him the next time', (tester) async {
+      final journal = TestJournalRepository()..gate = Completer<void>();
+      await _finished(tester, journal: journal);
+      await _openEntry(tester);
+      await typeInto(tester, entryBox, 'To and fro.');
+      await tester.ensureVisible(entrySave);
+      await tester.tap(entrySave);
+      await tester.pump();
+      if (awayFirst) {
+        await tester.tap(tab('Today'));
+        await tester.pumpAndSettle();
+      }
+      journal.gate!.complete();
+      journal.gate = null;
+      if (awayFirst) {
+        await tester.pumpAndSettle();
+        await tester.tap(tab('Train'));
+      } else {
+        await tester.idle();
+      }
+      // No frame between the two.
+      await tester.tap(tab('Today'));
+      await tester.pumpAndSettle();
+      expect(find.byType(TodayPage), findsOneWidget);
 
-    journal.readGate = Completer<void>();
-    await tester.tap(tab('Train'));
-    await tester.pumpAndSettle();
-    await tester.tap(tab('Today'));
-    await tester.pumpAndSettle();
-    journal.readGate!.complete();
-    journal.readGate = null;
-    await tester.pumpAndSettle();
-    expect(find.byType(TodayPage), findsOneWidget);
-
-    await openTab(tester, 'Train');
-    expect(find.byType(JournalEntryPage), findsNothing);
-    await showOnWorkoutPage(tester, _wrote);
-    expect(tester.widget<Text>(_wrote).data, WriteItDownText.saved);
-  });
+      await openTab(tester, 'Train');
+      expect(find.byType(JournalEntryPage), findsNothing);
+      await showOnWorkoutPage(tester, _wrote);
+      expect(tester.widget<Text>(_wrote).data, WriteItDownText.saved);
+    });
+  }
 
   testWidgets('an entry stored, and deleted in his journal before the answer '
       'came, is not called saved', (tester) async {

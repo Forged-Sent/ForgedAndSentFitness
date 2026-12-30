@@ -135,17 +135,8 @@ class TestJournalRepository extends MemoryJournalRepository {
   /// When set, a change is stored at once and its answer waits here.
   Completer<void>? answerGate;
 
-  /// When set, a single read of an entry waits here.
-  Completer<void>? readGate;
-
   @override
   bool get durable => true;
-
-  @override
-  Future<JournalEntry?> entry(String ownerId, String entryId) async {
-    await readGate?.future;
-    return super.entry(ownerId, entryId);
-  }
 
   @override
   Future<JournalOutcome> apply(JournalChange change) async {

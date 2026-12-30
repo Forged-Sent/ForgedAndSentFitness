@@ -22,7 +22,7 @@ import '../../../design/fs_typography_workout.dart';
 import '../../../design/fs_whole_words.dart';
 import '../../journal/presentation/journal_entry_page.dart' show AboutWorkout;
 import '../../journal/presentation/journal_view_model.dart'
-    show journalDurableProvider;
+    show journalDurableProvider, journalHasEntryProvider;
 import '../../journal/presentation/write_it_down.dart' show WriteItDownText;
 import '../../today/presentation/today_page.dart' show notSavedNotice;
 import '../application/rest_alert_keeper.dart';
@@ -95,14 +95,16 @@ const double _maxReps = 999;
 const double _maxWeightLb = 2000;
 const double _maxAddedWeightLb = 400;
 
-/// One day's workout: the plan before it is started, the set rows while it
-/// is in progress, and a locked summary once it is finished. The
-/// prototype's `drawWorkoutPageNow`.
 /// What goes back to the workout page after an entry about the workout was
-/// saved: that it was, and nothing of the entry. It is told once. A route's
-/// extra can come back, as [FinishNowRequest] says, and by then he may have
-/// deleted the entry.
+/// saved: which entry it was, and nothing of its words. The id is held on
+/// screen only, to ask whether the entry is still in his journal, and is
+/// never stored with the workout. It is told once: a route's extra can come
+/// back, as [FinishNowRequest] says.
 class WroteAboutWorkout {
+  WroteAboutWorkout(this.entryId);
+
+  final String entryId;
+
   bool _told = false;
 
   /// True the first time it is asked, and never again.
@@ -165,6 +167,9 @@ class FinishNowRequest {
   bool claim() => _unused.remove(_token);
 }
 
+/// One day's workout: the plan before it is started, the set rows while it
+/// is in progress, and a locked summary once it is finished. The
+/// prototype's `drawWorkoutPageNow`.
 class WorkoutPage extends ConsumerStatefulWidget {
   const WorkoutPage({
     super.key,
@@ -192,7 +197,7 @@ class WorkoutPage extends ConsumerStatefulWidget {
   final void Function(AboutWorkout about)? onWriteAbout;
 
   /// He has just come back from saving such an entry: the summary says so,
-  /// once. The page learns only that; the entry stays in the journal.
+  /// once, while the entry is in his journal. The words stay there.
   final WroteAboutWorkout? wroteAboutIt;
 
   @override
@@ -969,7 +974,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
           key: const ValueKey<String>('fs-workout-row-summary'),
           session: session,
           onWriteAbout: widget.onWriteAbout,
-          wroteAboutIt: _sayWrote,
+          wroteAboutEntry: _sayWrote ? widget.wroteAboutIt?.entryId : null,
         )
       else ...<Widget>[
         ..._withSupersets(<Widget>[
@@ -2124,16 +2129,21 @@ class _LockedSummary extends ConsumerWidget {
     super.key,
     required this.session,
     required this.onWriteAbout,
-    required this.wroteAboutIt,
+    required this.wroteAboutEntry,
   });
 
   final WorkoutSession session;
   final void Function(AboutWorkout about)? onWriteAbout;
-  final bool wroteAboutIt;
+
+  /// The entry he has just saved about it, or null.
+  final String? wroteAboutEntry;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = FsColors.of(context);
+    final wrote = wroteAboutEntry;
+    final wroteAboutIt =
+        wrote != null && ref.watch(journalHasEntryProvider(wrote));
     final totals = session.totals;
     final finishedAt = session.finishedAtWallClock;
 

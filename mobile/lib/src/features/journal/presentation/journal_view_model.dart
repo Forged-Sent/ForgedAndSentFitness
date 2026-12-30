@@ -27,6 +27,20 @@ final journalEntriesProvider = StreamProvider<List<JournalEntry>>((ref) {
   return store.journal.watchEntries(store.ownerId);
 }, retry: (retryCount, error) => null);
 
+/// Whether the entry with this id is in his journal now. False also while
+/// the journal cannot be read: nothing then says that it is.
+///
+/// Another feature asks this and nothing more, so no words of his leave the
+/// journal by it.
+final journalHasEntryProvider = Provider.autoDispose.family<bool, String>((
+  ref,
+  entryId,
+) {
+  final entries = ref.watch(journalEntriesProvider);
+  return !entries.hasError &&
+      (entries.value?.any((entry) => entry.id == entryId) ?? false);
+});
+
 /// Whether what he writes survives closing the app.
 final journalDurableProvider = Provider<bool>(
   (ref) => ref.watch(localStoreProvider).journal.durable,
@@ -338,17 +352,6 @@ class JournalActions {
       };
     } catch (_) {
       return EntrySave.failed;
-    }
-  }
-
-  /// Whether the entry is in his journal now. False also when that could not
-  /// be read: nothing then says that it is.
-  Future<bool> isKept(String entryId) async {
-    final store = _ref.read(localStoreProvider);
-    try {
-      return await store.journal.entry(store.ownerId, entryId) != null;
-    } catch (_) {
-      return false;
     }
   }
 

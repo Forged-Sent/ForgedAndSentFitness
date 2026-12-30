@@ -81,13 +81,13 @@ class JournalEntryPage extends ConsumerStatefulWidget {
   /// The workout a new entry is about, or null.
   final AboutWorkout? about;
 
-  /// Leaves the page after a save. Null when that is no different from
-  /// [onDone]. It is called only while the page is on screen: a save that is
-  /// stored after he went to another tab does not take him away from there,
-  /// and the page leaves once he comes back to it. It is called only if the
-  /// entry is in his journal at that moment; if he has deleted it, [onDone]
-  /// is called instead.
-  final VoidCallback? onSaved;
+  /// Leaves the page after a save, with the id of the entry that was saved.
+  /// Null when that is no different from [onDone].
+  ///
+  /// Whoever is told must not say "saved" from this alone: he can have
+  /// deleted the entry on another tab since. [journalHasEntryProvider] says
+  /// whether it is in his journal.
+  final void Function(String entryId)? onSaved;
 
   @override
   ConsumerState<JournalEntryPage> createState() => _JournalEntryPageState();
@@ -134,12 +134,12 @@ class _JournalEntryPageState extends ConsumerState<JournalEntryPage> {
   bool get _busy => _stay.busy;
   set _busy(bool busy) => _stay.busy = busy;
 
-  /// The save was stored and [JournalEntryPage.onSaved] is still to be
-  /// called. The page stays busy, so nothing is saved a second time.
-  bool _savedAndLeaving = false;
-
-  /// [_leaveSaved] is looking whether the entry is still there.
-  bool _looking = false;
+  /// Set once a save or a delete was stored: how the page then leaves. It
+  /// leaves only while it is on screen, so an answer that comes after he went
+  /// to another tab does not take him away from there; the page leaves once
+  /// he comes back to it. Until then it stays busy, so nothing is saved a
+  /// second time.
+  VoidCallback? _leaving;
   String? _message;
   bool _deleteArmed = false;
 
@@ -199,23 +199,28 @@ class _JournalEntryPageState extends ConsumerState<JournalEntryPage> {
     if (!mounted) return;
     switch (result) {
       case EntrySave.saved:
-        if (widget.onSaved == null) {
-          widget.onDone();
-        } else {
-          setState(() => _savedAndLeaving = true);
-        }
+        final onSaved = widget.onSaved;
+        setState(
+          () => _leaving = onSaved == null
+              ? widget.onDone
+              : () => onSaved(entryId),
+        );
       case EntrySave.failed:
-        setState(() {
-          _busy = false;
-          _message = JournalEntryText.failed;
-        });
+        _notStored(() => _message = JournalEntryText.failed);
       case EntrySave.separate:
         // Nothing was written over the entry as it now stands.
-        setState(() {
-          _busy = false;
-          _goOnAsNewEntry();
-        });
+        _notStored(_goOnAsNewEntry);
     }
+  }
+
+  /// Says that a change was not stored, and lets him go only once that is on
+  /// the screen: Back in the moment before it would take his words with it
+  /// and leave him thinking they are kept.
+  void _notStored(VoidCallback say) {
+    setState(say);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) setState(() => _busy = false);
+    });
   }
 
   /// His words stay in the box and stop being the entry's: the next save
@@ -250,11 +255,10 @@ class _JournalEntryPageState extends ConsumerState<JournalEntryPage> {
     final deleted = await ref.read(journalActionsProvider).delete(entry.id);
     if (!mounted) return;
     if (deleted) {
-      widget.onDone();
+      setState(() => _leaving = widget.onDone);
       return;
     }
-    setState(() {
-      _busy = false;
+    _notStored(() {
       _deleteArmed = false;
       _message = JournalEntryText.deleteFailed;
     });
@@ -263,10 +267,8 @@ class _JournalEntryPageState extends ConsumerState<JournalEntryPage> {
   @override
   Widget build(BuildContext context) {
     // Another tab's pages are kept with their tickers off.
-    if (TickerMode.valuesOf(context).enabled && _savedAndLeaving) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        _leaveSaved();
-      });
+    if (TickerMode.valuesOf(context).enabled && _leaving != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _leaveStored());
     }
     final colors = FsColors.of(context);
     final durable = ref.watch(journalDurableProvider);
@@ -410,19 +412,14 @@ class _JournalEntryPageState extends ConsumerState<JournalEntryPage> {
     return page;
   }
 
-  /// Leaves after a save, if he is looking at the page. The store is asked
-  /// first whether the entry is still there: he can have deleted it on
-  /// another tab since, also before the save had its answer, and nothing may
-  /// then say it is saved. If he has gone to another tab while it was asked,
-  /// the page waits for him, and asks again when he is back.
-  Future<void> _leaveSaved() async {
-    if (!mounted || _looking || !_savedAndLeaving) return;
-    _looking = true;
-    final there = await ref.read(journalActionsProvider).isKept(_newId!);
-    _looking = false;
+  /// Leaves after a change was stored, if the page is the one drawn. Nothing
+  /// is waited for between that look and the leaving, so no tap can come in
+  /// between and be undone.
+  void _leaveStored() {
     if (!mounted || !TickerMode.valuesOf(context).enabled) return;
-    _savedAndLeaving = false;
-    (there ? widget.onSaved! : widget.onDone)();
+    final leave = _leaving;
+    _leaving = null;
+    leave?.call();
   }
 
   /// The page bar's Back, and Close. They wait while a change is on its way,
@@ -441,7 +438,9 @@ class _JournalEntryPageState extends ConsumerState<JournalEntryPage> {
         FsSpacing.pageBottom,
       ),
       children: <Widget>[
-        FsPageBar(onBack: widget.onDone, trailing: 'Write it down'),
+        // His own save can still be refused, and his words then come back:
+        // this page is not left before the answer either.
+        FsPageBar(onBack: _leave, trailing: 'Write it down'),
         const SizedBox(height: FsSpacing.block),
         Text(
           message,
