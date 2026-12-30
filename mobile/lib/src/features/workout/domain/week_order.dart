@@ -173,6 +173,8 @@ class WeekOrder {
       final from = _orderOf(way.$2);
       final keeps = <int>[0, 1, 2, 3, 4, 5, 6].every((i) {
         final day = monday.addDays(i);
+        // A gain elsewhere cannot cost a day already back on plan.
+        if (!_from.containsKey(day)) return !from.containsKey(day);
         return canMove(day) || (from[day] ?? day) == sourceOf(day);
       });
       if (!keeps) continue;

@@ -52,6 +52,18 @@ void main() {
       LocalDate? started,
     }) => order.reset((day) => day.compareTo(today) >= 0 && day != started);
 
+    test('keeps a day already back on plan when undoing a chain of trades', () {
+      final order = planned
+          .trade(tuesday, friday)
+          .trade(wednesday, thursday)
+          .trade(monday, wednesday)
+          .trade(monday, saturday)
+          .trade(wednesday, thursday);
+      expect(shown(order), <int>[6, 5, 3, 1, 2, 4, 7]);
+      // Monday is past. Undo Tuesday/Friday without displacing Wednesday.
+      expect(shown(reset(order, today: tuesday)), <int>[6, 2, 3, 1, 5, 4, 7]);
+    });
+
     test('puts every day back while both days of every trade are to come', () {
       final order = planned.trade(wednesday, friday).trade(friday, saturday);
       expect(reset(order, today: wednesday).isPlanned, isTrue);
