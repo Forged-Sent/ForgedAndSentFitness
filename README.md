@@ -164,7 +164,7 @@ See [New here? Start here](#new-here-start-here) above. Details: [Windows Quicks
 
 - [Beginner AI-review walkthrough](docs/development/AI-REVIEW-WORKFLOW.md): Optional Codex, Claude, and Gemini reviews, especially for Flutter database changes.
 - [Living system architecture](docs/architecture/SYSTEM.md): current implementation, planned system and review pipeline diagrams.
-- [Generated Flutter code map](docs/architecture/CODE-MAP.md): actual Dart imports, classes and methods. CI checks drift.
+- [Flutter code map](docs/architecture/CODE-MAP.md) is generated from source. See [overnight development](docs/development/OVERNIGHT.md) for the queue, checks and progress notes.
 - Checked-in Codex `.agents/skills/` and Claude `.claude/skills/` workflows must match exactly.
 - Windows: `launchers/windows/more/AI code review.cmd`. Mac: `launchers/mac/more/AI code review.command`. Try `--dry-run` before making paid AI requests.
 

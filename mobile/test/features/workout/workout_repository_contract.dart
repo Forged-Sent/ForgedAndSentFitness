@@ -10,6 +10,8 @@ import 'package:forged_and_sent/src/features/workout/domain/workout_plan.dart';
 import 'package:forged_and_sent/src/features/workout/domain/workout_session.dart';
 import 'package:forged_and_sent/src/features/workout/domain/workout_swap.dart';
 
+import '../../support/event_ids.dart';
+
 const String ownerA = 'local-a';
 const String ownerB = 'local-b';
 
@@ -48,7 +50,7 @@ SessionExercise exercise(
 );
 
 /// A session about to be started at [at]. Its id is [id] and its finish
-/// event is `<id>-finish`.
+/// event is [eid] of `<id>-finish`.
 NewSession newSession(
   String id,
   DateTime at, {
@@ -65,7 +67,7 @@ NewSession newSession(
   sessionType: 'Core',
   minutes: 45,
   startedAt: at,
-  finishEventId: '$id-finish',
+  finishEventId: eid('$id-finish'),
   superset: superset,
   exercises:
       exercises ??
@@ -160,7 +162,7 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
       expect(stored.day, nov12);
       expect(stored.title, 'Full Body A: Back Squat');
       expect(stored.finished, isFalse);
-      expect(stored.finishEventId, 's1-finish');
+      expect(stored.finishEventId, eid('s1-finish'));
       expect(stored.startedAtUtc, DateTime(2026, 11, 12, 18, 10).toUtc());
       expect(
         stored.startUtcOffset,
@@ -710,7 +712,7 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
       expect(second, FinishOutcome.alreadyFinished);
       final events = await days.eventsFor(ownerA, nov12, DayItems.workout);
       expect(events, hasLength(1));
-      expect(events.single.id, 's1-finish');
+      expect(events.single.id, eid('s1-finish'));
       expect(events.single.done, isTrue);
       // The first finish stands.
       expect(

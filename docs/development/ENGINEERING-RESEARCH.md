@@ -51,7 +51,7 @@ Deterministic checks validate syntax, imports, tests, known invariants and stale
 - `.agents/skills/<name>/SKILL.md`: canonical reusable workflow; `.claude/skills/` mirrors exactly, verified in CI.
 - `CLAUDE.md`: provider-specific introduction pointing at shared rules and diagrams. `GEMINI.md` and the Copilot rule files were archived on 2026-11-10 (see the [archive README](../knowledge/archive/2026-11-10-copilot-gemini-rules/README.md)).
 - `docs/architecture/SYSTEM.md`: living current vs planned systems and security boundaries. Edit on design changes.
-- `docs/architecture/CODE-MAP.md`: generated actual Dart imports and symbols. Run `python3 tooling/architecture/generate.py --write`, commit and validate.
+- `docs/architecture/CODE-MAP.md`: generated actual Dart imports and symbols. Use `python3 tooling/architecture/generate.py --write` for the ignored local inventory. CI checks the generator.
 - `docs/architecture/ADR-*`: decisions that should outlive a feature or engine choice.
 - `docs/development/AI-REVIEW-WORKFLOW.md`: human copy/paste walkthrough, reviewer commands, limits and error handling.
 

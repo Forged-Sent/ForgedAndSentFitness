@@ -30,6 +30,8 @@ import 'package:forged_and_sent/src/features/workout/domain/workout_session.dart
 import 'package:forged_and_sent/src/features/workout/domain/workout_swap.dart';
 import 'package:forged_and_sent/src/features/workout/presentation/workout_page.dart';
 
+import 'event_ids.dart';
+
 /// The size the prototype reference screenshots were taken at.
 const Size phone = Size(390, 844);
 
@@ -664,7 +666,7 @@ final Expando<_Ids> _ids = Expando<_Ids>();
 class _Ids {
   int _issued = 0;
 
-  String next() => 'e${++_issued}';
+  String next() => eid('e${++_issued}');
 }
 
 /// Starts the app on a screen of [size] and waits for it to settle.
