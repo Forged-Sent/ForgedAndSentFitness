@@ -435,10 +435,11 @@ class SwapPick {
   final SwapState state;
 }
 
-/// The name adding a set to the exercise [exerciseId], or removing one he
-/// added, is known by while it is not stored. It holds nothing up: nothing he
-/// entered is missing.
-String rowsChange(String exerciseId) => 'rows:$exerciseId';
+/// Adding a set. Row changes do not block Finish because no entry is lost.
+String rowsChange(String exerciseId) => 'rows:add:$exerciseId';
+
+/// A later change to another row cannot clear a failed removal.
+String removalChange(String setId) => 'rows:remove:$setId';
 
 /// The name a new order of the exercises is known by while it is not stored.
 /// It holds nothing up: nothing he entered is missing.
@@ -844,7 +845,7 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
         return;
       }
       removed = await workouts.removeSet(setId);
-    }, change: rowsChange(exercise.id));
+    }, change: removalChange(setId));
     if (removed) {
       writes.forget(SetChange.of(setId));
     } else {

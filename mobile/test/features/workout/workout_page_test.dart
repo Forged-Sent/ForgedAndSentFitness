@@ -960,6 +960,29 @@ void main() {
       expect((await squat(app, tester)).sets.last.reps, 5);
     });
 
+    testWidgets('removing another row does not clear a failed removal', (
+      tester,
+    ) async {
+      final app = await pumpApp(tester, clock: TestClock(liftingEvening));
+      await openTodaysWorkout(tester);
+      await startWorkout(tester);
+      await _tapOnPage(tester, addSetButton(0));
+      await _tapOnPage(tester, addSetButton(0));
+      final workouts = app.store.workouts as TestWorkoutRepository;
+      workouts.failNextWrite = true;
+      await _tapOnPage(tester, removeSetButton(0, 3));
+      await _tapOnPage(tester, removeSetButton(0, 4));
+      expect((await squat(app, tester)).sets, hasLength(4));
+      tester.state<ScrollableState>(workoutScrollable).position.jumpTo(0);
+      await tester.pumpAndSettle();
+      expect(_saveFailedNotice, findsOneWidget);
+      await _tapOnPage(tester, removeSetButton(0, 3));
+      expect((await squat(app, tester)).sets, hasLength(3));
+      tester.state<ScrollableState>(workoutScrollable).position.jumpTo(0);
+      await tester.pumpAndSettle();
+      expect(_saveFailedNotice, findsNothing);
+    });
+
     testWidgets('a removal that fails after he left the page is told when he '
         'is back, and the row is there', (tester) async {
       final app = await pumpApp(tester, clock: TestClock(liftingEvening));
