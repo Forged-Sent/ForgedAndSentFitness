@@ -137,12 +137,13 @@ void main() {
   });
 
   test('so are the words of the longest entry the app takes, in letters of '
-      'more than one byte, which fills several pages of the file', () async {
+      'more than one byte, which does not fit in one page of the file', () async {
     final folder = await temporaryFolder();
     final store = await open(folder);
     final owner = store.ownerId;
-    // Ten characters, four of them of two bytes or three.
-    const piece = 'é—ñ 42a€b.';
+    // Ten characters, four of them of two bytes or three. No piece of it can
+    // stand in an id, which holds only 0 to 9, a to f and hyphens.
+    const piece = 'é—ñ zqx€w.';
     final longest = piece * (JournalText.maxLength ~/ piece.length);
     expect(longest.length, JournalText.maxLength);
     // As the bytes stand in the file, one character for each.
@@ -151,6 +152,12 @@ void main() {
       await store.journal.apply(saveOf('c1', 'j1', longest, ownerId: owner)),
       JournalOutcome.applied,
     );
+    // The entry alone is longer than one of the file's pages, so it
+    // cannot stand in one.
+    final header = databaseFileFor(folder, owner).readAsBytesSync();
+    final pageSize = header[16] << 8 | header[17];
+    expect(pageSize, inInclusiveRange(512, 32768));
+    expect(utf8.encode(longest).length, greaterThan(pageSize));
     // Whole in the file, but for a piece here and there cut by a page's end.
     expect(_found(folder, asStored), greaterThan(390));
 
@@ -161,7 +168,7 @@ void main() {
 
     expect(_found(folder, asStored), 0);
     // Nor a piece of one, as where it went on from one page to the next.
-    for (final part in <String>['42a', 'é—', '—ñ', '€b']) {
+    for (final part in <String>['zqx', 'é—', '—ñ', '€w']) {
       expect(_found(folder, latin1.decode(utf8.encode(part))), 0);
     }
     await store.close();
