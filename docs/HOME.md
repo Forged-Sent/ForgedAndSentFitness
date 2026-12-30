@@ -2,6 +2,8 @@
 
 Open this page first, in Obsidian, from the `main` checkout. Pick the one action below, or choose where to go.
 
+[Overnight development and merge batches](development/OVERNIGHT.md)
+
 ## Do this next
 
 ![[WORK-FOCUS]]

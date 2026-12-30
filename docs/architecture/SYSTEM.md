@@ -115,11 +115,12 @@ For a beginner walkthrough of branches, checks and reviews, use [Project 101](..
 
 ```mermaid
 flowchart LR
-    A[Task branch / worktree] --> B[Local checks and matching docs]
+    A[Task branch / worktree] --> B[Local checks, tests and relevant decisions]
     B --> C[Push feature branch + draft PR]
     C --> D[GitHub applicable jobs + ci-gate]
-    D --> E[Maintainer decision under current rules]
+    D --> E[Maintainer checks ready run and open threads]
     E --> F[Merge when required checks pass]
+    F --> G[Reconcile progress notes once per batch]
     B -. optional .-> R[Independent local AI review]
     C -. configured paths .-> K[Automatic Claude advisory review]
     C -. staged, not required .-> S[Functional AI status: ruleset disabled]
@@ -145,7 +146,7 @@ This is a public, read-only documentation service with no accounts, analytics or
 ## Architecture maintenance contract
 
 1. Before adding a new view, domain repository, service, data store, backend boundary or permission model, update **this** page in the same PR, and add an ADR for lasting tradeoffs.
-2. Run `python3 tooling/architecture/generate.py --write` after changing `mobile/lib/**`. Commit the generated [CODE-MAP.md](CODE-MAP.md). CI runs `--check` and rejects stale maps.
+2. The [code map](CODE-MAP.md) is generated on the site and in Obsidian. `python3 tooling/architecture/generate.py --write` refreshes the ignored local inventory. CI validates generation.
 3. A diagram edge means a dependency only when the arrow corresponds to real source imports; the target-design diagram is explicitly conceptual.
 4. Update test coverage and README/START_HERE.md when the developer workflow changes. Never represent emulator smoke checks as production-ready authorization.
 5. Reviewers must inspect the diagram against code and flag any disagreement as a finding. Use the [architecture review skill](../../.agents/skills/flutter-architecture-review/SKILL.md).

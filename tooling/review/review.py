@@ -50,12 +50,11 @@ COVERAGE_GAP = re.compile(
     r"truncat|omitted|not (?:fully |completely )?review|partial(?:ly)? review|"
     r"incomplete (?:diff|slice|review)|did not (?:see|read|review)|cut off", re.I)
 # Machine-generated or lock files: verified deterministically by CI (npm ci,
-# pub get, CODE-MAP drift check). Excluded from paid AI review but recorded in
+# pub get). Excluded from paid AI review but recorded in
 # the report with their blob SHAs, and still scanned for secrets.
 AI_REVIEW_EXCLUDES = (
     ":(exclude,glob)**/package-lock.json",
     ":(exclude,glob)**/pubspec.lock",
-    ":(exclude)docs/architecture/CODE-MAP.md",
 )
 EXCLUDED_ONLY = tuple(p.replace(":(exclude,glob)", ":(glob)").replace(":(exclude)", "")
                       for p in AI_REVIEW_EXCLUDES)
@@ -581,7 +580,7 @@ def main() -> int:
     if args.dry_run:
         if generated_only:
             # Dependabot lockfile bumps land here. CI checks these files itself
-            # (npm ci, pub get, CODE-MAP drift), so readiness is satisfied.
+            # (npm ci, pub get), so readiness is satisfied.
             print("All changed files are generated or lock files verified by CI; "
                   f"no AI review needed; SHA256 {digest[:12]}; HEAD {head[:12]}")
             for item in excluded:
