@@ -584,6 +584,33 @@ void main() {
     expect(_look(tester), Brightness.dark);
   });
 
+  testWidgets('if his first save fails while the stored look is still being '
+      'read, and that read then fails, the app reads again and takes it', (
+    tester,
+  ) async {
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.light;
+    addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+    final reads = StreamController<Appearance>();
+    addTearDown(reads.close);
+    final settings = _Settings(appearance: Appearance.dark)
+      ..silentReads = reads
+      ..failWrites = true;
+    await pumpApp(
+      tester,
+      store: _storeWith(settings),
+      themeMode: ThemeMode.system,
+    );
+    await openSettings(tester);
+    await tapVisible(tester, _choice(Appearance.light));
+    expect(_look(tester), Brightness.light);
+
+    settings.silentReads = null;
+    reads.addError(StateError('The test refused this read.'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<FsButton>(_choice(Appearance.dark)).selected, isTrue);
+    expect(_look(tester), Brightness.dark);
+  });
+
   testWidgets('when the first read was given up, the app takes the stored look '
       'once the read it makes itself is answered', (tester) async {
     tester.platformDispatcher.platformBrightnessTestValue = Brightness.light;

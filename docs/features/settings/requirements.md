@@ -48,12 +48,12 @@ Proposed acceptance:
 | Workout logging (auto-fill, timer sound, injuries) | FNS-004 and FNS-007 | Not asked here; each setting comes with the contract that builds it |
 | Service record (birthday, weight, height, activity) | FNS-011 and FNS-013, whose open records ask what uses them | Body data: on the phone only (Q8), never in a group read |
 | Goal and calorie plan, targets | FNS-011 (record `2026-12-05-fuel-calorie-targets`, decided B on 2026-12-26) | Drawn: the app works out his target from his age, height, weight and activity, with a floor and the line to talk to his doctor. "How I track food" is not drawn: there are no food modes (record `2026-12-05-fuel-food-mode`, A, 2026-12-26) |
-| Daily reminders | This contract | **BLOCKED** on record `2026-12-06-settings-reminders` |
+| Daily reminders | This contract | Decided 2026-12-26 by record [`2026-12-06-settings-reminders`](../../decisions/2026-12-06-settings-reminders.md); not built. The record says which reminders there are |
 | Health data | The steps area, which has no contract on `main` yet (FNS-021 is proposed in pull request #139) | Not asked here |
 | Privacy and safety | FNS-012 (record `2026-12-05-rally-block`), FNS-014, and FNS-006 for the switch that hides him from the individual ranking (Q2, decided) | Each part drawn once its feature is built; the ranking switch with the Board. What it hides beyond the ranking is parked in S4b (B11) |
 | Legacy log | Archived (D3a) | Out |
 | Scripture | FNS-002 | Built; unchanged |
-| Download my data | This contract, with each area's part; the journal's own export is record `2026-12-06-journal-export` (pull request #134) | **BLOCKED** on record `2026-12-06-settings-download-my-data` |
+| Download my data | This contract, with each area's part; the journal's own export is record `2026-12-06-journal-export` (pull request #134) | Decided 2026-12-26 by record [`2026-12-06-settings-download-my-data`](../../decisions/2026-12-06-settings-download-my-data.md); not built. The record says what the download holds |
 | Legal | The terms: S4a's placeholder text (FNS-005, record `2026-11-28-s4a-o5-terms-placeholder`) and the Atlas item `c-legal` | Not asked here |
 | Delete your data | FNS-005 (sign out and erase, delete the account) | As FNS-005 says, which replaces the prototype's incomplete delete (U8) |
 | Owner tools, test date | FNS-006, proposed section of 2026-12-06 | Never shown to a man who is not an owner; no test date in a release |

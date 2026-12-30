@@ -60,8 +60,19 @@ class AppearanceChooser extends Notifier<AppearanceChoice> {
 
   int _failures = 0;
 
+  /// A save failed with nothing saved to go back to, while the stored look
+  /// was still being read. If that read fails too, it is asked for once more.
+  bool _readAgainIfItFails = false;
+
   @override
-  AppearanceChoice build() => (chosen: null, failure: null);
+  AppearanceChoice build() {
+    ref.listen(appearanceProvider, (_, read) {
+      if (!_readAgainIfItFails || read.isLoading) return;
+      _readAgainIfItFails = false;
+      if (read.hasError) ref.invalidate(appearanceProvider);
+    });
+    return (chosen: null, failure: null);
+  }
 
   Future<void> choose(Appearance appearance) async {
     // The notice goes while he tries again, so a screen reader says it
@@ -90,7 +101,11 @@ class AppearanceChooser extends Notifier<AppearanceChoice> {
     state = (chosen: _saved, failure: ++_failures);
     // Nothing was saved to go back to. If what is stored could not be read
     // either, it is asked for once more.
-    if (_saved == null && ref.read(appearanceProvider).hasError) {
+    if (_saved != null) return;
+    final read = ref.read(appearanceProvider);
+    if (read.isLoading) {
+      _readAgainIfItFails = true;
+    } else if (read.hasError) {
       ref.invalidate(appearanceProvider);
     }
   }
