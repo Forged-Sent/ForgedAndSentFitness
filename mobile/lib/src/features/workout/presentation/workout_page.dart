@@ -74,7 +74,7 @@ String _weightChange(SessionSet set) => SetChange.weight(set.id);
 String _tickChange(SessionSet set) => SetChange.tick(set.id);
 String _restChange(SessionExercise exercise) => 'rest:${exercise.id}';
 
-/// Adding a set to an exercise, or removing one he added. Not a change to
+/// Adding a set to an exercise. Not a change to
 /// what a set holds: nothing he entered is lost if it fails, so Finish does
 /// not wait for it.
 String _rowsChange(SessionExercise exercise) => rowsChange(exercise.id);
@@ -354,7 +354,8 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
           (String c) =>
               _isSetChange(c) ||
               c == orderChange ||
-              c.startsWith(rowsChange('')),
+              c.startsWith(rowsChange('')) ||
+              c.startsWith(removalChange('')),
         )
         .toSet()
         .difference(failed);
@@ -507,7 +508,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
     FocusManager.instance.primaryFocus?.unfocus();
     final removal = _model.removeSet(exercise, set.id);
     _track(
-      _rowsChange(exercise),
+      removalChange(set.id),
       removal.then((SetRemoval outcome) => outcome != SetRemoval.failed),
     );
     final outcome = await removal;
