@@ -418,7 +418,7 @@ void main() {
       await tester.runAsync(() async {
         await workouts.startSession(
           newSession(
-            'last-week',
+            'prior',
             DateTime(2026, 11, 2, 18),
             owner: app.store.ownerId,
             exercises: <SessionExercise>[
@@ -433,7 +433,7 @@ void main() {
         );
         await workouts.setReps('old-curl-s0', 9);
         await workouts.setWeight('old-curl-s0', 55);
-        await workouts.finishSession('last-week', DateTime(2026, 11, 2, 19));
+        await workouts.finishSession('prior', DateTime(2026, 11, 2, 19));
       });
       await openTodaysWorkout(tester);
       await startWorkout(tester);
