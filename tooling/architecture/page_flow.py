@@ -689,6 +689,15 @@ def build_page_flow(root: Path, known: set[str], model: dict, raw: dict, strict:
             fail(f"{item['id']}: archived and listed as a screen")
 
     # ---- device runs ---------------------------------------------------------
+    cases = {}
+    for screen in screens.values():
+        for item in screen["items"]:
+            if "caseId" in item:
+                key = item["caseId"]
+                if not isinstance(key, str) or not re.fullmatch(r"[a-z][a-z0-9-]*", key) or key in cases:
+                    fail(f"Invalid or duplicate caseId: {key}")
+                cases[key] = screen["id"]
+
     runs = indexed(data["deviceRuns"], "device run", allow_empty=True)
     for run in runs.values():
         required(run, run["id"], date=str, platform=str, kind=str, device=str, result=str, covers=list, evidence=list)
@@ -701,6 +710,21 @@ def build_page_flow(root: Path, known: set[str], model: dict, raw: dict, strict:
             fail(f"{run['id']}: covers must name screens")
         if any(screens[s]["availability"] != "implemented" for s in run["covers"]):
             fail(f"{run['id']}: a device run cannot cover an unbuilt screen")
+        if run["kind"] == "phone":
+            required(run, run["id"], revision=str, cases=list, osVersion=str)
+            if not re.fullmatch(r"[0-9a-f]{40}", run["revision"]):
+                fail(f"{run['id']}: phone revision must be a full source SHA")
+            keys = strings(run["cases"], "phone cases")
+            if not keys or set(cases.get(k) for k in keys) != set(run["covers"]):
+                fail(f"{run['id']}: cases must identify the exact items on covered screens")
+            if re.search(r"emulat|simulat|virtual|\bAVD\b", run["device"], re.I):
+                fail(f"{run['id']}: virtual device marked as a phone")
+            # A structured line in the source record ties the platform, outcome,
+            # revision and exact cases together. A screen citation alone is insufficient.
+            receipt = " | ".join([run["date"], "phone", run["platform"], run["device"],
+                                  run["osVersion"], run["revision"], run["result"], ",".join(keys)])
+            if not any(isinstance(ref, dict) and ref.get("contains") == receipt for ref in run["evidence"]):
+                fail(f"{run['id']}: missing quoted phone result: {receipt}")
         # A run whose record went stale is shown and earns nothing.
         run["stale"] = references(run["evidence"], f"Device run: {run['date']} {run['device']}")
 
@@ -721,10 +745,24 @@ def build_page_flow(root: Path, known: set[str], model: dict, raw: dict, strict:
         phones = {p: ran(screen["id"], p, ("phone",)) for p in PLATFORMS}
         screen["devices"] = {p: {"phone": phones[p], "virtual": ran(screen["id"], p, ("emulator", "simulator"))}
                              for p in PLATFORMS}
-        on_phones = all(phones.values())
         for item in screen["items"]:
-            # Verified: built, with a test of its own, and seen on a real Android phone and a real iPhone.
-            item["verified"] = item["tested"] and on_phones
+            # Never pair different builds or transfer an old screen run to a new item.
+            revisions = []
+            for platform in PLATFORMS:
+                outcomes = {}
+                for run in runs.values():
+                    if (run["kind"] == "phone" and run["platform"] == platform and
+                            item.get("caseId") in run["cases"]):
+                        outcomes.setdefault(run["revision"], []).append(run)
+                # A newer failure supersedes a pass. A same-day tie fails closed.
+                passed = set()
+                for revision, attempts in outcomes.items():
+                    latest = max(r["date"] for r in attempts)
+                    if all(r["result"] == "pass" and not r["stale"] for r in attempts if r["date"] == latest):
+                        passed.add(revision)
+                revisions.append(passed)
+            item["verifiedRevisions"] = sorted(set.intersection(*revisions)) if item["tested"] else []
+            item["verified"] = bool(item["verifiedRevisions"])
         screen["progress"] = tally(screen["items"])
 
     # ---- connections and reachability -----------------------------------------
@@ -807,6 +845,15 @@ def build_page_flow(root: Path, known: set[str], model: dict, raw: dict, strict:
                 # A work-board row that was its proof is gone: closed no longer stands.
                 item["stale"], item["claimed"], item["state"] = True, "closed", "open"
             item["openBlockers"] = blocker_ids(item, ident)
+            if item["state"] == "closed":
+                if item["openBlockers"] or any(w["lane"] != "Done" for w in item["workItems"]):
+                    fail(f"{ident}: cannot close with an open blocker or unfinished work")
+                required(item, ident, revision=str)
+                if not re.fullmatch(r"[0-9a-f]{40}", item["revision"]):
+                    fail(f"{ident}: closure requires a full source SHA")
+                proof = f"PASS | {ident} | {item['revision']}"
+                if item["basis"] != "recorded" or not any(r.get("contains") == proof for r in evidence or []):
+                    fail(f"{ident}: closure requires a recorded requirement and quoted result: {proof}")
             if item["blockedBy"] and not item["openBlockers"] and item["state"] == "blocked":
                 item["state"] = "open"
             advance(item, set(item["blockedBy"]), item["openBlockers"], "What this waited on is settled. Build it and record the evidence.")
