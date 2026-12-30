@@ -37,8 +37,38 @@
     questions: ' questions.',
     copy: 'Chad: copy the prompt that applies this',
     copied: 'Copied',
-    copyFailed: 'Could not copy. Open the Atlas and copy P18 from its prompt list.'
+    copyFailed: 'Could not copy. Open the Atlas and copy P18 from its prompt list.',
+    posted: 'Opened in a new tab. Press the green button there, then come back to this tab: you are still here.',
+    mine: 'You opened the answer form for this one from this device. Once posted, your answer shows under the question within a few minutes.',
+    next: 'Next question nobody has answered',
+    back: 'You were last answering this question.',
+    jump: 'Jump to a question by its code',
+    jumpGo: 'Go',
+    jumpHint: 'Type a code such as Today-Q4 or S4a-W2. Every card shows its code beside its tier.',
+    jumpNone: 'No question on this page has that code.'
   };
+  // Which cards he posted from, on this device only, so he finds his place again when he comes back.
+  var STORE = 'decide-posted', KEEP_DAYS = 30, RETURN_HOURS = 2;
+  // Only that the form was opened is known here, never that it was sent: the page says no more than that.
+  function readPosted() {
+    var saved, now = Date.now(), kept = {};
+    try { saved = JSON.parse(window.localStorage.getItem(STORE) || '{}'); } catch (error) { saved = {}; }
+    if (!saved || typeof saved !== 'object') saved = {};
+    Object.keys(saved).forEach(function (key) {
+      if (typeof saved[key] === 'number' && now - saved[key] < KEEP_DAYS * 864e5) kept[key] = saved[key];
+    });
+    if (Object.keys(kept).length !== Object.keys(saved).length) save(kept);
+    return kept;
+  }
+  function save(kept) {
+    try { window.localStorage.setItem(STORE, JSON.stringify(kept)); } catch (error) { /* private browsing: nothing kept */ }
+  }
+  function remember(question) {
+    var kept = readPosted();
+    kept[question] = Date.now();
+    save(kept);
+  }
+  var posted = readPosted();
 
   function el(tag, cls, text) {
     var node = document.createElement(tag);
@@ -65,7 +95,8 @@
     if (!host) return;
     section.classList.add('decide-card');
     var practice = !!section.previousElementSibling && /^Try it/.test(section.previousElementSibling.textContent || '');
-    cards.push({section: section, answered: !!byId('think-' + question), practice: practice});
+    var entry = {section: section, question: question, answered: !!byId('think-' + question), practice: practice};
+    cards.push(entry);
 
     var form = el('form', 'decide-form');
     form.addEventListener('submit', function (event) { event.preventDefault(); });
@@ -104,7 +135,19 @@
     status.setAttribute('role', 'status');
     var post = el('a', 'decide-post', TEXT.post);
     post.target = '_blank'; post.rel = 'noopener noreferrer'; post.setAttribute('role', 'button');
-    post.addEventListener('click', function (event) { if (!post.hasAttribute('href')) event.preventDefault(); });
+    var mineNote = el('p', 'decide-mine', TEXT.mine), nextLink = el('a', 'decide-next', TEXT.next + ' \u2192');
+    nextLink.hidden = true;
+    post.addEventListener('click', function (event) {
+      if (!post.hasAttribute('href')) { event.preventDefault(); return; }
+      // The form opens in a new tab; this tab stays on this card. Say so, and offer the next one.
+      remember(question);
+      entry.posted = true;
+      section.classList.add('decide-done');
+      status.textContent = TEXT.posted;
+      form.appendChild(mineNote);
+      var next = nextCard(entry);
+      if (next) { nextLink.href = '#' + PREFIX + next.question; nextLink.hidden = false; form.appendChild(nextLink); }
+    });
     post.addEventListener('keydown', function (event) {
       if (event.key === ' ' && post.hasAttribute('href')) { event.preventDefault(); post.click(); }
     });
@@ -112,6 +155,7 @@
     form.appendChild(post); form.appendChild(status); form.appendChild(el('p', 'decide-hint', TEXT.hint));
     form.appendChild(el('p', 'decide-hint', TEXT.shared));
     host.replaceChildren(form);
+    if (typeof posted[question] === 'number') { section.classList.add('decide-done'); form.appendChild(mineNote); }
 
     function update() {
       var chosen = radios.filter(function (r) { return r.checked; })[0];
@@ -133,12 +177,54 @@
     update();
   });
 
+  function nextCard(from) {
+    var after = cards.slice(cards.indexOf(from) + 1).concat(cards.slice(0, cards.indexOf(from)));
+    return after.filter(function (c) { return !c.practice && !c.answered && !c.posted; })[0] || null;
+  }
+
   // Each card's tier and short code, drawn as a badge. Needed now stands out.
   Array.prototype.forEach.call(article.querySelectorAll('p[id^="' + PREFIX + 'tier-"]'), function (line) {
     line.classList.add('decide-badge');
     var tier = line.querySelector('strong');
     if (tier && tier.textContent === 'Needed now') line.classList.add('decide-badge-now');
   });
+
+  // Each card's code, read from its badge ("Next · Today-Q4 · Today mission complete").
+  var byCode = {}, codes = [];
+  function squash(text) { return String(text || '').toLowerCase().replace(/\(provisional\)/g, '').replace(/[^a-z0-9]/g, ''); }
+  Array.prototype.forEach.call(article.querySelectorAll('p[id^="' + PREFIX + 'tier-"]'), function (line) {
+    var parts = (line.textContent || '').split(' \u00b7 ');
+    var code = parts.length > 1 ? parts[1].replace(/\s*\(provisional\)\s*$/, '').trim() : '';
+    var section = line.closest ? line.closest('section') : null;
+    if (!code || !section || !/^[A-Za-z][A-Za-z0-9-]*-[A-Z][0-9]{1,4}$/.test(code)) return;
+    if (!byCode[squash(code)]) { byCode[squash(code)] = {section: section, code: code}; codes.push(code); }
+  });
+  function goTo(code) {
+    var found = byCode[squash(code)];
+    if (!found) return false;
+    found.section.classList.remove('decide-hidden');
+    found.section.scrollIntoView();
+    if (history.replaceState) history.replaceState(null, '', '#' + found.code);
+    return true;
+  }
+  var jumpHost = byId('decide-jump');
+  if (jumpHost && codes.length) {
+    var jumpForm = el('form', 'decide-jump'), jumpLabel = el('label', 'decide-jump-label', TEXT.jump);
+    var jumpBox = el('input', 'decide-jump-box'), jumpList = el('datalist'), jumpButton = el('button', 'decide-copy', TEXT.jumpGo);
+    var jumpStatus = el('p', 'decide-status');
+    jumpBox.id = 'decide-jump-box'; jumpLabel.htmlFor = jumpBox.id; jumpBox.type = 'text';
+    jumpBox.autocomplete = 'off'; jumpBox.placeholder = 'Today-Q4';
+    jumpList.id = 'decide-jump-codes'; jumpBox.setAttribute('list', jumpList.id);
+    jumpStatus.setAttribute('role', 'status'); jumpButton.type = 'submit';
+    codes.slice().sort().forEach(function (code) { var option = el('option'); option.value = code; jumpList.appendChild(option); });
+    jumpForm.addEventListener('submit', function (event) {
+      event.preventDefault();
+      jumpStatus.textContent = goTo(jumpBox.value) ? '' : TEXT.jumpNone;
+    });
+    jumpForm.appendChild(jumpLabel); jumpForm.appendChild(jumpBox); jumpForm.appendChild(jumpButton);
+    jumpForm.appendChild(jumpList); jumpForm.appendChild(el('p', 'decide-hint', TEXT.jumpHint)); jumpForm.appendChild(jumpStatus);
+    jumpHost.appendChild(jumpForm);
+  }
 
   // "Not answered by anyone yet"
   var filterHost = byId('decide-filter'), real = cards.filter(function (c) { return !c.practice; });
@@ -177,7 +263,13 @@
   // A short address (#question-id) opens the same card as the full one.
   var wanted = '';
   try { wanted = decodeURIComponent((location.hash || '').slice(1)); } catch (error) { wanted = ''; }   // "#%" is not an address
-  if (wanted && wanted.indexOf(PREFIX) !== 0 && /^[a-z0-9-]+$/.test(wanted)) {
+  if (wanted && wanted.indexOf(PREFIX) !== 0 && !byId(wanted) && byCode[squash(wanted)]) {
+    // A code in the address (#Today-Q4) opens that card.
+    var coded = function () { goTo(wanted); };
+    coded();
+    window.addEventListener('load', coded, {once: true});
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(coded);
+  } else if (wanted && wanted.indexOf(PREFIX) !== 0 && /^[a-z0-9-]+$/.test(wanted)) {
     var target = byId(wanted);
     // The page above the card settles after this runs (fonts, the controls of earlier cards),
     // so go to the card now and again once it has.
@@ -185,5 +277,20 @@
     show();
     window.addEventListener('load', show, {once: true});
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(show);
+  } else if (!wanted) {
+    // Back from posting, and the phone reloaded this page: go to the card he answered last.
+    var last = '', when = 0;
+    Object.keys(posted).forEach(function (key) {
+      if (typeof posted[key] === 'number' && posted[key] > when) { last = key; when = posted[key]; }
+    });
+    var card = last && /^[a-z0-9-]+$/.test(last) && Date.now() - when < RETURN_HOURS * 36e5 ? byId(last) : null;
+    if (card) {
+      var host = byId('post-' + last);
+      if (host) host.insertBefore(el('p', 'decide-back', TEXT.back), host.firstChild);
+      var go = function () { card.scrollIntoView(); };
+      go();
+      window.addEventListener('load', go, {once: true});
+      if (document.fonts && document.fonts.ready) document.fonts.ready.then(go);
+    }
   }
 })();

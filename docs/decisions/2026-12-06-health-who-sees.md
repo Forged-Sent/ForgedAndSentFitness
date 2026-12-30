@@ -2,14 +2,18 @@
 kind: decision
 decision_id: 2026-12-06-health-who-sees
 title: Can anyone else see his steps or his Steps box?
-status: open
-decided_on:
+status: decided
+decided_on: 2026-12-26
 decided_by: maintainer
 recorded_from: the overnight run of 2026-12-06, drafting the proposed contract FNS-021 (steps and health data)
 affects: FNS-021, FNS-006
 supersedes: none
 atlas_item: c-steps-seen
 code: Steps-Q4
+option: C
+proposed_by: sfcsmithc-afk
+answer_number: 316
+updated: FNS-021, FNS-006
 ---
 
 ## Question
@@ -42,7 +46,9 @@ Nothing on Today is seen by anyone else yet; what a group can see of a man's box
 
 ## Answer
 
-Not answered yet.
+**C.** Once groups exist, his group may see his daily step count.
+
+Proposed by sfcsmithc-afk in [answer 316](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/316). Accepted by the maintainer on 2026-12-26.
 
 ## Consequences
 
@@ -53,3 +59,5 @@ This record does not decide what is read or kept, or scoring (their own records)
 ## Source
 
 FNS-006 (`docs/features/groups-teams-board/requirements.md`, the S4b stub); `AGENTS.md`; the maintainer's rule on body data as FNS-007 and FNS-008 quote it (pull request #109); the prototype v254 (the health note in Settings; `openSteps` and the day's record in `versions/app-v254.html` on branch `app/v241-bold`), described here and not decided. Written as an open record by the overnight run of 2026-12-06 (decisions D1 and D4 of 2026-12-05), branch `claude/contract-steps`.
+
+Recorded on 2026-12-26 by the workflow `decision-record.yml` from [answer 316](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/316), which sfcsmithc-afk posted and the maintainer accepted. It is decided only once the pull request that carries this change is merged.

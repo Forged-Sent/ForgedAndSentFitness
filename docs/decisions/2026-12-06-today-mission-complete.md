@@ -2,14 +2,17 @@
 kind: decision
 decision_id: 2026-12-06-today-mission-complete
 title: When every box is checked, what does Today do, and which boxes count?
-status: open
-decided_on:
+status: decided
+decided_on: 2026-12-26
 decided_by: maintainer
 recorded_from: the overnight run of 2026-12-06, drafting Today's remaining cards and boxes as a proposed section of FNS-002
 affects: FNS-002
 supersedes: none
 atlas_item: c-today-complete
 code: Today-Q4
+option: A
+proposed_by: sfcsmithc-afk
+answer_number: 237
 ---
 
 ## Question
@@ -49,7 +52,9 @@ Today's ring counts the boxes that are active that day: a box drawn as "Not acti
 
 ## Answer
 
-Not answered yet.
+**A.** When every program box active that day is checked, a line on Today and, once that day, a short dialog with a line and a verse; his own habits and the Sabbath weigh-in and photos boxes do not count.
+
+Proposed by sfcsmithc-afk in [answer 237](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/237). Accepted by the maintainer on 2026-12-26.
 
 ## Consequences
 
@@ -60,3 +65,5 @@ This record does not decide the streak (Q6), which boxes become active (their ow
 ## Source
 
 FNS-002 (the ring and its counts); FNS-004's rest-day rule of 2026-11-21; Q6 and Q7 on the Decisions page; review finding R4; the prototype v254 (`MISSION_DONE`, `openMissionDone`, `celebrateSoon` in `versions/app-v254.html` on branch `app/v241-bold`), described here and not decided. Written as an open record by the overnight run of 2026-12-06 (decisions D1 and D4 of 2026-12-05), branch `claude/contract-today`.
+
+Recorded on 2026-12-26 by the workflow `decision-record.yml` from [answer 237](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/237), which sfcsmithc-afk posted and the maintainer accepted. It is decided only once the pull request that carries this change is merged.

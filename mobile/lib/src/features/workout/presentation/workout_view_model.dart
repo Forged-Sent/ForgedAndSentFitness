@@ -192,16 +192,60 @@ class WorkoutView {
 ///
 /// A session is named here by its day: a member has at most one session
 /// on a day. Its queue is kept only while a change is waiting.
+///
+/// What could not be stored outlives the page too. A change he made to a
+/// set can fail after he left the page that made it, and he was never
+/// told: the next page he opens for that session starts from it, says
+/// "That did not save", and Finish waits for it, as it would on the page
+/// that made the change. See [failed].
 class WorkoutWrites {
   final Map<LocalDate, Future<void>> _waiting = <LocalDate, Future<void>>{};
+
+  /// For each session, by its id, the changes to its sets whose last
+  /// attempt could not be stored, by the names in [SetChange]. By the id
+  /// and not the day: a workout started on the same day after this one was
+  /// discarded is another workout, and inherits nothing of it. Each with
+  /// the number of the attempt that failed, so being told of one attempt
+  /// is not being told of the next.
+  final Map<String, Map<String, int>> _failed = <String, Map<String, int>>{};
+
+  /// How many attempts have failed so far: the number of the last one.
+  int _failures = 0;
 
   /// Queues [write] behind every change already made to the session of
   /// [day]. True if it was stored. A write that fails does not stop the
   /// ones after it.
-  Future<bool> add(LocalDate day, Future<void> Function() write) {
+  ///
+  /// With a [change] name and the [sessionId] it is made in, whether it
+  /// was stored is kept for that session before anyone waiting on
+  /// [settled] hears that it is done: a failure until the same change is
+  /// stored, until a page that said so is left ([forgetTold]), until its
+  /// row is removed ([forget]), or until the session is discarded
+  /// ([discarded]).
+  Future<bool> add(
+    LocalDate day,
+    Future<void> Function() write, {
+    String? change,
+    String? sessionId,
+  }) {
     final result = settled(day)
         .then((_) => write())
-        .then<bool>((_) => true, onError: (Object _) => false);
+        .then<bool>((_) => true, onError: (Object _) => false)
+        .then((bool saved) {
+          if (change != null && sessionId != null) {
+            final failed = _failed.putIfAbsent(
+              sessionId,
+              () => <String, int>{},
+            );
+            if (saved) {
+              failed.remove(change);
+            } else {
+              failed[change] = ++_failures;
+            }
+            if (failed.isEmpty) _failed.remove(sessionId);
+          }
+          return saved;
+        });
     late final Future<void> last;
     last = result.then<void>((_) {
       // Nothing was queued behind this one: the queue is empty again.
@@ -211,13 +255,83 @@ class WorkoutWrites {
     return result;
   }
 
+  /// Keeps [change] as one that did not happen in [sessionId], though no
+  /// write of it was ever asked for: a finish given up before its turn.
+  void failedFor(String? sessionId, String change) {
+    if (sessionId == null) return;
+    _failed.putIfAbsent(sessionId, () => <String, int>{})[change] = ++_failures;
+  }
+
   /// Completes once every change made so far to the session of [day] has
   /// had its turn, whichever page made it.
   Future<void> settled(LocalDate day) => _waiting[day] ?? Future<void>.value();
 
+  /// The changes to the sets of the session [sessionId] whose last
+  /// attempt could not be stored, and which no page has said so about and
+  /// been left since. None for a null id.
+  Set<String> failed(String? sessionId) => failures(sessionId).keys.toSet();
+
+  /// [failed], each change with the number of the attempt that failed.
+  Map<String, int> failures(String? sessionId) => Map<String, int>.unmodifiable(
+    _failed[sessionId] ?? const <String, int>{},
+  );
+
+  /// Forgets [changes], whichever session they were made in: the row they
+  /// were made to is removed. A change's name holds its set's id, so it
+  /// names one set of one session.
+  void forget(Iterable<String> changes) {
+    final names = changes.toSet();
+    _forgetWhere((String change, int _) => names.contains(change));
+  }
+
+  /// Forgets the failures in [told], as [failures] gave them: a page that
+  /// said they did not save is being left, as it always has (the boxes
+  /// then show what is stored, and that is what he finishes). A change
+  /// that was tried again since and failed again is kept: he was told of
+  /// the attempt before it, not of that one.
+  void forgetTold(Map<String, int> told) =>
+      _forgetWhere((String change, int attempt) => told[change] == attempt);
+
+  void _forgetWhere(bool Function(String change, int attempt) forgotten) {
+    _failed.removeWhere((String _, Map<String, int> failed) {
+      failed.removeWhere(forgotten);
+      return failed.isEmpty;
+    });
+  }
+
+  /// The sessions whose finish is on its way to the store, or was stored,
+  /// by id. Their boxes take nothing, on whichever opening of the page: a
+  /// change made now would take its turn behind the finish, and the store
+  /// drops a change to a finished workout without a word. A finish that
+  /// fails takes its session out again.
+  final ValueNotifier<Set<String>> finishing = ValueNotifier<Set<String>>(
+    const <String>{},
+  );
+
+  /// The session [sessionId] was discarded: nothing of it is waited on.
+  void discarded(String sessionId) => _failed.remove(sessionId);
+
   /// How many sessions have a change waiting. Read by tests only.
   @visibleForTesting
   int get waiting => _waiting.length;
+}
+
+/// The name the finish of a workout is known by while it is not stored, as
+/// a set's changes are by theirs ([SetChange]). It holds nothing up: nothing
+/// he entered is missing.
+const String finishChange = 'finish';
+
+/// The names a change to what a set holds is known by while it is not
+/// stored: its reps or seconds, its weight, its tick. They are the same on
+/// every opening of the workout page, so a failure one page saw happen is
+/// known by the next ([WorkoutWrites.failed]).
+abstract final class SetChange {
+  /// How every one of these names begins.
+  static const String prefix = 'set:';
+
+  static String reps(String setId) => '${prefix}reps:$setId';
+  static String weight(String setId) => '${prefix}weight:$setId';
+  static String tick(String setId) => '${prefix}tick:$setId';
 }
 
 /// The one [WorkoutWrites] of the store in use. It outlives every workout
@@ -452,7 +566,13 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
   /// have been disposed; a change made before that must still be stored.
   /// So every caller takes what it needs from the ref first, with
   /// [_workouts], and hands [write] the repository itself.
-  Future<bool> _write(Future<void> Function() write) => _writes.add(day, write);
+  Future<bool> _write(Future<void> Function() write, {String? change}) =>
+      _writes.add(
+        day,
+        write,
+        change: change,
+        sessionId: state.value?.session?.id,
+      );
 
   /// Waits until every change made so far is in the store, also one made
   /// on an earlier opening of this page. Called when the app is paused, so
@@ -485,17 +605,26 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
 
   Future<bool> setReps(String setId, int? reps) {
     final workouts = _workouts;
-    return _write(() => workouts.setReps(setId, reps));
+    return _write(
+      () => workouts.setReps(setId, reps),
+      change: SetChange.reps(setId),
+    );
   }
 
   Future<bool> setWeight(String setId, double? weightLb) {
     final workouts = _workouts;
-    return _write(() => workouts.setWeight(setId, weightLb));
+    return _write(
+      () => workouts.setWeight(setId, weightLb),
+      change: SetChange.weight(setId),
+    );
   }
 
   Future<bool> setTicked(String setId, {required bool ticked}) {
     final workouts = _workouts;
-    return _write(() => workouts.setTicked(setId, ticked: ticked));
+    return _write(
+      () => workouts.setTicked(setId, ticked: ticked),
+      change: SetChange.tick(setId),
+    );
   }
 
   /// Adds one set under [exercise]'s rows, with the same target as its
@@ -658,15 +787,25 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
   /// `workout_page.dart`). The page is what knows which boxes he typed in,
   /// and it forgets them when he leaves, as the boxes then show what is
   /// stored.
-  Future<bool> finish() async {
+  ///
+  /// [at] is the finish time where the tap was made elsewhere: "Finish now"
+  /// on Train passes the moment he tapped it there. With a [sessionId],
+  /// as "Finish now" gives the workout it was tapped for, nothing is
+  /// finished unless the page's workout is that one.
+  Future<bool> finish({DateTime? at, String? sessionId}) async {
     final session = state.value?.session;
     if (session == null) return false;
+    if (sessionId != null && session.id != sessionId) return false;
     // The finish time is the moment of the tap, not the moment its turn
     // comes behind the writes still queued.
     final workouts = _workouts;
     final alerts = _alerts;
-    final now = ref.read(clockProvider).now();
+    final now = at ?? ref.read(clockProvider).now();
     final ownerId = ref.read(localStoreProvider).ownerId;
+    final finishing = _writes.finishing;
+    finishing.value = <String>{...finishing.value, session.id};
+    // Known by name, so a finish that fails after he left the page is said
+    // on the next one.
     final saved = await _write(
       session.fourthDayWorkout
           ? () async {
@@ -677,7 +816,11 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
               await workouts.finishSession(session.id, now, restDay: restDay);
             }
           : () => workouts.finishSession(session.id, now),
+      change: finishChange,
     );
+    if (!saved) {
+      finishing.value = finishing.value.difference(<String>{session.id});
+    }
     // A rest left running stops with the workout, and its alert with it.
     unawaited(alerts.sync());
     if (saved && ref.mounted) {

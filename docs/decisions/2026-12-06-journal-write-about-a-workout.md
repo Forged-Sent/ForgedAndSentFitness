@@ -2,14 +2,17 @@
 kind: decision
 decision_id: 2026-12-06-journal-write-about-a-workout
 title: Does a finished workout offer a way to write about it in his journal?
-status: open
-decided_on:
+status: decided
+decided_on: 2026-12-26
 decided_by: maintainer
 recorded_from: the overnight run of 2026-12-06, drafting the rest of the journal as a proposed section of FNS-003, from the Codex review of pull request 134
 affects: FNS-003, FNS-004
 supersedes: none
 atlas_item: c-journal-workout
 code: Journal-Q8
+option: A
+proposed_by: sfcsmithc-afk
+answer_number: 229
 ---
 
 ## Question
@@ -35,7 +38,9 @@ The finished workout locks into a summary with nothing to tap (FNS-004, approved
 
 ## Answer
 
-Not answered yet.
+**A.** Yes: "Write about this workout" on the summary opens a new private entry whose question line is the workout date and title, and nothing goes back to the workout.
+
+Proposed by sfcsmithc-afk in [answer 229](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/229). Accepted by the maintainer on 2026-12-26.
 
 ## Consequences
 
@@ -46,3 +51,5 @@ This record does not decide anything else on the workout summary (FNS-004 and it
 ## Source
 
 FNS-003 and FNS-004 (the locked summary); the prototype v254 (the journal button in `drawLockedSummary`, `openJournal` in `versions/app-v254.html` on branch `app/v241-bold`), described here and not decided. Found by the Codex review of pull request 134 and written as an open record by the overnight run of 2026-12-06 (decisions D1 and D4 of 2026-12-05), branch `claude/contract-journal`.
+
+Recorded on 2026-12-26 by the workflow `decision-record.yml` from [answer 229](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/229), which sfcsmithc-afk posted and the maintainer accepted. It is decided only once the pull request that carries this change is merged.

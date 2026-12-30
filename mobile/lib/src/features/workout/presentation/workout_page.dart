@@ -1,7 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart' show RenderProxyBox;
+import 'package:flutter/rendering.dart'
+    show RenderAbstractViewport, RenderProxyBox;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/clock.dart';
@@ -25,7 +26,11 @@ import '../data/workout_library.dart';
 import '../domain/prescription.dart';
 import '../domain/workout_session.dart';
 import 'workout_prayer_dialog.dart';
+import 'workout_save_barrier.dart';
 import 'workout_view_model.dart';
+
+part 'workout_page_layout.dart';
+part 'workout_exercises.dart';
 
 /// What the page says when midnight passed between opening it and tapping
 /// Start: the session of the day on screen can no longer be started.
@@ -66,10 +71,10 @@ const String restAlertsOnTimeSetting = 'Alarms & reminders';
 /// The names the page keeps a change by while it is not stored. A set's
 /// and an exercise's ids are in theirs, so each is told apart.
 const String _startChange = 'start';
-const String _finishChange = 'finish';
-String _repsChange(SessionSet set) => '${_setChange}reps:${set.id}';
-String _weightChange(SessionSet set) => '${_setChange}weight:${set.id}';
-String _tickChange(SessionSet set) => '${_setChange}tick:${set.id}';
+const String _finishChange = finishChange;
+String _repsChange(SessionSet set) => SetChange.reps(set.id);
+String _weightChange(SessionSet set) => SetChange.weight(set.id);
+String _tickChange(SessionSet set) => SetChange.tick(set.id);
 String _restChange(SessionExercise exercise) => 'rest:${exercise.id}';
 
 /// Adding a set to an exercise, or removing one he added. Not a change to
@@ -80,7 +85,7 @@ String _rowsChange(SessionExercise exercise) => 'rows:${exercise.id}';
 /// How the name of every change to what a set holds begins: its reps or
 /// seconds, its weight, its tick. These are what a finished workout keeps,
 /// so Finish waits for them; a rest timer's change is not one.
-const String _setChange = 'set:';
+const String _setChange = SetChange.prefix;
 bool _isSetChange(String change) => change.startsWith(_setChange);
 
 /// True if something he entered in [set] is among [unsaved]: it could not
@@ -96,8 +101,66 @@ const double _maxAddedWeightLb = 400;
 /// One day's workout: the plan before it is started, the set rows while it
 /// is in progress, and a locked summary once it is finished. The
 /// prototype's `drawWorkoutPageNow`.
+/// What "Finish now" on Train's "Workout in progress" card sends with the
+/// address of the workout page (record `2026-12-05-workout-never-finished`,
+/// choice A): the workout he tapped it for, the moment he tapped it, and a
+/// token that is good for one use in this run of the app.
+///
+/// A route's extra can come back: a page built again from the same
+/// address, or, in the web preview, the browser's Back and Forward. The
+/// token makes sure a request finishes nothing a second time.
+class FinishNowRequest {
+  FinishNowRequest._({
+    required this.day,
+    required this.sessionId,
+    required this.tappedAt,
+    required int token,
+  }) : _token = token;
+
+  /// A new request, good for one use.
+  factory FinishNowRequest.issue({
+    required LocalDate day,
+    required String sessionId,
+    required DateTime tappedAt,
+  }) {
+    final token = ++_lastToken;
+    _unused.add(token);
+    return FinishNowRequest._(
+      day: day,
+      sessionId: sessionId,
+      tappedAt: tappedAt,
+      token: token,
+    );
+  }
+
+  static int _lastToken = 0;
+
+  /// The tokens issued in this run of the app and not used yet.
+  static final Set<int> _unused = <int>{};
+
+  /// The day of the workout: the page's day.
+  final LocalDate day;
+
+  /// The id of the workout the card showed when he tapped.
+  final String sessionId;
+
+  /// The moment of the tap on Train.
+  final DateTime tappedAt;
+
+  final int _token;
+
+  /// True the first time it is asked, and never again, for this request or
+  /// any copy of it.
+  bool claim() => _unused.remove(_token);
+}
+
 class WorkoutPage extends ConsumerStatefulWidget {
-  const WorkoutPage({super.key, required this.day, required this.onBack});
+  const WorkoutPage({
+    super.key,
+    required this.day,
+    required this.onBack,
+    this.finishNow,
+  });
 
   /// The local day the page is for. A session belongs to the day it was
   /// started on.
@@ -105,6 +168,11 @@ class WorkoutPage extends ConsumerStatefulWidget {
 
   /// Returns to Train.
   final VoidCallback onBack;
+
+  /// Set when "Finish now" on Train's "Workout in progress" card opened
+  /// the page: once the workout is loaded, the page does what a tap on its
+  /// own Finish button does, once. See [FinishNowRequest].
+  final FinishNowRequest? finishNow;
 
   @override
   ConsumerState<WorkoutPage> createState() => _WorkoutPageState();
@@ -121,9 +189,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
   /// the finish. The page says "That did not save" while any is left.
   final Set<String> _unsaved = <String>{};
 
-  /// Done once every write followed so far has said whether it was stored,
-  /// and [_unsaved] says so too.
-  Future<void> _answered = Future<void>.value();
+  final _saves = WorkoutSaveBarrier();
 
   /// The sets the finish check pointed at, outlined until they are fixed.
   Set<String> _needsFixing = const <String>{};
@@ -176,15 +242,126 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
   WorkoutViewModel get _model =>
       ref.read(workoutViewModelProvider(widget.day).notifier);
 
+  /// The session's queue of changes, which outlives this page. Taken when
+  /// the page opens, in [initState]: it is still needed when the page is
+  /// left, when the ref can no longer be read.
+  late final WorkoutWrites _writes;
+
+  /// Whether [WorkoutPage.finishNow] has had its one turn.
+  bool _finishedOnOpen = false;
+
   @override
   void initState() {
     super.initState();
     _openedOn = ref.read(todayDateProvider);
+    _writes = ref.read(workoutWritesProvider);
+    _writes.finishing.addListener(_finishingChanged);
+    _scroll.addListener(_checkTold);
     _lifecycle;
+    ref.listenManual<AsyncValue<WorkoutView>>(
+      workoutViewModelProvider(widget.day),
+      (AsyncValue<WorkoutView>? previous, AsyncValue<WorkoutView> next) =>
+          _loaded(next.value),
+      fireImmediately: true,
+    );
+    _opened = true;
+  }
+
+  /// Set at the end of [initState]: from then on a change to [_unsaved]
+  /// is drawn.
+  bool _opened = false;
+
+  /// The id of the workout whose earlier failures this page has taken.
+  String? _failuresTakenFor;
+
+  /// The workout this page shows, as the view model holds it now, or null.
+  String? get _sessionId =>
+      ref.read(workoutViewModelProvider(widget.day)).value?.session?.id;
+
+  /// Each time the page's workout is loaded or changes. The first time it
+  /// shows a workout, the page takes the changes to its sets that failed
+  /// after he left an earlier opening of this page, which he was never
+  /// told about. Then "Finish now", if it opened the page.
+  void _loaded(WorkoutView? view) {
+    final session = view?.session;
+    if ((session?.finished ?? false) && _unsaved.remove(_finishChange)) {
+      // Finished after all, perhaps from an earlier opening.
+      if (_opened && mounted) setState(() {});
+    }
+    if (session != null && session.id != _failuresTakenFor) {
+      _failuresTakenFor = session.id;
+      final earlier = _writes.failed(session.id).difference(_unsaved);
+      if (earlier.isNotEmpty) {
+        _unsaved.addAll(earlier);
+        if (_opened && mounted) setState(() {});
+      }
+      // What is still waiting from that opening may be stored, or fail,
+      // while this page is open: it says so then, without a tap of his.
+      unawaited(
+        _writes.settled(widget.day).then((_) => _takeEarlierFailures()),
+      );
+    }
+    if (widget.finishNow != null) _finishOnceLoaded(view);
+  }
+
+  /// Takes the changes to the workout's sets that failed after an earlier
+  /// opening of this page was left, once every change made so far has had
+  /// its turn, and lets go of those stored since. Called when the changes
+  /// waiting as the page opened have had their turn, and before Finish and
+  /// Remove, which must not go past one.
+  void _takeEarlierFailures() {
+    if (!mounted) return;
+    // Also where the names are the same as before: a second failure of a
+    // change is one to be told of by itself.
+    _checkTold();
+    final failed = _writes.failed(_sessionId);
+    final earlier = failed.difference(_unsaved);
+    // One taken from an earlier opening may have been stored since, by a
+    // later attempt of that page's: the queue knows, and it holds nothing
+    // up any more.
+    final stored = _unsaved.where(_isSetChange).toSet().difference(failed);
+    if (earlier.isEmpty && stored.isEmpty) return;
+    setState(() {
+      _unsaved
+        ..addAll(earlier)
+        ..removeAll(stored);
+    });
+  }
+
+  /// "Finish now": the first time the workout is loaded, Finish is tapped
+  /// for him if it is still in progress. Whatever Finish then finds, it
+  /// says on this page, as it would after his own tap: a set to fix first,
+  /// blank sets to finish without, a finish that could not be stored. A
+  /// workout already finished, or gone, is shown as it is.
+  ///
+  /// Only for the workout he tapped it for, and only once: the request is
+  /// used up here whatever follows, so the same request, given back by a
+  /// rebuilt route or the browser's history, finishes nothing. The finish
+  /// time is the moment of the tap on Train.
+  void _finishOnceLoaded(WorkoutView? view) {
+    if (view == null || _finishedOnOpen) return;
+    _finishedOnOpen = true;
+    final request = widget.finishNow!;
+    if (!request.claim()) return;
+    final session = view.session;
+    if (session == null ||
+        session.finished ||
+        session.id != request.sessionId) {
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _finish(at: request.tappedAt, sessionId: request.sessionId);
+    });
   }
 
   @override
   void dispose() {
+    // What this page said did not save is forgotten as he leaves it. What
+    // failed in the moment he left, or while the line that says so was out
+    // of his sight, is not.
+    _writes
+      ..finishing.removeListener(_finishingChanged)
+      ..forgetTold(_told);
     _lifecycle.dispose();
     _scroll.dispose();
     super.dispose();
@@ -206,23 +383,71 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
   /// answer for a change is the answer for what he entered last.
   void _track(String change, Future<bool> write) {
     final answer = write.then((bool saved) {
-      if (mounted && _mark(change, saved: saved)) setState(() {});
+      // A second failure of the same change changes nothing on the page,
+      // but it is drawn again all the same: see [_told].
+      if (mounted && (_mark(change, saved: saved) || !saved)) setState(() {});
     });
-    _answered = _answered.then((_) => answer);
+    _saves.track(answer);
   }
 
-  /// True if everything he has entered for a set on this page is stored.
+  /// The failures he has been told of on this page, each with its attempt
+  /// as [WorkoutWrites.failures] numbers them: those there were while the
+  /// line that says a change did not save stood on the screen.
   ///
-  /// It first waits for the changes still on their way to the store: one
-  /// of them may yet fail. He can type another while it waits, so it waits
-  /// until none is left.
-  Future<bool> _setChangesStored() async {
-    Future<void> answered;
-    do {
-      answered = _answered;
-      await answered;
-    } while (!identical(answered, _answered));
-    return !_unsaved.any(_isSetChange);
+  /// The line is at the head of a list that scrolls, so it can be drawn
+  /// and still be out of his sight. [_checkTold] looks.
+  final Map<String, int> _told = <String, int>{};
+
+  /// On the line that says a change did not save.
+  final GlobalKey _failedLine = GlobalKey();
+
+  /// Looks, after the next frame, whether the line that says a change did
+  /// not save stands whole on the screen, and if so notes every failure
+  /// there is as told. Called whenever the page is laid out again and
+  /// whenever it scrolls.
+  void _checkTold() {
+    if (_unsaved.isEmpty || _checkingTold) return;
+    _checkingTold = true;
+    WidgetsBinding.instance
+      ..addPostFrameCallback((_) {
+        _checkingTold = false;
+        if (!mounted || !_onScreen || !_failedLineInSight) return;
+        _told.addAll(_writes.failures(_sessionId));
+      })
+      ..ensureVisualUpdate();
+  }
+
+  /// Whether this page is the one he looks at, and not kept behind another
+  /// tab or under another page. As the last build found it, and it is built
+  /// again when that changes.
+  bool _onScreen = true;
+
+  bool _checkingTold = false;
+
+  bool get _failedLineInSight {
+    final line = _failedLine.currentContext?.findRenderObject();
+    if (line is! RenderBox || !line.attached || !line.hasSize) return false;
+    final view = RenderAbstractViewport.maybeOf(line);
+    if (view == null) return false;
+    final list = view as RenderBox;
+    final seen = (line.localToGlobal(Offset.zero, ancestor: list) & line.size)
+        .intersect(Offset.zero & list.size);
+    // Half a point for rounding. A line taller than the list, as with the
+    // keyboard open at the largest text sizes, is not seen whole, and so
+    // not counted: he hears of it again.
+    return seen.width > 0 && seen.height >= line.size.height - 0.5;
+  }
+
+  /// A finish of this workout began or failed, on this page or on an
+  /// earlier opening of it.
+  void _finishingChanged() {
+    if (mounted) setState(() {});
+  }
+
+  Future<int> _settleWrites() {
+    // Retain the day even if this page closes while a write is pending.
+    final day = widget.day;
+    return _saves.settle(() => _writes.settled(day));
   }
 
   /// Removes a row he added. See [_removing].
@@ -237,12 +462,14 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
     // store, and may yet fail. The store would then hold an empty row and
     // remove it, and with it the place for what he typed. So the answers
     // come first.
-    Future<void> answered;
+    // So do those made on an earlier opening of this page, which may have
+    // typed in this row: one that failed keeps the row, as here.
+    int revision;
     do {
-      answered = _answered;
-      await answered;
-    } while (!identical(answered, _answered));
-    if (!mounted) return;
+      revision = await _settleWrites();
+      if (!mounted) return;
+    } while (_saves.changedSince(revision));
+    _takeEarlierFailures();
     if (_unsavedIn(_unsaved, set)) {
       setState(() => _removing.remove(set.id));
       return;
@@ -259,7 +486,17 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
     // the store; until then it stays as it is, taking no typing.
     if (outcome != SetRemoval.removed) {
       setState(() => _removing.remove(set.id));
+      return;
     }
+    // Nothing of a row that is gone can be stored again: what failed in it
+    // holds nothing up, here or on a later opening of the page.
+    final gone = <String>[
+      _repsChange(set),
+      _weightChange(set),
+      _tickChange(set),
+    ];
+    _writes.forget(gone);
+    setState(() => _unsaved.removeAll(gone));
   }
 
   Future<void> _start() async {
@@ -307,7 +544,11 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
       view.session == null &&
       (view.planDay?.startable ?? false);
 
-  Future<void> _finish() async {
+  /// [at] is the finish time where Finish was tapped elsewhere ("Finish
+  /// now" on Train); else it is the moment the workout is finished. With a
+  /// [sessionId], as "Finish now" gives, nothing but that workout is
+  /// finished.
+  Future<void> _finish({DateTime? at, String? sessionId}) async {
     if (_busy) return;
     // The keyboard closes with the boxes: what the box he was in shows
     // from here on is what is stored.
@@ -317,7 +558,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
       _finishing = true;
     });
     try {
-      await _finishNow();
+      await _finishNow(at: at, sessionId: sessionId);
     } finally {
       // Whichever way it ended. After a finish that was stored the boxes
       // stay closed until the page is redrawn with the summary: see
@@ -332,20 +573,29 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
 
   /// Whether the set boxes and ticks of [session] take nothing now.
   bool _boxesClosed(WorkoutSession session) =>
-      _finishing || _finished == session.id;
+      _finishing ||
+      _finished == session.id ||
+      _writes.finishing.value.contains(session.id);
 
-  Future<void> _finishNow() async {
+  Future<void> _finishNow({DateTime? at, String? sessionId}) async {
     // A workout is locked as the store holds it, so two things come first.
     // Every set he entered has to be stored: one the store does not hold
     // would be lost for good. And the check below is made on the session
     // read from the store after his last change. The copy this page draws
     // from is redrawn a moment after a write, so it can be a change behind.
+    final tapped = _sessionId;
     WorkoutSession? session;
-    Future<void> answered;
+    int revision;
     do {
-      final stored = await _setChangesStored();
-      if (!mounted) return;
-      if (!stored) {
+      revision = await _settleWrites();
+      if (!mounted) {
+        // He left before it was finished: the next opening says so.
+        _writes.failedFor(tapped, _finishChange);
+        return;
+      }
+      if (_saves.changedSince(revision)) continue;
+      _takeEarlierFailures();
+      if (_unsaved.any(_isSetChange)) {
         // He is taken to the notice, and the box he was typing in goes
         // back to what is stored, as it does when he leaves it.
         setState(() => _busy = false);
@@ -353,11 +603,11 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
         _toTop();
         return;
       }
-      answered = _answered;
       try {
         session = await _model.storedSession();
       } catch (_) {
         // What would be locked could not be read, so nothing is finished.
+        _writes.failedFor(tapped, _finishChange);
         if (!mounted) return;
         setState(() {
           _busy = false;
@@ -366,10 +616,15 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
         _toTop();
         return;
       }
-      if (!mounted) return;
+      if (!mounted) {
+        _writes.failedFor(tapped, _finishChange);
+        return;
+      }
       // He typed while the store was being read: wait for that too.
-    } while (!identical(answered, _answered));
-    if (session == null || session.finished) {
+    } while (_saves.changedSince(revision));
+    if (session == null ||
+        session.finished ||
+        (sessionId != null && session.id != sessionId)) {
       setState(() => _busy = false);
       return;
     }
@@ -398,7 +653,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
       }
     }
     final finishing = session.id;
-    final saved = await _model.finish();
+    final saved = await _model.finish(at: at, sessionId: sessionId);
     if (!mounted) return;
     setState(() {
       _busy = false;
@@ -466,6 +721,10 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
   Widget build(BuildContext context) {
     final state = ref.watch(workoutViewModelProvider(widget.day));
     final view = state.value;
+    _onScreen =
+        TickerMode.valuesOf(context).enabled &&
+        (ModalRoute.isCurrentOf(context) ?? true);
+    _checkTold();
     final alertsOff = ref.watch(restAlertsOffProvider).value ?? false;
     final alertsLate = ref.watch(restAlertsLateProvider).value ?? false;
     final colors = FsColors.of(context);
@@ -571,6 +830,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
         _Notice(
           workoutSaveFailedNotice,
           key: const ValueKey<String>('fs-workout-save-failed'),
+          lineKey: _failedLine,
           color: colors.danger,
           live: true,
         ),
@@ -745,6 +1005,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
 
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints page) {
+        _checkTold();
         final boxHeight = FsNumberField.heightOf(context);
         final measuredFor = (
           page.maxWidth,
@@ -803,1007 +1064,6 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
 
   static String _meta(int week, int day, int minutes) =>
       'Week $week · Day $day${minutes > 0 ? ' · $minutes min' : ''}';
-}
-
-/// Tells [onHeight] how tall [child] is each time it is laid out. It
-/// draws [child] as it is and adds nothing a screen reader hears.
-///
-/// [onHeight] is called during layout: it may record the height, and must
-/// leave any rebuild to a later frame.
-class _ReportsHeight extends SingleChildRenderObjectWidget {
-  const _ReportsHeight({super.key, required this.onHeight, super.child});
-
-  final ValueChanged<double> onHeight;
-
-  @override
-  RenderObject createRenderObject(BuildContext context) =>
-      _RenderReportsHeight(onHeight);
-
-  @override
-  void updateRenderObject(
-    BuildContext context,
-    _RenderReportsHeight renderObject,
-  ) {
-    renderObject.onHeight = onHeight;
-  }
-}
-
-class _RenderReportsHeight extends RenderProxyBox {
-  _RenderReportsHeight(this.onHeight);
-
-  ValueChanged<double> onHeight;
-
-  @override
-  void performLayout() {
-    super.performLayout();
-    onHeight(size.height);
-  }
-}
-
-/// A small line under the title that says where things stand.
-class _Notice extends StatelessWidget {
-  const _Notice(this.text, {super.key, required this.color, this.live = false});
-
-  final String text;
-  final Color color;
-
-  /// Whether a screen reader announces the line when it appears.
-  final bool live;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(top: 8),
-      child: Semantics(
-        liveRegion: live,
-        child: Text(text, style: FsText.bodySmall.copyWith(color: color)),
-      ),
-    );
-  }
-}
-
-/// A widget that redraws once a second while [running], for a time that
-/// is worked out from stored timestamps and the app's clock.
-class _EverySecond extends ConsumerStatefulWidget {
-  const _EverySecond({required this.running, required this.builder});
-
-  final bool running;
-  final Widget Function(BuildContext context, DateTime now) builder;
-
-  @override
-  ConsumerState<_EverySecond> createState() => _EverySecondState();
-}
-
-class _EverySecondState extends ConsumerState<_EverySecond> {
-  Timer? _timer;
-
-  @override
-  void initState() {
-    super.initState();
-    _sync();
-  }
-
-  @override
-  void didUpdateWidget(_EverySecond oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    _sync();
-  }
-
-  void _sync() {
-    if (widget.running && _timer == null) {
-      _timer = Timer.periodic(const Duration(seconds: 1), (_) {
-        if (mounted) setState(() {});
-      });
-    } else if (!widget.running) {
-      _timer?.cancel();
-      _timer = null;
-    }
-  }
-
-  @override
-  void dispose() {
-    _timer?.cancel();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) =>
-      widget.builder(context, ref.watch(clockProvider).now());
-}
-
-/// The workout clock: how long the session has run, from the stored start
-/// time. The prototype's `.wk-clock`.
-class _ClockBar extends StatelessWidget {
-  const _ClockBar({required this.session});
-
-  final WorkoutSession session;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = FsColors.of(context);
-    final finished = session.finished;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: colors.background,
-        border: Border(
-          top: BorderSide(color: colors.hairline),
-          right: BorderSide(color: colors.hairline),
-          bottom: BorderSide(color: colors.hairline),
-          left: BorderSide(
-            color: finished ? colors.highlight : colors.accent,
-            width: 4,
-          ),
-        ),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        child: _EverySecond(
-          running: !finished,
-          builder: (BuildContext context, DateTime now) {
-            final time = elapsedText(session.elapsedAt(now));
-            return MergeSemantics(
-              child: Row(
-                children: <Widget>[
-                  Expanded(
-                    child: FsLabelCaps(
-                      finished ? 'Finished in' : 'Workout time',
-                      style: FsText.stat,
-                      color: colors.textMuted,
-                    ),
-                  ),
-                  Text(
-                    time,
-                    key: const ValueKey<String>('fs-workout-clock'),
-                    style: FsWorkoutText.clock.copyWith(color: colors.text),
-                  ),
-                ],
-              ),
-            );
-          },
-        ),
-      ),
-    );
-  }
-}
-
-/// Puts the exercises that carry a superset label, which stand next to
-/// each other, into one [_SupersetGroup], and leaves the others as they
-/// are. [labels] has one entry for each of [frames], null for an exercise
-/// outside the superset.
-List<Widget> _withSupersets(List<Widget> frames, List<String?> labels) {
-  bool marked(int i) => i < labels.length && labels[i] != null;
-  final out = <Widget>[];
-  var i = 0;
-  while (i < frames.length) {
-    if (!marked(i)) {
-      out.add(frames[i]);
-      i++;
-      continue;
-    }
-    final start = i;
-    while (i < frames.length && marked(i)) {
-      i++;
-    }
-    // The group's key in the page's list comes from its first exercise's.
-    final first = frames[start].key;
-    out.add(
-      _SupersetGroup(
-        key: first is ValueKey<String>
-            ? ValueKey<String>('${first.value}-superset')
-            : null,
-        children: frames.sublist(start, i),
-      ),
-    );
-  }
-  return out;
-}
-
-/// The exercises of a superset, drawn as one group: a bar down the left
-/// and the word "Superset" above them. Which exercises these are comes
-/// from the program's own mark for the day, not from the prescription's
-/// words.
-class _SupersetGroup extends StatelessWidget {
-  const _SupersetGroup({super.key, required this.children});
-
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = FsColors.of(context);
-    return DecoratedBox(
-      key: const ValueKey<String>('fs-superset-group'),
-      decoration: BoxDecoration(
-        border: Border(
-          top: BorderSide(color: colors.hairline),
-          left: BorderSide(color: colors.accent, width: 3),
-        ),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.only(left: 10),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            Padding(
-              padding: const EdgeInsets.only(top: 10, bottom: 8),
-              child: Semantics(
-                header: true,
-                label:
-                    'Superset of ${children.length} exercises, done one '
-                    'after the other',
-                child: ExcludeSemantics(
-                  child: FsLabelCaps(
-                    'Superset',
-                    style: FsWorkoutText.statLabel,
-                    color: colors.accent,
-                  ),
-                ),
-              ),
-            ),
-            ...children,
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// An exercise's name and prescription over whatever belongs under them,
-/// with a hairline above. The prototype's `.wx`.
-class _ExerciseFrame extends StatelessWidget {
-  const _ExerciseFrame({
-    super.key,
-    required this.name,
-    required this.prescription,
-    this.supersetLabel,
-    this.children = const <Widget>[],
-  });
-
-  final String name;
-  final String prescription;
-
-  /// "A1" or "A2" for an exercise of a superset: drawn before the name.
-  final String? supersetLabel;
-
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = FsColors.of(context);
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        border: Border(top: BorderSide(color: colors.hairline)),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 10),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            // One stop for a screen reader: the exercise and what to do.
-            Semantics(
-              container: true,
-              header: true,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  if (supersetLabel == null)
-                    Text(
-                      name,
-                      style: FsWorkoutText.exerciseName.copyWith(
-                        color: colors.text,
-                      ),
-                    )
-                  else
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        DecoratedBox(
-                          decoration: BoxDecoration(
-                            border: Border.all(color: colors.accent),
-                            borderRadius: BorderRadius.circular(FsRadius.base),
-                          ),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 6,
-                              vertical: 2,
-                            ),
-                            child: Text(
-                              supersetLabel!,
-                              key: ValueKey<String>(
-                                'fs-superset-label-$supersetLabel',
-                              ),
-                              semanticsLabel: 'Superset $supersetLabel',
-                              style: FsWorkoutText.setLabel.copyWith(
-                                color: colors.accent,
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            name,
-                            style: FsWorkoutText.exerciseName.copyWith(
-                              color: colors.text,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  const SizedBox(height: 2),
-                  Text(
-                    prescription,
-                    style: FsWorkoutText.prescription.copyWith(
-                      color: colors.accent,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            ...children,
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// "135 lb × 5" for a loaded lift, "+25 lb × 8" for load added to a
-/// bodyweight lift, "8 reps" with no weight. The prototype's `setText`.
-String _setText(int reps, double? weightLb, {required bool loaded}) {
-  if (weightLb != null && weightLb > 0) {
-    return '${loaded ? '' : '+'}${FsNumberField.format(weightLb)} lb × $reps';
-  }
-  return '$reps ${reps == 1 ? 'rep' : 'reps'}';
-}
-
-/// An exercise of a session in progress: its set rows, last time's values
-/// beside them, and its rest timer.
-class _LiveExercise extends StatelessWidget {
-  const _LiveExercise({
-    super.key,
-    required this.index,
-    required this.exercise,
-    required this.lastTime,
-    required this.needsFixing,
-    this.supersetLabel,
-    required this.removing,
-    required this.unsaved,
-    required this.onRemove,
-    required this.closed,
-    required this.model,
-    required this.track,
-  });
-
-  /// The exercise's place on the page, for the keys tests find rows by.
-  final int index;
-
-  final SessionExercise exercise;
-
-  /// "A1" or "A2" if the exercise is one of the day's superset.
-  final String? supersetLabel;
-
-  /// What was logged the last time this movement was done, if ever.
-  final LastTime? lastTime;
-
-  final Set<String> needsFixing;
-
-  /// The rows being removed, by set id: they take no typing.
-  final Set<String> removing;
-
-  /// The changes that could not be stored, as the page names them.
-  final Set<String> unsaved;
-
-  /// Called with a row he tapped Remove on.
-  final void Function(SessionExercise exercise, SessionSet set) onRemove;
-
-  /// True while the workout is being finished: the set boxes, the tick,
-  /// "Add set" and "Remove" take nothing.
-  final bool closed;
-
-  final WorkoutViewModel model;
-
-  /// Follows one write, named by what it changes.
-  final void Function(String change, Future<bool> write) track;
-
-  /// Whether Remove is offered for [set]: a row he added, with nothing
-  /// entered in it as the store holds it, nothing he typed in it still
-  /// unsaved, and not being removed already. The store checks the first
-  /// two again when its turn comes.
-  bool _offersRemove(SessionSet set) =>
-      exercise.canRemove(set) &&
-      !removing.contains(set.id) &&
-      !_unsavedIn(unsaved, set);
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = FsColors.of(context);
-    final loaded = exercise.weightMode == WeightMode.required;
-    final last = exercise.measure == SetMeasure.reps ? lastTime : null;
-
-    return _ExerciseFrame(
-      name: exercise.name,
-      prescription: exercise.prescription,
-      supersetLabel: supersetLabel,
-      children: <Widget>[
-        if (last != null && last.sets.isNotEmpty) ...<Widget>[
-          const SizedBox(height: 6),
-          _LastTimeLine(last: last, loaded: loaded),
-        ],
-        if (exercise.weightMode == WeightMode.optional &&
-            exercise.measure == SetMeasure.reps) ...<Widget>[
-          const SizedBox(height: 6),
-          Text(
-            'Bodyweight lift. Leave the + box empty unless you add weight '
-            'with a belt, vest or plate, and enter only that added weight, '
-            'never your body weight.',
-            style: FsText.bodySmall.copyWith(color: colors.textMuted),
-          ),
-        ],
-        if (exercise.measure == SetMeasure.tick)
-          _Closed(
-            closed: closed,
-            child: _TickRow(
-              index: index,
-              exercise: exercise,
-              onChanged: (bool ticked) => track(
-                _tickChange(exercise.sets.first),
-                model.setTicked(exercise.sets.first.id, ticked: ticked),
-              ),
-            ),
-          )
-        else ...<Widget>[
-          for (var i = 0; i < exercise.sets.length; i++) ...<Widget>[
-            // Keyed by the set, as the Remove under it is: a row then
-            // keeps its boxes, and the keyboard he has open in one,
-            // when a Remove above it comes or goes.
-            _Closed(
-              key: ValueKey<String>('fs-set-row-${exercise.sets[i].id}'),
-              closed: closed,
-              child: _BeingRemoved(
-                // A row on its way out is drawn faded, and takes no tap, no
-                // keyboard focus and no screen-reader action.
-                removing: removing.contains(exercise.sets[i].id),
-                child: _SetRow(
-                  key: ValueKey<String>('fs-set-$index-$i'),
-                  exerciseIndex: index,
-                  setIndex: i,
-                  exercise: exercise,
-                  set: exercise.sets[i],
-                  previous: last?.at(exercise.sets[i].position),
-                  needsFixing: needsFixing.contains(exercise.sets[i].id),
-                  onReps: (double? reps) => track(
-                    _repsChange(exercise.sets[i]),
-                    model.setReps(exercise.sets[i].id, reps?.round()),
-                  ),
-                  onWeight: (double? weight) => track(
-                    _weightChange(exercise.sets[i]),
-                    model.setWeight(exercise.sets[i].id, weight),
-                  ),
-                ),
-              ),
-            ),
-            if (_offersRemove(exercise.sets[i]))
-              _Closed(
-                key: ValueKey<String>('fs-set-remove-${exercise.sets[i].id}'),
-                closed: closed,
-                child: Align(
-                  alignment: Alignment.centerRight,
-                  child: Padding(
-                    padding: const EdgeInsets.only(top: 4),
-                    child: FsButton.mini(
-                      key: ValueKey<String>('fs-remove-set-$index-$i'),
-                      label: 'Remove',
-                      semanticLabel: 'Remove set ${i + 1}, which is empty',
-                      onPressed: () => onRemove(exercise, exercise.sets[i]),
-                    ),
-                  ),
-                ),
-              ),
-          ],
-          const SizedBox(height: 6),
-          Text(
-            _targetLine(exercise),
-            style: FsText.bodySmall.copyWith(color: colors.textMuted),
-          ),
-          if (exercise.canAddSet) ...<Widget>[
-            const SizedBox(height: 8),
-            _Closed(
-              closed: closed,
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: FsButton.mini(
-                  key: ValueKey<String>('fs-add-set-$index'),
-                  label: 'Add set',
-                  semanticLabel: 'Add a set to ${exercise.name}',
-                  onPressed: () =>
-                      track(_rowsChange(exercise), model.addSet(exercise)),
-                ),
-              ),
-            ),
-          ],
-        ],
-        if (exercise.hasRestTimer)
-          _RestBar(index: index, exercise: exercise, model: model, track: track)
-        else ...<Widget>[
-          const SizedBox(height: 6),
-          Text(
-            'Superset: go straight to the next exercise, no rest.',
-            style: FsText.bodySmall.copyWith(color: colors.textMuted),
-          ),
-        ],
-      ],
-    );
-  }
-
-  /// "Target: 5 reps per set", "Target: 25 sec per set", or for ramp sets
-  /// "Target: 5, then 3, then 1 rep, adding weight each set".
-  static String _targetLine(SessionExercise exercise) {
-    final targets = <String>[for (final set in exercise.sets) set.target];
-    if (targets.toSet().length > 1) {
-      return 'Target: ${targets.join(', then ')} '
-          '${targets.last == '1' ? 'rep' : 'reps'}, adding weight each set';
-    }
-    return exercise.measure == SetMeasure.seconds
-        ? 'Target: ${targets.first} per set'
-        : 'Target: ${targets.first} reps per set';
-  }
-}
-
-/// A set row from the tap on its Remove until it is gone: faded, and
-/// closed to taps, to the keyboard and to a screen reader. With
-/// [removing] false it is the row as it is.
-class _BeingRemoved extends StatelessWidget {
-  const _BeingRemoved({required this.removing, required this.child});
-
-  final bool removing;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    return ExcludeFocus(
-      excluding: removing,
-      child: IgnorePointer(
-        ignoring: removing,
-        child: ExcludeSemantics(
-          excluding: removing,
-          child: Opacity(opacity: removing ? 0.4 : 1, child: child),
-        ),
-      ),
-    );
-  }
-}
-
-/// A set row, a tick, "Add set" or "Remove" that takes nothing while
-/// [closed]: no tap, no keyboard, no screen-reader action. It is drawn as
-/// it is; the Finish button, which is what he tapped, shows that the page
-/// is busy.
-class _Closed extends StatelessWidget {
-  const _Closed({super.key, required this.closed, required this.child});
-
-  final bool closed;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    return ExcludeFocus(
-      excluding: closed,
-      child: IgnorePointer(ignoring: closed, child: child),
-    );
-  }
-}
-
-/// "LAST TIME · NOV 9" and what the last working set was. The prototype's
-/// `lastTimeEl`, without its weight advice, which needs ratings this build
-/// step does not collect.
-class _LastTimeLine extends StatelessWidget {
-  const _LastTimeLine({required this.last, required this.loaded});
-
-  final LastTime last;
-  final bool loaded;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = FsColors.of(context);
-    final set = last.sets.last;
-    final weight = set.weightLb;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        border: Border(left: BorderSide(color: colors.highlight, width: 3)),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(10, 4, 0, 4),
-        child: MergeSemantics(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              FsLabelCaps(
-                'Last time · ${shortMonthAndDay(last.day)}',
-                style: FsWorkoutText.statLabel,
-                color: colors.textMuted,
-              ),
-              Text(
-                '${loaded && weight != null && weight > 0 ? '${FsNumberField.format(weight)} lb × ' : ''}'
-                '${set.reps} reps on your last working set',
-                style: FsText.bodySmall.copyWith(color: colors.text),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// One set: its number with last time's value under it, a box for reps or
-/// seconds, a box for the weight where the lift takes one, and a mark that
-/// fills once the set is logged. The prototype's `.setrow`.
-class _SetRow extends StatelessWidget {
-  const _SetRow({
-    super.key,
-    required this.exerciseIndex,
-    required this.setIndex,
-    required this.exercise,
-    required this.set,
-    required this.previous,
-    required this.needsFixing,
-    required this.onReps,
-    required this.onWeight,
-  });
-
-  final int exerciseIndex;
-  final int setIndex;
-  final SessionExercise exercise;
-  final SessionSet set;
-
-  /// The same set the last time this movement was done.
-  final LastSet? previous;
-
-  final bool needsFixing;
-  final ValueChanged<double?> onReps;
-  final ValueChanged<double?> onWeight;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = FsColors.of(context);
-    final timed = exercise.measure == SetMeasure.seconds;
-    final loaded = exercise.weightMode == WeightMode.required;
-    final label = 'Set ${setIndex + 1}';
-    final logged = exercise.isLogged(set);
-    final hasReps = (set.reps ?? 0) > 0;
-    final before = previous;
-
-    return Padding(
-      padding: const EdgeInsets.only(top: 8),
-      child: Row(
-        children: <Widget>[
-          SizedBox(
-            width: _labelWidth,
-            // The set's number and last time's value are one stop for a
-            // screen reader; the two boxes after it name the set again.
-            child: Semantics(
-              container: true,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  // "SET" stays whole in this narrow column at the largest
-                  // text sizes, in smaller letters (decision Workout-Q21).
-                  FsWholeWords(
-                    label.toUpperCase(),
-                    semanticsLabel: label,
-                    style: FsWorkoutText.setLabel.copyWith(
-                      color: colors.textMuted,
-                    ),
-                    width: _labelWidth,
-                  ),
-                  if (before != null)
-                    Text(
-                      before.weightLb != null && before.weightLb! > 0
-                          ? '${loaded ? '' : '+'}'
-                                '${FsNumberField.format(before.weightLb)}'
-                                '×${before.reps}'
-                          : '${before.reps}',
-                      key: ValueKey<String>('fs-last-$exerciseIndex-$setIndex'),
-                      semanticsLabel:
-                          'Last time '
-                          '${_setText(before.reps, before.weightLb, loaded: loaded)}',
-                      style: FsWorkoutText.setPrevious.copyWith(
-                        color: colors.highlight,
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(width: 6),
-          Expanded(
-            child: FsNumberField(
-              key: ValueKey<String>('fs-reps-$exerciseIndex-$setIndex'),
-              value: set.reps?.toDouble(),
-              onChanged: onReps,
-              semanticLabel: '$label ${timed ? 'seconds' : 'reps'}',
-              hint: timed
-                  ? 'sec'
-                  : _ramp
-                  ? '${set.target} ${set.target == '1' ? 'rep' : 'reps'}'
-                  : 'reps',
-              max: _maxReps,
-              invalid: needsFixing && !hasReps,
-            ),
-          ),
-          const SizedBox(width: 6),
-          Expanded(
-            child: switch (exercise.weightMode) {
-              WeightMode.required => FsNumberField(
-                key: ValueKey<String>('fs-weight-$exerciseIndex-$setIndex'),
-                value: set.weightLb,
-                onChanged: onWeight,
-                semanticLabel: '$label weight in pounds',
-                hint: 'lb',
-                max: _maxWeightLb,
-                decimal: true,
-                invalid: needsFixing && set.weightLb == null,
-              ),
-              WeightMode.optional => FsNumberField(
-                key: ValueKey<String>('fs-weight-$exerciseIndex-$setIndex'),
-                value: set.weightLb,
-                onChanged: onWeight,
-                semanticLabel:
-                    '$label added weight in pounds, optional. Leave empty '
-                    'for bodyweight only. Do not enter your body weight.',
-                hint: '+ added',
-                max: _maxAddedWeightLb,
-                decimal: true,
-              ),
-              WeightMode.none => Text(
-                'Bodyweight',
-                textAlign: TextAlign.center,
-                style: FsWorkoutText.fieldTag.copyWith(color: colors.textMuted),
-              ),
-            },
-          ),
-          const SizedBox(width: 6),
-          Semantics(
-            container: true,
-            label: '$label ${logged ? 'logged' : 'not logged yet'}',
-            child: _LoggedMark(
-              key: ValueKey<String>('fs-logged-$exerciseIndex-$setIndex'),
-              on: logged,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  /// The width of the column the set's label stands in.
-  static const double _labelWidth = 52;
-
-  /// Ramp sets each have their own target, shown in the empty box.
-  bool get _ramp =>
-      exercise.sets.map((SessionSet s) => s.target).toSet().length > 1;
-}
-
-/// The round mark at the right of a set row. It fills on its own once the
-/// set is logged; it is not a button.
-class _LoggedMark extends StatelessWidget {
-  const _LoggedMark({super.key, required this.on});
-
-  final bool on;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = FsColors.of(context);
-    return Container(
-      width: 24,
-      height: 24,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: on ? colors.accent : const Color(0x00000000),
-        border: Border.all(color: on ? colors.accent : colors.hairline),
-      ),
-      child: FsCheckMark(
-        color: on ? colors.onAccent : colors.hairline,
-        size: 13,
-      ),
-    );
-  }
-}
-
-/// An exercise with nothing to count: "Done?" and a tick.
-class _TickRow extends StatelessWidget {
-  const _TickRow({
-    required this.index,
-    required this.exercise,
-    required this.onChanged,
-  });
-
-  final int index;
-  final SessionExercise exercise;
-  final ValueChanged<bool> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = FsColors.of(context);
-    final ticked = exercise.sets.first.ticked;
-    return Padding(
-      padding: const EdgeInsets.only(top: 8),
-      child: Row(
-        children: <Widget>[
-          SizedBox(
-            width: 58,
-            child: Text(
-              'DONE?',
-              semanticsLabel: 'Done?',
-              style: FsWorkoutText.setLabel.copyWith(color: colors.textMuted),
-            ),
-          ),
-          Semantics(
-            button: true,
-            toggled: ticked,
-            label: 'Mark ${exercise.name} done',
-            excludeSemantics: true,
-            onTap: () => onChanged(!ticked),
-            child: Material(
-              key: ValueKey<String>('fs-tick-$index'),
-              color: ticked ? colors.accent : const Color(0x00000000),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(FsRadius.base),
-                side: BorderSide(
-                  color: ticked ? colors.accent : colors.hairline,
-                ),
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: InkWell(
-                onTap: () => onChanged(!ticked),
-                child: SizedBox(
-                  width: 48,
-                  height: 48,
-                  child: Center(
-                    child: FsCheckMark(
-                      color: ticked ? colors.onAccent : colors.textMuted,
-                      size: 18,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// The rest timer under an exercise: the time left, 15 seconds less or
-/// more, start or pause, and reset. The prototype's `restBar`.
-///
-/// The time is worked out from the instant stored when the timer was
-/// started, so it is right after the app was closed and opened again. It
-/// makes no sound in this build step.
-class _RestBar extends StatelessWidget {
-  const _RestBar({
-    required this.index,
-    required this.exercise,
-    required this.model,
-    required this.track,
-  });
-
-  final int index;
-  final SessionExercise exercise;
-  final WorkoutViewModel model;
-  final void Function(String change, Future<bool> write) track;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = FsColors.of(context);
-    // Every button writes the timer whole, so they are one change.
-    final change = _restChange(exercise);
-    return Padding(
-      padding: const EdgeInsets.only(top: 12),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          border: Border(top: BorderSide(color: colors.hairline)),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.only(top: 10),
-          child: _EverySecond(
-            running: exercise.restEndsAtUtc != null,
-            builder: (BuildContext context, DateTime now) {
-              final rest = exercise.restAt(now.toUtc());
-              final time = rest.over ? 'GO' : minutesAndSeconds(rest.left);
-              return Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: <Widget>[
-                  MergeSemantics(
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: <Widget>[
-                        FsLabelCaps(
-                          'Rest',
-                          style: FsText.stat,
-                          color: colors.textMuted,
-                        ),
-                        const SizedBox(width: 8),
-                        ConstrainedBox(
-                          constraints: const BoxConstraints(minWidth: 46),
-                          child: Text(
-                            time,
-                            key: ValueKey<String>('fs-rest-time-$index'),
-                            semanticsLabel: rest.over
-                                ? 'Rest is over'
-                                : '${rest.left} seconds',
-                            style: FsWorkoutText.restTime.copyWith(
-                              color: rest.over
-                                  ? colors.danger
-                                  : rest.running
-                                  ? colors.accent
-                                  : colors.text,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  FsButton.mini(
-                    key: ValueKey<String>('fs-rest-less-$index'),
-                    label: '−15',
-                    semanticLabel: 'Subtract 15 seconds',
-                    onPressed: () => track(
-                      change,
-                      model.adjustRest(exercise, -restStepSeconds),
-                    ),
-                  ),
-                  FsButton.mini(
-                    key: ValueKey<String>('fs-rest-more-$index'),
-                    label: '+15',
-                    semanticLabel: 'Add 15 seconds',
-                    onPressed: () => track(
-                      change,
-                      model.adjustRest(exercise, restStepSeconds),
-                    ),
-                  ),
-                  FsButton.mini(
-                    key: ValueKey<String>('fs-rest-go-$index'),
-                    label: rest.running
-                        ? 'Pause'
-                        : rest.paused
-                        ? 'Resume'
-                        : 'Start',
-                    semanticLabel: rest.running
-                        ? 'Pause the rest timer'
-                        : rest.paused
-                        ? 'Resume the rest timer'
-                        : 'Start the rest timer',
-                    selected: rest.running,
-                    onPressed: () => track(
-                      change,
-                      rest.running
-                          ? model.pauseRest(exercise)
-                          : model.startRest(exercise),
-                    ),
-                  ),
-                  FsButton.mini(
-                    key: ValueKey<String>('fs-rest-reset-$index'),
-                    label: 'Reset',
-                    semanticLabel: 'Reset the rest timer',
-                    onPressed: () => track(change, model.resetRest(exercise)),
-                  ),
-                ],
-              );
-            },
-          ),
-        ),
-      ),
-    );
-  }
 }
 
 /// A finished workout: when it was finished, what was done, and every

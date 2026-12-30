@@ -39,6 +39,24 @@ class GlossaryTest(unittest.TestCase):
         self.assertEqual(glossary.misses("Does a personal record (PR) earn points?", ["Yes."], self.terms), [])
         self.assertEqual(glossary.misses("Which build?", ["In S4b.", "In feature contract FNS-006."], self.terms), ["S4b"])
 
+    def test_rule_r2_is_named_as_a_rule_and_acronyms_are_spelled_out(self):
+        expand = lambda text: glossary.expand(text, self.terms, set())  # noqa: E731
+        self.assertEqual(expand("What rule R2 does"), "What rule R2 does")
+        self.assertEqual(expand("Under R2 as written"), "Under rule R2 as written")
+        self.assertEqual(expand("an id that is not a lowercase UUID"),
+                         "an id that is not a lowercase universally unique identifier (UUID)")
+        self.assertEqual(expand("K30 of FNS-005"), "known problem K30 of feature contract FNS-005")
+        self.assertEqual(expand("review finding R5"), "review finding R5")
+        self.assertEqual(glossary.misses("What R2 does", ["Yes."], self.terms), ["R2"])
+        self.assertEqual(glossary.misses("What rule R2 does", ["Yes."], self.terms), [])
+
+    def test_every_term_a_text_uses_is_listed_with_what_it_means(self):
+        found = glossary.used_in("What rule R2 does with an id that is not a lowercase UUID, under R2 and K30", self.terms)
+        self.assertEqual([(f["shown"], f["spelled"]) for f in found],
+                         [("R2", "rule R2"), ("UUID", "universally unique identifier"), ("K30", "known problem")])
+        self.assertTrue(all(f["means"] for f in found))
+        self.assertEqual(glossary.used_in("Nothing here.", self.terms), [])
+
     def test_no_glossary_file_means_nothing_is_changed(self):
         self.assertEqual(glossary.load(Path("/nonexistent-folder")), [])
         self.assertEqual(glossary.expand("A PR", [], set()), "A PR")

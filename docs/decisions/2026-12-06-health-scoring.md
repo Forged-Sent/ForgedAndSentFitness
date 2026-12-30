@@ -2,14 +2,18 @@
 kind: decision
 decision_id: 2026-12-06-health-scoring
 title: May his steps, or anything read from his health data, count toward a score?
-status: open
-decided_on:
+status: decided
+decided_on: 2026-12-26
 decided_by: maintainer
 recorded_from: the overnight run of 2026-12-06, drafting the proposed contract FNS-021 (steps and health data)
 affects: FNS-021, FNS-006
 supersedes: none
 atlas_item: c-steps-score
 code: Steps-Q1
+option: C
+proposed_by: sfcsmithc-afk
+answer_number: 314
+updated: FNS-021, FNS-006, docs/decisions/2026-10-27-private-data-is-never-a-scoring-input-by-default.md
 ---
 
 ## Question
@@ -42,7 +46,15 @@ The app computes no score yet; scores will come only from the server (ADR-0007),
 
 ## Answer
 
-Not answered yet.
+**C.** The box and a step bonus, adapted from the prototype: worked out on the server from the daily count, with a cap S4b sets.
+
+Proposed by sfcsmithc-afk in [answer 314](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/314). Accepted by the maintainer on 2026-12-26.
+
+The note sfcsmithc-afk wrote with it, as typed:
+
+```
+> I can understand the "injury" issue but those are exceptions not the norm. We have to hold a standard without allowing for excuses to get in the way and to keep men accountable. If we don't then they will never improve and it will continue a cycle of excuses.
+```
 
 ## Consequences
 
@@ -53,3 +65,5 @@ This record does not decide anything about scoring other boxes, which S4b does, 
 ## Source
 
 The maintainer's decision of 2026-10-27, record `2026-10-27-private-data-is-never-a-scoring-input-by-default`; ADR-0007 (server scoring ledger); Q5 and Q8 on the Decisions page; review finding R6 (`docs/reviews/2026-11-10-prototype-to-flutter/01-DECISIONS.md`); the prototype v254 (`STEPS_GOAL`, `stepBonus`, `openSteps` in `versions/app-v254.html` on branch `app/v241-bold`), described here and not decided. Written as an open record by the overnight run of 2026-12-06 (decisions D1 and D4 of 2026-12-05), branch `claude/contract-steps`.
+
+Recorded on 2026-12-26 by the workflow `decision-record.yml` from [answer 314](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/314), which sfcsmithc-afk posted and the maintainer accepted. It is decided only once the pull request that carries this change is merged.

@@ -335,6 +335,15 @@ class PlanTests(unittest.TestCase):
             # A refusal is this script's own words: nothing typed is repeated.
             self.assertNotIn("Something else", result["text"])
 
+    def test_an_answer_to_a_question_still_in_a_pull_request_waits_for_the_merge(self):
+        from test_reply import PENDING_ID, a_pull
+        api = Api(issue(text=body(PENDING_ID, "C. It is not stored."), labels=ACCEPTED), events=[labeled("Chadillac12")],
+                  pulls=[a_pull(175)])
+        result = plan(api)
+        self.assertEqual((result["kind"], result["marker"]), ("refuse", f"decide-record:pending:{PENDING_ID}"))
+        self.assertIn("still in pull request #175", result["text"])
+        self.assertIn("once that pull request merges", result["text"])
+
     def test_an_older_answer_from_someone_with_a_newer_one_is_refused(self):
         older, newer = issue(7, text=body(W1_ID, A), labels=ACCEPTED), issue(9, text=body(W1_ID, "B. Both versions are kept and he chooses."))
         result = plan(Api(older, newer, events=[labeled("Chadillac12")]))

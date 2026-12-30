@@ -26,15 +26,24 @@ def load(root: Path) -> list[dict]:
         if len(cells) < 2 or not cells[0] or cells[0] == "Term" or set(cells[0]) <= set("-: "):
             continue
         term, spelled = cells[0].strip("`"), cells[1]
+        means = cells[2] if len(cells) > 2 else ""
         identifier = re.fullmatch(r"([A-Za-z]+)(-?)(0+)", term)
         if identifier:
             letters, dash, zeros = identifier.groups()
             pattern = rf"\b{re.escape(letters + dash)}\d{{{len(zeros)},}}\b"
-            terms.append({"term": term, "spelled": spelled, "pattern": re.compile(pattern), "id": True})
+            terms.append({"term": term, "spelled": spelled, "means": means, "pattern": re.compile(pattern), "id": True})
         else:
-            terms.append({"term": term, "spelled": spelled,
+            terms.append({"term": term, "spelled": spelled, "means": means,
                           "pattern": re.compile(rf"(?<![\w-]){re.escape(term)}(?![\w-])"), "id": False})
     return sorted(terms, key=lambda t: -len(t["term"]))
+
+
+def _lead(entry: dict) -> str | None:
+    """For a term spelled out as words that end with the term itself, such as "rule R2", those words."""
+    spelled, term = entry["spelled"], entry["term"]
+    if entry["id"] or not spelled.endswith(" " + term):
+        return None
+    return spelled[:-len(term)].strip()
 
 
 def expand(text: str, terms: list[dict], used: set[str]) -> str:
@@ -60,6 +69,10 @@ def expand(text: str, terms: list[dict], used: set[str]) -> str:
         before = text[:match.start()]
         if entry["id"] and before.lower().rstrip().endswith(key):
             shown = match.group(0)          # "feature contract FNS-005" is already spelled out
+        lead = _lead(entry)
+        if lead is not None:
+            # A name spelled out as itself with a word before it: "R2" is shown as "rule R2".
+            shown = match.group(0) if before.lower().rstrip().endswith(lead.lower()) else entry["spelled"]
         text = before + shown + text[match.end():]
         used.add(entry["term"])
     return text
@@ -81,8 +94,26 @@ def unexplained(texts: list[str], terms: list[dict], used: set[str]) -> list[str
         if not match:
             continue
         used.add(entry["term"])
+        if _lead(entry) is not None:
+            if entry["spelled"].lower() not in text.lower():
+                found.append(entry["spelled"])
+            continue
         found.append(f"{entry['spelled']} {match.group(0)}" if entry["id"] else f"{entry['spelled']} ({match.group(0)})")
     return found
+
+
+def used_in(text: str, terms: list[dict]) -> list[dict]:
+    """Each term the text uses, in the order it first appears: {'shown', 'spelled', 'means'}.
+
+    For the "Words on this card" list. A numbered term shows the first number the text uses.
+    """
+    found = []
+    for entry in terms:
+        match = entry["pattern"].search(text)
+        if match and not any(f["spelled"].casefold() == entry["spelled"].casefold() for _, f in found):
+            found.append((match.start(), {"shown": match.group(0), "spelled": entry["spelled"],
+                                          "means": entry.get("means", "")}))
+    return [entry for _, entry in sorted(found, key=lambda pair: pair[0])]
 
 
 def misses(title: str, choices: list[str], terms: list[dict]) -> list[str]:

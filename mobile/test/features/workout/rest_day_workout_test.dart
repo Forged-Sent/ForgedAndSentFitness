@@ -22,6 +22,7 @@ import 'package:forged_and_sent/src/features/workout/domain/workout_plan.dart';
 import 'package:forged_and_sent/src/features/workout/presentation/workout_page.dart';
 import 'package:forged_and_sent/src/features/workout/presentation/workout_view_model.dart';
 
+import '../../support/event_ids.dart';
 import '../../support/fs_test_support.dart';
 
 /// The rest-day workout: record `2026-12-05-rest-day-activity`, choice A,
@@ -303,6 +304,43 @@ void main() {
     );
   });
 
+  testWidgets('an earlier off day with no saved workout stays closed', (
+    tester,
+  ) async {
+    await _pumpOn(tester, DateTime(2026, 11, 15, 9));
+    await openTab(tester, 'Train');
+    final row = _weekRow(tester, _saturday);
+    expect(row.onTap, isNull);
+    expect(row.dim, isTrue);
+    expect(row.mark, FsRowMark.none);
+  });
+
+  testWidgets('a finished optional workout can be reopened the next day '
+      'without checking the rest day box', (tester) async {
+    var app = await _pumpOn(tester, DateTime(2026, 11, 14, 9));
+    await openTab(tester, 'Train');
+    await tester.tap(_optionalButton);
+    await tester.pumpAndSettle();
+    await startWorkout(tester);
+    await _finish(tester);
+    expect(lockedSummary, findsOneWidget);
+
+    app.clock.time = DateTime(2026, 11, 15, 9);
+    app = await relaunchApp(tester, app);
+    await openTab(tester, 'Train');
+    final row = _weekRow(tester, _saturday);
+    expect(row.title, _optionalTitle);
+    expect(row.dim, isFalse);
+    expect(row.mark, FsRowMark.chevron);
+    final link = find.byKey(ValueKey<String>('fs-week-${_saturday.iso}'));
+    await tester.ensureVisible(link);
+    await tester.pumpAndSettle();
+    await tester.tap(link);
+    await tester.pumpAndSettle();
+    expect(lockedSummary, findsOneWidget);
+    expect(await app.savedEvents(tester, _saturday, DayItems.workout), isEmpty);
+  });
+
   testWidgets('at the default size only the fourth day\'s card grows, by '
       'its button and the 8 points above it, then by its row and the 12 '
       'above that; Sunday\'s and a lifting day\'s cards and Today stay as '
@@ -436,7 +474,7 @@ void main() {
         overrides: [
           localStoreProvider.overrideWithValue(store),
           clockProvider.overrideWithValue(TestClock(DateTime(2026, 11, 14, 9))),
-          eventIdProvider.overrideWithValue(() => 'id${++issued}'),
+          eventIdProvider.overrideWithValue(() => eid('id${++issued}')),
           workoutLibraryProvider.overrideWith(
             (ref) async => loadBundledWorkoutLibrary(),
           ),
@@ -526,7 +564,7 @@ void main() {
         overrides: [
           localStoreProvider.overrideWithValue(store),
           clockProvider.overrideWithValue(clock),
-          eventIdProvider.overrideWithValue(() => 'id${++issued}'),
+          eventIdProvider.overrideWithValue(() => eid('id${++issued}')),
           workoutLibraryProvider.overrideWith(
             (ref) async => programReadable
                 ? loadBundledWorkoutLibrary()

@@ -4,6 +4,11 @@ import assert from 'node:assert/strict';
 import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { ref, uploadBytes, getMetadata } from 'firebase/storage';
+// The rules of a man's own data (S4a, FNS-005). Loaded here, and not as a test
+// file of its own: `node --test` runs test files side by side, and this file
+// empties the emulator when it starts. Loaded here, every Firestore test runs
+// in one process, one after another.
+import './s4a-own-data.suite.mjs';
 
 const PROJECT = 'demo-forgedandsent';
 let env;
@@ -35,28 +40,32 @@ test('Firestore: user owns their smoke test document', async () => {
 });
 
 test('Firestore: unauthenticated and other-user access are denied', async () => {
-  const anonymous = env.unauthenticatedContext();
+  const signedOut = env.unauthenticatedContext();
   const bob = env.authenticatedContext('bob');
-  await assertFails(getDoc(doc(anonymous.firestore(), 'developer_smoke', 'alice', 'docs', 'first')));
+  await assertFails(getDoc(doc(signedOut.firestore(), 'developer_smoke', 'alice', 'docs', 'first')));
   await assertFails(setDoc(doc(bob.firestore(), 'developer_smoke', 'alice', 'docs', 'new'), { bad: true }));
 });
 
-test('Firestore: everything outside developer_smoke is denied', async () => {
+test('Firestore: a group and a private prayer are denied to a signed-in man', async () => {
   const alice = env.authenticatedContext('alice');
   await assertFails(setDoc(doc(alice.firestore(), 'groups', 'group-1'), { members: ['alice'] }));
   await assertFails(getDoc(doc(alice.firestore(), 'private_prayers', 'secret-1')));
 });
 
-test('Storage: owner can write local smoke object, other user cannot', async () => {
+// Changed in S4a slice 1. S4a keeps nothing in Storage (FNS-005's rules table:
+// "all of Storage: No"), so the smoke path there is now only what the health
+// check asks, below: its owner asks after an object. Nobody stores one. Before
+// that change this test expected the owner's upload to be accepted.
+test('Storage: nobody writes a smoke object, its owner included', async () => {
   const alice = env.authenticatedContext('alice');
   const bob = env.authenticatedContext('bob');
   const storageA = alice.storage('gs://demo-forgedandsent.appspot.com');
   const storageB = bob.storage('gs://demo-forgedandsent.appspot.com');
-  await assertSucceeds(uploadBytes(ref(storageA, 'developer_smoke/alice/photo.txt'), new Uint8Array([1, 2, 3])));
+  await assertFails(uploadBytes(ref(storageA, 'developer_smoke/alice/photo.txt'), new Uint8Array([1, 2, 3])));
   await assertFails(uploadBytes(ref(storageB, 'developer_smoke/alice/other.txt'), new Uint8Array([4])));
 });
 
-test('Storage: anonymous and non-smoke objects are denied', async () => {
+test('Storage: a signed-out phone, and an object outside the smoke path, are denied', async () => {
   const guest = env.unauthenticatedContext();
   const alice = env.authenticatedContext('alice');
   const bucket = 'gs://demo-forgedandsent.appspot.com';
