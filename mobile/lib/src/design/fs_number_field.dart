@@ -20,6 +20,7 @@ class FsNumberField extends StatefulWidget {
     required this.max,
     this.decimal = false,
     this.invalid = false,
+    this.place,
   });
 
   final double? value;
@@ -39,6 +40,10 @@ class FsNumberField extends StatefulWidget {
 
   /// Draws the box outlined in the danger color: this number is missing.
   final bool invalid;
+
+  /// Where the box stands on its page, for tests to find it by. Not its
+  /// key: a box that moves keeps its key, and with it what he is typing.
+  final String? place;
 
   /// The space inside the box above what is typed, and below it.
   static const double _padding = 13;

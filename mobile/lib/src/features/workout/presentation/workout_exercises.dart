@@ -329,9 +329,10 @@ class _LiveExercise extends StatelessWidget {
           )
         else ...<Widget>[
           for (var i = 0; i < exercise.sets.length; i++) ...<Widget>[
-            // Keyed by the set, as the Remove under it is: a row then
-            // keeps its boxes, and the keyboard he has open in one,
-            // when a Remove above it comes or goes.
+            // Keyed by the set, as the Remove under it is, and so are the
+            // boxes in it: a row then keeps its boxes, and the keyboard he
+            // has open in one, when a Remove above it comes or goes or the
+            // exercise moves to another place.
             _Closed(
               key: ValueKey<String>('fs-set-row-${exercise.sets[i].id}'),
               closed: closed,
@@ -340,7 +341,6 @@ class _LiveExercise extends StatelessWidget {
                 // keyboard focus and no screen-reader action.
                 removing: removing.contains(exercise.sets[i].id),
                 child: _SetRow(
-                  key: ValueKey<String>('fs-set-$index-$i'),
                   exerciseIndex: index,
                   setIndex: i,
                   exercise: exercise,
@@ -541,7 +541,6 @@ class _LastTimeLine extends StatelessWidget {
 /// fills once the set is logged. The prototype's `.setrow`.
 class _SetRow extends StatelessWidget {
   const _SetRow({
-    super.key,
     required this.exerciseIndex,
     required this.setIndex,
     required this.exercise,
@@ -620,7 +619,8 @@ class _SetRow extends StatelessWidget {
           const SizedBox(width: 6),
           Expanded(
             child: FsNumberField(
-              key: ValueKey<String>('fs-reps-$exerciseIndex-$setIndex'),
+              key: ValueKey<String>('fs-reps-${set.id}'),
+              place: 'fs-reps-$exerciseIndex-$setIndex',
               value: set.reps?.toDouble(),
               onChanged: onReps,
               semanticLabel: '$label ${timed ? 'seconds' : 'reps'}',
@@ -637,7 +637,8 @@ class _SetRow extends StatelessWidget {
           Expanded(
             child: switch (exercise.weightMode) {
               WeightMode.required => FsNumberField(
-                key: ValueKey<String>('fs-weight-$exerciseIndex-$setIndex'),
+                key: ValueKey<String>('fs-weight-${set.id}'),
+                place: 'fs-weight-$exerciseIndex-$setIndex',
                 value: set.weightLb,
                 onChanged: onWeight,
                 semanticLabel: '$label weight in pounds',
@@ -647,7 +648,8 @@ class _SetRow extends StatelessWidget {
                 invalid: needsFixing && set.weightLb == null,
               ),
               WeightMode.optional => FsNumberField(
-                key: ValueKey<String>('fs-weight-$exerciseIndex-$setIndex'),
+                key: ValueKey<String>('fs-weight-${set.id}'),
+                place: 'fs-weight-$exerciseIndex-$setIndex',
                 value: set.weightLb,
                 onChanged: onWeight,
                 semanticLabel:

@@ -300,6 +300,50 @@ void main() {
       );
     });
 
+    testWidgets(
+      'a swap in flight follows the exercise through a reorder and relaunch',
+      (tester) async {
+        var app = await started(tester);
+        final workouts = app.store.workouts as TestWorkoutRepository;
+        final original = await _first(tester, app);
+        workouts.hold();
+        try {
+          await _swapSquat(tester);
+          await _tapOnPage(
+            tester,
+            find.byKey(const ValueKey<String>('fs-reorder-exercises')),
+          );
+          // Reordering waits for the picker’s saved result.
+          expect(
+            find.byKey(const ValueKey<String>('fs-order-1')),
+            findsNothing,
+          );
+        } finally {
+          workouts.release();
+        }
+        await tester.pumpAndSettle();
+        final next = find.byKey(const ValueKey<String>('fs-order-1'));
+        await showOnWorkoutPage(tester, next);
+        await tester.timedDrag(
+          find.byKey(const ValueKey<String>('fs-order-handle-0')),
+          Offset(0, tester.getSize(next).height * 0.75),
+          const Duration(milliseconds: 600),
+        );
+        await tester.pumpAndSettle();
+        await _tapOnPage(
+          tester,
+          find.byKey(const ValueKey<String>('fs-reorder-done')),
+        );
+        app = await relaunchApp(tester, app);
+        await openTodaysWorkout(tester);
+        final saved = (await app.savedSession(tester, _monday))!;
+        expect(saved.exercises.first.name, 'Dumbbell Bench Press');
+        expect(saved.exercises[1].id, original.id);
+        expect(saved.exercises[1].movementId, 'Goblet Squat');
+        expect(saved.superset, <int>[5, 6]);
+      },
+    );
+
     testWidgets('until the page shows the lift he picked, the old one\'s '
         'boxes take nothing', (tester) async {
       final app = await started(tester);
