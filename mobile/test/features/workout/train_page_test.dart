@@ -8,6 +8,7 @@ import 'package:forged_and_sent/src/core/local_date.dart';
 import 'package:forged_and_sent/src/design/fs_box_row.dart';
 import 'package:forged_and_sent/src/design/fs_button.dart';
 import 'package:forged_and_sent/src/design/fs_chevron_row.dart';
+import 'package:forged_and_sent/src/features/today/domain/completion_event.dart';
 import 'package:forged_and_sent/src/features/today/presentation/today_page.dart';
 import 'package:forged_and_sent/src/features/workout/data/workout_library.dart';
 import 'package:forged_and_sent/src/features/workout/domain/week_order.dart';
@@ -443,6 +444,38 @@ void main() {
       expect(session.title, 'Full Body B: Deadlift');
       expect(session.planDay, 3);
     });
+
+    testWidgets(
+      'a traded optional day saves its own workout without a completion event',
+      (tester) async {
+        final app = await pumpApp(
+          tester,
+          clock: TestClock(DateTime(2026, 11, 11, 7)),
+        );
+        await openTab(tester, 'Train');
+        await trade(tester, wednesday, saturday);
+        await tester.tap(
+          find.byKey(const ValueKey<String>('fs-train-optional-workout')),
+        );
+        await tester.pumpAndSettle();
+        await startWorkout(tester);
+        await showOnWorkoutPage(tester, finishWorkoutButton);
+        await tester.tap(finishWorkoutButton);
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(const ValueKey<String>('fs-finish-anyway')),
+        );
+        await tester.pumpAndSettle();
+        final saved = (await app.savedSession(tester, wednesday))!;
+        expect(saved.fourthDayWorkout, isTrue);
+        expect(saved.planDay, 6);
+        expect(saved.finished, isTrue);
+        expect(
+          await app.savedEvents(tester, wednesday, DayItems.workout),
+          isEmpty,
+        );
+      },
+    );
 
     testWidgets('next week is the plan again', (tester) async {
       final clock = TestClock(DateTime(2026, 11, 11, 7));

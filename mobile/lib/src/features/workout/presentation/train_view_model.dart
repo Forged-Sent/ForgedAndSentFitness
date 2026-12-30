@@ -64,7 +64,13 @@ class TrainDay {
   bool get canMove => moveBar == null;
 
   /// A day with a session opens the workout page.
-  bool get opens => hasSession || (planDay.isTrain && heldOn == null);
+  bool get opens =>
+      (hasSession && !optionalOff) || (planDay.isTrain && heldOn == null);
+
+  /// Today the optional workout has its own control on the card. On a
+  /// later day a saved session is reachable through its week row.
+  bool get optionalOff =>
+      isToday && planDay.kind == PlanDayKind.off && heldOn == null;
 
   /// Nothing to do on this day: drawn muted.
   bool get dim => !opens;
@@ -232,11 +238,14 @@ class TrainViewModel extends AsyncNotifier<TrainView> {
     TrainDay dayOf(LocalDate day) {
       final planDay = library.dayFor(plan, day, order);
       final session = sessions[day];
-      final label = session == null
+      final optional = planDay.kind == PlanDayKind.off;
+      final label = session == null || (optional && day == date)
           ? planDayLabel(planDay, plan)
           : (
               title: session.title,
-              detail: session.minutes > 0
+              detail: optional && session.finished
+                  ? 'Finished · Tap to view'
+                  : session.minutes > 0
                   ? '${session.sessionType} · ${session.minutes} min'
                   : session.sessionType,
             );
@@ -295,7 +304,9 @@ class TrainViewModel extends AsyncNotifier<TrainView> {
             ? 'Sabbath.'
             : 'Sabbath. ${rest.first.prescription}';
       case PlanDayKind.off:
-        message = 'Rest day. The optional 4th training day is off.';
+        message = today.heldOn == null
+            ? 'Rest day. The optional 4th training day is off.'
+            : '${heldOnLine(today.heldOn!)}. It is done once in a week.';
       case PlanDayKind.before:
         message = 'Your plan starts ${heroDateLine(plan.start)}.';
       case PlanDayKind.over:
