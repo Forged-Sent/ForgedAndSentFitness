@@ -6,7 +6,10 @@ plugins {
 
 android {
     namespace = "com.forgedandsent.forged_and_sent"
-    compileSdk = flutter.compileSdkVersion
+    // flutter_local_notifications 23 compiles against Android SDK 37 (its 23.0.0
+    // changelog); Flutter's default is 36. Only the build changes: minSdk and
+    // targetSdk stay Flutter's, and no permission is added.
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {

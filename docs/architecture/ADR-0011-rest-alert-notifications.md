@@ -21,7 +21,7 @@ The feature contract is [FNS-004](../features/workout-logging/feature.md), in it
 
 ### 1. Notifications sit behind a capability interface
 
-`RestAlerts` (`mobile/lib/src/alerts/rest_alerts.dart`) is the only thing the rest of the app knows about the phone's alerts. One adapter, `local_notification_rest_alerts.dart`, implements it with the package `flutter_local_notifications` (pinned at 22.3.3; `timezone` 0.11.2 is named beside it because the scheduling call takes a date of its type). The web preview and every other platform get `UnsupportedRestAlerts`, which reports "not supported" and does nothing.
+`RestAlerts` (`mobile/lib/src/alerts/rest_alerts.dart`) is the only thing the rest of the app knows about the phone's alerts. One adapter, `local_notification_rest_alerts.dart`, implements it with the package `flutter_local_notifications` (pinned at 23.0.4 since 2026-12-12, record `2026-12-12-rest-alert-package-23`, which compiles against Android SDK 37; 22.3.3 before; `timezone` 0.11.2 is named beside it because the scheduling call takes a date of its type). The web preview and every other platform get `UnsupportedRestAlerts`, which reports "not supported" and does nothing.
 
 - No file outside `mobile/lib/src/alerts/` imports the package or `timezone`, and only the file that picks the adapter on a phone imports the adapter. A test (`rest_alerts_import_test.dart`) fails otherwise.
 - Screens and view models never see the package. `RestAlertKeeper` (`features/workout/application/`) is plain Dart on the interface; tests give it a fake phone.
