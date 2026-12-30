@@ -2,14 +2,17 @@
 kind: decision
 decision_id: 2026-12-06-team-names
 title: How does a team get its name and banner?
-status: open
-decided_on:
+status: decided
+decided_on: 2026-12-26
 decided_by: maintainer
 recorded_from: the overnight run of 2026-12-06, writing the proposed team and owner sections of FNS-006
 affects: FNS-006
 supersedes: none
 atlas_item: c-team-names
 code: S4b-Q2
+option: B
+proposed_by: sfcsmithc-afk
+answer_number: 234
 ---
 
 ## Question
@@ -42,7 +45,9 @@ In prototype v254 the man who raises a team is its captain; he types its name, u
 
 ## Answer
 
-Not answered yet.
+**B.** A name and a banner are picked from fixed lists only; nothing is typed.
+
+Proposed by sfcsmithc-afk in [answer 234](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/234). Accepted by the maintainer on 2026-12-26.
 
 ## Consequences
 
@@ -53,3 +58,5 @@ This record does not approve FNS-006 or any part of it.
 ## Source
 
 The prototype v254 (`versions/app-v254.html` on branch `app/v241-bold`, the commit the Atlas pins): `openRaiseTeam`, `CAMP_NAMES` and `CAMP_BANNERS`, described here and not decided. Written as an open record by the overnight run of 2026-12-06 (the maintainer's decision D1 of 2026-12-05), branch `claude/contract-team-and-owner`.
+
+Recorded on 2026-12-26 by the workflow `decision-record.yml` from [answer 234](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/234), which sfcsmithc-afk posted and the maintainer accepted. It is decided only once the pull request that carries this change is merged.

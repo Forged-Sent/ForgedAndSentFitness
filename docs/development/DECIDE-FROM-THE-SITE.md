@@ -8,7 +8,7 @@ An answer is an opinion. Nothing is decided until Chad accepts an answer **and**
 
 You need a GitHub account, and Chad has to add you to the project once. You do not need git.
 
-1. Open the [Decide page](https://forged-sent.github.io/ForgedAndSentFitness/decide/). Each card is one open question, with its short code (such as S4a-W2) and its tier: **Needed now**, **Next** or **Later**. **Start here** at the top lists at most ten to answer first. A card that says it is an area note is not a question yet and takes no answer.
+1. Open the [Decide page](https://forged-sent.github.io/ForgedAndSentFitness/decide/). Each card is one open question, with its tier (**Needed now**, **Next** or **Later**), its short code (such as Today-Q4 or S4a-W2) and its short name (such as *Today mission complete*), the words people use for it. To go straight to a card, type its code in **Jump to a question by its code** at the top and press **Go**, or add the code to the page's address (`…/decide/#Today-Q4`). **Start here** at the top lists at most ten to answer first. A card that says it is an area note is not a question yet and takes no answer.
 2. Read the card. **What an answer changes** on the card says what is waiting on it.
 3. Pick a choice. Add a note if you want to say why. Where a card has no written choices yet, the note is your answer.
 4. Press **Post my answer**. GitHub opens in a new tab with a form already filled in. Sign in if it asks.

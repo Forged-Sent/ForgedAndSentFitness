@@ -2,14 +2,17 @@
 kind: decision
 decision_id: 2026-12-06-settings-download-my-data
 title: Where does he download his data, and what does it gather?
-status: open
-decided_on:
+status: decided
+decided_on: 2026-12-26
 decided_by: maintainer
 recorded_from: the overnight run of 2026-12-06, writing the proposed contract FNS-015 (Settings)
 affects: FNS-015, FNS-003
 supersedes: none
 atlas_item: c-settings-export
 code: Settings-Q2
+option: A
+proposed_by: sfcsmithc-afk
+answer_number: 224
 ---
 
 ## Question
@@ -42,7 +45,9 @@ Q8 keeps journal and body data on the phone for the pilot, "with manual export".
 
 ## Answer
 
-Not answered yet.
+**A.** One "Download my data" in Settings that saves one file holding what every built area keeps on this phone, each part as its own contract says.
+
+Proposed by sfcsmithc-afk in [answer 224](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/224). Accepted by the maintainer on 2026-12-26.
 
 ## Consequences
 
@@ -53,3 +58,5 @@ This record does not approve FNS-015 or change FNS-003.
 ## Source
 
 Q8 on the [Decisions page](../reviews/2026-11-10-prototype-to-flutter/01-DECISIONS.md). The prototype v254 (`versions/app-v254.html` on branch `app/v241-bold`, the commit the Atlas pins): the Settings section "Download my data" (`h-s-export`), described here and not decided. Written as an open record by the overnight run of 2026-12-06 (the maintainer's decision D1 of 2026-12-05), branch `claude/contract-settings`.
+
+Recorded on 2026-12-26 by the workflow `decision-record.yml` from [answer 224](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/224), which sfcsmithc-afk posted and the maintainer accepted. It is decided only once the pull request that carries this change is merged.

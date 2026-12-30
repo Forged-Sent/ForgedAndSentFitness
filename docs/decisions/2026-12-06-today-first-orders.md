@@ -2,14 +2,17 @@
 kind: decision
 decision_id: 2026-12-06-today-first-orders
 title: Does a new man see a list of first steps on Today, and what is on it?
-status: open
-decided_on:
+status: decided
+decided_on: 2026-12-26
 decided_by: maintainer
 recorded_from: the overnight run of 2026-12-06, drafting Today's remaining cards and boxes as a proposed section of FNS-002, from the Codex review of pull request 136
 affects: FNS-002
 supersedes: none
 atlas_item: c-today-orders
 code: Today-Q2
+option: A
+proposed_by: sfcsmithc-afk
+answer_number: 235
 ---
 
 ## Question
@@ -42,7 +45,9 @@ A new man opens the app on Today with nothing to guide him but the boxes (FNS-00
 
 ## Answer
 
-Not answered yet.
+**A.** From his first day, a short list of first steps that exist in the build (today the devotional and his first workout, shown only when Today would let him start one), each checking itself when done; he can close it.
+
+Proposed by sfcsmithc-afk in [answer 235](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/235). Accepted by the maintainer on 2026-12-26.
 
 ## Consequences
 
@@ -53,3 +58,5 @@ This record does not decide setup itself (FNS-007), Rally (FNS-012), steps (the 
 ## Source
 
 FNS-002; FNS-007 and FNS-008 in pull request #109; the prototype v254 (`firstOrders`, `drawFirstOrders` in `versions/app-v254.html` on branch `app/v241-bold`), described here and not decided. Found by the Codex review of pull request 136 and written as an open record by the overnight run of 2026-12-06 (decisions D1 and D4 of 2026-12-05), branch `claude/contract-today`.
+
+Recorded on 2026-12-26 by the workflow `decision-record.yml` from [answer 235](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/235), which sfcsmithc-afk posted and the maintainer accepted. It is decided only once the pull request that carries this change is merged.

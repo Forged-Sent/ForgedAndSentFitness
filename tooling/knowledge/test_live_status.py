@@ -89,6 +89,10 @@ class AttentionTest(unittest.TestCase):
     def test_failing_ci(self):
         self.assertEqual(attention(pr(statusCheckRollup=GATE_FAILED)), "CI is failing")
 
+    def test_missing_gate_on_an_answer_is_actionable(self):
+        request = pr(headRefName="decision/2026-12-01-test", statusCheckRollup=[])
+        self.assertIn("workflow approval", attention(request))
+
     def test_conflicts(self):
         self.assertEqual(attention(pr(mergeable="CONFLICTING", statusCheckRollup=GATE_PASSED)),
                          "Has merge conflicts")

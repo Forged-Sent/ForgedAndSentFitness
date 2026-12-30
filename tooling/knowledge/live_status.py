@@ -115,6 +115,9 @@ def attention(pr: dict) -> str:
         return "Has merge conflicts"
     if pr.get("reviewDecision") == "CHANGES_REQUESTED":
         return "Changes requested"
+    if (pr.get("headRefName", "").startswith("decision/") and
+            checks in {"none", "ci-gate not reported"}):
+        return "Check for workflow approval before merging this decision"
     if not pr.get("isDraft") and checks == "passing":
         return "Ready for your merge decision"
     return ""
@@ -431,6 +434,12 @@ def main() -> int:
         print(f"Did not make the work views: {vault}'s HOME does not embed them yet, because decision D1 of "
               "2026-12-06 is not on its main. Its committed board view is left as it is.")
         return 0
+    # Never overwrite an older checkout's tracked map, or execute tools from it.
+    entry = vault / "docs/architecture/CODE-MAP.md"
+    if entry.is_file() and "![[FLUTTER-INVENTORY]]" in entry.read_text(encoding="utf-8"):
+        import runpy
+        generator = runpy.run_path(str(Path(__file__).resolve().parents[1] / "architecture/generate.py"))
+        print("Wrote", generator["refresh"](vault))
     written, unreadable = work_board.refresh(vault)
     for path in written:
         print(f"Wrote {vault / path}")

@@ -2,14 +2,17 @@
 kind: decision
 decision_id: 2026-12-06-workout-auto-fill
 title: When he types a weight or reps into a set, are the empty sets after it filled in for him?
-status: open
-decided_on:
+status: decided
+decided_on: 2026-12-26
 decided_by: maintainer
 recorded_from: the overnight run of 2026-12-06, drafting the rest of the workout page as a proposed section of FNS-004, from the Codex review of pull request 132
 affects: FNS-004, FNS-009
 supersedes: none
 atlas_item: c-workout-autofill
 code: Workout-Q11
+option: A
+proposed_by: sfcsmithc-afk
+answer_number: 246
 ---
 
 ## Question
@@ -42,7 +45,9 @@ Each set's boxes start empty and are filled only by what he types (FNS-004, appr
 
 ## Answer
 
-Not answered yet.
+**A.** No separate setting: FNS-009, if approved, carries the weight to the next set when he taps Log set; with the phone keyboard nothing is filled for him.
+
+Proposed by sfcsmithc-afk in [answer 246](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/246). Accepted by the maintainer on 2026-12-26.
 
 ## Consequences
 
@@ -53,3 +58,5 @@ This record does not decide FNS-009's keypad, and it does not approve the sectio
 ## Source
 
 FNS-004 (decision 6, the set boxes); FNS-009 in pull request #109; the prototype v254 (`afPrefs` and the auto-fill in `drawWorkoutPageNow`, in `versions/app-v254.html` on branch `app/v241-bold`), described here and not decided. Found by the Codex review of pull request #132 and written as an open record by the overnight run of 2026-12-06 (decisions D1 and D4 of 2026-12-05), branch `claude/contract-workout-area`.
+
+Recorded on 2026-12-26 by the workflow `decision-record.yml` from [answer 246](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/246), which sfcsmithc-afk posted and the maintainer accepted. It is decided only once the pull request that carries this change is merged.
