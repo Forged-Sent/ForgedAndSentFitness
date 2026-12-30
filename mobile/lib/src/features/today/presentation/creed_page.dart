@@ -130,14 +130,24 @@ class _CreedPageState extends ConsumerState<CreedPage> {
         .read(todayViewModelProvider.notifier)
         .saveCreed(creed);
     if (!mounted) return;
+    if (!saved) {
+      _failed();
+      return;
+    }
     setState(() {
       _busy = false;
-      if (saved) {
-        _stored = creed;
-        _changing = false;
-      } else {
-        _message = CreedText.failed;
-      }
+      _stored = creed;
+      _changing = false;
+    });
+  }
+
+  /// Says that a change was not stored, and lets him go only once that is on
+  /// the screen: Back in the moment before it would take his words with it
+  /// and leave him thinking they are kept.
+  void _failed() {
+    setState(() => _message = CreedText.failed);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) setState(() => _busy = false);
     });
   }
 
@@ -149,14 +159,11 @@ class _CreedPageState extends ConsumerState<CreedPage> {
     });
     final saved = await change(ref.read(todayViewModelProvider.notifier));
     if (!mounted) return;
-    setState(() {
-      if (saved) {
-        _leaving = true;
-      } else {
-        _busy = false;
-        _message = CreedText.failed;
-      }
-    });
+    if (saved) {
+      setState(() => _leaving = true);
+    } else {
+      _failed();
+    }
   }
 
   void _change(String creed) => setState(() {

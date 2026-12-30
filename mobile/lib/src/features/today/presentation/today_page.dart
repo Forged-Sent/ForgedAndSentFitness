@@ -64,11 +64,18 @@ class TodayPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final date = ref.watch(todayDateProvider);
+    final today = ref.watch(todayDateProvider);
     final state = ref.watch(todayViewModelProvider);
     // While a new value is on its way (a box was just checked, or midnight
-    // passed) the last one stays on screen instead of a loading card.
-    final view = state.value;
+    // passed) the last one stays on screen instead of a loading card, under
+    // the date it belongs to: yesterday's checks never stand under today's
+    // date. If the new day cannot be read, yesterday's boxes go and the card
+    // that lets him try again is there.
+    final kept = state.value;
+    final view = kept != null && kept.date != today && state.hasError
+        ? null
+        : kept;
+    final date = view?.date ?? today;
 
     return ListView(
       padding: EdgeInsets.zero,

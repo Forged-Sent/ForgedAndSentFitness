@@ -434,6 +434,64 @@ void main() {
     expect((await app.savedDay(tester, _today)).isDone(DayItems.creed), isTrue);
   });
 
+  testWidgets('Today keeps yesterday whole, date and checks, while the new '
+      'day is slow to load, and drops both if it cannot be read', (
+    tester,
+  ) async {
+    final clock = TestClock(DateTime(2026, 11, 10, 7));
+    final days = _HardToRead();
+    await _withCreed(tester, clock: clock, days: days);
+    await _open(tester);
+    await tapVisible(tester, _key('complete'));
+    await scrollTodayToTop(tester);
+    expect(find.text('1/7'), findsOneWidget);
+
+    days
+      ..gate = Completer<void>()
+      ..failReads = true;
+    clock.time = DateTime(2026, 11, 11, 0, 0, 5);
+    await backgroundAndResume(tester);
+    // Never the new date over the old day's check.
+    expect(find.text('TUESDAY, NOVEMBER 10'), findsOneWidget);
+    expect(find.text('WEDNESDAY, NOVEMBER 11'), findsNothing);
+    expect(find.text('1/7'), findsOneWidget);
+
+    days.gate!.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('WEDNESDAY, NOVEMBER 11'), findsOneWidget);
+    expect(find.text('1/7'), findsNothing);
+    expect(box('t_motto'), findsNothing);
+    days
+      ..gate = null
+      ..failReads = false;
+    await tapVisible(tester, find.text('TRY AGAIN'));
+    expect(find.text('0/7'), findsOneWidget);
+    expect(find.text('WEDNESDAY, NOVEMBER 11'), findsOneWidget);
+  });
+
+  testWidgets('Back in the same moment as a save fails does not take the '
+      'sentence away before he is told', (tester) async {
+    final settings = _Settings()
+      ..gate = Completer<void>()
+      ..failWrites = true;
+    await _withCreed(tester, settings: settings);
+    await _open(tester);
+    await typeInto(tester, _box, _creed);
+    await tester.tap(_key('save'));
+    await tester.pump();
+    settings.gate!.complete();
+    // The answer is in; no frame has been drawn since.
+    await tester.idle();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(CreedPage), findsOneWidget);
+    expect(_message(tester), CreedText.failed);
+    expect(tester.widget<TextField>(_box).controller!.text, _creed);
+    // Told, he can go.
+    await systemBack(tester);
+    expect(find.byType(CreedPage), findsNothing);
+  });
+
   testWidgets('when the day being shown can no longer be read, no check is '
       'shown and he can try again', (tester) async {
     final days = _HardToRead();

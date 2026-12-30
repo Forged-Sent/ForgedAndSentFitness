@@ -41,7 +41,7 @@ A man opens the app and sees today: the date, a mission line, a ring that shows 
 - A completion is an event with a client-generated id, which is its only key. What a box shows is a separate row for (owner, local day, box). Both are written in one transaction.
 - An event states its target (done or not done). Sending the same event again changes nothing. A second tap for the state the box already has stores nothing.
 - The later of two events is the one with the higher counter in that database, never the one with the later time on the phone.
-- **Day boundary (Q9):** a completion belongs to the local date at the moment of the tap. Past local midnight Today is a new, unchecked day and shows the new date, also when the app was left open or is resumed.
+- **Day boundary (Q9):** a completion belongs to the local date at the moment of the tap. Past local midnight Today is a new, unchecked day and shows the new date, also when the app was left open or is resumed. While the new day is still loading, Today stays yesterday whole, its date with its checks; if the new day cannot be read, it shows the new date with "Try again" and no boxes.
 - **Amen just after midnight (decided by the maintainer on 2026-11-12):** if midnight passes while a reading is open and he taps Amen before the page has changed, the tap is refused and nothing is saved, for the old day or for the new one. The page shows the new day's reading from the top with Amen locked again, and one line says why: "It is a new day. This is today's reading." He is not credited for a reading he has not opened, and yesterday's box is not checked late. The same line appears when the page changes by itself at midnight.
 - **Amen follows the reading on screen:** Amen unlocks only for the reading he has scrolled to its end, and only while that reading's date is today's. For a moment after the day changes the page can still show yesterday's reading while today's loads; reaching its end then unlocks nothing, and when today's reading arrives it is shown from the top with Amen locked. In normal use nothing on screen differs. (A review finding of S1, fixed on branch `claude/amen-lock-follows-reading`.)
 - **Tap time:** stored as an instant in UTC and, beside it, the phone's offset from UTC at that moment. Neither is folded into the other, so the instant stays exact and the time on his clock can still be shown.
@@ -199,7 +199,7 @@ The six tab labels at the foot of every page, which no feature contract covers, 
 - The emulator test of complete, kill, relaunch passed on 2026-11-12 on one emulator only: an emulator made for this test, `FS_S1_Restart_API_36`, from the installed `system-images;android-36;google_apis_playstore;x86_64` image (Android 16, API 36), on the maintainer's Windows workstation. No CI lane has an emulator. Nothing has run on a physical phone, and no other Android version was tried.
 - The golden images are compared on Windows only.
 - S1b was not run on a phone or an emulator. It changes what the reading shows, not what is saved.
-- Schema migration: the database is at version 1, so there is nothing to migrate yet.
+- Schema migration: this step changed no table, so there was nothing to migrate.
 - That Crossway's permission covers an app. That is the maintainer's to confirm before public release (Q7).
 
 ## Tasks
