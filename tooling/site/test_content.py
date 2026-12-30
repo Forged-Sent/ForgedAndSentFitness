@@ -12,6 +12,20 @@ from build import audit, portable_fonts
 
 
 class ContentTests(unittest.TestCase):
+    def test_code_map_is_built_from_source_not_the_vault(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "docs/architecture").mkdir(parents=True)
+            (root / "mobile/lib").mkdir(parents=True)
+            (root / "docs/HOME.md").write_text("# Home", encoding="utf-8")
+            (root / "docs/architecture/CODE-MAP.md").write_text("entry", encoding="utf-8")
+            (root / "docs/architecture/FLUTTER-INVENTORY.md").write_text("old", encoding="utf-8")
+            (root / "mobile/lib/main.dart").write_text("class RealApp {}", encoding="utf-8")
+            prepare(root, root / "out", {"generated_at": "today", "pull_requests": []})
+            result = root / "out/architecture"
+            self.assertIn("class RealApp", (result / "CODE-MAP.md").read_text(encoding="utf-8"))
+            self.assertFalse((result / "FLUTTER-INVENTORY.md").exists())
+
     def test_excluded_files(self):
         for path in ("knowledge/archive/old.md", "knowledge/handoffs/TEMPLATE.md", ".obsidian/config.json", "a/../escape.md"):
             self.assertFalse(allowed(path), path)

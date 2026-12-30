@@ -418,6 +418,23 @@ def report_attention(page_flow: dict | None, source: str | None) -> None:
             print(f"::warning file={source},title=Atlas page-flow evidence is stale::{text}")
 
 
+def release_gaps(flow: dict, channel: str, revision: str) -> list[str]:
+    """Check one complete candidate independently of ordinary PR progress."""
+    gaps = []
+    for screen in flow["screens"]:
+        incomplete = [item for item in screen["items"]
+                      if revision not in item["verifiedRevisions"] or item["openBlockers"]]
+        if screen["availability"] != "implemented" or screen["openBlockers"] or incomplete:
+            gaps.append(f"{screen['id']}: {len(incomplete)} items lack candidate proof or have blockers")
+    for group in flow["release"]:
+        for item in group["items"]:
+            if channel == "pilot" and item["scope"] == "public":
+                continue
+            if item["state"] != "closed" or item.get("revision") != revision:
+                gaps.append(f"{group['id']}/{item['id']}: {item['basis']} · {item['state']} for this candidate")
+    return gaps
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--write", action="store_true", help="Generate an offline browser-ready site (default)")
@@ -426,7 +443,13 @@ def main() -> int:
                         help="Fail when page-flow evidence has gone stale. Without it, stale evidence loses "
                              "its credit, is listed under Needs attention, and the build passes")
     parser.add_argument("--output", type=Path, default=OUTPUT)
+    parser.add_argument("--release", choices=("pilot", "public"), help="Check the full app against one source SHA")
+    parser.add_argument("--revision", help="Full source SHA of the build, before recording evidence")
     args=parser.parse_args()
+    if bool(args.release) != bool(args.revision) or (args.revision and not re.fullmatch("[a-f0-9]{40}", args.revision)):
+        parser.error("--release and --revision require each other and a full commit SHA")
+    if args.release:
+        args.check = args.strict = True
     try:
         model=json.loads((ROOT/MODEL).read_text(encoding="utf-8"))
         paths=tracked(ROOT)
@@ -440,6 +463,17 @@ def main() -> int:
     stats=catalog["stats"]
     print(f"Architecture index: {stats['files']} files, {stats['symbols']} symbols, {stats['links']} traceable links; {stats['archived']} archived snapshots.")
     report_attention(catalog.get("pageFlow"), model.get("pageFlowSource"))
+    if args.release:
+        if subprocess.run(["git", "merge-base", "--is-ancestor", args.revision, head], cwd=ROOT).returncode:
+            print("Candidate revision is not in this checkout's history.")
+            return 1
+        gaps = release_gaps(catalog["pageFlow"], args.release, args.revision)
+        if any((ROOT / "docs/knowledge/batch").glob("*.json")):
+            gaps.append("Reconcile pending progress notes against the candidate first.")
+        for gap in gaps:
+            print("OPEN", gap)
+        print(f"{args.release}: {len(gaps)} outstanding screens or release checks. No deployment or approval.")
+        return int(bool(gaps))
     if not args.check:
         print(f"Open: {(args.output/'index.html').resolve()}")
     return 0
