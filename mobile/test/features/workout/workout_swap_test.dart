@@ -18,8 +18,10 @@ import 'package:forged_and_sent/src/features/workout/presentation/workout_page.d
 import 'package:forged_and_sent/src/features/workout/presentation/workout_view_model.dart'
     show backToThePlan, notOffered, storedPlanProvider;
 
+import '../../support/event_ids.dart';
 import '../../support/fs_test_support.dart';
-import 'workout_repository_contract.dart' show exercise, newSession;
+import 'workout_repository_contract.dart'
+    show AskedOfAWeek, exercise, newSession, nothingSeen;
 
 const LocalDate _monday = LocalDate(2026, 11, 9);
 
@@ -190,7 +192,7 @@ void main() {
       final app = await pumpApp(tester, clock: TestClock(liftingEvening));
       await tester.runAsync(() async {
         final workouts = app.store.workouts;
-        await workouts.startSession(
+        await workouts.seedSession(
           newSession(
             'earlier',
             DateTime(2026, 11, 4, 18),
@@ -221,7 +223,7 @@ void main() {
         'day: a barbell\'s weight is not one for dumbbells', (tester) async {
       final app = await pumpApp(tester, clock: TestClock(liftingEvening));
       await tester.runAsync(() async {
-        await app.store.workouts.startSession(
+        await app.store.workouts.seedSession(
           newSession(
             'earlier',
             DateTime(2026, 11, 2, 18),
@@ -706,7 +708,7 @@ void main() {
           containsAll(<String>['Dips', 'Triceps Kickback']),
         );
         final workouts = MemoryWorkoutRepository(MemoryDayRepository());
-        final session = await workouts.startSession(
+        final session = await workouts.seedSession(
           NewSession(
             id: 'd57',
             ownerId: 'local-test',
@@ -717,7 +719,8 @@ void main() {
             sessionType: 'Core',
             minutes: 45,
             startedAt: liftingEvening,
-            finishEventId: 'd57-finish',
+            seen: nothingSeen,
+            finishEventId: eid('d57-finish'),
             exercises: <SessionExercise>[
               for (final (i, e) in planned.indexed)
                 exercise(
@@ -751,7 +754,7 @@ void main() {
       final day = library.days.firstWhere((w) => w.day == 57);
       final app = await pumpApp(tester, clock: TestClock(liftingEvening));
       await tester.runAsync(
-        () => app.store.workouts.startSession(
+        () => app.store.workouts.seedSession(
           NewSession(
             id: 'd57',
             ownerId: app.ownerId,
@@ -762,7 +765,8 @@ void main() {
             sessionType: 'Core',
             minutes: 45,
             startedAt: liftingEvening,
-            finishEventId: 'd57-finish',
+            seen: nothingSeen,
+            finishEventId: eid('d57-finish'),
             exercises: <SessionExercise>[
               for (final (i, e)
                   in day.exercises

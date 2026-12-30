@@ -14,6 +14,7 @@ import '../data/workout_library.dart';
 import '../data/workout_repository.dart';
 import '../domain/exercise_order.dart';
 import '../domain/prescription.dart';
+import '../domain/week_order.dart';
 import '../domain/workout_plan.dart';
 import '../domain/workout_session.dart';
 import '../domain/workout_swap.dart';
@@ -39,6 +40,165 @@ final storedPlanProvider = StreamProvider<WorkoutPlan?>((ref) {
   final store = ref.watch(localStoreProvider);
   return store.workouts.watchPlan(store.ownerId);
 });
+
+/// The order he gave the days of the week that starts on one Monday, as it
+/// is stored, or null. Read it through [weekOrderUnder]: an order counts
+/// only under the plan it was made with.
+final storedWeekOrderProvider = StreamProvider.family<WeekOrder?, LocalDate>((
+  ref,
+  monday,
+) {
+  final store = ref.watch(localStoreProvider);
+  return store.workouts.watchWeekOrder(store.ownerId, monday);
+});
+
+/// The order of the days of the week that holds [day] under [plan]: the
+/// [stored] one if it counts under it ([WeekOrder.holdsUnder]), else the
+/// plan's own.
+///
+/// Then brought into line with [sessions], the workouts already on days of
+/// that week, started or finished. Each was taken from the plan as one of
+/// its sessions and says which. If the order gives that session to another
+/// day (the trade it was started under was lost, or does not count any
+/// more), the two days change over: the day with the workout shows the
+/// session it holds, and the other day shows what is left. So every
+/// session of the week stays on one day, and none can be started twice.
+///
+/// Only two days he could have traded change over: never his weekly rest
+/// day, and never a day the program does not reach. A workout on such a
+/// day is still shown on it, as any started workout is.
+///
+/// Whoever shows the result stores it too ([keepWeekOrder]), so it does
+/// not hang on the workout staying where it is.
+WeekOrder weekOrderUnder(
+  WorkoutLibrary library,
+  WorkoutPlan plan,
+  LocalDate day,
+  WeekOrder? stored, {
+  required Iterable<WorkoutSession?> sessions,
+}) {
+  bool inProgram(LocalDate day) => switch (library.dayFor(plan, day).kind) {
+    PlanDayKind.before || PlanDayKind.over => false,
+    _ => true,
+  };
+  var order = stored != null && stored.holdsUnder(plan, inProgram)
+      ? stored
+      : WeekOrder.planned(day, plan);
+
+  final monday = mondayOf(day);
+  (int, int)? sessionOf(LocalDate shown) {
+    final workout = library.dayFor(plan, order.sourceOf(shown)).workout;
+    return workout == null ? null : (workout.week, workout.day);
+  }
+
+  final held = <LocalDate>{};
+  final started =
+      <WorkoutSession>[
+        for (final session in sessions)
+          if (session != null &&
+              mondayOf(session.day) == monday &&
+              session.program == plan.program)
+            session,
+      ]..sort(
+        (WorkoutSession a, WorkoutSession b) => a.day.iso.compareTo(b.day.iso),
+      );
+  for (final session in started) {
+    final holds = (session.planWeek, session.planDay);
+    if (sessionOf(session.day) != holds) {
+      bool tradable(LocalDate day) =>
+          day.weekday != plan.restWeekday && inProgram(day);
+      for (var i = 0; i < 7 && tradable(session.day); i++) {
+        final other = monday.addDays(i);
+        if (other == session.day || held.contains(other)) continue;
+        if (tradable(other) && sessionOf(other) == holds) {
+          order = order.trade(session.day, other);
+          break;
+        }
+      }
+    }
+    held.add(session.day);
+  }
+  return order;
+}
+
+/// Stores [order] as the week's order if it is not what the [stored] one
+/// comes to: it was brought into line with a workout already started
+/// ([weekOrderUnder]). From then on the store holds it like any trade, and
+/// it stays if that workout is discarded. [seen] is what [order] was worked
+/// out from; its plan is [plan].
+///
+/// Answers with what the store should hold now, for the change that is made
+/// next ([WeekSeen]). If the store took nothing, because the week is not the
+/// one in [seen] any more, that change says whether it matters: it is made
+/// where another page has just stored this same [order], and refused where
+/// the week is a different one. A write that could not be stored throws:
+/// nothing may then be done on [order].
+Future<WeekSeen> keepWeekOrder(
+  LocalStore store,
+  WorkoutLibrary library,
+  WorkoutPlan plan,
+  WeekSeen seen,
+  WeekOrder order,
+) async {
+  final counted = weekOrderUnder(
+    library,
+    plan,
+    order.monday,
+    seen.order,
+    sessions: const <WorkoutSession?>[],
+  );
+  if (order == counted) return seen;
+  await store.workouts.changeWeekOrder(
+    store.ownerId,
+    order.monday,
+    (_, _) => order,
+    seen: seen,
+  );
+  // Of an order that is back in the plan's own the store keeps nothing.
+  return WeekSeen(plan, order.isPlanned ? null : order, started: seen.started);
+}
+
+/// The day of the week of [day] on which he already started the session
+/// the plan gives [day] under [order], or null.
+///
+/// [weekOrderUnder] puts such a week in line by changing two days over. It
+/// cannot where the workout stands on a day he may not trade: his weekly
+/// rest day, or a day outside the program, as after a change of plan. The
+/// workout stays there, and [day] offers it to nobody: a session of the
+/// plan is done once in its week.
+LocalDate? sessionHeldOn(
+  WorkoutLibrary library,
+  WorkoutPlan plan,
+  LocalDate day,
+  WeekOrder order,
+  Iterable<WorkoutSession?> sessions,
+) {
+  final workout = library.dayFor(plan, day, order).workout;
+  if (workout == null) return null;
+  for (final session in sessions) {
+    if (session != null &&
+        session.day != day &&
+        mondayOf(session.day) == mondayOf(day) &&
+        session.program == plan.program &&
+        session.planWeek == workout.week &&
+        session.planDay == workout.day) {
+      return session.day;
+    }
+  }
+  return null;
+}
+
+/// What a day says whose session he did on [day] ([sessionHeldOn]).
+String heldOnLine(LocalDate day) => 'Already started ${weekdayName(day)}';
+
+/// The workouts on the days of the week of [monday], read once: what
+/// [weekOrderUnder] is brought into line with.
+List<Future<WorkoutSession?>> weekSessionsOf(
+  Future<WorkoutSession?> Function(LocalDate day) sessionOn,
+  LocalDate monday,
+) => <Future<WorkoutSession?>>[
+  for (var i = 0; i < 7; i++) sessionOn(monday.addDays(i)),
+];
 
 /// "Plan starts Monday, November 16" and the like: the prototype's
 /// `rowLabel`.
@@ -73,6 +233,9 @@ final storedPlanProvider = StreamProvider<WorkoutPlan?>((ref) {
 /// Before the plan starts and after it ends, Train's own words for the day:
 /// "Plan starts Monday", "Plan complete".
 ///
+/// A workout started today leads to the session, except when the
+/// optional day is off. Its box keeps the rest-day label.
+///
 /// Null for a member with no plan yet: nothing says which days are his.
 /// Null, too, if the plan or the program cannot be read. Today must still
 /// open then, and Train is where that failure shows.
@@ -81,8 +244,32 @@ final dayWithoutWorkoutProvider = FutureProvider<String?>((ref) async {
   try {
     final plan = await ref.watch(storedPlanProvider.future);
     if (plan == null) return null;
+    final session = await ref.watch(sessionForDayProvider(today).future);
+    if (session != null) {
+      // A saved workout normally overrides a later schedule change.
+      // The optional fourth day stays a rest day while it is off.
+      return session.fourthDayWorkout && !plan.fourthDay ? 'Rest day' : null;
+    }
     final library = await ref.watch(workoutLibraryProvider.future);
-    final planDay = library.dayFor(plan, today);
+    final stored = await ref.watch(
+      storedWeekOrderProvider(mondayOf(today)).future,
+    );
+    final sessions = await Future.wait(
+      weekSessionsOf(
+        (LocalDate day) => ref.watch(sessionForDayProvider(day).future),
+        mondayOf(today),
+      ),
+    );
+    final order = weekOrderUnder(
+      library,
+      plan,
+      today,
+      stored,
+      sessions: sessions,
+    );
+    final heldOn = sessionHeldOn(library, plan, today, order, sessions);
+    if (heldOn != null) return heldOnLine(heldOn);
+    final planDay = library.dayFor(plan, today, order);
     if (planDay.isTrain) return null;
     return planDay.isRest ? 'Rest day' : planDayLabel(planDay, plan).title;
   } catch (_) {
@@ -133,7 +320,17 @@ class WorkoutView {
     required this.lastTimes,
     required this.durable,
     this.supersetLabels = const <String?>[],
+    this.heldOn,
+    this.seen,
   });
+
+  /// What the day's session was worked out from. Start starts it only on
+  /// that week. Null once a session is started on [day].
+  final WeekSeen? seen;
+
+  /// The day of the same week on which he already started this day's
+  /// session, or null: see [sessionHeldOn].
+  final LocalDate? heldOn;
 
   /// The day the page is for.
   final LocalDate day;
@@ -165,9 +362,20 @@ class WorkoutView {
   final List<String?> supersetLabels;
 
   /// A session can be started only on the day itself. The prototype's
-  /// rule: the Start button shows for today only.
+  /// rule: the Start button shows for today only. The day must have a
+  /// workout to start ([PlanDay.startable]): a day with a session, or the
+  /// optional fourth day while it is off.
   bool get canStart =>
-      session == null && (planDay?.isTrain ?? false) && day == today;
+      session == null &&
+      heldOn == null &&
+      (planDay?.startable ?? false) &&
+      day == today;
+
+  /// The optional fourth day while it is off, before its workout is
+  /// started: a rest day whose workout he may still do (record
+  /// `2026-12-05-rest-day-activity`, choice A). The page offers its start
+  /// quietly, and finishing it does not check the Workout box.
+  bool get restDay => planDay?.kind == PlanDayKind.off;
 
   /// A started session can be logged and finished on any later day too
   /// (review finding U2).
@@ -501,9 +709,17 @@ enum StartOutcome {
   /// Nothing was started.
   newDay,
 
+  /// His week is not the one the page showed when he tapped Start. Nothing
+  /// was started: the day may hold another workout now, or rest.
+  weekChanged,
+
   /// The session could not be stored.
   failed,
 }
+
+/// Said when a trade, a reset or a start was made on a week that is not the stored
+/// one any more. The page has drawn the week again by then.
+const String weekChangedNotice = 'Your week has changed. Look at it again.';
 
 /// Presentation state for one day's workout page.
 ///
@@ -573,8 +789,27 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
 
     final library = await ref.watch(workoutLibraryProvider.future);
     final plan = await ref.watch(workoutPlanProvider.future);
-    final planDay = library.dayFor(plan, day);
-    final plannedLabels = planDay.isTrain
+    final stored = await ref.watch(
+      storedWeekOrderProvider(mondayOf(day)).future,
+    );
+    final sessions = await Future.wait(
+      weekSessionsOf(
+        (LocalDate day) => ref.watch(sessionForDayProvider(day).future),
+        mondayOf(day),
+      ),
+    );
+    final order = weekOrderUnder(
+      library,
+      plan,
+      day,
+      stored,
+      sessions: sessions,
+    );
+    final seen = WeekSeen(plan, stored, started: startedDays(sessions));
+    // If it cannot be stored now, whoever needs it stored tries again.
+    keepWeekOrder(store, library, plan, seen, order).ignore();
+    final planDay = library.dayFor(plan, day, order);
+    final plannedLabels = planDay.startable
         ? supersetLabels(
             planDay.workout!.superset,
             planDay.workout!.exercises.length,
@@ -586,7 +821,7 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
       today: today,
       planDay: planDay,
       planned: <PlannedLine>[
-        if (planDay.isTrain)
+        if (planDay.startable)
           for (var i = 0; i < planDay.workout!.exercises.length; i++)
             PlannedLine(
               name: library.nameFor(
@@ -600,6 +835,8 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
       session: null,
       lastTimes: const <String, LastTime>{},
       durable: store.workouts.durable,
+      heldOn: sessionHeldOn(library, plan, day, order, sessions),
+      seen: seen,
     );
   }
 
@@ -647,7 +884,11 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
   Future<void> retry() async {
     ref.invalidate(workoutLibraryProvider);
     ref.invalidate(workoutPlanProvider);
-    ref.invalidate(sessionForDayProvider(day));
+    ref.invalidate(storedWeekOrderProvider(mondayOf(day)));
+    // Every day of the week: the page is drawn from all seven.
+    for (var i = 0; i < 7; i++) {
+      ref.invalidate(sessionForDayProvider(mondayOf(day).addDays(i)));
+    }
     ref.invalidateSelf();
     await future.then<void>((_) {}, onError: (Object _) {});
   }
@@ -658,7 +899,9 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
   /// The session takes a copy of what the plan prescribes now: every
   /// exercise's movement id, shown name and prescription text, and one row
   /// per set. From here on it never reads the plan again.
-  Future<StartOutcome> start() async {
+  ///
+  /// [asked] is the week the Start button was drawn from ([WorkoutView.seen]).
+  Future<StartOutcome> start(WeekSeen asked) async {
     // Everything is taken from the ref here, before the first wait: he may
     // leave the page while the session is being stored, and a view model
     // that has been disposed can no longer be asked for anything.
@@ -666,23 +909,53 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
     final now = ref.read(clockProvider).now();
     final newId = ref.read(eventIdProvider);
     final libraryLoading = ref.read(workoutLibraryProvider.future);
-    final planLoading = ref.read(workoutPlanProvider.future);
+    final plan = asked.plan!;
+    final sessionsLoading = Future.wait(
+      weekSessionsOf(
+        (LocalDate day) => ref.read(sessionForDayProvider(day).future),
+        mondayOf(day),
+      ),
+    )..ignore();
     // A session belongs to the local day it starts on (decision Q9).
     if (LocalDate.of(now) != day) {
       ref.read(todayDateProvider.notifier).refresh();
       return StartOutcome.newDay;
     }
     final WorkoutLibrary library;
-    final WorkoutPlan plan;
+    final List<WorkoutSession?> sessions;
     try {
       library = await libraryLoading;
-      plan = await planLoading;
+      sessions = await sessionsLoading;
     } catch (_) {
       return StartOutcome.failed;
     }
-    final planDay = library.dayFor(plan, day);
+    // Another workout of the week was started, or one is gone: what the
+    // day holds is not worked out again behind his back.
+    if (!mapEquals(startedDays(sessions), asked.started)) {
+      return StartOutcome.weekChanged;
+    }
+    final order = weekOrderUnder(
+      library,
+      plan,
+      day,
+      asked.order,
+      sessions: sessions,
+    );
+    // An order brought into line with a workout already started is stored
+    // first. The store then starts this workout only under that very
+    // order, and it holds whatever becomes of the other workout.
+    final WeekSeen seen;
+    try {
+      seen = await keepWeekOrder(store, library, plan, asked, order);
+    } catch (_) {
+      return StartOutcome.failed;
+    }
+    final planDay = library.dayFor(plan, day, order);
     final workout = planDay.workout;
-    if (!planDay.isTrain || workout == null) return StartOutcome.failed;
+    if (!planDay.startable || workout == null) return StartOutcome.failed;
+    if (sessionHeldOn(library, plan, day, order, sessions) != null) {
+      return StartOutcome.failed;
+    }
 
     final exercises = <SessionExercise>[];
     for (var i = 0; i < workout.exercises.length; i++) {
@@ -728,8 +1001,11 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
           // The day's superset mark goes with the session, like the rest
           // of what the plan prescribed.
           superset: workout.superset,
+          seen: seen,
         ),
       );
+    } on WeekChanged {
+      return StartOutcome.weekChanged;
     } catch (_) {
       return StartOutcome.failed;
     }
@@ -1101,6 +1377,15 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
   /// day the session was started on, also after midnight. Finishing twice
   /// records one completion. Returns false if it could not be saved.
   ///
+  /// One exception (record `2026-12-05-rest-day-activity`, choice A): the
+  /// fourth day's workout ([WorkoutSession.fourthDayWorkout], read from
+  /// the session's own copy) checks no box while his plan has the fourth
+  /// day off. For that workout alone the plan is read, as the store holds
+  /// it when the finish has its turn; if it cannot be read, nothing is
+  /// finished and the page says it did not save. Every other workout
+  /// finishes from its own copy and the day's boxes, and reads nothing
+  /// else.
+  ///
   /// It takes its turn behind every change already made to the session,
   /// on this page or on an earlier opening of it, whether or not those
   /// were stored: a write that fails does not stop the ones after it. So the page asks for this only once every set change he made is
@@ -1122,12 +1407,21 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
     final workouts = _workouts;
     final alerts = _alerts;
     final now = at ?? ref.read(clockProvider).now();
+    final ownerId = ref.read(localStoreProvider).ownerId;
     final finishing = _writes.finishing;
     finishing.value = <String>{...finishing.value, session.id};
     // Known by name, so a finish that fails after he left the page is said
     // on the next one.
     final saved = await _write(
-      () => workouts.finishSession(session.id, now),
+      session.fourthDayWorkout
+          ? () async {
+              // His plan as the store holds it when the finish has its
+              // turn. A member with no plan has no rest day, as on Today.
+              final plan = await workouts.readPlan(ownerId);
+              final restDay = plan != null && !plan.fourthDay;
+              await workouts.finishSession(session.id, now, restDay: restDay);
+            }
+          : () => workouts.finishSession(session.id, now),
       change: finishChange,
     );
     if (!saved) {

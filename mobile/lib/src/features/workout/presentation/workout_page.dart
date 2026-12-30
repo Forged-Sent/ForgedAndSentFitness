@@ -46,6 +46,12 @@ const String workoutNewDayNotice =
 /// What the page says when a change could not be stored.
 const String workoutSaveFailedNotice = 'That did not save. Try again.';
 
+/// What the page says above the small start button on the optional fourth
+/// day while it is off (record `2026-12-05-rest-day-activity`, choice A).
+const String workoutRestDayNotice =
+    'Rest day. This workout is optional, and it does not check the '
+    'Workout box.';
+
 /// What the page says, quietly, while a workout is in progress and the
 /// phone does not allow the rest timer's alert: he was asked once and said
 /// no, or turned the app's notifications off. The timer itself works as
@@ -768,9 +774,13 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
   /// True while the list of swaps is being read or is open.
   bool _choosing = false;
 
-  Future<void> _start() async {
+  /// [seen] is the week the Start button was drawn from.
+  Future<void> _start(WeekSeen seen) async {
     if (_busy) return;
-    setState(() => _busy = true);
+    setState(() {
+      _busy = true;
+      _weekChanged = false;
+    });
     final WorkoutLibrary library;
     try {
       library = await ref.read(workoutLibraryProvider.future);
@@ -791,16 +801,21 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
       setState(() => _busy = false);
       return;
     }
-    final outcome = await _model.start();
+    final outcome = await _model.start(seen);
     if (!mounted) return;
     setState(() {
       _busy = false;
+      _weekChanged = outcome == StartOutcome.weekChanged;
       _mark(_startChange, saved: outcome != StartOutcome.failed);
     });
   }
 
+  /// He asked to start the day's workout, and his week had changed since the
+  /// page showed it to him. Said until he taps Start again.
+  bool _weekChanged = false;
+
   /// Midnight passed between opening the page and Amen (FNS-004): the page
-  /// was opened on its own day, a lifting day, that day is over, and
+  /// was opened on its own day, a day with a workout, that day is over, and
   /// nothing was started. Whether midnight came before he tapped Start,
   /// while the prayer was open, or while the page was still loading, the
   /// page says it is a new day. Read from what is true now, not kept: if
@@ -811,7 +826,8 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
       _openedOn == widget.day &&
       view.today.compareTo(widget.day) > 0 &&
       view.session == null &&
-      (view.planDay?.isTrain ?? false);
+      view.heldOn == null &&
+      (view.planDay?.startable ?? false);
 
   /// [at] is the finish time where Finish was tapped elsewhere ("Finish
   /// now" on Train); else it is the moment the workout is finished. With a
@@ -1077,7 +1093,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
     if (session != null) {
       meta = _meta(session.planWeek, session.planDay, session.minutes);
       title = session.title;
-    } else if (planDay != null && planDay.isTrain && workout != null) {
+    } else if (planDay != null && planDay.startable && workout != null) {
       meta = _meta(workout.week, workout.day, workout.minutes);
       title = workout.title;
     } else {
@@ -1139,6 +1155,13 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
           color: colors.highlight,
           live: true,
         ),
+      if (_weekChanged && session == null)
+        _Notice(
+          weekChangedNotice,
+          key: const ValueKey<String>('fs-workout-week-changed'),
+          color: colors.danger,
+          live: true,
+        ),
       if (_unsaved.isNotEmpty)
         _Notice(
           workoutSaveFailedNotice,
@@ -1147,7 +1170,28 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
           color: colors.danger,
           live: true,
         ),
-      if (view.canStart) ...<Widget>[
+      if (view.canStart && view.restDay) ...<Widget>[
+        // The optional fourth day while it is off: the start is offered
+        // quietly, with the app's small button, under one muted line.
+        _Notice(
+          workoutRestDayNotice,
+          key: const ValueKey<String>('fs-workout-rest-day'),
+          color: colors.textMuted,
+        ),
+        const SizedBox(
+          key: ValueKey<String>('fs-workout-row-start-gap'),
+          height: 8,
+        ),
+        Align(
+          key: const ValueKey<String>('fs-workout-row-start'),
+          alignment: AlignmentDirectional.centerStart,
+          child: FsButton.mini(
+            key: const ValueKey<String>('fs-start-workout'),
+            label: 'Pray, then train',
+            onPressed: _busy ? null : () => _start(view.seen!),
+          ),
+        ),
+      ] else if (view.canStart) ...<Widget>[
         const SizedBox(
           key: ValueKey<String>('fs-workout-row-start-gap'),
           height: 14,
@@ -1160,15 +1204,17 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
             // v254's words for it (decision Q1). The prototype on
             // `main` says "Start workout".
             label: 'Pray, then train',
-            onPressed: _busy ? null : _start,
+            onPressed: _busy ? null : () => _start(view.seen!),
           ),
         ),
       ] else if (session == null &&
-          (planDay?.isTrain ?? false) &&
+          (planDay?.startable ?? false) &&
           // The new-day line says this already, and what to do.
           !_isNewDay(view))
         _Notice(
-          view.day.compareTo(view.today) < 0
+          view.heldOn != null
+              ? '${heldOnLine(view.heldOn!)}. It is done once in a week.'
+              : view.day.compareTo(view.today) < 0
               ? 'No workout was logged on this day.'
               : 'You can start this workout on its day.',
           key: const ValueKey<String>('fs-workout-row-not-started'),

@@ -1,7 +1,14 @@
 import '../../../core/local_date.dart';
+import '../domain/week_order.dart';
 import '../domain/workout_plan.dart';
 import '../domain/workout_session.dart';
 import '../domain/workout_swap.dart';
+
+/// Thrown by [WorkoutRepository.startSession] where the week is not the one
+/// the workout was taken from ([NewSession.seen]). Nothing is started.
+class WeekChanged implements Exception {
+  const WeekChanged();
+}
 
 /// The boundary between the workout screens and wherever the member's plan
 /// and sessions are kept.
@@ -18,13 +25,49 @@ abstract interface class WorkoutRepository {
   /// change. Null until he has one.
   Stream<WorkoutPlan?> watchPlan(String ownerId);
 
+  /// The owner's plan as it is stored at this moment, or null if he has
+  /// none: one read, which never makes one. For a check that has to see
+  /// the plan as it is now, such as whether a finished workout checks the
+  /// day's box.
+  Future<WorkoutPlan?> readPlan(String ownerId);
+
   /// The owner's plan. If he has none yet, [create] makes one and it is
   /// stored; a plan that already exists is never replaced.
   Future<WorkoutPlan> ensurePlan(String ownerId, WorkoutPlan Function() create);
 
   /// Replaces the owner's plan. Sessions already started are not touched:
   /// each carries its own copy of what it was started with.
+  ///
+  /// If the plan differs from the one stored, his trades of days not yet
+  /// started are cleared with it, in every week and in the same step, for
+  /// good: the old plan put back does not bring them back. A day with a
+  /// workout on it, started or finished, keeps the session it shows, and
+  /// so the trade that gave it.
   Future<void> savePlan(String ownerId, WorkoutPlan plan);
+
+  /// The order he gave the days of the week that starts on [monday], or
+  /// null while he has traded none: the current value at once, then again
+  /// after every change. What cannot be read as an order counts as none.
+  Stream<WeekOrder?> watchWeekOrder(String ownerId, LocalDate monday);
+
+  /// Changes the order of the days of the week that starts on [monday].
+  ///
+  /// [change] is given the stored order and the days of that week on which
+  /// the owner has started or finished a workout, each with the workout's
+  /// id, as the store holds them at that moment, and answers with the new
+  /// order. If it answers null nothing is stored, and this returns false. The look and the change are
+  /// one step: no workout can be started in between.
+  ///
+  /// Nothing is stored, [change] is not asked and the answer is false unless
+  /// the store still holds [seen], the plan, order and workouts the change
+  /// was made from ([WeekSeen]).
+  Future<bool> changeWeekOrder(
+    String ownerId,
+    LocalDate monday,
+    WeekOrder? Function(WeekOrder? stored, Map<LocalDate, String> started)
+    change, {
+    required WeekSeen seen,
+  });
 
   /// The session the owner started on [day], with its exercises and sets:
   /// the current value at once, then again after every change. Null if he
@@ -53,6 +96,10 @@ abstract interface class WorkoutRepository {
   /// One session per owner per day: if the owner already has a session on
   /// that day, nothing is stored and the existing session is returned, so a
   /// double tap on Amen starts one workout.
+  ///
+  /// Refused with a [StateError] if the store holds another plan or order
+  /// of the week than [NewSession.seen], or a workout with the same session
+  /// of the plan on another day of the week ([NewSession.isHeldBy]).
   Future<WorkoutSession> startSession(NewSession session);
 
   /// Sets what was entered for one set. Null clears a value.
@@ -140,20 +187,35 @@ abstract interface class WorkoutRepository {
   /// Workout box of the day the session was started on, in one
   /// transaction.
   ///
+  /// With [restDay], his plan gives that day to rest, and the box is left
+  /// as it is: no completion is recorded (record
+  /// `2026-12-05-rest-day-activity`, choice A). The caller knows whether
+  /// it is; the store does not read the plan.
+  ///
   /// Finishing a session that is already finished changes nothing: the
   /// finish time stays, and no second completion is recorded.
-  Future<FinishOutcome> finishSession(String sessionId, DateTime now);
+  Future<FinishOutcome> finishSession(
+    String sessionId,
+    DateTime now, {
+    bool restDay = false,
+  });
 
   /// Deletes a session that is not finished, with every exercise and set
-  /// of it, in one transaction. True if it was deleted. This is "Discard"
-  /// on Train's "Workout in progress" card (decision
-  /// 2026-12-05-workout-never-finished, choice A).
+  /// of it, in one transaction. This is "Discard" on Train's "Workout in
+  /// progress" card (decision 2026-12-05-workout-never-finished, choice A).
   ///
-  /// Nothing is deleted, and the answer is false, when the session is
-  /// finished or does not exist: a finished workout is locked, and its
-  /// Workout box stays checked. No box changes: a session in progress has
-  /// checked none.
-  Future<bool> discardSession(String sessionId);
+  /// A finished workout is locked: it is not deleted, and its Workout box
+  /// stays checked. Nor is anything deleted unless the store still holds
+  /// [seen], the plan, the order and the workouts of the session's week:
+  /// that order may
+  /// be all that keeps the days of the week as he traded them once the
+  /// workout is gone. Where that order could not be kept [seen] is null,
+  /// and the answer only says what became of the workout. No box changes: a
+  /// session in progress has checked none.
+  Future<DiscardOutcome> discardSession(
+    String sessionId, {
+    required WeekSeen? seen,
+  });
 
   /// For each of [movementIds], what the owner logged the last time he did
   /// that movement on a day before [before]. Matched by movement id, never
