@@ -17,6 +17,7 @@ import 'package:forged_and_sent/src/features/workout/domain/workout_session.dart
 import 'package:forged_and_sent/src/features/workout/presentation/workout_page.dart';
 import 'package:forged_and_sent/src/features/workout/presentation/workout_view_model.dart';
 
+import '../../support/event_ids.dart';
 import '../../support/fs_test_support.dart';
 
 const LocalDate _monday = LocalDate(2026, 11, 9);
@@ -97,7 +98,7 @@ void main() {
         overrides: [
           localStoreProvider.overrideWithValue(store),
           clockProvider.overrideWithValue(TestClock(liftingEvening)),
-          eventIdProvider.overrideWithValue(() => 'id${++issued}'),
+          eventIdProvider.overrideWithValue(() => eid('id${++issued}')),
           workoutLibraryProvider.overrideWith(
             (ref) async => programReadable
                 ? loadBundledWorkoutLibrary()
@@ -179,7 +180,7 @@ void main() {
           ),
         ),
         clockProvider.overrideWithValue(TestClock(liftingEvening)),
-        eventIdProvider.overrideWithValue(() => 'id'),
+        eventIdProvider.overrideWithValue(() => eid('id')),
         workoutLibraryProvider.overrideWith((ref) => loading.future),
       ],
     );
@@ -233,7 +234,7 @@ void main() {
             ),
           ),
           clockProvider.overrideWithValue(TestClock(liftingEvening)),
-          eventIdProvider.overrideWithValue(() => 'id${++issued}'),
+          eventIdProvider.overrideWithValue(() => eid('id${++issued}')),
           workoutLibraryProvider.overrideWith(
             (ref) async => loadBundledWorkoutLibrary(),
           ),

@@ -10,6 +10,8 @@ source_sha: 94daa63fe1dea96398bcb3f2286baa1906c44ec0
 
 # P00 · Orchestrator kickoff: Claude builds, Codex reviews
 
+> Historical kickoff only. For current work use [Overnight development](../../../development/OVERNIGHT.md) and the applicable feature prompt.
+
 > [!IMPORTANT] Before you paste
 > - [ ] Every answer on the [Decisions](../01-DECISIONS.md) page is filled in
 > - [ ] Claude Code is open in the main checkout; the Codex CLI is installed and signed in

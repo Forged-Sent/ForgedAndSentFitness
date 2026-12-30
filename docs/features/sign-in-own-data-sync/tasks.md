@@ -1,6 +1,22 @@
 # S4a tasks: sign-in, his own data on his account, sign-out, account deletion
 
-Tasks for [FNS-005](requirements.md), to be carried out once the maintainer approves the contract. **Nothing here is started.** The [design](design.md) says how; the maintainer's answers to W1 to W3 are on the [requirements page](requirements.md#workout-logs-and-his-plan-what-is-decided).
+Tasks for [FNS-005](requirements.md), approved on 2026-12-16. Slices 1 and 3 have landed. See [P19](../../reviews/2026-11-10-prototype-to-flutter/prompts/P19-build-s4a.md) for dependencies. The [design](design.md) says how; the maintainer's answers to W1 to W3 are on the [requirements page](requirements.md#workout-logs-and-his-plan-what-is-decided).
+
+## Session regression cases for slice 2
+
+Exercise these cases against controlled adapters before extending the UI. Check any proposed design against approved FNS-005. A draft design cannot amend the contract. Use one source of session state for agreement, account and file ownership. Test state transitions in code before asking for another review of the design.
+
+| Starting state and event | Assertion |
+|---|---|
+| Fresh install, no agreement, restored auth callback | No protected content or account data is rendered before the required agreements |
+| Local agreement, new identity | The phone agreement cannot satisfy the account agreement |
+| Signed in as A, switch to B while A has a pending write | Close A before opening B. No overlapping files, leaked content or reassigned writes |
+| A callback completes after B takes ownership | Discard the stale result. The screen and writes continue to belong to B |
+| Opening or closing storage fails or hangs | Keep data hidden and prevent a second open. Exercise controlled failure and restart without assuming the first write failed |
+| Interrupted adoption, restart at each durable step | Resume from the recorded state. Verify no duplicates or lost local data |
+| Offline restart, token revoked or sign-out interrupted | Exercise the contract paths separately. Keep each file and outbox bound to its owner |
+
+Retain the existing deletion and two-device requirements. Resolve any conflict with the contract before implementing that particular transition.
 
 ## Before any code
 

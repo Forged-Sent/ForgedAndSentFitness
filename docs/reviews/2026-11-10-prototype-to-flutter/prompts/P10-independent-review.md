@@ -31,8 +31,8 @@ Read first, in this order:
 1. AGENTS.md (and mobile/AGENTS.md for any Flutter work).
 2. docs/reviews/2026-11-10-prototype-to-flutter/01-DECISIONS.md
    - The "Your answers" table holds my decisions. Use them exactly as written.
-   - Any answer that still contains TODO is unanswered. If this task needs
-     it, stop and ask me. Do not choose for me.
+   - Check later records in docs/decisions on main. Name unresolved
+     dependencies and continue with independent cases. Never infer an answer.
    - The "Run settings" table holds the SDK version, branches and paths.
 3. docs/reviews/2026-11-10-prototype-to-flutter/02-BUILD-PLAN.md, the step named below.
 
@@ -59,7 +59,7 @@ Check, in this order:
    output.
 
 Report findings as a table: severity, file and line, evidence, smallest
-fix. Separate confirmed defects from risks and from preferences. If you
+fix. Include reproduction steps, a failing test or a threatened invariant. Apply the AGENTS.md review limits. Separate confirmed defects from risks and from preferences. If you
 could not run something, say NOT VERIFIED.
 ```
 
