@@ -15,31 +15,31 @@ atlas_item: c-workout-warmup-version
 
 Which version of the phone's database adds the mark that tells a warm-up set from a working set?
 
-Whether he can log warm-up sets is the open record `2026-12-06-workout-warm-up-sets`; its choices A and C both need this mark, and its choice B does not. The mark has to be stored with each set. Without it, a warm-up set would be read back as a working set and counted in his totals. The database on `main` is at version 4. The S4a pull requests (#171, #172, #175 and #176) are not merged, and they already use versions 5 and 6. A phone moves from one version to the next in order, so two different versions 5 cannot both reach a phone.
+Whether he can log warm-up sets is the open record `2026-12-06-workout-warm-up-sets`; its choices A and C both need this mark, and its choice B does not. The mark has to be stored with each set. Without it, a warm-up set would be read back as a working set and counted in his totals. The database on `main` is at version 5. The next S4a step, pull request #176, is not merged and already uses version 6. A phone moves from one version to the next in order, so two different versions 6 cannot both reach a phone.
 
-The same question comes back for anything else that needs a place in the database before S4a is merged.
+The same question comes back for anything else that needs a place in the database before that step is merged.
 
-- **A.** Wait: warm-up sets come after the S4a pull requests are merged, as version 7. Claude's pick.
-- **B.** Now: warm-up sets take version 5 on `main`, and the S4a pull requests move theirs to 6 and 7.
-- **C.** On top of S4a: warm-up sets are built as version 7 on the newest S4a branch, and merge after it.
+- **A.** Wait: warm-up sets come after #176 is merged, as version 7. Claude's pick.
+- **B.** Now: warm-up sets take version 6 on `main`, and #176 moves its own to 7.
+- **C.** On top of #176: warm-up sets are built as version 7 on its branch, and merge after it.
 
 **Why A:** nothing that is already built and tested has to be renumbered, and no phone can meet two versions with the same number.
 
-**A in full.** He gets warm-up rows only after S4a is merged. Until then the counting rules wait on `main` with their tests, and the app refuses to store such a row. It costs nothing now. Later it is the column and its move from version 6, "last time" read without warm-up sets, the rows, the summary, and the tests that close and reopen the app; B and C need the same. No privacy, safety, scoring or licence consequence.
+**A in full.** He gets warm-up rows only after #176 is merged. Until then the counting rules wait on `main` with their tests, and the app refuses to store such a row. It costs nothing now. Later it is the column and its move from version 6, "last time" read without warm-up sets, the rows, the summary, and the tests that close and reopen the app; B and C need the same. No privacy, safety, scoring or licence consequence.
 
 **Pros of A:** Nothing to renumber · One order of versions on every phone.
 
-**Cons of A:** Warm-up sets wait for all of S4a.
+**Cons of A:** Warm-up sets wait for #176.
 
-**B in full.** He gets warm-up rows sooner. It costs a change to four open pull requests: their versions, the tests that upgrade from every earlier version, and the stored pictures of each version, all made and reviewed again. A test phone that already ran an S4a build holds a version 5 or 6 that means something else. It would need an upgrade step of its own, not worked out here, or the app removed and installed again. **Removing the app erases everything it holds, his private journal and his workouts among it, and there is no copy anywhere else.** So it is only for a phone with nothing on it he wants to keep. No scoring or licence consequence.
+**B in full.** He gets warm-up rows sooner. It costs a change to #176, which is tested: its version, the tests that upgrade from every earlier version, and the stored picture of the version, all made and reviewed again. A test phone that already ran a build of #176 holds a version 6 that means something else. It would need an upgrade step of its own, not worked out here, or the app removed and installed again. **Removing the app erases everything it holds, his private journal and his workouts among it, and there is no copy anywhere else.** So it is only for a phone with nothing on it he wants to keep. No scoring or licence consequence.
 
-**Pros of B:** Warm-up sets do not wait for S4a.
+**Pros of B:** Warm-up sets do not wait for #176.
 
-**Cons of B:** Four tested pull requests change · A phone that ran an S4a build needs its own upgrade step, or loses what the app holds.
+**Cons of B:** A tested pull request changes · A phone that ran its build needs its own upgrade step, or loses what the app holds.
 
-**C in full.** He gets warm-up rows when S4a is merged, as in A, with the screen built by then. It costs one more pull request on the S4a stack, to be brought up to date each time a lower one changes. Later, if S4a changes its versions, this one changes too. No privacy, safety, scoring or licence consequence.
+**C in full.** He gets warm-up rows the day #176 is merged, which is sooner than A: the work is done before the merge instead of after it. It costs one more pull request on top of #176, to be brought up to date each time that one changes. Later, if #176 changes its version, this one changes too. No privacy, safety, scoring or licence consequence.
 
-**Pros of C:** Ready the day S4a is merged.
+**Pros of C:** Ready the day #176 is merged, sooner than A.
 
 **Cons of C:** The stack grows, and so does the work of keeping it in step.
 
@@ -55,4 +55,4 @@ This record does not decide whether he can log warm-up sets, whether they count,
 
 ## Source
 
-Found by the overnight run of 2026-12-15 on `claude/workout-warm-up-sets`. Versions 5 and 6 are in `mobile/lib/src/storage/app_database.dart` on `claude/s4a-slice-04-local-data-for-sync`.
+Found by the overnight run of 2026-12-15 on `claude/workout-warm-up-sets`. Brought up to date on 2026-12-30, after #175 put version 5 on `main`: version 6 is in `mobile/lib/src/storage/app_database.dart` on `claude/s4a-slice-04-local-data-for-sync`.

@@ -1052,7 +1052,7 @@
       "type": "decision",
       "label": "Which version of the phone's database adds the mark for warm-up sets?",
       "waitingOn": "maintainer-decision",
-      "detail": "In an open record: A: wait for the S4a pull requests, then version 7 (Claude's pick). B: version 5 on main now, and S4a renumbers. C: version 7 on top of the S4a stack.",
+      "detail": "In an open record: A: wait for pull request #176, then version 7 (Claude's pick). B: version 6 on main now, and #176 renumbers. C: version 7 on top of #176.",
       "prompts": [
         "p17"
       ],

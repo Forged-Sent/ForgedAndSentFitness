@@ -92,6 +92,18 @@ void main() {
       <(int, int, double?)>[(0, 5, 200), (1, 5, 200)],
     );
     expect(_squat(<SessionSet>[...warmUps, _set('a', 0)]).lastSets, isEmpty);
+    // Also where he left a set in between empty: the place is the set's own,
+    // not its number among the logged ones.
+    final gap = _squat(<SessionSet>[
+      ...warmUps,
+      _set('a', 0, reps: 5, lb: 200),
+      _set('b', 1),
+      _set('c', 2, reps: 3, lb: 210),
+    ]);
+    expect(
+      gap.lastSets.map((s) => (s.position, s.reps, s.weightLb)),
+      <(int, int, double?)>[(0, 5, 200), (2, 3, 210)],
+    );
   });
 
   test('they are called W1, W2 and the working sets stay Set 1, Set 2', () {
