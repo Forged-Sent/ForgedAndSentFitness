@@ -8,6 +8,10 @@ enforce Dart formatting, analyze Flutter code and run tests.
 Hooks can be bypassed. They are convenience only; the GitHub main
 ruleset and required CI gate provide authoritative protection.
 
+## Documentation changes
+
+One branch at the checked-out HEAD with only recognized docs across the PR and the pushed range runs knowledge, decision and Atlas checks locally. Mixed changes, multiple refs or unavailable history use the full Flutter path. Every ref is checked for a remote main target. Secret scanning still runs at commit. CI and the maintainer's merge decision still apply.
+
 ## Pushing from a worktree
 
 The pre-push hook works the same from the first clone and from a linked

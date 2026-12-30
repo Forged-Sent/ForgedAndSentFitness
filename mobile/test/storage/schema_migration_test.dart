@@ -14,6 +14,7 @@ import 'package:sqlite3/sqlite3.dart';
 import '../features/workout/workout_repository_contract.dart';
 import 'generated_migrations/schema.dart';
 import 'generated_migrations/schema_v1.dart' as v1;
+import '../support/event_ids.dart';
 
 /// The tables of schema version 1 (build step S1), exactly as Drift made
 /// them: read from `sqlite_master` of a version 1 database.
@@ -46,26 +47,26 @@ void main() {
 
     setUpAll(() => verifier = SchemaVerifier(GeneratedHelper()));
 
-    test('version 1 migrates to exactly the frozen version 4', () async {
+    test('version 1 migrates to exactly the frozen version 5', () async {
       final connection = await verifier.startAt(1);
       final database = AppDatabase(connection);
       addTearDown(database.close);
 
-      await verifier.migrateAndValidate(database, 4);
+      await verifier.migrateAndValidate(database, 5);
     });
 
     test(
-      'a new install is created at version 4 with the same schema',
+      'a new install is created at version 5 with the same schema',
       () async {
         final database = AppDatabase(NativeDatabase.memory());
         addTearDown(database.close);
 
-        await verifier.migrateAndValidate(database, 4);
+        await verifier.migrateAndValidate(database, 5);
 
         final version = await database
             .customSelect('PRAGMA user_version')
             .getSingle();
-        expect(version.read<int>('user_version'), 4);
+        expect(version.read<int>('user_version'), 5);
       },
     );
 
@@ -77,7 +78,7 @@ void main() {
           .into(old.completionEvents)
           .insert(
             v1.CompletionEventsCompanion.insert(
-              id: 'e1',
+              id: eid('e1'),
               ownerId: 'local-a',
               day: '2026-11-12',
               item: 'devotional',
@@ -96,7 +97,7 @@ void main() {
               day: '2026-11-12',
               item: 'devotional',
               done: 1,
-              latestEventId: 'e1',
+              latestEventId: eid('e1'),
               latestCounter: 1,
             ),
           );
@@ -112,18 +113,18 @@ void main() {
 
       final database = AppDatabase(schema.newConnection());
       addTearDown(database.close);
-      await verifier.migrateAndValidate(database, 4);
+      await verifier.migrateAndValidate(database, 5);
 
       final event =
           (await database.select(database.completionEvents).get()).single;
-      expect(event.id, 'e1');
+      expect(event.id, eid('e1'));
       expect(event.done, isTrue);
       expect(event.tappedAtUtcMs, 1794483000000);
       expect(event.utcOffsetMinutes, -300);
       final state = (await database.select(database.dayStates).get()).single;
       expect(
         (state.day, state.done, state.latestEventId),
-        ('2026-11-12', true, 'e1'),
+        ('2026-11-12', true, eid('e1')),
       );
       final setting =
           (await database.select(database.appSettings).get()).single;
@@ -163,7 +164,7 @@ void main() {
     // Read before this build touches the file again: the older build did
     // not lower the version it could not handle.
     final afterOlder = sqlite3.open(databaseFileFor(folder, ownerId).path);
-    expect(afterOlder.select('PRAGMA user_version').single.values.single, 4);
+    expect(afterOlder.select('PRAGMA user_version').single.values.single, 5);
     afterOlder.close();
 
     // This build opens the file again and finds everything.
@@ -229,7 +230,7 @@ void main() {
 
     final check = sqlite3.open(file.path);
     addTearDown(check.close);
-    expect(check.select('PRAGMA user_version').single.values.single, 4);
+    expect(check.select('PRAGMA user_version').single.values.single, 5);
   });
 
   test('an update to version 3 that was cut off before the new version '
@@ -262,6 +263,9 @@ void main() {
       "AND type IN ('table', 'index') AND name NOT LIKE 'sqlite_%'",
     );
     expect(workoutParts, hasLength(7));
+    // Without what later versions added, as version 3 left it.
+    cut.execute('ALTER TABLE completion_events DROP COLUMN chain_length');
+    cut.execute('ALTER TABLE workout_sessions DROP COLUMN superset_places');
     cut.execute('PRAGMA user_version = 2');
     cut.close();
 
@@ -277,7 +281,7 @@ void main() {
 
     final check = sqlite3.open(file.path);
     addTearDown(check.close);
-    expect(check.select('PRAGMA user_version').single.values.single, 4);
+    expect(check.select('PRAGMA user_version').single.values.single, 5);
   });
 
   test('an update to version 4 that was cut off before the new version '
@@ -312,6 +316,8 @@ void main() {
       ),
       hasLength(1),
     );
+    // Without what version 5 added, as version 4 left it.
+    cut.execute('ALTER TABLE completion_events DROP COLUMN chain_length');
     cut.execute('PRAGMA user_version = 3');
     cut.close();
 
@@ -328,7 +334,7 @@ void main() {
 
     final check = sqlite3.open(file.path);
     addTearDown(check.close);
-    expect(check.select('PRAGMA user_version').single.values.single, 4);
+    expect(check.select('PRAGMA user_version').single.values.single, 5);
   });
 
   test(
@@ -348,12 +354,12 @@ void main() {
       }
       old.execute(
         'INSERT INTO completion_events VALUES '
-        "('e1', ?, '2026-11-12', 'devotional', 1, 1, 1794483000000, -300, NULL)",
+        "('${eid('e1')}', ?, '2026-11-12', 'devotional', 1, 1, 1794483000000, -300, NULL)",
         <Object?>[ownerId],
       );
       old.execute(
         'INSERT INTO day_states VALUES '
-        "(?, '2026-11-12', 'devotional', 1, 'e1', 1)",
+        "(?, '2026-11-12', 'devotional', 1, '${eid('e1')}', 1)",
         <Object?>[ownerId],
       );
       old.execute(
@@ -395,7 +401,7 @@ void main() {
 
       final check = sqlite3.open(file.path);
       addTearDown(check.close);
-      expect(check.select('PRAGMA user_version').single.values.single, 4);
+      expect(check.select('PRAGMA user_version').single.values.single, 5);
     },
   );
 }

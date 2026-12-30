@@ -7,14 +7,14 @@ What changed, why, and which issue or decision it addresses:
 - [ ] Firebase/Auth/Firestore/Storage/scoring/private data
 - [ ] Tooling, CI, agent instructions or security settings
 
-## Docs are part of done
-Each page is written as it will be true once this merges. Tick or mark n/a.
-- [ ] My row in `docs/knowledge/WORK.md`, then `python3 tooling/knowledge/work_board.py --check` (the board view and "Do this next" are made where they are read, never committed)
-- [ ] Screen status in `docs/knowledge/PROTOTYPE-PARITY.md`
-- [ ] Feature contract status and test paths under `docs/features/`
-- [ ] `docs/design/DESIGN-SYSTEM.md` for colors, type, spacing or shared widgets
-- [ ] `docs/architecture/SYSTEM.md` or an ADR for a changed boundary or lasting decision
-- [ ] Ran `python3 tooling/knowledge/live_status.py --pull` so the dashboard is current
+## Ready for the maintainer
+
+- Outcome, base and latest reviewed commit
+- Overlapping PRs, dependency order and any open threads this push addresses
+- Decisions needed for specific cases, with links
+- Reversible choices, how to undo them, follow-ups and any material blockers
+- Board row or `docs/knowledge/batch/<slug>.json`, affected cases and evidence
+- Update changed contracts, permissions, design tokens or architecture where applicable
 
 ## Verification (required)
 Commands/tests actually run, plus NOT VERIFIED checks:

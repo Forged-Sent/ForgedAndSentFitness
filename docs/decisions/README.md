@@ -4,6 +4,10 @@ A decision record is one product or process decision of the maintainer, in one f
 
 The generated register on the [documentation site](../development/DOCS-SITE.md#decision-register) lists the records on `main` by status, and the records proposed in open pull requests apart from them.
 
+## Which choices need records
+
+Use the Decide page for consequential product choices. A reversible implementation detail inside approved behavior belongs in the PR under “Choices and follow-ups”. Leave existing open records open for the maintainer. Each affects only its dependent case. Colleagues may suggest options on the existing record PR or through Decide. Search by question and affected feature before creating a file. Keep separate questions in separate files even when answering several in one sitting.
+
 ## The rule
 
 The maintainer's decision of 2026-11-28 (record `2026-11-28-decision-capture-by-pull-request`):

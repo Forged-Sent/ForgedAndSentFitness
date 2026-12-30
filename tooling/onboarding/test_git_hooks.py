@@ -147,6 +147,39 @@ class PrePushHookTest(unittest.TestCase):
                 self.assertEqual(self.flutter_log(), ["analyze ok mobile", "test ok mobile"])
                 self.assertEqual(self.pushed(ref), self.git(checkout, "rev-parse", "HEAD").stdout.strip())
 
+    def test_docs_path_checks_the_whole_pr_and_rename_source(self):
+        cwd = self.first
+        for name in ("ci/path_scope.py", "policy/review_scope.py"):
+            path = cwd / "tooling" / name
+            path.parent.mkdir(parents=True)
+            shutil.copyfile(ROOT / "tooling" / name, path)
+        for name in ("knowledge/check.py", "site/decisions.py", "architecture/build_explorer.py"):
+            path = cwd / "tooling" / name
+            path.parent.mkdir(parents=True)
+            path.write_text(f"print('checked {name}')", encoding="utf-8")
+        code = cwd / "mobile" / "example.dart"
+        code.write_text("example", encoding="utf-8")
+        self.commit(cwd, "Baseline")
+        self.git(cwd, "update-ref", "refs/remotes/origin/main", "HEAD")
+        (cwd / "docs").mkdir()
+        (cwd / "docs" / "guide.md").write_text("guide", encoding="utf-8")
+        self.commit(cwd, "Guide")
+        result = self.push(cwd, "guide")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("checked site/decisions.py", result.stderr + result.stdout)
+        self.assertEqual(self.flutter_log(), [])
+        code.rename(cwd / "docs" / "renamed.md")
+        self.commit(cwd, "Rename from mobile")
+        result = self.push(cwd, "guide")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.flutter_log(), ["analyze ok mobile", "test ok mobile"])
+
+    def test_a_different_local_branch_cannot_target_main(self):
+        result = self.push(self.first, "main")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Pushing to main is forbidden", result.stderr)
+        self.assertIsNone(self.pushed("main"))
+
     def test_a_push_is_refused_when_analyze_fails(self):
         for name, checkout, ref in self.checkouts():
             with self.subTest(checkout=name):
