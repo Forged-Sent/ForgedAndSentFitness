@@ -2,14 +2,17 @@
 kind: decision
 decision_id: 2026-12-05-help-search-button
 title: What does the search button in every page's header do in the first release?
-status: open
-decided_on:
+status: decided
+decided_on: 2026-12-26
 decided_by: maintainer
 recorded_from: the overnight run of 2026-12-05, drafting the proposed contract FNS-010 (help and Ask)
 affects: FNS-010
 supersedes: none
 atlas_item: c-help-search
 code: Help-Q1
+option: A
+proposed_by: sfcsmithc-afk
+answer_number: 221
 ---
 
 ## Question
@@ -42,7 +45,9 @@ Every page's header has a round search button, from v254's layout (decision Q1);
 
 ## Answer
 
-Not answered yet.
+**A.** A search over help that is built, run on the phone: he types a few words, sees up to six answers, and "take me there" opens the page each is about. What he types is not kept and not sent.
+
+Proposed by sfcsmithc-afk in [answer 221](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/221). Accepted by the maintainer on 2026-12-26.
 
 ## Consequences
 
@@ -53,3 +58,5 @@ This record does not decide what help says on each page, and does not approve FN
 ## Source
 
 The Atlas items blocked by `c-help`; the prototype v254 (`openAsk`, `askSearch`, `askGo` in `versions/app-v254.html` on branch `app/v241-bold`), whose behavior is described here and is not decided; the shell's header on `main` (`mobile/lib/src/app/shell_destinations.dart`). Written as an open record by the overnight run of 2026-12-05 (decisions D1 and D4 of that day), branch `claude/contract-help`.
+
+Recorded on 2026-12-26 by the workflow `decision-record.yml` from [answer 221](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/221), which sfcsmithc-afk posted and the maintainer accepted. It is decided only once the pull request that carries this change is merged.

@@ -2,14 +2,17 @@
 kind: decision
 decision_id: 2026-12-06-journal-export
 title: How does he export his journal, and what does the file hold?
-status: open
-decided_on:
+status: decided
+decided_on: 2026-12-26
 decided_by: maintainer
 recorded_from: the overnight run of 2026-12-06, drafting the rest of the journal as a proposed section of FNS-003
 affects: FNS-003, FNS-005, FNS-002, FNS-004
 supersedes: none
 atlas_item: c-journal-export
 code: Journal-Q4
+option: A
+proposed_by: sfcsmithc-afk
+answer_number: 266
 ---
 
 ## Question
@@ -44,7 +47,9 @@ In no choice is an export sent anywhere by the app itself, made without his tap,
 
 ## Answer
 
-Not answered yet.
+**A.** "Export my journal" on the Journal page makes one readable text file of every entry, oldest first, with its date, time, question, tags and words, which he saves or sends with the phone share sheet after a line that the file is not protected.
+
+Proposed by sfcsmithc-afk in [answer 266](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/266). Accepted by the maintainer on 2026-12-26.
 
 ## Consequences
 
@@ -55,3 +60,5 @@ This record does not decide sync or encryption (Q8, FNS-005), what else Settings
 ## Source
 
 Q8 on the Decisions page; FNS-003, item 4 of its open list; FNS-005 (`docs/features/sign-in-own-data-sync/requirements.md`) and the record `2026-11-19-s4a-account-deletion-in-s4a`; the maintainer's D3a of 2026-11-30; the prototype v254 (`drawExportSettings`, `jrShare` in `versions/app-v254.html` on branch `app/v241-bold`), described here and not decided. Written as an open record by the overnight run of 2026-12-06 (decisions D1 and D4 of 2026-12-05), branch `claude/contract-journal`.
+
+Recorded on 2026-12-26 by the workflow `decision-record.yml` from [answer 266](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/266), which sfcsmithc-afk posted and the maintainer accepted. It is decided only once the pull request that carries this change is merged.

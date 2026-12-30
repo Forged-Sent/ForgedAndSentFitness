@@ -1,6 +1,22 @@
 # S4a tasks: sign-in, his own data on his account, sign-out, account deletion
 
-Tasks for [FNS-005](requirements.md), to be carried out once the maintainer approves the contract. **Nothing here is started.** The [design](design.md) says how; the maintainer's answers to W1 to W3 are on the [requirements page](requirements.md#workout-logs-and-his-plan-what-is-decided).
+Tasks for [FNS-005](requirements.md), approved on 2026-12-16. Slices 1 and 3 have landed. See [P19](../../reviews/2026-11-10-prototype-to-flutter/prompts/P19-build-s4a.md) for dependencies. The [design](design.md) says how; the maintainer's answers to W1 to W3 are on the [requirements page](requirements.md#workout-logs-and-his-plan-what-is-decided).
+
+## Session regression cases for slice 2
+
+Exercise these cases against controlled adapters before extending the UI. Check any proposed design against approved FNS-005. A draft design cannot amend the contract. Use one source of session state for agreement, account and file ownership. Test state transitions in code before asking for another review of the design.
+
+| Starting state and event | Assertion |
+|---|---|
+| Fresh install, no agreement, restored auth callback | No protected content or account data is rendered before the required agreements |
+| Local agreement, new identity | The phone agreement cannot satisfy the account agreement |
+| Signed in as A, switch to B while A has a pending write | Close A before opening B. No overlapping files, leaked content or reassigned writes |
+| A callback completes after B takes ownership | Discard the stale result. The screen and writes continue to belong to B |
+| Opening or closing storage fails or hangs | Keep data hidden and prevent a second open. Exercise controlled failure and restart without assuming the first write failed |
+| Interrupted adoption, restart at each durable step | Resume from the recorded state. Verify no duplicates or lost local data |
+| Offline restart, token revoked or sign-out interrupted | Exercise the contract paths separately. Keep each file and outbox bound to its owner |
+
+Retain the existing deletion and two-device requirements. Resolve any conflict with the contract before implementing that particular transition.
 
 ## Before any code
 
@@ -16,8 +32,8 @@ Tasks for [FNS-005](requirements.md), to be carried out once the maintainer appr
 - [x] The known problems K68 to K84, apart from K73, are fixed as their picks say (K72's exit from a second refusal is an open record, `2026-12-11-fns-005-k72-a-second-terms-record-refused`), on the maintainer's decision D14 (record `2026-12-11-d14-fns-005-k68-to-k84-fixed-k73-an-open-record`); K73 is the open record `2026-12-11-fns-005-k73-sync-after-a-terms-record-refused-for-good`, and stays listed until he answers it. Each fixed one has its row in the [review history](requirements.md#review-history).
 - [x] The known problems K44, K47 to K57, K59 and K60 to K67 are fixed as their picks say (K59's fix went beyond its pick: K73), on the maintainer's decision D13 of 2026-12-10 (record `2026-12-10-d13-fns-005-k44-to-k67-fixed-as-their-picks-say`); no pick needed a product choice it does not name, so no open record was written. Each has its row in the [review history](requirements.md#review-history).
 - [x] The maintainer answered the open records for K46 and M3 on 2026-12-10, in his decision D10 (record `2026-12-10-d10-fns-005-k46-a-accepted-limit-and-m3-a`): K46 is choice A and kept as an accepted limit, under [Accepted limits](requirements.md#accepted-limits); M3 is choice A, and K58 is fixed as it says, with its row in the [review history](requirements.md#review-history).
-- [ ] Every problem still listed under [Known problems](requirements.md#known-problems-in-this-draft) on the requirements page is fixed or set aside by the maintainer.
-- [ ] The maintainer approves this contract. `status` and `approved_by` on the requirements page are changed by him or on his recorded decision, not by an agent.
+- [x] Every problem still listed under [Known problems](requirements.md#known-problems-in-this-draft) on the requirements page is fixed or set aside by the maintainer: K85 to K99 set aside on 2026-12-16 by his decision D15, to be fixed as their picks say in the slices; K72 and K73 decided, choice A each.
+- [x] The maintainer approves this contract. `status` and `approved_by` on the requirements page are changed by him or on his recorded decision, not by an agent: approved on his decision D15 of 2026-12-16 (record `2026-12-16-d15-fns-005-approved-k85-to-k99-fixed-in-the-slices`), once its pull request is merged.
 - [x] A prompt for building S4a exists: [P19](../../reviews/2026-11-10-prototype-to-flutter/prompts/P19-build-s4a.md), Build S4a. It stops at its first step until this contract reads approved. [P09](../../reviews/2026-11-10-prototype-to-flutter/prompts/P09-S4-implement-identity-groups-board.md) was written for the whole of S4 and must not be run as written.
 - [ ] `firebase-security-review` is run on the rules table and the two Functions' checks before they are implemented, and again on the implementation.
 

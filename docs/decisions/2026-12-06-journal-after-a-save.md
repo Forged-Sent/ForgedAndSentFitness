@@ -2,14 +2,17 @@
 kind: decision
 decision_id: 2026-12-06-journal-after-a-save
 title: After he saves a new entry from the pen, what does he see?
-status: open
-decided_on:
+status: decided
+decided_on: 2026-12-26
 decided_by: maintainer
 recorded_from: the overnight run of 2026-12-06, drafting the rest of the journal as a proposed section of FNS-003, from the Codex review of pull request 134
 affects: FNS-003
 supersedes: none
 atlas_item: c-journal-saved
 code: Journal-Q2
+option: A
+proposed_by: sfcsmithc-afk
+answer_number: 264
 ---
 
 ## Question
@@ -35,7 +38,9 @@ As FNS-003 was approved, a new entry saved from the pen or from "New entry" take
 
 ## Answer
 
-Not answered yet.
+**A.** A saved card on the entry page: the start of what he wrote, that only he can read it, and Write another, My journal and Done.
+
+Proposed by sfcsmithc-afk in [answer 264](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/264). Accepted by the maintainer on 2026-12-26.
 
 ## Consequences
 
@@ -46,3 +51,5 @@ This record does not decide the box under the reading (approved), tags or prayer
 ## Source
 
 FNS-003 (`design.md`, differences from the prototype: "After saving an entry from the pen he lands on the Journal page"); the prototype v254 (`openJournal` in `versions/app-v254.html` on branch `app/v241-bold`), described here and not decided. Found by the Codex review of pull request 134 and written as an open record by the overnight run of 2026-12-06 (decisions D1 and D4 of 2026-12-05), branch `claude/contract-journal`.
+
+Recorded on 2026-12-26 by the workflow `decision-record.yml` from [answer 264](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/264), which sfcsmithc-afk posted and the maintainer accepted. It is decided only once the pull request that carries this change is merged.

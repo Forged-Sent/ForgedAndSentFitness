@@ -96,10 +96,25 @@ class Fixture(unittest.TestCase):
     def screen(self, result, ident):
         return next(s for s in result["screens"] if s["id"] == ident)
 
-    def run_on(self, platform, kind, quote, covers=("today",)):
+    def run_on(self, platform, kind, quote, covers=("today",), revision="a"*40, keys=("date", "ring")):
+        extra = {}
+        if kind == "phone":
+            for item, key in zip(self.raw["screens"][1]["items"], ("date", "ring")):
+                item["caseId"] = key
+            extra = dict(revision=revision, cases=list(keys), osVersion="17")
+            quote = f"2026-12-01 | phone | {platform} | A device | 17 | {revision} | pass | {','.join(keys)}"
+            self.write(f"docs/{platform}.md", quote + "\n")
         self.raw["deviceRuns"].append({
             "id": f"{platform}-{kind}", "date": "2026-12-01", "platform": platform, "kind": kind, "device": "A device",
-            "result": "pass", "covers": list(covers), "evidence": [{"path": "docs/runs.md", "contains": quote}]})
+            **extra, "result": "pass", "covers": list(covers), "evidence": [
+                {"path": f"docs/{platform}.md" if kind == "phone" else "docs/runs.md", "contains": quote}]})
+
+    def close_item(self, **fields):
+        proof = "PASS | quality/ci | " + "a"*40
+        self.write("docs/runs.md", proof)
+        self.raw["release"][0]["items"][0].update(
+            state="closed", basis="recorded", revision="a"*40,
+            evidence=[{"path": "docs/runs.md", "contains": proof}], **fields)
 
 
 class CountingTests(Fixture):
@@ -117,6 +132,34 @@ class CountingTests(Fixture):
         self.assertEqual(result["prompts"][0]["completion"]["percent"], 100)
         self.assertIsNone(result["prompts"][1]["completion"])
         self.assertLess(self.screen(result, "today")["progress"]["built"]["percent"], 100)
+
+    def test_relabelled_virtual_run_does_not_earn_credit(self):
+        self.run_on("android", "emulator", "Ran on an emulator.")
+        self.raw["deviceRuns"][0]["kind"] = "phone"
+        with self.assertRaisesRegex(ValueError, "revision"):
+            self.build()
+
+    def test_unrelated_cases_and_revisions_get_no_credit(self):
+        self.run_on("android", "phone", "", keys=("date",))
+        self.run_on("ios", "phone", "")
+        self.assertEqual(self.build()["totals"]["verified"]["done"], 1)
+        self.raw["deviceRuns"].pop()
+        self.run_on("ios", "phone", "", revision="b"*40)
+        self.assertEqual(self.build()["totals"]["verified"]["done"], 0)
+
+    def test_release_fails_closed_on_blocker_or_incomplete_work(self):
+        for props in ({"blockedBy": ["sign-in-contract"]}, {"work": ["Recovery"]}):
+            with self.subTest(props=props):
+                self.raw["release"][0]["items"][0].pop("blockedBy", None)
+                self.close_item(**props)
+                with self.assertRaisesRegex(ValueError, "cannot close"):
+                    self.build(strict=False)
+
+    def test_a_requirement_or_board_row_alone_cannot_prove_completion(self):
+        self.raw["release"][0]["items"][0].update(state="closed", basis="recorded",
+            revision="a"*40, work=["Core slice"], evidence=[{"path": "docs/design.md"}])
+        with self.assertRaisesRegex(ValueError, "quoted result"):
+            self.build()
 
     def test_verified_needs_a_real_android_phone_and_a_real_iphone(self):
         self.run_on("android", "emulator", "Ran on an emulator.")
@@ -144,6 +187,15 @@ class CountingTests(Fixture):
                                                   tests=[{"path": "mobile/page_test.dart", "contains": "shows the date"}])
         launch = self.screen(self.build(), "launch")
         self.assertEqual((launch["progress"]["tested"]["done"], launch["tests"]), (1, ["mobile/page_test.dart"]))
+
+    def test_pilot_includes_planned_features_and_requires_matching_proof(self):
+        from build_explorer import release_gaps
+        self.close_item()
+        flow = self.build()
+        gaps = release_gaps(flow, "pilot", "a"*40)
+        self.assertTrue(any(g.startswith("sign-in:") for g in gaps))
+        self.assertFalse(any(g.startswith("quality/ci:") for g in gaps))
+        self.assertTrue(any(g.startswith("quality/ci:") for g in release_gaps(flow, "pilot", "b"*40)))
 
     def test_release_counts_pilot_and_public_items_apart(self):
         self.raw["release"][0]["items"].append({"id": "store", "label": "Store listing", "state": "open", "scope": "public",
@@ -364,20 +416,20 @@ class DriftTests(Fixture):
     def test_a_stale_device_run_earns_nothing(self):
         self.run_on("android", "phone", "Ran on a Pixel 9")
         self.run_on("ios", "phone", "Ran on an iPhone 17")
-        self.write("docs/runs.md", "Ran on a Pixel 9 on 2026-12-01.\n")
+        self.write("docs/ios.md", "unavailable")
         result, messages = self.drift()
         self.assertEqual((result["totals"]["verified"]["done"], len(messages)), (0, 1))
 
     def test_a_closed_release_item_reopens_when_its_proof_goes_stale(self):
         item = self.raw["release"][0]["items"][0]
-        item.update(state="closed", evidence=[{"path": "docs/runs.md", "contains": "Ran on an emulator."}])
+        self.close_item()
         self.assertEqual(self.build()["totals"]["releasePilot"]["done"], 1)
         self.write("docs/runs.md", "Nothing.\n")
         result, _ = self.drift()
         self.assertEqual((result["totals"]["releasePilot"]["done"], result["release"][0]["items"][0]["claimed"]), (0, "closed"))
 
     def test_a_closed_release_item_reopens_when_its_work_board_row_is_gone(self):
-        self.raw["release"][0]["items"][0].update(state="closed", basis="recorded", work=["Core slice"])
+        self.close_item(work=["Core slice"])
         self.assertEqual(self.build()["totals"]["releasePilot"]["done"], 1)
         self.write(WORK, BOARD.format(rows="| Recovery | **Decision needed** | Decide |\n"))
         result, messages = self.drift()

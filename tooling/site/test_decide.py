@@ -367,10 +367,23 @@ class TierPageTests(unittest.TestCase):
         self.assertLess(self.page.index('<p id="decide-rule">'), self.page.index("## Start here"))
         self.assertIn("holds up the next build &#40;now S4a, FNS-005&#41;", self.page.replace(JOINER, ""))
 
+    def test_the_page_has_a_place_to_jump_to_a_code(self):
+        self.assertIn('<div id="decide-jump"></div>', self.page)
+        script = (HERE / "decide.inline.js").read_text(encoding="utf-8")
+        self.assertIn("byId('decide-jump')", script)
+
+    def test_a_short_name_is_the_record_id_in_words(self):
+        name = lambda ident: decide.short_name({"id": ident})  # noqa: E731
+        self.assertEqual(name("2026-12-06-today-mission-complete"), "Today mission complete")
+        self.assertEqual(name("2026-12-06-workout-personal-records"), "Workout personal records")
+        self.assertEqual(name("2026-12-10-fns-005-k30-refusal-of-an-id-ahead"), "FNS-005 K30 refusal of an id ahead")
+        self.assertEqual(name("2026-11-30-s4a-w1-two-phones-change-one-workout"), "S4a W1 two phones change one workout")
+        self.assertEqual(name("atlas-c-fuel"), "")
+
     def test_start_here_lists_needed_now_then_next_with_code_and_tier(self):
         start = self.page[self.page.index("## Start here"):self.page.index("## Needed now")]
         self.assertLess(start.index(f'href="#{W1}"'), start.index(f'href="#{FUEL}"'))
-        self.assertIn("S4a-W1</a> · <strong>Needed now</strong> · Does a PR count when two phones change one workout? Its",
+        self.assertIn("S4a-W1</a> · <em>Which phone wins</em> · <strong>Needed now</strong> · Does a PR count when two phones change one workout? Its",
                       start.replace(JOINER, ""))
         self.assertIn("Its answer alone frees 2 items", start.replace(JOINER, "").replace("&#46;", "."))
         self.assertNotIn(AREA, start)
@@ -384,9 +397,9 @@ class TierPageTests(unittest.TestCase):
         self.assertIn("## Needed now · 1", self.page)
 
     def test_every_card_shows_its_tier_and_code_as_a_badge(self):
-        self.assertIn(f'<p id="tier-{W1}"><strong>Needed now</strong> · S4a-W1</p>', card(self.page, W1))
+        self.assertIn(f'<p id="tier-{W1}"><strong>Needed now</strong> · S4a-W1 · <em>Which phone wins</em></p>', card(self.page, W1))
         # Not stored yet, so marked: only a stored code is fixed.
-        self.assertIn(f'<p id="tier-{FUEL}"><strong>Next</strong> · Fuel-Q1 &#40;provisional&#41;</p>', card(self.page, FUEL))
+        self.assertIn(f'<p id="tier-{FUEL}"><strong>Next</strong> · Fuel-Q1 &#40;provisional&#41; · <em>What fuel logs</em></p>', card(self.page, FUEL))
         self.assertIn(f'<p id="tier-{AREA}"><strong>Later</strong></p>', card(self.page, AREA))
 
     def test_an_area_note_says_so_and_offers_no_post_button(self):
@@ -703,27 +716,85 @@ class PendingTests(unittest.TestCase):
                                          "status": "approved"}}
         self.enterContext(patch.object(decide.question_source, "load", side_effect=lambda root: copy.deepcopy(data)))
 
-    def test_an_open_record_in_a_pull_request_shows_in_its_tier_and_cannot_be_answered(self):
+    def test_an_open_record_in_a_pull_request_shows_in_its_tier_and_can_be_answered(self):
         view = decide.view(ROOT, pending_snapshot(pr_with(176), pr_with(172)))
         self.assertEqual([(q["id"], q["tier"], q["numbers"]) for q in view["pending"]], [(PENDING_ID, "now", [172, 176])])
         page = decide.page(view)
         now, nxt = page.index("## Needed now · "), page.index("## Next · ")
-        self.assertLess(now, page.index("### Still being written · 1"))
+        self.assertLess(now, page.index("### Wording not approved yet · 1"))
         self.assertLess(page.index(f'<section id="{PENDING_ID}">'), nxt)
         self.assertEqual(page.count(f'<section id="{PENDING_ID}">'), 1)
         shown = card(page, PENDING_ID)
-        self.assertNotIn(f'<div id="post-{PENDING_ID}">', shown)
+        # The same choices and Post place as a card from main, so the page's script gives it a form.
+        self.assertIn(f'<div id="post-{PENDING_ID}">', shown)
+        self.assertIn(f'<ul id="options-{PENDING_ID}">', shown)
+        self.assertIn(f'<li id="opt-{PENDING_ID}--A">', shown)
+        self.assertIn(f'<em id="pick-{PENDING_ID}--A">Claude&#39;s recommendation</em>', shown)
+        self.assertIn(f'<p id="quiet-{PENDING_ID}">', shown)
         self.assertIn("/pull/172\">#172</a>, <a href=\"https://github.com/Forged-Sent/ForgedAndSentFitness/pull/176", shown)
-        self.assertIn("Claude&#39;s recommendation", shown)
-        self.assertIn("1 more is still being written.", page)
+        self.assertIn("1 more is worded in a proposed change Chad has not approved yet. They can be answered too.", page)
         self.assertEqual(view["open"], 2)
+
+    def test_an_answer_to_a_question_in_a_pull_request_is_counted_and_shown(self):
+        answers = [answer(9101, "fixture-anders", PENDING_ID, "A. The terms page, with a line that his file is safe.", "Yes."),
+                   answer(9102, "fixture-bjorn", PENDING_ID, "C. Something the record never offered.")]
+        view = decide.view(ROOT, {"answers": answers, "pull_requests": [pr_with(176)]})
+        question = view["pending"][0]
+        self.assertEqual([(a["number"], a["key"]) for a in question["answers"]], [(9101, "A")])
+        shown = card(decide.page(view), PENDING_ID)
+        self.assertIn(f'<div id="think-{PENDING_ID}">', shown)
+        self.assertIn("fixture-anders", shown)
+        self.assertIn("Chad: accept this after approving #176", shown)
+        self.assertNotIn("fixture-bjorn", shown)
+        # Chad cannot record it until its record is on main, so it is not in his list of answers to accept.
+        self.assertEqual(view["waiting"], [])
+
+    def test_a_card_lists_the_words_it_uses_with_what_they_mean(self):
+        record = PENDING_RECORD.replace("The file is closed and the terms page waits.",
+                                        "Under R2 an id that is not a lowercase UUID waits.")
+        pr = {"number": 175, "documents": {f"docs/decisions/{PENDING_ID}.md": record.format(ident=PENDING_ID, status="open")}}
+        view = decide.view(ROOT, {"answers": [], "pull_requests": [pr]})
+        view["terms"] = decide.glossary.load(ROOT)
+        shown = card(decide.page(view), PENDING_ID)
+        words = shown[shown.index(f'<details id="words-used-{PENDING_ID}" open>'):]
+        self.assertIn("<strong>R2</strong>: rule R2.", words)
+        self.assertIn("<strong>UUID</strong>: universally unique identifier.", words)
+        self.assertIn("Under rule R2 an id that is not a lowercase universally unique identifier &#40;UUID&#41; waits", shown)
+
+    def test_a_question_in_a_pull_request_shows_the_code_it_would_be_given(self):
+        view = decide.view(ROOT, pending_snapshot(pr_with(176)))
+        question = view["pending"][0]
+        self.assertRegex(question["code"], r"^S4a-Q\d+$")
+        self.assertFalse(question["codeStored"])
+        # Never a code a card from main shows, stored or provisional.
+        main = {code for code in (decide.code_rules.assign(decide.code_rules.load(ROOT),
+                                                           decide.code_rules.contract_paths(ROOT)).values())
+                for code in [code["code"]] if code}
+        self.assertNotIn(question["code"], main)
+        shown = card(decide.page(view), PENDING_ID)
+        self.assertIn(f'<p id="tier-{PENDING_ID}"><strong>Needed now</strong> · {question["code"]} &#40;provisional&#41; · <em>What the terms page shows</em></p>', shown)
+
+    def test_a_pull_request_never_takes_a_code_a_card_from_main_shows(self):
+        main = decide.code_rules.assign(decide.code_rules.load(ROOT), decide.code_rules.contract_paths(ROOT))
+        taken = sorted(c["code"] for c in main.values() if c["code"])[0]
+        early = "2026-01-01-an-early-question"
+        record = PENDING_RECORD.format(ident=early, status="open").replace("affects: FNS-005", f"affects: FNS-005\ncode: {taken}")
+        view = decide.view(ROOT, {"answers": [], "pull_requests": [{"number": 9, "documents": {f"docs/decisions/{early}.md": record}}]})
+        question = view["pending"][0]
+        self.assertNotEqual(question["code"], taken)
+        self.assertRegex(question["code"], r"^S4a-Q\d+$")
+
+    def test_main_wins_over_a_pull_request_for_the_same_id(self):
+        view = decide.view(ROOT, {"answers": [answer(9103, "fixture-anders", W1, OPTION_A)], "pull_requests": [pr_with(1, ident=W1)]})
+        self.assertEqual(view["pending"], [])
+        self.assertEqual([a["number"] for c in view["cards"] if c["id"] == W1 for a in c["answers"]], [9103])
 
     def test_what_main_already_has_or_a_pull_request_decides_is_not_shown_again(self):
         view = decide.view(ROOT, pending_snapshot(pr_with(1, ident=W1), pr_with(2, status="decided"),
                                                   pr_with(3, path="docs/decisions/README.md"),
                                                   {**pr_with(4), "proposal_error": "could not be read"}))
         self.assertEqual(view["pending"], [])
-        self.assertNotIn("still being written", decide.page(view))
+        self.assertNotIn("Wording not approved yet", decide.page(view))
 
     def test_contracts_waiting_for_approval_come_first_with_the_next_builds_on_top(self):
         view = decide.view(ROOT, pending_snapshot())

@@ -2,14 +2,17 @@
 kind: decision
 decision_id: 2026-12-05-fns-004-add-a-set-and-supersets
 title: Are the two additions to FNS-004, adding or removing a set and supersets drawn as one group, approved for the pilot?
-status: open
-decided_on:
+status: decided
+decided_on: 2026-12-26
 decided_by: maintainer
 recorded_from: the overnight run of 2026-12-05, from the Atlas item fns-004-additions
 affects: FNS-004
 supersedes: none
 atlas_item: fns-004-additions
 code: Workout-Q2
+option: A
+proposed_by: sfcsmithc-afk
+answer_number: 225
 ---
 
 ## Question
@@ -42,7 +45,9 @@ Two things were built after the maintainer approved the workout contract FNS-004
 
 ## Answer
 
-Not answered yet.
+**A.** Approve both additions as written.
+
+Proposed by sfcsmithc-afk in [answer 225](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/225). Accepted by the maintainer on 2026-12-26.
 
 ## Consequences
 
@@ -53,3 +58,5 @@ Approving this record does not approve the contract by itself. After the answer 
 ## Source
 
 The two sections of `docs/features/workout-logging/feature.md` headed "Proposed addition, written after the approval": "add or remove a set" and "supersets drawn as one group", including their "Limits, stated plainly", from which choice B's two changes are taken; and the two work-board rows. Written as an open record by the overnight run of 2026-12-05 (decision D1 of that day), branch `claude/open-questions-seven`, for the Atlas item `fns-004-additions`.
+
+Recorded on 2026-12-26 by the workflow `decision-record.yml` from [answer 225](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/225), which sfcsmithc-afk posted and the maintainer accepted. It is decided only once the pull request that carries this change is merged.

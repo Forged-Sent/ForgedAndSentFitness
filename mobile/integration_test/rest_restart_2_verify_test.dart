@@ -91,6 +91,28 @@ void main() {
     ).read(restAlertsProvider).allowed();
     await dragToTop(tester, scrollableOf(WorkoutPage));
     final off = find.byKey(const ValueKey<String>('fs-rest-alerts-off'));
+    // At larger text sizes the page's top can fill the screen even with the
+    // page at its top, and the list has not built the rows below it. The
+    // list is moved until the line "Started ..." is on the screen: the line
+    // about rest alerts, when the page shows it, stands directly below it.
+    // At the default size this does nothing.
+    final started = find.byKey(
+      const ValueKey<String>('fs-workout-row-started'),
+    );
+    await reachOnWorkoutPage(
+      tester,
+      started,
+      what: 'the line "Started ..."',
+      fromTop: true,
+    );
+    if (largerText(tester)) {
+      // "Started ..." at the top of the list's window, so the row after it
+      // is on the screen and built: on the iPhone SE at 3.12 times the
+      // window is about 236 points tall, and with "Started ..." at its foot
+      // the list had not built the next row at all.
+      await Scrollable.ensureVisible(tester.element(started));
+      await tester.pumpAndSettle();
+    }
     await waitFor(
       tester,
       () => off.evaluate().isNotEmpty == !allowed,
@@ -103,6 +125,27 @@ void main() {
       expect(
         find.descendant(of: off, matching: find.text(restAlertsOffNotice)),
         findsOneWidget,
+      );
+      if (largerText(tester)) {
+        // Found where it belongs: the row right after "Started ...".
+        expect(
+          tester.getRect(off).top,
+          closeTo(tester.getRect(started).bottom, 0.5),
+          reason: 'the line "Rest alerts are off" directly below "Started"',
+        );
+      }
+    } else if (largerText(tester)) {
+      // Where the list is taller than the screen, not finding the line
+      // where the list stands is not enough: it must be nowhere on it,
+      // under its key or in its words.
+      await expectNowhereOnWorkoutPage(
+        tester,
+        find.byWidgetPredicate(
+          (Widget widget) =>
+              widget.key == const ValueKey<String>('fs-rest-alerts-off') ||
+              (widget is Text && widget.data == restAlertsOffNotice),
+        ),
+        what: 'the line "Rest alerts are off"',
       );
     }
     // ignore: avoid_print

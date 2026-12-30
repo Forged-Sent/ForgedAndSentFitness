@@ -208,18 +208,56 @@ def _source_sha_problem(root: Path, sha: str, cache: dict[str, str | None]) -> s
 # Only areas a machine can judge are listed; the rest is in the PR template.
 DOC_RULES = (
     (("mobile/lib/", "firebase/", "functions/"), "docs/knowledge/WORK.md",
-     "update your row on the work board to its after-merge state in the same pull request"),
+     "update your row or add a docs/knowledge/batch/<slug>.json note"),
     (("mobile/lib/src/design/",), "docs/design/DESIGN-SYSTEM.md",
      "record the tokens or components you changed on the design system page in the same pull request"),
 )
 
 
-def doc_rule_problems(changed: list[str]) -> list[str]:
+BATCH = "docs/knowledge/batch/"
+
+
+def batch_note(root: Path, path: str) -> dict:
+    """A single pending board update. It grants no test or release credit."""
+    if not re.fullmatch(BATCH + r"[a-z0-9][a-z0-9-]{2,90}\.json", path):
+        raise ValueError("use a unique short slug.json")
+    source = root / path
+    if (source.is_symlink() or not source.resolve().is_relative_to(root.resolve())
+            or not source.is_file() or source.stat().st_size > 4096):
+        raise ValueError("expected a small regular file inside this checkout")
+    value = json.loads(source.read_text(encoding="utf-8"))
+    if not isinstance(value, dict) or set(value) != {"row", "change", "evidence", "next"} or not all(
+            isinstance(v, str) and v.strip() and v.isprintable() for v in value.values()):
+        raise ValueError("expected single-line row, change, evidence and next strings")
+    return value
+
+
+def pending_update(root: Path, changed: list[str], issues: list[str]) -> bool:
+    paths = [path for path in changed if path.startswith(BATCH)]
+    if not paths:
+        return False
+    base = canonical_base(root)
+    added = _git(root, "diff", "--no-renames", "--diff-filter=A", "--name-only",
+                 f"{base}...HEAD", "--", BATCH) if base else None
+    fresh = set(added.stdout.splitlines()) if added and not added.returncode else set()
+    for path in paths:
+        if not (root / path).exists() and BOARD in changed:
+            continue  # remove consumed notes in the reconciliation PR
+        try:
+            if path not in fresh:
+                raise ValueError("add a new note or reconcile it with WORK.md")
+            batch_note(root, path)
+        except (OSError, ValueError) as exc:
+            issues.append(f"{path}: {exc}")
+    return bool(fresh.intersection(paths))
+
+
+def doc_rule_problems(changed: list[str], pending: bool = False) -> list[str]:
     """Problems for a set of changed paths; pure, so it is easy to test."""
     problems = []
     for prefixes, page, action in DOC_RULES:
         touched = [path for path in changed if path.startswith(prefixes)]
-        if touched and page not in changed:
+        if touched and page not in changed and not (pending and page == BOARD):
             problems.append(f"{touched[0]} changed but {page} did not: {action}")
     return problems
 
@@ -250,7 +288,7 @@ def board_branch_problems(changed: list[str], branch: str | None, board: str) ->
         return []
     if re.search(r"(?<![\w./-])" + re.escape(branch) + r"(?![\w./-])", board):
         return [f"branch {branch} is named on the work board but {BOARD} did not change: update "
-                f"its row to its after-merge state in the same pull request, then run "
+                f"its row or add a new batch note, then run "
                 f"{work_board.COMMAND}"]
     return []
 
@@ -264,7 +302,7 @@ def changed_since_base(root: Path) -> list[str] | None:
         merge_base = _git(root, "merge-base", base, "HEAD")
         if merge_base.returncode:
             return None
-        diff = _git(root, "diff", "--name-only", f"{merge_base.stdout.strip()}..HEAD")
+        diff = _git(root, "diff", "--no-renames", "--name-only", f"{merge_base.stdout.strip()}..HEAD")
     except FileNotFoundError:
         return None
     return None if diff.returncode else [line for line in diff.stdout.splitlines() if line]
@@ -366,9 +404,10 @@ def validate_feature_contracts(root: Path, errors: list[str]) -> None:
 def main() -> int:
     issues = validate(ROOT)
     changed = changed_since_base(ROOT) or []
-    issues += doc_rule_problems(changed)
+    pending = pending_update(ROOT, changed, issues)
+    issues += doc_rule_problems(changed, pending)
     board = ROOT / BOARD
-    issues += board_branch_problems(changed, current_branch(ROOT),
+    issues += board_branch_problems([] if pending else changed, current_branch(ROOT),
                                     board.read_text(encoding="utf-8") if board.is_file() else "")
     for issue in issues:
         print("ERROR: " + issue)
