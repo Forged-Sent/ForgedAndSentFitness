@@ -2024,8 +2024,18 @@ void main() {
       // He picks the squat up again.
       final row = tester.getSize(_orderBlock(2)).height;
       final drag = await tester.startGesture(tester.getCenter(_orderHandle(1)));
-      await drag.moveBy(const Offset(0, 8));
+      await drag.moveBy(const Offset(0, 22));
       await tester.pump();
+      await tester.pump(const Duration(milliseconds: 280));
+      expect(
+        find.ancestor(
+          of: _orderHandle(1),
+          matching: find.byWidgetPredicate(
+            (w) => w is Material && w.elevation == 6,
+          ),
+        ),
+        findsOneWidget,
+      );
 
       // While he holds it, the first save fails: the page goes back to the
       // order the store holds, with the squat first again.
@@ -2072,8 +2082,18 @@ void main() {
       await tester.pumpAndSettle();
       // The squat is second now, and he picks it up.
       final drag = await tester.startGesture(tester.getCenter(_orderHandle(1)));
-      await drag.moveBy(const Offset(0, 8));
+      await drag.moveBy(const Offset(0, 22));
       await tester.pump();
+      await tester.pump(const Duration(milliseconds: 280));
+      expect(
+        find.ancestor(
+          of: _orderHandle(1),
+          matching: find.byWidgetPredicate(
+            (w) => w is Material && w.elevation == 6,
+          ),
+        ),
+        findsOneWidget,
+      );
       workouts.failWrites = true;
       workouts.release();
       await tester.pump();

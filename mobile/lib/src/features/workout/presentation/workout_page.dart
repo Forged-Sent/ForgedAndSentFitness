@@ -195,6 +195,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
   /// one short row each, an exercise or a superset, which he drags by its
   /// handle. From the tap on "Reorder" until "Done".
   bool _reordering = false;
+  final _orderListKey = GlobalKey<SliverReorderableListState>();
 
   /// The block he is dragging by its handle: its first exercise, where it
   /// stood when he picked it up, and how many orders he had asked for by
@@ -606,7 +607,11 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
     // failed has taken it from there while he held it, and he has moved
     // nothing since: a move he made meanwhile stands.
     if (insertAt == picked.place || insertAt == picked.place + 1) {
-      if (picked.asked == _writes.ordersAsked(session.id)) {
+      if (picked.asked == _writes.ordersAsked(session.id) &&
+          _placeOf(session, picked.id) != picked.place) {
+        // Flutter sends no onReorderItem for a same-slot drop. End its
+        // animation before retrying the order a failed save rolled back.
+        _orderListKey.currentState?.cancelReorder();
         _moveRow(picked.id, picked.place);
       }
       return;
@@ -1288,6 +1293,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
   /// guess which of the two it was told.
   Widget _orderList(List<List<SessionExercise>> blocks, FsColors colors) {
     return SliverReorderableList(
+      key: _orderListKey,
       itemCount: blocks.length,
       onReorderStart: (int place) => _pickUp(place, blocks[place].first.id),
       onReorderEnd: _letGo,
