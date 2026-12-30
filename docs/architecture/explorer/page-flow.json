@@ -1,7 +1,7 @@
 {
   "schema": 2,
   "prototypeRecipes": "docs/architecture/explorer/prototype-recipes.json",
-  "methodology": "Built = scope items that exist in the Flutter app, out of every item listed. Tested = built items that name a test of their own: a test file in a linked contract's verified_tests record, and a line of it quoted here. A screen having tests earns its items nothing, and no test is re-run by this page. Verified = tested items on a screen with a recorded passing run on a real Android phone and a real iPhone. Release = release checklist items closed. Every item counts the same; nothing is weighted by effort or time. Unbuilt work stays in the count, and an item leaves it only by a recorded decision (see Archived). These are counts of recorded facts at this revision. They are not an estimate and not permission to release.",
+  "methodology": "Built = scope items that exist in the Flutter app, out of every item listed. Tested = built items that name a test of their own: a test file in a linked contract's verified_tests record, and a line of it quoted here. A screen having tests earns its items nothing, and no test is re-run by this page. Verified = tested cases with recorded passes on a real Android phone and a real iPhone at the same source revision. Release = release checklist items closed. Every item counts the same; nothing is weighted by effort or time. Unbuilt work stays in the count, and an item leaves it only by a recorded decision (see Archived). These are counts of recorded facts at this revision. They are not an estimate and not permission to release.",
   "groups": [
     {
       "id": "start",
@@ -1888,7 +1888,7 @@
       "label": "P19 · Build S4a",
       "path": "docs/reviews/2026-11-10-prototype-to-flutter/prompts/P19-build-s4a.md",
       "kind": "implement",
-      "workItem": "Build S4a: waits on FNS-005's approval",
+      "workItem": "Build S4a from approved FNS-005",
       "note": "For S4a, from FNS-005, approved on 2026-12-16 (decision D15): ten slices, one pull request each, tests first, in the emulator only. It replaces P09 for S4a. Slice 1, the Firestore rules of a man's own data and their emulator tests, was built on 2026-12-09 before the approval, under the maintainer's decision D2 of 2026-12-08, and checked against the approved contract on 2026-12-16."
     },
     {
@@ -7450,7 +7450,7 @@
           "scope": "pilot",
           "basis": "recorded",
           "waitingOn": "agent-build",
-          "nextAction": "Add a CI lane that draws and compares them on one operating system.",
+          "nextAction": "Verify the Windows comparison on the hosted runner and record the candidate result.",
           "work": [
             "CI checks the golden images"
           ],
@@ -7466,7 +7466,7 @@
           "scope": "pilot",
           "basis": "recorded",
           "waitingOn": "agent-build",
-          "nextAction": "Today it runs only on a workstation, when someone runs it.",
+          "nextAction": "Verify the Android restart pair on the hosted emulator and record the candidate result.",
           "work": [
             "The restart test runs in CI"
           ],
@@ -7652,6 +7652,7 @@
     }
   ],
   "tooling": [
+    "Overnight development and review",
     "Decide page: every open question, fully explained, most urgent first",
     "The Decide page's check takes an apostrophe in a choice",
     "Seven questions written as open records",

@@ -288,5 +288,38 @@ class FeatureSourceShaGitTest(unittest.TestCase):
             self.assertTrue(any("cannot verify source_sha" in e for e in validate(self.root)))
 
 
+class BatchTests(unittest.TestCase):
+    def test_only_new_complete_notes_can_replace_a_board_edit(self):
+        from check import BATCH, pending_update
+        import json
+        import subprocess
+        import tempfile
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as tmp, patch.dict("os.environ", {BASE_REF_ENV: "main"}):
+            root = Path(tmp)
+            def git(*args):
+                subprocess.run(["git", "-c", "user.name=Test", "-c", "user.email=test@example.invalid",
+                                *args], check=True, cwd=root, capture_output=True)
+            git("init", "-b", "main")
+            git("commit", "--allow-empty", "-m", "baseline")
+            git("switch", "-c", "feature")
+            path = BATCH + "train-rest.json"
+            note = root / path
+            note.parent.mkdir(parents=True)
+            note.write_text(json.dumps(dict(row="Train", change="Rest", evidence="Test", next="Review")))
+            git("add", path)
+            git("commit", "-m", "add")
+            issues = []
+            self.assertTrue(pending_update(root, [path], issues))
+            self.assertEqual(issues, [])
+            self.assertEqual(doc_rule_problems(["mobile/lib/main.dart"], True), [])
+            self.assertEqual(len(doc_rule_problems(["mobile/lib/src/design/x.dart"], True)), 1)
+            note.write_text("{}")
+            pending_update(root, [path], issues)
+            self.assertTrue(issues)
+            git("branch", "-f", "main", "HEAD")
+            self.assertFalse(pending_update(root, [path], []))
+
+
 if __name__ == "__main__":
     unittest.main()
