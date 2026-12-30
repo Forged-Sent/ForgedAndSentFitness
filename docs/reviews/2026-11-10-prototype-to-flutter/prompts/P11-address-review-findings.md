@@ -30,35 +30,32 @@ Read first, in this order:
 1. AGENTS.md (and mobile/AGENTS.md for any Flutter work).
 2. docs/reviews/2026-11-10-prototype-to-flutter/01-DECISIONS.md
    - The "Your answers" table holds my decisions. Use them exactly as written.
-   - Any answer that still contains TODO is unanswered. If this task needs
-     it, stop and ask me. Do not choose for me.
+   - Check later records in docs/decisions on main. Name unresolved
+     dependencies and continue with independent cases. Never infer an answer.
    - The "Run settings" table holds the SDK version, branches and paths.
 
 PR #<<FILL: PR number>> has review findings. Address them once, on the same
 branch.
 
 1. List every finding and say for each: fix, or disagree with a reason.
-   Wait for my go-ahead on that list.
+   Apply the AGENTS.md review bar. Continue with in-scope fixes.
 2. Fix the confirmed defects with the smallest change. Add or correct the
    test that would have caught each one.
 3. Do not widen the scope and do not refactor unrelated code.
 4. Re-run the checks and paste the output.
 
-If the next review still has findings, stop and wait for me. Do not start
-a second round on your own.
+Check the fixes once. Include a focused independent risk review for
+sensitive work. List residual findings, their evidence and consequences.
+Park only the affected PR if material defects remain. Continue the next
+authorized task. No automatic repeat review.
 
 Rules for this task:
-- One focused branch and one PR. Never commit to main. Do not push; tell me
-  when it is ready and I will authorize the push.
+- One focused branch and one PR. Follow AGENTS.md for authorized fixes
+  to open threads. Without explicit authorization leave changes local.
 - No new tooling, checkers, templates, ADRs or status pages unless listed
   under Deliver.
-- Docs are part of done. In this same PR, update your row in
-  docs/knowledge/WORK.md and every page AGENTS.md lists under "Docs are
-  part of done" for what you changed, each written as it will be true once
-  the PR merges. Never hand-write PR or CI state.
-- When the PR is open or updated, run
-  python3 tooling/knowledge/live_status.py --pull
-  so my Obsidian dashboard is current.
+- Keep tests and changed requirements with the fix. Use a direct board
+  update or a batch note per AGENTS.md. Refresh the dashboard once per batch.
 - Report: files changed, every command you ran with its real output, and
   anything you did not run labelled NOT VERIFIED.
 ```

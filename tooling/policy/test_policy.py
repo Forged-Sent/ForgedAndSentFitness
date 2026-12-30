@@ -21,7 +21,7 @@ PATHS = [
     "tooling/versions.json",
     "tooling/macos/common.sh", "tooling/windows/setup-developer.ps1",
     "tooling/windows/setup.ps1",
-    ".vscode/settings.json", "mobile/pubspec.lock",
+    ".vscode/settings.json", "mobile/pubspec.lock", ".claude/settings.overnight.json",
     "docs/development/REPOSITORY-SECURITY.md",
     "mobile/lib/main.dart", "mobile/lib/src/firebase/forged_firebase_runtime.dart",
     "tooling/windows/run-emulator-app.ps1",
@@ -164,6 +164,15 @@ class PolicyTests(unittest.TestCase):
             "hooks": [{"type": "command", "command": "firebase login --no-localhost"}]
         }]}}))
         self.assert_violation("Claude project hooks are forbidden")
+
+    def test_overnight_cannot_grant_more_or_drop_a_denial(self):
+        path = self.root / ".claude/settings.overnight.json"
+        original = json.loads(path.read_text())
+        for key, value in (("allow", ["Bash(*)"]), ("deny", []), ("defaultMode", "bypassPermissions")):
+            profile = copy.deepcopy(original)
+            profile["permissions"][key] = value
+            path.write_text(json.dumps(profile))
+            self.assert_violation("Unexpected overnight permissions")
 
     def test_claude_allow_permission_is_rejected(self):
         path = self.root / ".claude/settings.local.json"

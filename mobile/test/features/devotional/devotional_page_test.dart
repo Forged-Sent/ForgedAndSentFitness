@@ -16,6 +16,7 @@ import 'package:forged_and_sent/src/features/devotional/presentation/devotional_
 import 'package:forged_and_sent/src/features/today/domain/completion_event.dart';
 import 'package:forged_and_sent/src/features/today/presentation/today_page.dart';
 
+import '../../support/event_ids.dart';
 import '../../support/fs_test_support.dart';
 
 const LocalDate _nov10 = LocalDate(2026, 11, 10);
@@ -85,6 +86,17 @@ Future<void> _choose(WidgetTester tester, String translation) async {
   await tester.pumpAndSettle();
   await tester.tap(find.widgetWithText(FsButton, translation));
   await tester.pumpAndSettle();
+}
+
+/// A store that answers as if a held event named the id [named].
+class _IdTakenRepository extends TestDayRepository {
+  _IdTakenRepository({required this.named});
+
+  final String named;
+
+  @override
+  Future<RecordOutcome> record(CompletionEvent event) async =>
+      event.id == named ? RecordOutcome.idNamed : await super.record(event);
 }
 
 void main() {
@@ -1003,6 +1015,37 @@ void main() {
         );
       },
     );
+  });
+
+  testWidgets('a tap whose id another event already has, or names, is not '
+      'called saved; the next tap is', (tester) async {
+    CompletionEvent other(String id, {String? replaces}) => CompletionEvent(
+      id: id,
+      ownerId: 'local-test',
+      day: _nov10,
+      item: DayItems.workout,
+      done: true,
+      tappedAtUtc: DateTime.utc(2026, 11, 10, 12),
+      utcOffset: Duration.zero,
+      replacesEventId: replaces,
+    );
+    // The app's first id in a test is e1, then e2, then e3.
+    final days = _IdTakenRepository(named: eid('e2'));
+    await days.record(other(eid('e1')));
+    final app = await pumpApp(tester, store: testStore(days: days));
+    await openDevotional(tester);
+    await scrollReaderToEnd(tester);
+    for (var tap = 0; tap < 2; tap++) {
+      await tester.tap(amenButton);
+      await tester.pumpAndSettle();
+      expect(find.byType(DevotionalPage), findsOneWidget);
+      expect(find.text('That did not save. Try again.'), findsOneWidget);
+      expect((await app.savedDay(tester, _nov10)).isDone(_devotional), isFalse);
+    }
+    await tester.tap(amenButton);
+    await tester.pumpAndSettle();
+    expect(find.byType(TodayPage), findsOneWidget);
+    expect((await app.savedDay(tester, _nov10)).isDone(_devotional), isTrue);
   });
 
   testWidgets('a save that fails says so, checks nothing, and can be retried', (

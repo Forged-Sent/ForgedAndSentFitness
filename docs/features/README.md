@@ -1,5 +1,16 @@
 # Risk-based feature contracts
 
+## Keep ordinary changes short
+
+Target two pages or less for an ordinary feature. Use the existing metadata and four sections.
+
+1. Outcome and boundaries, including the user-visible acceptance case.
+2. Data and access table with owner, reader, writer, storage and deletion.
+3. Failure table with event, expected behavior, recovery and what must never change.
+4. Test names and evidence, including refusals where applicable.
+
+Link to existing rules and decision records once. Keep review history in the PR. For high-risk work retain the required approved three files and use these sections across them. A page target never removes a failure case, required test or access rule.
+
 This directory holds **approved product intent**, not evidence that a feature already works. The maintainer decides product behavior. Agents may draft proposals, but may not promote a feature to approved, change scoring/privacy semantics, or infer rules from the HTML prototype.
 
 ## Choose the smallest useful contract
