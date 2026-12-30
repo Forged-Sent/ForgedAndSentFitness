@@ -2,14 +2,17 @@
 kind: decision
 decision_id: 2026-12-06-steps-typed-and-read
 title: When he has typed a step count and the phone has one too, which counts?
-status: open
-decided_on:
+status: decided
+decided_on: 2026-12-26
 decided_by: maintainer
 recorded_from: the overnight run of 2026-12-06, drafting the proposed contract FNS-021 (steps and health data), from the Codex reviews of pull request 139
 affects: FNS-021
 supersedes: none
 atlas_item: c-steps-which
 code: Steps-Q6
+option: A
+proposed_by: sfcsmithc-afk
+answer_number: 233
 ---
 
 ## Question
@@ -42,7 +45,9 @@ If the app reads his steps from the phone's health store (record `2026-12-06-hea
 
 ## Answer
 
-Not answered yet.
+**A.** The phone count stands; typing is offered only when reading is off or the phone found no steps that day.
+
+Proposed by sfcsmithc-afk in [answer 233](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/233). Accepted by the maintainer on 2026-12-26.
 
 ## Consequences
 
@@ -53,3 +58,5 @@ This record does not decide what is read, kept, seen or scored, and it does not 
 ## Source
 
 The prototype v254 (`derive` keeps the higher of the stored and the read count; `refreshHealth`, `openSteps`; in `versions/app-v254.html` on branch `app/v241-bold`), described here and not decided. Found by the Codex reviews of pull request 139 and written as an open record by the overnight run of 2026-12-06 (decisions D1 and D4 of 2026-12-05), branch `claude/contract-steps`.
+
+Recorded on 2026-12-26 by the workflow `decision-record.yml` from [answer 233](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/233), which sfcsmithc-afk posted and the maintainer accepted. It is decided only once the pull request that carries this change is merged.

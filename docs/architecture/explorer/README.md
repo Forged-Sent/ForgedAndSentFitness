@@ -65,7 +65,7 @@ The site is an **explainable source inventory**, not a complete language-server,
 - To refresh locally: `python3 tooling/architecture/build_explorer.py --write`.
 - To validate model-file references: `python3 tooling/architecture/build_explorer.py --check`.
 - When creating a new architectural boundary, update `docs/architecture/SYSTEM.md`, `docs/architecture/explorer/model.json`, and (for lasting decisions) an ADR in the same PR.
-- When changing Dart imports or function declarations, also refresh `docs/architecture/CODE-MAP.md` using `python3 tooling/architecture/generate.py --write` as already enforced by CI.
+- Run `python3 tooling/architecture/generate.py --write` for a local Flutter inventory. Only the landing page belongs in Git.
 - The `architecture-atlas` CI job builds the site and uploads a preview artifact. Required `ci-gate` fails if generation or validation fails.
 
 ## Hosting
@@ -203,7 +203,7 @@ The page prints these; it works none of them out. `tooling/decide/effects.py` bu
 
 - **Built:** scope items that exist in the Flutter app, out of every item listed for the finished app.
 - **Tested:** built items that name a test of their own: a test file in the `verified_tests` frontmatter of a contract linked to the screen or to the item, and a quoted line of that file (the test's name, or the comment at its assertion). A screen having tests earns its items nothing. This is a record that a test of that behavior exists and was run once; nothing is re-run, and nobody has judged how well the test covers the behavior.
-- **Verified:** tested items on a screen with a recorded passing run on a real Android phone **and** a real iPhone. Emulator and simulator runs are shown and earn nothing.
+- **Verified:** the same tested case passed on a physical Android phone and iPhone on one revision. Record each case separately. See [candidate evidence](../../development/OVERNIGHT.md#candidate-evidence).
 - **Release:** release checklist items closed. The headline counts the pilot build, which needs every item except those marked public release only.
 
 Every item counts the same. Nothing is weighted by effort or time, so 26% built does not mean a quarter of the work is done. Unbuilt work stays in the count; an item leaves it only when the maintainer archives it, and archived items are listed with the reason. The numbers are counts of recorded facts at one revision. They are not an estimate and not permission to release.

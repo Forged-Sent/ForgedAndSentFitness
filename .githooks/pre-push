@@ -1,6 +1,11 @@
 #!/bin/sh
 set -eu
 branch="$(git branch --show-current)"
+updates=$(cat)
+if printf '%s\n' "$updates" | grep -q ' refs/heads/main '; then
+  echo "Pushing to main is forbidden." >&2
+  exit 1
+fi
 if [ "$branch" = main ]; then
   echo "Main is protected. Use fs-share from a feature branch." >&2
   exit 1
@@ -18,6 +23,21 @@ if [ "${FS_REQUIRE_AI_REVIEW:-0}" = "1" ]; then
   else
     echo "Python 3 is required for FS_REQUIRE_AI_REVIEW=1." >&2
     exit 1
+  fi
+fi
+# Read exactly the refs Git is about to push. Missing history, a mixed
+# update or an unavailable classifier takes the full Flutter path below.
+if [ -f tooling/ci/path_scope.py ]; then
+  if command -v python3 >/dev/null 2>&1; then
+    set -- python3
+  else
+    set -- py -3
+  fi
+  if printf '%s\n' "$updates" | "$@" tooling/ci/path_scope.py --docs-push; then
+    "$@" tooling/knowledge/check.py
+    "$@" tooling/site/decisions.py
+    "$@" tooling/architecture/build_explorer.py --check
+    exit 0
   fi
 fi
 if command -v flutter >/dev/null 2>&1; then

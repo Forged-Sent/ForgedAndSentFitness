@@ -10,16 +10,16 @@ from path_scope import classify
 class ClassificationTests(unittest.TestCase):
     def test_prototype_only_skips_expensive_build_lanes(self):
         self.assertEqual(classify(["index.html", "versions/app-v183.html", "seed/lifts.json", "dev/mock-claude.js"]),
-                         {"windows": False, "mobile": False, "mac": False, "prototype": True})
+                         {"windows": False, "mobile": False, "mac": False, "prototype": True, "rules": False})
 
     def test_prototype_docs_do_not_trigger_builds(self):
         self.assertEqual(classify(["README.md", "docs/architecture-notes.md"]),
-                         {"windows": False, "mobile": False, "mac": False, "prototype": False})
+                         {"windows": False, "mobile": False, "mac": False, "prototype": False, "rules": False})
 
     def test_design_docs_with_mockups_do_not_trigger_builds(self):
         self.assertEqual(classify(["docs/design/sign-in.md", "docs/design/sign-in-mockup.html",
                                    "docs/design/sign-in-mockup.png", "docs/diagrams/flow.svg"]),
-                         {"windows": False, "mobile": False, "mac": False, "prototype": False})
+                         {"windows": False, "mobile": False, "mac": False, "prototype": False, "rules": False})
 
     def test_html_outside_docs_design_still_fails_safe(self):
         for path in ("docs/other/page.html", "docs/design/tool.js", "planning/mock.html"):
@@ -51,7 +51,7 @@ class ClassificationTests(unittest.TestCase):
         self.assertTrue(mac["mac"])
         self.assertFalse(mac["windows"] or mac["mobile"] or mac["prototype"])
 
-    NO_PLATFORM_JOB = {"windows": False, "mobile": False, "mac": False, "prototype": False}
+    NO_PLATFORM_JOB = {"windows": False, "mobile": False, "mac": False, "prototype": False, "rules": False}
 
     def test_decision_record_and_atlas_page_flow_run_no_platform_job(self):
         # The shape of #135: one record and the Atlas's page-flow.json.
@@ -138,7 +138,7 @@ class ClassificationTests(unittest.TestCase):
         self.assertFalse(is_lightweight_path("dev/make_preview.py"))
         v = classify(["dev/make_preview.py", "dev/patches/repair.py"])
         self.assertEqual(v, {"windows": False, "mobile": False,
-                             "mac": False, "prototype": True})
+                             "mac": False, "prototype": True, "rules": False})
 
     def test_dev_firebase_policy_triggers_full_matrix(self):
         self.assertTrue(all(classify(["dev/firebase/storage-lifecycle.json"]).values()))

@@ -9,6 +9,7 @@ import 'package:forged_and_sent/src/features/today/presentation/today_page.dart'
 import 'package:forged_and_sent/src/features/workout/domain/workout_plan.dart';
 import 'package:forged_and_sent/src/features/workout/presentation/train_page.dart';
 
+import '../../support/event_ids.dart';
 import '../../support/fs_test_support.dart';
 
 const List<String> _inactive = <String>[
@@ -203,7 +204,7 @@ void main() {
       const LocalDate(2026, 11, 10),
       DayItems.devotional,
     );
-    expect(events.map((e) => e.id), <String>['e1']);
+    expect(events.map((e) => e.id), <String>[eid('e1')]);
     expect(events.single.done, isTrue);
     expect(events.single.ownerId, 'local-test');
   });
@@ -455,7 +456,7 @@ void main() {
       await tester.runAsync(
         () => app.store.days.record(
           CompletionEvent.complete(
-            id: 'done-on-a-rest-day',
+            id: eid('rest-day'),
             ownerId: app.ownerId,
             item: DayItems.workout,
             tappedAt: DateTime(2026, 11, 14, 8),

@@ -2,14 +2,17 @@
 kind: decision
 decision_id: 2026-12-05-rally-call-box
 title: Does posting in Rally check Today's Rally Call box, and which posts count?
-status: open
-decided_on:
+status: decided
+decided_on: 2026-12-26
 decided_by: maintainer
 recorded_from: the overnight run of 2026-12-05, drafting the proposed contract FNS-012 (Rally)
 affects: FNS-012, FNS-002, FNS-006
 supersedes: none
 atlas_item: c-rally-box
 code: Rally-Q2
+option: A
+proposed_by: sfcsmithc-afk
+answer_number: 228
 ---
 
 ## Question
@@ -42,7 +45,9 @@ Today has a Rally Call box ("Post in the thread today"), not active yet. In the 
 
 ## Answer
 
-Not answered yet.
+**A.** Yes, once a day, for any post or reply he writes, confirmed by the server from the post; deleting the post later does not uncheck it.
+
+Proposed by sfcsmithc-afk in [answer 228](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/228). Accepted by the maintainer on 2026-12-26.
 
 ## Consequences
 
@@ -51,3 +56,5 @@ What waits on it: "Whether posting checks the Rally Call box" on the Rally scree
 ## Source
 
 The prototype v254 (`submitPost`, the share and "Own it" posts, `seed/tasks.json` `t_comms` on `main`), described here and not decided; review journey J5 in `07-ARCHITECTURE.md`; Q5; the S4b stub (FNS-006) for B2. Written as an open record by the overnight run of 2026-12-05 (decisions D1 and D4 of that day), branch `claude/contract-rally`.
+
+Recorded on 2026-12-26 by the workflow `decision-record.yml` from [answer 228](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/228), which sfcsmithc-afk posted and the maintainer accepted. It is decided only once the pull request that carries this change is merged.

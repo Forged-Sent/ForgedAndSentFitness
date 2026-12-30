@@ -4,8 +4,8 @@ Tasks for [FNS-011](requirements.md), to be carried out once the maintainer appr
 
 1. **Water, private, with export and erase.** The Fuel tables and their migration; the water bar with +8, -8 and a typed amount, and the goal as record `2026-12-05-fuel-water-goal` says; Fuel data in the manual export and removed when he erases the phone's data, with a test that an ordinary sign-out keeps it; close-and-reopen test on a real SQLite file; a test that nothing from Fuel leaves the phone, reaches a log, or changes anything a group can read.
 2. **Today's boxes**, as record `2026-12-05-fuel-today-boxes` is answered, with Today's tests and golden images.
-3. **Fasting today**, if record `2026-12-05-fuel-first-release` keeps it: one switch per date, private; what it does to Today's boxes as record `2026-12-05-fuel-today-boxes` says, with a test for it.
-4. **Food**, only if the first-release record includes it: the food log, with numbers from where record `2026-12-05-fuel-food-source` says, and targets as record `2026-12-05-fuel-calorie-targets` says.
+3. **Fasting today** (record `2026-12-05-fuel-first-release`, D): one switch per date, private; what it does to Today's boxes as record `2026-12-05-fuel-today-boxes` says, with a test for it.
+4. **Food** (record `2026-12-05-fuel-first-release`, D): the food log with daily totals, macro bars, copy day and the 7-day chart, with numbers from where record `2026-12-05-fuel-food-source` says; targets worked out from his age, height, weight and activity with a floor and the doctor line, as record `2026-12-05-fuel-calorie-targets` decided (B), those body numbers kept on the phone, with tests for the floor and for the line beside the target.
 5. **Export and erase** for each later table, in the pull request that adds it.
 6. Each step updates the parity row, this contract's status fields and the Atlas items in the same pull request.
 

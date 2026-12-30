@@ -2,14 +2,17 @@
 kind: decision
 decision_id: 2026-12-06-workout-coach-voice
 title: Does the program's guidance speak as a named coach?
-status: open
-decided_on:
+status: decided
+decided_on: 2026-12-16
 decided_by: maintainer
 recorded_from: the overnight run of 2026-12-06, drafting the rest of the workout area as proposed sections of FNS-004 and the proposed contract FNS-020
 affects: FNS-004, FNS-020
 supersedes: none
 atlas_item: c-workout-coach
 code: Workout-Q13
+option: B
+proposed_by: Chadillac12
+answer_number: 205
 ---
 
 ## Question
@@ -42,7 +45,9 @@ The program carries written guidance in `seed/`: for each day's theme a brief, a
 
 ## Answer
 
-Not answered yet.
+**B.** As the prototype: Coach Gideon, with his badge and his verse, on the workout page, the exercise page and "New to the gym".
+
+The maintainer's own answer, [answer 205](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/205), given on 2026-12-16.
 
 ## Consequences
 
@@ -53,3 +58,5 @@ This record does not decide weight advice (record `2026-12-06-workout-weight-adv
 ## Source
 
 `seed/workout-themes.json` (`brief`, `purpose`, `notes`, `warmup`, `finisher`) and `seed/movements.json` (`cue`, `howTo`); Q7 on the Decisions page; FNS-007 in pull request #109; the work-board row "Hero photograph's origin and licence"; the prototype v254 (`COACH_LABEL`, `coachBrief`, `coachSection`, `openGymBasics`, `drawVideoPage` in `versions/app-v254.html` on branch `app/v241-bold`), described here and not decided. Written as an open record by the overnight run of 2026-12-06 (decisions D1 and D4 of 2026-12-05), branch `claude/contract-workout-area`.
+
+Recorded on 2026-12-16 by the workflow `decision-record.yml` from [answer 205](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/205), which the maintainer posted himself. It is decided only once the pull request that carries this change is merged.

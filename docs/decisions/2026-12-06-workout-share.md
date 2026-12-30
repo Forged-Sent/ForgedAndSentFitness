@@ -2,14 +2,17 @@
 kind: decision
 decision_id: 2026-12-06-workout-share
 title: After he finishes a workout, can he share it, and where?
-status: open
-decided_on:
+status: decided
+decided_on: 2026-12-26
 decided_by: maintainer
 recorded_from: the overnight run of 2026-12-06, drafting the rest of the workout page as a proposed section of FNS-004
 affects: FNS-004, FNS-012
 supersedes: none
 atlas_item: c-workout-share
 code: Workout-Q17
+option: B
+proposed_by: sfcsmithc-afk
+answer_number: 261
 ---
 
 ## Question
@@ -44,7 +47,9 @@ In every choice that shares, the image and the card hold only these: the title t
 
 ## Answer
 
-Not answered yet.
+**B.** As A, and "Post to Rally" once Rally has posts, showing him the card and his message before anything is sent.
+
+Proposed by sfcsmithc-afk in [answer 261](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/261). Accepted by the maintainer on 2026-12-26.
 
 ## Consequences
 
@@ -55,3 +60,5 @@ This record does not decide anything about Rally itself, Instagram (Q1) or point
 ## Source
 
 FNS-004 ("Nothing leaves his phone"); Q1 on the Decisions page; FNS-012 (`docs/features/rally/requirements.md`) and its records; the prototype v254 (`openWorkoutShare`, `openWorkoutImage`, `openShare` in `versions/app-v254.html` on branch `app/v241-bold`), described here and not decided. Written as an open record by the overnight run of 2026-12-06 (decisions D1 and D4 of 2026-12-05), branch `claude/contract-workout-area`.
+
+Recorded on 2026-12-26 by the workflow `decision-record.yml` from [answer 261](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/261), which sfcsmithc-afk posted and the maintainer accepted. It is decided only once the pull request that carries this change is merged.
