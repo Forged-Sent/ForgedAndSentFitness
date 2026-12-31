@@ -191,10 +191,15 @@ class WorkoutPage extends ConsumerStatefulWidget {
     super.key,
     required this.day,
     required this.onBack,
+    this.sessionId,
     this.finishNow,
     this.onWriteAbout,
     this.wroteAboutIt,
   });
+
+  /// One workout of [day] by its id, when the day has more than one; null
+  /// for the workout the day shows.
+  final String? sessionId;
 
   /// The local day the page is for. A session belongs to the day it was
   /// started on.
@@ -221,6 +226,28 @@ class WorkoutPage extends ConsumerStatefulWidget {
 }
 
 class _WorkoutPageState extends ConsumerState<WorkoutPage> {
+  /// What this page asks for: the workout it was opened by, or what the day
+  /// shows, or, once [_byId] is true, the workout it shows.
+  WorkoutKey get _key =>
+      WorkoutKey(widget.day, widget.sessionId ?? (_byId ? _shown : null));
+
+  /// The id of the workout this page shows: the first one it was drawn with.
+  /// The page stays on it, whatever else the day comes to hold: a later
+  /// workout of the same day, from his other phone, never takes the place of
+  /// the one he is logging, finishing or reading. Null until a workout is
+  /// drawn, and again if that one is no longer in the store.
+  String? _shown;
+
+  /// True once the day shows another workout than [_shown]. From then on the
+  /// page asks for [_shown] by its id. Until then it asks for the day's, so
+  /// a page whose day never holds a second workout reads nothing twice.
+  bool _byId = false;
+
+  /// What the page was last drawn with for [_shown]. It stays drawn while
+  /// the workout is read by its id for the first time, so the boxes keep
+  /// the keyboard and what he is typing.
+  WorkoutView? _drawn;
+
   bool _busy = false;
 
   /// The summary says that an entry about the workout was saved. Said until
@@ -312,7 +339,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
   );
 
   WorkoutViewModel get _model =>
-      ref.read(workoutViewModelProvider(widget.day).notifier);
+      ref.read(workoutViewModelProvider(_key).notifier);
 
   /// The session's queue of changes, which outlives this page. Taken when
   /// the page opens, in [initState]: it is still needed when the page is
@@ -332,13 +359,51 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
     _writes.removing.addListener(_removingChanged);
     _scroll.addListener(_checkTold);
     _lifecycle;
-    ref.listenManual<AsyncValue<WorkoutView>>(
-      workoutViewModelProvider(widget.day),
+    _listen();
+    _opened = true;
+  }
+
+  ProviderSubscription<AsyncValue<WorkoutView>>? _listening;
+
+  /// Follows the workout this page asks for: see [_key].
+  void _listen() {
+    _listening?.close();
+    _listening = ref.listenManual<AsyncValue<WorkoutView>>(
+      workoutViewModelProvider(_key),
       (AsyncValue<WorkoutView>? previous, AsyncValue<WorkoutView> next) =>
           _loaded(next.value),
       fireImmediately: true,
     );
-    _opened = true;
+  }
+
+  /// [_key] changed while the page was being drawn.
+  void _listenAfterThisFrame() =>
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _listen();
+      });
+
+  /// The workout the page showed is gone, and everything the page knew of it
+  /// goes with it: another takes its place with nothing of it to say.
+  void _releaseSession() {
+    _shown = null;
+    _drawn = null;
+    _failuresTakenFor = null;
+    _finished = null;
+    _unsaved.clear();
+    _told.clear();
+    _forgetPickedUp();
+    _reordering = false;
+    _sayWrote = false;
+    _needsFixing = const <String>{};
+  }
+
+  /// Whether what the page asks for now says that [_shown] is not in the
+  /// store any more.
+  bool _shownIsGone(AsyncValue<WorkoutView> state) {
+    final view = state.value;
+    return widget.sessionId == null &&
+        view != null &&
+        (_byId ? view.notFound : view.session == null);
   }
 
   /// Set at the end of [initState]: from then on a change to [_unsaved]
@@ -348,11 +413,12 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
   /// The id of the workout whose earlier failures this page has taken.
   String? _failuresTakenFor;
 
-  /// The workout this page shows, as the view model holds it now, or null.
-  String? get _sessionId => _session?.id;
+  /// The workout this page shows, or the one it is about to show, or null.
+  String? get _sessionId =>
+      _shown ?? ref.read(workoutViewModelProvider(_key)).value?.session?.id;
 
   WorkoutSession? get _session =>
-      ref.read(workoutViewModelProvider(widget.day)).value?.session;
+      ref.read(workoutViewModelProvider(_key)).value?.session;
 
   /// Each time the page's workout is loaded or changes. The first time it
   /// shows a workout, the page takes the changes to its sets that failed
@@ -360,6 +426,10 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
   /// told about. Then "Finish now", if it opened the page.
   void _loaded(WorkoutView? view) {
     final session = view?.session;
+    // The first workout the page hears of is the one it shows. Another
+    // workout of the day: the page stays on its own, and takes nothing of
+    // the other.
+    if (session != null && session.id != (_shown ??= session.id)) return;
     if (session != null) {
       final blocks = exerciseBlocks(session);
       _places.value = <String, int>{
@@ -441,7 +511,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
       return;
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _finish(at: request.tappedAt, sessionId: request.sessionId);
+      if (mounted) _finish(request.sessionId, at: request.tappedAt);
     });
   }
 
@@ -486,7 +556,10 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
   /// says so. Writes are stored in the order they were made, so the last
   /// answer for a change is the answer for what he entered last.
   void _track(String change, Future<bool> write) {
+    final of = _shown;
     final answer = write.then((bool saved) {
+      // The workout it was made in is gone from this page: see [_letGo].
+      if (of != _shown) return;
       // A second failure of the same change changes nothing on the page,
       // but it is drawn again all the same: see [_told].
       if (mounted && (_mark(change, saved: saved) || !saved)) setState(() {});
@@ -569,13 +642,14 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
     // Every box goes back to showing what is stored: the rows after this
     // one move up.
     FocusManager.instance.primaryFocus?.unfocus();
+    final of = _shown;
     final removal = _model.removeSet(exercise, set.id);
     _track(
       removalChange(set.id),
       removal.then((SetRemoval outcome) => outcome != SetRemoval.failed),
     );
     final outcome = await removal;
-    if (!mounted) return;
+    if (!mounted || _shown != of) return;
     // Something he typed in it before did not save, perhaps on an earlier
     // opening of this page: the row was kept for it, and the page says so.
     _takeEarlierFailures();
@@ -623,10 +697,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
       setState(() => _reordering = false);
       return;
     }
-    final session = ref
-        .read(workoutViewModelProvider(widget.day))
-        .value
-        ?.session;
+    final session = _session;
     if (_setUnsaved ||
         _busy ||
         session == null ||
@@ -659,10 +730,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
   /// the list. The move is made now, so it is kept whatever he does next.
   void _letGo(int insertAt) {
     final picked = _pickedUp;
-    final session = ref
-        .read(workoutViewModelProvider(widget.day))
-        .value
-        ?.session;
+    final session = _session;
     final isDown = _isDown;
     _pickedUp = null;
     _isDown = false;
@@ -703,10 +771,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
   /// go of comes down that is not the order drawn, but the block still goes
   /// the way he asked, and past one other.
   void _moveBy(String id, _Move move) {
-    final session = ref
-        .read(workoutViewModelProvider(widget.day))
-        .value
-        ?.session;
+    final session = _session;
     if (session == null) return;
     final place = _placeOf(session, id);
     if (place < 0) return;
@@ -728,10 +793,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
   /// back to the last order that was. A block that stands there already is not
   /// moved: nothing is stored, so nothing is said to be.
   void _moveRow(String id, int to) {
-    final session = ref
-        .read(workoutViewModelProvider(widget.day))
-        .value
-        ?.session;
+    final session = _session;
     if (session == null || _placeOf(session, id) == to) return;
     _track(orderChange, _model.moveBlock(id, to));
   }
@@ -829,7 +891,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
       if (mounted) {
         setState(() {
           _busy = false;
-          _mark(_startChange, saved: false);
+          if (_shown == null) _mark(_startChange, saved: false);
         });
       }
       return;
@@ -838,7 +900,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
     // Decision Q11: the prayer comes first, and "Not now" starts nothing.
     final amen = await showWorkoutPrayer(context, library.prayerLines);
     if (!mounted) return;
-    if (!amen) {
+    if (!amen || _shown != null) {
       setState(() => _busy = false);
       return;
     }
@@ -846,6 +908,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
     if (!mounted) return;
     setState(() {
       _busy = false;
+      if (_shown != null) return;
       _weekChanged = outcome == StartOutcome.weekChanged;
       _mark(_startChange, saved: outcome != StartOutcome.failed);
     });
@@ -870,11 +933,18 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
       view.heldOn == null &&
       (view.planDay?.startable ?? false);
 
-  /// [at] is the finish time where Finish was tapped elsewhere ("Finish
-  /// now" on Train); else it is the moment the workout is finished. With a
-  /// [sessionId], as "Finish now" gives, nothing but that workout is
-  /// finished.
-  Future<void> _finish({DateTime? at, String? sessionId}) async {
+  /// [tappedOn] is the id of the workout the Finish button was drawn for:
+  /// the one on screen when he tapped, or the one "Finish now" on Train was
+  /// tapped for. It is the one checked and finished, whatever the day shows
+  /// by then. On a page opened by an id it is that id. It is not read again
+  /// at the tap: a later workout of the same day can reach the view model a
+  /// moment before the page is drawn again.
+  ///
+  /// [at] is when he tapped, where that was elsewhere; else it is now.
+  Future<void> _finish(String tappedOn, {DateTime? at}) async {
+    // When he tapped: the time the workout is finished at, however long
+    // the saves and the check before it take.
+    final tappedAt = at ?? ref.read(clockProvider).now();
     if (_busy) return;
     // The keyboard closes with the boxes: what the box he was in shows
     // from here on is what is stored.
@@ -884,12 +954,16 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
       _finishing = true;
     });
     try {
-      await _finishNow(at: at, sessionId: sessionId);
+      await _finishNow(tappedOn, tappedAt);
     } finally {
       // Whichever way it ended. After a finish that was stored the boxes
       // stay closed until the page is redrawn with the summary: see
       // [_boxesClosed].
-      if (mounted) setState(() => _finishing = false);
+      if (mounted)
+        setState(() {
+          _finishing = false;
+          _busy = false;
+        });
     }
   }
 
@@ -903,22 +977,22 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
       _finished == session.id ||
       _writes.finishing.value.contains(session.id);
 
-  Future<void> _finishNow({DateTime? at, String? sessionId}) async {
+  Future<void> _finishNow(String tappedOn, DateTime tappedAt) async {
     // A workout is locked as the store holds it, so two things come first.
     // Every set he entered has to be stored: one the store does not hold
     // would be lost for good. And the check below is made on the session
     // read from the store after his last change. The copy this page draws
     // from is redrawn a moment after a write, so it can be a change behind.
-    final tapped = _sessionId;
     WorkoutSession? session;
     int revision;
     do {
       revision = await _settleWrites();
       if (!mounted) {
         // He left before it was finished: the next opening says so.
-        _writes.failedFor(tapped, _finishChange);
+        _writes.failedFor(tappedOn, _finishChange);
         return;
       }
+      if (tappedOn != _shown) return;
       if (_saves.changedSince(revision)) continue;
       _takeEarlierFailures();
       if (_unsaved.any(_isSetChange)) {
@@ -926,11 +1000,11 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
         return;
       }
       try {
-        session = await _model.storedSession();
+        session = await _model.storedSession(tappedOn);
       } catch (_) {
         // What would be locked could not be read, so nothing is finished.
-        _writes.failedFor(tapped, _finishChange);
-        if (!mounted) return;
+        _writes.failedFor(tappedOn, _finishChange);
+        if (!mounted || tappedOn != _shown) return;
         setState(() {
           _busy = false;
           _mark(_finishChange, saved: false);
@@ -939,14 +1013,13 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
         return;
       }
       if (!mounted) {
-        _writes.failedFor(tapped, _finishChange);
+        _writes.failedFor(tappedOn, _finishChange);
         return;
       }
       // He typed while the store was being read: wait for that too.
+      if (tappedOn != _shown) return;
     } while (_saves.changedSince(revision));
-    if (session == null ||
-        session.finished ||
-        (sessionId != null && session.id != sessionId)) {
+    if (session == null || session.finished) {
       setState(() => _busy = false);
       return;
     }
@@ -963,7 +1036,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
           ],
         ),
       );
-      if (!mounted) return;
+      if (!mounted || tappedOn != _shown) return;
       if (keep != true) {
         setState(() => _busy = false);
         return;
@@ -978,7 +1051,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
         context,
         builder: (BuildContext context) => _FinishCheckDialog(check: check),
       );
-      if (!mounted) return;
+      if (!mounted || tappedOn != _shown) return;
       setState(() {
         _busy = false;
         _needsFixing = <String>{for (final issue in check.fixes) issue.setId};
@@ -990,15 +1063,15 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
         context,
         builder: (BuildContext context) => _FinishCheckDialog(check: check),
       );
-      if (!mounted) return;
+      if (!mounted || tappedOn != _shown) return;
       if (anyway != true) {
         setState(() => _busy = false);
         return;
       }
     }
     final finishing = session.id;
-    final saved = await _model.finish(at: at, sessionId: sessionId);
-    if (!mounted) return;
+    final saved = await _model.finish(finishing, tappedAt);
+    if (!mounted || tappedOn != _shown) return;
     setState(() {
       _busy = false;
       _mark(_finishChange, saved: saved);
@@ -1079,8 +1152,30 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
 
   @override
   Widget build(BuildContext context) {
-    final state = ref.watch(workoutViewModelProvider(widget.day));
-    final view = state.value;
+    var state = ref.watch(workoutViewModelProvider(_key));
+    if (_shown != null && _shownIsGone(state)) {
+      // Discarded, on Train: the page shows what the day shows.
+      _releaseSession();
+      if (_byId) {
+        _byId = false;
+        state = ref.watch(workoutViewModelProvider(_key));
+        _listenAfterThisFrame();
+      }
+    }
+    final found = state.value?.session;
+    if (_shown == null) {
+      _shown = found?.id;
+      if (_shown != null) {
+        _unsaved.remove(_startChange);
+        _weekChanged = false;
+      }
+    } else if (found != null && found.id != _shown) {
+      _byId = true;
+      state = ref.watch(workoutViewModelProvider(_key));
+      _listenAfterThisFrame();
+    }
+    if (state.value?.session != null) _drawn = state.value;
+    final view = state.value ?? (state.hasError ? null : _drawn);
     if (!TickerMode.valuesOf(context).enabled) _sayWrote = false;
     _onScreen =
         TickerMode.valuesOf(context).enabled &&
@@ -1105,33 +1200,56 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
       ),
     );
 
+    // Loading, a failed load and a workout not on this phone scroll, as the
+    // rest of the page does, so the largest text never cuts them off.
     if (view == null) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          bar,
-          Padding(
-            padding: const EdgeInsets.all(FsSpacing.page),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(
-                  state.hasError
-                      ? 'This workout could not be loaded.'
-                      : 'Loading the workout…',
-                  style: FsText.body.copyWith(color: colors.text),
-                ),
-                if (state.hasError) ...<Widget>[
-                  const SizedBox(height: 14),
-                  FsButton.ghost(
-                    label: 'Try again',
-                    onPressed: () => _model.retry(),
+      return SingleChildScrollView(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            bar,
+            Padding(
+              padding: const EdgeInsets.all(FsSpacing.page),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    state.hasError
+                        ? 'This workout could not be loaded.'
+                        : 'Loading the workout…',
+                    style: FsText.body.copyWith(color: colors.text),
                   ),
+                  if (state.hasError) ...<Widget>[
+                    const SizedBox(height: 14),
+                    FsButton.ghost(
+                      label: 'Try again',
+                      onPressed: () => _model.retry(),
+                    ),
+                  ],
                 ],
-              ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
+      );
+    }
+
+    if (view.notFound) {
+      return SingleChildScrollView(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            bar,
+            Padding(
+              padding: const EdgeInsets.all(FsSpacing.page),
+              child: Text(
+                'This workout is not on this phone.',
+                key: const ValueKey<String>('fs-workout-not-found'),
+                style: FsText.body.copyWith(color: colors.text),
+              ),
+            ),
+          ],
+        ),
       );
     }
 
@@ -1383,6 +1501,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
                 lastTime: view.lastTimes[session.exercises[i].movementId],
                 needsFixing: _needsFixing,
                 removing: _writes.removing.value,
+                sessionId: session.id,
                 unsaved: _unsaved,
                 onRemove: _removeSet,
                 onSwap: _offersSwap(session, session.exercises[i], library)
@@ -1407,7 +1526,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
             child: FsButton(
               key: const ValueKey<String>('fs-finish-workout'),
               label: 'Finish workout',
-              onPressed: _busy ? null : _finish,
+              onPressed: _busy ? null : () => _finish(session.id),
             ),
           ),
         ],

@@ -1,4 +1,5 @@
 import '../../../core/local_date.dart';
+import '../../../core/send_state.dart';
 import 'prescription.dart';
 import 'week_order.dart';
 import 'workout_plan.dart' as plan;
@@ -218,6 +219,8 @@ class WorkoutSession {
     this.finishedAtUtc,
     this.finishUtcOffset,
     this.superset = const <int>[],
+    this.sendState,
+    this.refusalReason,
   }) : assert(startedAtUtc.isUtc, 'startedAtUtc must be a UTC DateTime'),
        assert(
          finishedAtUtc == null || finishedAtUtc.isUtc,
@@ -288,6 +291,25 @@ class WorkoutSession {
   };
 
   bool get finished => finishedAtUtc != null;
+
+  /// Where the finished workout stands in the outbox, written with its
+  /// finish (S4a slice 4). Null while it is in progress: nothing of a
+  /// workout in progress is ever sent (W1).
+  final SendState? sendState;
+
+  /// Why the server refused it, when [sendState] is refused.
+  final String? refusalReason;
+
+  /// What Train lists of this workout.
+  WorkoutSummary get summary => WorkoutSummary(
+    id: id,
+    ownerId: ownerId,
+    day: day,
+    title: title,
+    startedAtUtc: startedAtUtc,
+    startUtcOffset: startUtcOffset,
+    finishedAtUtc: finishedAtUtc,
+  );
 
   /// The time on the phone's clock when the session started.
   DateTime get startedAtWallClock => startedAtUtc.add(startUtcOffset);
@@ -562,4 +584,50 @@ enum FinishOutcome {
 
   /// The session was already finished. Nothing changed.
   alreadyFinished,
+}
+
+/// What Train lists of one workout: no exercise and no set (S4a slice 4).
+/// Train lists every workout outside its week, so it reads these, never
+/// whole workouts; the workout page reads the whole one by its id.
+class WorkoutSummary {
+  const WorkoutSummary({
+    required this.id,
+    required this.ownerId,
+    required this.day,
+    required this.title,
+    required this.startedAtUtc,
+    required this.startUtcOffset,
+    this.finishedAtUtc,
+  });
+
+  final String id;
+  final String ownerId;
+  final LocalDate day;
+  final String title;
+  final DateTime startedAtUtc;
+  final Duration startUtcOffset;
+  final DateTime? finishedAtUtc;
+
+  bool get finished => finishedAtUtc != null;
+
+  /// The time on the phone's clock when the workout started.
+  DateTime get startedAtWallClock => startedAtUtc.add(startUtcOffset);
+}
+
+/// The session shown on a day with multiple workouts. Prefer an open one,
+/// otherwise the one finished most recently. The input is in start order.
+WorkoutSession? shownWorkout(Iterable<WorkoutSession> sessions) {
+  WorkoutSession? open;
+  WorkoutSession? finished;
+  for (final session in sessions) {
+    if (!session.finished) {
+      if (open == null || !session.startedAtUtc.isBefore(open.startedAtUtc)) {
+        open = session;
+      }
+    } else if (finished == null ||
+        !session.finishedAtUtc!.isBefore(finished.finishedAtUtc!)) {
+      finished = session;
+    }
+  }
+  return open ?? finished;
 }

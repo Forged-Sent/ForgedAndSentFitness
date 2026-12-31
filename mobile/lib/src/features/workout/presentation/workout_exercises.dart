@@ -211,6 +211,7 @@ class _LiveExercise extends StatelessWidget {
     required this.onKeep,
     required this.closed,
     required this.model,
+    required this.sessionId,
     required this.track,
   });
 
@@ -253,6 +254,9 @@ class _LiveExercise extends StatelessWidget {
   final bool closed;
 
   final WorkoutViewModel model;
+
+  /// The id of the workout these rows were drawn for.
+  final String sessionId;
 
   /// Follows one write, named by what it changes.
   final void Function(String change, Future<bool> write) track;
@@ -323,7 +327,11 @@ class _LiveExercise extends StatelessWidget {
               exercise: exercise,
               onChanged: (bool ticked) => track(
                 _tickChange(exercise.sets.first),
-                model.setTicked(exercise.sets.first.id, ticked: ticked),
+                model.setTicked(
+                  exercise.sets.first.id,
+                  ticked: ticked,
+                  sessionId: sessionId,
+                ),
               ),
             ),
           )
@@ -349,11 +357,19 @@ class _LiveExercise extends StatelessWidget {
                   needsFixing: needsFixing.contains(exercise.sets[i].id),
                   onReps: (double? reps) => track(
                     _repsChange(exercise.sets[i]),
-                    model.setReps(exercise.sets[i].id, reps?.round()),
+                    model.setReps(
+                      exercise.sets[i].id,
+                      reps?.round(),
+                      sessionId: sessionId,
+                    ),
                   ),
                   onWeight: (double? weight) => track(
                     _weightChange(exercise.sets[i]),
-                    model.setWeight(exercise.sets[i].id, weight),
+                    model.setWeight(
+                      exercise.sets[i].id,
+                      weight,
+                      sessionId: sessionId,
+                    ),
                   ),
                 ),
               ),

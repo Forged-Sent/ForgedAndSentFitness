@@ -484,7 +484,7 @@ void main() {
       return container;
     }
 
-    final provider = workoutViewModelProvider(_saturday);
+    final provider = workoutViewModelProvider(const WorkoutKey(_saturday));
     final first = open();
     first.listen(provider, (_, _) {});
     final before = await first.read(provider.future);
@@ -581,7 +581,7 @@ void main() {
 
     /// Starts the workout of [day] while everything can be read.
     Future<void> startOn(LocalDate day) async {
-      final provider = workoutViewModelProvider(day);
+      final provider = workoutViewModelProvider(WorkoutKey(day));
       final container = open(programReadable: true);
       container.listen(provider, (_, _) {});
       final before = await container.read(provider.future);
@@ -592,7 +592,7 @@ void main() {
     }
 
     Future<bool> finishOn(LocalDate day, {required bool programReadable}) {
-      final provider = workoutViewModelProvider(day);
+      final provider = workoutViewModelProvider(WorkoutKey(day));
       final container = open(programReadable: programReadable);
       container.listen(provider, (_, _) {});
       return container

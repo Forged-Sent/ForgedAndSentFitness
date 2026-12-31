@@ -108,10 +108,13 @@ class TestDayRepository extends MemoryDayRepository {
   bool get durable => true;
 
   @override
-  Future<RecordOutcome> record(CompletionEvent event) {
+  Future<RecordOutcome> record(
+    CompletionEvent event, {
+    bool alsoInState = false,
+  }) {
     saveAttempts++;
     if (failWrites) throw StateError('The test refused this save.');
-    return super.record(event);
+    return super.record(event, alsoInState: alsoInState);
   }
 }
 
@@ -172,6 +175,14 @@ class TestWorkoutRepository extends MemoryWorkoutRepository {
   /// When true, only a single read fails; the stream the screens listen to
   /// goes on.
   bool failSingleSessionReads = false;
+
+  /// When true, a workout cannot be followed by its id.
+  bool failReadsById = false;
+
+  @override
+  Stream<WorkoutSession?> watchSessionById(String sessionId) => failReadsById
+      ? Stream<WorkoutSession?>.error(StateError('The test refused this read.'))
+      : super.watchSessionById(sessionId);
 
   /// When true, the plan cannot be read.
   bool failPlanReads = false;
@@ -242,6 +253,14 @@ class TestWorkoutRepository extends MemoryWorkoutRepository {
   ) => super.discardSession(session.id, seen: seen);
 
   @override
+  Stream<List<WorkoutSession>> watchSessionsOn(String ownerId, LocalDate day) =>
+      failSessionReads
+      ? Stream<List<WorkoutSession>>.error(
+          StateError('The test refused this read.'),
+        )
+      : super.watchSessionsOn(ownerId, day);
+
+  @override
   Stream<WorkoutSession?> watchSession(String ownerId, LocalDate day) =>
       failSessionReads
       ? Stream<WorkoutSession?>.error(StateError('The test refused this read.'))
@@ -253,6 +272,12 @@ class TestWorkoutRepository extends MemoryWorkoutRepository {
       throw StateError('The test refused this read.');
     }
     return super.readSession(ownerId, day);
+  }
+
+  @override
+  Future<WorkoutSession?> readSessionById(String sessionId) async {
+    if (failSessionReads) throw StateError('The test refused this read.');
+    return super.readSessionById(sessionId);
   }
 
   @override

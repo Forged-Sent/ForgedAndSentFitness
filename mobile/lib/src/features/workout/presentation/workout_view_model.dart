@@ -278,13 +278,64 @@ final dayWithoutWorkoutProvider = FutureProvider<String?>((ref) async {
   }
 });
 
-/// The session started on one local day, straight from the store.
+/// The workout one local day shows, straight from the store: see
+/// `WorkoutRepository.watchSession` for which, when a day has more than one.
 final sessionForDayProvider = StreamProvider.family<WorkoutSession?, LocalDate>(
   (ref, day) {
     final store = ref.watch(localStoreProvider);
     return store.workouts.watchSession(store.ownerId, day);
   },
 );
+
+/// One workout by its id, straight from the store (S4a slice 4: a day can
+/// hold more than one, and Train opens each).
+final sessionByIdProvider = StreamProvider.autoDispose
+    .family<WorkoutSession?, String>((ref, sessionId) {
+      final store = ref.watch(localStoreProvider);
+      return store.workouts.watchSessionById(sessionId);
+    });
+
+/// Every workout of one local day, in the order they were started.
+final sessionsOnDayProvider = StreamProvider.autoDispose
+    .family<List<WorkoutSession>, LocalDate>((ref, day) {
+      final store = ref.watch(localStoreProvider);
+      return store.workouts.watchSessionsOn(store.ownerId, day);
+    });
+
+/// Every workout of the owner before a day (F39, D12): Train lists them
+/// under "Earlier days".
+final sessionsBeforeProvider = StreamProvider.autoDispose
+    .family<List<WorkoutSummary>, LocalDate>((ref, day) {
+      final store = ref.watch(localStoreProvider);
+      return store.workouts.watchSummariesBefore(store.ownerId, day);
+    });
+
+/// Every workout of the owner after a day (D12): Train lists them under
+/// "Later days".
+final sessionsAfterProvider = StreamProvider.autoDispose
+    .family<List<WorkoutSummary>, LocalDate>((ref, day) {
+      final store = ref.watch(localStoreProvider);
+      return store.workouts.watchSummariesAfter(store.ownerId, day);
+    });
+
+/// Which workout page: a day's, showing the workout that day shows, or one
+/// workout of that day by its id.
+@immutable
+class WorkoutKey {
+  const WorkoutKey(this.day, [this.sessionId]);
+
+  final LocalDate day;
+
+  /// Null for the workout the day shows.
+  final String? sessionId;
+
+  @override
+  bool operator ==(Object other) =>
+      other is WorkoutKey && other.day == day && other.sessionId == sessionId;
+
+  @override
+  int get hashCode => Object.hash(day, sessionId);
+}
 
 /// The most recently started session of a day before today that is not
 /// finished. Today's own session is not it: Train shows that one on
@@ -321,6 +372,7 @@ class WorkoutView {
     required this.lastTimes,
     required this.durable,
     this.supersetLabels = const <String?>[],
+    this.notFound = false,
     this.heldOn,
     this.seen,
   });
@@ -332,6 +384,11 @@ class WorkoutView {
   /// The day of the same week on which he already started this day's
   /// session, or null: see [sessionHeldOn].
   final LocalDate? heldOn;
+
+  /// The page was asked for one workout by its id, and this phone holds no
+  /// workout of this owner with that id on [day]. Nothing else is shown in
+  /// its place, and no start is offered.
+  final bool notFound;
 
   /// The day the page is for.
   final LocalDate day;
@@ -412,6 +469,10 @@ class WorkoutWrites {
   /// the number of the attempt that failed, so being told of one attempt
   /// is not being told of the next.
   final Map<String, Map<String, int>> _failed = <String, Map<String, int>>{};
+
+  /// The last change he made to each rest timer, by exercise id, whether or
+  /// not it is stored yet. The next change is worked out from it.
+  final Map<String, _TimerWrites> _rests = <String, _TimerWrites>{};
 
   /// How many attempts have failed so far: the number of the last one.
   int _failures = 0;
@@ -599,6 +660,7 @@ class WorkoutWrites {
 
   /// The session [sessionId] was discarded: nothing of it is waited on.
   void discarded(String sessionId) {
+    _rests.removeWhere((_, timer) => timer.sessionId == sessionId);
     _failed.remove(sessionId);
     picks.value = <String, SwapPick>{
       for (final pick in picks.value.entries)
@@ -728,15 +790,17 @@ const String weekChangedNotice = 'Your week has changed. Look at it again.';
 /// (architecture review 5.7): every change is written at once, and the
 /// page is redrawn from what the store then holds.
 final workoutViewModelProvider = AsyncNotifierProvider.family
-    .autoDispose<WorkoutViewModel, WorkoutView, LocalDate>(
+    .autoDispose<WorkoutViewModel, WorkoutView, WorkoutKey>(
       WorkoutViewModel.new,
       retry: (retryCount, error) => null,
     );
 
 class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
-  WorkoutViewModel(this.day);
+  WorkoutViewModel(this.key);
 
-  final LocalDate day;
+  final WorkoutKey key;
+
+  LocalDate get day => key.day;
 
   /// The queue of the changes still on their way to the store. It is the
   /// session's, not this page's: see [WorkoutWrites]. Set at the start of
@@ -747,13 +811,21 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
   /// The store's, not this page's, like [_writes]; set with it.
   late RestAlertKeeper _alerts;
 
-  /// The last rest timer change made on this page, by exercise id.
-  final Map<String, _Rest> _rest = <String, _Rest>{};
+  /// The last change made to each rest timer, by exercise id. The queue's,
+  /// not this view model's: two of them can show one workout in turn, on one
+  /// page or on two openings of it, while a change is still waiting.
+  Map<String, _TimerWrites> get _rest => _writes._rests;
 
   /// What [_lastTimes] was looked up for: the session and its movements. A
   /// swap puts another movement in, whose last time is then its own.
   String? _lastTimesFor;
   Map<String, LastTime> _lastTimes = const <String, LastTime>{};
+
+  /// Build and optimistic updates must always read the same workout.
+  StreamProvider<WorkoutSession?> get _selectedSession {
+    final id = key.sessionId;
+    return id == null ? sessionForDayProvider(day) : sessionByIdProvider(id);
+  }
 
   @override
   Future<WorkoutView> build() async {
@@ -766,7 +838,26 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
     // The stored session comes first. A started workout holds its own copy
     // of what the plan prescribed, so it is drawn from that copy alone and
     // opens even when the plan or the program cannot be read.
-    final session = await ref.watch(sessionForDayProvider(day).future);
+    final id = key.sessionId;
+    final session = await ref.watch(_selectedSession.future);
+    // A workout asked for by its id is shown only if it is this owner's and
+    // of this page's day. Otherwise the page says it is not on this phone,
+    // and shows no other workout under that link (F39's fix, D12).
+    if (id != null &&
+        (session == null ||
+            session.day != day ||
+            session.ownerId != store.ownerId)) {
+      return WorkoutView(
+        day: day,
+        today: today,
+        planDay: null,
+        planned: const <PlannedLine>[],
+        session: null,
+        lastTimes: const <String, LastTime>{},
+        durable: store.workouts.durable,
+        notFound: true,
+      );
+    }
     if (session != null) {
       final lastTimesFor = <String>[
         session.id,
@@ -870,8 +961,14 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
   /// on this opening of the page or an earlier one: the page shows it now.
   void _orderChanged() {
     final view = state.value;
-    final held = ref.read(sessionForDayProvider(day)).value;
-    if (view?.session == null || held == null) return;
+    final shown = view?.session;
+    if (shown == null) return;
+    final held = ref.read(_selectedSession).value;
+    if (held == null ||
+        held.id != shown.id ||
+        held.day != day ||
+        held.ownerId != shown.ownerId)
+      return;
     state = AsyncData<WorkoutView>(
       _viewOf(_inOrderAsked(held), today: view!.today, durable: view.durable),
     );
@@ -885,6 +982,8 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
   Future<void> retry() async {
     ref.invalidate(workoutLibraryProvider);
     ref.invalidate(workoutPlanProvider);
+    final id = key.sessionId;
+    if (id != null) ref.invalidate(sessionByIdProvider(id));
     ref.invalidate(storedWeekOrderProvider(mondayOf(day)));
     // Every day of the week: the page is drawn from all seven.
     for (var i = 0; i < 7; i++) {
@@ -1022,13 +1121,19 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
   /// have been disposed; a change made before that must still be stored.
   /// So every caller takes what it needs from the ref first, with
   /// [_workouts], and hands [write] the repository itself.
-  Future<bool> _write(Future<void> Function() write, {String? change}) =>
-      _writes.add(
-        day,
-        write,
-        change: change,
-        sessionId: state.value?.session?.id,
-      );
+  ///
+  /// A [change] is kept by name for the workout [sessionId], or else for the
+  /// one this page shows.
+  Future<bool> _write(
+    Future<void> Function() write, {
+    String? change,
+    String? sessionId,
+  }) => _writes.add(
+    day,
+    write,
+    change: change,
+    sessionId: sessionId ?? state.value?.session?.id,
+  );
 
   /// Waits until every change made so far is in the store, also one made
   /// on an earlier opening of this page. Called when the app is paused, so
@@ -1050,36 +1155,58 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
   /// The view the page draws from is rebuilt a moment after a write, so it
   /// can be a change behind. What is checked before a workout is locked
   /// must not be.
-  Future<WorkoutSession?> storedSession() async {
+  Future<WorkoutSession?> storedSession([String? sessionId]) async {
     final store = ref.read(localStoreProvider);
     await _writes.settled(day);
-    return store.workouts.readSession(store.ownerId, day);
+    // The workout the page showed when he tapped, by its id, so a day that
+    // holds more than one never checks one and finishes another.
+    final id = sessionId ?? state.value?.session?.id ?? key.sessionId;
+    if (id == null) return store.workouts.readSession(store.ownerId, day);
+    final session = await store.workouts.readSessionById(id);
+    // Only this owner's workout of this page's day.
+    if (session == null ||
+        session.day != day ||
+        session.ownerId != store.ownerId) {
+      return null;
+    }
+    return session;
   }
 
   /// The store, read now. See [_write].
   WorkoutRepository get _workouts => ref.read(localStoreProvider).workouts;
 
-  Future<bool> setReps(String setId, int? reps) {
+  /// The three changes to a set name the workout the set is in, by
+  /// [sessionId], as the page drew it: the day can show another by the time
+  /// he types, and a change that fails is kept for the workout it was made
+  /// in. Without it, the one this view model holds.
+  Future<bool> setReps(String setId, int? reps, {String? sessionId}) {
     final workouts = _workouts;
     return _write(
       () => workouts.setReps(setId, reps),
       change: SetChange.reps(setId),
+      sessionId: sessionId,
     );
   }
 
-  Future<bool> setWeight(String setId, double? weightLb) {
+  Future<bool> setWeight(String setId, double? weightLb, {String? sessionId}) {
     final workouts = _workouts;
     return _write(
       () => workouts.setWeight(setId, weightLb),
       change: SetChange.weight(setId),
+      sessionId: sessionId,
     );
   }
 
-  Future<bool> setTicked(String setId, {required bool ticked}) {
+  Future<bool> setTicked(
+    String setId, {
+    required bool ticked,
+    String? sessionId,
+  }) {
     final workouts = _workouts;
     return _write(
       () => workouts.setTicked(setId, ticked: ticked),
       change: SetChange.tick(setId),
+      sessionId: sessionId,
     );
   }
 
@@ -1215,14 +1342,15 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
     writes._pick(exercise.id, mine);
     var swapped = false;
     await _write(() async {
-      final now = await store.workouts.readSession(store.ownerId, day);
+      if (sessionId == null) return;
+      final now = await store.workouts.readSessionById(sessionId);
+      if (now == null || now.ownerId != store.ownerId || now.day != day) return;
       final failed = writes.failed(sessionId);
-      final kept = now?.exercises
+      final kept = now.exercises
           .where((SessionExercise e) => e.id == exercise.id)
           .expand((SessionExercise e) => e.sets)
           .any((SessionSet set) => SetChange.of(set.id).any(failed.contains));
-      // Null where the exercise's workout is gone.
-      if (now == null || library == null || (kept ?? true)) return;
+      if (library == null || kept) return;
       // A pick on another row can have reached the store since this list
       // opened. Do not lose either way back to the plan.
       if (lift.movementId != plannedLiftOf(library, now, exercise) &&
@@ -1267,11 +1395,15 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
     final writes = _writes;
     final sessionId = session.id;
     writes.askOrder(sessionId, order);
-    return _write(() async {
-      if (!await workouts.reorderExercises(sessionId, order)) {
-        throw StateError('The store took no new order.');
-      }
-    }, change: orderChange).then((bool stored) {
+    return _write(
+      () async {
+        if (!await workouts.reorderExercises(sessionId, order)) {
+          throw StateError('The store took no new order.');
+        }
+      },
+      change: orderChange,
+      sessionId: sessionId,
+    ).then((bool stored) {
       writes.orderAnswered(sessionId, order, stored: stored);
       return stored;
     });
@@ -1285,7 +1417,7 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
   /// on "+15" would otherwise both start from the same old value and add
   /// 15 seconds once.
   _Rest _restOf(SessionExercise exercise) =>
-      _rest[exercise.id] ??
+      _rest[exercise.id]?.current ??
       _Rest(
         base: exercise.restBaseSeconds,
         endsAtUtc: exercise.restEndsAtUtc,
@@ -1361,7 +1493,11 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
     _Rest rest, {
     bool started = false,
   }) {
-    _rest[exercise.id] = rest;
+    final timer = _rest.putIfAbsent(
+      exercise.id,
+      () => _TimerWrites(state.value?.session?.id),
+    );
+    timer.current = rest;
     final workouts = _workouts;
     // Taken now: by the time the write has had its turn he may have left
     // the page. See [_write].
@@ -1376,8 +1512,10 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
     ).then((bool saved) {
       // What could not be stored is not what the timer is: go back to
       // what the store holds.
-      if (!saved && identical(_rest[exercise.id], rest)) {
-        _rest.remove(exercise.id);
+      if (saved) {
+        timer.stored = rest;
+      } else if (identical(timer.current, rest)) {
+        timer.current = timer.stored;
       }
       // From what the store holds now, whether or not this change reached
       // it. Not waited for: the phone's prompt can stay open for as long
@@ -1408,39 +1546,55 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
   /// and it forgets them when he leaves, as the boxes then show what is
   /// stored.
   ///
-  /// [at] is the finish time where the tap was made elsewhere: "Finish now"
-  /// on Train passes the moment he tapped it there. With a [sessionId],
-  /// as "Finish now" gives the workout it was tapped for, nothing is
-  /// finished unless the page's workout is that one.
-  Future<bool> finish({DateTime? at, String? sessionId}) async {
-    final session = state.value?.session;
-    if (session == null) return false;
-    if (sessionId != null && session.id != sessionId) return false;
+  /// A workout named by [sessionId] is finished only if it is this owner's,
+  /// of this page's day, and, on a page opened by an id, the one the page
+  /// was opened by. [tappedAt] is when he tapped Finish, here or with
+  /// "Finish now" on Train; without it, now.
+  Future<bool> finish([String? sessionId, DateTime? tappedAt]) async {
     // The finish time is the moment of the tap, not the moment its turn
     // comes behind the writes still queued.
-    final workouts = _workouts;
+    final now = tappedAt ?? ref.read(clockProvider).now();
+    // Everything is taken now, before any wait: he may leave the page and
+    // this view model be let go while the finish waits its turn. One store
+    // is checked and written.
+    final store = ref.read(localStoreProvider);
+    final workouts = store.workouts;
     final alerts = _alerts;
-    final now = at ?? ref.read(clockProvider).now();
-    final ownerId = ref.read(localStoreProvider).ownerId;
+    final shown = state.value?.session;
+    // The workout that was checked before the finish, by its id.
+    final id = sessionId ?? shown?.id;
+    if (id == null) return false;
+    if (key.sessionId != null && key.sessionId != id) return false;
     final finishing = _writes.finishing;
-    finishing.value = <String>{...finishing.value, session.id};
+    finishing.value = <String>{...finishing.value, id};
     // Known by name, so a finish that fails after he left the page is said
     // on the next one.
     final saved = await _write(
-      session.fourthDayWorkout
-          ? () async {
-              // His plan as the store holds it when the finish has its
-              // turn. A member with no plan has no rest day, as on Today.
-              final plan = await workouts.readPlan(ownerId);
-              final restDay = plan != null && !plan.fourthDay;
-              await workouts.finishSession(session.id, now, restDay: restDay);
-            }
-          : () => workouts.finishSession(session.id, now),
+      () async {
+        final target = sessionId == null
+            ? shown
+            : await workouts.readSessionById(id);
+        if (target == null ||
+            target.day != day ||
+            target.ownerId != store.ownerId) {
+          throw StateError('Not a workout of this page.');
+        }
+        final plan = target.fourthDayWorkout
+            ? await workouts.readPlan(store.ownerId)
+            : null;
+        await workouts.finishSession(
+          id,
+          now,
+          restDay: plan != null && !plan.fourthDay,
+        );
+      },
       change: finishChange,
+      sessionId: id,
     );
     if (!saved) {
-      finishing.value = finishing.value.difference(<String>{session.id});
+      finishing.value = finishing.value.difference(<String>{id});
     }
+    if (saved) _writes._rests.removeWhere((_, timer) => timer.sessionId == id);
     // A rest left running stops with the workout, and its alert with it.
     unawaited(alerts.sync());
     if (saved && ref.mounted) {
@@ -1550,6 +1704,15 @@ String? _original(
     }
   }
   return original;
+}
+
+/// Writes run in order but can finish before the edited row is redrawn.
+/// A failed tap falls back to the last successful write, even on a stale row.
+class _TimerWrites {
+  _TimerWrites(this.sessionId);
+  final String? sessionId;
+  _Rest? current;
+  _Rest? stored;
 }
 
 class _Rest {
