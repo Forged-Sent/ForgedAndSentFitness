@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
+import 'package:flutter/services.dart';
+import 'package:forged_and_sent/src/features/help/domain/help_catalog.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forged_and_sent/src/design/fs_button.dart';
 import 'package:forged_and_sent/src/design/fs_hero_header.dart';
@@ -60,6 +62,158 @@ String _typed(WidgetTester tester) =>
 
 void main() {
   setUpAll(loadAppFonts);
+
+  final browse = find.byKey(const ValueKey('fs-browse-help'));
+  final clear = find.byKey(const ValueKey('fs-help-clear'));
+  Finder topicName(String id) => find.byKey(ValueKey('fs-topic-name-$id'));
+
+  testWidgets(
+    'keyboard selection lands on the answer and Tab reaches its action',
+    (tester) async {
+      await pumpApp(tester, size: const Size(320, 568), textScale: 1.6);
+      await _open(tester);
+      await tapVisible(tester, browse);
+      final first = tester.widget<ListTile>(find.byType(ListTile).first);
+      final topic = helpTopics.singleWhere(
+        (e) => first.key == ValueKey('fs-topic-name-${e.id}'),
+      );
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+      expect(
+        Focus.of(
+          tester.element(
+            find.descendant(
+              of: topicName(topic.id),
+              matching: find.text(topic.title),
+            ),
+          ),
+        ).hasFocus,
+        isTrue,
+      );
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(_typed(tester), topic.title);
+      final heading = find.descendant(
+        of: _answerCards,
+        matching: find.text(topic.title),
+      );
+      expect(heading.hitTestable(), findsOneWidget);
+      expect(Focus.of(tester.element(heading)).hasPrimaryFocus, isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+      expect(Focus.of(tester.element(_goButtons)).hasFocus, isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(find.byType(HelpSearchPage), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('an unavailable browse shortcut cannot cover search results', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    await _open(tester);
+    final open = tester.widget<FsButton>(browse).onPressed!;
+    await _ask(tester, 'journal');
+    expect(browse, findsNothing);
+    open();
+    await tester.pumpAndSettle();
+    expect(topicName('journal'), findsNothing);
+    expect(_typed(tester), 'journal');
+    expect(_answerCards, findsWidgets);
+  });
+
+  testWidgets('closed pickers and old buttons cannot change a later choice', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    await _open(tester);
+    final open = tester.widget<FsButton>(browse).onPressed!;
+    await tapVisible(tester, browse);
+    final old = tester.widget<ListTile>(topicName('journal')).onTap!;
+    await tapVisible(tester, topicName('move-day'));
+    final go = tester.widget<FsButton>(_goKeys).onPressed!;
+    await tapVisible(tester, browse);
+    await tapVisible(tester, topicName('rest-timer'));
+    old();
+    go();
+    await tester.pumpAndSettle();
+    expect(find.byKey(HelpSearchPage.goKey('rest-timer')), findsOneWidget);
+    await tapVisible(tester, find.byKey(HelpSearchPage.closeKey));
+    await _open(tester);
+    old();
+    open();
+    await tester.pumpAndSettle();
+    expect(topicName('journal'), findsNothing);
+    expect(_typed(tester), isEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('browse each title without typing and open exactly its answer', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    await _open(tester);
+    for (final topic in helpTopics) {
+      await tapVisible(tester, browse);
+      expect(_answerCards, findsNothing);
+      for (final item in helpTopics) {
+        expect(topicName(item.id), findsOneWidget, reason: item.title);
+      }
+      await tapVisible(tester, topicName(topic.id));
+      expect(_typed(tester), topic.title);
+      expect(_answerCards, findsOneWidget);
+      expect(find.byKey(HelpSearchPage.goKey(topic.id)), findsOneWidget);
+      expect(find.text(topic.answer), findsOneWidget);
+      await tapVisible(tester, clear);
+      expect(_typed(tester), isEmpty);
+    }
+  });
+
+  testWidgets(
+    'cancel restores a miss and editing a selection runs a fresh search',
+    (tester) async {
+      await pumpApp(tester);
+      await _open(tester);
+      await _ask(tester, 'jounral');
+      await tapVisible(tester, browse);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(_typed(tester), 'jounral');
+      expect(find.byKey(HelpSearchPage.noneKey), findsOneWidget);
+      await tapVisible(tester, browse);
+      await tapVisible(tester, topicName('journal'));
+      expect(_answerCards, findsOneWidget);
+      await _ask(tester, 'rest timer');
+      expect(find.byKey(HelpSearchPage.goKey('rest-timer')), findsOneWidget);
+      expect(find.byKey(HelpSearchPage.goKey('journal')), findsNothing);
+      await tapVisible(tester, find.byKey(HelpSearchPage.closeKey));
+      await _open(tester);
+      expect(_typed(tester), isEmpty);
+      expect(_answerCards, findsNothing);
+    },
+  );
+
+  testWidgets(
+    'open Train from a topic when large text and the keyboard share a small screen',
+    (tester) async {
+      await pumpApp(tester, size: const Size(320, 568), textScale: 3.12);
+      await _open(tester);
+      tester.view.viewInsets = const FakeViewPadding(bottom: 260);
+      addTearDown(tester.view.resetViewInsets);
+      await tester.pumpAndSettle();
+      await tapVisible(tester, browse);
+      await tapVisible(tester, topicName('move-day'));
+      expect(_typed(tester), 'Move a training day');
+      tester.view.resetViewInsets();
+      await tester.pumpAndSettle();
+      await tapVisible(tester, find.byKey(HelpSearchPage.goKey('move-day')));
+      expect(find.byType(TrainPage), findsOneWidget);
+      expect(find.text('Your week').hitTestable(), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets('Help offers a typo correction and waits for Take me there', (
     tester,

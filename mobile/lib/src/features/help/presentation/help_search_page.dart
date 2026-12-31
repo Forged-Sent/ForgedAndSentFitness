@@ -1,4 +1,6 @@
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart' show FocusSemanticEvent;
 import 'package:flutter/services.dart';
 
 import '../../../design/fs_button.dart';
@@ -8,6 +10,7 @@ import '../../../design/fs_tokens.dart';
 import '../../../design/fs_typography.dart';
 import '../domain/help_search.dart';
 import '../domain/help_topic.dart';
+import 'help_topic_picker.dart';
 
 /// The help search: a box, a few suggestions, and up to six answers that
 /// each have a "Take me there" button.
@@ -37,7 +40,67 @@ class HelpSearchPage extends StatefulWidget {
 class _HelpSearchPageState extends State<HelpSearchPage> {
   final TextEditingController _controller = TextEditingController();
   final GlobalKey _headerKey = GlobalKey();
+  final GlobalKey _landing = GlobalKey();
   String _query = '';
+  HelpTopic? _selected;
+  bool _browsing = false;
+
+  bool get _current => mounted && ModalRoute.isCurrentOf(context) == true;
+
+  bool _offersBrowse(List<HelpTopic> results) =>
+      results.isEmpty || _selected != null;
+
+  Future<void> _browse() async {
+    if (_browsing || !_current || !_offersBrowse(_results)) return;
+    _browsing = true;
+    try {
+      final chosen = await browseHelpTopics(context);
+      if (chosen == null || !_current) return;
+      FocusScope.of(context).unfocus();
+      _pick(chosen.title, selected: chosen);
+      _showAnswer(chosen);
+    } finally {
+      _browsing = false;
+    }
+  }
+
+  // Move from the index to the chosen answer once. Typing, canceling or
+  // rebuilding the result must never pull focus away from the reader.
+  void _showAnswer(HelpTopic topic) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!_current || _selected != topic) return;
+      final target = _landing.currentContext;
+      if (target == null) return;
+      final focus = Focus.of(target)..requestFocus();
+      Scrollable.ensureVisible(target);
+      if (kIsWeb ||
+          (defaultTargetPlatform != TargetPlatform.android &&
+              defaultTargetPlatform != TargetPlatform.iOS)) {
+        return;
+      }
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (_current &&
+            _selected == topic &&
+            identical(_landing.currentContext, target) &&
+            focus.hasPrimaryFocus) {
+          target.findRenderObject()?.sendSemanticsEvent(
+            const FocusSemanticEvent(),
+          );
+        }
+      });
+    });
+  }
+
+  void _leave([HelpTopic? topic]) {
+    if (!_current) return;
+    if (topic != null && !_results.contains(topic)) return;
+    Navigator.of(context).pop(topic?.target);
+  }
+
+  List<HelpTopic> get _results => switch (_selected) {
+    null => HelpSearch.search(_query),
+    final topic => [topic],
+  };
 
   @override
   void dispose() {
@@ -45,12 +108,16 @@ class _HelpSearchPageState extends State<HelpSearchPage> {
     super.dispose();
   }
 
-  void _pick(String text) {
+  void _pick(String text, {HelpTopic? selected}) {
+    if (!_current) return;
     _controller.value = TextEditingValue(
       text: text,
       selection: TextSelection.collapsed(offset: text.length),
     );
-    setState(() => _query = text);
+    setState(() {
+      _query = text;
+      _selected = selected;
+    });
   }
 
   @override
@@ -58,7 +125,7 @@ class _HelpSearchPageState extends State<HelpSearchPage> {
     final colors = FsColors.of(context);
     final note = FsText.bodySmall.copyWith(color: colors.textMuted);
     final typed = _query.trim().isNotEmpty;
-    final results = HelpSearch.search(_query);
+    final results = _results;
     final correction = results.isEmpty
         ? HelpSearch.suggestSpelling(_query)
         : null;
@@ -123,10 +190,22 @@ class _HelpSearchPageState extends State<HelpSearchPage> {
           const SizedBox(height: 12),
           _AnswerCard(
             topic: topic,
-            onGo: () => Navigator.of(context).pop(topic.target),
+            landing: _selected == topic ? _landing : null,
+            onGo: () => _leave(topic),
           ),
         ],
       ];
+    }
+
+    if (_offersBrowse(results)) {
+      body.addAll([
+        const SizedBox(height: 16),
+        FsButton.ghost(
+          key: const ValueKey('fs-browse-help'),
+          label: 'Browse topics',
+          onPressed: _browse,
+        ),
+      ]);
     }
 
     final header = Padding(
@@ -150,7 +229,7 @@ class _HelpSearchPageState extends State<HelpSearchPage> {
               FsButton.mini(
                 key: HelpSearchPage.closeKey,
                 label: 'Close',
-                onPressed: () => Navigator.of(context).pop(),
+                onPressed: _leave,
               ),
             ],
           ),
@@ -161,7 +240,13 @@ class _HelpSearchPageState extends State<HelpSearchPage> {
               key: HelpSearchPage.queryKey,
               controller: _controller,
               autofocus: true,
-              onChanged: (String text) => setState(() => _query = text),
+              onChanged: (text) {
+                if (!_current || text != _controller.text) return;
+                setState(() {
+                  _selected = null;
+                  _query = text;
+                });
+              },
               onSubmitted: (_) => FocusScope.of(context).unfocus(),
               textInputAction: TextInputAction.search,
               keyboardType: TextInputType.text,
@@ -184,6 +269,14 @@ class _HelpSearchPageState extends State<HelpSearchPage> {
               cursorColor: colors.accent,
               decoration: InputDecoration(
                 hintText: 'Try “rest timer”',
+                suffixIcon: _query.isEmpty
+                    ? null
+                    : IconButton(
+                        key: const ValueKey('fs-help-clear'),
+                        tooltip: 'Clear search',
+                        onPressed: () => _pick(''),
+                        icon: const Icon(Icons.clear),
+                      ),
                 hintStyle: FsText.body.copyWith(color: colors.textMuted),
                 filled: true,
                 fillColor: colors.surfaceRaised,
@@ -240,7 +333,15 @@ class _HelpSearchPageState extends State<HelpSearchPage> {
                         keyboardDismissBehavior:
                             ScrollViewKeyboardDismissBehavior.onDrag,
                         padding: resultsPadding,
-                        children: body,
+                        children: _selected == null
+                            ? body
+                            : [
+                                Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: body,
+                                ),
+                              ],
                       ),
                     ),
                   ],
@@ -252,7 +353,9 @@ class _HelpSearchPageState extends State<HelpSearchPage> {
 }
 
 class _AnswerCard extends StatelessWidget {
-  const _AnswerCard({required this.topic, required this.onGo});
+  const _AnswerCard({required this.topic, required this.onGo, this.landing});
+
+  final GlobalKey? landing;
 
   final HelpTopic topic;
   final VoidCallback onGo;
@@ -260,36 +363,38 @@ class _AnswerCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = FsColors.of(context);
+    // The answer reads as one block. The button is a stop of its own,
+    // so a screen reader speaks it as the action and does not fold the
+    // paragraph into it.
+    final reading = Semantics(
+      key: landing,
+      container: true,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text(
+            topic.title,
+            style: FsText.sectionTitle.copyWith(color: colors.text),
+          ),
+          const SizedBox(height: 6),
+          Text(topic.answer, style: FsText.body.copyWith(color: colors.text)),
+          const SizedBox(height: 8),
+          Text(
+            'Opens ${topic.place}',
+            style: FsText.bodySmall.copyWith(color: colors.textMuted),
+          ),
+        ],
+      ),
+    );
     return FsCard(
       key: ValueKey<String>('fs-help-answer-${topic.id}'),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          // The answer reads as one block. The button is a stop of its own,
-          // so a screen reader speaks it as the action and does not fold the
-          // paragraph into it.
-          Semantics(
-            container: true,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(
-                  topic.title,
-                  style: FsText.sectionTitle.copyWith(color: colors.text),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  topic.answer,
-                  style: FsText.body.copyWith(color: colors.text),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'Opens ${topic.place}',
-                  style: FsText.bodySmall.copyWith(color: colors.textMuted),
-                ),
-              ],
-            ),
-          ),
+          if (landing == null)
+            reading
+          else
+            Focus(skipTraversal: true, child: reading),
           const SizedBox(height: 10),
           Semantics(
             container: true,
