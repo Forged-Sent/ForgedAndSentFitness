@@ -1,6 +1,6 @@
 {
   "row": "The rest of the journal: proposed section of FNS-003",
-  "change": "Journal-Q6 B, private save portion. Be watchful appears on the Journal page on the stored plan’s weekly Sabbath. Save one or more answers together in a private entry. A second draft from another tab needs deliberate confirmation. Nothing is automatically tagged, scored or sent.",
+  "change": "Journal-Q6 B, private save portion. Be watchful appears on the Journal page on the stored plan’s weekly Sabbath. Save one or more answers together in a private entry. A draft begun on the Sabbath can stay open past midnight. Its first valid Save fixes its local date, time and offset for retries. A second draft from another tab needs deliberate confirmation. Nothing is automatically tagged, scored or sent.",
   "evidence": "journal_page.dart, self_check_page.dart, self_check_test.dart and journal_privacy_test.dart. Check the actual plan day, missing plans, owner changes, concurrent drafts, retry, relaunch and the privacy boundary. Two Android and iOS restart phases are defined in sabbath_self_check_restart_1_answer_test.dart and sabbath_self_check_restart_2_verify_test.dart. Physical device and spoken output remain unverified.",
   "next": "Reconcile Journal parity and Atlas c-journal-watch after the save portion lands. Keep the exact saved-text preview and explicit OS share action pending platform handoff approval. No clipboard fallback or sharing inside the app."
 }

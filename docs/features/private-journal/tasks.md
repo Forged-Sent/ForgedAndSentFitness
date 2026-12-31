@@ -80,6 +80,6 @@ The step adds two tables and changes none. Removing the feature's screens leaves
 3. **Implemented.** Tags and prayer lists under `2026-12-06-journal-tags-and-prayers` use the existing body format column. Check both stores, legacy rows, owner isolation, SQLite reopen, retries and the S2 privacy boundary. Hardware and spoken output remain unverified.
 4. Export, as record `2026-12-06-journal-export` says.
 5. Deleted words, as record `2026-12-06-journal-deleted-words` says.
-6. **Private save implemented.** Under `2026-12-06-journal-sabbath-self-check`, check the weekly Sabbath gate, two tabs, date change, retry and SQLite reopen. The rest of choice B still needs platform approval and tests for the exact preview, confirmation, cancellation and failure. There is no clipboard fallback.
+6. **Private save implemented.** Under `2026-12-06-journal-sabbath-self-check`, check the weekly Sabbath gate, two tabs, first Save after midnight, competing drafts saved on different dates, deletion and a new Sabbath, timestamp retention across retries and timezone changes, and SQLite reopen. The rest of choice B still needs platform approval and tests for the exact preview, confirmation, cancellation and failure. There is no clipboard fallback.
 7. "Write about this workout", as record `2026-12-06-journal-write-about-a-workout` says. **Built**: see [requirements.md](requirements.md).
 8. Each task updates the parity row, this contract's status fields and the Atlas items in the same pull request.

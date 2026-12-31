@@ -71,7 +71,9 @@ class _SelfCheckPageState extends ConsumerState<SelfCheckPage> {
   /// through every retry, so a retry can never make a second entry.
   String? _entryId;
   JournalMoment? _at;
-  JournalMoment? _draftAt;
+
+  /// Eligibility stays with the draft. It does not date the entry.
+  LocalDate? _draftSabbath;
   LocalStore? _store;
   bool _expired = false;
 
@@ -121,11 +123,12 @@ class _SelfCheckPageState extends ConsumerState<SelfCheckPage> {
       mounted && !_expired && identical(store, ref.read(localStoreProvider));
 
   void _rememberDraftDay(String _) {
+    if (_at != null) return;
     if (_answers.every((answer) => answer.text.trim().isEmpty)) {
-      if (_attempt == null) _draftAt = null;
+      _draftSabbath = null;
     } else {
-      final now = JournalMoment.capture(ref.read(clockProvider).now());
-      if (ref.read(sabbathOnProvider(now.day))) _draftAt ??= now;
+      final day = LocalDate.of(ref.read(clockProvider).now());
+      if (ref.read(sabbathOnProvider(day))) _draftSabbath ??= day;
     }
   }
 
@@ -140,18 +143,17 @@ class _SelfCheckPageState extends ConsumerState<SelfCheckPage> {
       return;
     }
     final now = JournalMoment.capture(ref.read(clockProvider).now());
-    final draftAt = _draftAt;
-    final eligibleNow = ref.read(sabbathOnProvider(now.day));
-    if (_at == null && draftAt == null && !eligibleNow) {
+    final sabbath =
+        _draftSabbath ??
+        (ref.read(sabbathOnProvider(now.day)) ? now.day : null);
+    if (sabbath == null) {
       setState(() => _message = SelfCheckText.notToday);
       return;
     }
-    // A draft that began on the Sabbath stays with that day. The first
-    // save captures its time before a store read can cross midnight.
-    final at = _at ??=
-        draftAt != null && (!eligibleNow || draftAt.day != now.day)
-        ? draftAt
-        : now;
+    _draftSabbath = sabbath;
+    // The Sabbath lets him keep the draft. Its entry is dated by his
+    // first valid Save tap, even if that tap is after midnight.
+    final at = _at ??= now;
     final newId = ref.read(eventIdProvider);
     final entryId = _entryId ??= newId();
     final attempt = _attempt?.text == text
@@ -173,6 +175,7 @@ class _SelfCheckPageState extends ConsumerState<SelfCheckPage> {
           entryId: entryId,
           text: text,
           at: at,
+          sabbath: sabbath,
           knownChanges: previous,
           confirmedAnother: _toldOfAnother,
         );
@@ -225,6 +228,8 @@ class _SelfCheckPageState extends ConsumerState<SelfCheckPage> {
           answer.clear();
         }
         _attempt = null;
+        _draftSabbath = null;
+        _at = null;
         _busy = false;
       });
     }

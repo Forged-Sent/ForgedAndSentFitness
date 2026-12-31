@@ -458,6 +458,11 @@ class JournalActions {
 
   Future<void> _selfCheckTurn = Future<void>.value();
 
+  /// Links late saves to their eligible Sabbath while this store is open.
+  /// The entry retains its actual save date. Only live entries count, so
+  /// an attempted write with a lost answer is harmless until it is read.
+  final Map<String, LocalDate> _lateSelfCheckSabbaths = {};
+
   /// Serializes the fresh read and write for forms open on different tabs.
   Future<SelfCheckSave> saveSelfCheck({
     required LocalStore store,
@@ -466,6 +471,7 @@ class JournalActions {
     required String entryId,
     required String text,
     required JournalMoment at,
+    required LocalDate sabbath,
     required Set<String> knownChanges,
     required bool confirmedAnother,
   }) {
@@ -482,13 +488,24 @@ class JournalActions {
             !identical(store, _ref.read(localStoreProvider))) {
           return SelfCheckSave.failed;
         }
+        final checks = entries.where(
+          (entry) =>
+              entry.ownerId == store.ownerId &&
+              entry.source == JournalSource.watch,
+        );
+        final liveIds = checks.map((entry) => entry.id).toSet();
+        _lateSelfCheckSabbaths.removeWhere((id, _) => !liveIds.contains(id));
         if (!confirmedAnother &&
-            SelfCheck.doneOn(
-              entries.where((entry) => entry.id != entryId),
-              at.day,
+            checks.any(
+              (entry) =>
+                  entry.id != entryId &&
+                  (entry.day == sabbath ||
+                      entry.day == at.day ||
+                      _lateSelfCheckSabbaths[entry.id] == sabbath),
             )) {
           return SelfCheckSave.confirmAnother;
         }
+        if (at.day != sabbath) _lateSelfCheckSabbaths[entryId] = sabbath;
         final change = JournalChange.saveAt(
           id: changeId,
           ownerId: store.ownerId,
@@ -533,4 +550,9 @@ class JournalActions {
   }
 }
 
-final journalActionsProvider = Provider<JournalActions>(JournalActions.new);
+final journalActionsProvider = Provider<JournalActions>((ref) {
+  // The pending turn and late self-check associations belong to this
+  // store's lifetime and cannot follow a profile replacement.
+  ref.watch(localStoreProvider);
+  return JournalActions(ref);
+});

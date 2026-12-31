@@ -342,12 +342,12 @@ void main() {
     });
 
     testWidgets(
-      'his answers stay past midnight and the entry belongs to his Sabbath',
+      'a Sabbath draft first saved after midnight uses the actual Save time',
       (tester) async {
         final app = await open(tester, DateTime(2026, 11, 15, 23, 58));
         await tapVisible(tester, _start);
         await typeInto(tester, _box(0), 'My temper.');
-        app.clock.time = DateTime(2026, 11, 16, 0, 4);
+        final tappedAt = app.clock.time = DateTime(2026, 11, 16, 0, 4);
         await backgroundAndResume(tester);
         expect(
           tester.widget<TextField>(_box(0)).controller!.text,
@@ -355,12 +355,154 @@ void main() {
         );
         await tapVisible(tester, _save);
         final entry = (await app.savedJournal(tester)).single;
-        expect(entry.day, const LocalDate(2026, 11, 15));
+        expect(entry.day, const LocalDate(2026, 11, 16));
+        expect(entry.createdAtUtc, tappedAt.toUtc());
+        expect(entry.utcOffset, tappedAt.timeZoneOffset);
         // No card on a Monday to say so: the page says it.
         expect(find.text(SelfCheckText.saved), findsOneWidget);
         expect(_save, findsNothing);
       },
     );
+
+    testWidgets(
+      'a failed first Monday save keeps its actual time through retry',
+      (tester) async {
+        final journal = TestJournalRepository()..failWrites = true;
+        final app = await open(
+          tester,
+          DateTime(2026, 11, 15, 23, 58),
+          journal: journal,
+        );
+        await tapVisible(tester, _start);
+        await typeInto(tester, _box(0), 'My answer from the Sabbath.');
+        final tappedAt = app.clock.time = DateTime(2026, 11, 16, 0, 4, 20);
+        await backgroundAndResume(tester);
+        await tapVisible(tester, _save);
+        expect(tester.widget<Text>(_message).data, SelfCheckText.failed);
+        expect(await app.savedJournal(tester), isEmpty);
+
+        app.clock.time = DateTime(2026, 11, 17, 7);
+        await backgroundAndResume(tester);
+        journal.failWrites = false;
+        await tapVisible(tester, _save);
+        final entry = (await app.savedJournal(tester)).single;
+        expect(entry.day, const LocalDate(2026, 11, 16));
+        expect(entry.createdAtUtc, tappedAt.toUtc());
+        expect(entry.utcOffset, tappedAt.timeZoneOffset);
+        expect(journal.sent.map((change) => change.id).toSet(), hasLength(1));
+      },
+    );
+
+    testWidgets(
+      'crossing midnight still warns about another draft from that Sabbath',
+      (tester) async {
+        final journal = TestJournalRepository();
+        final app = await open(
+          tester,
+          DateTime(2026, 11, 15, 23, 58),
+          journal: journal,
+        );
+        await tapVisible(tester, _start);
+        await typeInto(tester, _box(0), 'A distinct draft.');
+
+        await journal.apply(
+          JournalChange.save(
+            id: 'other-check',
+            ownerId: app.ownerId,
+            entryId: 'other-entry',
+            source: JournalSource.watch,
+            text: 'Already saved on Sunday.',
+            at: DateTime(2026, 11, 15, 22),
+          ),
+        );
+        final tappedAt = app.clock.time = DateTime(2026, 11, 16, 0, 4);
+        await backgroundAndResume(tester);
+        await tapVisible(tester, _save);
+        expect(tester.widget<Text>(_message).data, SelfCheckText.another);
+        expect(journal.attempts, 1);
+
+        app.clock.time = DateTime(2026, 11, 16, 0, 10);
+        await tapVisible(tester, _save);
+        final entries = await app.savedJournal(tester);
+        expect(entries, hasLength(2));
+        final newer = entries.firstWhere((entry) => entry.id != 'other-entry');
+        expect(newer.day, const LocalDate(2026, 11, 16));
+        expect(newer.createdAtUtc, tappedAt.toUtc());
+      },
+    );
+
+    for (final deleted in [false, true]) {
+      testWidgets(
+        'Sunday drafts saved Monday and Tuesday share a warning unless first is deleted ($deleted)',
+        (tester) async {
+          final journal = TestJournalRepository();
+          final app = await open(tester, _sunday, journal: journal);
+          await tapVisible(tester, _start);
+          await typeInto(tester, _box(0), 'Draft from Walk.');
+          await openTab(tester, 'Today');
+          await openJournal(tester);
+          await tapVisible(tester, _start);
+          await typeInto(tester, _box(0), 'Draft from Today.');
+
+          final monday = app.clock.time = DateTime(2026, 11, 16, 7, 11);
+          await backgroundAndResume(tester);
+          await tapVisible(tester, _save);
+          final first = (await app.savedJournal(tester)).single;
+          expect(first.day, const LocalDate(2026, 11, 16));
+          expect(first.createdAtUtc, monday.toUtc());
+
+          final tuesday = app.clock.time = DateTime(2026, 11, 17, 7, 12);
+          await backgroundAndResume(tester);
+          if (deleted) {
+            await journal.apply(
+              JournalChange.delete(
+                id: 'remove-first',
+                ownerId: app.ownerId,
+                entryId: first.id,
+                at: tuesday,
+              ),
+            );
+          }
+          await openTab(tester, 'Walk');
+          await tapVisible(tester, _save);
+          if (!deleted) {
+            expect(find.text(SelfCheckText.another), findsOneWidget);
+            expect(await app.savedJournal(tester), hasLength(1));
+            expect(
+              tester.widget<TextField>(_box(0)).controller!.text,
+              'Draft from Walk.',
+            );
+            await tapVisible(tester, _save);
+          }
+          final entries = await app.savedJournal(tester);
+          expect(entries, hasLength(deleted ? 1 : 2));
+          final second = entries.firstWhere((entry) => entry.id != first.id);
+          expect(second.day, const LocalDate(2026, 11, 17));
+          expect(second.createdAtUtc, tuesday.toUtc());
+          expect(second.utcOffset, tuesday.timeZoneOffset);
+        },
+      );
+    }
+
+    testWidgets('a late save association does not carry into a new Sabbath', (
+      tester,
+    ) async {
+      final app = await open(tester, _sunday);
+      await tapVisible(tester, _start);
+      await typeInto(tester, _box(0), 'Last week.');
+      app.clock.time = DateTime(2026, 11, 16, 7);
+      await backgroundAndResume(tester);
+      await tapVisible(tester, _save);
+      expect(find.text(SelfCheckText.saved), findsOneWidget);
+      await systemBack(tester);
+      app.clock.time = DateTime(2026, 11, 22, 7);
+      await backgroundAndResume(tester);
+      await tapVisible(tester, _start);
+      await typeInto(tester, _box(0), 'This week.');
+      await tapVisible(tester, _save);
+      expect(find.text(SelfCheckText.another), findsNothing);
+      expect(await app.savedJournal(tester), hasLength(2));
+    });
 
     testWidgets('boxes he never touched are gone once his Sabbath is over', (
       tester,
