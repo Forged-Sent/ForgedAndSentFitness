@@ -13,6 +13,7 @@ code: Workout-Q5
 option: A
 proposed_by: Chadillac12
 answer_number: 190
+updated: FNS-004, FNS-002, FNS-007, docs/knowledge/WORK.md, P07
 ---
 
 ## Question
