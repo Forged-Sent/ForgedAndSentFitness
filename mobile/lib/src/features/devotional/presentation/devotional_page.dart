@@ -1,4 +1,6 @@
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart' show FocusSemanticEvent;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/local_store.dart';
@@ -72,6 +74,12 @@ enum _SaveFailure { amen, undo }
 
 class _DevotionalPageState extends ConsumerState<DevotionalPage> {
   final ScrollController _scroll = ScrollController();
+  final GlobalKey _readingHeading = GlobalKey();
+  final GlobalKey _reflectHeading = GlobalKey();
+  final FocusNode _readingFocus = FocusNode();
+  final FocusNode _reflectFocus = FocusNode();
+  bool _returnToReflect = false;
+  Object? _navigation;
 
   /// The date of the reading he has scrolled to its end, or null. Amen is
   /// unlocked only while the reading on screen is of that date and that date
@@ -91,8 +99,60 @@ class _DevotionalPageState extends ConsumerState<DevotionalPage> {
 
   @override
   void dispose() {
+    _readingFocus.dispose();
+    _reflectFocus.dispose();
     _scroll.dispose();
     super.dispose();
+  }
+
+  void _navigateReading(TodayView shown, {required bool toVerse}) {
+    if (!mounted ||
+        !_isShownReading(shown) ||
+        LocalDate.of(ref.read(clockProvider).now()) != shown.date ||
+        _endReachedOn != shown.date ||
+        (!toVerse && !_returnToReflect) ||
+        !TickerMode.valuesOf(context).enabled ||
+        ModalRoute.isCurrentOf(context) != true)
+      return;
+    final request = Object();
+    _navigation = request;
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() => _returnToReflect = toVerse);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted ||
+          !identical(_navigation, request) ||
+          !_isShownReading(shown) ||
+          LocalDate.of(ref.read(clockProvider).now()) != shown.date ||
+          _endReachedOn != shown.date ||
+          !TickerMode.valuesOf(context).enabled ||
+          ModalRoute.isCurrentOf(context) != true)
+        return;
+      final target =
+          (toVerse ? _readingHeading : _reflectHeading).currentContext;
+      if (target == null) return;
+      Scrollable.ensureVisible(target);
+      final focus = toVerse ? _readingFocus : _reflectFocus;
+      final marker = target.findRenderObject();
+      focus.requestFocus();
+      if (!kIsWeb &&
+          (defaultTargetPlatform == TargetPlatform.android ||
+              defaultTargetPlatform == TargetPlatform.iOS)) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted &&
+              identical(_navigation, request) &&
+              _isShownReading(shown) &&
+              LocalDate.of(ref.read(clockProvider).now()) == shown.date &&
+              _endReachedOn == shown.date &&
+              TickerMode.valuesOf(context).enabled &&
+              ModalRoute.isCurrentOf(context) == true &&
+              focus.hasPrimaryFocus &&
+              marker != null &&
+              marker.attached) {
+            marker.sendSemanticsEvent(const FocusSemanticEvent());
+          }
+        });
+      }
+    });
   }
 
   /// [shown] is the date of the reading on screen when he scrolled.
@@ -118,6 +178,8 @@ class _DevotionalPageState extends ConsumerState<DevotionalPage> {
     if (previous == next) return;
     setState(() {
       _endReachedOn = null;
+      _navigation = null;
+      _returnToReflect = false;
       _translation = Translation.bsb;
       if (_saveFailure == _SaveFailure.amen) _saveFailure = null;
       _newDay = true;
@@ -132,6 +194,8 @@ class _DevotionalPageState extends ConsumerState<DevotionalPage> {
     if (previous == null || next == null || previous == next) return;
     setState(() {
       _endReachedOn = null;
+      _navigation = null;
+      _returnToReflect = false;
       _translation = Translation.bsb;
       _saveFailure = null;
     });
@@ -207,6 +271,8 @@ class _DevotionalPageState extends ConsumerState<DevotionalPage> {
       if (identical(previous, next)) return;
       setState(() {
         _endReachedOn = null;
+        _navigation = null;
+        _returnToReflect = false;
         _translation = Translation.bsb;
         _saveFailure = null;
         _saveRequest = null;
@@ -346,6 +412,8 @@ class _DevotionalPageState extends ConsumerState<DevotionalPage> {
                             const SizedBox(height: 28),
                             _Section(
                               label: 'Reading',
+                              headingKey: _readingHeading,
+                              headingFocus: _readingFocus,
                               trailing: FsSegmented<Translation>(
                                 selected: _translation,
                                 onChanged: (Translation value) =>
@@ -398,6 +466,20 @@ class _DevotionalPageState extends ConsumerState<DevotionalPage> {
                                       ],
                                     ),
                             ),
+                            if (_returnToReflect && reachedEnd) ...[
+                              const SizedBox(height: 10),
+                              Align(
+                                alignment: Alignment.centerLeft,
+                                child: FsButton.ghost(
+                                  key: const ValueKey<String>(
+                                    'fs-return-to-reflect',
+                                  ),
+                                  label: 'Return to reflection',
+                                  onPressed: () =>
+                                      _navigateReading(view, toVerse: false),
+                                ),
+                              ),
+                            ],
                             if (reading.inJesus != null) ...<Widget>[
                               const SizedBox(height: 28),
                               _Section(
@@ -417,6 +499,8 @@ class _DevotionalPageState extends ConsumerState<DevotionalPage> {
                             const SizedBox(height: 28),
                             _Section(
                               label: 'Reflect',
+                              headingKey: _reflectHeading,
+                              headingFocus: _reflectFocus,
                               child: Text(
                                 reading.reflect,
                                 style: FsText.scriptureSmall.copyWith(
@@ -430,6 +514,24 @@ class _DevotionalPageState extends ConsumerState<DevotionalPage> {
                               child: Text(
                                 reading.act,
                                 style: FsText.body.copyWith(color: colors.text),
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            Visibility(
+                              visible: reachedEnd,
+                              maintainState: true,
+                              maintainAnimation: true,
+                              maintainSize: true,
+                              child: Align(
+                                alignment: Alignment.centerLeft,
+                                child: FsButton.ghost(
+                                  key: const ValueKey<String>(
+                                    'fs-read-verse-again',
+                                  ),
+                                  label: 'Read verse again',
+                                  onPressed: () =>
+                                      _navigateReading(view, toVerse: true),
+                                ),
                               ),
                             ),
                             const SizedBox(height: 28),
@@ -478,25 +580,43 @@ class _DevotionalPageState extends ConsumerState<DevotionalPage> {
 /// of each label. The app does not: the maintainer's decision of
 /// 2026-11-21.
 class _Section extends StatelessWidget {
-  const _Section({required this.label, required this.child, this.trailing});
+  const _Section({
+    required this.label,
+    required this.child,
+    this.trailing,
+    this.headingKey,
+    this.headingFocus,
+  });
 
   final String label;
   final Widget child;
 
   /// Set at the right of the label: the translation tab.
   final Widget? trailing;
+  final GlobalKey? headingKey;
+  final FocusNode? headingFocus;
 
   @override
   Widget build(BuildContext context) {
     final colors = FsColors.of(context);
-    final heading = Semantics(
+    Widget heading = Semantics(
+      key: headingKey,
+      container: headingKey != null,
       header: true,
+      label: label,
+      excludeSemantics: true,
       child: Text(
         label.toUpperCase(),
-        semanticsLabel: label,
         style: FsText.sectionLabel.copyWith(color: colors.highlight),
       ),
     );
+    if (headingKey != null && headingFocus != null) {
+      heading = Focus(
+        focusNode: headingFocus,
+        skipTraversal: true,
+        child: heading,
+      );
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,

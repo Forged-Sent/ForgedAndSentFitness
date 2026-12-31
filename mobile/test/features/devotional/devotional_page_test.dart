@@ -3,7 +3,9 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:drift/native.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forged_and_sent/src/app/local_store.dart';
 import 'package:forged_and_sent/src/core/clock.dart';
@@ -646,6 +648,182 @@ void main() {
   });
 
   group('Amen (P05 acceptance 4)', () {
+    testWidgets('return sends accessibility focus to each heading', (
+      tester,
+    ) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      final handle = tester.ensureSemantics();
+      final events = <dynamic>[];
+      tester.binding.defaultBinaryMessenger
+          .setMockDecodedMessageHandler<dynamic>(SystemChannels.accessibility, (
+            message,
+          ) async {
+            events.add(message);
+            return null;
+          });
+      addTearDown(() {
+        debugDefaultTargetPlatformOverride = null;
+        tester.binding.defaultBinaryMessenger
+            .setMockDecodedMessageHandler<dynamic>(
+              SystemChannels.accessibility,
+              null,
+            );
+      });
+      final app = await pumpApp(tester);
+      await openDevotional(tester);
+      await scrollReaderToEnd(tester);
+      await tapVisible(
+        tester,
+        find.byKey(const ValueKey<String>('fs-read-verse-again')),
+      );
+      final reading = tester.getSemantics(find.text('READING'));
+      expect(reading.label, 'Reading');
+      expect(
+        events,
+        contains(
+          allOf(
+            containsPair('nodeId', reading.id),
+            containsPair('type', 'focus'),
+          ),
+        ),
+      );
+      events.clear();
+      await tapVisible(
+        tester,
+        find.byKey(const ValueKey<String>('fs-return-to-reflect')),
+      );
+      final reflect = tester.getSemantics(find.text('REFLECT'));
+      expect(reflect.label, 'Reflect');
+      expect(
+        events,
+        contains(
+          allOf(
+            containsPair('nodeId', reflect.id),
+            containsPair('type', 'focus'),
+          ),
+        ),
+      );
+      events.clear();
+      final again = tester
+          .widget<FsButton>(
+            find.byKey(const ValueKey<String>('fs-read-verse-again')),
+          )
+          .onPressed!;
+      again();
+      await tester.pump();
+      app.clock.time = DateTime(2026, 11, 11, 0, 1);
+      await tester.pumpAndSettle();
+      expect(events.where((event) => event['type'] == 'focus'), isEmpty);
+      handle.dispose();
+      debugDefaultTargetPlatformOverride = null;
+    });
+
+    testWidgets('a captured return cannot navigate again after it disappears', (
+      tester,
+    ) async {
+      await pumpApp(tester);
+      await openDevotional(tester);
+      await scrollReaderToEnd(tester);
+      await tapVisible(
+        tester,
+        find.byKey(const ValueKey<String>('fs-read-verse-again')),
+      );
+      final captured = tester
+          .widget<FsButton>(
+            find.byKey(const ValueKey<String>('fs-return-to-reflect')),
+          )
+          .onPressed!;
+      captured();
+      await tester.pumpAndSettle();
+      readerPosition(tester).jumpTo(0);
+      await tester.pumpAndSettle();
+      final before = readerPosition(tester).pixels;
+      captured();
+      await tester.pumpAndSettle();
+      expect(readerPosition(tester).pixels, before);
+    });
+    testWidgets(
+      'the return control works at large text without losing a draft',
+      (tester) async {
+        await pumpApp(tester, size: const Size(320, 568), textScale: 3.12);
+        await openDevotional(tester);
+        await scrollReaderToEnd(tester);
+        await typeInto(tester, journalBox, 'Large text draft');
+        await tapVisible(
+          tester,
+          find.byKey(const ValueKey<String>('fs-read-verse-again')),
+        );
+        expect(find.text('READING').hitTestable(), findsOneWidget);
+        await tapVisible(
+          tester,
+          find.byKey(const ValueKey<String>('fs-return-to-reflect')),
+        );
+        expect(find.text('REFLECT').hitTestable(), findsOneWidget);
+        await tester.ensureVisible(journalBox);
+        await tester.pumpAndSettle();
+        expect(
+          tester.widget<TextField>(journalBox).controller!.text,
+          'Large text draft',
+        );
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'a retained shortcut cannot move a new day or replacement store',
+      (tester) async {
+        final app = await pumpApp(tester);
+        await openDevotional(tester);
+        await scrollReaderToEnd(tester);
+        final button = tester.widget<FsButton>(
+          find.byKey(const ValueKey<String>('fs-read-verse-again')),
+        );
+        final oldTap = button.onPressed!;
+        final before = readerPosition(tester).pixels;
+        app.clock.time = DateTime(2026, 11, 11, 0, 1);
+        oldTap();
+        expect(readerPosition(tester).pixels, before);
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey<String>('fs-return-to-reflect')),
+          findsNothing,
+        );
+        await pumpApp(tester, store: testStore());
+        oldTap();
+        await tester.pumpAndSettle();
+        expect(readerPosition(tester).pixels, 0);
+        expect(_amen(tester).onPressed, isNull);
+      },
+    );
+    testWidgets('return to the verse and back keeps the unsaved reflection', (
+      tester,
+    ) async {
+      await pumpApp(tester);
+      await openDevotional(tester);
+      expect(
+        find.byKey(const ValueKey<String>('fs-read-verse-again')).hitTestable(),
+        findsNothing,
+      );
+      expect(_amen(tester).onPressed, isNull);
+      await scrollReaderToEnd(tester);
+      await typeInto(tester, journalBox, 'A private draft.');
+      await tapVisible(
+        tester,
+        find.byKey(const ValueKey<String>('fs-read-verse-again')),
+      );
+      expect(find.byType(FsScripture).hitTestable(), findsOneWidget);
+      await _choose(tester, 'ESV');
+      await tapVisible(
+        tester,
+        find.byKey(const ValueKey<String>('fs-return-to-reflect')),
+      );
+      expect(journalBox.hitTestable(), findsOneWidget);
+      expect(
+        tester.widget<TextField>(journalBox).controller!.text,
+        'A private draft.',
+      );
+      expect(_amen(tester).onPressed, isNotNull);
+    });
     testWidgets('is disabled until the end of the scroll', (tester) async {
       final app = await pumpApp(tester);
       final days = app.store.days as TestDayRepository;
