@@ -1798,9 +1798,14 @@ class _LockedSummary extends ConsumerWidget {
                 key: const ValueKey<String>('fs-pr-check-again'),
                 label: 'Check again',
                 semanticLabel: 'Check again for personal records',
-                onPressed: () => ref.invalidate(
-                  personalRecordsProvider(WorkoutKey(session.day, session.id)),
-                ),
+                onPressed: () {
+                  ref.invalidate(sessionsOnDayProvider(session.day));
+                  ref.invalidate(
+                    personalRecordsProvider(
+                      WorkoutKey(session.day, session.id),
+                    ),
+                  );
+                },
               ),
             ),
           ),

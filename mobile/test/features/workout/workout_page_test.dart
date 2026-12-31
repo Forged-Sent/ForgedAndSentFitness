@@ -4679,6 +4679,81 @@ void main() {
       expect(find.text(personalRecordsNotChecked), findsOneWidget);
     });
 
+    testWidgets('check again recovers a failed day-session read', (
+      tester,
+    ) async {
+      final app = await pumpApp(tester, clock: TestClock(liftingEvening));
+      await lastWeek(tester, app);
+      await squat(tester, '140');
+      await showOnWorkoutPage(tester, mark);
+      final workouts = app.store.workouts as TestWorkoutRepository;
+      workouts.failSessionReads = true;
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(WorkoutPage)),
+      );
+      container.invalidate(sessionsOnDayProvider(_monday));
+      await tester.pumpAndSettle();
+      expect(lockedSummary, findsOneWidget);
+      await showOnWorkoutPage(tester, find.text(personalRecordsNotChecked));
+      expect(find.text(personalRecordsNotChecked), findsOneWidget);
+      workouts.failSessionReads = false;
+      await _tapOnPage(
+        tester,
+        find.byKey(const ValueKey<String>('fs-pr-check-again')),
+      );
+      expect(find.text(personalRecordsNotChecked), findsNothing);
+      expect(lockedSummary, findsOneWidget);
+      await showOnWorkoutPage(tester, mark);
+      expect(_text(tester, line), 'Heaviest set 140 lb, was 135 lb');
+      expect(find.text('Day total 700 lb, was 675 lb'), findsOneWidget);
+      final finished = (await app.savedSession(tester, _monday))!;
+      final later = finished.finishedAtUtc!.add(const Duration(minutes: 1));
+      final other = newSession(
+        'retry-other',
+        later.toLocal(),
+        owner: app.ownerId,
+        exercises: [
+          exercise(
+            'retry-squat',
+            position: 0,
+            movementId: 'Back Squat',
+          ).withSets(const [
+            SessionSet(
+              id: 'retry-set',
+              position: 0,
+              target: '5',
+              reps: 5,
+              weightLb: 150,
+            ),
+          ]),
+        ],
+      );
+      await tester.runAsync(
+        () => workouts.storeOtherWorkout(
+          WorkoutSession(
+            id: other.id,
+            ownerId: app.ownerId,
+            day: _monday,
+            program: other.program,
+            planDay: other.planDay,
+            planWeek: other.planWeek,
+            title: other.title,
+            sessionType: other.sessionType,
+            minutes: other.minutes,
+            startedAtUtc: later,
+            startUtcOffset: finished.startUtcOffset,
+            finishedAtUtc: later.add(const Duration(minutes: 10)),
+            finishUtcOffset: finished.finishUtcOffset,
+            finishEventId: other.finishEventId,
+            exercises: other.exercises,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Day total 1450 lb, was 675 lb'), findsOneWidget);
+      expect(_text(tester, line), 'Heaviest set 140 lb, was 135 lb');
+    });
+
     testWidgets('the same weight again is not marked', (tester) async {
       final app = await pumpApp(tester, clock: TestClock(liftingEvening));
       await lastWeek(tester, app);
