@@ -149,7 +149,7 @@ Written from what `main` stores today (`mobile/lib/src/storage/app_database.dart
 | Day state (what each box shows) | The man | **No.** Each device works it out from his events with rule R2 |
 | Journal entries and their changes (Q8) | The man | **No** |
 | Fasting (Q3) | The man | **No** |
-| Weight, body measurements, injuries, nutrition | The man | **No.** None of them is stored on `main`. The only weight the workout tables hold is the weight on the bar, or the load added to a bodyweight lift; the box for it says not to enter body weight (FNS-004, "Nothing about the body") |
+| Weight, body measurements, injuries, nutrition | The man | **No.** None of them is stored on `main`. The only weight the workout tables hold is the weight on the bar, or the load added to a bodyweight lift. The box for it says not to enter body weight (FNS-004, "Nothing about the body"). A future Sabbath weigh-in, its date, its box check and any count derived from it stay on the phone and never enter the outbox or a sync payload ([record](../../decisions/2026-12-06-today-weigh-in.md), B). |
 | The phone's settings (the preview-points switch; whether he was asked to allow rest alerts) | The man | **No** (proposed) |
 
 ### Rules that follow from decisions
