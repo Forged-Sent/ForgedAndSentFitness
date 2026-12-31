@@ -676,9 +676,9 @@ class _WeekCardState extends ConsumerState<_WeekCard> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          const HelpSectionAnchor(
+          HelpSectionAnchor(
             section: HelpSection.yourWeek,
-            child: FsSectionHead(title: 'Your week'),
+            child: const FsSectionHead(title: 'Your week'),
           ),
           const SizedBox(height: FsSectionSpacing.headToMeter),
           for (final day in view.week) ...<Widget>[
