@@ -577,7 +577,9 @@ The lift he picks takes the place of the other: its name, whether it needs a wei
 
 **Not verified:** a phone; the two device test pairs, on any simulator or at any text size, until they are run and recorded; Android; a screen reader on a device; the golden images, which are compared on Windows only (no golden image shows the card, and none changed).
 
-**Asked with the answer, and not built.** His note on the answer asks for two things it does not cover. Each is an open record: a reminder when a workout in progress has had no change for some time ([`2026-12-12-reminder-for-a-workout-left-open`](../../decisions/2026-12-12-reminder-for-a-workout-left-open.md)), and changing how long a workout lasted ([`2026-12-12-change-a-workouts-length`](../../decisions/2026-12-12-change-a-workouts-length.md)).
+**If he leaves a workout open.** The [reminder decision](../../decisions/2026-12-12-reminder-for-a-workout-left-open.md), B, adds one local reminder per unfinished workout. Once he has used the rest timer with notifications allowed, saving a change to a set, tick or rest moves that workout’s reminder to two hours after the change. It says “A workout is still in progress”. A tap opens Train. Finishing or discarding takes it back. The reminder never asks for permission and never finishes or discards a workout. The morning reminder alone does not qualify him. See [ADR-0011, section 6](../../architecture/ADR-0011-rest-alert-notifications.md).
+
+**How long the workout lasted** is a [separate decision](../../decisions/2026-12-12-change-a-workouts-length.md). The clock still measures the time from Amen to Finish.
 
 ## Built after the approval: the optional fourth day's workout
 

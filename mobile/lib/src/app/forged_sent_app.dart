@@ -4,12 +4,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../alerts/open_workout_reminders.dart';
 import '../core/clock.dart';
 import '../design/fs_theme.dart';
 import '../alerts/devotional_reminders.dart';
 import '../features/settings/application/devotional_reminder_keeper.dart';
+import '../features/workout/application/open_workout_reminder_keeper.dart';
 import '../features/workout/application/rest_alert_keeper.dart';
 import 'fs_router.dart';
+import 'local_store.dart';
 
 /// The app. It must sit under a `ProviderScope` that supplies
 /// `localStoreProvider`; `main` and the tests each do that.
@@ -53,6 +56,7 @@ class _ForgedSentAppState extends ConsumerState<ForgedSentApp> {
       ref.read(todayDateProvider.notifier).refresh();
       _syncRestAlerts();
       _syncReminders();
+      _reconcileWorkoutReminders();
     },
   );
 
@@ -69,6 +73,12 @@ class _ForgedSentAppState extends ConsumerState<ForgedSentApp> {
     // The row is made full again also when the app stays open for days.
     ref.listenManual(todayDateProvider, (_, _) => _syncReminders());
     unawaited(_followReminders());
+    _reconcileWorkoutReminders();
+    ref.listenManual(
+      localStoreProvider,
+      (_, _) => _reconcileWorkoutReminders(),
+    );
+    unawaited(_followWorkoutReminders());
   }
 
   void _syncRestAlerts() => ref.read(restAlertKeeperProvider).sync();
@@ -77,6 +87,29 @@ class _ForgedSentAppState extends ConsumerState<ForgedSentApp> {
   void _syncReminders() => ref.read(devotionalReminderKeeperProvider).sync();
 
   StreamSubscription<void>? _reminderTaps;
+  StreamSubscription<void>? _workoutReminderTaps;
+
+  void _reconcileWorkoutReminders() {
+    final store = ref.read(localStoreProvider);
+    unawaited(ref.read(openWorkoutReminderKeeperProvider).reconcile(store));
+  }
+
+  Future<void> _followWorkoutReminders() async {
+    final reminders = ref.read(openWorkoutRemindersProvider);
+    if (!reminders.supported || widget.startupError != null) return;
+    _workoutReminderTaps = reminders.taps.listen((_) => _openTrain());
+    try {
+      if (await reminders.startedTheApp()) _openTrain();
+    } on Object {
+      // Train is still available from the tab bar.
+    }
+  }
+
+  void _openTrain() {
+    if (!mounted) return;
+    ref.read(todayDateProvider.notifier).refresh();
+    openTrainFromReminder(_router);
+  }
 
   /// A tap on a reminder opens today's reading, also when it is what started
   /// the app.
@@ -104,6 +137,7 @@ class _ForgedSentAppState extends ConsumerState<ForgedSentApp> {
   void dispose() {
     _lifecycle.dispose();
     unawaited(_reminderTaps?.cancel());
+    unawaited(_workoutReminderTaps?.cancel());
     _router.dispose();
     super.dispose();
   }

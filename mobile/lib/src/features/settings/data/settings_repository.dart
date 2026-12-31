@@ -23,6 +23,12 @@ abstract interface class SettingsRepository {
   /// Remembers that he has been asked. It is never set back.
   Future<void> markRestAlertAsked();
 
+  /// A committed rest was started while the phone allowed its alert.
+  /// The shared prompt marker alone does not establish this.
+  Future<bool> restAlertAllowedAfterStart();
+
+  Future<void> markRestAlertAllowedAfterStart();
+
   /// The morning devotional's reminder (record
   /// `2026-12-06-settings-reminders`, choice B). Off until he turns it on.
   Stream<DevotionalReminder> watchDevotionalReminder();
@@ -47,6 +53,7 @@ class DriftSettingsRepository implements SettingsRepository {
 
   static const String _showPreviewPoints = 'show_preview_points';
   static const String _restAlertAsked = 'rest_alert_asked';
+  static const String _restAlertAllowed = 'rest_alert_allowed_after_start';
   static const String _devotionalReminder = 'devotional_reminder';
   static const String _remindersGiven = 'devotional_reminders_given';
 
@@ -81,6 +88,20 @@ class DriftSettingsRepository implements SettingsRepository {
       .into(_db.appSettings)
       .insertOnConflictUpdate(
         AppSettingsCompanion.insert(key: _restAlertAsked, value: 'true'),
+      );
+
+  @override
+  Future<bool> restAlertAllowedAfterStart() async {
+    final query = _db.select(_db.appSettings)
+      ..where((t) => t.key.equals(_restAlertAllowed));
+    return (await query.getSingleOrNull())?.value == 'true';
+  }
+
+  @override
+  Future<void> markRestAlertAllowedAfterStart() => _db
+      .into(_db.appSettings)
+      .insertOnConflictUpdate(
+        AppSettingsCompanion.insert(key: _restAlertAllowed, value: 'true'),
       );
 
   @override
@@ -160,6 +181,7 @@ class MemorySettingsRepository implements SettingsRepository {
   final StreamController<void> _changes = StreamController<void>.broadcast();
   bool _show;
   bool _asked;
+  bool _restAlertAllowed = false;
   DevotionalReminder _reminder = const DevotionalReminder();
 
   @override
@@ -182,6 +204,14 @@ class MemorySettingsRepository implements SettingsRepository {
 
   @override
   Future<void> markRestAlertAsked() async => _asked = true;
+
+  @override
+  Future<bool> restAlertAllowedAfterStart() async => _restAlertAllowed;
+
+  @override
+  Future<void> markRestAlertAllowedAfterStart() async {
+    _restAlertAllowed = true;
+  }
 
   @override
   Stream<DevotionalReminder> watchDevotionalReminder() {

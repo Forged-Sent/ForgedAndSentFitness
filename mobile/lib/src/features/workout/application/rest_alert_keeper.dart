@@ -222,6 +222,15 @@ class RestAlertKeeper {
         allowed = await _alerts.ask();
       }
     }
+    if (mayAsk && allowed) {
+      try {
+        if (!await _settings.restAlertAllowedAfterStart()) {
+          await _settings.markRestAlertAllowedAfterStart();
+        }
+      } on Object {
+        // The rest alert itself can still be scheduled.
+      }
+    }
     _setOff(!allowed && asked);
     final onTime = allowed && await _alerts.onTime();
     _setLate(allowed && !onTime);

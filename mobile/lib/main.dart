@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'src/alerts/devotional_reminders.dart';
 import 'src/alerts/open_rest_alerts.dart';
+import 'src/alerts/open_workout_reminders.dart';
 import 'src/alerts/rest_alerts.dart';
 import 'src/app/forged_sent_app.dart';
 import 'src/app/local_store.dart';
@@ -58,6 +59,10 @@ Future<void> startApp({Clock? testClock}) async {
     storageFailed: storageFailed,
   );
 
+  final workoutReminders = storageFailed
+      ? const UnsupportedOpenWorkoutReminders()
+      : openWorkoutReminders();
+
   void start(String mode, {String? startupError}) {
     runApp(
       ProviderScope(
@@ -65,6 +70,7 @@ Future<void> startApp({Clock? testClock}) async {
           localStoreProvider.overrideWithValue(store),
           restAlertsProvider.overrideWithValue(restAlerts),
           devotionalRemindersProvider.overrideWithValue(reminders),
+          openWorkoutRemindersProvider.overrideWithValue(workoutReminders),
           if (clock != null) ...[
             clockProvider.overrideWithValue(clock),
             // A test's clock stands on another day than the phone's. The

@@ -9,6 +9,7 @@ import '../../../core/date_text.dart';
 import '../../../core/local_date.dart';
 import '../../today/domain/completion_event.dart';
 import '../../today/presentation/today_view_model.dart' show doneByDayProvider;
+import '../application/open_workout_reminder_keeper.dart';
 import '../application/rest_alert_keeper.dart';
 import '../data/workout_library.dart';
 import '../domain/week_order.dart';
@@ -576,6 +577,7 @@ class TrainViewModel extends AsyncNotifier<TrainView> {
     final workouts = store.workouts;
     final writes = ref.read(workoutWritesProvider);
     final alerts = ref.read(restAlertKeeperProvider);
+    final reminders = ref.read(openWorkoutReminderKeeperProvider);
     final discarding = ref.read(workoutBeingDiscardedProvider.notifier);
     final monday = mondayOf(session.day);
     final libraryLoading = ref.read(workoutLibraryProvider.future);
@@ -624,6 +626,9 @@ class TrainViewModel extends AsyncNotifier<TrainView> {
         outcome = await workouts.discardSession(session.id, seen: from);
         // What of it could not be stored is gone with it.
         if (outcome == DiscardOutcome.discarded) writes.discarded(session.id);
+        if (outcome != DiscardOutcome.weekChanged) {
+          unawaited(reminders.cancel(store.ownerId, session.id));
+        }
       });
       unawaited(alerts.sync());
       if (!saved) return DiscardResult.failed;

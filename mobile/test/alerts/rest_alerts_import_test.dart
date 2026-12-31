@@ -8,12 +8,13 @@ import 'package:flutter_test/flutter_test.dart';
 ///
 /// The rest timer's alert uses `flutter_local_notifications`, and
 /// `timezone` for the type of date that package takes. The morning
-/// devotional's reminder uses them too. Three files may import them: the
-/// two adapters and the set-up they share. One file may import those: the
+/// devotional and open-workout reminders use them too. The adapters and
+/// the set-up they share may import them. One file may import those: the
 /// one that picks them on a phone, which the web build leaves out.
 void main() {
   const adapters = <String>{
     'lib/src/alerts/local_notification_devotional_reminders.dart',
+    'lib/src/alerts/local_notification_open_workout_reminders.dart',
     'lib/src/alerts/local_notification_rest_alerts.dart',
     'lib/src/alerts/phone_notifications.dart',
   };
@@ -50,6 +51,9 @@ void main() {
     ];
 
     expect(naming('local_notification_rest_alerts.dart'), <String>[picker]);
+    expect(naming('local_notification_open_workout_reminders.dart'), <String>[
+      picker,
+    ]);
     expect(naming('local_notification_devotional_reminders.dart'), <String>[
       picker,
     ]);

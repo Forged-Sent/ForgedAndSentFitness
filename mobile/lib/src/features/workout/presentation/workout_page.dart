@@ -643,7 +643,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
     // one move up.
     FocusManager.instance.primaryFocus?.unfocus();
     final of = _shown;
-    final removal = _model.removeSet(exercise, set.id);
+    final removal = _model.removeSet(exercise, set.id, sessionId: of);
     _track(
       removalChange(set.id),
       removal.then((SetRemoval outcome) => outcome != SetRemoval.failed),

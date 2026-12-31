@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forged_and_sent/src/alerts/devotional_reminders.dart';
+import 'package:forged_and_sent/src/alerts/open_workout_reminders.dart';
 import 'package:forged_and_sent/src/alerts/rest_alerts.dart';
 import 'package:forged_and_sent/src/app/forged_sent_app.dart';
 import 'package:forged_and_sent/src/app/local_store.dart';
@@ -343,7 +344,7 @@ class TestWorkoutRepository extends MemoryWorkoutRepository {
   }
 
   @override
-  Future<void> setReps(String setId, int? reps) async {
+  Future<bool> setReps(String setId, int? reps) async {
     await _held?.future;
     _refuse(set: true);
     return super.setReps(setId, reps);
@@ -363,14 +364,14 @@ class TestWorkoutRepository extends MemoryWorkoutRepository {
   }
 
   @override
-  Future<void> setWeight(String setId, double? weightLb) async {
+  Future<bool> setWeight(String setId, double? weightLb) async {
     await _held?.future;
     _refuse(set: true);
     return super.setWeight(setId, weightLb);
   }
 
   @override
-  Future<void> setTicked(String setId, {required bool ticked}) async {
+  Future<bool> setTicked(String setId, {required bool ticked}) async {
     await _held?.future;
     _refuse(set: true);
     return super.setTicked(setId, ticked: ticked);
@@ -428,7 +429,7 @@ class TestWorkoutRepository extends MemoryWorkoutRepository {
   }
 
   @override
-  Future<void> setRest(
+  Future<bool> setRest(
     String exerciseId, {
     required int baseSeconds,
     DateTime? endsAtUtc,
@@ -950,6 +951,7 @@ Future<AppHarness> pumpApp(
   DevotionalLibrary? library,
   RestAlerts? restAlerts,
   DevotionalReminders? reminders,
+  OpenWorkoutReminders? workoutReminders,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -974,6 +976,8 @@ Future<AppHarness> pumpApp(
           devotionalRemindersProvider.overrideWithValue(
             remindersFor(reminders, storageFailed: storageFailed),
           ),
+        if (workoutReminders != null)
+          openWorkoutRemindersProvider.overrideWithValue(workoutReminders),
         eventIdProvider.overrideWithValue(ids.next),
         devotionalLibraryProvider.overrideWith(
           (ref) async => library ?? loadBundledLibrary(),

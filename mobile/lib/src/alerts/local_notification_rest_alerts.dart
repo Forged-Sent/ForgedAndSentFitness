@@ -49,7 +49,7 @@ class LocalNotificationRestAlerts implements RestAlerts {
 
   /// The Android channel the alerts are shown on. He can change its sound
   /// and vibration in the phone's settings; the app cannot once it exists.
-  static const String channelId = 'rest_timer';
+  static const String channelId = androidRestAlertChannel;
   static const String channelName = 'Rest timer';
   static const String channelDescription = 'An alert when a rest is over.';
 

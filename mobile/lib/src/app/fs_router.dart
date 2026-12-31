@@ -302,6 +302,19 @@ void openTodaysReading(GoRouter router) {
   }
 }
 
+/// Opens Train from a phone reminder, preserving any workout or journal
+/// drafts in its existing navigation stack.
+void openTrainFromReminder(GoRouter router) {
+  final shell = router.configuration.routes.first as StatefulShellRoute;
+  final train = ShellDestinations.all.indexOf(ShellDestinations.train);
+  final here = shell.branches[train].navigatorKey.currentContext;
+  if (here != null) {
+    StatefulNavigationShell.of(here).goBranch(train);
+  } else {
+    router.go(ShellDestinations.trainPath);
+  }
+}
+
 /// The two pages of a journal entry, under the Journal page.
 const Set<String> _entryPaths = <String>{'new', 'entry/:entryId'};
 
