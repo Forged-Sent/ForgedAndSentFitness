@@ -72,11 +72,11 @@ The step adds two tables and changes none. Removing the feature's screens leaves
 
 ## Proposed addition, written after the approval: the rest of the journal
 
-**Tasks 3 and 7 are implemented under their individual decisions.** The proposed section in [requirements.md](requirements.md) remains separate from the original approval of 2026-11-19.
+**Tasks 2, 2a, 3 and 7 are implemented under their individual decisions.** The proposed section in [requirements.md](requirements.md) remains separate from the original approval of 2026-11-19.
 
 1. Search: the Journal page reading what it holds; widget tests with deleted entries left out; screen reader and text scale 1.3.
-2. "On this day", as record `2026-12-06-journal-on-this-day` says.
-2a. The landing after a save from the pen, as record `2026-12-06-journal-after-a-save` says.
+2. **Implemented.** Check the date and “Read it” on the Journal page under `2026-12-06-journal-on-this-day`. Include leap dates, month ends, restart, deleting the entry and what a screen reader can hear.
+2a. **Implemented.** For `2026-12-06-journal-after-a-save` check the three saved-card actions from the pen and New entry, back navigation, unanswered prayers, failure, deletion and owner changes. Verify that the reading and workout retain their own confirmations.
 3. **Implemented.** Tags and prayer lists under `2026-12-06-journal-tags-and-prayers` use the existing body format column. Check both stores, legacy rows, owner isolation, SQLite reopen, retries and the S2 privacy boundary. Hardware and spoken output remain unverified.
 4. Export, as record `2026-12-06-journal-export` says.
 5. Deleted words, as record `2026-12-06-journal-deleted-words` says.

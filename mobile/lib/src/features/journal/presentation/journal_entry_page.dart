@@ -10,6 +10,7 @@ import '../../../core/local_date.dart';
 import '../../../core/stay_while_busy.dart';
 import '../../../design/fs_button.dart';
 import '../../../design/fs_colors.dart';
+import '../../../design/fs_card.dart';
 import '../../../design/fs_label_caps.dart';
 import '../../../design/fs_page_bar.dart';
 import '../../../design/fs_ruled.dart';
@@ -19,9 +20,12 @@ import '../../../design/fs_tokens.dart';
 import '../../../design/fs_typography.dart';
 import '../domain/journal_entry.dart';
 import 'journal_view_model.dart';
+import 'journal_page.dart';
+import 'write_it_down.dart';
 
 /// What the entry page says, in each case.
 abstract final class JournalEntryText {
+  static const String loading = 'Loading your entry…';
   static const String private =
       'Private. Write about anything: a lift, your work, your family, your '
       'faith. Only you can read your journal. It is never scored.';
@@ -33,6 +37,8 @@ abstract final class JournalEntryText {
       'That did not delete. Your entry is still here. Try again.';
   static const String delete = 'Delete this entry';
   static const String deleteSure = 'Tap again to delete this entry';
+  static const String saved = 'Saved to your journal.';
+  static const String onlyYou = 'Only you can read it.';
   static const String gone = 'This entry is no longer in your journal.';
 
   /// A save was refused because the entry was changed or deleted
@@ -71,6 +77,7 @@ class JournalEntryPage extends ConsumerStatefulWidget {
     required this.onDone,
     this.about,
     this.onSaved,
+    this.onFinished,
   }) : assert(entryId == null || about == null);
 
   /// The entry to edit, or null to write a new one.
@@ -79,6 +86,7 @@ class JournalEntryPage extends ConsumerStatefulWidget {
   /// Leaves the page: to the Journal page, or to the workout a new entry
   /// is about.
   final VoidCallback onDone;
+  final VoidCallback? onFinished;
 
   /// The workout a new entry is about, or null.
   final AboutWorkout? about;
@@ -127,6 +135,7 @@ class _JournalEntryPageState extends ConsumerState<JournalEntryPage> {
 
   /// For a new entry: its id and time, made at the first save attempt and
   /// kept through every retry, so a retry can never make a second entry.
+  String? _savedId;
   String? _newId;
   DateTime? _newAt;
 
@@ -164,7 +173,8 @@ class _JournalEntryPageState extends ConsumerState<JournalEntryPage> {
 
   Future<void> _save(JournalEntry? editing) async {
     final store = ref.read(localStoreProvider);
-    if (_busy || _storeExpired || !identical(store, _store)) return;
+    if (_busy || _savedId != null || _storeExpired || !identical(store, _store))
+      return;
     final text = JournalText.clean(_text.text);
     if (text == null) {
       setState(() => _message = JournalEntryText.empty);
@@ -216,6 +226,16 @@ class _JournalEntryPageState extends ConsumerState<JournalEntryPage> {
     }
     switch (result) {
       case EntrySave.saved:
+        if (widget.entryId == null &&
+            widget.about == null &&
+            widget.onSaved == null) {
+          setState(() {
+            _savedId = entryId;
+            _text.clear();
+            _busy = false;
+          });
+          return;
+        }
         final onSaved = widget.onSaved;
         setState(
           () => _leaving = onSaved == null
@@ -305,6 +325,7 @@ class _JournalEntryPageState extends ConsumerState<JournalEntryPage> {
         _tags = const <JournalTag>{};
         _filledText = null;
         _attempt = null;
+        _savedId = null;
         _busy = false;
       });
     }
@@ -318,6 +339,41 @@ class _JournalEntryPageState extends ConsumerState<JournalEntryPage> {
     final today = ref.watch(todayDateProvider);
     final entries = ref.watch(journalEntriesProvider);
 
+    final savedId = _savedId;
+    if (savedId != null) {
+      final provider = savedEntryProvider(savedId);
+      final stored = ref.watch(provider);
+      final entry = !stored.isLoading && !stored.hasError ? stored.value : null;
+      final status = stored.isLoading
+          ? JournalEntryText.loading
+          : stored.hasError
+          ? 'Your entry could not be read.'
+          : entry == null
+          ? JournalEntryText.gone
+          : durable
+          ? JournalEntryText.saved
+          : WriteItDownText.savedNotKept;
+      final finish = widget.onFinished ?? widget.onDone;
+      return _SavedCard(
+        entry: entry,
+        status: status,
+        onRetry: !stored.isLoading && stored.hasError
+            ? () {
+                if (!_storeExpired &&
+                    _savedId == savedId &&
+                    identical(store, ref.read(localStoreProvider))) {
+                  ref.invalidate(provider);
+                }
+              }
+            : null,
+        durable: durable,
+        onBack: finish,
+        onWriteAnother: _writeAnother,
+        onOpenJournal: widget.onDone,
+        onDone: finish,
+      );
+    }
+
     JournalEntry? editing;
     if (widget.entryId != null && !_separate) {
       final list = entries.value;
@@ -325,7 +381,7 @@ class _JournalEntryPageState extends ConsumerState<JournalEntryPage> {
         return _plain(
           entries.hasError
               ? 'Your journal could not be read.'
-              : 'Loading your entry…',
+              : JournalEntryText.loading,
         );
       }
       for (final entry in list) {
@@ -476,6 +532,21 @@ class _JournalEntryPageState extends ConsumerState<JournalEntryPage> {
     return page;
   }
 
+  void _writeAnother() {
+    if (_storeExpired || !identical(ref.read(localStoreProvider), _store))
+      return;
+    setState(() {
+      _savedId = null;
+      _newId = null;
+      _newAt = null;
+      _attempt = null;
+      _sent.clear();
+      _message = null;
+      _tags = const <JournalTag>{};
+      _text.clear();
+    });
+  }
+
   void _chooseTag(JournalTag tag, bool selected) {
     if (_busy ||
         _storeExpired ||
@@ -535,6 +606,130 @@ class _JournalEntryPageState extends ConsumerState<JournalEntryPage> {
           style: FsText.body.copyWith(color: colors.text),
         ),
       ],
+    );
+  }
+}
+
+/// After a new entry is saved: that it is, the start of what he wrote, and
+/// where to go from here.
+class _SavedCard extends StatelessWidget {
+  const _SavedCard({
+    required this.entry,
+    required this.status,
+    required this.onRetry,
+    required this.durable,
+    required this.onBack,
+    required this.onWriteAnother,
+    required this.onOpenJournal,
+    required this.onDone,
+  });
+
+  final JournalEntry? entry;
+  final String status;
+  final VoidCallback? onRetry;
+  final bool durable;
+  final VoidCallback onBack;
+  final VoidCallback onWriteAnother;
+  final VoidCallback onOpenJournal;
+  final VoidCallback onDone;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = FsColors.of(context);
+    final words = entry?.text;
+    return SingleChildScrollView(
+      key: const ValueKey<String>('fs-entry-saved'),
+      padding: const EdgeInsets.fromLTRB(
+        FsSpacing.page,
+        20,
+        FsSpacing.page,
+        FsSpacing.pageBottom,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          FsPageBar(onBack: onBack, trailing: 'Write it down'),
+          const SizedBox(height: FsSpacing.block),
+          FsCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                // Announced when the card comes; his words are not.
+                Semantics(
+                  container: true,
+                  liveRegion: true,
+                  child: Text(
+                    status,
+                    key: const ValueKey<String>('fs-entry-saved-line'),
+                    style: FsText.body.copyWith(
+                      color: colors.text,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                if (words != null) ...<Widget>[
+                  const SizedBox(height: 10),
+                  FsRuled(
+                    color: colors.accent,
+                    child: Text(
+                      journalPreview(words),
+                      key: const ValueKey<String>('fs-entry-saved-words'),
+                      style: FsText.body.copyWith(color: colors.text),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    JournalEntryText.onlyYou,
+                    style: FsText.bodySmall.copyWith(color: colors.textMuted),
+                  ),
+                ],
+                if (onRetry != null) ...[
+                  const SizedBox(height: FsSpacing.heroGap),
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: FsButton.ghost(
+                      label: 'Try again',
+                      onPressed: onRetry,
+                    ),
+                  ),
+                ],
+                if (entry?.isPrayingFor ?? false) ...[
+                  const SizedBox(height: FsSpacing.heroGap),
+                  Text(
+                    'This prayer is under Praying for.',
+                    style: FsText.bodySmall.copyWith(color: colors.textMuted),
+                  ),
+                ],
+                if (!durable) ...<Widget>[
+                  const SizedBox(height: 10),
+                  Text(
+                    journalNotSavedNotice,
+                    style: FsText.bodySmall.copyWith(color: colors.danger),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+          FsButton(
+            key: const ValueKey<String>('fs-entry-saved-done'),
+            label: 'Done',
+            onPressed: onDone,
+          ),
+          const SizedBox(height: 10),
+          FsButton.ghost(
+            key: const ValueKey<String>('fs-entry-saved-another'),
+            label: 'Write another',
+            onPressed: onWriteAnother,
+          ),
+          const SizedBox(height: 10),
+          FsButton.ghost(
+            key: const ValueKey<String>('fs-entry-saved-journal'),
+            label: 'My journal',
+            onPressed: onOpenJournal,
+          ),
+        ],
+      ),
     );
   }
 }

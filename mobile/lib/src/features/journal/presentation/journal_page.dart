@@ -7,12 +7,14 @@ import '../../../core/date_text.dart';
 import '../../../core/local_date.dart';
 import '../../../design/fs_button.dart';
 import '../../../design/fs_colors.dart';
+import '../../../design/fs_card.dart';
 import '../../../design/fs_hero_header.dart';
 import '../../../design/fs_label_caps.dart';
 import '../../../design/fs_page_bar.dart';
 import '../../../design/fs_tokens.dart';
 import '../../../design/fs_typography.dart';
 import '../domain/journal_entry.dart';
+import '../domain/on_this_day.dart';
 import 'journal_view_model.dart';
 
 /// How many characters of an entry the list shows before "…". The
@@ -178,6 +180,9 @@ class _JournalPageState extends ConsumerState<JournalPage> {
             _JournalView.prayingFor => JournalPrayers.prayingFor(owned),
             _JournalView.answered => JournalPrayers.answered(owned),
           };
+    final anniversary = _view == _JournalView.entries && owned != null
+        ? onThisDay(owned, today)
+        : null;
     final retry = _retry;
     final undo = _undo;
 
@@ -234,6 +239,25 @@ class _JournalPageState extends ConsumerState<JournalPage> {
                     ),
                 ],
               ),
+              if (anniversary != null) ...[
+                const SizedBox(height: FsSpacing.heroGap),
+                _OnThisDayCard(
+                  back: anniversary,
+                  onRead: () {
+                    final current = ref.read(journalEntriesProvider);
+                    if (identical(store, ref.read(localStoreProvider)) &&
+                        !current.hasError &&
+                        (current.value?.any(
+                              (entry) =>
+                                  entry.ownerId == store.ownerId &&
+                                  entry.id == anniversary.entry.id,
+                            ) ??
+                            false)) {
+                      widget.onOpenEntry(anniversary.entry.id);
+                    }
+                  },
+                ),
+              ],
               if (_message case final message?) ...<Widget>[
                 const SizedBox(height: FsSpacing.heroGap),
                 Semantics(
@@ -418,6 +442,47 @@ class _EntryRow extends StatelessWidget {
                 onPressed: onUpdatePrayer,
               ),
             ),
+        ],
+      ),
+    );
+  }
+}
+
+/// "On this day, one year ago, Nov 10, 2025", and "Read it". It shows none
+/// of his words, drawn or to a screen reader: an old entry can be a hard
+/// one, and someone may be looking at his screen. The tap is his choice.
+class _OnThisDayCard extends StatelessWidget {
+  const _OnThisDayCard({required this.back, required this.onRead});
+
+  final OnThisDay back;
+  final VoidCallback onRead;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = FsColors.of(context);
+    final when = shortDateWithYear(back.entry.day);
+    return FsCard(
+      key: const ValueKey<String>('fs-journal-on-this-day'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Semantics(
+            container: true,
+            child: Text(
+              'On this day, ${back.ago}, $when',
+              style: FsText.body.copyWith(color: colors.text),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Semantics(
+            container: true,
+            child: FsButton.mini(
+              key: const ValueKey<String>('fs-journal-on-this-day-read'),
+              label: 'Read it',
+              semanticLabel: 'Read what you wrote on $when',
+              onPressed: onRead,
+            ),
+          ),
         ],
       ),
     );

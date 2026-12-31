@@ -98,10 +98,21 @@ void main() {
     await tester.tap(entrySaveButton);
     for (
       var i = 0;
-      i < 100 && find.byType(JournalEntryPage).evaluate().isNotEmpty;
+      i < 100 &&
+          find.byType(JournalEntryPage).evaluate().isNotEmpty &&
+          find
+              .byKey(const ValueKey<String>('fs-entry-saved'))
+              .evaluate()
+              .isEmpty;
       i++
     ) {
       await tester.pump(const Duration(milliseconds: 100));
+    }
+    if (find
+        .byKey(const ValueKey<String>('fs-entry-saved'))
+        .evaluate()
+        .isNotEmpty) {
+      await leaveSavedCard(tester);
     }
     await waitForJournal(tester);
 

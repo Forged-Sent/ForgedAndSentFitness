@@ -40,6 +40,10 @@ String shortDate(LocalDate date) =>
     '${_weekdays[date.weekday - 1].substring(0, 3)}, '
     '${_months[date.month - 1].substring(0, 3)} ${date.day}';
 
+/// "Nov 10, 2025": a short date of another year.
+String shortDateWithYear(LocalDate date) =>
+    '${_months[date.month - 1].substring(0, 3)} ${date.day}, ${date.year}';
+
 /// "7:30 AM": a time on a twelve-hour clock, from a local `DateTime`.
 String clockTime(DateTime local) {
   final hour = local.hour % 12 == 0 ? 12 : local.hour % 12;

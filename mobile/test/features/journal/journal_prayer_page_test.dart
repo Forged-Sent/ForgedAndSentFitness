@@ -69,7 +69,7 @@ void main() {
     await tapVisible(tester, _tag(JournalTag.prayer));
     await tapVisible(tester, _tag(JournalTag.work));
     await tapVisible(tester, _tag(JournalTag.work));
-    await tapVisible(tester, entrySave);
+    await saveNewEntry(tester);
     expect(find.text('Family · Prayer'), findsOneWidget);
 
     await tapVisible(tester, _prayingFor);
@@ -121,7 +121,7 @@ void main() {
     expect(tester.widget<FilterChip>(_tag(JournalTag.family)).selected, isTrue);
     expect(tester.widget<FilterChip>(_tag(JournalTag.prayer)).selected, isTrue);
     journal.failWrites = false;
-    await tapVisible(tester, entrySave);
+    await saveNewEntry(tester);
     expect(journal.sent.last.id, journal.sent.first.id);
     await tapVisible(tester, _prayingFor);
     expect(find.text('${text.trim().substring(0, 220)}…'), findsOneWidget);

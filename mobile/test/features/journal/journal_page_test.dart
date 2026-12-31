@@ -218,7 +218,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(JournalEntryPage), findsOneWidget);
       await typeInto(tester, entryBox, 'Written from the Walk tab.');
-      await tapVisible(tester, entrySave);
+      await saveNewEntry(tester);
 
       // Back on the Walk tab's journal, not under Today.
       expect(find.byType(JournalPage), findsOneWidget);
@@ -647,7 +647,7 @@ void main() {
       expect(entryDelete, findsNothing);
 
       await typeInto(tester, entryBox, 'Squatted 225 for five.');
-      await tapVisible(tester, entrySave);
+      await saveNewEntry(tester);
 
       expect(find.byType(JournalPage), findsOneWidget);
       expect(find.text('Squatted 225 for five.'), findsOneWidget);
@@ -675,7 +675,7 @@ void main() {
         expect(await app.savedJournal(tester), isEmpty);
 
         journal.failWrites = false;
-        await tapVisible(tester, entrySave);
+        await saveNewEntry(tester);
 
         expect(find.byType(JournalPage), findsOneWidget);
         expect(await app.savedJournal(tester), hasLength(1));
@@ -737,7 +737,7 @@ void main() {
         expect(_message(tester), JournalEntryText.failed);
 
         journal.throwAfterStoring = false;
-        await tapVisible(tester, entrySave);
+        await saveNewEntry(tester);
 
         expect(find.byType(JournalPage), findsOneWidget);
         final entry = (await app.savedJournal(tester)).single;
