@@ -12,7 +12,8 @@ const List<HelpTopic> helpTopics = <HelpTopic>[
     title: 'Today',
     answer:
         'Today shows the date, your streak, a progress ring and the day’s '
-        'boxes. Open the devotional box to read, and the workout box to go '
+        'boxes. Your streak counts consecutive days with the devotional done. '
+        'Open the devotional box to read, and the workout box to go '
         'to Train. The workout box checks itself when you finish the workout '
         'planned for that day. An optional extra workout done on a rest day '
         'does not check it.',
@@ -87,7 +88,9 @@ const List<HelpTopic> helpTopics = <HelpTopic>[
     id: 'rest-timer',
     title: 'Rest timer',
     answer:
-        'Most exercises on a workout page have a rest timer. Tap Start when '
+        'On Train, tap an available workout for today. Tap Pray, then train '
+        'to start it, or continue if it is already in progress. '
+        'Most exercises on the workout page have a rest timer. Tap Start when '
         'you begin resting. Logging a set does not start it. The first '
         'exercise of a superset has no rest timer. If you allow this app’s '
         'notifications on your phone, it can alert you when a running rest '

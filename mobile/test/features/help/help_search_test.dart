@@ -22,6 +22,12 @@ void main() {
     expect(answer('devotional'), contains('ESV when it is available'));
   });
 
+  test('searching for streak explains what keeps it going', () {
+    final topic = HelpSearch.search('streak').first;
+    expect(topic.destination, HelpDestination.today);
+    expect(topic.answer, contains('consecutive days with the devotional done'));
+  });
+
   test('rest timer finds the rest timer first', () {
     expect(_ids('rest timer').first, 'rest-timer');
     expect(_ids('Rest-Timer!').first, 'rest-timer');

@@ -185,4 +185,46 @@ void main() {
     _expectDraftKept(tester);
     await _waitOutNotice(tester);
   });
+
+  testWidgets('alternating notices stay deduplicated in the snackbar queue', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    final today = helpAlreadyHereNotice('Today');
+    final train = helpAlreadyHereNotice('Train');
+    final messenger = ScaffoldMessenger.of(
+      tester.element(find.byType(TodayPage)),
+    );
+    messenger.showSnackBar(
+      const SnackBar(
+        content: Text('Unrelated notice'),
+        duration: Duration(minutes: 1),
+        behavior: SnackBarBehavior.floating,
+        margin: EdgeInsets.fromLTRB(16, 0, 16, 100),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await _askAndGo(tester, 'today', 'today');
+    await openTab(tester, 'Train');
+    expect(find.byType(TrainPage), findsOneWidget);
+    await _askAndGo(tester, 'train', 'train');
+    await openTab(tester, 'Today');
+    await _askAndGo(tester, 'today', 'today');
+    expect(find.text('Unrelated notice'), findsOneWidget);
+
+    for (final message in [today, train]) {
+      messenger.hideCurrentSnackBar();
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<SnackBar>(find.byType(SnackBar)).content,
+        isA<Text>().having((text) => text.data, 'message', message),
+      );
+    }
+    messenger.hideCurrentSnackBar();
+    await tester.pumpAndSettle();
+    expect(find.byType(SnackBar), findsNothing);
+
+    await _askAndGo(tester, 'today', 'today');
+    expect(find.text(today), findsOneWidget);
+  });
 }

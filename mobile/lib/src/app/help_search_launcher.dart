@@ -77,14 +77,15 @@ void _goTo(BuildContext context, HelpDestination destination) {
 
 // Deduplicate a repeat while the notice is visible or queued. Never
 // remove an unrelated message, such as an error saving a draft.
-final _helpNotice = Expando<String>();
+final _helpNotices = Expando<Set<String>>();
 
 void _showKeptPageNotice(
   ScaffoldMessengerState messenger,
   String notice,
   double bottom,
 ) {
-  if (_helpNotice[messenger] == notice) return;
+  final notices = _helpNotices[messenger] ??= <String>{};
+  if (notices.contains(notice)) return;
   final controller = messenger.showSnackBar(
     SnackBar(
       content: Text(notice),
@@ -92,9 +93,9 @@ void _showKeptPageNotice(
       margin: EdgeInsets.fromLTRB(16, 0, 16, bottom),
     ),
   );
-  _helpNotice[messenger] = notice;
+  notices.add(notice);
   controller.closed.whenComplete(() {
-    if (_helpNotice[messenger] == notice) _helpNotice[messenger] = null;
+    notices.remove(notice);
   });
 }
 

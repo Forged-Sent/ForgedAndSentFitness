@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:forged_and_sent/src/design/fs_button.dart';
 import 'package:forged_and_sent/src/design/fs_hero_header.dart';
 import 'package:forged_and_sent/src/features/devotional/presentation/devotional_page.dart';
 import 'package:forged_and_sent/src/features/help/domain/help_search.dart';
@@ -10,6 +11,7 @@ import 'package:forged_and_sent/src/features/journal/presentation/journal_page.d
 import 'package:forged_and_sent/src/features/settings/presentation/settings_page.dart';
 import 'package:forged_and_sent/src/features/today/presentation/today_page.dart';
 import 'package:forged_and_sent/src/features/workout/presentation/train_page.dart';
+import 'package:forged_and_sent/src/features/workout/presentation/workout_page.dart';
 
 import '../../support/fs_test_support.dart';
 
@@ -100,15 +102,29 @@ void main() {
     );
   });
 
-  testWidgets('rest timer opens Train', (tester) async {
-    await pumpApp(tester);
+  testWidgets('rest timer directs him to Train before he chooses a workout', (
+    tester,
+  ) async {
+    await pumpApp(tester, clock: TestClock(liftingEvening));
     await _open(tester);
     await _ask(tester, 'rest timer');
     expect(_goButtons, findsOneWidget);
+    expect(
+      find.textContaining('On Train, tap an available workout for today.'),
+      findsOneWidget,
+    );
     await _takeMeThere(tester, 'rest-timer');
 
     expect(_query, findsNothing);
     expect(find.byType(TrainPage), findsOneWidget);
+    expect(find.byType(WorkoutPage), findsNothing);
+
+    await openTodaysWorkout(tester);
+    expect(find.text('PRAY, THEN TRAIN'), findsOneWidget);
+    await startWorkout(tester);
+    final startRest = find.byKey(const ValueKey<String>('fs-rest-go-0'));
+    await showOnWorkoutPage(tester, startRest);
+    expect(tester.widget<FsButton>(startRest).label, 'Start');
   });
 
   testWidgets('devotional, journal and Settings open their pages', (
