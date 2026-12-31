@@ -368,27 +368,7 @@ class TodayViewModel extends AsyncNotifier<TodayView> {
     try {
       for (final day in doneByDay.entries) {
         if (!day.value.contains(DayItems.workout)) continue;
-        final events = await store.days.eventsFor(
-          store.ownerId,
-          day.key,
-          DayItems.workout,
-        );
-        // Two workouts can be filed together but finish on different
-        // dates. A provisional event cannot establish an earlier finish.
-        final byId = {for (final event in events) event.id: event};
-        final status = standingsOf(events, (id) => byId[id]);
-        final replaced = {
-          for (final event in events)
-            if (status[event.id] == EventStanding.confirmed)
-              event.replacesEventId,
-        };
-        for (final event in events) {
-          if (event.done &&
-              status[event.id] == EventStanding.confirmed &&
-              !replaced.contains(event.id)) {
-            finishedOnDays.add(event.tapLocalDate);
-          }
-        }
+        finishedOnDays.addAll(await _workoutEventDates(store, day.key));
       }
       // The day each was finished is on its summary: no workout is read whole.
       for (final workout in finished) {
@@ -495,18 +475,57 @@ class TodayViewModel extends AsyncNotifier<TodayView> {
     if (!missedYesterday(rule: rule, doneByDay: doneByDay, today: today)) {
       return null;
     }
+    final store = ref.read(localStoreProvider);
     final finished = _finishedWorkouts(today);
-    if (finished == null) return null;
-    final grace = graceForYesterday(
-      rule: rule,
-      doneByDay: doneByDay,
-      today: today,
-      workedOutOn: <LocalDate>[
-        for (final workout in finished)
-          if (workout.finishedOn case final day?) day,
-      ],
+    if (finished != null &&
+        finished.any(
+          (workout) =>
+              workout.ownerId == store.ownerId &&
+              (workout.finishedOn?.compareTo(today) ?? 0) < 0,
+        )) {
+      return library.withVerse(graceReference);
+    }
+    // A completion can be available without its workout summary. The box
+    // belongs to the workout's start date, so use the event's actual tap date.
+    for (final day in doneByDay.entries) {
+      if (!day.value.contains(DayItems.workout)) continue;
+      try {
+        final dates = await _workoutEventDates(store, day.key);
+        if (dates.any((date) => date.compareTo(today) < 0)) {
+          return library.withVerse(graceReference);
+        }
+      } catch (_) {
+        // This box cannot establish a finish date. Other evidence still can.
+        _askAgain = true;
+      }
+    }
+    return null;
+  }
+
+  Future<List<LocalDate>> _workoutEventDates(
+    LocalStore store,
+    LocalDate filedDay,
+  ) async {
+    final events = await store.days.eventsFor(
+      store.ownerId,
+      filedDay,
+      DayItems.workout,
     );
-    return grace ? library.withVerse(graceReference) : null;
+    // Two workouts can be filed together but finish on different dates.
+    // Only confirmed, unsuperseded completions establish a finish date.
+    final byId = {for (final event in events) event.id: event};
+    final status = standingsOf(events, (id) => byId[id]);
+    final replaced = {
+      for (final event in events)
+        if (status[event.id] == EventStanding.confirmed) event.replacesEventId,
+    };
+    return [
+      for (final event in events)
+        if (event.done &&
+            status[event.id] == EventStanding.confirmed &&
+            !replaced.contains(event.id))
+          event.tapLocalDate,
+    ];
   }
 
   /// The plan he had when Today was first opened, and the store it is from.

@@ -66,7 +66,7 @@ void main() {
     );
   });
 
-  test('without workouts the rule is as it was', () {
+  test('a filed workout box does not establish when it was finished', () {
     expect(
       graceForYesterday(
         rule: StreakRule.devotional,
@@ -75,7 +75,7 @@ void main() {
         },
         today: monday,
       ),
-      isTrue,
+      isFalse,
     );
     expect(
       graceForYesterday(

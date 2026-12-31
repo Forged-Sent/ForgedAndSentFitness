@@ -1,4 +1,5 @@
 import '../../../core/local_date.dart';
+import 'completion_event.dart';
 import 'streak.dart';
 
 /// The verse that stands under the line of grace, as the bundled readings
@@ -8,7 +9,8 @@ const String graceReference = 'Lamentations 3:22\u201323';
 /// Whether Today gives him grace for yesterday: [rule]'s day was not kept
 /// yesterday, today's is still to do ([missedYesterday]), and he did
 /// something in the app, whatever it was, on a day before today: a box he
-/// checked, or a workout he finished on one of [workedOutOn]. A workout can
+/// checked other than the workout box, or a workout he finished on one of
+/// [workedOutOn]. A workout can
 /// check no box, as the optional fourth day's does while that day is off
 /// (record `2026-12-05-rest-day-activity`, choice A); he did it all the same.
 ///
@@ -27,7 +29,7 @@ bool graceForYesterday({
   if (workedOutOn.any(earlier)) return true;
   return doneByDay.entries.any(
     (MapEntry<LocalDate, Set<String>> day) =>
-        earlier(day.key) && day.value.isNotEmpty,
+        earlier(day.key) && day.value.any((item) => item != DayItems.workout),
   );
 }
 

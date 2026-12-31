@@ -35,6 +35,10 @@ void main() {
         for (final ago in daysAgo) _today.addDays(-ago): item,
       },
       today: _today,
+      workedOutOn: [
+        if (item.contains(DayItems.workout))
+          for (final ago in daysAgo) _today.addDays(-ago),
+      ],
     );
 
     test('yesterday missed, after a day he read: grace', () {
