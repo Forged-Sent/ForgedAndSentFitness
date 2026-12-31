@@ -381,6 +381,9 @@ class WorkoutSets extends Table {
   /// lift. Never the member's body weight. Null until entered.
   RealColumn get weightLb => real().nullable()();
 
+  /// False for every set recorded before version 7.
+  BoolColumn get isWarmUp => boolean().withDefault(const Constant(false))();
+
   /// For an exercise that is only marked done.
   BoolColumn get ticked => boolean().withDefault(const Constant(false))();
 
@@ -424,7 +427,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
   @override
-  int get schemaVersion => 6;
+  int get schemaVersion => 7;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -607,6 +610,16 @@ final _upgradeSteps = migrationSteps(
       schema.workoutSessionsOwnerDay.entityName,
     )) {
       await m.createIndex(schema.workoutSessionsOwnerDay);
+    }
+  },
+  from6To7: (Migrator m, Schema7 schema) async {
+    final sets = schema.workoutSets;
+    if (!await _hasColumn(
+      m.database,
+      sets.actualTableName,
+      sets.isWarmUp.name,
+    )) {
+      await m.addColumn(sets, sets.isWarmUp);
     }
   },
 );
