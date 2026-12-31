@@ -12,6 +12,7 @@ import 'package:forged_and_sent/src/features/settings/data/settings_repository.d
 import 'package:forged_and_sent/src/features/today/data/memory_day_repository.dart';
 import 'package:forged_and_sent/src/features/workout/data/memory_workout_repository.dart';
 import 'package:forged_and_sent/src/features/workout/data/workout_library.dart';
+import 'package:forged_and_sent/src/features/workout/domain/exercise_order.dart';
 import 'package:forged_and_sent/src/features/workout/domain/workout_plan.dart';
 import 'package:forged_and_sent/src/features/workout/domain/workout_session.dart';
 import 'package:forged_and_sent/src/features/workout/presentation/workout_page.dart';
@@ -19,6 +20,7 @@ import 'package:forged_and_sent/src/features/workout/presentation/workout_view_m
 
 import '../../support/event_ids.dart';
 import '../../support/fs_test_support.dart';
+import 'workout_repository_contract.dart' show newSession;
 
 const LocalDate _monday = LocalDate(2026, 11, 9);
 
@@ -47,15 +49,47 @@ class _SlowWorkouts extends MemoryWorkoutRepository {
   }
 }
 
-/// A store whose plan cannot be read.
-class _NoPlan extends MemoryWorkoutRepository {
-  _NoPlan(super.days);
+/// A store whose new orders of the exercises wait, one by one, until the
+/// test lets each through, as a slow disk would.
+class _SlowOrders extends MemoryWorkoutRepository {
+  _SlowOrders(super.days);
+
+  /// One for each new order asked for, in the order they reached the store.
+  final List<Completer<void>> gates = <Completer<void>>[];
+
+  /// When true, the store takes no new order.
+  bool refuse = false;
+
+  /// While set, what the store holds reaches the screens late.
+  Completer<void>? late;
 
   @override
-  Future<WorkoutPlan> ensurePlan(
-    String ownerId,
-    WorkoutPlan Function() create,
-  ) => Future<WorkoutPlan>.error(StateError('The plan cannot be read.'));
+  Stream<WorkoutSession?> watchSession(String ownerId, LocalDate day) =>
+      super.watchSession(ownerId, day).asyncMap((WorkoutSession? held) async {
+        await late?.future;
+        return held;
+      });
+
+  @override
+  Future<bool> reorderExercises(
+    String sessionId,
+    List<String> exerciseIds,
+  ) async {
+    final gate = Completer<void>();
+    gates.add(gate);
+    await gate.future;
+    if (refuse) return false;
+    return super.reorderExercises(sessionId, exerciseIds);
+  }
+}
+
+/// A store whose workouts cannot be read.
+class _NoWorkouts extends MemoryWorkoutRepository {
+  _NoWorkouts(super.days);
+
+  @override
+  Stream<WorkoutSession?> watchSession(String ownerId, LocalDate day) =>
+      Stream<WorkoutSession?>.error(StateError('It cannot be read.'));
 }
 
 /// A store whose plan can be read until the test says it is lost. The
@@ -79,8 +113,72 @@ class _PlanLost extends MemoryWorkoutRepository {
       : super.ensurePlan(ownerId, create);
 }
 
+class _SecondRestFails extends MemoryWorkoutRepository {
+  _SecondRestFails(super.days);
+  int attempts = 0;
+
+  @override
+  Future<void> setRest(
+    String exerciseId, {
+    required int baseSeconds,
+    DateTime? endsAtUtc,
+    int? pausedSeconds,
+  }) async {
+    if (++attempts == 2) throw StateError('Second write refused');
+    return super.setRest(
+      exerciseId,
+      baseSeconds: baseSeconds,
+      endsAtUtc: endsAtUtc,
+      pausedSeconds: pausedSeconds,
+    );
+  }
+}
+
 void main() {
   setUpAll(loadAppFonts);
+
+  test(
+    'after the second timer write fails, another tap counts from the saved one',
+    () async {
+      final days = MemoryDayRepository();
+      final workouts = _SecondRestFails(days);
+      final session = await workouts.startSession(
+        newSession('rest', liftingEvening),
+      );
+      final store = LocalStore(
+        ownerId: session.ownerId,
+        days: days,
+        journal: MemoryJournalRepository(),
+        settings: MemorySettingsRepository(),
+        workouts: workouts,
+        close: () async {},
+      );
+      final container = ProviderContainer(
+        overrides: [
+          localStoreProvider.overrideWithValue(store),
+          clockProvider.overrideWithValue(TestClock(liftingEvening)),
+        ],
+      );
+      addTearDown(container.dispose);
+      final provider = workoutViewModelProvider(WorkoutKey(session.day));
+      container.listen(provider, (_, _) {});
+      final lift = (await container.read(
+        provider.future,
+      )).session!.exercises.first;
+      final model = container.read(provider.notifier);
+      final first = model.adjustRest(lift, 15);
+      final second = model.adjustRest(lift, 15);
+      expect(await first, isTrue);
+      expect(await second, isFalse);
+      // Reuse the row that the three taps were made on, before the redraw.
+      expect(await model.adjustRest(lift, 15), isTrue);
+      final stored = await workouts.readSessionById(session.id);
+      expect(
+        stored!.exercises.first.restBaseSeconds,
+        lift.restBaseSeconds + 30,
+      );
+    },
+  );
 
   test('a started workout opens and takes a set when neither the plan nor '
       'the program can be read: it is drawn from the session alone', () async {
@@ -112,7 +210,7 @@ void main() {
       return container;
     }
 
-    final provider = workoutViewModelProvider(_monday);
+    final provider = workoutViewModelProvider(const WorkoutKey(_monday));
 
     // He starts Monday's workout while everything can be read.
     final first = open(programReadable: true);
@@ -122,7 +220,10 @@ void main() {
     expect(before.planDay, isNotNull);
     expect(before.planned, hasLength(7));
     expect(before.canStart, isTrue);
-    expect(await first.read(provider.notifier).start(), StartOutcome.started);
+    expect(
+      await first.read(provider.notifier).start(before.seen!),
+      StartOutcome.started,
+    );
 
     // The app is opened again. Now the plan and the program both fail.
     workouts.lost = true;
@@ -160,11 +261,13 @@ void main() {
     expect(redrawn.session!.exercises.first.sets.first.reps, 5);
   });
 
-  test('start answers "failed" when the plan cannot be read while the '
+  test('start answers "failed" when the week cannot be read while the '
       'program is still loading, and leaves no error unheard', () async {
     final days = MemoryDayRepository();
     final loading = Completer<WorkoutLibrary>();
     final container = ProviderContainer(
+      // Answered at the first failure, not after several more tries.
+      retry: (_, _) => null,
       overrides: [
         localStoreProvider.overrideWithValue(
           LocalStore(
@@ -172,7 +275,7 @@ void main() {
             days: days,
             journal: MemoryJournalRepository(),
             settings: MemorySettingsRepository(),
-            workouts: _NoPlan(days),
+            workouts: _NoWorkouts(days),
             close: () async {},
           ),
         ),
@@ -182,17 +285,236 @@ void main() {
       ],
     );
     addTearDown(container.dispose);
-    final provider = workoutViewModelProvider(_monday);
+    final provider = workoutViewModelProvider(const WorkoutKey(_monday));
     container.listen(provider, (_, _) {});
+    // As the page has them once it has shown the day.
+    for (var i = 0; i < 7; i++) {
+      container.listen(sessionForDayProvider(_monday.addDays(i)), (_, _) {});
+    }
     final model = container.read(provider.notifier);
 
-    final starting = model.start();
-    // The plan has failed by now; the program is still loading.
+    final starting = model.start(
+      WeekSeen(
+        WorkoutPlan.startingFor(_monday),
+        null,
+        started: const <LocalDate, String>{},
+      ),
+    );
+    // The week's workouts have failed by now; the program is still loading.
     await pumpEventQueue();
     loading.complete(await loadBundledWorkoutLibrary());
 
     expect(await starting, StartOutcome.failed);
     await pumpEventQueue();
+  });
+
+  test('the page keeps the order he asked for last until its own write is '
+      'stored, whatever the store holds on the way (record '
+      '2026-12-05-reorder-exercises)', () async {
+    final days = MemoryDayRepository();
+    final workouts = _SlowOrders(days);
+    var issued = 0;
+    final container = ProviderContainer(
+      overrides: [
+        localStoreProvider.overrideWithValue(
+          LocalStore(
+            ownerId: 'local-test',
+            days: days,
+            journal: MemoryJournalRepository(),
+            settings: MemorySettingsRepository(),
+            workouts: workouts,
+            close: () async {},
+          ),
+        ),
+        clockProvider.overrideWithValue(TestClock(liftingEvening)),
+        eventIdProvider.overrideWithValue(() => 'id${++issued}'),
+        workoutLibraryProvider.overrideWith(
+          (ref) async => loadBundledWorkoutLibrary(),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+    final provider = workoutViewModelProvider(const WorkoutKey(_monday));
+    container.listen(provider, (_, _) {});
+    await container.read(provider.future);
+    final model = container.read(provider.notifier);
+    expect(
+      await model.start(container.read(provider).value!.seen!),
+      StartOutcome.started,
+    );
+    await pumpEventQueue();
+
+    Future<bool> move(int from, int to) => container
+        .read(provider.notifier)
+        .moveBlock(
+          exerciseBlocks(
+            container.read(provider).value!.session!,
+          )[from].first.id,
+          to,
+        );
+    List<String> shown() => <String>[
+      for (final e in container.read(provider).value!.session!.exercises)
+        e.name,
+    ];
+    Future<List<String>> stored() async => <String>[
+      for (final e in (await workouts.readSession(
+        'local-test',
+        _monday,
+      ))!.exercises)
+        e.name,
+    ];
+    final original = shown();
+    expect(original, hasLength(7));
+    final swapped = <String>[original[1], original[0], ...original.skip(2)];
+
+    // He moves the squat down, and at once back up: the original order.
+    final first = move(0, 1);
+    final second = move(1, 0);
+    await pumpEventQueue();
+    expect(shown(), original);
+
+    // Another change reaches the store, which still holds the original
+    // order, while both moves wait.
+    final squat = container.read(provider).value!.session!.exercises.first;
+    await workouts.setRest(squat.id, baseSeconds: 100);
+    await pumpEventQueue();
+    expect(shown(), original);
+
+    // The first move is stored: for a moment the store holds the swap.
+    workouts.gates[0].complete();
+    await pumpEventQueue();
+    expect(await stored(), swapped);
+    expect(shown(), original, reason: 'the swap he took back never shows');
+
+    // The second is stored too.
+    expect(workouts.gates, hasLength(2));
+    workouts.gates[1].complete();
+    expect(await first, isTrue);
+    expect(await second, isTrue);
+    await pumpEventQueue();
+    expect(await stored(), original);
+    expect(shown(), original);
+
+    // The same when the page hears of both only after both are stored: the
+    // swap he took back never shows, and a move he makes meanwhile starts
+    // from what he sees.
+    final late = workouts.late = Completer<void>();
+    final third = move(0, 1);
+    final fourth = move(1, 0);
+    await pumpEventQueue();
+    workouts.gates[2].complete();
+    await pumpEventQueue();
+    workouts.gates[3].complete();
+    expect(await third && await fourth, isTrue);
+    final seen = <List<String>>[];
+    container.listen(provider, (_, _) => seen.add(shown()));
+    workouts.late = null;
+    late.complete();
+    await pumpEventQueue();
+    expect(seen, isNotEmpty);
+    expect(seen, everyElement(original));
+    expect(shown(), original);
+  });
+
+  test('a page opened again while a move is on its way, or has just been '
+      'stored, shows that order and moves from it; one the store refuses is '
+      'a failure', () async {
+    final days = MemoryDayRepository();
+    final workouts = _SlowOrders(days);
+    var issued = 0;
+    final container = ProviderContainer(
+      overrides: [
+        localStoreProvider.overrideWithValue(
+          LocalStore(
+            ownerId: 'local-test',
+            days: days,
+            journal: MemoryJournalRepository(),
+            settings: MemorySettingsRepository(),
+            workouts: workouts,
+            close: () async {},
+          ),
+        ),
+        clockProvider.overrideWithValue(TestClock(liftingEvening)),
+        eventIdProvider.overrideWithValue(() => 'id${++issued}'),
+        workoutLibraryProvider.overrideWith(
+          (ref) async => loadBundledWorkoutLibrary(),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+    final provider = workoutViewModelProvider(const WorkoutKey(_monday));
+    // Train keeps listening to the day's session behind the page.
+    container.listen(sessionForDayProvider(_monday), (_, _) {});
+    var page = container.listen(provider, (_, _) {});
+    await container.read(provider.future);
+    await container
+        .read(provider.notifier)
+        .start(container.read(provider).value!.seen!);
+    await pumpEventQueue();
+    Future<bool> move(int from, int to) => container
+        .read(provider.notifier)
+        .moveBlock(
+          exerciseBlocks(
+            container.read(provider).value!.session!,
+          )[from].first.id,
+          to,
+        );
+    List<String> shown() => <String>[
+      for (final e in container.read(provider).value!.session!.exercises)
+        e.name,
+    ];
+    final original = shown();
+    final late = workouts.late = Completer<void>();
+    final first = move(0, 1);
+
+    Future<void> reopen() async {
+      final before = container.read(provider.notifier);
+      page.close();
+      await container.pump();
+      await pumpEventQueue();
+      expect(container.read(provider.exists), isFalse);
+      page = container.listen(provider, (_, _) {});
+      await container.read(provider.future);
+      expect(container.read(provider.notifier), isNot(same(before)));
+    }
+
+    // While it is on its way.
+    await reopen();
+    expect(shown().take(2), <String>[original[1], original[0]]);
+    workouts.gates[0].complete();
+    expect(await first, isTrue);
+    // And once it is stored, before the page has heard of it.
+    await reopen();
+    expect(shown().take(2), <String>[original[1], original[0]]);
+
+    final second = move(1, 2);
+    await pumpEventQueue();
+    workouts.gates[1].complete();
+    expect(await second, isTrue);
+    workouts.late = null;
+    late.complete();
+    await pumpEventQueue();
+    final moved = <String>[
+      original[1],
+      original[2],
+      original[0],
+      ...original.skip(3),
+    ];
+    expect(shown(), moved);
+
+    // Finished meanwhile: the store refuses, and that is a failure he is
+    // told of.
+    final session = container.read(provider).value!.session!;
+    final third = move(0, 1);
+    await pumpEventQueue();
+    workouts.refuse = true;
+    workouts.gates[2].complete();
+    expect(await third, isFalse);
+    expect(container.read(workoutWritesProvider).failed(session.id), <String>{
+      orderChange,
+    });
+    await pumpEventQueue();
+    expect(shown(), moved);
   });
 
   group('every change is on its way to the store at once, and a pause '
@@ -228,12 +550,15 @@ void main() {
         ],
       );
       addTearDown(container.dispose);
-      final provider = workoutViewModelProvider(_monday);
+      final provider = workoutViewModelProvider(const WorkoutKey(_monday));
       // Keeps the view model alive for the test.
       watching = container.listen(provider, (_, _) {});
       await container.read(provider.future);
       model = container.read(provider.notifier);
-      expect(await model.start(), StartOutcome.started);
+      expect(
+        await model.start(container.read(provider).value!.seen!),
+        StartOutcome.started,
+      );
       final session = (await workouts
           .watchSession('local-test', _monday)
           .first)!;
@@ -312,7 +637,12 @@ void main() {
       watching.close();
       await container.pump();
       await pumpEventQueue();
-      expect(container.read(workoutViewModelProvider(_monday).exists), isFalse);
+      expect(
+        container.read(
+          workoutViewModelProvider(const WorkoutKey(_monday)).exists,
+        ),
+        isFalse,
+      );
 
       // The disk catches up.
       workouts.gate!.complete();
@@ -342,7 +672,12 @@ void main() {
       watching.close();
       await container.pump();
       await pumpEventQueue();
-      expect(container.read(workoutViewModelProvider(_monday).exists), isFalse);
+      expect(
+        container.read(
+          workoutViewModelProvider(const WorkoutKey(_monday)).exists,
+        ),
+        isFalse,
+      );
       workouts.gate!.complete();
 
       expect(await typed, isTrue);
@@ -358,7 +693,7 @@ void main() {
     // He leaves the workout page, so its view model is disposed, and opens
     // it again: a new view model for the same session.
     Future<WorkoutViewModel> leaveAndReopen() async {
-      final provider = workoutViewModelProvider(_monday);
+      final provider = workoutViewModelProvider(const WorkoutKey(_monday));
       watching.close();
       await container.pump();
       await pumpEventQueue();
@@ -444,7 +779,7 @@ void main() {
 
     test('a finish asked for one workout never finishes another: "Finish '
         'now" names the workout it was tapped for', () async {
-      final finishing = model.finish(sessionId: 'another-workout');
+      final finishing = model.finish('another-workout');
 
       expect(await finishing, isFalse);
       final session = (await workouts
@@ -453,7 +788,7 @@ void main() {
       expect(session.finished, isFalse);
 
       // Named for the workout the page holds, it finishes.
-      expect(await model.finish(sessionId: session.id), isTrue);
+      expect(await model.finish(session.id), isTrue);
       expect(
         (await workouts.watchSession('local-test', _monday).first)!.finished,
         isTrue,
@@ -494,7 +829,7 @@ void main() {
     await typeNumber(tester, repsField(0, 0), '5');
     final model = ProviderScope.containerOf(
       tester.element(find.byType(WorkoutPage)),
-    ).read(workoutViewModelProvider(_monday).notifier);
+    ).read(workoutViewModelProvider(const WorkoutKey(_monday)).notifier);
     expect(model.flushes, 0);
 
     // What Android sends when he presses Home or the screen locks.
@@ -517,5 +852,118 @@ void main() {
       tester.binding.handleAppLifecycleStateChanged(state);
     }
     await tester.pumpAndSettle();
+  });
+
+  group('finish by id finishes only a workout of this page', () {
+    late MemoryWorkoutRepository workouts;
+    late ProviderContainer container;
+
+    WorkoutSession stored(String id, DateTime start, String owner) {
+      final made = newSession(id, start, owner: owner);
+      return WorkoutSession(
+        id: id,
+        ownerId: owner,
+        day: LocalDate.of(start),
+        program: made.program,
+        planDay: made.planDay,
+        planWeek: made.planWeek,
+        title: made.title,
+        sessionType: made.sessionType,
+        minutes: made.minutes,
+        startedAtUtc: start.toUtc(),
+        startUtcOffset: start.timeZoneOffset,
+        finishEventId: eid('$id-finish'),
+        exercises: made.exercises,
+      );
+    }
+
+    setUp(() async {
+      final days = MemoryDayRepository();
+      workouts = _SlowWorkouts(days);
+      final store = LocalStore(
+        ownerId: 'local-test',
+        days: days,
+        journal: MemoryJournalRepository(),
+        settings: MemorySettingsRepository(),
+        workouts: workouts,
+        close: () async {},
+      );
+      container = ProviderContainer(
+        overrides: [
+          localStoreProvider.overrideWithValue(store),
+          clockProvider.overrideWithValue(TestClock(liftingEvening)),
+          workoutLibraryProvider.overrideWith(
+            (ref) async => loadBundledWorkoutLibrary(),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      await workouts.storeOtherWorkout(
+        stored('his', DateTime(2026, 11, 9, 6), 'local-test'),
+      );
+      await workouts.storeOtherWorkout(
+        stored('other-man', DateTime(2026, 11, 9, 7), 'someone-else'),
+      );
+      await workouts.storeOtherWorkout(
+        stored('other-day', DateTime(2026, 11, 10, 6), 'local-test'),
+      );
+    });
+
+    Future<bool> finish(WorkoutKey key, String id) async {
+      final provider = workoutViewModelProvider(key);
+      container.listen(provider, (_, _) {});
+      await container.read(provider.future);
+      return container.read(provider.notifier).finish(id);
+    }
+
+    test('another man\'s workout, or one of another day, is not finished '
+        'and the answer is false', () async {
+      expect(await finish(const WorkoutKey(_monday), 'other-man'), isFalse);
+      expect(await finish(const WorkoutKey(_monday), 'other-day'), isFalse);
+      expect((await workouts.readSessionById('other-man'))!.finished, isFalse);
+      expect((await workouts.readSessionById('other-day'))!.finished, isFalse);
+    });
+
+    test('on a page opened by one id, another of the same day is not '
+        'finished', () async {
+      await workouts.storeOtherWorkout(
+        stored('his-later', DateTime(2026, 11, 9, 8), 'local-test'),
+      );
+      expect(
+        await finish(const WorkoutKey(_monday, 'his'), 'his-later'),
+        isFalse,
+      );
+      expect((await workouts.readSessionById('his-later'))!.finished, isFalse);
+    });
+
+    test('a finish by id still locks the workout if he leaves the page '
+        'while the sets before it are being stored', () async {
+      final slow = workouts as _SlowWorkouts;
+      const key = WorkoutKey(_monday, 'his');
+      final provider = workoutViewModelProvider(key);
+      final watching = container.listen(provider, (_, _) {});
+      await container.read(provider.future);
+      final model = container.read(provider.notifier);
+      final setId = (await workouts.readSessionById(
+        'his',
+      ))!.exercises.first.sets.first.id;
+
+      // A slow disk holds a set; he taps Finish, then leaves the page.
+      slow.gate = Completer<void>();
+      unawaited(model.setReps(setId, 5));
+      final finishing = model.finish('his');
+      watching.close();
+      await container.pump();
+      expect(container.read(provider.exists), isFalse);
+
+      slow.gate!.complete();
+      expect(await finishing, isTrue);
+      expect((await workouts.readSessionById('his'))!.finished, isTrue);
+    });
+
+    test('his own workout of the page\'s day is finished', () async {
+      expect(await finish(const WorkoutKey(_monday, 'his'), 'his'), isTrue);
+      expect((await workouts.readSessionById('his'))!.finished, isTrue);
+    });
   });
 }

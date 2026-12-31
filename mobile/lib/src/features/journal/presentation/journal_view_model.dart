@@ -27,21 +27,40 @@ final journalEntriesProvider = StreamProvider<List<JournalEntry>>((ref) {
   return store.journal.watchEntries(store.ownerId);
 }, retry: (retryCount, error) => null);
 
+/// Whether the entry with this id is in his journal now. False also while
+/// the journal cannot be read: nothing then says that it is.
+///
+/// Another feature asks this and nothing more, so no words of his leave the
+/// journal by it.
+final journalHasEntryProvider = Provider.autoDispose.family<bool, String>((
+  ref,
+  entryId,
+) {
+  final entries = ref.watch(journalEntriesProvider);
+  return !entries.hasError &&
+      (entries.value?.any((entry) => entry.id == entryId) ?? false);
+});
+
 /// Whether what he writes survives closing the app.
 final journalDurableProvider = Provider<bool>(
   (ref) => ref.watch(localStoreProvider).journal.durable,
 );
 
 /// The line above an entry: "Today · Devotional", "Today · 7:30 AM",
-/// "Yesterday", "Tue, Nov 10". The prototype's `jrWhen`.
+/// "Yesterday", "Tue, Nov 10". An entry about a workout says so: "Today ·
+/// Workout". The prototype's `jrWhen`.
 String journalWhen(JournalEntry entry, LocalDate today) {
   final day = entry.day == today
       ? 'Today'
       : entry.day == today.previous
       ? 'Yesterday'
       : shortDate(entry.day);
-  if (entry.source == JournalSource.devotional) return '$day · Devotional';
-  return entry.day == today ? '$day · ${clockTime(entry.createdAtLocal)}' : day;
+  return switch (entry.source) {
+    JournalSource.devotional => '$day · Devotional',
+    JournalSource.workout => '$day · Workout',
+    JournalSource.pen =>
+      entry.day == today ? '$day · ${clockTime(entry.createdAtLocal)}' : day,
+  };
 }
 
 /// Where the box under the reading stands.
@@ -298,6 +317,9 @@ class JournalActions {
   /// words it has not shown him: [baseRevision], the revision its box was
   /// filled from (null for a new entry), and [knownChanges], every change
   /// the page itself has sent for this entry.
+  ///
+  /// [source] and [prompt] are a new entry's. The store keeps an entry's
+  /// own through every later save.
   Future<EntrySave> save({
     required String changeId,
     required String entryId,
@@ -305,6 +327,8 @@ class JournalActions {
     required DateTime at,
     required int? baseRevision,
     required Set<String> knownChanges,
+    JournalSource source = JournalSource.pen,
+    String prompt = '',
   }) async {
     final store = _ref.read(localStoreProvider);
     try {
@@ -314,8 +338,9 @@ class JournalActions {
           ownerId: store.ownerId,
           entryId: entryId,
           text: text,
-          source: JournalSource.pen,
+          source: source,
           at: at,
+          prompt: prompt,
           baseRevision: baseRevision,
           knownChanges: knownChanges,
         ),

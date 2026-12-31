@@ -1,8 +1,10 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart'
     show RenderAbstractViewport, RenderProxyBox;
+import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/clock.dart';
@@ -20,8 +22,13 @@ import '../../../design/fs_tokens.dart';
 import '../../../design/fs_typography.dart';
 import '../../../design/fs_typography_workout.dart';
 import '../../../design/fs_whole_words.dart';
+import '../../journal/presentation/journal_entry_page.dart' show AboutWorkout;
+import '../../journal/presentation/journal_view_model.dart'
+    show journalDurableProvider, journalHasEntryProvider;
+import '../../journal/presentation/write_it_down.dart' show WriteItDownText;
 import '../../today/presentation/today_page.dart' show notSavedNotice;
 import '../application/rest_alert_keeper.dart';
+import '../data/workout_alternates.dart';
 import '../data/workout_library.dart';
 import '../domain/exercise_choice.dart';
 import '../domain/prescription.dart';
@@ -29,6 +36,9 @@ import '../domain/workout_session.dart';
 import 'add_exercise_sheet.dart';
 import 'train_view_model.dart'
     show discardedSessionsProvider, workoutBeingDiscardedProvider;
+import '../domain/exercise_order.dart';
+import '../domain/workout_swap.dart';
+import 'swap_dialog.dart';
 import 'workout_prayer_dialog.dart';
 import 'workout_save_barrier.dart';
 import 'workout_view_model.dart';
@@ -43,6 +53,12 @@ const String workoutNewDayNotice =
 
 /// What the page says when a change could not be stored.
 const String workoutSaveFailedNotice = 'That did not save. Try again.';
+
+/// What the page says above the small start button on the optional fourth
+/// day while it is off (record `2026-12-05-rest-day-activity`, choice A).
+const String workoutRestDayNotice =
+    'Rest day. This workout is optional, and it does not check the '
+    'Workout box.';
 
 /// What the page says, quietly, while a workout is in progress and the
 /// phone does not allow the rest timer's alert: he was asked once and said
@@ -66,6 +82,9 @@ const String restAlertsLateNotice =
 /// setting, which it opens.
 const String restAlertsOnTimeSetting = 'Alarms & reminders';
 
+/// The one button of a finished workout's summary.
+const String writeAboutWorkout = 'Write about this workout';
+
 /// The names the page keeps a change by while it is not stored. A set's
 /// and an exercise's ids are in theirs, so each is told apart.
 const String _startChange = 'start';
@@ -79,10 +98,10 @@ String _weightChange(SessionSet set) => SetChange.weight(set.id);
 String _tickChange(SessionSet set) => SetChange.tick(set.id);
 String _restChange(SessionExercise exercise) => 'rest:${exercise.id}';
 
-/// Adding a set to an exercise, or removing one he added. Not a change to
+/// Adding a set to an exercise. Not a change to
 /// what a set holds: nothing he entered is lost if it fails, so Finish does
 /// not wait for it.
-String _rowsChange(SessionExercise exercise) => 'rows:${exercise.id}';
+String _rowsChange(SessionExercise exercise) => rowsChange(exercise.id);
 
 /// Removing an exercise he added. Apart from [_rowsChange]: a set added to
 /// it afterwards does not mean that it was removed.
@@ -108,9 +127,25 @@ const double _maxReps = 999;
 const double _maxWeightLb = 2000;
 const double _maxAddedWeightLb = 400;
 
-/// One day's workout: the plan before it is started, the set rows while it
-/// is in progress, and a locked summary once it is finished. The
-/// prototype's `drawWorkoutPageNow`.
+/// What goes back to the workout page after an entry about the workout was
+/// saved: which entry it was, and nothing of its words. The id is held on
+/// screen only, to ask whether the entry is still in his journal, and is
+/// never stored with the workout. It is told once: a route's extra can come
+/// back, as [FinishNowRequest] says.
+class WroteAboutWorkout {
+  WroteAboutWorkout(this.entryId);
+
+  final String entryId;
+
+  bool _told = false;
+
+  /// True the first time it is asked, and never again.
+  bool tell() {
+    if (_told) return false;
+    return _told = true;
+  }
+}
+
 /// What "Finish now" on Train's "Workout in progress" card sends with the
 /// address of the workout page (record `2026-12-05-workout-never-finished`,
 /// choice A): the workout he tapped it for, the moment he tapped it, and a
@@ -164,13 +199,23 @@ class FinishNowRequest {
   bool claim() => _unused.remove(_token);
 }
 
+/// One day's workout: the plan before it is started, the set rows while it
+/// is in progress, and a locked summary once it is finished. The
+/// prototype's `drawWorkoutPageNow`.
 class WorkoutPage extends ConsumerStatefulWidget {
   const WorkoutPage({
     super.key,
     required this.day,
     required this.onBack,
+    this.sessionId,
     this.finishNow,
+    this.onWriteAbout,
+    this.wroteAboutIt,
   });
+
+  /// One workout of [day] by its id, when the day has more than one; null
+  /// for the workout the day shows.
+  final String? sessionId;
 
   /// The local day the page is for. A session belongs to the day it was
   /// started on.
@@ -184,12 +229,46 @@ class WorkoutPage extends ConsumerStatefulWidget {
   /// own Finish button does, once. See [FinishNowRequest].
   final FinishNowRequest? finishNow;
 
+  /// Opens a new private journal entry about the finished workout. With
+  /// none the summary has no such button.
+  final void Function(AboutWorkout about)? onWriteAbout;
+
+  /// He has just come back from saving such an entry: the summary says so,
+  /// once, while the entry is in his journal. The words stay there.
+  final WroteAboutWorkout? wroteAboutIt;
+
   @override
   ConsumerState<WorkoutPage> createState() => _WorkoutPageState();
 }
 
 class _WorkoutPageState extends ConsumerState<WorkoutPage> {
+  /// What this page asks for: the workout it was opened by, or what the day
+  /// shows, or, once [_byId] is true, the workout it shows.
+  WorkoutKey get _key =>
+      WorkoutKey(widget.day, widget.sessionId ?? (_byId ? _shown : null));
+
+  /// The id of the workout this page shows: the first one it was drawn with.
+  /// The page stays on it, whatever else the day comes to hold: a later
+  /// workout of the same day, from his other phone, never takes the place of
+  /// the one he is logging, finishing or reading. Null until a workout is
+  /// drawn, and again if that one is no longer in the store.
+  String? _shown;
+
+  /// True once the day shows another workout than [_shown]. From then on the
+  /// page asks for [_shown] by its id. Until then it asks for the day's, so
+  /// a page whose day never holds a second workout reads nothing twice.
+  bool _byId = false;
+
+  /// What the page was last drawn with for [_shown]. It stays drawn while
+  /// the workout is read by its id for the first time, so the boxes keep
+  /// the keyboard and what he is typing.
+  WorkoutView? _drawn;
+
   bool _busy = false;
+
+  /// The summary says that an entry about the workout was saved. Said until
+  /// he goes to another tab or page: he can delete the entry there.
+  late bool _sayWrote = widget.wroteAboutIt?.tell() ?? false;
 
   /// The day it was when the page was opened.
   late final LocalDate _openedOn;
@@ -209,11 +288,37 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
   /// The sets the finish check pointed at, outlined until they are fixed.
   Set<String> _needsFixing = const <String>{};
 
-  /// The rows he has tapped Remove on, by set id, from the tap until the
-  /// row is gone or the answer is that it stays. Such a row takes no
-  /// typing: what he typed into it would go to a set that no longer
-  /// exists, and be lost without a word.
-  final Set<String> _removing = <String>{};
+  /// True while he puts the exercises in another order: the exercises are
+  /// one short row each, an exercise or a superset, which he drags by its
+  /// handle. From the tap on "Reorder" until "Done".
+  bool _reordering = false;
+  final _orderListKey = GlobalKey<SliverReorderableListState>();
+
+  /// The block he is dragging by its handle: its first exercise, where it
+  /// stood when he picked it up, and how many orders he had asked for by
+  /// then ([WorkoutWrites.ordersAsked]). Flutter does not tell the page of a drag
+  /// that is cancelled, so this may be of one that is over.
+  ({String id, int place, int asked})? _pickedUp;
+
+  /// The place each block has in the workout now, by its first exercise's
+  /// id. It is not where the block is drawn while a dropped row comes down.
+  final ValueNotifier<Map<String, int>> _places =
+      ValueNotifier<Map<String, int>>(const <String, int>{});
+
+  /// Whether the row he let go of is down already. Flutter says so before it
+  /// says that he let go, where he does so before the row began to rise.
+  bool _isDown = false;
+
+  /// While a row he let go of comes down to its place, the order the short
+  /// rows stood in when he let go, by the exercises' ids. The move is made
+  /// the moment he lets go; Flutter's list counts on its rows staying where
+  /// they are for the quarter of a second until this one is down.
+  List<String>? _settling;
+
+  /// True from a tap on "Reorder" or "Done" until the short rows open or
+  /// close, or it is decided they do not. A second tap in that time does
+  /// nothing.
+  bool _opening = false;
 
   /// The exercises he has tapped "Remove exercise" on, as [build] last read
   /// them from [exercisesLeavingProvider].
@@ -259,7 +364,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
   );
 
   WorkoutViewModel get _model =>
-      ref.read(workoutViewModelProvider(widget.day).notifier);
+      ref.read(workoutViewModelProvider(_key).notifier);
 
   /// The session's queue of changes, which outlives this page. Taken when
   /// the page opens, in [initState]: it is still needed when the page is
@@ -274,16 +379,56 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
     super.initState();
     _openedOn = ref.read(todayDateProvider);
     _writes = ref.read(workoutWritesProvider);
+    _writes.picks.addListener(_picksChanged);
     _writes.finishing.addListener(_finishingChanged);
+    _writes.removing.addListener(_removingChanged);
     _scroll.addListener(_checkTold);
     _lifecycle;
-    ref.listenManual<AsyncValue<WorkoutView>>(
-      workoutViewModelProvider(widget.day),
+    _listen();
+    _opened = true;
+  }
+
+  ProviderSubscription<AsyncValue<WorkoutView>>? _listening;
+
+  /// Follows the workout this page asks for: see [_key].
+  void _listen() {
+    _listening?.close();
+    _listening = ref.listenManual<AsyncValue<WorkoutView>>(
+      workoutViewModelProvider(_key),
       (AsyncValue<WorkoutView>? previous, AsyncValue<WorkoutView> next) =>
           _loaded(next.value),
       fireImmediately: true,
     );
-    _opened = true;
+  }
+
+  /// [_key] changed while the page was being drawn.
+  void _listenAfterThisFrame() =>
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _listen();
+      });
+
+  /// The workout the page showed is gone, and everything the page knew of it
+  /// goes with it: another takes its place with nothing of it to say.
+  void _releaseSession() {
+    _shown = null;
+    _drawn = null;
+    _failuresTakenFor = null;
+    _finished = null;
+    _unsaved.clear();
+    _told.clear();
+    _forgetPickedUp();
+    _reordering = false;
+    _sayWrote = false;
+    _needsFixing = const <String>{};
+  }
+
+  /// Whether what the page asks for now says that [_shown] is not in the
+  /// store any more.
+  bool _shownIsGone(AsyncValue<WorkoutView> state) {
+    final view = state.value;
+    return widget.sessionId == null &&
+        view != null &&
+        (_byId ? view.notFound : view.session == null);
   }
 
   /// Set at the end of [initState]: from then on a change to [_unsaved]
@@ -293,9 +438,12 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
   /// The id of the workout whose earlier failures this page has taken.
   String? _failuresTakenFor;
 
-  /// The workout this page shows, as the view model holds it now, or null.
+  /// The workout this page shows, or the one it is about to show, or null.
   String? get _sessionId =>
-      ref.read(workoutViewModelProvider(widget.day)).value?.session?.id;
+      _shown ?? ref.read(workoutViewModelProvider(_key)).value?.session?.id;
+
+  WorkoutSession? get _session =>
+      ref.read(workoutViewModelProvider(_key)).value?.session;
 
   /// Each time the page's workout is loaded or changes. The first time it
   /// shows a workout, the page takes the changes to its sets that failed
@@ -303,6 +451,16 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
   /// told about. Then "Finish now", if it opened the page.
   void _loaded(WorkoutView? view) {
     final session = view?.session;
+    // The first workout the page hears of is the one it shows. Another
+    // workout of the day: the page stays on its own, and takes nothing of
+    // the other.
+    if (session != null && session.id != (_shown ??= session.id)) return;
+    if (session != null) {
+      final blocks = exerciseBlocks(session);
+      _places.value = <String, int>{
+        for (var i = 0; i < blocks.length; i++) blocks[i].first.id: i,
+      };
+    }
     if ((session?.finished ?? false) && _unsaved.remove(_finishChange)) {
       // Finished after all, perhaps from an earlier opening.
       if (_opened && mounted) setState(() {});
@@ -338,7 +496,16 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
     // One taken from an earlier opening may have been stored since, by a
     // later attempt of that page's: the queue knows, and it holds nothing
     // up any more.
-    final stored = _unsaved.where(_isSetChange).toSet().difference(failed);
+    final stored = _unsaved
+        .where(
+          (String c) =>
+              _isSetChange(c) ||
+              c == orderChange ||
+              c.startsWith(rowsChange('')) ||
+              c.startsWith(removalChange('')),
+        )
+        .toSet()
+        .difference(failed);
     if (earlier.isEmpty && stored.isEmpty) return;
     setState(() {
       _unsaved
@@ -373,8 +540,18 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
       return;
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _finish(at: request.tappedAt, sessionId: request.sessionId);
+      if (mounted) _finish(request.sessionId, at: request.tappedAt);
     });
+  }
+
+  /// A lift was picked, or what became of it is known, on this page or on an
+  /// earlier opening.
+  void _picksChanged() {
+    if (!mounted) return;
+    setState(() {});
+    // Answered on an earlier opening, perhaps because something he typed
+    // there did not save: this page is the one that can say so.
+    _takeEarlierFailures();
   }
 
   @override
@@ -383,10 +560,13 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
     // failed in the moment he left, or while the line that says so was out
     // of his sight, is not.
     _writes
+      ..picks.removeListener(_picksChanged)
       ..finishing.removeListener(_finishingChanged)
+      ..removing.removeListener(_removingChanged)
       ..forgetTold(_told);
     _lifecycle.dispose();
     _scroll.dispose();
+    _places.dispose();
     super.dispose();
   }
 
@@ -409,7 +589,9 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
   /// Once the write is stored, [settles] has nothing left to try again
   /// either: see where an exercise is drawn.
   void _track(String change, Future<bool> write, {String? settles}) {
+    final of = _shown;
     final answer = write.then((bool saved) {
+      if (of != _shown) return;
       // Kept also after he has left the page: a removal that is still
       // waiting its turn asks what could not be stored.
       var changed = _mark(change, saved: saved);
@@ -474,6 +656,14 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
     return seen.width > 0 && seen.height >= line.size.height - 0.5;
   }
 
+  /// He tapped Remove on a row, or it stays, on this page or on an earlier
+  /// opening of it, which may have been left before it could say why.
+  void _removingChanged() {
+    if (!mounted) return;
+    setState(() {});
+    _takeEarlierFailures();
+  }
+
   /// A finish of this workout began or failed, on this page or on an
   /// earlier opening of it.
   void _finishingChanged() {
@@ -489,59 +679,248 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
     return _saves.settle(() => _writes.settled(day));
   }
 
-  /// Removes a row he added. See [_removing].
+  /// Removes a row he added. From the tap until it is gone, or the answer is
+  /// that it stays, it takes no typing: see [WorkoutWrites.removing].
   Future<void> _removeSet(SessionExercise exercise, SessionSet set) async {
-    if (_removing.contains(set.id) || _leaving.contains(set.id)) return;
+    if (_writes.removing.value.contains(set.id) || _leaving.contains(set.id))
+      return;
     // Every box goes back to showing what is stored: the rows after this
     // one move up.
     FocusManager.instance.primaryFocus?.unfocus();
-    setState(() => _removing.add(set.id));
-
-    // What he typed in the row a moment ago may still be on its way to the
-    // store, and may yet fail. The store would then hold an empty row and
-    // remove it, and with it the place for what he typed. So the removal
-    // asks, when its turn comes behind them, whether any did; the model
-    // asks the same of the changes made on an earlier opening of this
-    // page. It is in the queue from this tap: it has its turn also if he
-    // leaves the page while it waits.
-    // What failed is asked of the queue's own record, not of this page:
-    // the page may be gone by then, and what it knew may have been stored
-    // since, by a later attempt on another opening.
-    final typed = _setsAnswered;
-    final writes = _writes;
-    final sessionId = _sessionId;
-    final removal = _model.removeSet(
-      set.id,
-      nothingUnsaved: () async {
-        await typed;
-        return !_unsavedIn(writes.failed(sessionId), set);
-      },
-    );
+    final of = _shown;
+    final removal = _model.removeSet(exercise, set.id);
     _track(
-      _rowsChange(exercise),
+      removalChange(set.id),
       removal.then((SetRemoval outcome) => outcome != SetRemoval.failed),
     );
     final outcome = await removal;
+    if (!mounted || _shown != of) return;
+    // Something he typed in it before did not save, perhaps on an earlier
+    // opening of this page: the row was kept for it, and the page says so.
+    _takeEarlierFailures();
+    if (outcome != SetRemoval.removed) return;
     // Nothing of a row that is gone can be stored again: what failed in it
-    // holds nothing up, here or on a later opening of the page. Forgotten
-    // also if he has left this page meanwhile.
-    final gone = <String>[
-      _repsChange(set),
-      _weightChange(set),
-      _tickChange(set),
-    ];
-    if (outcome == SetRemoval.removed) writes.forget(gone);
+    // holds nothing up.
+    setState(() => _unsaved.removeAll(SetChange.of(set.id)));
+  }
+
+  /// True if something he entered in a set on this page could not be
+  /// stored and has not been stored since. Its box still holds what he
+  /// typed, and the set rows stay until it is stored: "Reorder" takes them
+  /// away, and what he typed with them.
+  bool get _setUnsaved => _unsaved.any(_isSetChange);
+
+  /// Opens the short rows he reorders, or closes them and brings the set
+  /// rows back.
+  ///
+  /// Before they open or close, every change still on its way to the store
+  /// has its answer: if a set he typed in did not save, the set rows stay,
+  /// with what he typed, and the page says it did not save.
+  ///
+  /// What may have changed while it waited is looked at again after: the
+  /// short rows open only on a workout still in progress, that he is not
+  /// finishing, with no set left unsaved.
+  Future<void> _toggleReorder() async {
+    if (_opening) return;
+    _opening = true;
+    try {
+      int revision;
+      do {
+        revision = await _saves.settle(() async {
+          if (mounted) await _model.flush();
+        });
+        if (!mounted) return;
+      } while (_saves.changedSince(revision));
+    } finally {
+      _opening = false;
+    }
     if (!mounted) return;
-    // A removed row leaves the page when the page is next redrawn from
-    // the store; until then it stays as it is, taking no typing.
-    if (outcome != SetRemoval.removed) {
-      // Kept, perhaps for what failed on an earlier opening: say so.
-      _takeEarlierFailures();
-      setState(() => _removing.remove(set.id));
+    if (_reordering) {
+      // Every move has its answer. One that was refused has put the rows
+      // back by now, and not under his hands after the boxes are open.
+      _forgetPickedUp();
+      setState(() => _reordering = false);
       return;
     }
-    setState(() => _unsaved.removeAll(gone));
+    final session = _session;
+    if (_setUnsaved ||
+        _busy ||
+        session == null ||
+        session.finished ||
+        _boxesClosed(session)) {
+      return;
+    }
+    // A box he was typing in goes, with the rows it was in.
+    FocusManager.instance.primaryFocus?.unfocus();
+    _forgetPickedUp();
+    setState(() => _reordering = true);
   }
+
+  /// Nothing is picked up any more.
+  void _forgetPickedUp() {
+    _pickedUp = null;
+    _isDown = false;
+    _settling = null;
+  }
+
+  /// He picks up the block at [place], whose first exercise is [id].
+  void _pickUp(int place, String id) {
+    _forgetPickedUp();
+    final session = _sessionId;
+    if (session == null) return;
+    _pickedUp = (id: id, place: place, asked: _writes.ordersAsked(session));
+  }
+
+  /// He lets go of it at [insertAt], a place counted with the row still in
+  /// the list. The move is made now, so it is kept whatever he does next.
+  void _letGo(int insertAt) {
+    final picked = _pickedUp;
+    final session = _session;
+    final isDown = _isDown;
+    _pickedUp = null;
+    _isDown = false;
+    if (picked == null || session == null) return;
+    // Dropped where it was picked up. Nothing moves, unless a move that
+    // failed has taken it from there while he held it, and he has moved
+    // nothing since: a move he made meanwhile stands.
+    if (insertAt == picked.place || insertAt == picked.place + 1) {
+      if (picked.asked == _writes.ordersAsked(session.id) &&
+          _placeOf(session, picked.id) != picked.place) {
+        // Flutter sends no onReorderItem for a same-slot drop. End its
+        // animation before retrying the order a failed save rolled back.
+        _orderListKey.currentState?.cancelReorder();
+        _moveRow(picked.id, picked.place);
+      }
+      return;
+    }
+    if (!isDown) {
+      setState(() {
+        _settling = <String>[for (final e in session.exercises) e.id];
+      });
+    }
+    _moveRow(picked.id, insertAt > picked.place ? insertAt - 1 : insertAt);
+  }
+
+  /// The row he let go of is down in its place. Its move is made in [_letGo].
+  void _cameDown() {
+    if (_settling == null) {
+      _isDown = true;
+    } else {
+      setState(_forgetPickedUp);
+    }
+  }
+
+  /// A screen reader's action on the block whose first exercise is [id]: it
+  /// goes one place up or down, or to an end. It is worked out from the order
+  /// the workout has now. For the quarter of a second in which a row he let
+  /// go of comes down that is not the order drawn, but the block still goes
+  /// the way he asked, and past one other.
+  void _moveBy(String id, _Move move) {
+    final session = _session;
+    if (session == null) return;
+    final place = _placeOf(session, id);
+    if (place < 0) return;
+    final last = exerciseBlocks(session).length - 1;
+    _moveRow(id, switch (move) {
+      _Move.toStart => 0,
+      _Move.up => place == 0 ? 0 : place - 1,
+      _Move.down => place == last ? last : place + 1,
+      _Move.toEnd => last,
+    });
+  }
+
+  static int _placeOf(WorkoutSession session, String id) => exerciseBlocks(
+    session,
+  ).indexWhere((List<SessionExercise> block) => block.first.id == id);
+
+  /// Moves the block whose first exercise is [id] to [to]. The page shows the
+  /// new order at once; if it cannot be stored, the page says so and goes
+  /// back to the last order that was. A block that stands there already is not
+  /// moved: nothing is stored, so nothing is said to be.
+  void _moveRow(String id, int to) {
+    final session = _session;
+    if (session == null || _placeOf(session, id) == to) return;
+    _track(orderChange, _model.moveBlock(id, to));
+  }
+
+  /// Whether "Alt" is offered on [exercise]: nothing is entered in it, also
+  /// not something that did not save, and there is a lift to pick. That is
+  /// one the seed lists for it or, for a lift he swapped in, the plan's own.
+  /// [library] is null until the program is read; the workout itself never
+  /// waits for it.
+  bool _offersSwap(
+    WorkoutSession session,
+    SessionExercise exercise,
+    WorkoutLibrary? library,
+  ) {
+    if (!exercise.canSwap || _anyUnsavedIn(exercise)) {
+      return false;
+    }
+    if (hasAlternates(
+      exercise.movementId,
+      measure: exercise.measure,
+      without: notOffered(library, session, exercise),
+    )) {
+      return true;
+    }
+    return library != null && plannedLiftOf(library, session, exercise) != null;
+  }
+
+  /// True if anything he entered in [exercise], a tick too, could not be
+  /// stored and has not been stored since.
+  bool _anyUnsavedIn(SessionExercise exercise) => exercise.sets.any(
+    (SessionSet set) =>
+        _unsavedIn(_unsaved, set) || _unsaved.contains(_tickChange(set)),
+  );
+
+  /// Shows what he can do in place of [exercise], and puts what he picks
+  /// there, for this session only.
+  Future<void> _swap(WorkoutSession session, SessionExercise exercise) async {
+    if (_choosing) return;
+    _choosing = true;
+    final SwapLift? lift;
+    try {
+      FocusManager.instance.primaryFocus?.unfocus();
+      final model = _model;
+      List<SwapGroup>? groups;
+      try {
+        groups = await model.swapsFor(session, exercise);
+      } catch (_) {
+        // The list says it could not be loaded.
+      }
+      if (!mounted || _boxesClosed(session)) return;
+      lift = await showSwapDialog(context, exercise.name, groups);
+    } finally {
+      // Release only this picker. A later picker may be reading its list
+      // by the time the store answers the first swap.
+      _choosing = false;
+    }
+    if (!mounted || lift == null || _boxesClosed(session)) return;
+    await _model.swap(exercise, lift);
+    if (mounted) _takeEarlierFailures();
+  }
+
+  /// The lift he picked in [exercise]'s place, unless it stands there.
+  SwapPick? _pickFor(SessionExercise exercise) {
+    final pick = _writes.picks.value[exercise.id];
+    return pick == null || pick.movementId == exercise.movementId ? null : pick;
+  }
+
+  /// True from his pick until the page shows the lift he picked in
+  /// [exercise]'s place, or the answer is that it was not put there.
+  bool _swapPending(SessionExercise exercise) {
+    final pick = _pickFor(exercise);
+    return pick != null && pick.state != SwapState.notMade;
+  }
+
+  /// The name of the lift he picked in [exercise]'s place and did not get.
+  String? _notMade(SessionExercise exercise) {
+    final pick = _pickFor(exercise);
+    return pick?.state == SwapState.notMade ? pick!.name : null;
+  }
+
+  /// True while the list of swaps is being read or is open.
+  bool _choosing = false;
 
   /// Opens the list he adds an exercise from.
   Future<void> _openAddExercise(WorkoutSession session) async {
@@ -625,9 +1004,13 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
     });
   }
 
-  Future<void> _start() async {
+  /// [seen] is the week the Start button was drawn from.
+  Future<void> _start(WeekSeen seen) async {
     if (_busy) return;
-    setState(() => _busy = true);
+    setState(() {
+      _busy = true;
+      _weekChanged = false;
+    });
     final WorkoutLibrary library;
     try {
       library = await ref.read(workoutLibraryProvider.future);
@@ -635,7 +1018,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
       if (mounted) {
         setState(() {
           _busy = false;
-          _mark(_startChange, saved: false);
+          if (_shown == null) _mark(_startChange, saved: false);
         });
       }
       return;
@@ -644,20 +1027,26 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
     // Decision Q11: the prayer comes first, and "Not now" starts nothing.
     final amen = await showWorkoutPrayer(context, library.prayerLines);
     if (!mounted) return;
-    if (!amen) {
+    if (!amen || _shown != null) {
       setState(() => _busy = false);
       return;
     }
-    final outcome = await _model.start();
+    final outcome = await _model.start(seen);
     if (!mounted) return;
     setState(() {
       _busy = false;
+      if (_shown != null) return;
+      _weekChanged = outcome == StartOutcome.weekChanged;
       _mark(_startChange, saved: outcome != StartOutcome.failed);
     });
   }
 
+  /// He asked to start the day's workout, and his week had changed since the
+  /// page showed it to him. Said until he taps Start again.
+  bool _weekChanged = false;
+
   /// Midnight passed between opening the page and Amen (FNS-004): the page
-  /// was opened on its own day, a lifting day, that day is over, and
+  /// was opened on its own day, a day with a workout, that day is over, and
   /// nothing was started. Whether midnight came before he tapped Start,
   /// while the prayer was open, or while the page was still loading, the
   /// page says it is a new day. Read from what is true now, not kept: if
@@ -668,13 +1057,21 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
       _openedOn == widget.day &&
       view.today.compareTo(widget.day) > 0 &&
       view.session == null &&
-      (view.planDay?.isTrain ?? false);
+      view.heldOn == null &&
+      (view.planDay?.startable ?? false);
 
-  /// [at] is the finish time where Finish was tapped elsewhere ("Finish
-  /// now" on Train); else it is the moment the workout is finished. With a
-  /// [sessionId], as "Finish now" gives, nothing but that workout is
-  /// finished.
-  Future<void> _finish({DateTime? at, String? sessionId}) async {
+  /// [tappedOn] is the id of the workout the Finish button was drawn for:
+  /// the one on screen when he tapped, or the one "Finish now" on Train was
+  /// tapped for. It is the one checked and finished, whatever the day shows
+  /// by then. On a page opened by an id it is that id. It is not read again
+  /// at the tap: a later workout of the same day can reach the view model a
+  /// moment before the page is drawn again.
+  ///
+  /// [at] is when he tapped, where that was elsewhere; else it is now.
+  Future<void> _finish(String tappedOn, {DateTime? at}) async {
+    // When he tapped: the time the workout is finished at, however long
+    // the saves and the check before it take.
+    final tappedAt = at ?? ref.read(clockProvider).now();
     if (_busy) return;
     // The keyboard closes with the boxes: what the box he was in shows
     // from here on is what is stored.
@@ -686,10 +1083,10 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
     final tapped = _sessionId;
     final writes = _writes;
     try {
-      await _finishNow(at: at, sessionId: sessionId);
+      await _finishNow(tappedOn, tappedAt);
     } catch (_) {
       // Nothing was finished, and nothing said why.
-      if (mounted) {
+      if (mounted && tappedOn == _shown) {
         setState(() => _mark(_finishChange, saved: false));
         _toTop();
       } else {
@@ -700,12 +1097,11 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
       // Whichever way it ended. After a finish that was stored the boxes
       // stay closed until the page is redrawn with the summary: see
       // [_boxesClosed].
-      if (mounted) {
+      if (mounted)
         setState(() {
-          _busy = false;
           _finishing = false;
+          _busy = false;
         });
-      }
     }
   }
 
@@ -721,11 +1117,11 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
       _finishing ||
       _finished == session.id ||
       _writes.finishing.value.contains(session.id) ||
-      _discarding == session.day;
+      _discarding == session.id;
 
-  /// The day of the workout being discarded from Train, as [build] last
+  /// The id of the workout being discarded from Train, as [build] last
   /// read it, or null.
-  LocalDate? _discarding;
+  String? _discarding;
 
   /// Whether [set] still takes a change, asked at the moment the change
   /// comes and not when the row was drawn: a box is closed by the next
@@ -748,45 +1144,41 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
     return !_finishing &&
         _finished != session.id &&
         !_writes.finishing.value.contains(session.id) &&
-        ref.read(workoutBeingDiscardedProvider) != session.day &&
+        ref.read(workoutBeingDiscardedProvider) != session.id &&
         !ref.read(discardedSessionsProvider).contains(session.id) &&
-        !_removing.contains(set.id) &&
+        !_writes.removing.value.contains(set.id) &&
         !leaving.contains(set.id) &&
         !leaving.contains(exercise.id);
   }
 
-  Future<void> _finishNow({DateTime? at, String? sessionId}) async {
+  Future<void> _finishNow(String tappedOn, DateTime tappedAt) async {
     // A workout is locked as the store holds it, so two things come first.
     // Every set he entered has to be stored: one the store does not hold
     // would be lost for good. And the check below is made on the session
     // read from the store after his last change. The copy this page draws
     // from is redrawn a moment after a write, so it can be a change behind.
-    final tapped = _sessionId;
     WorkoutSession? session;
     int revision;
     do {
       revision = await _settleWrites();
       if (!mounted) {
         // He left before it was finished: the next opening says so.
-        _writes.failedFor(tapped, _finishChange);
+        _writes.failedFor(tappedOn, _finishChange);
         return;
       }
+      if (tappedOn != _shown) return;
       if (_saves.changedSince(revision)) continue;
       _takeEarlierFailures();
       if (_unsaved.any(_isSetChange)) {
-        // He is taken to the notice, and the box he was typing in goes
-        // back to what is stored, as it does when he leaves it.
-        setState(() => _busy = false);
-        FocusManager.instance.primaryFocus?.unfocus();
-        _toTop();
+        _toWhatDidNotSave();
         return;
       }
       try {
-        session = await _model.storedSession();
+        session = await _model.storedSession(tappedOn);
       } catch (_) {
         // What would be locked could not be read, so nothing is finished.
-        _writes.failedFor(tapped, _finishChange);
-        if (!mounted) return;
+        _writes.failedFor(tappedOn, _finishChange);
+        if (!mounted || tappedOn != _shown) return;
         setState(() {
           _busy = false;
           _mark(_finishChange, saved: false);
@@ -795,16 +1187,37 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
         return;
       }
       if (!mounted) {
-        _writes.failedFor(tapped, _finishChange);
+        _writes.failedFor(tappedOn, _finishChange);
         return;
       }
       // He typed while the store was being read: wait for that too.
+      if (tappedOn != _shown) return;
     } while (_saves.changedSince(revision));
-    if (session == null ||
-        session.finished ||
-        (sessionId != null && session.id != sessionId)) {
+    if (session == null || session.finished) {
       setState(() => _busy = false);
       return;
+    }
+    // The workout would be locked with a lift he picked another one for: that
+    // is his to say, wherever on the page he is and whatever is in its rows.
+    final notMade = _writes.notMade(session);
+    if (notMade.isNotEmpty) {
+      final keep = await showFsDialog<bool>(
+        context,
+        builder: (BuildContext context) => _NotSwappedDialog(
+          lifts: <({String has, String picked})>[
+            for (final (:exercise, :pick) in notMade)
+              (has: exercise.name, picked: pick.name),
+          ],
+        ),
+      );
+      if (!mounted || tappedOn != _shown) return;
+      if (keep != true) {
+        setState(() => _busy = false);
+        return;
+      }
+      for (final (:exercise, pick: _) in notMade) {
+        _writes.keepLift(exercise.id);
+      }
     }
     final check = checkBeforeFinish(session);
     if (check.fixes.isNotEmpty) {
@@ -812,7 +1225,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
         context,
         builder: (BuildContext context) => _FinishCheckDialog(check: check),
       );
-      if (!mounted) return;
+      if (!mounted || tappedOn != _shown) return;
       setState(() {
         _busy = false;
         _needsFixing = <String>{for (final issue in check.fixes) issue.setId};
@@ -824,21 +1237,29 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
         context,
         builder: (BuildContext context) => _FinishCheckDialog(check: check),
       );
-      if (!mounted) return;
+      if (!mounted || tappedOn != _shown) return;
       if (anyway != true) {
         setState(() => _busy = false);
         return;
       }
     }
     final finishing = session.id;
-    final saved = await _model.finish(at: at, sessionId: finishing);
-    if (!mounted) return;
+    final saved = await _model.finish(finishing, tappedAt);
+    if (!mounted || tappedOn != _shown) return;
     setState(() {
       _busy = false;
       _mark(_finishChange, saved: saved);
       _needsFixing = const <String>{};
       if (saved) _finished = finishing;
     });
+    _toTop();
+  }
+
+  /// Nothing is finished: he is taken to the notice, and the box he was
+  /// typing in goes back to what is stored, as it does when he leaves it.
+  void _toWhatDidNotSave() {
+    setState(() => _busy = false);
+    FocusManager.instance.primaryFocus?.unfocus();
     _toTop();
   }
 
@@ -896,14 +1317,42 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
   }
 
   @override
+  void didUpdateWidget(WorkoutPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(widget.wroteAboutIt, oldWidget.wroteAboutIt)) {
+      _sayWrote = widget.wroteAboutIt?.tell() ?? false;
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final state = ref.watch(workoutViewModelProvider(widget.day));
-    // A workout deleted by "Discard" may still be what was read last, if
-    // the reading after the deletion failed or is not in yet. Nothing of
-    // it is shown: the page loads, or says it could not and offers to try
-    // again.
+    var state = ref.watch(workoutViewModelProvider(_key));
+    if (_shown != null && _shownIsGone(state)) {
+      // Discarded, on Train: the page shows what the day shows.
+      _releaseSession();
+      if (_byId) {
+        _byId = false;
+        state = ref.watch(workoutViewModelProvider(_key));
+        _listenAfterThisFrame();
+      }
+    }
+    final found = state.value?.session;
+    if (_shown == null) {
+      _shown = found?.id;
+      if (_shown != null) {
+        _unsaved.remove(_startChange);
+        _weekChanged = false;
+      }
+    } else if (found != null && found.id != _shown) {
+      _byId = true;
+      state = ref.watch(workoutViewModelProvider(_key));
+      _listenAfterThisFrame();
+    }
+    if (state.value?.session != null) _drawn = state.value;
     final gone = ref.watch(discardedSessionsProvider);
-    final view = gone.contains(state.value?.session?.id) ? null : state.value;
+    final current = state.value ?? (state.hasError ? null : _drawn);
+    final view = gone.contains(current?.session?.id) ? null : current;
+    if (!TickerMode.valuesOf(context).enabled) _sayWrote = false;
     _onScreen =
         TickerMode.valuesOf(context).enabled &&
         (ModalRoute.isCurrentOf(context) ?? true);
@@ -913,6 +1362,13 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
     _leaving = ref.watch(exercisesLeavingProvider);
     _discarding = ref.watch(workoutBeingDiscardedProvider);
     final colors = FsColors.of(context);
+    // Asked for only while a lift can still be swapped, and never waited for:
+    // see [_offersSwap].
+    final library =
+        (view?.live ?? false) &&
+            view!.session!.exercises.any((SessionExercise e) => e.canSwap)
+        ? ref.watch(workoutLibraryProvider).value
+        : null;
 
     final bar = Padding(
       padding: const EdgeInsets.fromLTRB(FsSpacing.page, 20, FsSpacing.page, 2),
@@ -922,33 +1378,56 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
       ),
     );
 
+    // Loading, a failed load and a workout not on this phone scroll, as the
+    // rest of the page does, so the largest text never cuts them off.
     if (view == null) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          bar,
-          Padding(
-            padding: const EdgeInsets.all(FsSpacing.page),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(
-                  state.hasError
-                      ? 'This workout could not be loaded.'
-                      : 'Loading the workout…',
-                  style: FsText.body.copyWith(color: colors.text),
-                ),
-                if (state.hasError) ...<Widget>[
-                  const SizedBox(height: 14),
-                  FsButton.ghost(
-                    label: 'Try again',
-                    onPressed: () => _model.retry(),
+      return SingleChildScrollView(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            bar,
+            Padding(
+              padding: const EdgeInsets.all(FsSpacing.page),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    state.hasError
+                        ? 'This workout could not be loaded.'
+                        : 'Loading the workout…',
+                    style: FsText.body.copyWith(color: colors.text),
                   ),
+                  if (state.hasError) ...<Widget>[
+                    const SizedBox(height: 14),
+                    FsButton.ghost(
+                      label: 'Try again',
+                      onPressed: () => _model.retry(),
+                    ),
+                  ],
                 ],
-              ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
+      );
+    }
+
+    if (view.notFound) {
+      return SingleChildScrollView(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            bar,
+            Padding(
+              padding: const EdgeInsets.all(FsSpacing.page),
+              child: Text(
+                'This workout is not on this phone.',
+                key: const ValueKey<String>('fs-workout-not-found'),
+                style: FsText.body.copyWith(color: colors.text),
+              ),
+            ),
+          ],
+        ),
       );
     }
 
@@ -960,13 +1439,24 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
     if (session != null) {
       meta = _meta(session.planWeek, session.planDay, session.minutes);
       title = session.title;
-    } else if (planDay != null && planDay.isTrain && workout != null) {
+    } else if (planDay != null && planDay.startable && workout != null) {
       meta = _meta(workout.week, workout.day, workout.minutes);
       title = workout.title;
     } else {
       meta = null;
       title = 'No workout on this day.';
     }
+
+    // The blocks he can move: each exercise, and the superset as one.
+    final settling = _settling;
+    final blocks = session == null || session.finished
+        ? const <List<SessionExercise>>[]
+        : exerciseBlocks(
+            settling != null && isExerciseOrder(session, settling)
+                ? sessionInOrder(session, settling)
+                : session,
+          );
+    final reordering = _reordering && view.live && blocks.length > 1;
 
     // Every row of the list has a key of its own. A line that comes or
     // goes above the set rows ("That did not save", "It is a new day")
@@ -1011,6 +1501,13 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
           color: colors.highlight,
           live: true,
         ),
+      if (_weekChanged && session == null)
+        _Notice(
+          weekChangedNotice,
+          key: const ValueKey<String>('fs-workout-week-changed'),
+          color: colors.danger,
+          live: true,
+        ),
       if (_unsaved.isNotEmpty)
         _Notice(
           workoutSaveFailedNotice,
@@ -1019,7 +1516,28 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
           color: colors.danger,
           live: true,
         ),
-      if (view.canStart) ...<Widget>[
+      if (view.canStart && view.restDay) ...<Widget>[
+        // The optional fourth day while it is off: the start is offered
+        // quietly, with the app's small button, under one muted line.
+        _Notice(
+          workoutRestDayNotice,
+          key: const ValueKey<String>('fs-workout-rest-day'),
+          color: colors.textMuted,
+        ),
+        const SizedBox(
+          key: ValueKey<String>('fs-workout-row-start-gap'),
+          height: 8,
+        ),
+        Align(
+          key: const ValueKey<String>('fs-workout-row-start'),
+          alignment: AlignmentDirectional.centerStart,
+          child: FsButton.mini(
+            key: const ValueKey<String>('fs-start-workout'),
+            label: 'Pray, then train',
+            onPressed: _busy ? null : () => _start(view.seen!),
+          ),
+        ),
+      ] else if (view.canStart) ...<Widget>[
         const SizedBox(
           key: ValueKey<String>('fs-workout-row-start-gap'),
           height: 14,
@@ -1032,15 +1550,17 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
             // v254's words for it (decision Q1). The prototype on
             // `main` says "Start workout".
             label: 'Pray, then train',
-            onPressed: _busy ? null : _start,
+            onPressed: _busy ? null : () => _start(view.seen!),
           ),
         ),
       ] else if (session == null &&
-          (planDay?.isTrain ?? false) &&
+          (planDay?.startable ?? false) &&
           // The new-day line says this already, and what to do.
           !_isNewDay(view))
         _Notice(
-          view.day.compareTo(view.today) < 0
+          view.heldOn != null
+              ? '${heldOnLine(view.heldOn!)}. It is done once in a week.'
+              : view.day.compareTo(view.today) < 0
               ? 'No workout was logged on this day.'
               : 'You can start this workout on its day.',
           key: const ValueKey<String>('fs-workout-row-not-started'),
@@ -1103,71 +1623,122 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
         _LockedSummary(
           key: const ValueKey<String>('fs-workout-row-summary'),
           session: session,
+          onWriteAbout: widget.onWriteAbout,
+          wroteAboutEntry: _sayWrote ? widget.wroteAboutIt?.entryId : null,
         )
       else ...<Widget>[
-        ..._withSupersets(<Widget>[
-          for (var i = 0; i < session.exercises.length; i++)
-            _LiveExercise(
+        if (blocks.length > 1) ...<Widget>[
+          Align(
+            key: const ValueKey<String>('fs-workout-row-reorder'),
+            alignment: AlignmentDirectional.centerEnd,
+            child: FsButton.mini(
               key: ValueKey<String>(
-                'fs-workout-row-exercise-${session.exercises[i].id}',
+                reordering ? 'fs-reorder-done' : 'fs-reorder-exercises',
               ),
-              page: this,
-              index: i,
-              exercise: session.exercises[i],
-              supersetLabel: i < view.supersetLabels.length
-                  ? view.supersetLabels[i]
-                  : null,
-              lastTime: view.lastTimes[session.exercises[i].movementId],
-              needsFixing: _needsFixing,
-              removing: <String>{..._removing, ..._leaving},
-              unsaved: _unsaved,
-              onRemove: _removeSet,
-              onRemoveExercise: _removeExercise,
-              closed: _boxesClosed(session),
-              takes: (SessionSet set) =>
-                  _takes(session, session.exercises[i], set),
-              leaving: _leaving.contains(session.exercises[i].id),
-              model: _model,
-              // Once he has entered something in an exercise he no longer
-              // means to remove it: a removal that failed is settled.
-              track: (String change, Future<bool> write) => _track(
-                change,
-                write,
-                settles: _isSetChange(change)
-                    ? _removalChange(session.exercises[i])
-                    : null,
-              ),
+              label: reordering ? 'Done' : 'Reorder',
+              semanticLabel: reordering
+                  ? 'Done, back to the sets'
+                  : 'Reorder the exercises',
+              onPressed: _boxesClosed(session) || (!reordering && _setUnsaved)
+                  ? null
+                  : _toggleReorder,
             ),
-        ], view.supersetLabels),
-        const SizedBox(
-          key: ValueKey<String>('fs-workout-row-add-exercise-gap'),
-          height: 4,
-        ),
-        _Closed(
-          key: const ValueKey<String>('fs-workout-row-add-exercise'),
-          closed: _boxesClosed(session),
-          child: FsButton.ghost(
-            key: const ValueKey<String>('fs-add-exercise'),
-            label: '+ Add exercise',
-            semanticLabel: 'Add exercise',
-            onPressed: _busy || _boxesClosed(session)
-                ? null
-                : () => _openAddExercise(session),
           ),
-        ),
-        const SizedBox(
-          key: ValueKey<String>('fs-workout-row-finish-gap'),
-          height: 18,
-        ),
-        ConstrainedBox(
-          key: const ValueKey<String>('fs-workout-row-finish'),
-          constraints: const BoxConstraints(minHeight: 56),
-          child: FsButton(
-            key: const ValueKey<String>('fs-finish-workout'),
-            label: 'Finish workout',
-            onPressed: _busy || _boxesClosed(session) ? null : _finish,
+          const SizedBox(
+            key: ValueKey<String>('fs-workout-row-reorder-gap'),
+            height: 8,
           ),
-        ),
+        ],
+        if (reordering)
+          Padding(
+            key: const ValueKey<String>('fs-reorder-help'),
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Text(
+              'Drag a handle to move an exercise. A superset moves as one. '
+              'This order is for today; next week the plan’s order comes '
+              'back.',
+              semanticsLabel:
+                  'Each exercise has the actions Move up and Move down. A '
+                  'superset moves as one. This order is for today; next '
+                  'week the plan’s order comes back.',
+              style: FsText.bodySmall.copyWith(color: colors.textMuted),
+            ),
+          )
+        else
+          ..._withSupersets(<Widget>[
+            for (var i = 0; i < session.exercises.length; i++)
+              _LiveExercise(
+                key: ValueKey<String>(
+                  'fs-workout-row-exercise-${session.exercises[i].id}',
+                ),
+                page: this,
+                index: i,
+                exercise: session.exercises[i],
+                supersetLabel: i < view.supersetLabels.length
+                    ? view.supersetLabels[i]
+                    : null,
+                lastTime: view.lastTimes[session.exercises[i].movementId],
+                needsFixing: _needsFixing,
+                removing: <String>{..._writes.removing.value, ..._leaving},
+                sessionId: session.id,
+                unsaved: _unsaved,
+                onRemove: _removeSet,
+                onRemoveExercise: _removeExercise,
+                takes: (SessionSet set) =>
+                    _takes(session, session.exercises[i], set),
+                leaving: _leaving.contains(session.exercises[i].id),
+                onSwap: _offersSwap(session, session.exercises[i], library)
+                    ? () => _swap(session, session.exercises[i])
+                    : null,
+                notMade: _notMade(session.exercises[i]),
+                onKeep: () => _writes.keepLift(session.exercises[i].id),
+                closed:
+                    _boxesClosed(session) || _swapPending(session.exercises[i]),
+                model: _model,
+                // Once he has entered something in an exercise he no longer
+                // means to remove it: a removal that failed is settled.
+                track: (String change, Future<bool> write) => _track(
+                  change,
+                  write,
+                  settles: _isSetChange(change)
+                      ? _removalChange(session.exercises[i])
+                      : null,
+                ),
+              ),
+          ], view.supersetLabels),
+        if (!reordering) ...<Widget>[
+          const SizedBox(
+            key: ValueKey<String>('fs-workout-row-add-exercise-gap'),
+            height: 4,
+          ),
+          _Closed(
+            key: const ValueKey<String>('fs-workout-row-add-exercise'),
+            closed: _boxesClosed(session),
+            child: FsButton.ghost(
+              key: const ValueKey<String>('fs-add-exercise'),
+              label: '+ Add exercise',
+              semanticLabel: 'Add exercise',
+              onPressed: _busy || _boxesClosed(session)
+                  ? null
+                  : () => _openAddExercise(session),
+            ),
+          ),
+          const SizedBox(
+            key: ValueKey<String>('fs-workout-row-finish-gap'),
+            height: 18,
+          ),
+          ConstrainedBox(
+            key: const ValueKey<String>('fs-workout-row-finish'),
+            constraints: const BoxConstraints(minHeight: 56),
+            child: FsButton(
+              key: const ValueKey<String>('fs-finish-workout'),
+              label: 'Finish workout',
+              onPressed: _busy || _boxesClosed(session)
+                  ? null
+                  : () => _finish(session.id),
+            ),
+          ),
+        ],
       ],
     ];
 
@@ -1233,7 +1804,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
               // this padding builds, and tells a screen reader.
               child: CustomScrollView(
                 controller: _scroll,
-                semanticChildCount: rows.length,
+                semanticChildCount: reordering ? blocks.length : rows.length,
                 slivers: <Widget>[
                   if (topScrolls) SliverToBoxAdapter(child: measuredTop),
                   SliverPadding(
@@ -1244,7 +1815,26 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
                       FsSpacing.page,
                       FsSpacing.pageBottom,
                     ),
-                    sliver: SliverList(delegate: SliverChildListDelegate(rows)),
+                    sliver: reordering
+                        ? SliverMainAxisGroup(
+                            slivers: <Widget>[
+                              // Only the short rows are counted: the list
+                              // numbers them from the first.
+                              SliverList(
+                                delegate: SliverChildListDelegate(
+                                  rows,
+                                  addSemanticIndexes: false,
+                                ),
+                              ),
+                              // Another row picked up now would end this
+                              // one's way down.
+                              SliverIgnorePointer(
+                                ignoring: _settling != null,
+                                sliver: _orderList(blocks, colors),
+                              ),
+                            ],
+                          )
+                        : SliverList(delegate: SliverChildListDelegate(rows)),
                   ),
                 ],
               ),
@@ -1252,6 +1842,38 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
           ],
         );
       },
+    );
+  }
+
+  /// The short rows he reorders: one for each block, dragged by its handle.
+  ///
+  /// Each row has the actions a screen reader offers for a list in an order,
+  /// in Flutter's own words, but they are the page's ([_OrderBlock]).
+  /// Flutter's would come in by [SliverReorderableList.onReorderItem], the
+  /// way it also says that a dropped row is down, and the page could only
+  /// guess which of the two it was told.
+  Widget _orderList(List<List<SessionExercise>> blocks, FsColors colors) {
+    return SliverReorderableList(
+      key: _orderListKey,
+      itemCount: blocks.length,
+      onReorderStart: (int place) => _pickUp(place, blocks[place].first.id),
+      onReorderEnd: _letGo,
+      onReorderItem: (int from, int to) => _cameDown(),
+      proxyDecorator: (Widget child, int index, Animation<double> animation) =>
+          Material(
+            color: colors.surfaceRaised,
+            elevation: 6,
+            shadowColor: colors.background,
+            child: child,
+          ),
+      itemBuilder: (BuildContext context, int place) => _OrderBlock(
+        key: ValueKey<String>('fs-order-block-${blocks[place].first.id}'),
+        place: place,
+        places: _places,
+        count: blocks.length,
+        block: blocks[place],
+        onMove: (_Move move) => _moveBy(blocks[place].first.id, move),
+      ),
     );
   }
 
@@ -1263,14 +1885,30 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
 /// logged set as text. Nothing here can be edited. The prototype's
 /// `drawLockedSummary`, without its PR count and share button, which are
 /// later build steps, and without warm-up sets, which are not logged.
-class _LockedSummary extends StatelessWidget {
-  const _LockedSummary({super.key, required this.session});
+///
+/// Its one button opens a new journal entry about the workout (record
+/// `2026-12-06-journal-write-about-a-workout`, choice A). It changes
+/// nothing of the workout.
+class _LockedSummary extends ConsumerWidget {
+  const _LockedSummary({
+    super.key,
+    required this.session,
+    required this.onWriteAbout,
+    required this.wroteAboutEntry,
+  });
 
   final WorkoutSession session;
+  final void Function(AboutWorkout about)? onWriteAbout;
+
+  /// The entry he has just saved about it, or null.
+  final String? wroteAboutEntry;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final colors = FsColors.of(context);
+    final wrote = wroteAboutEntry;
+    final wroteAboutIt =
+        wrote != null && ref.watch(journalHasEntryProvider(wrote));
     final totals = session.totals;
     final finishedAt = session.finishedAtWallClock;
 
@@ -1334,6 +1972,36 @@ class _LockedSummary extends StatelessWidget {
         const SizedBox(height: 4),
         for (final exercise in session.exercises)
           _SummaryExercise(exercise: exercise),
+        if (onWriteAbout case final open?) ...<Widget>[
+          const SizedBox(height: FsSpacing.block),
+          // Its own node: without it a screen reader joins the button to the
+          // "Work sets" heading above.
+          Semantics(
+            container: true,
+            child: FsButton.ghost(
+              key: const ValueKey<String>('fs-workout-write-about'),
+              label: writeAboutWorkout,
+              onPressed: () =>
+                  open(AboutWorkout(day: session.day, title: session.title)),
+            ),
+          ),
+          Semantics(
+            container: true,
+            liveRegion: true,
+            child: wroteAboutIt
+                ? Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(
+                      ref.watch(journalDurableProvider)
+                          ? WriteItDownText.saved
+                          : WriteItDownText.savedNotKept,
+                      key: const ValueKey<String>('fs-workout-wrote-about'),
+                      style: FsText.bodySmall.copyWith(color: colors.textMuted),
+                    ),
+                  )
+                : const SizedBox.shrink(),
+          ),
+        ],
       ],
     );
   }
@@ -1496,6 +2164,47 @@ class _SummaryExercise extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Asked by Finish where he picked another lift and it was not put there.
+/// Pops with true to finish with the lifts the workout has; anything else
+/// means go back.
+class _NotSwappedDialog extends StatelessWidget {
+  const _NotSwappedDialog({required this.lifts});
+
+  final List<({String has, String picked})> lifts;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = FsColors.of(context);
+    final one = lifts.length == 1;
+    final body = FsWorkoutText.dialogBody.copyWith(color: colors.text);
+    return FsDialog(
+      title: one ? 'A lift was not changed' : 'Some lifts were not changed',
+      actions: <Widget>[
+        FsButton.ghost(
+          key: const ValueKey<String>('fs-finish-back'),
+          label: 'Go back',
+          onPressed: () => Navigator.of(context).pop(false),
+        ),
+        FsButton(
+          key: const ValueKey<String>('fs-finish-with-lift'),
+          label: one ? 'Finish with ${lifts.single.has}' : 'Finish with these',
+          onPressed: () => Navigator.of(context).pop(true),
+        ),
+      ],
+      children: <Widget>[
+        for (final (i, lift) in lifts.indexed) ...<Widget>[
+          if (i > 0) const SizedBox(height: 8),
+          Text(
+            'You picked ${lift.picked} in place of ${lift.has}. It did not '
+            'save, so this workout still has ${lift.has}.',
+            style: body,
+          ),
+        ],
+      ],
     );
   }
 }

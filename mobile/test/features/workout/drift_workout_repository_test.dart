@@ -4,13 +4,17 @@ import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forged_and_sent/src/app/open_local_store_native.dart';
+import 'package:forged_and_sent/src/core/local_date.dart';
 import 'package:forged_and_sent/src/features/today/data/drift_day_repository.dart';
 import 'package:forged_and_sent/src/features/today/domain/completion_event.dart';
 import 'package:forged_and_sent/src/features/workout/data/drift_workout_repository.dart';
+import 'package:forged_and_sent/src/features/workout/domain/week_order.dart';
 import 'package:forged_and_sent/src/features/workout/domain/workout_plan.dart';
+import 'package:forged_and_sent/src/features/workout/domain/workout_session.dart';
 import 'package:forged_and_sent/src/storage/app_database.dart';
 import 'package:forged_and_sent/src/storage/native_storage.dart';
 
+import '../../support/event_ids.dart';
 import 'workout_repository_contract.dart';
 
 /// A folder that is deleted when the test ends.
@@ -41,7 +45,7 @@ void main() {
         final days = DriftDayRepository(database);
         final workouts = DriftWorkoutRepository(database, days);
         final started = DateTime(2026, 11, 12, 18, 10);
-        await workouts.startSession(newSession('s1', started));
+        await workouts.seedSession(newSession('s1', started));
         await workouts.setReps('s1-squat-s0', 5);
         await workouts.setWeight('s1-squat-s0', 135);
         await workouts.setRest(
@@ -84,9 +88,7 @@ void main() {
         owner,
         () => WorkoutPlan.startingFor(nov12),
       );
-      await first.workouts.startSession(
-        newSession('s1', started, owner: owner),
-      );
+      await first.workouts.seedSession(newSession('s1', started, owner: owner));
       await first.workouts.setReps('s1-squat-s0', 5);
       await first.workouts.setWeight('s1-squat-s0', 135);
       await first.workouts.setReps('s1-squat-s1', 5);
@@ -144,12 +146,29 @@ void main() {
       expect((await relaunched.workouts.watchPlan(owner).first)!.start, nov9);
     });
 
+    test('trade two days, close the database, reopen: the week is still as '
+        'he traded it', () async {
+      final folder = await temporaryFolder();
+      final first = await openLocalStoreIn(folder, background: false);
+      final owner = first.ownerId;
+      final traded = WeekOrder.planned(
+        nov12,
+        WorkoutPlan.startingFor(nov12),
+      ).trade(nov12, nov12.addDays(2));
+      await first.workouts.orderWeek(owner, nov9, (_, _) => traded);
+      await first.close();
+
+      final reopened = await openLocalStoreIn(folder, background: false);
+      addTearDown(reopened.close);
+      expect(await reopened.workouts.watchWeekOrder(owner, nov9).first, traded);
+    });
+
     test('start a workout with a superset, close the database, reopen: '
         'the mark is still with the session', () async {
       final folder = await temporaryFolder();
       final first = await openLocalStoreIn(folder, background: false);
       final owner = first.ownerId;
-      await first.workouts.startSession(
+      await first.workouts.seedSession(
         newSession(
           's1',
           DateTime(2026, 11, 12, 18, 10),
@@ -169,12 +188,68 @@ void main() {
       expect(session.supersetLabels, <String?>['A1', 'A2']);
     });
 
+    test('reorder the exercises, close the database, reopen: the new order '
+        'and the superset mark at its new places are still with the session '
+        '(decision 2026-12-05-reorder-exercises, A)', () async {
+      final folder = await temporaryFolder();
+      final first = await openLocalStoreIn(folder, background: false);
+      final owner = first.ownerId;
+      await first.workouts.startSession(
+        newSession(
+          's1',
+          DateTime(2026, 11, 12, 18, 10),
+          owner: owner,
+          superset: <int>[0, 1],
+          exercises: <SessionExercise>[
+            exercise(
+              's1-curl',
+              position: 0,
+              movementId: 'Cable Curl',
+              prescription: 'Superset A1: 3 x 12 (RIR 3). Go straight to A2',
+            ),
+            exercise(
+              's1-triceps',
+              position: 1,
+              movementId: 'Overhead Triceps Extension',
+              prescription: 'Superset A2: 3 x 12 (RIR 3). Rest 45 to 60 sec',
+            ),
+            exercise('s1-squat', position: 2, movementId: 'Back Squat'),
+          ],
+        ),
+      );
+      await first.workouts.setReps('s1-squat-s0', 5);
+      expect(
+        await first.workouts.reorderExercises('s1', <String>[
+          's1-squat',
+          's1-curl',
+          's1-triceps',
+        ]),
+        isTrue,
+      );
+      await first.close();
+
+      final reopened = await openLocalStoreIn(folder, background: false);
+      addTearDown(reopened.close);
+
+      final session = (await reopened.workouts
+          .watchSession(owner, nov12)
+          .first)!;
+      expect(session.exercises.map((e) => (e.id, e.position)), <(String, int)>[
+        ('s1-squat', 0),
+        ('s1-curl', 1),
+        ('s1-triceps', 2),
+      ]);
+      expect(session.exercises.first.sets.first.reps, 5);
+      expect(session.superset, <int>[1, 2]);
+      expect(session.supersetLabels, <String?>[null, 'A1', 'A2']);
+    });
+
     test('add two sets, remove one, close the database, reopen: the rows '
         'are as he left them', () async {
       final folder = await temporaryFolder();
       final first = await openLocalStoreIn(folder, background: false);
       final owner = first.ownerId;
-      await first.workouts.startSession(
+      await first.workouts.seedSession(
         newSession('s1', DateTime(2026, 11, 12, 18, 10), owner: owner),
       );
       await first.workouts.addSet('s1-squat', setId: 'extra-1');
@@ -249,7 +324,7 @@ void main() {
       final folder = await temporaryFolder();
       final first = await openLocalStoreIn(folder, background: false);
       final owner = first.ownerId;
-      await first.workouts.startSession(
+      await first.workouts.seedSession(
         newSession('s1', DateTime(2026, 11, 12, 18, 10), owner: owner),
       );
       await first.workouts.finishSession('s1', DateTime(2026, 11, 12, 18, 52));
@@ -276,21 +351,59 @@ void main() {
       );
     });
 
+    test('finish a rest day\'s workout, close the database, reopen: '
+        'finished, and the Workout box is still not checked', () async {
+      const nov14 = LocalDate(2026, 11, 14);
+      final folder = await temporaryFolder();
+      final first = await openLocalStoreIn(folder, background: false);
+      final owner = first.ownerId;
+      await first.workouts.startSession(
+        newSession('opt', DateTime(2026, 11, 14, 9, 10), owner: owner),
+      );
+      await first.workouts.finishSession(
+        'opt',
+        DateTime(2026, 11, 14, 9, 52),
+        restDay: true,
+      );
+      await first.close();
+
+      final reopened = await openLocalStoreIn(folder, background: false);
+      addTearDown(reopened.close);
+
+      final session = (await reopened.workouts
+          .watchSession(owner, nov14)
+          .first)!;
+      expect(session.finished, isTrue);
+      expect(
+        (await reopened.days.watchDay(owner, nov14).first).isDone(
+          DayItems.workout,
+        ),
+        isFalse,
+      );
+      expect(
+        await reopened.days.eventsFor(owner, nov14, DayItems.workout),
+        isEmpty,
+      );
+    });
+
     test('discard, close the database, reopen: the session, its exercises '
         'and its sets are gone from the file, and the other day\'s are kept '
         '(record 2026-12-05-workout-never-finished)', () async {
       final folder = await temporaryFolder();
       final first = await openLocalStoreIn(folder, background: false);
       final owner = first.ownerId;
-      await first.workouts.startSession(
+      await first.workouts.seedSession(
         newSession('s11', DateTime(2026, 11, 11, 18, 10), owner: owner),
       );
-      await first.workouts.startSession(
+      await first.workouts.seedSession(
         newSession('s12', DateTime(2026, 11, 12, 18, 10), owner: owner),
       );
       await first.workouts.setReps('s12-squat-s0', 5);
       await first.workouts.setWeight('s12-squat-s0', 135);
-      expect(await first.workouts.discardSession('s12'), isTrue);
+      expect(
+        await first.workouts.discard('s12', owner: owner),
+        DiscardOutcome.discarded,
+      );
       await first.close();
 
       // The file itself: one session left, with its own rows only.
@@ -337,10 +450,10 @@ void main() {
         database,
         DriftDayRepository(database),
       );
-      await workouts.startSession(
+      await workouts.seedSession(
         newSession('s1', DateTime(2026, 11, 12, 18, 10)),
       );
-      await workouts.startSession(
+      await workouts.seedSession(
         newSession('s2', DateTime(2026, 11, 13, 18, 10)),
       );
       // An exercise he added to each: its mark goes with its own workout.
@@ -375,7 +488,7 @@ void main() {
         'END;',
       );
 
-      await expectLater(workouts.discardSession('s1'), throwsA(anything));
+      await expectLater(workouts.discard('s1'), throwsA(anything));
 
       final session = (await workouts.watchSession(ownerA, nov12).first)!;
       expect(session.exercises, hasLength(3));
@@ -391,7 +504,7 @@ void main() {
 
       // Without the trigger, the rows go, and only that session's.
       await database.customStatement('DROP TRIGGER refuse_session_delete');
-      expect(await workouts.discardSession('s1'), isTrue);
+      expect(await workouts.discard('s1'), DiscardOutcome.discarded);
       expect(await marks(), <String>['workout_added_exercise:s2-curl']);
       expect(
         await database.select(database.workoutSessions).get(),
@@ -417,7 +530,7 @@ void main() {
       addTearDown(database.close);
       final days = DriftDayRepository(database);
       final workouts = DriftWorkoutRepository(database, days);
-      await workouts.startSession(
+      await workouts.seedSession(
         newSession('s1', DateTime(2026, 11, 12, 18, 10)),
       );
       await database.customStatement(
@@ -432,6 +545,8 @@ void main() {
 
       final session = (await workouts.watchSession(ownerA, nov12).first)!;
       expect(session.finished, isFalse);
+      // Nothing went into the workout outbox either.
+      expect(session.sendState, isNull);
       expect(await database.select(database.completionEvents).get(), isEmpty);
       expect(await database.select(database.dayStates).get(), isEmpty);
     });
@@ -506,7 +621,7 @@ void main() {
       );
 
       await expectLater(
-        workouts.startSession(newSession('s1', DateTime(2026, 11, 12, 18, 10))),
+        workouts.seedSession(newSession('s1', DateTime(2026, 11, 12, 18, 10))),
         throwsA(anything),
       );
 
@@ -532,5 +647,91 @@ void main() {
         throwsA(anything),
       );
     });
+  });
+  group('DriftWorkoutRepository, what sync needs on the phone (S4a slice 4)', () {
+    late AppDatabase database;
+    late DriftDayRepository days;
+    late DriftWorkoutRepository workouts;
+    setUp(() {
+      database = AppDatabase(NativeDatabase.memory());
+      addTearDown(database.close);
+      days = DriftDayRepository(database);
+      workouts = DriftWorkoutRepository(database, days);
+    });
+
+    test('two starts of one day begun together store one workout', () async {
+      final at = DateTime(2026, 11, 12, 6);
+      final results = await Future.wait([
+        workouts.startSession(newSession('s1', at)),
+        workouts.startSession(
+          newSession('s2', at.add(const Duration(seconds: 1))),
+        ),
+      ]);
+      expect(results[0].id, results[1].id);
+      final rows = await database.select(database.workoutSessions).get();
+      expect(rows, hasLength(1));
+    });
+
+    test('every event is pending in the outbox, with no reason', () async {
+      await days.record(
+        CompletionEvent.complete(
+          id: eid('e1'),
+          ownerId: ownerA,
+          item: DayItems.devotional,
+          tappedAt: DateTime(2026, 11, 12, 6),
+        ),
+      );
+      final row = await database.select(database.completionEvents).getSingle();
+      expect(row.sendState, 'pending');
+      expect(row.refusalReason, isNull);
+    });
+
+    test(
+      'a plan the app made is marked so, with nothing to send; a plan he '
+      'set is pending, with a change id, and a new one at each change',
+      () async {
+        final plan = WorkoutPlan.startingFor(nov9);
+        await workouts.ensurePlan(ownerA, () => plan);
+        var row = await database.select(database.workoutPlans).getSingle();
+        expect(row.madeByApp, isTrue);
+        expect(row.sendState, 'none');
+        expect(row.latestChangeId, isNull);
+
+        await workouts.savePlan(ownerA, plan);
+        row = await database.select(database.workoutPlans).getSingle();
+        expect(row.madeByApp, isFalse);
+        expect(row.sendState, 'pending');
+        final first = row.latestChangeId!;
+        expect(
+          RegExp(
+            r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$',
+          ).hasMatch(first),
+          isTrue,
+        );
+        await workouts.savePlan(ownerA, plan);
+        row = await database.select(database.workoutPlans).getSingle();
+        expect(row.latestChangeId, isNot(first));
+      },
+    );
+
+    test(
+      'the database lets a day hold two workouts: no key of one per day',
+      () async {
+        await workouts.startSession(
+          newSession('s1', DateTime(2026, 11, 12, 6)),
+        );
+        await database.customStatement(
+          "INSERT INTO workout_sessions (id, owner_id, day, program, plan_day, "
+          "plan_week, title, session_type, minutes, started_at_utc_ms, "
+          "start_utc_offset_minutes, finish_event_id) VALUES ('s2', '$ownerA', "
+          "'2026-11-12', 'Forged', 1, 1, 'Second', 'Core', 45, 1794560000000, "
+          "-420, '${eid('s2-finish')}')",
+        );
+        expect(
+          await workouts.watchSessionsOn(ownerA, nov12).first,
+          hasLength(2),
+        );
+      },
+    );
   });
 }

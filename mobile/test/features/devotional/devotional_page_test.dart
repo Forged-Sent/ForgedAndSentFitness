@@ -95,8 +95,12 @@ class _IdTakenRepository extends TestDayRepository {
   final String named;
 
   @override
-  Future<RecordOutcome> record(CompletionEvent event) async =>
-      event.id == named ? RecordOutcome.idNamed : await super.record(event);
+  Future<RecordOutcome> record(
+    CompletionEvent event, {
+    bool alsoInState = false,
+  }) async => event.id == named
+      ? RecordOutcome.idNamed
+      : await super.record(event, alsoInState: alsoInState);
 }
 
 void main() {

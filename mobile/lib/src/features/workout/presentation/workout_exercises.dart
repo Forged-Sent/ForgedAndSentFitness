@@ -213,10 +213,14 @@ class _LiveExercise extends StatelessWidget {
     required this.unsaved,
     required this.onRemove,
     required this.onRemoveExercise,
+    required this.onSwap,
+    required this.notMade,
+    required this.onKeep,
     required this.closed,
     required this.takes,
     required this.leaving,
     required this.model,
+    required this.sessionId,
     required this.track,
   });
 
@@ -252,8 +256,20 @@ class _LiveExercise extends StatelessWidget {
   /// Called when he tapped "Remove exercise" on one he added.
   final void Function(SessionExercise exercise) onRemoveExercise;
 
-  /// True while the workout is being finished: the set boxes, the tick,
-  /// "Add set" and both "Remove" buttons take nothing.
+  /// Opens the list of lifts he can do in place of this one. Null where
+  /// "Alt" is not offered.
+  final VoidCallback? onSwap;
+
+  /// The lift he picked in this one's place, if it was not put there and he
+  /// has not said that he keeps this one.
+  final String? notMade;
+
+  /// He keeps this lift.
+  final VoidCallback onKeep;
+
+  /// True while the workout is being finished, or another lift is on its
+  /// way into this one's place: the set boxes, the tick,
+  /// "Add set", "Remove" and "Alt" take nothing.
   final bool closed;
 
   /// True from the tap on "Remove exercise" until it is gone or the answer
@@ -262,6 +278,9 @@ class _LiveExercise extends StatelessWidget {
   final bool leaving;
 
   final WorkoutViewModel model;
+
+  /// The id of the workout these rows were drawn for.
+  final String sessionId;
 
   /// Follows one write, named by what it changes.
   final void Function(String change, Future<bool> write) track;
@@ -300,9 +319,33 @@ class _LiveExercise extends StatelessWidget {
             )
           : null,
       children: <Widget>[
+        if (notMade != null) ...<Widget>[
+          const SizedBox(height: 6),
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              '$notMade did not save. This is still ${exercise.name}.',
+              key: ValueKey<String>('fs-swap-not-made-$index'),
+              style: FsText.bodySmall.copyWith(color: colors.danger),
+            ),
+          ),
+          const SizedBox(height: 6),
+          _Closed(
+            closed: closed,
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: FsButton.mini(
+                key: ValueKey<String>('fs-swap-keep-lift-$index'),
+                label: 'Keep this lift',
+                semanticLabel: 'Keep ${exercise.name}',
+                onPressed: onKeep,
+              ),
+            ),
+          ),
+        ],
         if (last != null && last.sets.isNotEmpty) ...<Widget>[
           const SizedBox(height: 6),
-          _LastTimeLine(last: last, loaded: loaded),
+          _LastTimeLine(last: last, name: exercise.name, loaded: loaded),
         ],
         if (exercise.weightMode == WeightMode.optional &&
             exercise.measure == SetMeasure.reps) ...<Widget>[
@@ -324,15 +367,20 @@ class _LiveExercise extends StatelessWidget {
                   ? null
                   : track(
                       _tickChange(exercise.sets.first),
-                      model.setTicked(exercise.sets.first.id, ticked: ticked),
+                      model.setTicked(
+                        exercise.sets.first.id,
+                        ticked: ticked,
+                        sessionId: sessionId,
+                      ),
                     ),
             ),
           )
         else ...<Widget>[
           for (var i = 0; i < exercise.sets.length; i++) ...<Widget>[
-            // Keyed by the set, as the Remove under it is: a row then
-            // keeps its boxes, and the keyboard he has open in one,
-            // when a Remove above it comes or goes.
+            // Keyed by the set, as the Remove under it is, and so are the
+            // boxes in it: a row then keeps its boxes, and the keyboard he
+            // has open in one, when a Remove above it comes or goes or the
+            // exercise moves to another place.
             _Closed(
               key: ValueKey<String>('fs-set-row-${exercise.sets[i].id}'),
               closed: closed,
@@ -353,14 +401,22 @@ class _LiveExercise extends StatelessWidget {
                     if (!takes(exercise.sets[i])) return;
                     track(
                       _repsChange(exercise.sets[i]),
-                      model.setReps(exercise.sets[i].id, reps?.round()),
+                      model.setReps(
+                        exercise.sets[i].id,
+                        reps?.round(),
+                        sessionId: sessionId,
+                      ),
                     );
                   },
                   onWeight: (double? weight) {
                     if (!takes(exercise.sets[i])) return;
                     track(
                       _weightChange(exercise.sets[i]),
-                      model.setWeight(exercise.sets[i].id, weight),
+                      model.setWeight(
+                        exercise.sets[i].id,
+                        weight,
+                        sessionId: sessionId,
+                      ),
                     );
                   },
                 ),
@@ -389,22 +445,38 @@ class _LiveExercise extends StatelessWidget {
             _targetLine(exercise),
             style: FsText.bodySmall.copyWith(color: colors.textMuted),
           ),
-          if (exercise.canAddSet) ...<Widget>[
-            const SizedBox(height: 8),
-            _Closed(
-              closed: closed,
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: FsButton.mini(
-                  key: ValueKey<String>('fs-add-set-$index'),
-                  label: 'Add set',
-                  semanticLabel: 'Add a set to ${exercise.name}',
-                  onPressed: () =>
-                      track(_rowsChange(exercise), model.addSet(exercise)),
-                ),
+        ],
+        // "Add set" stands where it always has; "Alt" is to its right, so
+        // nothing on the page moves when it comes or goes.
+        if (exercise.canAddSet || onSwap != null) ...<Widget>[
+          const SizedBox(height: 8),
+          _Closed(
+            closed: closed,
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: <Widget>[
+                  if (exercise.canAddSet)
+                    FsButton.mini(
+                      key: ValueKey<String>('fs-add-set-$index'),
+                      label: 'Add set',
+                      semanticLabel: 'Add a set to ${exercise.name}',
+                      onPressed: () =>
+                          track(_rowsChange(exercise), model.addSet(exercise)),
+                    ),
+                  if (onSwap != null)
+                    FsButton.mini(
+                      key: ValueKey<String>('fs-swap-$index'),
+                      label: 'Alt',
+                      semanticLabel: 'Alternates for ${exercise.name}',
+                      onPressed: onSwap,
+                    ),
+                ],
               ),
             ),
-          ],
+          ),
         ],
         if (exercise.hasRestTimer)
           _RestBar(index: index, exercise: exercise, model: model, track: track)
@@ -532,9 +604,17 @@ class _Closed extends StatelessWidget {
 /// `lastTimeEl`, without its weight advice, which needs ratings this build
 /// step does not collect.
 class _LastTimeLine extends StatelessWidget {
-  const _LastTimeLine({required this.last, required this.loaded});
+  const _LastTimeLine({
+    required this.last,
+    required this.name,
+    required this.loaded,
+  });
 
   final LastTime last;
+
+  /// The lift's name now. Where it had another that day, the line says so:
+  /// a weight for a barbell is not one for two dumbbells.
+  final String name;
   final bool loaded;
 
   @override
@@ -560,7 +640,8 @@ class _LastTimeLine extends StatelessWidget {
               ),
               Text(
                 '${loaded && weight != null && weight > 0 ? '${FsNumberField.format(weight)} lb × ' : ''}'
-                '${set.reps} reps on your last working set',
+                '${set.reps} reps on your last working set'
+                '${last.name == name ? '' : ', as ${last.name}'}',
                 style: FsText.bodySmall.copyWith(color: colors.text),
               ),
             ],
@@ -684,6 +765,7 @@ class _SetRow extends StatelessWidget {
             key: ValueKey<String>('fs-reps-$exerciseIndex-$setIndex'),
             child: FsNumberField(
               key: _BoxKey(page, set.id, 'reps'),
+              place: 'fs-reps-$exerciseIndex-$setIndex',
               value: set.reps?.toDouble(),
               onChanged: onReps,
               semanticLabel: '$label ${timed ? 'seconds' : 'reps'}',
@@ -704,6 +786,7 @@ class _SetRow extends StatelessWidget {
             child: switch (exercise.weightMode) {
               WeightMode.required => FsNumberField(
                 key: _BoxKey(page, set.id, 'weight'),
+                place: 'fs-weight-$exerciseIndex-$setIndex',
                 value: set.weightLb,
                 onChanged: onWeight,
                 semanticLabel: '$label weight in pounds',
@@ -714,6 +797,7 @@ class _SetRow extends StatelessWidget {
               ),
               WeightMode.optional => FsNumberField(
                 key: _BoxKey(page, set.id, 'weight'),
+                place: 'fs-weight-$exerciseIndex-$setIndex',
                 value: set.weightLb,
                 onChanged: onWeight,
                 semanticLabel:

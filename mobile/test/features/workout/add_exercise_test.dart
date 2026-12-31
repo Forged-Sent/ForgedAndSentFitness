@@ -13,7 +13,8 @@ import 'package:forged_and_sent/src/features/workout/presentation/add_exercise_s
 import 'package:forged_and_sent/src/features/workout/presentation/workout_page.dart';
 
 import '../../support/fs_test_support.dart';
-import 'workout_repository_contract.dart' show exercise, newSession;
+import 'workout_repository_contract.dart'
+    show AskedOfAWeek, exercise, newSession;
 
 /// Adding an exercise to the workout he is doing, and removing one he added
 /// (choice A of the open record
@@ -416,7 +417,7 @@ void main() {
       final app = await pumpApp(tester, clock: TestClock(liftingEvening));
       final workouts = app.store.workouts;
       await tester.runAsync(() async {
-        await workouts.startSession(
+        await workouts.seedSession(
           newSession(
             'prior',
             DateTime(2026, 11, 2, 18),
@@ -1027,7 +1028,7 @@ void main() {
     // Started in the store: at this size the Start button is far below what
     // the page has built, and starting is not what this test is about.
     await tester.runAsync(
-      () => app.store.workouts.startSession(
+      () => app.store.workouts.seedSession(
         newSession(
           'large',
           liftingEvening,

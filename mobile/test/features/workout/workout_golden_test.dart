@@ -8,10 +8,9 @@ import '../../support/fs_test_support.dart';
 /// Golden images of Train and the workout page at 390x844, the size of the
 /// prototype reference screenshots in `docs/design/reference/s3-train-workout/`.
 ///
-/// NOT APPROVED. The maintainer has not yet looked at these beside the
-/// prototype (P07 run, 2026-11-12: "draw them and build the comparison
-/// sheets, but do not lock them"). Until he approves them they record what
-/// the screens look like, not what they should look like.
+/// See `docs/design/DESIGN-SYSTEM.md` for the S3 approvals. Later
+/// revisions, including the four journal images, await visual review.
+/// These baselines record the current rendering.
 ///
 /// A Flutter render cannot match a browser render pixel for pixel. The
 /// maintainer approves each image by eye beside the prototype; after that
@@ -64,6 +63,42 @@ void main() {
       await expectLater(
         find.byType(MaterialApp),
         matchesGoldenFile('goldens/train_week_$name.png'),
+      );
+    }, skip: skip);
+
+    testWidgets('the days he can trade with, $name', (tester) async {
+      await pumpApp(tester, themeMode: themeMode, clock: clock());
+      await openTab(tester, 'Train');
+      await tapVisible(
+        tester,
+        find.byKey(const ValueKey<String>('fs-move-2026-11-13')),
+      );
+      await tester.pumpAndSettle();
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('goldens/train_move_day_$name.png'),
+      );
+    }, skip: skip);
+
+    testWidgets('a week with two days traded, $name', (tester) async {
+      await pumpApp(tester, themeMode: themeMode, clock: clock());
+      await openTab(tester, 'Train');
+      await tapVisible(
+        tester,
+        find.byKey(const ValueKey<String>('fs-move-2026-11-13')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const ValueKey<String>('fs-move-to-2026-11-14')),
+      );
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(
+        find.byKey(const ValueKey<String>('fs-reset-week')),
+      );
+      await tester.pumpAndSettle();
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('goldens/train_week_traded_$name.png'),
       );
     }, skip: skip);
 
@@ -156,6 +191,29 @@ void main() {
       await expectLater(
         find.byType(MaterialApp),
         matchesGoldenFile('goldens/workout_locked_$name.png'),
+      );
+
+      // The foot of the summary, "Write about this workout", and the entry
+      // it opens.
+      final write = find.byKey(
+        const ValueKey<String>('fs-workout-write-about'),
+      );
+      await showOnWorkoutPage(tester, write);
+      await tester.tap(write);
+      await tester.pumpAndSettle();
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('goldens/workout_write_about_$name.png'),
+      );
+      await typeInto(tester, entryBox, 'The last set was a fight.');
+      await tapVisible(tester, entrySave);
+      await showOnWorkoutPage(
+        tester,
+        find.byKey(const ValueKey<String>('fs-workout-wrote-about')),
+      );
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('goldens/workout_locked_foot_$name.png'),
       );
     }, skip: skip);
   }

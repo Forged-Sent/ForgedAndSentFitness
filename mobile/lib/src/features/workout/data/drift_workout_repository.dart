@@ -2,13 +2,18 @@ import 'dart:async';
 
 import 'package:drift/drift.dart';
 
+import '../../../core/event_id.dart';
 import '../../../core/local_date.dart';
+import '../../../core/send_state.dart';
 import '../../../storage/app_database.dart';
 import '../../today/data/day_repository.dart';
 import '../../today/domain/completion_event.dart';
+import '../domain/exercise_order.dart';
 import '../domain/prescription.dart';
+import '../domain/week_order.dart';
 import '../domain/workout_plan.dart';
 import '../domain/workout_session.dart';
+import '../domain/workout_swap.dart';
 import 'workout_repository.dart';
 
 /// The member's plan and workout sessions in his SQLite file, through
@@ -37,6 +42,14 @@ class DriftWorkoutRepository implements WorkoutRepository {
   }
 
   @override
+  Future<WorkoutPlan?> readPlan(String ownerId) async {
+    final row = await (_db.select(
+      _db.workoutPlans,
+    )..where((t) => t.ownerId.equals(ownerId))).getSingleOrNull();
+    return row == null ? null : _plan(row);
+  }
+
+  @override
   Future<WorkoutPlan> ensurePlan(
     String ownerId,
     WorkoutPlan Function() create,
@@ -53,9 +66,148 @@ class DriftWorkoutRepository implements WorkoutRepository {
   }
 
   @override
-  Future<void> savePlan(String ownerId, WorkoutPlan plan) => _db
-      .into(_db.workoutPlans)
-      .insertOnConflictUpdate(_planRow(ownerId, plan));
+  Future<void> savePlan(String ownerId, WorkoutPlan plan) {
+    return _db.transaction(() async {
+      final stored = await (_db.select(
+        _db.workoutPlans,
+      )..where((t) => t.ownerId.equals(ownerId))).getSingleOrNull();
+      await _db
+          .into(_db.workoutPlans)
+          .insertOnConflictUpdate(
+            _planRow(ownerId, plan).copyWith(
+              madeByApp: const Value(false),
+              sendState: Value(SendState.pending.name),
+              refusalReason: const Value(null),
+              latestChangeId: Value(newEventId()),
+            ),
+          );
+      if (stored == null || _plan(stored) == plan) return;
+
+      // The owner's id is matched whole, here and not by the database: it
+      // may hold a character a pattern would read as "any".
+      final prefix = _weekOrderKey(ownerId, const LocalDate(2000, 1, 3));
+      final start = prefix.substring(0, prefix.length - 10);
+      final rows = await _db.select(_db.appSettings).get();
+      for (final row in rows) {
+        if (!row.key.startsWith(start)) continue;
+        final LocalDate monday;
+        try {
+          monday = LocalDate.parse(row.key.substring(start.length));
+        } on FormatException {
+          continue;
+        }
+        final order = WeekOrder.decode(monday, row.value);
+        if (order == null) continue;
+        final sessions =
+            await (_db.select(_db.workoutSessions)..where(
+                  (t) =>
+                      t.ownerId.equals(ownerId) &
+                      t.day.isIn(<String>[
+                        for (var i = 0; i < 7; i++) monday.addDays(i).iso,
+                      ]),
+                ))
+                .get();
+        final left = order.keptFor(<LocalDate>{
+          for (final session in sessions) LocalDate.parse(session.day),
+        });
+        if (left == order) continue;
+        if (left.isPlanned) {
+          await (_db.delete(
+            _db.appSettings,
+          )..where((t) => t.key.equals(row.key))).go();
+        } else {
+          await _db
+              .into(_db.appSettings)
+              .insertOnConflictUpdate(
+                AppSettingsCompanion.insert(key: row.key, value: left.encode()),
+              );
+        }
+      }
+    });
+  }
+
+  /// The settings row that holds one week's order. It is kept after the
+  /// week, so the days of a past week stay as he traded them.
+  static String _weekOrderKey(String ownerId, LocalDate monday) =>
+      'workout_week_order:$ownerId:${monday.iso}';
+
+  Future<WorkoutPlan?> _storedPlan(String ownerId) async {
+    final row = await (_db.select(
+      _db.workoutPlans,
+    )..where((t) => t.ownerId.equals(ownerId))).getSingleOrNull();
+    return row == null ? null : _plan(row);
+  }
+
+  Future<WeekOrder?> _weekOrder(String ownerId, LocalDate monday) async {
+    final row =
+        await (_db.select(_db.appSettings)
+              ..where((t) => t.key.equals(_weekOrderKey(ownerId, monday))))
+            .getSingleOrNull();
+    return row == null ? null : WeekOrder.decode(monday, row.value);
+  }
+
+  /// What the store holds now that a week is worked out from.
+  Future<WeekSeen> _seenNow(String ownerId, LocalDate monday) async {
+    final sessions =
+        await (_db.select(_db.workoutSessions)..where(
+              (t) =>
+                  t.ownerId.equals(ownerId) &
+                  t.day.isIn(<String>[
+                    for (var i = 0; i < 7; i++) monday.addDays(i).iso,
+                  ]),
+            ))
+            .get();
+    // Match the session that readSession and Train showed on each day.
+    // A downloaded, finished workout can coexist with the open one.
+    final byDay = <LocalDate, List<WorkoutSessionRow>>{};
+    for (final row in sessions) {
+      (byDay[LocalDate.parse(row.day)] ??= []).add(row);
+    }
+    return WeekSeen(
+      await _storedPlan(ownerId),
+      await _weekOrder(ownerId, monday),
+      started: {
+        for (final day in byDay.entries) day.key: _shown(day.value)!.id,
+      },
+    );
+  }
+
+  @override
+  Stream<WeekOrder?> watchWeekOrder(String ownerId, LocalDate monday) {
+    final query = _db.select(_db.appSettings)
+      ..where((t) => t.key.equals(_weekOrderKey(ownerId, monday)));
+    return query.watchSingleOrNull().map(
+      (row) => row == null ? null : WeekOrder.decode(monday, row.value),
+    );
+  }
+
+  @override
+  Future<bool> changeWeekOrder(
+    String ownerId,
+    LocalDate monday,
+    WeekOrder? Function(WeekOrder? stored, Map<LocalDate, String> started)
+    change, {
+    required WeekSeen seen,
+  }) {
+    final key = _weekOrderKey(ownerId, monday);
+    return _db.transaction(() async {
+      if (await _seenNow(ownerId, monday) != seen) return false;
+      final changed = change(seen.order, seen.started);
+      if (changed == null) return false;
+      if (changed.isPlanned) {
+        await (_db.delete(
+          _db.appSettings,
+        )..where((t) => t.key.equals(key))).go();
+      } else {
+        await _db
+            .into(_db.appSettings)
+            .insertOnConflictUpdate(
+              AppSettingsCompanion.insert(key: key, value: changed.encode()),
+            );
+      }
+      return true;
+    });
+  }
 
   @override
   Stream<WorkoutSession?> watchSession(String ownerId, LocalDate day) =>
@@ -67,12 +219,185 @@ class DriftWorkoutRepository implements WorkoutRepository {
     // three queries, and a finish that ran between them would give back a
     // session that is not finished with its rest timers already cleared.
     return _db.transaction(() async {
-      final row =
-          await (_db.select(_db.workoutSessions)..where(
-                (t) => t.ownerId.equals(ownerId) & t.day.equals(day.iso),
-              ))
-              .getSingleOrNull();
+      final row = _shown(await _rowsOn(ownerId, day));
       return row == null ? null : _session(row);
+    });
+  }
+
+  Future<List<WorkoutSessionRow>> _rowsOn(String ownerId, LocalDate day) =>
+      (_db.select(_db.workoutSessions)
+            ..where((t) => t.ownerId.equals(ownerId) & t.day.equals(day.iso))
+            ..orderBy([
+              (t) => OrderingTerm.asc(t.startedAtUtcMs),
+              (t) => OrderingTerm.desc(t.id),
+            ]))
+          .get();
+
+  /// The workout a day shows, of [rows]: the one in progress, the one
+  /// started last if more than one is; or else the one finished last.
+  static WorkoutSessionRow? _shown(List<WorkoutSessionRow> rows) {
+    bool later(WorkoutSessionRow a, WorkoutSessionRow b) =>
+        a.startedAtUtcMs > b.startedAtUtcMs ||
+        (a.startedAtUtcMs == b.startedAtUtcMs && a.id.compareTo(b.id) < 0);
+    WorkoutSessionRow? open;
+    WorkoutSessionRow? finished;
+    for (final row in rows) {
+      if (row.finishedAtUtcMs == null) {
+        if (open == null || later(row, open)) {
+          open = row;
+        }
+      } else if (finished == null ||
+          row.finishedAtUtcMs! > finished.finishedAtUtcMs! ||
+          (row.finishedAtUtcMs == finished.finishedAtUtcMs &&
+              later(row, finished))) {
+        finished = row;
+      }
+    }
+    return open ?? finished;
+  }
+
+  @override
+  Stream<List<WorkoutSession>> watchSessionsOn(String ownerId, LocalDate day) =>
+      _watch(
+        () => _db.transaction(() async {
+          return <WorkoutSession>[
+            for (final row in await _rowsOn(ownerId, day)) await _session(row),
+          ];
+        }),
+      );
+
+  @override
+  Stream<List<WorkoutSummary>> watchSummariesAfter(
+    String ownerId,
+    LocalDate day,
+  ) => _watch(() async {
+    // The sessions table alone: no exercise and no set is read (F39's
+    // lists grow with his history).
+    final rows =
+        await (_db.select(_db.workoutSessions)
+              ..where(
+                (t) =>
+                    t.ownerId.equals(ownerId) &
+                    t.day.isBiggerThanValue(day.iso),
+              )
+              ..orderBy([
+                (t) => OrderingTerm.asc(t.day),
+                (t) => OrderingTerm.asc(t.startedAtUtcMs),
+              ]))
+            .get();
+    return <WorkoutSummary>[for (final row in rows) _summary(row)];
+  });
+
+  @override
+  Stream<List<WorkoutSummary>> watchSummariesBefore(
+    String ownerId,
+    LocalDate day,
+  ) => _watch(() async {
+    // The sessions table alone: no exercise and no set is read (F39's
+    // lists grow with his history).
+    final rows =
+        await (_db.select(_db.workoutSessions)
+              ..where(
+                (t) =>
+                    t.ownerId.equals(ownerId) &
+                    t.day.isSmallerThanValue(day.iso),
+              )
+              ..orderBy([
+                (t) => OrderingTerm.asc(t.day),
+                (t) => OrderingTerm.asc(t.startedAtUtcMs),
+              ]))
+            .get();
+    return <WorkoutSummary>[for (final row in rows) _summary(row)];
+  });
+
+  @override
+  Stream<WorkoutSession?> watchSessionById(String sessionId) =>
+      _watch(() => readSessionById(sessionId));
+
+  @override
+  Future<WorkoutSession?> readSessionById(String sessionId) {
+    return _db.transaction(() async {
+      final row = await (_db.select(
+        _db.workoutSessions,
+      )..where((t) => t.id.equals(sessionId))).getSingleOrNull();
+      return row == null ? null : _session(row);
+    });
+  }
+
+  @override
+  Future<void> storeOtherWorkout(WorkoutSession session) {
+    return _db.transaction(() async {
+      final stored = await (_db.select(
+        _db.workoutSessions,
+      )..where((t) => t.id.equals(session.id))).getSingleOrNull();
+      if (stored != null) return;
+      await _db
+          .into(_db.workoutSessions)
+          .insert(
+            WorkoutSessionsCompanion.insert(
+              id: session.id,
+              ownerId: session.ownerId,
+              day: session.day.iso,
+              program: session.program,
+              planDay: session.planDay,
+              planWeek: session.planWeek,
+              title: session.title,
+              sessionType: session.sessionType,
+              minutes: session.minutes,
+              startedAtUtcMs: session.startedAtUtc.millisecondsSinceEpoch,
+              startUtcOffsetMinutes: session.startUtcOffset.inMinutes,
+              finishedAtUtcMs: Value(
+                session.finishedAtUtc?.millisecondsSinceEpoch,
+              ),
+              finishUtcOffsetMinutes: Value(session.finishUtcOffset?.inMinutes),
+              finishEventId: session.finishEventId,
+              supersetPlaces: Value<String?>(
+                session.superset.isEmpty ? null : session.superset.join(','),
+              ),
+              sendState: Value(
+                session.finished
+                    ? (session.sendState ?? SendState.pending).name
+                    : null,
+              ),
+              refusalReason: Value(
+                session.finished ? session.refusalReason : null,
+              ),
+            ),
+          );
+      await _db.batch((batch) {
+        batch.insertAll(_db.workoutExercises, <WorkoutExercisesCompanion>[
+          for (final exercise in session.exercises)
+            WorkoutExercisesCompanion.insert(
+              id: exercise.id,
+              sessionId: session.id,
+              position: exercise.position,
+              movementId: exercise.movementId,
+              name: exercise.name,
+              prescription: exercise.prescription,
+              measure: exercise.measure.name,
+              weightMode: exercise.weightMode.name,
+              restBaseSeconds: exercise.restBaseSeconds,
+              // A workout in progress keeps its rest timer as it stands.
+              restEndsAtUtcMs: Value(
+                exercise.restEndsAtUtc?.millisecondsSinceEpoch,
+              ),
+              restPausedSeconds: Value(exercise.restPausedSeconds),
+            ),
+        ]);
+        batch.insertAll(_db.workoutSets, <WorkoutSetsCompanion>[
+          for (final exercise in session.exercises)
+            for (final set in exercise.sets)
+              WorkoutSetsCompanion.insert(
+                id: set.id,
+                exerciseId: exercise.id,
+                position: set.position,
+                target: set.target,
+                reps: Value(set.reps),
+                weightLb: Value(set.weightLb),
+                ticked: Value(set.ticked),
+              ),
+        ]);
+      });
     });
   }
 
@@ -107,14 +432,30 @@ class DriftWorkoutRepository implements WorkoutRepository {
   @override
   Future<WorkoutSession> startSession(NewSession session) {
     return _db.transaction(() async {
-      final existing =
+      // The check that keeps one start per owner per day, with no key of
+      // the database behind it since schema version 6: SQLite runs one
+      // write transaction at a time, so two starts begun together store one.
+      final existing = _shown(await _rowsOn(session.ownerId, session.day));
+      if (existing != null) return _session(existing);
+      final monday = mondayOf(session.day);
+      if (await _seenNow(session.ownerId, monday) != session.seen) {
+        throw const WeekChanged();
+      }
+      final held =
           await (_db.select(_db.workoutSessions)..where(
                 (t) =>
                     t.ownerId.equals(session.ownerId) &
-                    t.day.equals(session.day.iso),
+                    t.program.equals(session.program) &
+                    t.planWeek.equals(session.planWeek) &
+                    t.planDay.equals(session.planDay) &
+                    t.day.isIn(<String>[
+                      for (var i = 0; i < 7; i++) monday.addDays(i).iso,
+                    ]),
               ))
-              .getSingleOrNull();
-      if (existing != null) return _session(existing);
+              .get();
+      if (held.isNotEmpty) {
+        throw StateError('Another day of the week holds this session.');
+      }
 
       await _db
           .into(_db.workoutSessions)
@@ -386,6 +727,24 @@ class DriftWorkoutRepository implements WorkoutRepository {
       )) {
         return false;
       }
+      final row = await (_db.select(
+        _db.workoutSessions,
+      )..where((t) => t.id.equals(exercise.sessionId))).getSingle();
+      if (row.supersetPlaces != null) {
+        final session = await _session(row);
+        final places = supersetAfterRemoval(session, exerciseId);
+        if (!identical(places, session.superset)) {
+          await (_db.update(
+            _db.workoutSessions,
+          )..where((t) => t.id.equals(row.id))).write(
+            WorkoutSessionsCompanion(
+              supersetPlaces: Value<String?>(
+                places.isEmpty ? null : places.join(','),
+              ),
+            ),
+          );
+        }
+      }
       await (_db.delete(
         _db.workoutSets,
       )..where((t) => t.exerciseId.equals(exerciseId))).go();
@@ -395,6 +754,100 @@ class DriftWorkoutRepository implements WorkoutRepository {
       await (_db.delete(
         _db.appSettings,
       )..where((t) => t.key.equals(_addedKey(exerciseId)))).go();
+      return true;
+    });
+  }
+
+  @override
+  Future<bool> swapExercise(
+    String exerciseId,
+    SwapLift lift, {
+    required String Function() newId,
+  }) {
+    return _db.transaction(() async {
+      final exercise = await _exerciseInOpenSession(exerciseId);
+      if (exercise == null ||
+          !canKeepPrescription(
+            SetMeasure.values.byName(exercise.measure),
+            lift.movementId,
+          ))
+        return false;
+      final entered =
+          await (_db.select(_db.workoutSets)
+                ..where(
+                  (t) =>
+                      t.exerciseId.equals(exerciseId) &
+                      (t.reps.isNotNull() |
+                          t.weightLb.isNotNull() |
+                          t.ticked.equals(true)),
+                )
+                ..limit(1))
+              .get();
+      if (entered.isNotEmpty) return false;
+      final same =
+          await (_db.select(_db.workoutExercises)
+                ..where(
+                  (t) =>
+                      t.sessionId.equals(exercise.sessionId) &
+                      t.id.equals(exerciseId).not() &
+                      t.movementId.equals(lift.movementId),
+                )
+                ..limit(1))
+              .get();
+      if (same.isNotEmpty) return false;
+      await (_db.update(
+        _db.workoutExercises,
+      )..where((t) => t.id.equals(exerciseId))).write(
+        WorkoutExercisesCompanion(
+          movementId: Value<String>(lift.movementId),
+          name: Value<String>(lift.name),
+          weightMode: Value<String>(lift.weightMode.name),
+        ),
+      );
+      final rows = await (_db.select(
+        _db.workoutSets,
+      )..where((t) => t.exerciseId.equals(exerciseId))).get();
+      for (final row in rows) {
+        await (_db.update(_db.workoutSets)..where((t) => t.id.equals(row.id)))
+            .write(WorkoutSetsCompanion(id: Value<String>(newId())));
+      }
+      return true;
+    });
+  }
+
+  @override
+  Future<bool> reorderExercises(String sessionId, List<String> exerciseIds) {
+    return _db.transaction(() async {
+      final row =
+          await (_db.select(_db.workoutSessions)..where(
+                (t) => t.id.equals(sessionId) & t.finishedAtUtcMs.isNull(),
+              ))
+              .getSingleOrNull();
+      // A finished session is locked here, not just on the screen.
+      if (row == null) return false;
+      final session = await _session(row);
+      if (!isExerciseOrder(session, exerciseIds)) return false;
+      final moved = sessionInOrder(session, exerciseIds);
+      for (final exercise in moved.exercises) {
+        await (_db.update(
+          _db.workoutExercises,
+        )..where((t) => t.id.equals(exercise.id))).write(
+          WorkoutExercisesCompanion(position: Value(exercise.position)),
+        );
+      }
+      // The mark names places, so it moves with its two lifts. A mark that
+      // does not fit the session was never a superset, and is left as it is.
+      await (_db.update(
+        _db.workoutSessions,
+      )..where((t) => t.id.equals(sessionId))).write(
+        WorkoutSessionsCompanion(
+          supersetPlaces: Value<String?>(
+            moved.superset.isEmpty
+                ? row.supersetPlaces
+                : moved.superset.join(','),
+          ),
+        ),
+      );
       return true;
     });
   }
@@ -445,7 +898,11 @@ class DriftWorkoutRepository implements WorkoutRepository {
   }
 
   @override
-  Future<FinishOutcome> finishSession(String sessionId, DateTime now) {
+  Future<FinishOutcome> finishSession(
+    String sessionId,
+    DateTime now, {
+    bool restDay = false,
+  }) {
     return _db.transaction(() async {
       final row = await (_db.select(
         _db.workoutSessions,
@@ -461,6 +918,8 @@ class DriftWorkoutRepository implements WorkoutRepository {
         WorkoutSessionsCompanion(
           finishedAtUtcMs: Value(now.toUtc().millisecondsSinceEpoch),
           finishUtcOffsetMinutes: Value(now.timeZoneOffset.inMinutes),
+          // Into the workout outbox, in the finish's own transaction.
+          sendState: Value(SendState.pending.name),
         ),
       );
       // A rest timer left running stops with the workout.
@@ -472,10 +931,15 @@ class DriftWorkoutRepository implements WorkoutRepository {
           restPausedSeconds: Value(null),
         ),
       );
+      // On a rest day the box is left as it is.
+      if (restDay) return FinishOutcome.finished;
       // The same database and the same transaction: the session is never
       // finished without its completion, or the reverse. The box belongs
       // to the day the session started on, whatever day it is now.
-      await _days.record(
+      // A second workout of the day is finished too: its own event is
+      // stored although the box is checked already, or it could never be
+      // sent.
+      final stored = await _days.record(
         CompletionEvent(
           id: row.finishEventId,
           ownerId: row.ownerId,
@@ -485,20 +949,32 @@ class DriftWorkoutRepository implements WorkoutRepository {
           tappedAtUtc: now.toUtc(),
           utcOffset: now.timeZoneOffset,
         ),
+        alsoInState: true,
       );
+      if (stored != RecordOutcome.applied) {
+        throw StateError('The finish event could not be stored: $stored.');
+      }
       return FinishOutcome.finished;
     });
   }
 
   @override
-  Future<bool> discardSession(String sessionId) {
+  Future<DiscardOutcome> discardSession(
+    String sessionId, {
+    required WeekSeen? seen,
+  }) {
     return _db.transaction(() async {
       final row = await (_db.select(
         _db.workoutSessions,
       )..where((t) => t.id.equals(sessionId))).getSingleOrNull();
       // A finished workout is locked here, not just on the screen: it is
       // never deleted, and its box stays checked.
-      if (row == null || row.finishedAtUtcMs != null) return false;
+      if (row == null) return DiscardOutcome.gone;
+      if (row.finishedAtUtcMs != null) return DiscardOutcome.finished;
+      final monday = mondayOf(LocalDate.parse(row.day));
+      if (await _seenNow(row.ownerId, monday) != seen) {
+        return DiscardOutcome.weekChanged;
+      }
       // Sets first, then exercises, then the session: each row refers to
       // the one after it, and SQLite checks those references.
       final exercisesOfSession = _db.selectOnly(_db.workoutExercises)
@@ -521,7 +997,7 @@ class DriftWorkoutRepository implements WorkoutRepository {
       await (_db.delete(
         _db.workoutSessions,
       )..where((t) => t.id.equals(sessionId))).go();
-      return true;
+      return DiscardOutcome.discarded;
     });
   }
 
@@ -550,17 +1026,28 @@ class DriftWorkoutRepository implements WorkoutRepository {
           )
           ..orderBy(<OrderingTerm>[
             OrderingTerm.desc(sessions.day),
+            OrderingTerm.desc(sessions.finishedAtUtcMs),
+            OrderingTerm.desc(sessions.startedAtUtcMs),
+            OrderingTerm.asc(sessions.id),
             OrderingTerm.asc(exercises.position),
             OrderingTerm.asc(sets.position),
           ]);
 
     final latestDay = <String, String>{};
+    final latestSession = <String, String>{};
+    final names = <String, String>{};
     final found = <String, List<LastSet>>{};
     for (final row in await query.get()) {
       final movement = row.readTable(exercises).movementId;
       final day = row.readTable(sessions).day;
-      // Rows come newest day first; only that day's sets are "last time".
+      final sessionId = row.readTable(sessions).id;
+      // Prefer the latest finish on the latest eligible day. An unfinished
+      // workout can supply values only when no finished one has that lift.
       if (latestDay.putIfAbsent(movement, () => day) != day) continue;
+      if (latestSession.putIfAbsent(movement, () => sessionId) != sessionId) {
+        continue;
+      }
+      names.putIfAbsent(movement, () => row.readTable(exercises).name);
       final set = row.readTable(sets);
       found
           .putIfAbsent(movement, () => <LastSet>[])
@@ -576,10 +1063,29 @@ class DriftWorkoutRepository implements WorkoutRepository {
       for (final entry in found.entries)
         entry.key: LastTime(
           day: LocalDate.parse(latestDay[entry.key]!),
+          name: names[entry.key]!,
           sets: List<LastSet>.unmodifiable(entry.value),
         ),
     };
   }
+
+  static WorkoutSummary _summary(WorkoutSessionRow row) => WorkoutSummary(
+    id: row.id,
+    ownerId: row.ownerId,
+    day: LocalDate.parse(row.day),
+    title: row.title,
+    startedAtUtc: DateTime.fromMillisecondsSinceEpoch(
+      row.startedAtUtcMs,
+      isUtc: true,
+    ),
+    startUtcOffset: Duration(minutes: row.startUtcOffsetMinutes),
+    finishedAtUtc: row.finishedAtUtcMs == null
+        ? null
+        : DateTime.fromMillisecondsSinceEpoch(
+            row.finishedAtUtcMs!,
+            isUtc: true,
+          ),
+  );
 
   /// The value of [read] at once, then again after every change to a
   /// workout table. Reads run one after another, so an older read can
@@ -643,6 +1149,7 @@ class DriftWorkoutRepository implements WorkoutRepository {
           );
     }
     return WorkoutSession(
+      refusalReason: row.refusalReason,
       id: row.id,
       ownerId: row.ownerId,
       day: LocalDate.parse(row.day),
@@ -669,6 +1176,7 @@ class DriftWorkoutRepository implements WorkoutRepository {
           : Duration(minutes: row.finishUtcOffsetMinutes!),
       finishEventId: row.finishEventId,
       superset: _places(row.supersetPlaces),
+      sendState: SendState.fromName(row.sendState),
       exercises: List<SessionExercise>.unmodifiable(<SessionExercise>[
         for (final exercise in exerciseRows)
           SessionExercise(
