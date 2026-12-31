@@ -348,7 +348,7 @@ void main() {
     expect(after.superset, isEmpty);
 
     // A workout started by this build keeps its mark.
-    await store.workouts.startSession(
+    await store.workouts.seedSession(
       newSession(
         's2',
         DateTime(2026, 11, 12, 18, 10),
@@ -414,7 +414,7 @@ void main() {
       owner,
       () => WorkoutPlan.startingFor(nov12),
     );
-    await store.workouts.startSession(
+    await store.workouts.seedSession(
       newSession('s1', DateTime(2026, 11, 12, 18, 10), owner: owner),
     );
     await store.workouts.setReps('s1-squat-s0', 5);
@@ -568,7 +568,7 @@ void main() {
       )).single.chainLength,
       1,
     );
-    await store.workouts.startSession(
+    await store.workouts.seedSession(
       newSession('s1', DateTime(2026, 11, 12, 18, 10), owner: owner),
     );
     expect((await store.workouts.watchSession(owner, nov12).first)!.id, 's1');
@@ -593,7 +593,7 @@ void main() {
       await old.close();
 
       final first = await openLocalStoreIn(folder, background: false);
-      await first.workouts.startSession(
+      await first.workouts.seedSession(
         newSession('s1', DateTime(2026, 11, 12, 18, 10), owner: owner),
       );
       await first.close();

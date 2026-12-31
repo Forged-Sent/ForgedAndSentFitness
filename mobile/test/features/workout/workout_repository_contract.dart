@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forged_and_sent/src/core/local_date.dart';
 import 'package:forged_and_sent/src/core/send_state.dart';
@@ -6,8 +8,10 @@ import 'package:forged_and_sent/src/features/today/domain/completion_event.dart'
 import 'package:forged_and_sent/src/features/today/domain/rule_r2.dart';
 import 'package:forged_and_sent/src/features/workout/data/workout_repository.dart';
 import 'package:forged_and_sent/src/features/workout/domain/prescription.dart';
+import 'package:forged_and_sent/src/features/workout/domain/week_order.dart';
 import 'package:forged_and_sent/src/features/workout/domain/workout_plan.dart';
 import 'package:forged_and_sent/src/features/workout/domain/workout_session.dart';
+import 'package:forged_and_sent/src/features/workout/domain/workout_swap.dart';
 
 import '../../support/event_ids.dart';
 
@@ -48,20 +52,30 @@ SessionExercise exercise(
   ],
 );
 
+/// What a store with no plan and no order of the week holds.
+const WeekSeen nothingSeen = WeekSeen(null, null);
+
+/// The first day of [newSession]'s plan.
+final DateTime _planStart = DateTime.utc(2026, 11, 2);
+
 /// A session about to be started at [at]. Its id is [id] and its finish
-/// event is [eid] of `<id>-finish`.
+/// event is [eid] of `<id>-finish`. It is its day's own session of a plan that began
+/// on 2026-11-02, so no two days hold the same one.
 NewSession newSession(
   String id,
   DateTime at, {
   String owner = ownerA,
   List<SessionExercise>? exercises,
   List<int> superset = const <int>[],
+  WeekSeen seen = nothingSeen,
+  int? planDay,
 }) => NewSession(
   id: id,
   ownerId: owner,
   program: 'Forged',
-  planDay: 1,
-  planWeek: 1,
+  planDay: planDay ?? _planDayOf(at),
+  planWeek: ((planDay ?? _planDayOf(at)) - 1) ~/ 7 + 1,
+  seen: seen,
   title: 'Full Body A: Back Squat',
   sessionType: 'Core',
   minutes: 45,
@@ -83,6 +97,56 @@ NewSession newSession(
         ),
       ],
 );
+
+int _planDayOf(DateTime at) =>
+    DateTime.utc(at.year, at.month, at.day).difference(_planStart).inDays + 1;
+
+/// What the tests ask a store for as the pages do: they read what it holds
+/// and name it with the change.
+extension AskedOfAWeek on WorkoutRepository {
+  Future<WeekSeen> seen(String owner, LocalDate day) async => WeekSeen(
+    await watchPlan(owner).first,
+    await watchWeekOrder(owner, mondayOf(day)).first,
+    started: startedDays(<WorkoutSession?>[
+      for (var i = 0; i < 7; i++)
+        await watchSession(owner, mondayOf(day).addDays(i)).first,
+    ]),
+  );
+
+  Future<bool> orderWeek(
+    String owner,
+    LocalDate monday,
+    WeekOrder? Function(WeekOrder? stored, Map<LocalDate, String> started)
+    change,
+  ) async =>
+      changeWeekOrder(owner, monday, change, seen: await seen(owner, monday));
+
+  /// Starts [session] as taken from whatever plan and order the store
+  /// holds: for a test that only needs it to be there.
+  Future<WorkoutSession> seedSession(NewSession session) async => startSession(
+    NewSession(
+      id: session.id,
+      ownerId: session.ownerId,
+      program: session.program,
+      planDay: session.planDay,
+      planWeek: session.planWeek,
+      title: session.title,
+      sessionType: session.sessionType,
+      minutes: session.minutes,
+      startedAt: session.startedAt,
+      finishEventId: session.finishEventId,
+      exercises: session.exercises,
+      superset: session.superset,
+      seen: await seen(session.ownerId, session.day),
+    ),
+  );
+
+  Future<DiscardOutcome> discard(
+    String sessionId, {
+    String owner = ownerA,
+    LocalDate day = nov12,
+  }) async => discardSession(sessionId, seen: await seen(owner, day));
+}
 
 /// The rules every store of workout plans and sessions must follow. Run
 /// against the Drift store and the in-memory one, so the two cannot drift
@@ -142,6 +206,24 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
 
       expect(await workouts.watchPlan(ownerB).first, isNull);
     });
+
+    test('one read gives the plan as it is stored, per owner, and makes '
+        'none', () async {
+      expect(await workouts.readPlan(ownerA), isNull);
+      // Reading made no plan.
+      expect(await workouts.watchPlan(ownerA).first, isNull);
+
+      final made = await workouts.ensurePlan(
+        ownerA,
+        () => WorkoutPlan.startingFor(nov12),
+      );
+      expect(await workouts.readPlan(ownerA), made);
+      expect(await workouts.readPlan(ownerB), isNull);
+
+      final changed = made.copyWith(fourthDay: true);
+      await workouts.savePlan(ownerA, changed);
+      expect(await workouts.readPlan(ownerA), changed);
+    });
   });
 
   group('starting a session', () {
@@ -152,7 +234,7 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
 
     test('stores every exercise with its movement id and prescription '
         '(review finding U3)', () async {
-      await workouts.startSession(
+      await workouts.seedSession(
         newSession('s1', DateTime(2026, 11, 12, 18, 10)),
       );
 
@@ -189,14 +271,14 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
 
     test('a session keeps the superset mark it was started with, and one '
         'started without a mark has none', () async {
-      await workouts.startSession(
+      await workouts.seedSession(
         newSession(
           'marked',
           DateTime(2026, 11, 12, 18, 10),
           superset: <int>[0, 1],
         ),
       );
-      await workouts.startSession(
+      await workouts.seedSession(
         newSession('plain', DateTime(2026, 11, 13, 18, 10)),
       );
 
@@ -214,7 +296,7 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
 
     test('the mark stays with the session through every later change, and '
         'when it is finished', () async {
-      await workouts.startSession(
+      await workouts.seedSession(
         newSession(
           'marked',
           DateTime(2026, 11, 12, 18, 10),
@@ -235,10 +317,10 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
     });
 
     test('a second start on the same day starts nothing new', () async {
-      final first = await workouts.startSession(
+      final first = await workouts.seedSession(
         newSession('s1', DateTime(2026, 11, 12, 18, 10)),
       );
-      final second = await workouts.startSession(
+      final second = await workouts.seedSession(
         newSession('s2', DateTime(2026, 11, 12, 18, 11)),
       );
 
@@ -252,7 +334,7 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
     });
 
     test('one owner never sees another owner\'s session', () async {
-      await workouts.startSession(
+      await workouts.seedSession(
         newSession('s1', DateTime(2026, 11, 12, 18, 10)),
       );
 
@@ -263,7 +345,7 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
 
   group('logging', () {
     setUp(
-      () => workouts.startSession(
+      () => workouts.seedSession(
         newSession('s1', DateTime(2026, 11, 12, 18, 10)),
       ),
     );
@@ -375,7 +457,7 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
     final endsAt = DateTime.utc(2026, 11, 13, 1, 12, 30);
 
     setUp(() async {
-      await workouts.startSession(
+      await workouts.seedSession(
         newSession('s1', DateTime(2026, 11, 12, 18, 10)),
       );
     });
@@ -423,7 +505,7 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
     });
 
     test('one owner never gets another owner\'s', () async {
-      await workouts.startSession(
+      await workouts.seedSession(
         newSession('s2', DateTime(2026, 11, 12, 19), owner: ownerB),
       );
       await workouts.setRest('s2-squat', baseSeconds: 120, endsAtUtc: endsAt);
@@ -436,7 +518,7 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
 
     test('an unfinished workout of an earlier day still counts', () async {
       await workouts.setRest('s1-squat', baseSeconds: 120, endsAtUtc: endsAt);
-      await workouts.startSession(
+      await workouts.seedSession(
         newSession('s3', DateTime(2026, 11, 13, 18, 10)),
       );
 
@@ -446,9 +528,538 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
     });
   });
 
+  group('the order of a week\'s days', () {
+    final plan = WorkoutPlan.startingFor(nov12);
+    final traded = WeekOrder.planned(
+      nov12,
+      plan,
+    ).trade(nov12, nov12.addDays(2));
+
+    Future<WeekOrder?> order(LocalDate monday, {String owner = ownerA}) =>
+        workouts.watchWeekOrder(owner, monday).first;
+
+    test('is none until he trades, and comes back as it was stored', () async {
+      expect(await order(nov9), isNull);
+      expect(
+        await workouts.orderWeek(ownerA, nov9, (stored, started) {
+          expect(stored, isNull);
+          expect(started, isEmpty);
+          return traded;
+        }),
+        isTrue,
+      );
+      expect(await order(nov9), traded);
+      await workouts.orderWeek(ownerA, nov9, (stored, _) {
+        expect(stored, traded);
+        return stored;
+      });
+    });
+
+    test('belongs to one week and one owner', () async {
+      await workouts.orderWeek(ownerA, nov9, (_, _) => traded);
+      expect(await order(nov9.addDays(7)), isNull);
+      expect(await order(nov9, owner: ownerB), isNull);
+    });
+
+    test('a change answered with null stores nothing and says so', () async {
+      await workouts.orderWeek(ownerA, nov9, (_, _) => traded);
+      expect(await workouts.orderWeek(ownerA, nov9, (_, _) => null), isFalse);
+      expect(await order(nov9), traded);
+    });
+
+    group('when his plan is replaced', () {
+      final other = plan.copyWith(restWeekday: DateTime.tuesday);
+
+      test('a trade with no workout on either day is gone for good: the '
+          'old plan put back does not bring it back', () async {
+        await workouts.savePlan(ownerA, plan);
+        await workouts.orderWeek(ownerA, nov9, (_, _) => traded);
+        await workouts.savePlan(ownerA, other);
+        expect(await order(nov9), isNull);
+        await workouts.savePlan(ownerA, plan);
+        expect(await order(nov9), isNull);
+      });
+
+      test('other equipment alone clears it too', () async {
+        await workouts.savePlan(ownerA, plan);
+        await workouts.orderWeek(ownerA, nov9, (_, _) => traded);
+        await workouts.savePlan(
+          ownerA,
+          plan.copyWith(equipment: 'Bodyweight Only'),
+        );
+        expect(await order(nov9), isNull);
+      });
+
+      test('in every week of his, and in no other man\'s', () async {
+        final later = WeekOrder.planned(
+          nov9.addDays(7),
+          plan,
+        ).trade(nov9.addDays(7), nov9.addDays(9));
+        await workouts.savePlan(ownerA, plan);
+        await workouts.savePlan(ownerB, plan);
+        await workouts.orderWeek(ownerA, nov9, (_, _) => traded);
+        await workouts.orderWeek(ownerA, nov9.addDays(7), (_, _) => later);
+        await workouts.orderWeek(ownerB, nov9, (_, _) => traded);
+        await workouts.savePlan(ownerA, other);
+        expect(await order(nov9), isNull);
+        expect(await order(nov9.addDays(7)), isNull);
+        expect(await order(nov9, owner: ownerB), traded);
+      });
+
+      test('a day with a workout on it, started or finished, keeps the '
+          'session it shows; a trade of two other days goes', () async {
+        await workouts.savePlan(ownerA, plan);
+        await workouts.startSession(
+          newSession(
+            's1',
+            DateTime(2026, 11, 12, 18),
+            seen: WeekSeen(plan, null),
+          ),
+        );
+        final both = traded.trade(nov9.addDays(1), nov9.addDays(2));
+        await workouts.orderWeek(ownerA, nov9, (_, _) => both);
+        await workouts.savePlan(ownerA, other);
+        final kept = (await order(nov9))!;
+        expect(kept.trades, <(LocalDate, LocalDate)>[
+          (nov12, nov12.addDays(2)),
+        ]);
+        expect(kept.sourceOf(nov12), nov12.addDays(2));
+        expect(kept.sourceOf(nov9.addDays(1)), nov9.addDays(1));
+      });
+
+      test('a workout started under a trade, finished or not, is the '
+          'same workout after the plan is replaced and put back, and its '
+          'day still shows the session it holds', () async {
+        await workouts.savePlan(ownerA, plan);
+        // Thursday, the week's fourth session, and Friday, its fifth.
+        final friday = nov12.addDays(1);
+        final traded = WeekOrder.planned(nov12, plan).trade(nov12, friday);
+        await workouts.orderWeek(ownerA, nov9, (_, _) => traded);
+        // Thursday holds Friday's session, and is finished.
+        await workouts.startSession(
+          newSession(
+            's1',
+            DateTime(2026, 11, 12, 18),
+            planDay: 5,
+            seen: WeekSeen(plan, traded),
+          ),
+        );
+        await workouts.setReps('s1-squat-s0', 5);
+        await workouts.finishSession('s1', DateTime(2026, 11, 12, 19));
+        // Next week: Monday and Wednesday traded, Monday started only, with
+        // Wednesday's session, the plan's tenth.
+        final next = nov9.addDays(7);
+        final nextTraded = WeekOrder.planned(
+          next,
+          plan,
+        ).trade(next, next.addDays(2));
+        await workouts.orderWeek(ownerA, next, (_, _) => nextTraded);
+        await workouts.startSession(
+          newSession(
+            's2',
+            DateTime(2026, 11, 16, 18),
+            planDay: 10,
+            seen: WeekSeen(plan, nextTraded),
+          ),
+        );
+
+        await workouts.savePlan(ownerA, other);
+        await workouts.savePlan(ownerA, plan);
+
+        final finished = (await session(nov12))!;
+        expect(finished.planDay, 5);
+        expect(finished.finished, isTrue);
+        final open = (await session(next))!;
+        expect(open.planDay, 10);
+        expect(open.finished, isFalse);
+        expect((await order(nov9))!.sourceOf(nov12), friday);
+        expect((await order(nov9))!.sourceOf(friday), nov12);
+        expect((await order(next))!.sourceOf(next), next.addDays(2));
+        expect((await order(next))!.sourceOf(next.addDays(2)), next);
+      });
+
+      test('a day with a workout keeps no trade of two other days, though '
+          'each trade he made passed through it', () async {
+        await workouts.savePlan(ownerA, plan);
+        final wednesday = nov9.addDays(2);
+        final friday = nov9.addDays(4);
+        // Monday shows its own session again, and the other two are
+        // changed over.
+        final round = WeekOrder.planned(
+          nov9,
+          plan,
+        ).trade(nov9, wednesday).trade(nov9, friday).trade(nov9, wednesday);
+        expect(round.sourceOf(nov9), nov9);
+        expect(round.sourceOf(wednesday), friday);
+        await workouts.orderWeek(ownerA, nov9, (_, _) => round);
+        await workouts.startSession(
+          newSession(
+            's1',
+            DateTime(2026, 11, 9, 18),
+            seen: WeekSeen(plan, round),
+          ),
+        );
+        await workouts.savePlan(
+          ownerA,
+          plan.copyWith(equipment: 'Bodyweight Only'),
+        );
+        expect(await order(nov9), isNull);
+        expect((await session(nov9))?.id, 's1');
+      });
+
+      test('the same plan saved again clears nothing', () async {
+        await workouts.savePlan(ownerA, plan);
+        await workouts.orderWeek(ownerA, nov9, (_, _) => traded);
+        await workouts.savePlan(ownerA, plan);
+        expect(await order(nov9), traded);
+      });
+
+      test('a first plan, where none was stored, clears nothing', () async {
+        await workouts.orderWeek(ownerA, nov9, (_, _) => traded);
+        await workouts.savePlan(ownerA, plan);
+        expect(await order(nov9), traded);
+      });
+
+      test('the week\'s order is told to those watching it', () async {
+        await workouts.savePlan(ownerA, plan);
+        await workouts.orderWeek(ownerA, nov9, (_, _) => traded);
+        final seen = <WeekOrder?>[];
+        final watching = workouts.watchWeekOrder(ownerA, nov9).listen(seen.add);
+        await pumpEventQueue();
+        await workouts.savePlan(ownerA, other);
+        await pumpEventQueue();
+        await watching.cancel();
+        expect(seen.first, traded);
+        expect(seen.last, isNull);
+      });
+    });
+
+    test('back in the plan\'s order, nothing is kept', () async {
+      await workouts.orderWeek(ownerA, nov9, (_, _) => traded);
+      await workouts.orderWeek(
+        ownerA,
+        nov9,
+        (_, _) => WeekOrder.planned(nov9, plan),
+      );
+      expect(await order(nov9), isNull);
+    });
+
+    test('the change is told each day of that week with a workout on it, '
+        'started or finished, and no other', () async {
+      await workouts.seedSession(newSession('s0', DateTime(2026, 11, 8, 18)));
+      await workouts.seedSession(newSession('s1', DateTime(2026, 11, 9, 18)));
+      await workouts.finishSession('s1', DateTime(2026, 11, 9, 19));
+      await workouts.seedSession(newSession('s2', DateTime(2026, 11, 12, 18)));
+      await workouts.seedSession(
+        newSession('s3', DateTime(2026, 11, 11, 18), owner: ownerB),
+      );
+      late Map<LocalDate, String> told;
+      await workouts.orderWeek(ownerA, nov9, (_, started) {
+        told = started;
+        return null;
+      });
+      expect(told, <LocalDate, String>{nov9: 's1', nov12: 's2'});
+    });
+
+    test('a start, a trade and a discard are each refused, and change '
+        'nothing, where the store holds another order than the one they were '
+        'made from: a trade made since, one put back since, and one that '
+        'names the same day for it', () async {
+      final wednesday = nov12.addDays(-1);
+      final friday = nov12.addDays(1);
+      final one = WeekOrder.planned(nov9, plan).trade(wednesday, friday);
+      // Wednesday and Friday changed over as in [one], and two more days.
+      final two = one.trade(nov9.addDays(1), nov9.addDays(5));
+      expect(two.sourceOf(wednesday), one.sourceOf(wednesday));
+      await workouts.startSession(newSession('mon', DateTime(2026, 11, 9, 18)));
+
+      for (final (made, held) in <(WeekOrder?, WeekOrder?)>[
+        (null, one),
+        (one, null),
+        (one, two),
+        (two, one),
+      ]) {
+        await workouts.orderWeek(
+          ownerA,
+          nov9,
+          (_, _) => held ?? WeekOrder.planned(nov9, plan),
+        );
+        final seen = WeekSeen(
+          null,
+          made,
+          started: <LocalDate, String>{nov9: 'mon'},
+        );
+        final reason = '${made?.encode()} then ${held?.encode()}';
+        await expectLater(
+          workouts.startSession(
+            newSession('wed', DateTime(2026, 11, 11, 18), seen: seen),
+          ),
+          throwsA(isA<WeekChanged>()),
+          reason: reason,
+        );
+        expect(await session(wednesday), isNull, reason: reason);
+        var asked = false;
+        expect(
+          await workouts.changeWeekOrder(ownerA, nov9, (_, _) {
+            asked = true;
+            return traded;
+          }, seen: seen),
+          isFalse,
+          reason: reason,
+        );
+        expect(asked, isFalse, reason: reason);
+        expect(
+          await workouts.discardSession('mon', seen: seen),
+          DiscardOutcome.weekChanged,
+          reason: reason,
+        );
+        expect((await session(nov9))?.id, 'mon', reason: reason);
+        expect(await order(nov9), held, reason: reason);
+      }
+
+      // From what the store holds, each goes through.
+      WeekSeen now(Map<LocalDate, String> started) =>
+          WeekSeen(null, one, started: started);
+      expect(
+        (await workouts.startSession(
+          newSession(
+            'wed',
+            DateTime(2026, 11, 11, 18),
+            seen: now(<LocalDate, String>{nov9: 'mon'}),
+          ),
+        )).id,
+        'wed',
+      );
+      expect(
+        await workouts.discardSession(
+          'mon',
+          seen: now(<LocalDate, String>{nov9: 'mon', wednesday: 'wed'}),
+        ),
+        DiscardOutcome.discarded,
+      );
+      expect(
+        await workouts.changeWeekOrder(
+          ownerA,
+          nov9,
+          (_, _) => two,
+          seen: now(<LocalDate, String>{wednesday: 'wed'}),
+        ),
+        isTrue,
+      );
+      expect(await order(nov9), two);
+    });
+
+    test(
+      'a start, a trade and a discard are each refused, and change '
+      'nothing, where the week holds other workouts than the ones they '
+      'were made from: one more, one fewer, and another on the same day',
+      () async {
+        final wednesday = nov12.addDays(-1);
+        await workouts.seedSession(
+          newSession('mon', DateTime(2026, 11, 9, 18)),
+        );
+        await workouts.seedSession(
+          newSession('thu', DateTime(2026, 11, 12, 18)),
+        );
+        for (final started in <Map<LocalDate, String>>[
+          <LocalDate, String>{nov9: 'mon'},
+          <LocalDate, String>{
+            nov9: 'mon',
+            nov12: 'thu',
+            nov12.addDays(1): 'fri',
+          },
+          <LocalDate, String>{nov9: 'mon', nov12: 'another'},
+          <LocalDate, String>{nov9: 'mon', nov12.addDays(1): 'thu'},
+        ]) {
+          final seen = WeekSeen(null, null, started: started);
+          await expectLater(
+            workouts.startSession(
+              newSession('wed', DateTime(2026, 11, 11, 18), seen: seen),
+            ),
+            throwsA(isA<WeekChanged>()),
+            reason: '$started',
+          );
+          var asked = false;
+          expect(
+            await workouts.changeWeekOrder(ownerA, nov9, (_, _) {
+              asked = true;
+              return traded;
+            }, seen: seen),
+            isFalse,
+            reason: '$started',
+          );
+          expect(asked, isFalse, reason: '$started');
+          expect(
+            await workouts.discardSession('mon', seen: seen),
+            DiscardOutcome.weekChanged,
+            reason: '$started',
+          );
+        }
+        expect(await session(wednesday), isNull);
+        expect(await order(nov9), isNull);
+        expect((await session(nov9))?.id, 'mon');
+        // A workout of the week before, or another man's, is not of this week.
+        await workouts.seedSession(
+          newSession('sun', DateTime(2026, 11, 8, 18)),
+        );
+        await workouts.seedSession(
+          newSession('his', DateTime(2026, 11, 10, 18), owner: ownerB),
+        );
+        expect(
+          await workouts.discardSession(
+            'mon',
+            seen: WeekSeen(
+              null,
+              null,
+              started: <LocalDate, String>{nov9: 'mon', nov12: 'thu'},
+            ),
+          ),
+          DiscardOutcome.discarded,
+        );
+      },
+    );
+
+    test('a start asked for in the same moment as a trade, after it, does '
+        'not start what the day showed before', () async {
+      final trading = workouts.changeWeekOrder(
+        ownerA,
+        nov9,
+        (_, _) => traded,
+        seen: nothingSeen,
+      );
+      await expectLater(
+        workouts.startSession(newSession('s1', DateTime(2026, 11, 12, 18))),
+        throwsA(isA<WeekChanged>()),
+      );
+      expect(await trading, isTrue);
+      expect(await session(nov12), isNull);
+    });
+
+    test(
+      'a start, a trade and a discard are each refused, and change '
+      'nothing, where the store holds another plan than the one they were '
+      'made from, though the order of the week is the same (none stored)',
+      () async {
+        final replaced = plan.copyWith(
+          restWeekday: DateTime.tuesday,
+          liftWeekdays: const <int>[3, 5, 7],
+        );
+        await workouts.savePlan(ownerA, replaced);
+        final now = WeekSeen(replaced, null);
+        await workouts.startSession(
+          newSession('mon', DateTime(2026, 11, 9, 18), seen: now),
+        );
+        expect(await order(nov9), isNull);
+        // The plan before it, and none, as before any was stored.
+        final started = <LocalDate, String>{nov9: 'mon'};
+        for (final seen in <WeekSeen>[
+          WeekSeen(plan, null, started: started),
+          WeekSeen(null, null, started: started),
+        ]) {
+          await expectLater(
+            workouts.startSession(
+              newSession('thu', DateTime(2026, 11, 12, 18), seen: seen),
+            ),
+            throwsA(isA<WeekChanged>()),
+          );
+          expect(
+            await workouts.changeWeekOrder(
+              ownerA,
+              nov9,
+              (_, _) => traded,
+              seen: seen,
+            ),
+            isFalse,
+          );
+          expect(
+            await workouts.discardSession('mon', seen: seen),
+            DiscardOutcome.weekChanged,
+          );
+        }
+        expect(await session(nov12), isNull);
+        expect(await order(nov9), isNull);
+        expect((await session(nov9))?.id, 'mon');
+        expect(
+          (await workouts.startSession(
+            newSession(
+              'thu',
+              DateTime(2026, 11, 12, 18),
+              seen: WeekSeen(replaced, null, started: started),
+            ),
+          )).id,
+          'thu',
+        );
+      },
+    );
+
+    test('a session of the plan that a workout on another day of the week '
+        'already holds is not started a second time, also where that day '
+        'is one the plan does not let him trade; another session of the '
+        'plan, and the same one in another week, are', () async {
+      await workouts.savePlan(ownerA, plan);
+      // Sunday, his weekly rest day, holds Friday's session, the plan's
+      // fifth.
+      expect(nov9.addDays(6).weekday, plan.restWeekday);
+      await workouts.startSession(
+        newSession(
+          'sun',
+          DateTime(2026, 11, 15, 9),
+          planDay: 5,
+          seen: WeekSeen(plan, null),
+        ),
+      );
+      await expectLater(
+        workouts.startSession(
+          newSession(
+            'fri',
+            DateTime(2026, 11, 13, 18),
+            planDay: 5,
+            seen: await workouts.seen(ownerA, nov12),
+          ),
+        ),
+        throwsStateError,
+      );
+      expect(await session(nov9.addDays(4)), isNull);
+      for (final (id, at, planDay) in <(String, DateTime, int)>[
+        ('fri2', DateTime(2026, 11, 13, 18), 4),
+        ('next', DateTime(2026, 11, 20, 18), 5),
+      ]) {
+        expect(
+          (await workouts.seedSession(newSession(id, at, planDay: planDay))).id,
+          id,
+        );
+      }
+    });
+
+    test('a trade asked for just after a start is told of it', () async {
+      final starting = workouts.startSession(
+        newSession('s1', DateTime(2026, 11, 12, 18)),
+      );
+      final trading = workouts.changeWeekOrder(
+        ownerA,
+        nov9,
+        (_, started) => started.containsKey(nov12) ? null : traded,
+        seen: nothingSeen,
+      );
+      await starting;
+      expect(await trading, isFalse);
+      expect(await order(nov9), isNull);
+    });
+
+    test('whoever listens hears of a change', () async {
+      final heard = <WeekOrder?>[];
+      final listening = workouts.watchWeekOrder(ownerA, nov9).listen(heard.add);
+      addTearDown(listening.cancel);
+      await pumpEventQueue();
+      await workouts.orderWeek(ownerA, nov9, (_, _) => traded);
+      await pumpEventQueue();
+      expect(heard, <WeekOrder?>[null, traded]);
+    });
+  });
+
   group('adding and removing a set', () {
     setUp(
-      () => workouts.startSession(
+      () => workouts.seedSession(
         newSession('s1', DateTime(2026, 11, 12, 18, 10)),
       ),
     );
@@ -529,7 +1140,7 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
 
     test('nothing is added to an exercise that is only marked done, or to '
         'one that does not exist', () async {
-      await workouts.startSession(
+      await workouts.seedSession(
         newSession(
           'rec',
           DateTime(2026, 11, 13, 7),
@@ -669,9 +1280,302 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
     });
   });
 
+  group('reordering the exercises (decision 2026-12-05-reorder-exercises, '
+      'A)', () {
+    // Five exercises: the squat, the press, a superset of the curl and the
+    // triceps extension, then the face pull, as the program writes them.
+    List<SessionExercise> fiveWithASuperset(String id) => <SessionExercise>[
+      exercise('$id-squat', position: 0, movementId: 'Back Squat'),
+      exercise('$id-press', position: 1, movementId: 'Dumbbell Bench Press'),
+      exercise(
+        '$id-curl',
+        position: 2,
+        movementId: 'Cable Curl',
+        prescription: 'Superset A1: 3 x 12 (RIR 3). Go straight to A2',
+      ),
+      exercise(
+        '$id-triceps',
+        position: 3,
+        movementId: 'Overhead Triceps Extension',
+        prescription: 'Superset A2: 3 x 12 (RIR 3). Rest 45 to 60 sec',
+      ),
+      exercise('$id-pull', position: 4, movementId: 'Face Pull'),
+    ];
+
+    setUp(
+      () => workouts.startSession(
+        newSession(
+          'mon',
+          DateTime(2026, 11, 9, 18),
+          exercises: fiveWithASuperset('mon'),
+          superset: <int>[2, 3],
+        ),
+      ),
+    );
+
+    List<(String, int)> placed(WorkoutSession session) => <(String, int)>[
+      for (final exercise in session.exercises)
+        (exercise.id, exercise.position),
+    ];
+
+    // The superset moved to the top: an order he can give.
+    const supersetFirst = <String>[
+      'mon-curl',
+      'mon-triceps',
+      'mon-squat',
+      'mon-press',
+      'mon-pull',
+    ];
+    const supersetFirstPlaced = <(String, int)>[
+      ('mon-curl', 0),
+      ('mon-triceps', 1),
+      ('mon-squat', 2),
+      ('mon-press', 3),
+      ('mon-pull', 4),
+    ];
+
+    const asStarted = <(String, int)>[
+      ('mon-squat', 0),
+      ('mon-press', 1),
+      ('mon-curl', 2),
+      ('mon-triceps', 3),
+      ('mon-pull', 4),
+    ];
+
+    test('a new order is stored, and the superset mark follows its two '
+        'lifts', () async {
+      expect(placed((await session(nov9))!), asStarted);
+      final stored = await workouts.reorderExercises('mon', <String>[
+        'mon-curl',
+        'mon-triceps',
+        'mon-squat',
+        'mon-press',
+        'mon-pull',
+      ]);
+
+      expect(stored, isTrue);
+      final moved = (await session(nov9))!;
+      expect(placed(moved), <(String, int)>[
+        ('mon-curl', 0),
+        ('mon-triceps', 1),
+        ('mon-squat', 2),
+        ('mon-press', 3),
+        ('mon-pull', 4),
+      ]);
+      expect(moved.superset, <int>[0, 1]);
+      expect(moved.supersetLabels, <String?>['A1', 'A2', null, null, null]);
+      expect(
+        placed((await workouts.readSession(ownerA, nov9))!),
+        <(String, int)>[
+          ('mon-curl', 0),
+          ('mon-triceps', 1),
+          ('mon-squat', 2),
+          ('mon-press', 3),
+          ('mon-pull', 4),
+        ],
+      );
+    });
+
+    test('nothing else changes: what is entered, the rest timers and the '
+        'rest timer rule', () async {
+      final endsAt = DateTime.utc(2026, 11, 10, 1, 12);
+      await workouts.setReps('mon-squat-s0', 5);
+      await workouts.setWeight('mon-squat-s0', 135);
+      await workouts.setRest('mon-squat', baseSeconds: 120, endsAtUtc: endsAt);
+      // A tick, and a rest that is paused with 42 seconds left.
+      await workouts.setTicked('mon-press-s1', ticked: true);
+      await workouts.setRest('mon-pull', baseSeconds: 75, pausedSeconds: 42);
+
+      await workouts.reorderExercises('mon', <String>[
+        'mon-press',
+        'mon-pull',
+        'mon-curl',
+        'mon-triceps',
+        'mon-squat',
+      ]);
+
+      final moved = (await session(nov9))!;
+      final squat = moved.exercises.last;
+      expect(squat.id, 'mon-squat');
+      expect(squat.position, 4);
+      expect(squat.movementId, 'Back Squat');
+      expect(squat.sets.first.reps, 5);
+      expect(squat.sets.first.weightLb, 135);
+      expect(<int>[for (final set in squat.sets) set.position], <int>[0, 1, 2]);
+      expect(squat.restEndsAtUtc, endsAt);
+      expect(await workouts.restEnds(ownerA), <String, DateTime>{
+        'mon-squat': endsAt,
+      });
+      final press = moved.exercises[0];
+      expect(press.id, 'mon-press');
+      expect(
+        <bool>[for (final set in press.sets) set.ticked],
+        <bool>[false, true, false],
+      );
+      final pull = moved.exercises[1];
+      expect(pull.id, 'mon-pull');
+      expect(pull.restBaseSeconds, 75);
+      expect(pull.restPausedSeconds, 42);
+      expect(pull.restEndsAtUtc, isNull);
+      expect(pull.restAt(DateTime.utc(2026, 11, 10, 2)).paused, isTrue);
+      // The first of the superset still has no timer; the second has one.
+      expect(moved.exercises[2].id, 'mon-curl');
+      expect(moved.exercises[2].hasRestTimer, isFalse);
+      expect(moved.exercises[3].id, 'mon-triceps');
+      expect(moved.exercises[3].hasRestTimer, isTrue);
+      expect(moved.superset, <int>[2, 3]);
+    });
+
+    test('an order that splits the superset or turns it around is refused, '
+        'and nothing changes', () async {
+      expect(await workouts.reorderExercises('mon', supersetFirst), isTrue);
+      for (final order in <List<String>>[
+        <String>[
+          'mon-curl',
+          'mon-squat',
+          'mon-triceps',
+          'mon-press',
+          'mon-pull',
+        ],
+        <String>[
+          'mon-squat',
+          'mon-press',
+          'mon-triceps',
+          'mon-curl',
+          'mon-pull',
+        ],
+      ]) {
+        expect(await workouts.reorderExercises('mon', order), isFalse);
+        final stored = (await session(nov9))!;
+        expect(placed(stored), supersetFirstPlaced);
+        expect(stored.superset, <int>[0, 1]);
+      }
+    });
+
+    test('an order that leaves an exercise out, names one twice or names '
+        'one the session does not have is refused', () async {
+      expect(await workouts.reorderExercises('mon', supersetFirst), isTrue);
+      for (final order in <List<String>>[
+        <String>['mon-squat', 'mon-press', 'mon-curl', 'mon-triceps'],
+        <String>[
+          'mon-squat',
+          'mon-squat',
+          'mon-curl',
+          'mon-triceps',
+          'mon-pull',
+        ],
+        <String>['mon-squat', 'mon-press', 'mon-curl', 'mon-triceps', 'x'],
+      ]) {
+        expect(await workouts.reorderExercises('mon', order), isFalse);
+        expect(placed((await session(nov9))!), supersetFirstPlaced);
+      }
+    });
+
+    test('a finished workout cannot be reordered, and a session that does '
+        'not exist cannot either', () async {
+      expect(await workouts.reorderExercises('mon', supersetFirst), isTrue);
+      await workouts.finishSession('mon', DateTime(2026, 11, 9, 19));
+      final order = <String>[
+        'mon-pull',
+        'mon-squat',
+        'mon-press',
+        'mon-curl',
+        'mon-triceps',
+      ];
+
+      expect(await workouts.reorderExercises('mon', order), isFalse);
+      expect(placed((await session(nov9))!), supersetFirstPlaced);
+      expect((await session(nov9))!.superset, <int>[0, 1]);
+      expect(await workouts.reorderExercises('nobody', order), isFalse);
+    });
+
+    test('whoever is watching the session hears of the new order', () async {
+      final seen = <String?>[];
+      final watching = workouts
+          .watchSession(ownerA, nov9)
+          .listen((s) => seen.add(s?.exercises.first.id));
+      addTearDown(watching.cancel);
+      await pumpEventQueue();
+
+      await workouts.reorderExercises('mon', <String>[
+        'mon-press',
+        'mon-squat',
+        'mon-curl',
+        'mon-triceps',
+        'mon-pull',
+      ]);
+      await pumpEventQueue();
+
+      expect(seen.first, 'mon-squat');
+      expect(seen.last, 'mon-press');
+    });
+
+    test('"last time" is still found by the movement, with each set at '
+        'the place it was logged in', () async {
+      final reordered = await workouts.reorderExercises('mon', <String>[
+        'mon-pull',
+        'mon-curl',
+        'mon-triceps',
+        'mon-press',
+        'mon-squat',
+      ]);
+      expect(reordered, isTrue);
+      await workouts.setReps('mon-squat-s1', 5);
+      await workouts.setWeight('mon-squat-s1', 140);
+      await workouts.setReps('mon-pull-s0', 12);
+      await workouts.setWeight('mon-pull-s0', 40);
+      await workouts.finishSession('mon', DateTime(2026, 11, 9, 19));
+
+      final last = await workouts.lastTimes(
+        ownerA,
+        before: const LocalDate(2026, 11, 16),
+        movementIds: <String>['Back Squat', 'Face Pull', 'Cable Curl'],
+      );
+
+      expect(last.keys.toSet(), <String>{'Back Squat', 'Face Pull'});
+      expect(last['Back Squat']!.day, nov9);
+      expect(last['Back Squat']!.at(0), isNull);
+      expect(last['Back Squat']!.at(1)!.weightLb, 140);
+      expect(last['Face Pull']!.at(0)!.reps, 12);
+    });
+
+    test('next week\'s workout is started in the order it is given, the '
+        'plan\'s, whatever order the last one was left in', () async {
+      final reordered = await workouts.reorderExercises('mon', <String>[
+        'mon-pull',
+        'mon-curl',
+        'mon-triceps',
+        'mon-press',
+        'mon-squat',
+      ]);
+      expect(reordered, isTrue);
+      await workouts.finishSession('mon', DateTime(2026, 11, 9, 19));
+
+      await workouts.startSession(
+        newSession(
+          'next',
+          DateTime(2026, 11, 16, 18),
+          exercises: fiveWithASuperset('next'),
+          superset: <int>[2, 3],
+        ),
+      );
+
+      final next = (await session(const LocalDate(2026, 11, 16)))!;
+      expect(placed(next), <(String, int)>[
+        ('next-squat', 0),
+        ('next-press', 1),
+        ('next-curl', 2),
+        ('next-triceps', 3),
+        ('next-pull', 4),
+      ]);
+      expect(next.superset, <int>[2, 3]);
+      expect((await session(nov9))!.exercises.first.id, 'mon-pull');
+    });
+  });
+
   group('finishing', () {
     test('finishes the session and checks the day\'s Workout box', () async {
-      await workouts.startSession(
+      await workouts.seedSession(
         newSession('s1', DateTime(2026, 11, 12, 18, 10)),
       );
       expect(await workoutBox(nov12), isFalse);
@@ -693,8 +1597,75 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
       expect(await workouts.watchOpenSession(ownerA).first, isNull);
     });
 
-    test('twice records one completion (P07 acceptance 2)', () async {
+    test('on a rest day it finishes the session and checks no box: the '
+        'Workout box stays as it was, and no completion is recorded '
+        '(record 2026-12-05-rest-day-activity, A)', () async {
+      // Saturday, November 14: the optional fourth day while it is off.
+      const nov14 = LocalDate(2026, 11, 14);
       await workouts.startSession(
+        newSession('opt', DateTime(2026, 11, 14, 9, 10)),
+      );
+
+      final outcome = await workouts.finishSession(
+        'opt',
+        DateTime(2026, 11, 14, 9, 52),
+        restDay: true,
+      );
+
+      expect(outcome, FinishOutcome.finished);
+      final stored = (await session(nov14))!;
+      expect(stored.finished, isTrue);
+      expect(stored.finishedAtUtc, DateTime(2026, 11, 14, 9, 52).toUtc());
+      expect(await workoutBox(nov14), isFalse);
+      expect(await days.eventsFor(ownerA, nov14, DayItems.workout), isEmpty);
+      expect(await days.watchDoneByDay(ownerA).first, isEmpty);
+      expect(await workouts.watchOpenSession(ownerA).first, isNull);
+
+      // Finishing again changes nothing, and still checks no box.
+      final again = await workouts.finishSession(
+        'opt',
+        DateTime(2026, 11, 14, 10, 30),
+        restDay: true,
+      );
+      expect(again, FinishOutcome.alreadyFinished);
+      expect(
+        (await session(nov14))!.finishedAtUtc,
+        DateTime(2026, 11, 14, 9, 52).toUtc(),
+      );
+      expect(await days.eventsFor(ownerA, nov14, DayItems.workout), isEmpty);
+    });
+
+    test('a rest day\'s workout leaves a box checked another way as it '
+        'is', () async {
+      // Not reachable through the screens: nothing else checks the box.
+      // The store only leaves the box alone; it never clears it.
+      const nov14 = LocalDate(2026, 11, 14);
+      await days.record(
+        CompletionEvent.complete(
+          id: eid('checked-before'),
+          ownerId: ownerA,
+          item: DayItems.workout,
+          tappedAt: DateTime(2026, 11, 14, 8),
+        ),
+      );
+      await workouts.startSession(
+        newSession('opt', DateTime(2026, 11, 14, 9, 10)),
+      );
+
+      await workouts.finishSession(
+        'opt',
+        DateTime(2026, 11, 14, 9, 52),
+        restDay: true,
+      );
+
+      expect((await session(nov14))!.finished, isTrue);
+      expect(await workoutBox(nov14), isTrue);
+      final events = await days.eventsFor(ownerA, nov14, DayItems.workout);
+      expect(events.map((e) => e.id), <String>[eid('checked-before')]);
+    });
+
+    test('twice records one completion (P07 acceptance 2)', () async {
+      await workouts.seedSession(
         newSession('s1', DateTime(2026, 11, 12, 18, 10)),
       );
 
@@ -723,7 +1694,7 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
 
     test('two finishes asked for at the same moment record one '
         'completion, and one finish time stands', () async {
-      await workouts.startSession(
+      await workouts.seedSession(
         newSession('s1', DateTime(2026, 11, 12, 18, 10)),
       );
       final times = <DateTime>[
@@ -756,7 +1727,7 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
 
     test('a session started at 23:50 can be finished at 00:10, and it '
         'belongs to the day it started on (P07 acceptance 3)', () async {
-      await workouts.startSession(
+      await workouts.seedSession(
         newSession('s1', DateTime(2026, 11, 12, 23, 50)),
       );
       await workouts.setReps('s1-squat-s0', 5);
@@ -793,7 +1764,7 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
     });
 
     test('a finished session is locked: nothing in it can change', () async {
-      await workouts.startSession(
+      await workouts.seedSession(
         newSession('s1', DateTime(2026, 11, 12, 18, 10)),
       );
       await workouts.setReps('s1-squat-s0', 5);
@@ -818,7 +1789,7 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
     });
 
     test('stops a rest timer that was left running', () async {
-      await workouts.startSession(
+      await workouts.seedSession(
         newSession('s1', DateTime(2026, 11, 12, 18, 10)),
       );
       await workouts.setRest(
@@ -838,7 +1809,7 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
         ownerA,
         () => WorkoutPlan.startingFor(nov12),
       );
-      await workouts.startSession(
+      await workouts.seedSession(
         newSession(
           's1',
           DateTime(2026, 11, 12, 18, 10),
@@ -898,7 +1869,7 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
       '2026-12-05-workout-never-finished, choice A)', () {
     test('deletes the session with every exercise and set, and checks no '
         'box', () async {
-      await workouts.startSession(
+      await workouts.seedSession(
         newSession('s1', DateTime(2026, 11, 12, 18, 10)),
       );
       await workouts.setReps('s1-squat-s0', 5);
@@ -906,7 +1877,7 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
       await workouts.setReps('s1-plank-s0', 25);
       expect(await workouts.addSet('s1-squat', setId: 'extra-1'), isTrue);
 
-      expect(await workouts.discardSession('s1'), isTrue);
+      expect(await workouts.discard('s1'), DiscardOutcome.discarded);
 
       expect(await session(nov12), isNull);
       expect(await workouts.readSession(ownerA, nov12), isNull);
@@ -930,21 +1901,21 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
     test(
       'the open session is then the one started before it, or none',
       () async {
-        await workouts.startSession(
+        await workouts.seedSession(
           newSession('s1', DateTime(2026, 11, 11, 18, 10)),
         );
-        await workouts.startSession(
+        await workouts.seedSession(
           newSession('s2', DateTime(2026, 11, 12, 18, 10)),
         );
 
-        expect(await workouts.discardSession('s2'), isTrue);
+        expect(await workouts.discard('s2'), DiscardOutcome.discarded);
         expect((await workouts.watchOpenSession(ownerA).first)!.id, 's1');
         expect(
           (await workouts.watchOpenSession(ownerA, before: nov13).first)!.id,
           's1',
         );
 
-        expect(await workouts.discardSession('s1'), isTrue);
+        expect(await workouts.discard('s1'), DiscardOutcome.discarded);
         expect(await workouts.watchOpenSession(ownerA).first, isNull);
       },
     );
@@ -952,14 +1923,14 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
     test(
       'a finished workout is never discarded: it and its box are kept',
       () async {
-        await workouts.startSession(
+        await workouts.seedSession(
           newSession('s1', DateTime(2026, 11, 12, 18, 10)),
         );
         await workouts.setReps('s1-squat-s0', 5);
         await workouts.setWeight('s1-squat-s0', 135);
         await workouts.finishSession('s1', DateTime(2026, 11, 12, 18, 52));
 
-        expect(await workouts.discardSession('s1'), isFalse);
+        expect(await workouts.discard('s1'), DiscardOutcome.finished);
 
         final stored = (await session(nov12))!;
         expect(stored.finished, isTrue);
@@ -975,32 +1946,32 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
 
     test('a session that does not exist is not discarded, and asking twice '
         'deletes once', () async {
-      await workouts.startSession(
+      await workouts.seedSession(
         newSession('s1', DateTime(2026, 11, 12, 18, 10)),
       );
 
-      expect(await workouts.discardSession('nothing'), isFalse);
+      expect(await workouts.discard('nothing'), DiscardOutcome.gone);
       expect((await session(nov12))!.id, 's1');
 
-      expect(await workouts.discardSession('s1'), isTrue);
-      expect(await workouts.discardSession('s1'), isFalse);
+      expect(await workouts.discard('s1'), DiscardOutcome.discarded);
+      expect(await workouts.discard('s1'), DiscardOutcome.gone);
     });
 
     test('only that session goes: another day\'s and another owner\'s are '
         'kept, with their sets', () async {
-      await workouts.startSession(
+      await workouts.seedSession(
         newSession('s11', DateTime(2026, 11, 11, 18, 10)),
       );
       await workouts.setReps('s11-squat-s0', 6);
-      await workouts.startSession(
+      await workouts.seedSession(
         newSession('s12', DateTime(2026, 11, 12, 18, 10)),
       );
-      await workouts.startSession(
+      await workouts.seedSession(
         newSession('b12', DateTime(2026, 11, 12, 18, 10), owner: ownerB),
       );
       await workouts.setReps('b12-squat-s0', 7);
 
-      expect(await workouts.discardSession('s12'), isTrue);
+      expect(await workouts.discard('s12'), DiscardOutcome.discarded);
 
       expect(await session(nov12), isNull);
       final kept = (await session(nov11))!;
@@ -1015,7 +1986,7 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
     test(
       'a rest left running goes with it, so no alert waits for it',
       () async {
-        await workouts.startSession(
+        await workouts.seedSession(
           newSession('s1', DateTime(2026, 11, 12, 18, 10)),
         );
         await workouts.setRest(
@@ -1025,14 +1996,14 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
         );
         expect(await workouts.restEnds(ownerA), hasLength(1));
 
-        await workouts.discardSession('s1');
+        await workouts.discard('s1');
 
         expect(await workouts.restEnds(ownerA), isEmpty);
       },
     );
 
     test('whoever is watching the session hears that it is gone', () async {
-      await workouts.startSession(
+      await workouts.seedSession(
         newSession('s1', DateTime(2026, 11, 12, 18, 10)),
       );
       final heard = <String?>[];
@@ -1043,7 +2014,7 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
       await pumpEventQueue();
       expect(heard, <String?>['s1']);
 
-      await workouts.discardSession('s1');
+      await workouts.discard('s1');
       await pumpEventQueue();
 
       expect(heard.last, isNull);
@@ -1052,10 +2023,10 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
 
   group('the open session', () {
     test('is the one most recently started and not finished', () async {
-      await workouts.startSession(
+      await workouts.seedSession(
         newSession('s1', DateTime(2026, 11, 11, 18, 10)),
       );
-      await workouts.startSession(
+      await workouts.seedSession(
         newSession('s2', DateTime(2026, 11, 12, 18, 10)),
       );
       expect((await workouts.watchOpenSession(ownerA).first)!.id, 's2');
@@ -1070,16 +2041,16 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
     test(
       'asked for before a day, is the newest one of an earlier day',
       () async {
-        await workouts.startSession(
+        await workouts.seedSession(
           newSession('s9', DateTime(2026, 11, 9, 18, 10)),
         );
-        await workouts.startSession(
+        await workouts.seedSession(
           newSession('s11', DateTime(2026, 11, 11, 18, 10)),
         );
-        await workouts.startSession(
+        await workouts.seedSession(
           newSession('s13', DateTime(2026, 11, 13, 18, 10)),
         );
-        await workouts.startSession(
+        await workouts.seedSession(
           newSession('other', DateTime(2026, 11, 10, 18, 10), owner: ownerB),
         );
         Future<String?> openBefore(LocalDate day) async =>
@@ -1101,7 +2072,7 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
   group('last time (review finding U3)', () {
     test('is found by movement id, wherever the exercise stood', () async {
       // Monday: squat first, row second.
-      await workouts.startSession(
+      await workouts.seedSession(
         newSession(
           'mon',
           DateTime(2026, 11, 9, 18),
@@ -1141,7 +2112,7 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
         ('wed', DateTime(2026, 11, 11, 18), 6),
         ('fri', DateTime(2026, 11, 13, 18), 7),
       ]) {
-        await workouts.startSession(
+        await workouts.seedSession(
           newSession(
             id,
             at,
@@ -1177,7 +2148,7 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
     });
 
     test('keeps each set at the position it was logged in', () async {
-      await workouts.startSession(
+      await workouts.seedSession(
         newSession(
           'mon',
           DateTime(2026, 11, 9, 18),
@@ -1218,10 +2189,10 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
     });
 
     test('leaves out sets with no reps, timed sets and other owners', () async {
-      await workouts.startSession(newSession('mon', DateTime(2026, 11, 9, 18)));
+      await workouts.seedSession(newSession('mon', DateTime(2026, 11, 9, 18)));
       await workouts.setWeight('mon-squat-s0', 135); // a weight, no reps
       await workouts.setReps('mon-plank-s0', 25); // seconds, not reps
-      await workouts.startSession(
+      await workouts.seedSession(
         newSession('other', DateTime(2026, 11, 9, 18), owner: ownerB),
       );
       await workouts.setReps('other-squat-s0', 5);
@@ -1376,12 +2347,12 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
     });
 
     test('"last time" on a date with two workouts of the same movement '
-        'takes the sets of the one started last, never a mix', () async {
-      // The earlier workout of that day lifted 95 lb, the later one 135.
+        'takes the sets of the one finished last, never a mix', () async {
+      // The workout started first finishes last. Keep only its 95 lb sets.
       final early = other(
         'm1',
         DateTime(2026, 11, 10, 6),
-        finish: DateTime(2026, 11, 10, 6, 40),
+        finish: DateTime(2026, 11, 10, 9),
       );
       await workouts.storeOtherWorkout(
         WorkoutSession(
@@ -1427,8 +2398,8 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
       await workouts.storeOtherWorkout(
         other(
           'm2',
-          DateTime(2026, 11, 10, 17),
-          finish: DateTime(2026, 11, 10, 17, 40),
+          DateTime(2026, 11, 10, 7),
+          finish: DateTime(2026, 11, 10, 8),
         ),
       );
       final m2 = (await workouts.readSessionById('m2'))!;
@@ -1439,9 +2410,9 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
         movementIds: <String>[movement],
       );
       expect(last[movement]!.day, const LocalDate(2026, 11, 10));
-      expect(last[movement]!.sets.map((s) => s.weightLb), everyElement(135.0));
+      expect(last[movement]!.sets.map((s) => s.weightLb), everyElement(95.0));
       expect(last[movement]!.sets.map((s) => s.position).toList(), <int>[
-        for (final s in m2.exercises.first.sets) s.position,
+        for (final s in early.exercises.first.sets) s.position,
       ]);
     });
 
@@ -1573,6 +2544,30 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
       );
       expect(await workouts.readSessionById('nope'), isNull);
     });
+
+    test(
+      'a later download does not prevent discarding the open workout on that day',
+      () async {
+        await workouts.startSession(
+          newSession('open', DateTime(2026, 11, 12, 6)),
+        );
+        await workouts.storeOtherWorkout(
+          other(
+            'downloaded',
+            DateTime(2026, 11, 12, 7),
+            finish: DateTime(2026, 11, 12, 8),
+          ),
+        );
+        final seen = await workouts.seen(ownerA, nov12);
+        expect(seen.started[nov12], 'open');
+        expect(
+          await workouts.discardSession('open', seen: seen),
+          DiscardOutcome.discarded,
+        );
+        expect(await workouts.readSessionById('open'), isNull);
+        expect((await session(nov12))!.id, 'downloaded');
+      },
+    );
 
     test('the day shows the one in progress, the one started last if more '
         'than one is; or else the one finished last', () async {
@@ -1840,6 +2835,179 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
         SendState.pending,
       );
       expect((await workouts.readSessionById('i1'))!.sendState, isNull);
+    });
+  });
+
+  group('swapping an exercise for this session', () {
+    const goblet = SwapLift(
+      movementId: 'Goblet Squat',
+      name: 'Dumbbell Goblet Squat',
+      weightMode: WeightMode.optional,
+    );
+
+    var made = 0;
+    Future<bool> swap(String exerciseId, SwapLift lift) =>
+        workouts.swapExercise(exerciseId, lift, newId: () => 'new-${made++}');
+
+    test(
+      'a stale picker cannot replace reps with a hold or seconds with reps',
+      () async {
+        await workouts.startSession(
+          newSession('s1', DateTime(2026, 11, 9, 18)),
+        );
+        final before = (await session(nov9))!;
+        const hold = SwapLift(
+          movementId: 'Wall Sit',
+          name: 'Wall Sit',
+          weightMode: WeightMode.none,
+        );
+        expect(await swap('s1-squat', hold), isFalse);
+        expect(await swap('s1-plank', goblet), isFalse);
+        final after = (await session(nov9))!;
+        expect(
+          after.exercises.map((e) => e.movementId),
+          before.exercises.map((e) => e.movementId),
+        );
+        expect(
+          after.exercises.expand((e) => e.sets.map((s) => s.id)),
+          before.exercises.expand((e) => e.sets.map((s) => s.id)),
+        );
+      },
+    );
+
+    test('puts the new movement in its place and keeps the rest of the row, '
+        'and nothing else in the session changes', () async {
+      await workouts.startSession(
+        newSession('s1', DateTime(2026, 11, 9, 18), superset: <int>[0, 1]),
+      );
+      await workouts.addSet('s1-squat', setId: 'added');
+      await workouts.setReps('s1-plank-s0', 25);
+      final before = (await session(nov9))!;
+
+      expect(await swap('s1-squat', goblet), isTrue);
+
+      final after = (await session(nov9))!;
+      final squat = after.exercises.first;
+      expect(squat.id, 's1-squat');
+      expect(squat.movementId, 'Goblet Squat');
+      expect(squat.name, 'Dumbbell Goblet Squat');
+      expect(squat.weightMode, WeightMode.optional);
+      expect(squat.prescription, before.exercises.first.prescription);
+      expect(squat.restBaseSeconds, before.exercises.first.restBaseSeconds);
+      expect(
+        squat.sets.map((s) => (s.position, s.target)),
+        before.exercises.first.sets.map((s) => (s.position, s.target)),
+      );
+      expect(after.superset, <int>[0, 1]);
+      expect(after.exercises.last.movementId, 'Plank');
+      expect(after.exercises.last.sets.first.reps, 25);
+    });
+
+    test('swaps nothing once anything is entered in one of its sets: reps, a '
+        'weight or a tick', () async {
+      await workouts.startSession(newSession('s1', DateTime(2026, 11, 9, 18)));
+      await workouts.setReps('s1-squat-s1', 5);
+      expect(await swap('s1-squat', goblet), isFalse);
+      await workouts.setReps('s1-squat-s1', null);
+      await workouts.setWeight('s1-squat-s1', 135);
+      expect(await swap('s1-squat', goblet), isFalse);
+      await workouts.setWeight('s1-squat-s1', null);
+      await workouts.setTicked('s1-squat-s1', ticked: true);
+      expect(await swap('s1-squat', goblet), isFalse);
+      expect((await session(nov9))!.exercises.first.movementId, 'Back Squat');
+
+      // Emptied again, it can be.
+      await workouts.setTicked('s1-squat-s1', ticked: false);
+      expect(await swap('s1-squat', goblet), isTrue);
+    });
+
+    test('swaps nothing in a finished workout, or for an id that is not '
+        'there', () async {
+      await workouts.startSession(newSession('s1', DateTime(2026, 11, 9, 18)));
+      await workouts.finishSession('s1', DateTime(2026, 11, 9, 19));
+      expect(await swap('s1-squat', goblet), isFalse);
+      expect(await swap('nothing', goblet), isFalse);
+      expect((await session(nov9))!.exercises.first.movementId, 'Back Squat');
+    });
+
+    test('a change to a row of the old lift that comes after the swap is not '
+        'stored for the new one', () async {
+      await workouts.startSession(newSession('s1', DateTime(2026, 11, 9, 18)));
+      expect(await swap('s1-squat', goblet), isTrue);
+      await workouts.setReps('s1-squat-s0', 5);
+      await workouts.setWeight('s1-squat-s0', 225);
+      final squat = (await session(nov9))!.exercises.first;
+      expect(squat.movementId, 'Goblet Squat');
+      expect(squat.sets.every((s) => s.isBlank), isTrue);
+      expect(squat.sets.map((s) => s.id), isNot(contains('s1-squat-s0')));
+    });
+
+    test(
+      'keeps a rest timer that is running, and one that is paused',
+      () async {
+        await workouts.startSession(
+          newSession('s1', DateTime(2026, 11, 9, 18)),
+        );
+        final ends = DateTime.utc(2026, 11, 10, 1, 30);
+        await workouts.setRest('s1-squat', baseSeconds: 135, endsAtUtc: ends);
+        expect(await swap('s1-squat', goblet), isTrue);
+        var squat = (await session(nov9))!.exercises.first;
+        expect(squat.movementId, 'Goblet Squat');
+        expect((squat.restBaseSeconds, squat.restEndsAtUtc), (135, ends));
+        await workouts.setRest('s1-squat', baseSeconds: 135, pausedSeconds: 40);
+        const sumo = SwapLift(
+          movementId: 'Sumo Squat',
+          name: 'Dumbbell Sumo Squat',
+          weightMode: WeightMode.required,
+        );
+        expect(await swap('s1-squat', sumo), isTrue);
+        squat = (await session(nov9))!.exercises.first;
+        expect(squat.movementId, 'Sumo Squat');
+        expect((squat.restEndsAtUtc, squat.restPausedSeconds), (null, 40));
+      },
+    );
+
+    test('swaps in no movement the session holds already', () async {
+      await workouts.startSession(newSession('s1', DateTime(2026, 11, 9, 18)));
+      expect(await swap('s1-squat', goblet), isTrue);
+      expect(await swap('s1-plank', goblet), isFalse);
+      expect((await session(nov9))!.exercises.last.movementId, 'Plank');
+      // The same movement again in its own place is no second one.
+      expect(await swap('s1-squat', goblet), isTrue);
+    });
+
+    test('what he logs after a swap is the new movement\'s "last time", not '
+        'the planned one\'s', () async {
+      await workouts.startSession(newSession('s1', DateTime(2026, 11, 9, 18)));
+      await swap('s1-squat', goblet);
+      final row = (await session(nov9))!.exercises.first.sets.first.id;
+      await workouts.setReps(row, 10);
+      await workouts.setWeight(row, 50);
+
+      final last = await workouts.lastTimes(
+        ownerA,
+        before: nov11,
+        movementIds: <String>['Back Squat', 'Goblet Squat'],
+      );
+      expect(last.keys, <String>['Goblet Squat']);
+      expect(last['Goblet Squat']!.sets.single.weightLb, 50);
+      // With the name it had that day.
+      expect(last['Goblet Squat']!.name, goblet.name);
+    });
+
+    test('whoever watches the session hears of it', () async {
+      await workouts.startSession(newSession('s1', DateTime(2026, 11, 9, 18)));
+      final before = Completer<void>();
+      final heard = expectLater(
+        workouts.watchSession(ownerA, nov9).map((s) {
+          if (!before.isCompleted) before.complete();
+          return s!.exercises.first.movementId;
+        }),
+        emitsInOrder(<Object>['Back Squat', emitsThrough('Goblet Squat')]),
+      );
+      await before.future;
+      await swap('s1-squat', goblet);
+      await heard;
     });
   });
 }

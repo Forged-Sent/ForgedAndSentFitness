@@ -102,6 +102,9 @@ abstract final class ShellDestinations {
   static String sessionPath(LocalDate day, String sessionId) =>
       '${workoutPath(day.iso)}?session=${Uri.encodeQueryComponent(sessionId)}';
 
+  /// A new journal entry about the finished workout of that day.
+  static String writeAboutPath(String isoDay) => '${workoutPath(isoDay)}/write';
+
   static const ShellDestination train = ShellDestination(
     label: 'Train',
     path: trainPath,
