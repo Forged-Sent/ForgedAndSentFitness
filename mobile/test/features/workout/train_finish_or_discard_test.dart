@@ -21,7 +21,7 @@ import 'package:forged_and_sent/src/features/workout/presentation/workout_view_m
 import 'package:go_router/go_router.dart';
 
 import '../../support/fs_test_support.dart';
-import 'workout_repository_contract.dart' show newSession;
+import 'workout_repository_contract.dart' show AskedOfAWeek, newSession;
 
 // "Finish now" and "Discard" on Train's "Workout in progress" card: the
 // maintainer's decision of 2026-12-12, record
@@ -76,7 +76,7 @@ Future<AppHarness> _withMondayLeftOpen(
     restAlerts: restAlerts,
   );
   await tester.runAsync(() async {
-    await app.store.workouts.startSession(
+    await app.store.workouts.seedSession(
       newSession('mon', liftingEvening, owner: app.ownerId),
     );
     await log?.call(app.store.workouts);

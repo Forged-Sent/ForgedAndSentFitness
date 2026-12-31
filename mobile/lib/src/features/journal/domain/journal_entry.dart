@@ -6,7 +6,13 @@ enum JournalSource {
   devotional('devotional'),
 
   /// The pen: a new entry started from the Journal page or Today's header.
-  pen('pen');
+  pen('pen'),
+
+  /// "Write about this workout" on a finished workout's summary (record
+  /// `2026-12-06-journal-write-about-a-workout`, choice A). The entry's
+  /// question names the workout's day and title, and that is all it holds
+  /// of the workout.
+  workout('workout');
 
   const JournalSource(this.stored);
 
@@ -75,7 +81,8 @@ class JournalEntry {
   final JournalSource source;
 
   /// The reflection question the entry answers, for an entry written under
-  /// a reading. Empty otherwise.
+  /// a reading; the workout's day and title, for one written about a
+  /// workout. Empty for an entry from the pen.
   final String prompt;
 
   /// When it was last changed, or null if it never was.

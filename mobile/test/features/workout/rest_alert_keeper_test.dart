@@ -8,7 +8,7 @@ import 'package:forged_and_sent/src/features/workout/application/rest_alert_keep
 import 'package:forged_and_sent/src/features/workout/data/workout_repository.dart';
 
 import '../../support/fs_test_support.dart';
-import 'workout_repository_contract.dart' show newSession;
+import 'workout_repository_contract.dart' show AskedOfAWeek, newSession;
 
 /// The one thing the keeper reads from the workout store: the rests that
 /// are running. A test sets them as the store would hold them.
@@ -510,7 +510,7 @@ void main() {
       final end = now.toUtc().add(const Duration(seconds: 150));
 
       final first = await openLocalStoreIn(folder, background: false);
-      await first.workouts.startSession(
+      await first.workouts.seedSession(
         newSession('s1', now, owner: first.ownerId),
       );
       await first.workouts.setRest(
@@ -561,7 +561,7 @@ void main() {
       phone = FakeRestAlerts(answer: false);
 
       final first = await openLocalStoreIn(folder, background: false);
-      await first.workouts.startSession(
+      await first.workouts.seedSession(
         newSession('s1', now, owner: first.ownerId),
       );
       await first.workouts.setRest(

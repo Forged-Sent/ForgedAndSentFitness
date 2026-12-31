@@ -1,0 +1,6 @@
+{
+  "row": "S3 Workout logging",
+  "change": "Finish and Remove Set wait for the page and shared queue before acting. Layout and exercise widgets moved into their own files. Keep the existing workout cases and all current feature scope.",
+  "evidence": "mobile/lib/src/features/workout/presentation/workout_save_barrier.dart and mobile/test/features/workout/workout_save_barrier_test.dart. Windows flutter analyze --no-pub passed. flutter test --no-pub passed 1124 tests, including the three save checks. Physical phones and native notification delivery NOT VERIFIED.",
+  "next": "Reconcile overlapping branches before landing. Use the same pending-write check when integrating swap and reorder. Retest failed saves and restart recovery on both platforms."
+}

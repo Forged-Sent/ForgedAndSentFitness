@@ -450,7 +450,8 @@ void main() {
       tester,
     ) async {
       // Not reachable through the screens today: a workout is filed under
-      // the day it was started on, and none starts on a rest day.
+      // the day it was started on, and one started on a rest day does not
+      // check the box (record 2026-12-05-rest-day-activity).
       final app = await pumpOn(tester, DateTime(2026, 11, 14, 9));
       await tester.runAsync(
         () => app.store.days.record(
