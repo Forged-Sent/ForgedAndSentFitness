@@ -2,14 +2,17 @@
 kind: decision
 decision_id: 2026-12-05-challenges-first-release
 title: Which weekly challenges does the first challenge release have?
-status: open
-decided_on:
+status: decided
+decided_on: 2026-12-26
 decided_by: maintainer
 recorded_from: the overnight run of 2026-12-05, drafting the proposed contract FNS-013 (weekly challenges)
 affects: FNS-013, FNS-006
 supersedes: none
 atlas_item: c-challenges-scope
 code: Challenges-Q3
+option: A
+proposed_by: sfcsmithc-afk
+answer_number: 223
 ---
 
 ## Question
@@ -49,7 +52,9 @@ code: Challenges-Q3
 
 ## Answer
 
-Not answered yet.
+**A.** Family, Iron and Endure, as seed/ holds them; until S4b scores, he sees only his own results, and standings appear once it does.
+
+Proposed by sfcsmithc-afk in [answer 223](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/223). Accepted by the maintainer on 2026-12-26.
 
 ## Consequences
 
@@ -58,3 +63,5 @@ What waits on it: Train's weekly challenge buttons and the scope of the proposed
 ## Source
 
 `seed/weekly-challenges.json` on `main` (slots and the scoring marked proposed); Q1, Q2 and L11 on the Decisions page; the prototype v254 (the Protector and Bold Step slots in code, `versions/app-v254.html` on branch `app/v241-bold`), described here and not decided; the S4b stub (FNS-006). Written as an open record by the overnight run of 2026-12-05 (decisions D1 and D4 of that day), branch `claude/contract-challenges`.
+
+Recorded on 2026-12-26 by the workflow `decision-record.yml` from [answer 223](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/223), which sfcsmithc-afk posted and the maintainer accepted. It is decided only once the pull request that carries this change is merged.

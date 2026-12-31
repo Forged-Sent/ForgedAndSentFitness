@@ -15,6 +15,7 @@ import 'package:forged_and_sent/src/core/clock.dart';
 import 'package:forged_and_sent/src/core/event_id.dart';
 import 'package:forged_and_sent/src/core/local_date.dart';
 import 'package:forged_and_sent/src/design/fs_hero_header.dart';
+import 'package:forged_and_sent/src/design/fs_number_field.dart';
 import 'package:forged_and_sent/src/features/devotional/data/devotional_library.dart';
 import 'package:forged_and_sent/src/features/devotional/presentation/devotional_page.dart';
 import 'package:forged_and_sent/src/features/journal/data/memory_journal_repository.dart';
@@ -26,8 +27,13 @@ import 'package:forged_and_sent/src/features/today/domain/completion_event.dart'
 import 'package:forged_and_sent/src/features/today/presentation/today_page.dart';
 import 'package:forged_and_sent/src/features/workout/data/memory_workout_repository.dart';
 import 'package:forged_and_sent/src/features/workout/data/workout_library.dart';
+import 'package:forged_and_sent/src/features/workout/domain/week_order.dart';
+import 'package:forged_and_sent/src/features/workout/domain/workout_plan.dart';
 import 'package:forged_and_sent/src/features/workout/domain/workout_session.dart';
+import 'package:forged_and_sent/src/features/workout/domain/workout_swap.dart';
 import 'package:forged_and_sent/src/features/workout/presentation/workout_page.dart';
+
+import 'event_ids.dart';
 
 /// The size the prototype reference screenshots were taken at.
 const Size phone = Size(390, 844);
@@ -103,10 +109,13 @@ class TestDayRepository extends MemoryDayRepository {
   bool get durable => true;
 
   @override
-  Future<RecordOutcome> record(CompletionEvent event) {
+  Future<RecordOutcome> record(
+    CompletionEvent event, {
+    bool alsoInState = false,
+  }) {
     saveAttempts++;
     if (failWrites) throw StateError('The test refused this save.');
-    return super.record(event);
+    return super.record(event, alsoInState: alsoInState);
   }
 }
 
@@ -131,6 +140,9 @@ class TestJournalRepository extends MemoryJournalRepository {
   /// at the screen while a save is on its way.
   Completer<void>? gate;
 
+  /// When set, a change is stored at once and its answer waits here.
+  Completer<void>? answerGate;
+
   @override
   bool get durable => true;
 
@@ -141,6 +153,7 @@ class TestJournalRepository extends MemoryJournalRepository {
     if (gate != null) await gate!.future;
     if (failWrites) throw StateError('The test refused this save.');
     final outcome = await super.apply(change);
+    await answerGate?.future;
     if (throwAfterStoring) throw StateError('The answer was lost.');
     return outcome;
   }
@@ -164,6 +177,35 @@ class TestWorkoutRepository extends MemoryWorkoutRepository {
   /// goes on.
   bool failSingleSessionReads = false;
 
+  /// When true, a workout cannot be followed by its id.
+  bool failReadsById = false;
+
+  @override
+  Stream<WorkoutSession?> watchSessionById(String sessionId) => failReadsById
+      ? Stream<WorkoutSession?>.error(StateError('The test refused this read.'))
+      : super.watchSessionById(sessionId);
+
+  /// When true, the plan cannot be read.
+  bool failPlanReads = false;
+
+  @override
+  Future<WorkoutPlan?> readPlan(String ownerId) async {
+    if (failPlanReads) throw StateError('The test refused this read.');
+    await planGate?.future;
+    return super.readPlan(ownerId);
+  }
+
+  @override
+  Stream<WorkoutPlan?> watchPlan(String ownerId) => failPlanReads
+      ? Stream<WorkoutPlan?>.error(StateError('The test refused this read.'))
+      : super.watchPlan(ownerId).asyncMap((WorkoutPlan? plan) async {
+          await planGate?.future;
+          return plan;
+        });
+
+  /// When set, reading the plan waits here, as behind a slow disk.
+  Completer<void>? planGate;
+
   Completer<void>? _held;
 
   /// From now on a change to a set waits, as it would behind a slow disk,
@@ -176,6 +218,17 @@ class TestWorkoutRepository extends MemoryWorkoutRepository {
     _held = null;
   }
 
+  /// Fills in the set [setId] and finishes [sessionId] in the store itself,
+  /// ahead of every change that waits ([hold]).
+  Future<FinishOutcome> finishAheadOfHeld(
+    String setId,
+    String sessionId,
+    DateTime now,
+  ) async {
+    await super.setReps(setId, 5);
+    return super.finishSession(sessionId, now);
+  }
+
   @override
   bool get durable => true;
 
@@ -183,12 +236,30 @@ class TestWorkoutRepository extends MemoryWorkoutRepository {
   /// after it are stored again.
   bool failNextWrite = false;
 
-  void _refuse() {
-    if (failWrites || failNextWrite) {
+  /// When true, every change to what a set holds throws, and nothing else.
+  bool failSets = false;
+
+  void _refuse({bool set = false}) {
+    if (failWrites || failNextWrite || (set && failSets)) {
       failNextWrite = false;
       throw StateError('The test refused this save.');
     }
   }
+
+  /// Discards [session] in the store itself, ahead of every change that
+  /// waits ([hold]).
+  Future<DiscardOutcome> discardAheadOfHeld(
+    WorkoutSession session,
+    WeekSeen seen,
+  ) => super.discardSession(session.id, seen: seen);
+
+  @override
+  Stream<List<WorkoutSession>> watchSessionsOn(String ownerId, LocalDate day) =>
+      failSessionReads
+      ? Stream<List<WorkoutSession>>.error(
+          StateError('The test refused this read.'),
+        )
+      : super.watchSessionsOn(ownerId, day);
 
   @override
   Stream<WorkoutSession?> watchSession(String ownerId, LocalDate day) =>
@@ -205,6 +276,67 @@ class TestWorkoutRepository extends MemoryWorkoutRepository {
   }
 
   @override
+  Future<WorkoutSession?> readSessionById(String sessionId) async {
+    if (failSessionReads) throw StateError('The test refused this read.');
+    return super.readSessionById(sessionId);
+  }
+
+  @override
+  Future<bool> changeWeekOrder(
+    String ownerId,
+    LocalDate monday,
+    WeekOrder? Function(WeekOrder? stored, Map<LocalDate, String> started)
+    change, {
+    required WeekSeen seen,
+  }) async {
+    await _held?.future;
+    _refuse();
+    if (failWeekOrderWrites || failNextWeekOrderWrite) {
+      failNextWeekOrderWrite = false;
+      throw StateError('The test refused this save.');
+    }
+    final stored = await super.changeWeekOrder(
+      ownerId,
+      monday,
+      change,
+      seen: seen,
+    );
+    if (stored) weekOrderWrites++;
+    return stored;
+  }
+
+  /// How many changes of a week's order the store took.
+  int weekOrderWrites = 0;
+
+  /// Stores [order] in the store itself, ahead of every change that waits
+  /// ([hold]).
+  Future<bool> orderAheadOfHeld(
+    String ownerId,
+    LocalDate monday,
+    WorkoutPlan plan,
+    WeekOrder order, {
+    Iterable<WorkoutSession?> sessions = const <WorkoutSession?>[],
+  }) => super.changeWeekOrder(
+    ownerId,
+    monday,
+    (_, _) => order,
+    seen: WeekSeen(plan, null, started: startedDays(sessions)),
+  );
+
+  /// Starts [session] in the store itself, ahead of every change that waits
+  /// ([hold]).
+  Future<WorkoutSession> startAheadOfHeld(NewSession session) =>
+      super.startSession(session);
+
+  /// When true, the order of a week's days cannot be stored; everything
+  /// else can.
+  bool failWeekOrderWrites = false;
+
+  /// When true, the next write of a week's order fails, and the ones after
+  /// it are stored again.
+  bool failNextWeekOrderWrite = false;
+
+  @override
   Future<WorkoutSession> startSession(NewSession session) async {
     _refuse();
     return super.startSession(session);
@@ -213,7 +345,7 @@ class TestWorkoutRepository extends MemoryWorkoutRepository {
   @override
   Future<void> setReps(String setId, int? reps) async {
     await _held?.future;
-    _refuse();
+    _refuse(set: true);
     return super.setReps(setId, reps);
   }
 
@@ -221,30 +353,38 @@ class TestWorkoutRepository extends MemoryWorkoutRepository {
   /// [failWrites]: a finish fails when the day's box cannot be checked,
   /// which the day store decides.
   @override
-  Future<FinishOutcome> finishSession(String sessionId, DateTime now) async {
+  Future<FinishOutcome> finishSession(
+    String sessionId,
+    DateTime now, {
+    bool restDay = false,
+  }) async {
     await _held?.future;
-    return super.finishSession(sessionId, now);
+    return super.finishSession(sessionId, now, restDay: restDay);
   }
 
   @override
   Future<void> setWeight(String setId, double? weightLb) async {
     await _held?.future;
-    _refuse();
+    _refuse(set: true);
     return super.setWeight(setId, weightLb);
   }
 
   @override
   Future<void> setTicked(String setId, {required bool ticked}) async {
     await _held?.future;
-    _refuse();
+    _refuse(set: true);
     return super.setTicked(setId, ticked: ticked);
   }
 
   @override
-  Future<bool> addSet(String exerciseId, {required String setId}) async {
+  Future<bool> addSet(
+    String exerciseId, {
+    required String setId,
+    bool warmUp = false,
+  }) async {
     await _held?.future;
     _refuse();
-    return super.addSet(exerciseId, setId: setId);
+    return super.addSet(exerciseId, setId: setId, warmUp: warmUp);
   }
 
   @override
@@ -257,10 +397,34 @@ class TestWorkoutRepository extends MemoryWorkoutRepository {
   /// Discarding waits behind a slow disk, and is refused by [failWrites],
   /// like a change to a set.
   @override
-  Future<bool> discardSession(String sessionId) async {
+  Future<DiscardOutcome> discardSession(
+    String sessionId, {
+    required WeekSeen? seen,
+  }) async {
     await _held?.future;
     _refuse();
-    return super.discardSession(sessionId);
+    return super.discardSession(sessionId, seen: seen);
+  }
+
+  @override
+  Future<bool> swapExercise(
+    String exerciseId,
+    SwapLift lift, {
+    required String Function() newId,
+  }) async {
+    await _held?.future;
+    _refuse();
+    return super.swapExercise(exerciseId, lift, newId: newId);
+  }
+
+  @override
+  Future<bool> reorderExercises(
+    String sessionId,
+    List<String> exerciseIds,
+  ) async {
+    await _held?.future;
+    _refuse();
+    return super.reorderExercises(sessionId, exerciseIds);
   }
 
   @override
@@ -758,6 +922,16 @@ Future<AppHarness> relaunchApp(
   );
 }
 
+/// The ids given out so far for each store. A store that is started again
+/// goes on from them: the app never makes the same id twice.
+final Expando<_Ids> _ids = Expando<_Ids>();
+
+class _Ids {
+  int _issued = 0;
+
+  String next() => eid('e${++_issued}');
+}
+
 /// Starts the app on a screen of [size] and waits for it to settle.
 ///
 /// The app gets a [testStore], a clock fixed at [referenceTime] and event
@@ -788,7 +962,7 @@ Future<AppHarness> pumpApp(
     clock: clock ?? TestClock(),
     restAlerts: restAlerts,
   );
-  var issued = 0;
+  final ids = _ids[harness.store] ??= _Ids();
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
@@ -800,7 +974,7 @@ Future<AppHarness> pumpApp(
           devotionalRemindersProvider.overrideWithValue(
             remindersFor(reminders, storageFailed: storageFailed),
           ),
-        eventIdProvider.overrideWithValue(() => 'e${++issued}'),
+        eventIdProvider.overrideWithValue(ids.next),
         devotionalLibraryProvider.overrideWith(
           (ref) async => library ?? loadBundledLibrary(),
         ),
@@ -897,14 +1071,20 @@ final Finder lockedSummary = find.byKey(
   const ValueKey<String>('fs-workout-locked'),
 );
 
+/// A number box by where it stands on the page, not by its key, which is
+/// the set's own: the box keeps it when its exercise moves.
+Finder _numberBox(String place) => find.byWidgetPredicate(
+  (Widget widget) => widget is FsNumberField && widget.place == place,
+  description: 'the number box at $place',
+);
+
 /// The reps (or seconds) box of one set, by where its exercise and the set
 /// stand on the page, both from 0.
-Finder repsField(int exercise, int set) =>
-    find.byKey(ValueKey<String>('fs-reps-$exercise-$set'));
+Finder repsField(int exercise, int set) => _numberBox('fs-reps-$exercise-$set');
 
 /// The weight box of one set.
 Finder weightField(int exercise, int set) =>
-    find.byKey(ValueKey<String>('fs-weight-$exercise-$set'));
+    _numberBox('fs-weight-$exercise-$set');
 
 /// "Add set", under the rows of one exercise.
 Finder addSetButton(int exercise) =>
@@ -944,7 +1124,11 @@ Future<void> showOnWorkoutPage(WidgetTester tester, Finder finder) async {
 }
 
 /// Taps Start workout and answers the workout prayer with Amen.
-Future<void> startWorkout(WidgetTester tester) async {
+/// [beforeAmen] runs with the prayer open.
+Future<void> startWorkout(
+  WidgetTester tester, {
+  Future<void> Function()? beforeAmen,
+}) async {
   await tester.ensureVisible(startWorkoutButton);
   await tester.pumpAndSettle();
   await tester.tap(startWorkoutButton);
@@ -953,6 +1137,7 @@ Future<void> startWorkout(WidgetTester tester) async {
   // below the fold.
   await tester.ensureVisible(prayerAmenButton);
   await tester.pumpAndSettle();
+  await beforeAmen?.call();
   await tester.tap(prayerAmenButton);
   await tester.pumpAndSettle();
 }

@@ -2,14 +2,17 @@
 kind: decision
 decision_id: 2026-12-06-journal-sabbath-self-check
 title: Does his journal offer the Sabbath self-check "Be watchful", and can he share it?
-status: open
-decided_on:
+status: decided
+decided_on: 2026-12-26
 decided_by: maintainer
 recorded_from: the overnight run of 2026-12-06, drafting the rest of the journal as a proposed section of FNS-003
 affects: FNS-003, FNS-004
 supersedes: none
 atlas_item: c-journal-watch
 code: Journal-Q6
+option: B
+proposed_by: sfcsmithc-afk
+answer_number: 268
 ---
 
 ## Question
@@ -44,7 +47,9 @@ In no choice does the card count sleep, stress or anything else about his body, 
 
 ## Answer
 
-Not answered yet.
+**B.** As A, and a Share button that sends his saved answers through the phone share sheet, after he sees the exact text that will leave the app.
+
+Proposed by sfcsmithc-afk in [answer 268](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/268). Accepted by the maintainer on 2026-12-26.
 
 ## Consequences
 
@@ -55,3 +60,5 @@ This record does not decide what a Sabbath is beyond the plan's weekly rest day 
 ## Source
 
 FNS-003; FNS-004 ("Nothing about the body", the plan's rest day shown as "Sabbath"); Q7 and Q8 on the Decisions page; `AGENTS.md`; the prototype v254 (`WATCH_Q`, `openWatch`, `watchGuard`, `drawJournalTop` in `versions/app-v254.html` on branch `app/v241-bold`), described here and not decided. Written as an open record by the overnight run of 2026-12-06 (decisions D1 and D4 of 2026-12-05), branch `claude/contract-journal`.
+
+Recorded on 2026-12-26 by the workflow `decision-record.yml` from [answer 268](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/268), which sfcsmithc-afk posted and the maintainer accepted. It is decided only once the pull request that carries this change is merged.

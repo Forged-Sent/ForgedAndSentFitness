@@ -30,3 +30,5 @@ build/prototype-links/
 # started the emulator: never commit one, and never print one.
 tooling/firebase/node_modules/
 *-debug.log
+# Local Obsidian view, built afresh for CI and the site
+docs/architecture/FLUTTER-INVENTORY.md

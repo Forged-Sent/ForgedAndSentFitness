@@ -83,7 +83,7 @@ GoRouter buildFsRouter({
                         context.go(ShellDestinations.devotionalPath),
                     onOpenSettings: () =>
                         context.go(ShellDestinations.settingsPath),
-                    onOpenTrain: () => context.go(ShellDestinations.trainPath),
+                    onOpenTrain: () => _openTrain(context),
                     onNewJournalEntry: () =>
                         context.go(ShellDestinations.journalNewPath),
                   );
@@ -142,9 +142,16 @@ GoRouter buildFsRouter({
                       return TrainPage(
                         onOpenWorkout: (LocalDate day) =>
                             context.go(ShellDestinations.workoutPath(day.iso)),
+                        onOpenSession: (LocalDate day, String sessionId) =>
+                            context.go(
+                              ShellDestinations.sessionPath(day, sessionId),
+                            ),
                         onFinishWorkout: (FinishNowRequest request) =>
                             context.go(
-                              ShellDestinations.workoutPath(request.day.iso),
+                              ShellDestinations.sessionPath(
+                                request.day,
+                                request.sessionId,
+                              ),
                               extra: request,
                             ),
                       );
@@ -165,11 +172,17 @@ GoRouter buildFsRouter({
                           final day = LocalDate.parse(
                             state.pathParameters['day']!,
                           );
+                          final sessionId =
+                              state.uri.queryParameters['session'];
                           return WorkoutPage(
-                            // One page per day: its state never carries over
-                            // to another day's workout.
-                            key: ValueKey<String>('workout-${day.iso}'),
+                            // One page per day and workout: its state never
+                            // carries over to another workout.
+                            key: ValueKey<(String, String?)>((
+                              day.iso,
+                              sessionId,
+                            )),
                             day: day,
+                            sessionId: sessionId,
                             onBack: () =>
                                 context.go(ShellDestinations.trainPath),
                             // "Finish now" on Train's card, and only that.
@@ -177,8 +190,49 @@ GoRouter buildFsRouter({
                               final FinishNowRequest request => request,
                               _ => null,
                             },
+                            onWriteAbout: (AboutWorkout about) => context.go(
+                              ShellDestinations.writeAboutPath(
+                                day.iso,
+                                sessionId: sessionId,
+                              ),
+                              extra: about,
+                            ),
+                            wroteAboutIt: switch (state.extra) {
+                              final WroteAboutWorkout wrote => wrote,
+                              _ => null,
+                            },
                           );
                         },
+                        routes: <RouteBase>[
+                          // A new journal entry about the finished workout.
+                          // Under the workout, so that Back, Close and a
+                          // save all return to it, and an entry left open
+                          // on the Journal page is not touched.
+                          GoRoute(
+                            path: _writePath,
+                            name: _writePath,
+                            // The workout's day and title come with the tap,
+                            // never in the address. Without them there is
+                            // nothing to write about here.
+                            redirect:
+                                (BuildContext context, GoRouterState state) =>
+                                    state.extra is AboutWorkout
+                                    ? null
+                                    : _workoutLocation(state),
+                            builder:
+                                (BuildContext context, GoRouterState state) {
+                                  final workout = _workoutLocation(state);
+                                  return JournalEntryPage(
+                                    about: state.extra! as AboutWorkout,
+                                    onDone: () => context.go(workout),
+                                    onSaved: (String entryId) => context.go(
+                                      workout,
+                                      extra: WroteAboutWorkout(entryId),
+                                    ),
+                                  );
+                                },
+                          ),
+                        ],
                       ),
                     ],
                   ),
@@ -210,11 +264,11 @@ GoRouter buildFsRouter({
 }
 
 /// True when the page on top of this tab's stack will not let Back leave it:
-/// a `PopScope` there says so, as the journal's entry page does while a save
-/// or a delete is on its way. Returning the tab to its first page would
-/// close that page as surely as Back, so the tab tap waits as Back does. If
-/// it did not, a save that then failed would find no page to keep his words
-/// or to tell him.
+/// a `PopEntry` there says so, as the journal's entry page does while a save
+/// or a delete is on its way (`StayWhileBusy`). Returning the tab to its first
+/// page would close that page as surely as Back, so the tab tap waits as Back
+/// does. If it did not, a save that then failed would find no page to keep his
+/// words or to tell him.
 bool _topPageHoldsHim(GlobalKey<NavigatorState> tab) {
   Route<dynamic>? top;
   // Reads the top page and removes nothing: the test is true at once.
@@ -250,6 +304,33 @@ void openTodaysReading(GoRouter router) {
 
 /// The two pages of a journal entry, under the Journal page.
 const Set<String> _entryPaths = <String>{'new', 'entry/:entryId'};
+
+String _workoutLocation(GoRouterState state) => ShellDestinations.workoutPath(
+  state.pathParameters['day']!,
+  sessionId: state.uri.queryParameters['session'],
+);
+
+/// The page of a new journal entry about a finished workout, under it.
+const String _writePath = 'write';
+
+/// Opens Train from the Workout box on Today: Train's first page, unless he
+/// left an entry about a workout open there. That page stands in the way of
+/// nothing and holds words of his that are kept nowhere else, so he comes
+/// back to it instead, as a tap on the Train tab brings him.
+void _openTrain(BuildContext context) {
+  final shell = StatefulNavigationShell.of(context);
+  final train = ShellDestinations.all.indexOf(ShellDestinations.train);
+  Route<dynamic>? top;
+  shell.route.branches[train].navigatorKey.currentState?.popUntil((route) {
+    top = route;
+    return true;
+  });
+  if (top?.settings.name == _writePath) {
+    shell.goBranch(train);
+  } else {
+    context.go(ShellDestinations.trainPath);
+  }
+}
 
 /// The Journal page at [location], with its two entry pages under it:
 /// `new` and `entry/:entryId`. [path] is this route's own path segment.
