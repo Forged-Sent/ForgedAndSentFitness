@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../design/fs_hero_header.dart';
 import '../design/fs_icons.dart';
+import '../core/local_date.dart';
 
 /// One of the six top-level pages.
 @immutable
@@ -94,10 +95,24 @@ abstract final class ShellDestinations {
 
   /// The workout page of one local day, under Train. [isoDay] is the day as
   /// `YYYY-MM-DD`.
-  static String workoutPath(String isoDay) => '$trainPath/workout/$isoDay';
+  static String workoutPath(String isoDay, {String? sessionId}) =>
+      _withSession('$trainPath/workout/$isoDay', sessionId);
+
+  // The optional opaque id selects a workout. Never copy the title,
+  // journal contents or unrelated query parameters into a new location.
+  static String _withSession(String path, String? sessionId) =>
+      sessionId == null
+      ? path
+      : Uri(path: path, queryParameters: {'session': sessionId}).toString();
+
+  /// The page of one workout of [day] by its id: a day can hold more than
+  /// one.
+  static String sessionPath(LocalDate day, String sessionId) =>
+      workoutPath(day.iso, sessionId: sessionId);
 
   /// A new journal entry about the finished workout of that day.
-  static String writeAboutPath(String isoDay) => '${workoutPath(isoDay)}/write';
+  static String writeAboutPath(String isoDay, {String? sessionId}) =>
+      _withSession('${workoutPath(isoDay)}/write', sessionId);
 
   static const ShellDestination train = ShellDestination(
     label: 'Train',

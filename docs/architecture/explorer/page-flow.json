@@ -346,7 +346,7 @@
       "type": "decision",
       "label": "Reordering exercises: for that session only, and do the two lifts of a superset move as one?",
       "waitingOn": "maintainer-decision",
-      "detail": "Asked for on 2026-11-21. In an open record: A: that session only, a superset moves as one (Claude's pick). B: that session only, each lift alone. C: kept in the plan for later weeks.",
+      "detail": "Decided 2026-12-12: A, a new order holds for that session only, and the two lifts of a superset move together as one block; next week the plan's order comes back. The other choices were B, each lift moves alone and a split superset stops being one, and C, the new order kept in the plan for later weeks. Asked for on 2026-11-21.",
       "prompts": [
         "p17"
       ],
@@ -359,11 +359,27 @@
       ]
     },
     {
+      "id": "reorder-later-weeks",
+      "type": "decision",
+      "label": "Can he keep a new order of a workout's exercises for the same workout in later weeks, and when?",
+      "waitingOn": "maintainer-decision",
+      "detail": "From the maintainer's note with his answer to reorder. In an open record: A: after plan setup (FNS-007) is built, he can keep the order and the same workout opens in his order later; until then it holds for that session only (Claude's pick). B: built now, kept on the phone apart from his plan, with a schema change. C: never.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-12-keep-a-new-exercise-order-for-later-weeks.md",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-12-keep-a-new-exercise-order-for-later-weeks.md"
+        }
+      ]
+    },
+    {
       "id": "rest-day-activity",
       "type": "decision",
       "label": "What a rest-day activity is, and whether it checks a box on Today",
       "waitingOn": "maintainer-decision",
-      "detail": "Asked for on 2026-11-21. In an open record: A: the fourth day's workout or his own activity, and neither checks the box (Claude's pick). B: the same, and either checks the box. C: only the plan's optional fourth day.",
+      "detail": "Decided 2026-12-12: A, on the optional fourth day while it is off he can still start that day's workout, and on any rest day he can log his own activity in a few words; neither checks the Workout box, which stays \"Rest day\". The other choices were B, the same and either checks the box, and C, only the plan's optional fourth day.",
       "prompts": [
         "p17"
       ],
@@ -372,6 +388,40 @@
       "evidence": [
         {
           "path": "docs/decisions/2026-12-05-rest-day-activity.md"
+        }
+      ]
+    },
+    {
+      "id": "rest-day-note-schema",
+      "type": "decision",
+      "label": "Where the database change for a rest-day activity note goes, beside the S4a stack's versions",
+      "waitingOn": "maintainer-decision",
+      "detail": "The note of his own activity on a rest day needs a new schema version. In an open record: A: added once the S4a stack is merged, as version 7 (Claude's pick). B: added on main now as version 5, and the S4a stack renumbered. C: built on top of slice 4 as version 7, in the S4a stack.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-13-rest-day-note-schema-version.md",
+      "work": "An optional or extra activity on a rest day",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-13-rest-day-note-schema-version.md"
+        }
+      ]
+    },
+    {
+      "id": "rest-day-workout-on-his-account",
+      "type": "decision",
+      "label": "Whether a workout finished on a rest day, which checks no box, reaches his account in S4a",
+      "waitingOn": "maintainer-decision",
+      "detail": "S4a's design sends a finished workout only after its finish event is uploaded, and a rest day's workout has none. In an open record: A: it is sent like any finished workout, without waiting for an event (Claude's pick). B: it stays on the phone it was done on.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-13-rest-day-workout-on-his-account.md",
+      "work": "An optional or extra activity on a rest day",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-13-rest-day-workout-on-his-account.md"
         }
       ]
     },
@@ -775,7 +825,7 @@
       "type": "decision",
       "label": "The rest of Train: a proposed section of FNS-004, not approved",
       "waitingOn": "maintainer-approval",
-      "detail": "Proposed section of FNS-004 for what S3 left out of Train. Two questions of its own are open records: moving a day, and 'Ready to protect'; own workouts and 'New to the gym' share records with the workout page. Proposed without a question: the calendar strip and other weeks, where later days are read-only, an unfinished earlier workout can still be opened and only today's session can be started, and a volume chart from his own workouts. Plan setup is FNS-007 in #109, the alternate-day choice the open record on rest-day activity; the steps chart waits on c-steps, and the weight chart on whether the app records body weight at all (c-today). Approve the section or change it once they are answered.",
+      "detail": "Proposed section of FNS-004 for what S3 left out of Train. Two questions of its own are open records: moving a day, and 'Ready to protect'; own workouts and 'New to the gym' share records with the workout page. Proposed without a question: the calendar strip and other weeks, where later days are read-only, an unfinished earlier workout can still be opened and only today's session can be started, and a volume chart from his own workouts. Plan setup is FNS-007 in #109; what a rest day offers is decided (record 2026-12-05-rest-day-activity, A): the fourth day's workout is built, and the note of his own activity waits on the open record about its database version; the steps chart waits on c-steps, and the weight chart on whether the app records body weight at all (c-today). Approve the section or change it once they are answered.",
       "prompts": [
         "p17",
         "p15"
@@ -794,7 +844,7 @@
       "type": "decision",
       "label": "The rest of the workout page: a proposed section of FNS-004, not approved",
       "waitingOn": "maintainer-approval",
-      "detail": "Proposed section of FNS-004 for what S3 left out of the workout page. Eleven questions in it are open records: swaps, adding an exercise, warm-up sets, auto-fill, personal records, sharing a finished workout, weight advice, lift notes, pausing the clock, changing a finished workout, and whether the guidance speaks as a named coach. Proposed without a question: the warm-up and cool-down overview and a lift's history. Readiness and Stop · Pain are FNS-008 and the set timer FNS-009, proposed in #109; the after-workout ratings stay out, as FNS-004 was approved. Approve the section or change it once they are answered.",
+      "detail": "Proposed section of FNS-004 for what S3 left out of the workout page. Eleven questions in it are records, some still open: swaps (decided 2026-12-26), adding an exercise, warm-up sets, auto-fill, personal records, sharing a finished workout, weight advice, lift notes, pausing the clock, changing a finished workout, and whether the guidance speaks as a named coach. Proposed without a question: the warm-up and cool-down overview and a lift's history. Readiness and Stop · Pain are FNS-008 and the set timer FNS-009, proposed in #109; the after-workout ratings stay out, as FNS-004 was approved. Approve the section or change it once they are answered.",
       "prompts": [
         "p17",
         "p15"
@@ -831,7 +881,7 @@
       "type": "decision",
       "label": "When he swaps a lift, which reasons he may pick from",
       "waitingOn": "maintainer-decision",
-      "detail": "Three choices: alternates for equipment and low impact, with body areas left to plan setup; every reason the seed lists, body areas included, as the prototype; or no swap on the page. Session only in every choice; Stop · Pain's two outcomes stand.",
+      "detail": "Decided 2026-12-26: A, alternates for equipment and low impact, with body areas left to plan setup. The others were B, every reason the seed lists, body areas included, as the prototype; and C, no swap on the page. Session only in every choice; Stop · Pain's two outcomes stand.",
       "prompts": [
         "p17"
       ],
@@ -857,6 +907,57 @@
       "evidence": [
         {
           "path": "docs/decisions/2026-12-06-workout-add-exercise-and-own-workouts.md"
+        }
+      ]
+    },
+    {
+      "id": "swap-equipment-source",
+      "type": "decision",
+      "label": "Which equipment the swap list uses after the workout starts",
+      "waitingOn": "maintainer-decision",
+      "detail": "Keep the equipment at the start of the workout or read the current plan.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-30-swap-equipment-source.md",
+      "family": "Workout area (FNS-004 sections, FNS-020): questions open in the proposal",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-30-swap-equipment-source.md"
+        }
+      ]
+    },
+    {
+      "id": "swap-reps-and-time",
+      "type": "decision",
+      "label": "What a swapped lift's sets ask for when one is done for reps and the other for time",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: such a lift is not offered; it is offered with the plan's words, as the prototype; or its sets ask for a time or reps of their own.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-15-swap-between-reps-and-time.md",
+      "family": "Workout area (FNS-004 sections, FNS-020): questions open in the proposal",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-15-swap-between-reps-and-time.md"
+        }
+      ]
+    },
+    {
+      "id": "swapped-from-schema",
+      "type": "decision",
+      "label": "Where the database change for \"Swapped from ...\" goes, beside the S4a versions",
+      "waitingOn": "maintainer-decision",
+      "detail": "Three choices: after the S4a stack, as version 7; on main now, renumbering the stack; or on top of its slice 4.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-15-swapped-from-schema-version.md",
+      "family": "Workout area (FNS-004 sections, FNS-020): questions open in the proposal",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-15-swapped-from-schema-version.md"
         }
       ]
     },
@@ -983,8 +1084,8 @@
       "id": "c-train-move",
       "type": "decision",
       "label": "Whether he can move a day's workout to another day of the week",
-      "waitingOn": "maintainer-decision",
-      "detail": "Three choices: trade two days of this week, never his rest day, with Reset week; no moving, only plan setup; or moves into next week too.",
+      "waitingOn": "maintainer-approval",
+      "detail": "Decided 2026-12-26, choice A: he can trade two days of this week, never his weekly rest day, and Reset week puts the plan back. Built on branch claude/train-trade-two-days; its pull request waits for review.",
       "prompts": [
         "p17"
       ],
@@ -3513,13 +3614,35 @@
           ]
         },
         {
-          "label": "An optional or extra activity on a rest day",
+          "label": "The optional fourth day's workout, started the quiet way while the day is off",
+          "state": "built",
+          "source": "mobile/lib/src/features/workout/presentation/train_page.dart",
+          "work": [
+            "An optional or extra activity on a rest day"
+          ],
+          "tests": [
+            {
+              "path": "mobile/test/features/workout/rest_day_workout_test.dart",
+              "contains": "the card still says \"Rest day\", and a small button under"
+            },
+            {
+              "path": "mobile/test/features/workout/rest_day_workout_test.dart",
+              "contains": "he starts it the quiet way, through the prayer, and"
+            },
+            {
+              "path": "mobile/test/features/workout/drift_workout_repository_test.dart",
+              "contains": "finish a rest day\\'s workout, close the database, reopen:"
+            }
+          ]
+        },
+        {
+          "label": "His own activity on a rest day, in a few words",
           "state": "remaining",
           "work": [
             "An optional or extra activity on a rest day"
           ],
           "blockedBy": [
-            "rest-day-activity"
+            "rest-day-note-schema"
           ]
         },
         {
@@ -3556,6 +3679,9 @@
         {
           "label": "Move day and reset week",
           "state": "remaining",
+          "work": [
+            "Trade two days of this week"
+          ],
           "blockedBy": [
             "c-train",
             "c-train-move"
@@ -3742,7 +3868,7 @@
       "group": "train",
       "availability": "implemented",
       "outcome": "Log sets, rest, and finish into a summary that stays.",
-      "gap": "Fixes named under its remaining items are ready to build. The rest alert and three additions to the contract await approval, 28 names' weight settings await a decision, and it has never run on a phone. Swaps, warm-ups, coaching and history are not built.",
+      "gap": "Fixes named under its remaining items are ready to build. The rest alert and three additions to the contract await approval, 28 names' weight settings await a decision, and it has never run on a phone. Warm-ups, coaching and history are not built.",
       "nextAction": "Answer the open record 'Which doubtful names change their weight setting?' (2026-12-05): Band Pull-Apart is the one a pilot man meets, from plan day 57.",
       "waitingOn": "maintainer-decision",
       "items": [
@@ -4089,12 +4215,35 @@
         },
         {
           "label": "Reorder exercises",
-          "state": "remaining",
+          "state": "built",
+          "source": "mobile/lib/src/features/workout/domain/exercise_order.dart",
           "work": [
             "Reorder exercises within a workout"
           ],
+          "tests": [
+            {
+              "path": "mobile/test/features/workout/exercise_order_test.dart",
+              "contains": "the superset moves as one block, in its own order"
+            },
+            {
+              "path": "mobile/test/features/workout/workout_page_test.dart",
+              "contains": "a screen reader moves an exercise with Move up and Move"
+            },
+            {
+              "path": "mobile/test/features/workout/workout_page_test.dart",
+              "contains": "he drags an exercise by its handle to another place"
+            },
+            {
+              "path": "mobile/test/features/workout/drift_workout_repository_test.dart",
+              "contains": "reorder the exercises, close the database, reopen"
+            }
+          ]
+        },
+        {
+          "label": "Keep a new order of the exercises for later weeks",
+          "state": "remaining",
           "blockedBy": [
-            "reorder"
+            "reorder-later-weeks"
           ]
         },
         {
@@ -4138,11 +4287,34 @@
           ]
         },
         {
-          "label": "Swaps",
+          "label": "Swap a lift for this session",
+          "state": "built",
+          "blockedBy": [
+            "c-workout-swaps",
+            "swap-equipment-source",
+            "swap-reps-and-time"
+          ],
+          "note": "Choice A of the record, decided on 2026-12-26. The line \"Swapped from ...\" is not built.",
+          "work": [
+            "Swap a lift for this session"
+          ],
+          "tests": [
+            {
+              "path": "mobile/test/features/workout/workout_swap_test.dart",
+              "contains": "picking one puts it in the lift\\'s place and stores it; the "
+            },
+            {
+              "path": "mobile/test/features/workout/workout_alternates_test.dart",
+              "contains": "no body area and no discomfort is ever a reason"
+            }
+          ]
+        },
+        {
+          "label": "\"Swapped from ...\" on a swapped lift",
           "state": "remaining",
           "blockedBy": [
-            "c-workout",
-            "c-workout-swaps"
+            "c-workout-swaps",
+            "swapped-from-schema"
           ]
         },
         {
@@ -4325,7 +4497,7 @@
           "evidence": [
             {
               "path": "mobile/lib/src/features/workout/presentation/workout_page.dart",
-              "contains": "label: 'Pray, then train'"
+              "contains": "v254's words for it (decision Q1)"
             }
           ]
         },
