@@ -260,6 +260,26 @@ void main() {
     },
   );
 
+  testWidgets('an owner switch hides an open return confirmation', (
+    tester,
+  ) async {
+    final first = testStore(settings: _SitOutSettings());
+    final second = _anotherOwner(first);
+    final clock = TestClock(_morning(_date));
+    await pumpApp(tester, store: first, clock: clock);
+    await _startSitOut(tester);
+    await _tapControl(tester, _return);
+    expect(_returnConfirm, findsOneWidget);
+    expect(find.textContaining('two starts in 90 days'), findsOneWidget);
+    await pumpApp(tester, store: second, clock: clock);
+    expect(_returnConfirm, findsNothing);
+    expect(find.textContaining('two starts in 90 days'), findsNothing);
+    await tapVisible(tester, find.text('CLOSE'));
+    expect(find.byType(FsDialog), findsNothing);
+    expect((await _history(tester, first)).spans.single.returnedOn, isNull);
+    expect((await _history(tester, second)).spans, isEmpty);
+  });
+
   testWidgets('an owner switch discards a queued confirmation', (tester) async {
     final settings = _SitOutSettings()..saveGate = Completer<void>();
     final first = testStore(settings: settings);

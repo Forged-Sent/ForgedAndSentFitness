@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../app/local_store.dart';
 import '../../../core/date_text.dart';
 import '../../../core/local_date.dart';
 import '../../../design/fs_button.dart';
@@ -39,6 +40,7 @@ class _SitOutControlState extends ConsumerState<SitOutControl> {
       final confirmed = await showFsDialog<bool>(
         context,
         builder: (_) => _SitOutConfirmation(
+          store: shown.store,
           day: day,
           active: active,
           durable: shown.durable,
@@ -159,19 +161,34 @@ class _SitOutControlState extends ConsumerState<SitOutControl> {
   }
 }
 
-class _SitOutConfirmation extends StatelessWidget {
+class _SitOutConfirmation extends ConsumerWidget {
   const _SitOutConfirmation({
+    required this.store,
     required this.day,
     this.active,
     required this.durable,
   });
 
+  final LocalStore store;
   final LocalDate day;
   final SitOutSpan? active;
   final bool durable;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    // This route can outlive the Today page that opened it.
+    if (!identical(ref.watch(localStoreProvider), store)) {
+      return FsDialog(
+        title: 'Page changed',
+        children: const [],
+        actions: [
+          FsButton(
+            label: 'Close',
+            onPressed: () => Navigator.of(context).pop(false),
+          ),
+        ],
+      );
+    }
     final body = FsText.body.copyWith(color: FsColors.of(context).text);
     final start = active;
     final last = day.addDays(sitOutDays - 1);

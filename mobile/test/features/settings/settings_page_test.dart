@@ -128,7 +128,18 @@ void main() {
       expect(tester.widget<FsBoxRow>(box('t_workout')).points, '+3 pts');
       expect(tester.widget<FsBoxRow>(box('t_steps')).points, '+1 pt');
       // Values per box only. Nothing adds them up.
-      expect(find.textContaining('WEEK'), findsNothing);
+      // Only the separate sit-out action can mention a week.
+      expect(
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is Text &&
+              (widget.data ?? widget.textSpan?.toPlainText() ?? '')
+                  .toUpperCase()
+                  .contains('WEEK') &&
+              widget.data != 'SIT OUT A WEEK',
+        ),
+        findsNothing,
+      );
       expect(find.textContaining('TOTAL'), findsNothing);
 
       // And off again hides them.
