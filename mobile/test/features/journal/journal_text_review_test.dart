@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forged_and_sent/src/app/local_store.dart';
+import 'package:forged_and_sent/src/design/fs_button.dart';
 import 'package:forged_and_sent/src/features/journal/domain/journal_entry.dart';
 import 'package:forged_and_sent/src/features/journal/presentation/journal_page.dart';
 import 'package:forged_and_sent/src/core/local_date.dart';
@@ -256,21 +257,38 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    final open = find.byKey(const ValueKey('fs-journal-review-text'));
+    final oldOpen = tester.widget<FsButton>(open).onPressed!;
     await tapVisible(
       tester,
       find.byKey(const ValueKey('fs-journal-review-text')),
     );
     expect(find.text('Private first store'), findsOneWidget);
+    final close = find.widgetWithText(FsButton, 'CLOSE');
+    final oldClose = tester.widget<FsButton>(close).onPressed!;
     container.updateOverrides([localStoreProvider.overrideWithValue(second)]);
     await tester.pumpAndSettle();
     expect(find.text('Private first store'), findsNothing);
-    expect(find.text('Private journal review'), findsNothing);
+    final heading = find.text('Private journal review');
+    expect(heading, findsNothing);
+    oldOpen();
+    await tester.pumpAndSettle();
+    final openedByOldControl = heading.evaluate().isNotEmpty;
+    if (openedByOldControl) await tapVisible(tester, close);
     await tapVisible(
       tester,
       find.byKey(const ValueKey('fs-journal-review-text')),
     );
     expect(find.text('Private first store'), findsNothing);
     expect(find.text('No saved entries yet.'), findsOneWidget);
+    oldClose();
+    await tester.pumpAndSettle();
+    expect(
+      (openedByOldControl, closedByOldControl: heading.evaluate().isEmpty),
+      (false, closedByOldControl: false),
+    );
+    await tapVisible(tester, close);
+    expect(heading, findsNothing);
     await tester.pumpWidget(const SizedBox());
     container.dispose();
   });

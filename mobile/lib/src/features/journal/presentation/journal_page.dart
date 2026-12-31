@@ -155,6 +155,11 @@ class _JournalPageState extends ConsumerState<JournalPage> {
     });
   }
 
+  void _setReviewing(LocalStore store, bool reviewing) {
+    if (!mounted || !identical(store, ref.read(localStoreProvider))) return;
+    setState(() => _reviewing = reviewing);
+  }
+
   @override
   Widget build(BuildContext context) {
     final store = ref.watch(localStoreProvider);
@@ -171,7 +176,7 @@ class _JournalPageState extends ConsumerState<JournalPage> {
       return _JournalTextReview(
         key: ObjectKey(store),
         store: store,
-        onClose: () => setState(() => _reviewing = false),
+        onClose: () => _setReviewing(store, false),
       );
     }
     final entries = ref.watch(journalEntriesProvider);
@@ -321,7 +326,7 @@ class _JournalPageState extends ConsumerState<JournalPage> {
                 child: FsButton.ghost(
                   key: const ValueKey<String>('fs-journal-review-text'),
                   label: 'Review journal text',
-                  onPressed: () => setState(() => _reviewing = true),
+                  onPressed: () => _setReviewing(store, true),
                 ),
               ),
             ],
