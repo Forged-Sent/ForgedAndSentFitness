@@ -13,6 +13,7 @@ code: Journal-Q6
 option: B
 proposed_by: sfcsmithc-afk
 answer_number: 268
+updated: FNS-003, FNS-004, P06
 ---
 
 ## Question

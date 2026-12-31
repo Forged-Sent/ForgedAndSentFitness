@@ -12,7 +12,10 @@ enum JournalSource {
   /// `2026-12-06-journal-write-about-a-workout`, choice A). The entry's
   /// question names the workout's day and title, and that is all it holds
   /// of the workout.
-  workout('workout');
+  workout('workout'),
+
+  /// A private Sabbath self-check.
+  watch('watch');
 
   const JournalSource(this.stored);
 
@@ -23,6 +26,19 @@ enum JournalSource {
     (source) => source.stored == stored,
     orElse: () => throw FormatException('Not a journal source', stored),
   );
+}
+
+/// The instant and civil fields of a journal action, captured together
+/// before waiting on storage or a later retry.
+class JournalMoment {
+  JournalMoment.capture(DateTime local)
+    : utc = local.toUtc(),
+      offset = local.timeZoneOffset,
+      day = LocalDate.of(local);
+
+  final DateTime utc;
+  final Duration offset;
+  final LocalDate day;
 }
 
 /// The rules for what a man may save as an entry's text.
@@ -342,6 +358,31 @@ class JournalChange {
     Set<String>? knownChanges,
     int? baseRevision,
     Set<JournalTag>? tags,
+  }) => JournalChange.saveAt(
+    id: id,
+    ownerId: ownerId,
+    entryId: entryId,
+    text: text,
+    source: source,
+    at: JournalMoment.capture(at),
+    prompt: prompt,
+    knownChanges: knownChanges,
+    baseRevision: baseRevision,
+    tags: tags,
+  );
+
+  /// Saves using the civil day and offset already captured by the caller.
+  factory JournalChange.saveAt({
+    required String id,
+    required String ownerId,
+    required String entryId,
+    required String text,
+    required JournalSource source,
+    required JournalMoment at,
+    String prompt = '',
+    Set<String>? knownChanges,
+    int? baseRevision,
+    Set<JournalTag>? tags,
   }) {
     final clean = JournalText.clean(text);
     if (clean == null) {
@@ -355,9 +396,9 @@ class JournalChange {
       ownerId: ownerId,
       entryId: entryId,
       kind: JournalChangeKind.save,
-      atUtc: at.toUtc(),
-      utcOffset: at.timeZoneOffset,
-      day: LocalDate.of(at),
+      atUtc: at.utc,
+      utcOffset: at.offset,
+      day: at.day,
       text: clean,
       source: source,
       prompt: prompt,

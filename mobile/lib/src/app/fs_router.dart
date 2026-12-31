@@ -6,6 +6,7 @@ import '../design/fs_shell.dart';
 import '../features/devotional/presentation/devotional_page.dart';
 import '../features/journal/presentation/journal_entry_page.dart';
 import '../features/journal/presentation/journal_page.dart';
+import '../features/journal/presentation/self_check_page.dart';
 import '../features/settings/presentation/settings_page.dart';
 import '../features/today/presentation/today_page.dart';
 import '../features/workout/presentation/train_page.dart';
@@ -332,6 +333,7 @@ GoRoute _journalRoute({
               ? ShellDestinations.journalNewPath
               : '$location/new',
         ),
+        onSelfCheck: () => context.go('$location/be-watchful'),
         onOpenEntry: (String entryId) =>
             context.go('$location/entry/${Uri.encodeComponent(entryId)}'),
       );
@@ -342,6 +344,11 @@ GoRoute _journalRoute({
         builder: (BuildContext context, GoRouterState state) {
           return JournalEntryPage(onDone: () => context.go(location));
         },
+      ),
+      GoRoute(
+        path: 'be-watchful',
+        builder: (context, state) =>
+            SelfCheckPage(onDone: () => context.go(location)),
       ),
       GoRoute(
         path: 'entry/:entryId',

@@ -11,10 +11,12 @@ import '../../../design/fs_card.dart';
 import '../../../design/fs_hero_header.dart';
 import '../../../design/fs_label_caps.dart';
 import '../../../design/fs_page_bar.dart';
+import '../../../design/fs_section_head.dart';
 import '../../../design/fs_tokens.dart';
 import '../../../design/fs_typography.dart';
 import '../domain/journal_entry.dart';
 import '../domain/on_this_day.dart';
+import '../domain/self_check.dart';
 import 'journal_view_model.dart';
 
 /// How many characters of an entry the list shows before "…". The
@@ -59,6 +61,7 @@ class JournalPage extends ConsumerStatefulWidget {
     required this.onBack,
     required this.onNewEntry,
     required this.onOpenEntry,
+    this.onSelfCheck,
   });
 
   /// Where Back goes. Null on the Walk tab, where this is the tab's first
@@ -66,6 +69,7 @@ class JournalPage extends ConsumerStatefulWidget {
   final VoidCallback? onBack;
   final VoidCallback onNewEntry;
   final ValueChanged<String> onOpenEntry;
+  final VoidCallback? onSelfCheck;
 
   @override
   ConsumerState<JournalPage> createState() => _JournalPageState();
@@ -180,6 +184,13 @@ class _JournalPageState extends ConsumerState<JournalPage> {
             _JournalView.prayingFor => JournalPrayers.prayingFor(owned),
             _JournalView.answered => JournalPrayers.answered(owned),
           };
+    final sabbath = ref.watch(sabbathTodayProvider);
+    final showSelfCheck =
+        widget.onSelfCheck != null &&
+        sabbath &&
+        owned != null &&
+        !entries.isLoading &&
+        _view == _JournalView.entries;
     final anniversary = _view == _JournalView.entries && owned != null
         ? onThisDay(owned, today)
         : null;
@@ -210,6 +221,18 @@ class _JournalPageState extends ConsumerState<JournalPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
+              if (showSelfCheck) ...[
+                const SizedBox(height: FsSpacing.heroGap),
+                _SelfCheckCard(
+                  done: SelfCheck.doneOn(owned, today),
+                  durable: durable,
+                  onStart: () {
+                    if (identical(store, ref.read(localStoreProvider))) {
+                      widget.onSelfCheck?.call();
+                    }
+                  },
+                ),
+              ],
               Align(
                 alignment: Alignment.centerLeft,
                 child: FsButton.ghost(
@@ -483,6 +506,65 @@ class _OnThisDayCard extends StatelessWidget {
               onPressed: onRead,
             ),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+/// "Be watchful", at the top of the Journal page on his Sabbath: it opens
+/// the self-check, or says that today's is done.
+class _SelfCheckCard extends StatelessWidget {
+  const _SelfCheckCard({
+    required this.done,
+    required this.durable,
+    required this.onStart,
+  });
+
+  final bool done;
+  final bool durable;
+  final VoidCallback onStart;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = FsColors.of(context);
+    return FsCard(
+      key: const ValueKey<String>('fs-self-check-card'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          const FsSectionHead(title: 'Be watchful'),
+          const SizedBox(height: 8),
+          // Always in the tree, so a screen reader announces that it is done.
+          Semantics(
+            container: true,
+            liveRegion: true,
+            child: Text(
+              !done
+                  ? 'Three honest questions about your week. Only you can read '
+                        'your answers.'
+                  : durable
+                  ? 'Done today. Saved to your journal.'
+                  : 'Done today. It is not kept when the app closes.',
+              key: const ValueKey<String>('fs-self-check-state'),
+              style: FsText.body.copyWith(color: colors.text),
+            ),
+          ),
+          if (!done) ...<Widget>[
+            const SizedBox(height: 10),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Semantics(
+                container: true,
+                child: FsButton.mini(
+                  key: const ValueKey<String>('fs-self-check-start'),
+                  label: 'Start',
+                  semanticLabel: 'Start the Sabbath self-check',
+                  onPressed: onStart,
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );

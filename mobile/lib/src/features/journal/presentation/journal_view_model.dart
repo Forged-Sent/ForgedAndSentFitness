@@ -5,7 +5,12 @@ import '../../../core/clock.dart';
 import '../../../core/date_text.dart';
 import '../../../core/event_id.dart';
 import '../../../core/local_date.dart';
+import '../../workout/data/workout_library.dart' show workoutLibraryProvider;
+import '../../workout/domain/workout_plan.dart' show PlanDayKind;
+import '../../workout/presentation/workout_view_model.dart'
+    show storedPlanProvider;
 import '../domain/journal_entry.dart';
+import '../domain/self_check.dart';
 
 /// What every journal screen says where nothing is kept after the app
 /// closes (the web preview).
@@ -55,6 +60,28 @@ final journalHasEntryProvider = Provider.autoDispose.family<bool, String>((
       (entries.value?.any((entry) => entry.id == entryId) ?? false);
 });
 
+/// The weekly rest day of an active stored plan.
+final sabbathTodayProvider = Provider<bool>(
+  (ref) => ref.watch(sabbathOnProvider(ref.watch(todayDateProvider))),
+);
+
+final sabbathOnProvider = Provider.autoDispose.family<bool, LocalDate>((
+  ref,
+  day,
+) {
+  final storedPlan = ref.watch(storedPlanProvider);
+  final workoutLibrary = ref.watch(workoutLibraryProvider);
+  if (storedPlan.hasError ||
+      storedPlan.isLoading ||
+      workoutLibrary.hasError ||
+      workoutLibrary.isLoading)
+    return false;
+  final plan = storedPlan.value;
+  return plan != null &&
+      day.weekday == plan.restWeekday &&
+      workoutLibrary.value?.dayFor(plan, day).kind == PlanDayKind.rest;
+});
+
 /// Whether what he writes survives closing the app.
 final journalDurableProvider = Provider<bool>(
   (ref) => ref.watch(localStoreProvider).journal.durable,
@@ -71,6 +98,7 @@ String journalWhen(JournalEntry entry, LocalDate today) {
       : shortDate(entry.day);
   return switch (entry.source) {
     JournalSource.devotional => '$day · Devotional',
+    JournalSource.watch => '$day · Sabbath self-check',
     JournalSource.workout => '$day · Workout',
     JournalSource.pen =>
       entry.day == today ? '$day · ${clockTime(entry.createdAtLocal)}' : day,
@@ -314,6 +342,8 @@ enum EntrySave {
   separate,
 }
 
+enum SelfCheckSave { saved, failed, separate, confirmAnother }
+
 /// Saves and deletes from the entry page.
 class JournalActions {
   JournalActions(this._ref);
@@ -424,6 +454,63 @@ class JournalActions {
     } catch (_) {
       return EntrySave.failed;
     }
+  }
+
+  Future<void> _selfCheckTurn = Future<void>.value();
+
+  /// Serializes the fresh read and write for forms open on different tabs.
+  Future<SelfCheckSave> saveSelfCheck({
+    required LocalStore store,
+    required bool Function() isCurrent,
+    required String changeId,
+    required String entryId,
+    required String text,
+    required JournalMoment at,
+    required Set<String> knownChanges,
+    required bool confirmedAnother,
+  }) {
+    final result = _selfCheckTurn.then((_) async {
+      if (!_ref.mounted ||
+          !isCurrent() ||
+          !identical(store, _ref.read(localStoreProvider))) {
+        return SelfCheckSave.failed;
+      }
+      try {
+        final entries = await _ref.refresh(journalEntriesProvider.future);
+        if (!_ref.mounted ||
+            !isCurrent() ||
+            !identical(store, _ref.read(localStoreProvider))) {
+          return SelfCheckSave.failed;
+        }
+        if (!confirmedAnother &&
+            SelfCheck.doneOn(
+              entries.where((entry) => entry.id != entryId),
+              at.day,
+            )) {
+          return SelfCheckSave.confirmAnother;
+        }
+        final change = JournalChange.saveAt(
+          id: changeId,
+          ownerId: store.ownerId,
+          entryId: entryId,
+          text: text,
+          at: at,
+          source: JournalSource.watch,
+          prompt: SelfCheck.prompt,
+          knownChanges: knownChanges,
+        );
+        return switch (await store.journal.apply(change)) {
+          JournalOutcome.applied ||
+          JournalOutcome.duplicate => SelfCheckSave.saved,
+          JournalOutcome.entryGone ||
+          JournalOutcome.changedElsewhere => SelfCheckSave.separate,
+        };
+      } catch (_) {
+        return SelfCheckSave.failed;
+      }
+    });
+    _selfCheckTurn = result.then<void>((_) {});
+    return result;
   }
 
   /// Deletes the entry. True only when the transaction committed.
