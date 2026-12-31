@@ -284,20 +284,27 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
   // Overlap each viewport so variable-height rows cannot be skipped. Only the
   // label gets a key, keeping all number fields and their controllers intact.
   _SetTarget? _target;
+  // A lazy viewport can correct its offset during layout as more rows are
+  // measured. Only actual scrolls notify the controller. Track those so a
+  // user gesture cancels a jump, while a layout correction can settle.
+  int _scrollRevision = 0;
   void Function(Duration)? _afterFeed;
+  VoidCallback? _afterKeyboard;
+  _FailedSet? _visibleFailure;
 
   void _revealTarget(
     _SetTarget target,
     String sessionId,
     LocalStore store, {
-    double? selectedAt,
+    int? selectedAt,
+    bool reviewing = false,
   }) {
     var remaining = 300;
     var aligned = false;
     bool? forward;
     var reversed = false;
     WorkoutSession? checked;
-    double? lastOffset = selectedAt;
+    var expectedScroll = selectedAt ?? _scrollRevision;
     void advance(Duration _) {
       if (!mounted ||
           !_onScreen ||
@@ -319,12 +326,29 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
           !session.exercises.any((exercise) => exercise.id == target.id)) {
         return;
       }
-      if (!target.lift && !identical(session, checked)) {
-        final fixes = checkBeforeFinish(session).fixes;
-        if (!fixes.any((issue) => issue.setId == target.id)) {
+      final failure = target.failure;
+      if (failure != null) {
+        if (_visibleFailure != failure || !_unsaved.contains(failure.change)) {
+          return;
+        }
+        if (!identical(session, checked)) {
+          if (_firstFailedSet(session) != failure) return;
+          checked = session;
+        }
+      }
+      if (!target.lift && failure == null && !identical(session, checked)) {
+        // An optional review is navigation to this row, even if it was
+        // just completed elsewhere. Never fall back to a similar name.
+        final ready = reviewing
+            ? session.exercises.any(
+                (exercise) => exercise.sets.any((set) => set.id == target.id),
+              )
+            : checkBeforeFinish(
+                session,
+              ).fixes.any((issue) => issue.setId == target.id);
+        if (!ready) {
           // Finish read the stored changes directly. Resume on a fresh
           // snapshot instead of spinning or abandoning an edit in transit.
-          lastOffset ??= _scroll.position.pixels;
           _afterFeed = advance;
           return;
         }
@@ -332,7 +356,7 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
       }
       final position = _scroll.position;
       if (position.isScrollingNotifier.value ||
-          (lastOffset != null && (position.pixels - lastOffset!).abs() > 1))
+          expectedScroll != _scrollRevision)
         return;
       final heading = target.label.currentContext;
       final marker = heading?.findRenderObject();
@@ -342,13 +366,13 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
         // height. Align once more after layout unless he has scrolled away.
         if (!aligned) {
           aligned = true;
-          lastOffset = position.pixels;
+          expectedScroll = _scrollRevision;
           WidgetsBinding.instance
             ..addPostFrameCallback(advance)
             ..ensureVisualUpdate();
           return;
         }
-        if (target.lift && heading != null) {
+        if (heading != null) {
           final focus = Focus.of(heading)..requestFocus();
           if (!kIsWeb &&
               (defaultTargetPlatform == TargetPlatform.android ||
@@ -372,7 +396,7 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
         // start at the known beginning instead of guessing its direction.
         forward = true;
         position.jumpTo(position.minScrollExtent);
-        lastOffset = position.minScrollExtent;
+        expectedScroll = _scrollRevision;
         WidgetsBinding.instance
           ..addPostFrameCallback(advance)
           ..ensureVisualUpdate();
@@ -392,13 +416,15 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
       } else {
         position.jumpTo(next);
       }
-      lastOffset = next;
+      expectedScroll = _scrollRevision;
       WidgetsBinding.instance
         ..addPostFrameCallback(advance)
         ..ensureVisualUpdate();
     }
 
-    WidgetsBinding.instance.addPostFrameCallback(advance);
+    WidgetsBinding.instance
+      ..addPostFrameCallback(advance)
+      ..ensureVisualUpdate();
   }
 
   ModalRoute<dynamic>? _liftPickerRoute;
@@ -424,13 +450,74 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
       !_busy &&
       !_reordering;
 
+  _FailedSet? _firstFailedSet(WorkoutSession session) {
+    if (session.finished || !_unsaved.any(_isSetChange)) return null;
+    final failures = _writes.failures(session.id);
+    for (final exercise in session.exercises) {
+      for (final set in exercise.sets) {
+        for (final change in SetChange.of(set.id)) {
+          final attempt = failures[change];
+          if (attempt == null || !_unsaved.contains(change)) continue;
+          final field = change == SetChange.weight(set.id)
+              ? 'weight'
+              : change == SetChange.tick(set.id)
+              ? 'Done tick'
+              : exercise.measure == SetMeasure.seconds
+              ? 'seconds'
+              : 'reps';
+          return (
+            id: set.id,
+            attempt: attempt,
+            change: change,
+            label: exercise.measure == SetMeasure.tick
+                ? '${exercise.name} $field'
+                : '${exercise.name} ${exercise.labelOf(set)} $field',
+          );
+        }
+      }
+    }
+    return null;
+  }
+
+  void _goToFailedSet(WorkoutSession drawn, _FailedSet failure) {
+    if (!_canJump(drawn) || !_onScreen || !_scroll.hasClients) return;
+    final session = _session!;
+    if (!TickerMode.valuesOf(context).enabled ||
+        ModalRoute.isCurrentOf(context) == false ||
+        session.ownerId != widget.store.ownerId ||
+        _firstFailedSet(session) != failure) {
+      return;
+    }
+    FocusManager.instance.primaryFocus?.unfocus();
+    final target = _SetTarget(failure.id, failure: failure);
+    final store = widget.store;
+    void reveal() {
+      if (!identical(_target, target) ||
+          !_canJump(drawn) ||
+          !_scroll.hasClients) {
+        return;
+      }
+      final position = _scroll.position;
+      position.jumpTo(position.pixels);
+      _revealTarget(target, session.id, store, selectedAt: _scrollRevision);
+    }
+
+    final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
+    setState(() {
+      _afterFeed = null;
+      _target = target;
+      _afterKeyboard = keyboardOpen ? reveal : null;
+    });
+    if (!keyboardOpen) reveal();
+  }
+
   Future<void> _goToLift(WorkoutSession session) async {
     if (_pickingLift || !_onScreen || !_canJump(session)) return;
     _pickingLift = true;
     FocusManager.instance.primaryFocus?.unfocus();
     final store = widget.store;
     final provider = workoutViewModelProvider(_key);
-    double? selectedAt;
+    int? selectedAt;
     final id = await showFsDialog<String>(
       context,
       builder: (_) => Consumer(
@@ -456,7 +543,7 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
                 // Stop motion already in progress at selection. The reveal
                 // still yields to scrolling that starts after this tap.
                 position.jumpTo(position.pixels);
-                selectedAt = position.pixels;
+                selectedAt = _scrollRevision;
               }
               Navigator.of(dialog).pop(exerciseId);
             }
@@ -596,7 +683,10 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
     _writes.picks.addListener(_picksChanged);
     _writes.finishing.addListener(_finishingChanged);
     _writes.removing.addListener(_removingChanged);
-    _scroll.addListener(_checkTold);
+    _scroll.addListener(() {
+      _scrollRevision++;
+      _checkTold();
+    });
     _lifecycle;
     _listen();
     _opened = true;
@@ -1259,8 +1349,8 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
 
   // A root dialog can outlive the store that supplied the exercise names.
   // Hide its contents immediately and remove only this exact dialog route.
-  Future<bool?> _askBeforeFinish(LocalStore store, Widget question) =>
-      showFsDialog<bool>(
+  Future<T?> _askBeforeFinish<T>(LocalStore store, Widget question) =>
+      showFsDialog<T>(
         context,
         builder: (_) => Consumer(
           child: question,
@@ -1334,7 +1424,7 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
     // is his to say, wherever on the page he is and whatever is in its rows.
     final notMade = _writes.notMade(session);
     if (notMade.isNotEmpty) {
-      final keep = await _askBeforeFinish(
+      final keep = await _askBeforeFinish<bool>(
         store,
         _NotSwappedDialog(
           lifts: <({String has, String picked})>[
@@ -1353,28 +1443,23 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
       }
     }
     final check = checkBeforeFinish(session);
-    if (check.fixes.isNotEmpty) {
-      final fix = await _askBeforeFinish(
+    if (!check.clear) {
+      final reply = await _askBeforeFinish<_FinishReply>(
         store,
         _FinishCheckDialog(check: check),
       );
       if (!current()) return;
-      setState(() {
-        _busy = false;
-        _needsFixing = <String>{for (final issue in check.fixes) issue.setId};
-        _target = fix == true ? _SetTarget(check.fixes.first.setId) : null;
-      });
-      if (_target case final target?) _revealTarget(target, tappedOn, store);
-      return;
-    }
-    if (check.uncounted.isNotEmpty) {
-      final anyway = await _askBeforeFinish(
-        store,
-        _FinishCheckDialog(check: check),
-      );
-      if (!current()) return;
-      if (anyway != true) {
-        setState(() => _busy = false);
+      final hard = check.fixes.isNotEmpty;
+      if (hard || reply is! _FinishAnyway) {
+        final issue = reply is _ReviewSet ? reply.issue : null;
+        setState(() {
+          _busy = false;
+          _needsFixing = {for (final fix in check.fixes) fix.setId};
+          _target = issue == null ? null : _SetTarget(issue.setId);
+        });
+        if (_target case final target?) {
+          _revealTarget(target, tappedOn, store, reviewing: !hard);
+        }
         return;
       }
     }
@@ -1499,6 +1584,8 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
       _target = null;
       _afterFeed = null;
     }
+    if (view == null && _target?.failure != null) _target = null;
+    if (_target?.failure == null) _afterKeyboard = null;
     _checkTold();
     final alertsOff = ref.watch(restAlertsOffProvider).value ?? false;
     final alertsLate = ref.watch(restAlertsLateProvider).value ?? false;
@@ -1598,6 +1685,22 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
                 : session,
           );
     final reordering = _reordering && view.live && blocks.length > 1;
+    final failedSet = view.live && session != null && !reordering
+        ? _firstFailedSet(session)
+        : null;
+    _visibleFailure = failedSet;
+    if (_target?.failure case final targetFailure?) {
+      if (targetFailure != failedSet) {
+        _target = null;
+        _afterKeyboard = null;
+      }
+    }
+    if (_afterKeyboard != null &&
+        MediaQuery.viewInsetsOf(context).bottom == 0) {
+      final reveal = _afterKeyboard!;
+      _afterKeyboard = null;
+      WidgetsBinding.instance.addPostFrameCallback((_) => reveal());
+    }
 
     // Every row of the list has a key of its own. A line that comes or
     // goes above the set rows ("That did not save", "It is a new day")
@@ -1649,14 +1752,31 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
           color: colors.danger,
           live: true,
         ),
-      if (_unsaved.isNotEmpty)
-        _Notice(
-          workoutSaveFailedNotice,
-          key: const ValueKey<String>('fs-workout-save-failed'),
-          lineKey: _failedLine,
-          color: colors.danger,
-          live: true,
-        ),
+      // Keep the list slot when the last failed edit saves while a field
+      // is focused. Removing the slot can move the caret's lazy row.
+      Column(
+        key: const ValueKey<String>('fs-workout-save-recovery'),
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (_unsaved.isNotEmpty)
+            _Notice(
+              workoutSaveFailedNotice,
+              key: const ValueKey<String>('fs-workout-save-failed'),
+              lineKey: _failedLine,
+              color: colors.danger,
+              live: true,
+            ),
+          if (failedSet != null)
+            FsButton.ghost(
+              key: const ValueKey<String>('fs-workout-find-failed-set'),
+              label: 'Find set',
+              semanticLabel: 'Find ${failedSet.label}',
+              onPressed: _busy
+                  ? null
+                  : () => _goToFailedSet(session!, failedSet),
+            ),
+        ],
+      ),
       if (view.canStart && view.restDay) ...<Widget>[
         // The optional fourth day while it is off: the start is offered
         // quietly, with the app's small button, under one muted line.
@@ -2385,11 +2505,25 @@ class _NotSwappedDialog extends StatelessWidget {
   }
 }
 
+// Only the explicit confirmation can finish a session. A set selection
+// returns to editing, and a dismissal returns to the same scroll position.
+sealed class _FinishReply {
+  const _FinishReply();
+}
+
+class _FinishAnyway extends _FinishReply {
+  const _FinishAnyway();
+}
+
+class _ReviewSet extends _FinishReply {
+  const _ReviewSet(this.issue);
+  final SetIssue issue;
+}
+
 /// What the finish check found: sets that must be fixed first, or sets
 /// that will not be counted, which he may finish without. The prototype's
 /// `openFixes`, whose words are kept where every such set is blank.
 ///
-/// Pops with true for "Finish anyway"; anything else means go back.
 class _FinishCheckDialog extends StatelessWidget {
   const _FinishCheckDialog({required this.check});
 
@@ -2398,6 +2532,12 @@ class _FinishCheckDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = FsColors.of(context);
+    void answer(_FinishReply? reply) {
+      if (context.mounted && ModalRoute.of(context)?.isCurrent == true) {
+        Navigator.of(context).pop(reply);
+      }
+    }
+
     final hard = check.fixes.isNotEmpty;
     final list = hard ? check.fixes : check.uncounted;
     const shown = 8;
@@ -2430,18 +2570,18 @@ class _FinishCheckDialog extends StatelessWidget {
           FsButton(
             key: const ValueKey<String>('fs-finish-fix'),
             label: 'Fix it',
-            onPressed: () => Navigator.of(context).pop(true),
+            onPressed: () => answer(_ReviewSet(check.fixes.first)),
           )
         else ...<Widget>[
           FsButton.ghost(
             key: const ValueKey<String>('fs-finish-back'),
             label: 'Go back',
-            onPressed: () => Navigator.of(context).pop(false),
+            onPressed: () => answer(null),
           ),
           FsButton(
             key: const ValueKey<String>('fs-finish-anyway'),
             label: 'Finish anyway',
-            onPressed: () => Navigator.of(context).pop(true),
+            onPressed: () => answer(const _FinishAnyway()),
           ),
         ],
       ],
@@ -2452,13 +2592,24 @@ class _FinishCheckDialog extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         for (final issue in list.take(shown))
-          Padding(
-            padding: const EdgeInsets.only(top: 2),
-            child: Text(
-              '• ${issue.text}',
-              style: FsText.body.copyWith(color: colors.text),
+          if (!hard)
+            FsChevronRow(
+              key: ValueKey<String>('fs-review-set-${issue.setId}'),
+              title: '• ${issue.text}',
+              subtitle: '',
+              semanticLabel: 'Go to ${issue.text}',
+              emphasis: FsRowEmphasis.plain,
+              mark: FsRowMark.chevron,
+              onTap: () => answer(_ReviewSet(issue)),
+            )
+          else
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Text(
+                '• ${issue.text}',
+                style: FsText.body.copyWith(color: colors.text),
+              ),
             ),
-          ),
         if (list.length > shown)
           Padding(
             padding: const EdgeInsets.only(top: 2),

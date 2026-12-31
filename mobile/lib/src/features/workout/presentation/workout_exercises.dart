@@ -339,6 +339,14 @@ class _LiveExercise extends StatelessWidget {
           _Closed(
             closed: closed,
             child: _TickRow(
+              failure: target?.id == exercise.sets.first.id
+                  ? target?.failure
+                  : null,
+              marker:
+                  target?.id == exercise.sets.first.id &&
+                      target?.failure != null
+                  ? target?.label
+                  : null,
               index: index,
               exercise: exercise,
               onChanged: (bool ticked) => track(
@@ -365,6 +373,9 @@ class _LiveExercise extends StatelessWidget {
                 // keyboard focus and no screen-reader action.
                 removing: removing.contains(exercise.sets[i].id),
                 child: _SetRow(
+                  failure: target?.id == exercise.sets[i].id
+                      ? target?.failure
+                      : null,
                   marker:
                       target?.lift == false && target?.id == exercise.sets[i].id
                       ? target?.label
@@ -592,16 +603,50 @@ class _LastTimeLine extends StatelessWidget {
 /// One set: its number with last time's value under it, a box for reps or
 /// seconds, a box for the weight where the lift takes one, and a mark that
 /// fills once the set is logged. The prototype's `.setrow`.
+typedef _FailedSet = ({String id, String change, int attempt, String label});
+
 class _SetTarget {
-  _SetTarget(this.id, {this.lift = false});
+  _SetTarget(this.id, {this.lift = false, this.failure});
   final bool lift;
+  final _FailedSet? failure;
   final String id;
   final GlobalKey label = GlobalKey();
+}
+
+// Use the same focusable row label for Finish and Find set. The marker is
+// on the semantics node that receives the native event, not its parent.
+class _SetLanding extends StatelessWidget {
+  const _SetLanding({
+    required this.marker,
+    required this.failure,
+    required this.child,
+  });
+
+  final GlobalKey? marker;
+  final _FailedSet? failure;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final failed = failure;
+    if (marker == null) return child;
+    return Focus(
+      debugLabel: failed == null ? 'Selected workout set' : 'Failed set field',
+      skipTraversal: true,
+      child: Semantics(
+        key: marker,
+        container: true,
+        label: failed == null ? null : '${failed.label} did not save',
+        child: child,
+      ),
+    );
+  }
 }
 
 class _SetRow extends StatelessWidget {
   const _SetRow({
     required this.marker,
+    required this.failure,
     required this.exerciseIndex,
     required this.setIndex,
     required this.exercise,
@@ -621,6 +666,7 @@ class _SetRow extends StatelessWidget {
   final LastSet? previous;
 
   final GlobalKey? marker;
+  final _FailedSet? failure;
   final bool needsFixing;
   final ValueChanged<double?> onReps;
   final ValueChanged<double?> onWeight;
@@ -640,42 +686,49 @@ class _SetRow extends StatelessWidget {
       child: Row(
         children: <Widget>[
           SizedBox(
-            key: marker,
             width: _labelWidth,
             // The set's number and last time's value are one stop for a
             // screen reader; the two boxes after it name the set again.
-            child: Semantics(
-              container: true,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  // "SET" stays whole in this narrow column at the largest
-                  // text sizes, in smaller letters (decision Workout-Q21).
-                  FsWholeWords(
-                    label.toUpperCase(),
-                    semanticsLabel: label,
-                    style: FsWorkoutText.setLabel.copyWith(
-                      color: colors.textMuted,
-                    ),
-                    width: _labelWidth,
-                  ),
-                  if (before != null)
-                    Text(
-                      before.weightLb != null && before.weightLb! > 0
-                          ? '${loaded ? '' : '+'}'
-                                '${FsNumberField.format(before.weightLb)}'
-                                '×${before.reps}'
-                          : '${before.reps}',
-                      key: ValueKey<String>('fs-last-$exerciseIndex-$setIndex'),
-                      semanticsLabel:
-                          'Last time '
-                          '${_setText(before.reps, before.weightLb, loaded: loaded)}',
-                      style: FsWorkoutText.setPrevious.copyWith(
-                        color: colors.highlight,
+            child: _SetLanding(
+              marker: marker,
+              failure: failure,
+              child: Semantics(
+                container: marker == null,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    // "SET" stays whole in this narrow column at the largest
+                    // text sizes, in smaller letters (decision Workout-Q21).
+                    FsWholeWords(
+                      label.toUpperCase(),
+                      semanticsLabel: marker == null || failure != null
+                          ? label
+                          : '${exercise.name}, $label',
+                      style: FsWorkoutText.setLabel.copyWith(
+                        color: colors.textMuted,
                       ),
+                      width: _labelWidth,
                     ),
-                ],
+                    if (before != null)
+                      Text(
+                        before.weightLb != null && before.weightLb! > 0
+                            ? '${loaded ? '' : '+'}'
+                                  '${FsNumberField.format(before.weightLb)}'
+                                  '×${before.reps}'
+                            : '${before.reps}',
+                        key: ValueKey<String>(
+                          'fs-last-$exerciseIndex-$setIndex',
+                        ),
+                        semanticsLabel:
+                            'Last time '
+                            '${_setText(before.reps, before.weightLb, loaded: loaded)}',
+                        style: FsWorkoutText.setPrevious.copyWith(
+                          color: colors.highlight,
+                        ),
+                      ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -693,7 +746,9 @@ class _SetRow extends StatelessWidget {
                   ? '${set.target} ${set.target == '1' ? 'rep' : 'reps'}'
                   : 'reps',
               max: _maxReps,
-              invalid: needsFixing && !hasReps,
+              invalid:
+                  failure?.change == SetChange.reps(set.id) ||
+                  (needsFixing && !hasReps),
             ),
           ),
           const SizedBox(width: 6),
@@ -708,7 +763,9 @@ class _SetRow extends StatelessWidget {
                 hint: 'lb',
                 max: _maxWeightLb,
                 decimal: true,
-                invalid: needsFixing && set.weightLb == null,
+                invalid:
+                    failure?.change == SetChange.weight(set.id) ||
+                    (needsFixing && set.weightLb == null),
               ),
               WeightMode.optional => FsNumberField(
                 key: ValueKey<String>('fs-weight-${set.id}'),
@@ -720,6 +777,7 @@ class _SetRow extends StatelessWidget {
                     'for bodyweight only. Do not enter your body weight.',
                 hint: '+ added',
                 max: _maxAddedWeightLb,
+                invalid: failure?.change == SetChange.weight(set.id),
                 decimal: true,
               ),
               WeightMode.none => Text(
@@ -782,11 +840,15 @@ class _LoggedMark extends StatelessWidget {
 class _TickRow extends StatelessWidget {
   const _TickRow({
     required this.index,
+    required this.marker,
+    required this.failure,
     required this.exercise,
     required this.onChanged,
   });
 
   final int index;
+  final GlobalKey? marker;
+  final _FailedSet? failure;
   final SessionExercise exercise;
   final ValueChanged<bool> onChanged;
 
@@ -800,10 +862,14 @@ class _TickRow extends StatelessWidget {
         children: <Widget>[
           SizedBox(
             width: 58,
-            child: Text(
-              'DONE?',
-              semanticsLabel: 'Done?',
-              style: FsWorkoutText.setLabel.copyWith(color: colors.textMuted),
+            child: _SetLanding(
+              marker: marker,
+              failure: failure,
+              child: Text(
+                'DONE?',
+                semanticsLabel: 'Done?',
+                style: FsWorkoutText.setLabel.copyWith(color: colors.textMuted),
+              ),
             ),
           ),
           Semantics(
@@ -818,7 +884,11 @@ class _TickRow extends StatelessWidget {
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(FsRadius.base),
                 side: BorderSide(
-                  color: ticked ? colors.accent : colors.hairline,
+                  color: failure != null
+                      ? colors.danger
+                      : ticked
+                      ? colors.accent
+                      : colors.hairline,
                 ),
               ),
               clipBehavior: Clip.antiAlias,
