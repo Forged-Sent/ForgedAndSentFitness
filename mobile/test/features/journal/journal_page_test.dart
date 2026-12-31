@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:forged_and_sent/src/app/local_store.dart';
 import 'package:forged_and_sent/src/design/fs_button.dart';
 import 'package:forged_and_sent/src/design/fs_hero_header.dart';
+import 'package:forged_and_sent/src/design/fs_page_bar.dart';
 import 'package:forged_and_sent/src/design/fs_shell.dart';
 import 'package:forged_and_sent/src/features/journal/domain/journal_entry.dart';
 import 'package:forged_and_sent/src/features/journal/presentation/journal_entry_page.dart';
@@ -831,6 +832,116 @@ void main() {
       await openTab(tester, 'Walk');
       expect(_message(tester), JournalEntryText.failed);
       expect(_typed(tester), 'Slow to save, then refused.');
+    });
+
+    for (final deletes in <bool>[false, true]) {
+      testWidgets('a ${deletes ? 'delete' : 'change'} stored after he went to '
+          'another tab does not take him away from there', (tester) async {
+        final journal = TestJournalRepository();
+        final app = await pumpApp(tester, store: testStore(journal: journal));
+        await _seed(
+          tester,
+          app.store,
+          'j1',
+          'As it was.',
+          at: DateTime(2026, 11, 9, 18),
+        );
+        await openTab(tester, 'Walk');
+        await tester.tap(_row('j1'));
+        await tester.pumpAndSettle();
+        journal.gate = Completer<void>();
+        if (deletes) {
+          await tapVisible(tester, entryDelete);
+          await tapVisible(tester, entryDelete);
+        } else {
+          await typeInto(tester, entryBox, 'As it is.');
+          await tapVisible(tester, entrySave);
+        }
+        await openTab(tester, 'Today');
+        journal.gate!.complete();
+        journal.gate = null;
+        await tester.pumpAndSettle();
+        expect(find.byType(TodayPage), findsOneWidget);
+        expect(
+          (await app.savedJournal(tester)).map((entry) => entry.text),
+          deletes ? isEmpty : <String>['As it is.'],
+        );
+
+        // The page he left has nothing more to say, and goes.
+        await openTab(tester, 'Walk');
+        expect(find.byType(JournalEntryPage), findsNothing);
+        expect(find.byType(JournalPage), findsOneWidget);
+      });
+    }
+
+    testWidgets('Back while a slow save waits, after the entry was deleted on '
+        'the other tab, does not lose the words that save is refused', (
+      tester,
+    ) async {
+      final journal = TestJournalRepository();
+      final app = await pumpApp(tester, store: testStore(journal: journal));
+      await _seed(
+        tester,
+        app.store,
+        'j1',
+        'As both pages opened it.',
+        at: DateTime(2026, 11, 9, 18),
+      );
+      await openTab(tester, 'Walk');
+      await tester.tap(_row('j1'));
+      await tester.pumpAndSettle();
+      await typeInto(tester, entryBox, 'Typed on the Walk tab.');
+      final gate = journal.gate = Completer<void>();
+      await tapVisible(tester, entrySave);
+      journal.gate = null;
+
+      await openTab(tester, 'Today');
+      await openJournal(tester);
+      await tester.tap(_row('j1'));
+      await tester.pumpAndSettle();
+      await tapVisible(tester, entryDelete);
+      await tapVisible(tester, entryDelete);
+      expect(await app.savedJournal(tester), isEmpty);
+
+      await openTab(tester, 'Walk');
+      await tester.tap(
+        find.descendant(
+          of: find.byType(FsPageBar),
+          matching: find.byType(FsButton),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await systemBack(tester);
+      expect(find.byType(JournalEntryPage), findsOneWidget);
+      gate.complete();
+      await tester.pumpAndSettle();
+      expect(_message(tester), JournalEntryText.separate);
+      expect(_typed(tester), 'Typed on the Walk tab.');
+      await tapVisible(tester, entrySave);
+      expect(
+        (await app.savedJournal(tester)).single.text,
+        'Typed on the Walk tab.',
+      );
+    });
+
+    testWidgets('Back in the same moment as a save fails does not take his '
+        'words away before he is told', (tester) async {
+      final journal = TestJournalRepository()..gate = Completer<void>();
+      await pumpApp(tester, store: testStore(journal: journal));
+      await openTab(tester, 'Walk');
+      await tester.tap(_newEntry);
+      await tester.pumpAndSettle();
+      await typeInto(tester, entryBox, 'Refused.');
+      await tapVisible(tester, entrySave);
+      journal.failWrites = true;
+      journal.gate!.complete();
+      // The answer is in; no frame has been drawn since.
+      await tester.idle();
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byType(JournalEntryPage), findsOneWidget);
+      expect(_message(tester), JournalEntryText.failed);
+      expect(_typed(tester), 'Refused.');
     });
 
     // Each tab keeps its own pages, so one entry can be open in both.

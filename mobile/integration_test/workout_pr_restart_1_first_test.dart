@@ -30,13 +30,14 @@ void main() {
     final container = ProviderScope.containerOf(
       tester.element(find.byType(MaterialApp)),
     );
-    final checked = container.listen(personalRecordsProvider(day), (_, _) {});
-    expect(await container.read(personalRecordsProvider(day).future), isEmpty);
+    final stored = (await sessionOn(tester, day))!;
+    final key = WorkoutKey(day, stored.id);
+    final checked = container.listen(personalRecordsProvider(key), (_, _) {});
+    expect(await container.read(personalRecordsProvider(key).future), isEmpty);
     await tester.pumpAndSettle();
     checked.close();
     expect(find.text('PR', skipOffstage: false), findsNothing);
     expect(find.text(personalRecordsNotChecked), findsNothing);
-    final stored = (await sessionOn(tester, day))!;
     expect(stored.finished, isTrue);
     expect(stored.exercises.first.sets.first.weightLb, 135);
   });

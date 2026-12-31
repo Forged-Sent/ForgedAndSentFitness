@@ -235,6 +235,18 @@ void main() {
       }
     });
 
+    test('gives the type "Optional" to the fourth day of every week and to '
+        'no other day, so a workout\'s own copy says whether it is the '
+        'fourth day\'s (record 2026-12-05-rest-day-activity)', () {
+      for (final day in library.days) {
+        expect(
+          day.sessionType == PlannedWorkout.optionalType,
+          day.templateDay == 6,
+          reason: 'day ${day.day}',
+        );
+      }
+    });
+
     test('follows the weekly template: three lifting days, two recovery '
         'days, an optional day and a rest day', () {
       expect(library.days.take(7).map((day) => day.sessionType), <String>[
