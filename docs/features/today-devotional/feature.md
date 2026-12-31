@@ -180,7 +180,9 @@ The six tab labels at the foot of every page, which no feature contract covers, 
 - **Failure:** a sentence or a check that cannot be stored says "That did not save. Try again."; the sentence stays in the box. While a save is on its way he stays on the page. A creed that cannot be read says so and offers "Try again", never an empty box to write over it. While the day's boxes are not loaded the page shows his sentence but neither "Done today." nor a button for the check, so the day before's check is never shown as this day's.
 - Leaving the page with a sentence typed and not saved drops what he typed; the sentence he had stays.
 
-**For the maintainer to look at.** The record does not name these: a sentence is at most 80 characters, on one line (the prototype's limit); he can change it ("Change my sentence") but not clear it; "Mark not done" clears the day's check, as in the prototype; the label stays "My Mission", although the mission line of FNS-014, which his group sees, is another thing.
+**Whether he can remove the sentence is an open question:** record `2026-12-31-today-creed-remove-the-sentence`. As built he can change it ("Change my sentence") and not clear it; nothing else here waits on the answer.
+
+**Details the record does not name, easy to change:** a sentence is at most 80 characters, on one line (raising the limit changes nothing that is stored); "Mark not done" clears the day's check, as in the prototype; the label stays "My Mission", although the mission line of FNS-014, which his group sees, is another thing.
 
 **Tests:** `mobile/test/features/today/creed_test.dart`, `mobile/test/features/settings/settings_repository_test.dart`, `mobile/test/features/today/today_golden_test.dart`, and on a device `mobile/integration_test/creed_restart_1_write_test.dart` with `creed_restart_2_verify_test.dart` (the sentence and the check after the app was killed) and `screens_audit_test.dart`.
 
