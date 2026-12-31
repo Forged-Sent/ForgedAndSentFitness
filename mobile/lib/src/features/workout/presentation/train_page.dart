@@ -17,6 +17,7 @@ import '../../../design/fs_section_head.dart';
 import '../../../design/fs_tokens.dart';
 import '../../../design/fs_typography.dart';
 import '../../../design/fs_typography_workout.dart';
+import '../../challenges/presentation/challenge_guide_sheet.dart';
 import '../../today/presentation/today_page.dart' show notSavedNotice;
 import '../domain/workout_session.dart';
 import 'move_day_dialog.dart';
@@ -40,8 +41,8 @@ const String trainDiscardFinishedNotice =
 /// Train: today's session and this week, Monday to Sunday.
 ///
 /// The prototype's `drawTrain`, `drawDayWorkout` and `drawWeek`. Its
-/// challenge buttons, calendar strip, charts and plan form belong to later
-/// build steps and are not here.
+/// challenge guide is read-only. Attempts, the calendar strip, charts
+/// and plan setup have their own requirements.
 class TrainPage extends ConsumerWidget {
   const TrainPage({
     super.key,
@@ -65,6 +66,14 @@ class TrainPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final discarding = ref.watch(workoutBeingDiscardedProvider);
+    // The bundled program stays readable even while the plan is unavailable.
+    final guide = FsChevronRow(
+      key: const ValueKey<String>('fs-challenge-guide'),
+      title: 'Weekly challenges',
+      subtitle: 'Browse Family, Iron and Endure by week',
+      mark: FsRowMark.chevron,
+      onTap: () => showChallengeGuide(context),
+    );
     final state = ref.watch(trainViewModelProvider);
     // While a new value is on its way the last one stays on screen.
     final view = state.value;
@@ -101,12 +110,20 @@ class TrainPage extends ConsumerWidget {
             FsSpacing.pageBottom,
           ),
           child: view == null
-              ? state.hasError
-                    ? _LoadFailedCard(
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (state.hasError)
+                      _LoadFailedCard(
                         onRetry: () =>
                             ref.read(trainViewModelProvider.notifier).retry(),
                       )
-                    : const _LoadingCard()
+                    else
+                      const _LoadingCard(),
+                    const SizedBox(height: FsSpacing.block),
+                    guide,
+                  ],
+                )
               : Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: <Widget>[
@@ -177,6 +194,8 @@ class TrainPage extends ConsumerWidget {
                         discarding: discarding,
                       ),
                     ],
+                    const SizedBox(height: FsSpacing.block),
+                    guide,
                   ],
                 ),
         ),
