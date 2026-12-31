@@ -1,13 +1,17 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:forged_and_sent/src/app/local_store.dart';
 import 'package:forged_and_sent/src/app/open_local_store_native.dart';
 import 'package:forged_and_sent/src/core/local_date.dart';
+import 'package:forged_and_sent/src/design/fs_button.dart';
+import 'package:forged_and_sent/src/design/fs_dialog.dart';
 import 'package:forged_and_sent/src/features/today/data/drift_day_repository.dart';
 import 'package:forged_and_sent/src/features/workout/data/drift_workout_repository.dart';
 import 'package:forged_and_sent/src/features/workout/data/workout_repository.dart';
@@ -80,6 +84,8 @@ class _RefusingNotes extends TestWorkoutRepository {
   _RefusingNotes(super.days);
 
   bool refuse = true;
+  Completer<void>? saveGate;
+  bool startedSaving = false;
 
   @override
   Future<bool> saveLiftNote(
@@ -90,6 +96,8 @@ class _RefusingNotes extends TestWorkoutRepository {
     required String changeId,
     required String text,
   }) async {
+    startedSaving = true;
+    await saveGate?.future;
     if (refuse) throw const LiftNoteStoreFailure();
     return super.saveLiftNote(
       ownerId,
@@ -102,7 +110,263 @@ class _RefusingNotes extends TestWorkoutRepository {
   }
 }
 
+Future<void> _coverEditor(WidgetTester tester) => showFsDialog<void>(
+  tester.element(find.byType(WorkoutPage)),
+  builder: (context) => FsDialog(
+    title: 'Covering dialog',
+    children: const <Widget>[],
+    actions: <Widget>[
+      FsButton.ghost(
+        label: 'Close cover',
+        onPressed: () => Navigator.of(context).pop(),
+      ),
+    ],
+  ),
+);
+
+Future<void> _replaceStore(WidgetTester tester, LocalStore store) async {
+  final scope = tester.widget<ProviderScope>(find.byType(ProviderScope));
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        localStoreProvider.overrideWithValue(store),
+        ...scope.overrides.skip(1),
+      ],
+      child: scope.child,
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
 void main() {
+  for (final switchTab in [true, false]) {
+    testWidgets('a retained lift-note opener only works on the visible '
+        'workout (switch tab: $switchTab)', (tester) async {
+      final store = testStore();
+      await tester.runAsync(() async {
+        await store.workouts.storeOtherWorkout(
+          _otherSession('first', liftingEvening, store.ownerId),
+        );
+        expect(
+          await _save(store.workouts, _reminder, owner: store.ownerId),
+          isTrue,
+        );
+      });
+      await pumpApp(tester, store: store, clock: TestClock(liftingEvening));
+      await openTodaysWorkout(tester);
+      await showOnWorkoutPage(tester, _noteButton(0));
+      final open = tester.widget<FsButton>(_noteButton(0)).onPressed!;
+      final source = tester.element(_noteButton(0));
+      final nested = Navigator.of(source);
+      final walk = find.byKey(const ValueKey<String>('fs-tab-walk'));
+      final train = find.byKey(const ValueKey<String>('fs-tab-train'));
+      Future<void>? covering;
+      if (switchTab) {
+        await tester.tap(walk);
+      } else {
+        covering = nested.push<void>(
+          MaterialPageRoute<void>(
+            builder: (_) => const Scaffold(body: Text('Covering workout page')),
+          ),
+        );
+      }
+      await tester.pumpAndSettle();
+      expect(source.mounted, isTrue);
+      expect(ModalRoute.of(source)?.isCurrent, switchTab);
+      if (switchTab) {
+        expect(TickerMode.valuesOf(source).enabled, isFalse);
+      } else {
+        expect(find.text('Covering workout page'), findsOneWidget);
+      }
+
+      open();
+      await tester.pumpAndSettle();
+      expect(find.byKey(_fieldKey, skipOffstage: false), findsNothing);
+
+      if (switchTab) {
+        await tester.tap(train);
+      } else {
+        nested.pop();
+      }
+      await tester.pumpAndSettle();
+      await covering;
+      await _openEditor(tester, 0);
+      expect(tester.widget<TextField>(_field).controller!.text, _reminder);
+    });
+  }
+
+  testWidgets('a store replacement scrubs a covered lift-note editor and '
+      'its stale callbacks cannot write or reopen it with matching IDs', (
+    tester,
+  ) async {
+    final original = testStore();
+    final replacement = testStore();
+    expect(replacement.ownerId, original.ownerId);
+    await tester.runAsync(() async {
+      for (final store in [original, replacement]) {
+        await store.workouts.storeOtherWorkout(
+          _otherSession('first', liftingEvening, store.ownerId),
+        );
+      }
+      expect(
+        await _save(original.workouts, _reminder, owner: original.ownerId),
+        isTrue,
+      );
+    });
+
+    await pumpApp(tester, store: original, clock: TestClock(liftingEvening));
+    await openTodaysWorkout(tester);
+    await showOnWorkoutPage(tester, _noteButton(0));
+    final staleOpen = tester.widget<FsButton>(_noteButton(0)).onPressed!;
+    await _openEditor(tester, 0);
+    expect(tester.widget<TextField>(_field).controller!.text, _reminder);
+    await tester.enterText(_field, 'Draft from the first store');
+    await tester.pumpAndSettle();
+    final staleSave = tester.widget<FsButton>(find.byKey(_saveKey)).onPressed!;
+    final staleCancel = tester
+        .widget<FsButton>(find.widgetWithText(FsButton, 'CANCEL'))
+        .onPressed!;
+    final cover = _coverEditor(tester);
+    await tester.pumpAndSettle();
+
+    await _replaceStore(tester, replacement);
+    expect(find.byKey(_fieldKey, skipOffstage: false), findsNothing);
+    staleSave();
+    staleCancel();
+    await tester.pumpAndSettle();
+    expect(find.text('CLOSE COVER'), findsOneWidget);
+    await tester.tap(find.text('CLOSE COVER'));
+    await tester.pumpAndSettle();
+    await cover;
+    staleOpen();
+    await tester.pumpAndSettle();
+    expect(_field, findsNothing);
+    expect(find.text(_reminder, skipOffstage: false), findsNothing);
+    expect(
+      find.text('Draft from the first store', skipOffstage: false),
+      findsNothing,
+    );
+    final notes = (await tester.runAsync(
+      () async => (
+        await original.workouts
+            .watchLiftNote(original.ownerId, _movement)
+            .first,
+        await replacement.workouts
+            .watchLiftNote(replacement.ownerId, _movement)
+            .first,
+      ),
+    ))!;
+    expect(notes.$1?.body.value, _reminder);
+    expect(notes.$2, isNull);
+    await _openEditor(tester, 0);
+    expect(tester.widget<TextField>(_field).controller!.text, isEmpty);
+  });
+
+  testWidgets('a retained lift-note Save cannot write to a replacement '
+      'store before the editor rebuilds', (tester) async {
+    final original = testStore();
+    final replacement = testStore();
+    await tester.runAsync(() async {
+      for (final store in [original, replacement]) {
+        await store.workouts.storeOtherWorkout(
+          _otherSession('first', liftingEvening, store.ownerId),
+        );
+      }
+    });
+    await pumpApp(tester, store: original, clock: TestClock(liftingEvening));
+    await openTodaysWorkout(tester);
+    await _openEditor(tester, 0);
+    await tester.enterText(_field, _reminder);
+    await tester.pumpAndSettle();
+    final save = tester.widget<FsButton>(find.byKey(_saveKey)).onPressed!;
+    final scope = tester.widget<ProviderScope>(find.byType(ProviderScope));
+    final container = ProviderScope.containerOf(tester.element(_field));
+    container.updateOverrides([
+      localStoreProvider.overrideWithValue(replacement),
+      ...scope.overrides.skip(1),
+    ]);
+    expect(container.read(localStoreProvider), same(replacement));
+    save();
+    await tester.pumpAndSettle();
+    for (final store in [original, replacement]) {
+      final note = await tester.runAsync(
+        () => store.workouts.watchLiftNote(store.ownerId, _movement).first,
+      );
+      expect(note, isNull);
+    }
+    expect(_field, findsNothing);
+  });
+
+  for (final switchStore in [false, true]) {
+    testWidgets('a delayed successful lift-note save preserves its covering '
+        'dialog and store (replace store: $switchStore)', (tester) async {
+      final days = TestDayRepository();
+      final workouts = _RefusingNotes(days)
+        ..refuse = false
+        ..saveGate = Completer<void>();
+      final base = testStore(days: days);
+      final app = await pumpApp(
+        tester,
+        store: LocalStore(
+          ownerId: base.ownerId,
+          days: days,
+          journal: base.journal,
+          settings: base.settings,
+          workouts: workouts,
+          close: base.close,
+        ),
+        clock: TestClock(liftingEvening),
+      );
+      await openTodaysWorkout(tester);
+      await startWorkout(tester);
+      await _openEditor(tester, 0);
+      await tester.enterText(_field, _reminder);
+      await tapVisible(tester, find.byKey(_saveKey));
+      await tester.pumpAndSettle();
+      expect(workouts.startedSaving, isTrue);
+      final cover = _coverEditor(tester);
+      await tester.pumpAndSettle();
+
+      final replacement = testStore();
+      if (switchStore) {
+        final began = (await app.savedSession(
+          tester,
+          LocalDate.of(liftingEvening),
+        ))!;
+        await tester.runAsync(
+          () => replacement.workouts.storeOtherWorkout(began),
+        );
+        await _replaceStore(tester, replacement);
+        expect(find.byKey(_fieldKey, skipOffstage: false), findsNothing);
+      }
+
+      workouts.saveGate!.complete();
+      await tester.pumpAndSettle();
+      expect(find.text('CLOSE COVER'), findsOneWidget);
+      expect(find.byKey(_fieldKey, skipOffstage: false), findsNothing);
+      expect(
+        (await tester.runAsync(
+          () => workouts.watchLiftNote(app.ownerId, _movement).first,
+        ))?.body.value,
+        _reminder,
+      );
+      if (switchStore) {
+        expect(
+          await tester.runAsync(
+            () => replacement.workouts
+                .watchLiftNote(replacement.ownerId, _movement)
+                .first,
+          ),
+          isNull,
+        );
+      }
+      await tester.tap(find.text('CLOSE COVER'));
+      await tester.pumpAndSettle();
+      await cover;
+      expect(_field, findsNothing);
+    });
+  }
+
   for (final useSqlite in [false, true]) {
     test(
       'discarding the source keeps its owner’s reminder for a later workout (sqlite: $useSqlite)',

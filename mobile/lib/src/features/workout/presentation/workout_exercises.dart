@@ -273,14 +273,40 @@ class _LiveExercise extends ConsumerWidget {
       !removing.contains(set.id) &&
       !_unsavedIn(unsaved, set);
 
+  Future<void> _openLiftNote(
+    BuildContext context,
+    WidgetRef ref,
+    LocalStore renderedStore,
+    String initialText,
+  ) async {
+    if (!context.mounted ||
+        !TickerMode.valuesOf(context).enabled ||
+        ModalRoute.of(context)?.isCurrent == false ||
+        ModalRoute.of(Navigator.of(context).context)?.isCurrent == false) {
+      return;
+    }
+    final store = ref.read(localStoreProvider);
+    if (!identical(store, renderedStore)) return;
+    await showFsDialog<void>(
+      context,
+      builder: (_) => _LiftNoteEditor(
+        store: store,
+        movementName: exercise.name,
+        initialText: initialText,
+        onSave: (text) => model.saveLiftNote(store, sessionId, exercise, text),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = FsColors.of(context);
     final loaded = exercise.weightMode == WeightMode.required;
     final last = exercise.measure == SetMeasure.reps ? lastTime : null;
+    final noteStore = ref.watch(localStoreProvider);
     final noteProvider = workoutLiftNoteProvider(exercise.movementId);
     final note = ref.watch(noteProvider);
-    final stored = note.asData?.value;
+    final stored = note.isLoading ? null : note.asData?.value;
     final editable = stored?.sessionId == sessionId ? stored : null;
     final previous =
         stored != null &&
@@ -491,6 +517,7 @@ class _LiveExercise extends ConsumerWidget {
             ),
           ),
         ] else if (note.hasValue &&
+            !note.isLoading &&
             (stored == null ||
                 editable != null ||
                 stored.sessionStartedAtUtcMs <
@@ -508,14 +535,11 @@ class _LiveExercise extends ConsumerWidget {
                   : 'Edit note for next time on ${exercise.name}',
               onPressed: closed
                   ? null
-                  : () => showFsDialog<void>(
+                  : () => _openLiftNote(
                       context,
-                      builder: (context) => _LiftNoteEditor(
-                        movementName: exercise.name,
-                        initialText: editable?.body.value ?? '',
-                        onSave: (text) =>
-                            model.saveLiftNote(sessionId, exercise, text),
-                      ),
+                      ref,
+                      noteStore,
+                      editable?.body.value ?? '',
                     ),
             ),
           ),

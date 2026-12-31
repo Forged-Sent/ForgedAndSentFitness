@@ -1183,11 +1183,12 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
   WorkoutRepository get _workouts => ref.read(localStoreProvider).workouts;
 
   Future<bool> saveLiftNote(
+    LocalStore store,
     String sessionId,
     SessionExercise exercise,
     String text,
   ) async {
-    final store = ref.read(localStoreProvider);
+    if (!identical(ref.read(localStoreProvider), store)) return false;
     try {
       return await store.workouts.saveLiftNote(
         store.ownerId,

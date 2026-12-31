@@ -1,24 +1,29 @@
 part of 'workout_page.dart';
 
-class _LiftNoteEditor extends StatefulWidget {
+class _LiftNoteEditor extends ConsumerStatefulWidget {
   const _LiftNoteEditor({
+    required this.store,
     required this.movementName,
     required this.initialText,
     required this.onSave,
   });
 
+  final LocalStore store;
   final String movementName;
   final String initialText;
   final Future<bool> Function(String text) onSave;
 
   @override
-  State<_LiftNoteEditor> createState() => _LiftNoteEditorState();
+  ConsumerState<_LiftNoteEditor> createState() => _LiftNoteEditorState();
 }
 
-class _LiftNoteEditorState extends State<_LiftNoteEditor> {
+class _LiftNoteEditorState extends ConsumerState<_LiftNoteEditor> {
   late final _text = TextEditingController(text: widget.initialText);
   bool _saving = false;
   bool _failed = false;
+
+  bool get _storeIsCurrent =>
+      identical(ref.read(localStoreProvider), widget.store);
 
   @override
   void dispose() {
@@ -27,15 +32,22 @@ class _LiftNoteEditorState extends State<_LiftNoteEditor> {
   }
 
   Future<void> _save() async {
-    if (_saving) return;
+    if (!mounted || _saving || !_storeIsCurrent) return;
+    final route = ModalRoute.of<void>(context);
+    if (route == null || !route.isCurrent) return;
     setState(() {
       _saving = true;
       _failed = false;
     });
     final saved = await widget.onSave(_text.text);
-    if (!mounted) return;
+    if (!mounted || !_storeIsCurrent || !route.isActive) return;
     if (saved) {
-      Navigator.of(context).pop();
+      // A successful save may return while another dialog covers this one.
+      if (route.isCurrent) {
+        route.navigator?.pop();
+      } else {
+        route.navigator?.removeRoute(route);
+      }
     } else {
       setState(() {
         _saving = false;
@@ -44,8 +56,27 @@ class _LiftNoteEditorState extends State<_LiftNoteEditor> {
     }
   }
 
+  void _cancel() {
+    if (!mounted || _saving || !_storeIsCurrent) return;
+    final route = ModalRoute.of<void>(context);
+    if (route != null && route.isCurrent) route.navigator?.pop();
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (!identical(ref.watch(localStoreProvider), widget.store)) {
+      // Hide the old draft immediately. Remove this editor after the frame,
+      // even when another route is above it or a save is still pending.
+      final route = ModalRoute.of<void>(context);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _text.clear();
+        if (route != null && route.isActive) {
+          route.navigator?.removeRoute(route);
+        }
+      });
+      return const SizedBox.shrink();
+    }
     final colors = FsColors.of(context);
     final canSave =
         !_saving &&
@@ -95,7 +126,7 @@ class _LiftNoteEditorState extends State<_LiftNoteEditor> {
             FsButton(
               label: 'Cancel',
               variant: FsButtonVariant.ghost,
-              onPressed: _saving ? null : () => Navigator.of(context).pop(),
+              onPressed: _saving ? null : _cancel,
             ),
           ],
         ),
