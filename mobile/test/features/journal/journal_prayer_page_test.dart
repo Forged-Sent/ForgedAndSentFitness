@@ -9,7 +9,9 @@ import 'package:forged_and_sent/src/app/open_local_store_native.dart';
 import 'package:forged_and_sent/src/core/clock.dart';
 import 'package:forged_and_sent/src/core/event_id.dart';
 import 'package:forged_and_sent/src/core/local_date.dart';
+import 'package:forged_and_sent/src/design/fs_button.dart';
 import 'package:forged_and_sent/src/design/fs_theme.dart';
+import 'package:forged_and_sent/src/features/journal/presentation/journal_view_model.dart';
 import 'package:forged_and_sent/src/features/journal/domain/journal_entry.dart';
 import 'package:forged_and_sent/src/features/journal/presentation/journal_entry_page.dart';
 
@@ -46,6 +48,20 @@ Future<void> _seedPrayer(LocalStore store, {String text = 'For my family.'}) {
       tags: const {JournalTag.family, JournalTag.prayer},
     ),
   );
+}
+
+class _ReplacementRead extends TestJournalRepository {
+  late final start = Completer<void>();
+  int reads = 0;
+  bool fail = false;
+
+  @override
+  Stream<List<JournalEntry>> watchEntries(String ownerId) async* {
+    reads++;
+    if (fail) throw StateError('unavailable');
+    await start.future;
+    yield* super.watchEntries(ownerId);
+  }
 }
 
 void main() {
@@ -225,6 +241,113 @@ void main() {
     await tapVisible(tester, _answered);
     expect(find.text('My updated prayer.'), findsOneWidget);
     expect(find.text('Answered Tue, Nov 10, 2026'), findsOneWidget);
+  });
+
+  group('the open journal belongs to one store', () {
+    late LocalStore original, replacement;
+    late _ReplacementRead slow;
+    var changeId = 0;
+    final clock = TestClock();
+    String nextId() => 'test-${++changeId}';
+
+    Future<void> show(WidgetTester tester, LocalStore store) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            localStoreProvider.overrideWithValue(store),
+            clockProvider.overrideWithValue(clock),
+            eventIdProvider.overrideWithValue(nextId),
+          ],
+          child: MaterialApp(
+            theme: FsTheme.dark,
+            home: Scaffold(
+              body: JournalPage(
+                onBack: null,
+                onNewEntry: () {},
+                onOpenEntry: (_) {},
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    setUp(() async {
+      slow = _ReplacementRead();
+      original = testStore();
+      replacement = testStore(journal: slow);
+      await _seedPrayer(original, text: 'Original words.');
+      await _seedPrayer(replacement, text: 'Replacement words.');
+    });
+
+    testWidgets('hide previous words while loading the same owner ID', (
+      tester,
+    ) async {
+      await show(tester, original);
+      expect(find.text('Original words.'), findsOneWidget);
+      await show(tester, replacement);
+      expect(find.text('Original words.'), findsNothing);
+      expect(find.text('Loading your journal…'), findsOneWidget);
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(JournalPage)),
+      );
+      expect(container.read(journalHasEntryProvider('prayer')), isFalse);
+      slow.start.complete();
+      await tester.pumpAndSettle();
+      expect(find.text('Replacement words.'), findsOneWidget);
+    });
+
+    testWidgets(
+      'a captured button cannot answer a different prayer with the same ID',
+      (tester) async {
+        await show(tester, original);
+        final key = find.byKey(
+          const ValueKey<String>('fs-journal-prayer-prayer'),
+        );
+        final old = tester.widget<FsButton>(key).onPressed!;
+        slow.start.complete();
+        await show(tester, replacement);
+        expect(find.text('Replacement words.'), findsOneWidget);
+        old();
+        await tester.pumpAndSettle();
+        expect(
+          (await replacement.journal.entry(
+            replacement.ownerId,
+            'prayer',
+          ))!.answeredOn,
+          isNull,
+        );
+        await tapVisible(tester, find.text('MARK ANSWERED'));
+        expect(find.text('REOPEN'), findsOneWidget);
+        await tapVisible(tester, find.text('UNDO'));
+        expect(find.text('MARK ANSWERED'), findsOneWidget);
+        expect(
+          (await original.journal.entry(original.ownerId, 'prayer'))!.revision,
+          1,
+        );
+      },
+    );
+
+    testWidgets('a previous read error and its Retry stay behind', (
+      tester,
+    ) async {
+      final broken = _ReplacementRead()..fail = true;
+      await show(tester, testStore(journal: broken));
+      final retry = tester
+          .widget<FsButton>(find.widgetWithText(FsButton, 'TRY AGAIN'))
+          .onPressed!;
+      await show(tester, replacement);
+      expect(find.text('Your journal could not be read.'), findsNothing);
+      expect(find.text('Loading your journal…'), findsOneWidget);
+      slow.start.complete();
+      await tester.pumpAndSettle();
+      final reads = slow.reads;
+      retry();
+      await tester.pumpAndSettle();
+      expect(slow.reads, reads);
+      expect(find.text('Replacement words.'), findsOneWidget);
+    });
   });
 
   testWidgets('a pending prayer response stays with its original owner', (
