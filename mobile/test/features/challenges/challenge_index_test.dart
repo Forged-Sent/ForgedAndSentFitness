@@ -8,6 +8,13 @@ void main() {
     File(ChallengeGuideLoader.asset).readAsStringSync(),
   );
   final index = ChallengeIndex(guide);
+  test('numbered titles work with partial words and equipment', () {
+    expect(index.search('found 50').single.week, 1);
+    expect(index.search('Pull-Up 10 bar').single.week, 2);
+    expect(index.search('iron 34').single.challenge.slot, 'iron');
+    expect(index.search('week 50 found'), isEmpty);
+    expect(index.search('week 1 foundation 50').single.week, 1);
+  });
   test(
     'the exact title of every challenge, including Foundation 50, always works',
     () {

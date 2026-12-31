@@ -11,7 +11,7 @@ class ChallengeIndex {
           for (final challenge in week.challenges)
             (
               hit: (week: week.number, challenge: challenge),
-              title: _terms(challenge.name).join(' '),
+              title: _terms(challenge.name).toList(),
               terms: _terms(
                 [
                   'week',
@@ -24,7 +24,8 @@ class ChallengeIndex {
             ),
       ];
 
-  final List<({ChallengeHit hit, String title, Set<String> terms})> _entries;
+  final List<({ChallengeHit hit, List<String> title, Set<String> terms})>
+  _entries;
   static final _separator = RegExp(r'[^\p{L}\p{M}\p{N}]+', unicode: true);
   static final _digits = RegExp(r'^\d+$');
   static final _apostrophes = RegExp("['’‘ʼ]");
@@ -40,21 +41,41 @@ class ChallengeIndex {
     if (tokens.isEmpty) return const [];
     final phrase = tokens.join(' ');
     final words = tokens.toSet();
-    final numbered = words.any(_digits.hasMatch);
-    // A complete title like Foundation 50 names a challenge. A bare 50
-    // selects week 50. With a week number, a slot is unambiguous even
-    // when a Family challenge has the word Iron in its title.
     const slots = {'family', 'iron', 'endure'};
+    final numbered = words.any(_digits.hasMatch);
+    // Bind an explicit “week 1” independently of numbers in a title,
+    // as in “week 1 Foundation 50”. A bare 50 always means week 50.
+    final at = tokens.indexOf('week');
+    final week =
+        at >= 0 && at + 1 < tokens.length && _digits.hasMatch(tokens[at + 1])
+        ? tokens[at + 1]
+        : null;
     return [
       for (final entry in _entries)
-        if (phrase == entry.title ||
-            words.every((word) {
-              if (_digits.hasMatch(word))
-                return word == entry.hit.week.toString();
-              if (numbered && slots.contains(word))
-                return word == entry.hit.challenge.slot;
-              return entry.terms.any((token) => token.startsWith(word));
-            }))
+        if ((week == null || week == entry.hit.week.toString()) &&
+            (phrase == entry.title.join(' ') ||
+                words.every((word) {
+                  if (_digits.hasMatch(word)) {
+                    if (word == entry.hit.week.toString()) return true;
+                    // A prefix like “found” can qualify a number from the name,
+                    // even if equipment or season words are also supplied.
+                    return entry.title.contains(word) &&
+                        words.any(
+                          (term) =>
+                              !_digits.hasMatch(term) &&
+                              !slots.contains(term) &&
+                              term != 'week' &&
+                              entry.title.any(
+                                (token) => token.startsWith(term),
+                              ),
+                        );
+                  }
+                  // Iron Sharpens Iron is a Family challenge. “iron 34”
+                  // still means the Iron slot of week 34.
+                  if (numbered && slots.contains(word))
+                    return word == entry.hit.challenge.slot;
+                  return entry.terms.any((token) => token.startsWith(word));
+                })))
           entry.hit,
     ];
   }

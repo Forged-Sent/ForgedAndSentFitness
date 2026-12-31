@@ -194,9 +194,27 @@ void main() {
     final semantics = tester.ensureSemantics();
     try {
       await _open(tester, size: const Size(320, 568), scale: 3.12);
+      tester.view.viewInsets = const FakeViewPadding(bottom: 236);
+      addTearDown(tester.view.resetViewInsets);
+      await tester.pumpAndSettle();
+      await _search(tester, 'iron');
+      expect(tester.getBottomLeft(_query).dy, lessThanOrEqualTo(332));
+      expect(_clear.hitTestable(), findsOneWidget);
+      await tester.drag(
+        find.byType(CustomScrollView).last,
+        const Offset(0, -380),
+      );
+      await tester.pumpAndSettle();
+      expect(_clear.hitTestable(), findsOneWidget);
+      await tester.tap(_clear);
+      await tester.pumpAndSettle();
       await _search(tester, 'endure 52');
       expect(tester.testTextInput.isVisible, isTrue);
+      await tester.ensureVisible(_hit(52, 'endure'));
+      await tester.pumpAndSettle();
       await tapVisible(tester, _hit(52, 'endure'));
+      tester.view.resetViewInsets();
+      await tester.pumpAndSettle();
       expect(_detail(52, 'endure').hitTestable(), findsOneWidget);
       expect(tester.takeException(), isNull);
       await tapVisible(tester, _openFinder);
