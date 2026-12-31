@@ -18,12 +18,17 @@ class JournalReviewReader extends StatefulWidget {
     required this.header,
     required this.buildEntry,
     required this.onClose,
+    required this.onOpenEntry,
   });
 
   final List<JournalEntry> entries;
   final Widget header;
-  final Widget Function(JournalEntry entry, bool last) buildEntry;
+  final Widget Function(JournalEntry entry, bool last, VoidCallback edit)
+  buildEntry;
   final VoidCallback onClose;
+
+  /// True when this entry is still current and its editor was opened.
+  final bool Function(JournalEntry entry) onOpenEntry;
 
   @override
   State<JournalReviewReader> createState() => _JournalReviewReaderState();
@@ -32,7 +37,9 @@ class JournalReviewReader extends StatefulWidget {
 class _JournalReviewReaderState extends State<JournalReviewReader> {
   static const _center = ValueKey('fs-month-start');
   final _months = <LocalDate, int>{};
+  final _positions = <String, int>{};
   String? _anchorId;
+  int? _openedAnchorRevision;
   final _pickerFocus = FocusScopeNode();
   FocusNode? _opener;
   bool _choosing = false;
@@ -53,28 +60,57 @@ class _JournalReviewReaderState extends State<JournalReviewReader> {
   @override
   void didUpdateWidget(JournalReviewReader oldWidget) {
     super.didUpdateWidget(oldWidget);
-    _indexMonths();
+    _indexMonths(oldWidget.entries);
   }
 
-  void _indexMonths() {
+  void _indexMonths([List<JournalEntry> prior = const []]) {
     // Group by the recorded local date, even if the member has traveled.
     // Keep the earliest matching row in the original UTC reading order.
     _months.clear();
+    _positions.clear();
     for (final (index, entry) in widget.entries.indexed) {
+      _positions[entry.id] = index;
       _months.putIfAbsent(
         LocalDate(entry.day.year, entry.day.month, 1),
         () => index,
       );
     }
     if (_months.length < 2) _choosing = false;
-    if (widget.entries.isEmpty ||
-        (_anchorId != null && !widget.entries.any((e) => e.id == _anchorId))) {
+    if (widget.entries.isEmpty) {
       _reset();
+      return;
     }
+    final id = _anchorId;
+    if (id == null) return;
+    final index = _positions[id];
+    if (index == null) {
+      // Deleting the entry opened from the review should bring him back
+      // beside it. If a live update removes an unread anchor, start over.
+      final next = _openedAnchorRevision == null
+          ? null
+          : _survivingNeighbor(prior, id);
+      _reset();
+      _anchorId = next;
+    } else if (_openedAnchorRevision != widget.entries[index].revision) {
+      _openedAnchorRevision = null;
+    }
+  }
+
+  String? _survivingNeighbor(List<JournalEntry> prior, String id) {
+    final index = prior.indexWhere((entry) => entry.id == id);
+    if (index == -1) return null;
+    for (var i = index + 1; i < prior.length; i++) {
+      if (_positions.containsKey(prior[i].id)) return prior[i].id;
+    }
+    for (var i = index - 1; i >= 0; i--) {
+      if (_positions.containsKey(prior[i].id)) return prior[i].id;
+    }
+    return null;
   }
 
   void _reset() {
     _anchorId = null;
+    _openedAnchorRevision = null;
     _opener = null;
     _choosing = false;
     _generation++;
@@ -86,6 +122,7 @@ class _JournalReviewReaderState extends State<JournalReviewReader> {
     setState(() {
       _opener = null;
       _anchorId = widget.entries[index].id;
+      _openedAnchorRevision = null;
       _choosing = false;
       _generation++;
     });
@@ -120,15 +157,33 @@ class _JournalReviewReaderState extends State<JournalReviewReader> {
   @override
   Widget build(BuildContext context) {
     final entries = widget.entries;
-    final anchor = _anchorId == null
-        ? 0
-        : entries.indexWhere((e) => e.id == _anchorId);
-    final jumped = _anchorId != null && anchor >= 0;
-    final start = jumped ? anchor : 0;
-    Widget row(int i) => Padding(
-      padding: const EdgeInsets.symmetric(horizontal: FsSpacing.page),
-      child: widget.buildEntry(entries[i], i == entries.length - 1),
-    );
+    final anchor = _positions[_anchorId];
+    final jumped = anchor != null;
+    final start = anchor ?? 0;
+    final openEntry = widget.onOpenEntry;
+    final generation = _generation;
+    int? position(Key key) =>
+        key is ValueKey<String> ? _positions[key.value] : null;
+    Widget row(int i) {
+      final entry = entries[i];
+      return Padding(
+        key: ValueKey(entry.id),
+        padding: const EdgeInsets.symmetric(horizontal: FsSpacing.page),
+        child: widget.buildEntry(entry, i == entries.length - 1, () {
+          if (mounted &&
+              !_choosing &&
+              generation == _generation &&
+              TickerMode.valuesOf(context).enabled &&
+              ModalRoute.isCurrentOf(context) != false &&
+              openEntry(entry)) {
+            _openedAnchorRevision = entry.id == _anchorId
+                ? entry.revision
+                : null;
+          }
+        }),
+      );
+    }
+
     final header = SliverToBoxAdapter(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -166,6 +221,12 @@ class _JournalReviewReaderState extends State<JournalReviewReader> {
               (_, i) => row(start - 1 - i),
               childCount: start,
               semanticIndexCallback: (_, i) => start - 1 - i,
+              findChildIndexCallback: (key) {
+                final index = position(key);
+                return index != null && index < start
+                    ? start - 1 - index
+                    : null;
+              },
             ),
           ),
         SliverList(
@@ -174,6 +235,10 @@ class _JournalReviewReaderState extends State<JournalReviewReader> {
             (_, i) => row(start + i),
             childCount: entries.length - start,
             semanticIndexOffset: start,
+            findChildIndexCallback: (key) {
+              final index = position(key);
+              return index != null && index >= start ? index - start : null;
+            },
           ),
         ),
         SliverToBoxAdapter(

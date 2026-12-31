@@ -27,6 +27,102 @@ class _VolatileJournal extends TestJournalRepository {
 void main() {
   setUpAll(loadAppFonts);
 
+  Finder editReviewEntry(String id) =>
+      find.byKey(ValueKey<String>('fs-review-edit-$id'));
+
+  testWidgets('edit from a month returns to the same place on Walk', (
+    tester,
+  ) async {
+    final store = testStore();
+    for (final (id, day, words) in [
+      ('january', DateTime.utc(2025, 1, 3, 12), 'An earlier entry.'),
+      ('older', DateTime.utc(2025, 2, 3, 12), 'The first February entry.'),
+      ('correct', DateTime.utc(2025, 2, 4, 12), 'An entry with a mistake.'),
+      ('newer', DateTime.utc(2025, 3, 3, 12), 'A later entry.'),
+    ]) {
+      await store.journal.apply(
+        JournalChange.save(
+          id: 'save-$id',
+          ownerId: store.ownerId,
+          entryId: id,
+          text: words,
+          source: JournalSource.pen,
+          at: day,
+          tags: {JournalTag.prayer},
+        ),
+      );
+    }
+    await pumpApp(tester, store: store);
+    await openTab(tester, 'Walk');
+    await tapVisible(tester, find.text('Answered'));
+    await tapVisible(
+      tester,
+      find.byKey(const ValueKey('fs-journal-review-text')),
+    );
+    await tapVisible(
+      tester,
+      find.byKey(const ValueKey('fs-choose-review-month')),
+    );
+    await tapVisible(tester, find.text('February 2025'));
+    expect(
+      find.text('The first February entry.').hitTestable(),
+      findsOneWidget,
+    );
+    final action = editReviewEntry('correct');
+    await tester.ensureVisible(action);
+    await tester.pumpAndSettle();
+    final readingPosition = tester.getTopLeft(action).dy;
+    final date = find.text('Tue, Feb 4, 2025 · 12:00 PM');
+    expect(tester.getCenter(action).dy, closeTo(tester.getCenter(date).dy, 1));
+    expect(
+      tester.getTopLeft(action).dx,
+      greaterThan(tester.getTopRight(date).dx),
+    );
+    expect(
+      tester.getSemantics(action).label,
+      'Edit entry from Tue, Feb 4, 2025 · 12:00 PM',
+    );
+    await tester.tap(action);
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<TextField>(entryBox).controller!.text,
+      'An entry with a mistake.',
+    );
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(action).dy, closeTo(readingPosition, 1));
+    await tester.tap(action);
+    await tester.pumpAndSettle();
+    await typeInto(tester, entryBox, 'The corrected entry.');
+    await tapVisible(tester, entrySave);
+    expect(find.text('The corrected entry.').hitTestable(), findsOneWidget);
+    expect(tester.getTopLeft(action).dy, closeTo(readingPosition, 1));
+    final saved = await store.journal.entry(store.ownerId, 'correct');
+    expect(saved!.text, 'The corrected entry.');
+    expect(saved.tags, {JournalTag.prayer});
+    expect(saved.day, const LocalDate(2025, 2, 4));
+    final anchorAction = editReviewEntry('older');
+    await tapVisible(tester, anchorAction);
+    expect(
+      tester.widget<TextField>(entryBox).controller!.text,
+      'The first February entry.',
+    );
+    await tapVisible(tester, entryDelete);
+    await tapVisible(tester, entryDelete);
+    expect(await store.journal.entry(store.ownerId, 'older'), isNull);
+    expect(anchorAction, findsNothing);
+    expect(find.text('The corrected entry.').hitTestable(), findsOneWidget);
+    expect(find.byTooltip('Back to start'), findsOneWidget);
+    await tapVisible(tester, find.byTooltip('Close journal review'));
+    expect(find.text('Private journal review'), findsNothing);
+    expect(
+      tester
+          .widget<ChoiceChip>(find.widgetWithText(ChoiceChip, 'Answered'))
+          .selected,
+      isTrue,
+    );
+  });
+
   testWidgets('web review retains the warning about unsaved entries', (
     tester,
   ) async {
@@ -102,9 +198,11 @@ void main() {
     late _ControlledJournal journal;
     late LocalStore store;
     late ProviderContainer container;
+    late List<String> openedEntries;
     Future<void> startReview(WidgetTester tester) async {
       journal = _ControlledJournal();
       store = testStore(journal: journal);
+      openedEntries = [];
       container = ProviderContainer(
         overrides: [localStoreProvider.overrideWithValue(store)],
       );
@@ -116,7 +214,7 @@ void main() {
               body: JournalPage(
                 onBack: null,
                 onNewEntry: () {},
-                onOpenEntry: (_) {},
+                onOpenEntry: openedEntries.add,
               ),
             ),
           ),
@@ -149,6 +247,69 @@ void main() {
       source: JournalSource.pen,
       prompt: '',
       revision: 1,
+    );
+
+    testWidgets(
+      'review actions expire on picker, deletion, read error and store change',
+      (tester) async {
+        await startReview(tester);
+        journal.events.add([
+          sample(0),
+          sample(100),
+          sample(200, owner: 'other'),
+        ]);
+        await tester.pumpAndSettle();
+        expect(editReviewEntry('row-200'), findsNothing);
+        final oldAction = tester
+            .widget<FsButton>(editReviewEntry('row-0'))
+            .onPressed!;
+        await tapVisible(tester, choose);
+        oldAction();
+        expect(openedEntries, isEmpty);
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        oldAction();
+        expect(openedEntries, ['row-0']);
+        openedEntries.clear();
+        journal.events.add([sample(100)]);
+        await tester.idle();
+        oldAction();
+        expect(openedEntries, isEmpty);
+        await tester.pumpAndSettle();
+        journal.events.add([sample(100), sample(200)]);
+        await tester.pumpAndSettle();
+        await tapVisible(tester, choose);
+        await tapVisible(tester, find.text('February 2025'));
+        final secondAction = tester
+            .widget<FsButton>(editReviewEntry('row-100'))
+            .onPressed!;
+        secondAction();
+        expect(openedEntries, ['row-100']);
+        openedEntries.clear();
+        journal.events.addError(StateError('Read interrupted'));
+        await tester.idle();
+        secondAction();
+        expect(openedEntries, isEmpty);
+        await tester.pumpAndSettle();
+        expect(editReviewEntry('row-100'), findsNothing);
+        expect(backToStart, findsNothing);
+        await tapVisible(tester, find.text('TRY AGAIN'));
+        journal.events.add([sample(100)]);
+        await tester.pumpAndSettle();
+        secondAction();
+        expect(openedEntries, isEmpty);
+        final currentAction = tester
+            .widget<FsButton>(editReviewEntry('row-100'))
+            .onPressed!;
+        container.updateOverrides([
+          localStoreProvider.overrideWithValue(testStore()),
+        ]);
+        currentAction();
+        expect(openedEntries, isEmpty);
+        await tester.pumpAndSettle();
+        expect(editReviewEntry('row-100'), findsNothing);
+        await endReview(tester);
+      },
     );
 
     testWidgets(
@@ -374,6 +535,27 @@ void main() {
         );
         await tapVisible(tester, month);
         expect(find.text('Example number 100'), findsOneWidget);
+        final date = find.descendant(
+          of: find.byKey(const ValueKey('row-100')),
+          matching: find.text('Sat, Feb 1, 2025 · 12:01 AM'),
+        );
+        final edit = editReviewEntry('row-100');
+        expect(
+          tester.getTopLeft(edit).dy,
+          greaterThan(tester.getBottomLeft(date).dy),
+        );
+        final editLabel = find.descendant(
+          of: edit,
+          matching: find.text('EDIT ENTRY'),
+        );
+        final focus = Focus.of(tester.element(editLabel));
+        focus.requestFocus();
+        await tester.pumpAndSettle();
+        expect(focus.hasPrimaryFocus, isTrue);
+        expect(edit.hitTestable(), findsOneWidget);
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.pumpAndSettle();
+        expect(openedEntries, ['row-100']);
         expect(find.byTooltip('Back to start'), findsOneWidget);
         await tapVisible(tester, backToStart);
         expect(find.text('Private journal review'), findsOneWidget);
