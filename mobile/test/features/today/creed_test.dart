@@ -62,9 +62,12 @@ class _SlowDays extends TestDayRepository {
   Completer<void>? gate;
 
   @override
-  Future<RecordOutcome> record(CompletionEvent event) async {
+  Future<RecordOutcome> record(
+    CompletionEvent event, {
+    bool alsoInState = false,
+  }) async {
     await gate?.future;
-    return super.record(event);
+    return super.record(event, alsoInState: alsoInState);
   }
 }
 
