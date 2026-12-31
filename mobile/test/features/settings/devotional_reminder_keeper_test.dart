@@ -49,6 +49,16 @@ class _OneRest implements WorkoutRepository {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+class _PermissionProbeReminders extends FakeReminders {
+  bool permissionQueryFails = false;
+
+  @override
+  Future<bool> allowed() async {
+    if (permissionQueryFails) throw StateError('Permission query failed.');
+    return super.allowed();
+  }
+}
+
 const DevotionalReminder _atSix = DevotionalReminder(on: true);
 
 void main() {
@@ -561,6 +571,60 @@ void main() {
       },
     );
   }
+
+  test(
+    'a failed permission query cannot turn a silent delivery into history',
+    () async {
+      final probe = _PermissionProbeReminders();
+      phone = probe;
+      final berlin = tz.getLocation('Europe/Berlin');
+      clock.time = tz.TZDateTime(berlin, 2026, 11, 10, 15);
+      await keeper(timeOn: _in('Europe/Berlin')).change(_atSix);
+      probe.silenced = true;
+      clock.time = tz.TZDateTime(berlin, 2026, 11, 11, 7);
+      probe.deliver(clock.time);
+      expect(probe.shown, isEmpty);
+
+      probe.permissionQueryFails = true;
+      await keeper(timeOn: _in('Europe/Berlin')).sync();
+      probe.permissionQueryFails = false;
+      await keeper(timeOn: _in('Europe/Berlin')).sync();
+      probe.silenced = false;
+      clock.time = tz.TZDateTime(
+        tz.getLocation('America/New_York'),
+        2026,
+        11,
+        11,
+        4,
+      );
+      await keeper(timeOn: _in('America/New_York')).sync();
+      expect(probe.moments.first, DateTime.utc(2026, 11, 11, 11));
+    },
+  );
+
+  test(
+    'moving to the preceding date skips the observed day anywhere in the row',
+    () async {
+      final berlin = tz.getLocation('Europe/Berlin');
+      clock.time = tz.TZDateTime(berlin, 2026, 11, 10, 15);
+      await keeper(timeOn: _in('Europe/Berlin')).change(_atSix);
+      clock.time = tz.TZDateTime(berlin, 2026, 11, 11, 6);
+      expect(phone.deliver(clock.time), DateTime.utc(2026, 11, 11, 5));
+      await keeper(timeOn: _in('Europe/Berlin')).sync();
+
+      final la = tz.getLocation('America/Los_Angeles');
+      clock.time = tz.TZDateTime.from(clock.time, la);
+      expect(clock.time.day, 10);
+      await keeper(timeOn: _in('America/Los_Angeles')).sync();
+      expect(phone.moments, hasLength(30));
+      expect(phone.moments.first, DateTime.utc(2026, 11, 12, 14));
+      expect(phone.moments, isNot(contains(DateTime.utc(2026, 11, 11, 14))));
+      clock.time = tz.TZDateTime(la, 2026, 11, 11, 7);
+      expect(phone.deliver(clock.time), isNull);
+      await keeper(timeOn: _in('America/Los_Angeles')).sync();
+      expect(phone.moments, hasLength(30));
+    },
+  );
 
   test('its moment came while the phone showed none: that was no reminder, '
       'and today\'s still comes in the zone he has flown to', () async {
