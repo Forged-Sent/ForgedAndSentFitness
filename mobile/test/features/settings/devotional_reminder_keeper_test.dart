@@ -532,6 +532,36 @@ void main() {
     expect(phone.moments.first, DateTime.utc(2026, 11, 13, 11));
   });
 
+  for (final silence in [true, false]) {
+    test(
+      'observed delivery survives ${silence ? 'channel silence' : 'same time confirmation'}',
+      () async {
+        var zone = 'Europe/Berlin';
+        DateTime at(int day, int hour) =>
+            tz.TZDateTime(tz.getLocation(zone), 2026, 11, day, hour);
+        clock.time = at(10, 15);
+        await keeper(timeOn: _in(zone)).change(_atSix);
+        clock.time = at(11, 7);
+        expect(phone.deliver(clock.time), DateTime.utc(2026, 11, 11, 5));
+        await keeper(timeOn: _in(zone)).sync();
+        if (silence) {
+          phone.silenced = true;
+          await keeper(timeOn: _in(zone)).sync();
+          phone.silenced = false;
+        }
+        zone = 'America/New_York';
+        clock.time = at(11, 4);
+        final reopened = keeper(timeOn: _in(zone));
+        if (silence) {
+          await reopened.sync();
+        } else {
+          expect(await reopened.change(_atSix), ReminderChange.done);
+        }
+        expect(phone.moments.first, DateTime.utc(2026, 11, 12, 11));
+      },
+    );
+  }
+
   test('its moment came while the phone showed none: that was no reminder, '
       'and today\'s still comes in the zone he has flown to', () async {
     var zone = 'Europe/Berlin';
