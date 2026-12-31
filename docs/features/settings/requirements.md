@@ -17,7 +17,7 @@ verification: none
 
 **Proposed and not approved. Appearance is decided and built** (see "Appearance" below); the rest is not built. Drafted by Claude in the overnight run of 2026-12-06 with prompt P08's method, as the maintainer's decision D4 of 2026-12-05 asks: a proposal whose open questions are decision records. Companion pages: [design](design.md) and [tasks](tasks.md). But for appearance, nothing here is decided until the maintainer approves this contract; each open question is decided only by its record.
 
-This contract covers the Atlas item `c-settings`: the sections of Settings that are not built. Settings today is built under FNS-002 (Today and the devotional) and holds the preview points switch (Q5), the way into the journal (FNS-003), the scripture credits and the way to Build status. Those stay as FNS-002 and FNS-003 describe them; this contract does not change them.
+This contract covers the Atlas item `c-settings`. Appearance is built under [choice B](../../decisions/2026-12-06-settings-appearance.md). The other proposed sections still need approval. Settings keeps the preview points switch (Q5), the way into the journal, the scripture credits and the way to Build status as FNS-002 and FNS-003 describe them.
 
 **Why a contract of its own.** Most of the prototype's sections serve features that have, or will have, contracts of their own: sign-in and deleting an account (FNS-005), the profile (FNS-014, proposed), Fuel (FNS-011), the weekly challenges (FNS-013), Rally (FNS-012), plan setup (FNS-007, proposed), the workout (FNS-004). This contract says which section belongs to which, proposes how the page grows as they are built, and asks the three questions that belong to Settings itself. FNS-002 is not the place: it is about Today and the reading.
 
@@ -100,7 +100,7 @@ Proposed acceptance:
 
 - The Atlas: screen `settings` and its items Appearance, Profile, Logging, Service record, Goal and targets, Food mode, Reminders, Health, Privacy, Export and Legal; the parity row "Settings" (reminders and health are stubs in the prototype; delete is incomplete, U8).
 - The prototype v254 (`versions/app-v254.html` on branch `app/v241-bold`, the commit the Atlas pins): the Settings page, sections `h-s-guide` to `h-s-acct`. Described, not decided; see the design page.
-- Built today: `mobile/lib/src/features/settings/`, under FNS-002.
+- `mobile/lib/src/features/settings/` implements the existing FNS-002 settings and Appearance under Settings-Q1 B.
 - NOT VERIFIED: nothing here has run on a device or an emulator. Only appearance is built.
 
 ## Open questions

@@ -88,7 +88,7 @@ void main() {
 
   for (final phoneLook in Brightness.values) {
     testWidgets('on a ${phoneLook.name} phone: dark, light and the phone\'s '
-        'own look, each at once and after the app is closed', (tester) async {
+        'own look, immediately and on an in-memory relaunch', (tester) async {
       tester.platformDispatcher.platformBrightnessTestValue = phoneLook;
       addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
       var app = await pumpApp(tester, themeMode: ThemeMode.system);
@@ -548,9 +548,9 @@ void main() {
       );
       expect(stored, saved, reason: 'what the reopened file holds');
 
-      // The stub read: the first listener (startApp\'s own read before the
+      // The stub read: the first listener (startApp's own read before the
       // first frame) is answered with the stored look; every later listener
-      // (the app\'s live read) hears nothing until the test releases it.
+      // (the app's live read) hears nothing until the test releases it.
       late final StreamController<Appearance> live;
       var served = false;
       live = StreamController<Appearance>.broadcast(
@@ -580,7 +580,7 @@ void main() {
         reason: 'the look startApp handed to the app',
       );
 
-      // The app\'s own live read now answers with the same stored look, and
+      // The app's own live read now answers with the same stored look, and
       // the frame does not change.
       live.add(saved);
       await tester.pump();

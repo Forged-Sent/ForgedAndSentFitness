@@ -3210,7 +3210,11 @@
           "tests": [
             {
               "path": "mobile/test/features/settings/appearance_test.dart",
-              "contains": "own look, each at once and after the app is closed"
+              "contains": "own look, immediately and on an in-memory relaunch"
+            },
+            {
+              "path": "mobile/test/features/settings/appearance_test.dart",
+              "contains": "after SQLite reopens with"
             }
           ]
         },
