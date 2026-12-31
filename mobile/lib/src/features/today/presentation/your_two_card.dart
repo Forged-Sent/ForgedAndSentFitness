@@ -30,6 +30,8 @@ class YourTwoCard extends ConsumerStatefulWidget {
 
 class _YourTwoCardState extends ConsumerState<YourTwoCard> {
   bool _checking = false;
+  bool get _active =>
+      mounted && identical(widget.model, ref.read(personalHabitsModelProvider));
   ({String habitId, LocalDate day, String message})? _failedCheck;
   LocalDate? _tapAgainOn;
 
@@ -47,7 +49,7 @@ class _YourTwoCardState extends ConsumerState<YourTwoCard> {
     PersonalHabit habit, {
     required bool checked,
   }) async {
-    if (_checking) return;
+    if (!_active || _checking) return;
     final day = widget.day;
     final now = LocalDate.of(ref.read(clockProvider).now());
     if (now != day) {
@@ -63,7 +65,7 @@ class _YourTwoCardState extends ConsumerState<YourTwoCard> {
     try {
       await widget.model.setChecked(slot, habit, day, checked: checked);
     } on PersonalHabitStoreFailure catch (error) {
-      if (mounted && widget.day == day) {
+      if (_active && widget.day == day) {
         setState(() {
           _failedCheck = (
             habitId: habit.id,
@@ -75,22 +77,24 @@ class _YourTwoCardState extends ConsumerState<YourTwoCard> {
         });
       }
     } finally {
-      if (mounted) setState(() => _checking = false);
+      if (_active) setState(() => _checking = false);
     }
   }
 
   Future<void> _openEditor(HabitSlot slot, PersonalHabit? habit) async {
+    if (!_active || _checking) return;
     final model = widget.model;
     final saveName = model.nameEditor(slot, habit);
     final saved = await showFsDialog<bool>(
       context,
       builder: (_) => _HabitEditor(
+        model: model,
         habit: habit,
         onSave: saveName,
         onRemove: habit == null ? null : () => model.remove(slot, habit),
       ),
     );
-    if (mounted &&
+    if (_active &&
         saved == true &&
         habit != null &&
         _failedCheck?.habitId == habit.id) {
@@ -144,7 +148,12 @@ class _YourTwoCardState extends ConsumerState<YourTwoCard> {
             const SizedBox(height: FsSectionSpacing.rows),
             FsButton.ghost(
               label: 'Try again',
-              onPressed: () => ref.invalidate(provider),
+              onPressed: () {
+                if (!_active) return;
+                final current = ref.read(provider);
+                if (current.hasError && !current.isLoading)
+                  ref.invalidate(provider);
+              },
             ),
           ] else
             const Text('Loading habits…'),
@@ -190,22 +199,60 @@ class _YourTwoCardState extends ConsumerState<YourTwoCard> {
   }
 }
 
-class _HabitEditor extends StatefulWidget {
+class _HabitEditor extends ConsumerStatefulWidget {
   const _HabitEditor({
+    required this.model,
     required this.habit,
     required this.onSave,
     required this.onRemove,
   });
 
+  final PersonalHabitsModel model;
   final PersonalHabit? habit;
   final Future<void> Function(String) onSave;
   final Future<void> Function()? onRemove;
 
   @override
-  State<_HabitEditor> createState() => _HabitEditorState();
+  ConsumerState<_HabitEditor> createState() => _HabitEditorState();
 }
 
-class _HabitEditorState extends State<_HabitEditor> {
+class _HabitEditorState extends ConsumerState<_HabitEditor> {
+  bool _obsolete = false;
+  bool get _active =>
+      mounted &&
+      !_obsolete &&
+      identical(widget.model, ref.read(personalHabitsModelProvider));
+
+  // A root dialog can outlive its card. Hide the field even during a
+  // reverse animation, and leave any other dialog above it undisturbed.
+  void _retire() {
+    if (_obsolete) return;
+    _obsolete = true;
+    final route = ModalRoute.of(context);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (route != null && route.isActive) route.navigator?.removeRoute(route);
+    });
+  }
+
+  void _close([bool? result]) {
+    if (!_active) return;
+    final route = ModalRoute.of(context);
+    if (route == null || !route.isActive) return;
+    if (route.isCurrent) {
+      Navigator.of(context).pop(result);
+    } else {
+      route.navigator?.removeRoute(route, result);
+    }
+  }
+
+  void _confirm(bool remove) {
+    if (!_active || _saving) return;
+    setState(() {
+      _confirmRemove = remove;
+      _failure = null;
+    });
+  }
+
   late final _name = TextEditingController(text: widget.habit?.name);
   bool _saving = false;
   String? _failure;
@@ -218,16 +265,16 @@ class _HabitEditorState extends State<_HabitEditor> {
   }
 
   Future<void> _submit(Future<void> Function() action) async {
-    if (_saving) return;
+    if (!_active || _saving) return;
     setState(() {
       _saving = true;
       _failure = null;
     });
     try {
       await action();
-      if (mounted) Navigator.of(context).pop(true);
+      _close(true);
     } on PersonalHabitStoreFailure catch (error) {
-      if (!mounted) return;
+      if (!_active) return;
       setState(() {
         _saving = false;
         _failure = error is PersonalHabitsUnreadable
@@ -239,6 +286,12 @@ class _HabitEditorState extends State<_HabitEditor> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(personalHabitsModelProvider, (_, model) {
+      if (!identical(model, widget.model)) _retire();
+    });
+    if (!identical(ref.watch(personalHabitsModelProvider), widget.model))
+      _retire();
+    if (_obsolete) return const SizedBox.shrink();
     final remove = widget.onRemove;
     return PopScope(
       canPop: !_saving,
@@ -265,7 +318,9 @@ class _HabitEditorState extends State<_HabitEditor> {
                 maxLines: 3,
                 maxLength: maxHabitNameLength,
                 enabled: !_saving,
-                onChanged: (_) => setState(() {}),
+                onChanged: (_) {
+                  if (_active) setState(() {});
+                },
               ),
             if (_failure case final message?) ...[
               const SizedBox(height: FsSectionSpacing.rows),
@@ -292,22 +347,14 @@ class _HabitEditorState extends State<_HabitEditor> {
               onPressed: _saving
                   ? null
                   : _confirmRemove
-                  ? () => setState(() {
-                      _confirmRemove = false;
-                      _failure = null;
-                    })
-                  : () => Navigator.of(context).pop(),
+                  ? () => _confirm(false)
+                  : () => _close(),
             ),
             if (remove != null && !_confirmRemove)
               FsButton.ghost(
                 key: const ValueKey('fs-remove-habit'),
                 label: 'Remove habit',
-                onPressed: _saving
-                    ? null
-                    : () => setState(() {
-                        _confirmRemove = true;
-                        _failure = null;
-                      }),
+                onPressed: _saving ? null : () => _confirm(true),
               ),
           ],
         ),

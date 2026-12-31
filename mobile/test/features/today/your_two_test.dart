@@ -9,6 +9,7 @@ import 'package:forged_and_sent/src/app/local_store.dart';
 import 'package:forged_and_sent/src/app/open_local_store_native.dart';
 import 'package:forged_and_sent/src/core/local_date.dart';
 import 'package:forged_and_sent/src/design/fs_box_row.dart';
+import 'package:forged_and_sent/src/design/fs_button.dart';
 import 'package:forged_and_sent/src/design/fs_hero_header.dart';
 import 'package:forged_and_sent/src/design/fs_progress_ring.dart';
 import 'package:forged_and_sent/src/design/fs_section_head.dart';
@@ -106,7 +107,126 @@ LocalStore _storeWith(PersonalHabitsRepository habits, {String? owner}) {
   );
 }
 
+class _SlowHabits extends MemoryPersonalHabitsRepository {
+  Completer<void>? pending;
+  @override
+  Future<void> update(PersonalHabits Function(PersonalHabits) change) async {
+    await pending?.future;
+    return super.update(change);
+  }
+}
+
 void main() {
+  for (final remove in [false, true]) {
+    testWidgets(
+      'a private habit dialog expires before a different store can use it (remove: $remove)',
+      (tester) async {
+        final first = MemoryPersonalHabitsRepository();
+        final second = MemoryPersonalHabitsRepository();
+        for (final repository in [first, second]) {
+          await repository.saveName(
+            _first,
+            expectedId: null,
+            newId: 'same',
+            name: identical(repository, first) ? _name : _replacement,
+          );
+        }
+        await pumpApp(tester, store: _storeWith(first));
+        final edit = _key('fs-edit-habit-first');
+        await _show(tester, edit);
+        final retainedEdit = tester.widget<FsButton>(edit).onPressed!;
+        final retainedCheck = (await _habit(tester, _first)).onTap!;
+        await tapVisible(tester, edit);
+        await typeInto(tester, _nameField, _renamed);
+        final retainedTextChange = tester
+            .widget<TextField>(_nameField)
+            .onChanged!;
+        if (remove) await tapVisible(tester, _key('fs-remove-habit'));
+        final old = tester
+            .widget<FsButton>(
+              _key(remove ? 'fs-confirm-remove-habit' : 'fs-save-habit'),
+            )
+            .onPressed!;
+        await pumpApp(tester, store: _storeWith(second));
+        expect(_nameField, findsNothing);
+        expect(_key('fs-confirm-remove-habit'), findsNothing);
+        expect(find.text(_renamed), findsNothing);
+        old();
+        retainedTextChange(_name);
+        retainedCheck();
+        retainedEdit();
+        await tester.pumpAndSettle();
+        expect(_nameField, findsNothing);
+        expect(tester.takeException(), isNull);
+        final a = (await tester.runAsync(() => first.watch().first))![_first]!;
+        final b = (await tester.runAsync(() => second.watch().first))![_first]!;
+        expect(a.name, _name);
+        expect(a.checkedDays, isEmpty);
+        expect(b.name, _replacement);
+        expect(b.checkedDays, isEmpty);
+        await _showAndTap(tester, edit);
+        expect(
+          tester.widget<TextField>(_nameField).controller!.text,
+          _replacement,
+        );
+      },
+    );
+  }
+
+  testWidgets(
+    'a hidden habit dialog is removed without dismissing the one above',
+    (tester) async {
+      final old = MemoryPersonalHabitsRepository();
+      final next = MemoryPersonalHabitsRepository();
+      await pumpApp(tester, store: _storeWith(old));
+      await _showAndTap(tester, _key('fs-add-habit-first'));
+      await typeInto(tester, _nameField, _renamed);
+      final field = tester.element(_nameField);
+      final stale = ModalRoute.of(field)!;
+      final navigator = Navigator.of(field, rootNavigator: true);
+      final overlay = showDialog<void>(
+        context: field,
+        builder: (_) => const AlertDialog(title: Text('Another question')),
+      );
+      await tester.pumpAndSettle();
+      await pumpApp(tester, store: _storeWith(next, owner: 'new'));
+      expect(find.text('Another question'), findsOneWidget);
+      expect(stale.isActive, isFalse);
+      expect(find.text(_renamed, skipOffstage: false), findsNothing);
+      navigator.pop();
+      await tester.pumpAndSettle();
+      await overlay;
+      expect(_nameField, findsNothing);
+      expect((await tester.runAsync(() => old.watch().first))![_first], isNull);
+    },
+  );
+
+  testWidgets('a late habit save cannot close the next private editor', (
+    tester,
+  ) async {
+    final first = _SlowHabits();
+    final second = MemoryPersonalHabitsRepository();
+    await pumpApp(tester, store: _storeWith(first));
+    first.pending = Completer<void>();
+    await _add(tester, _first, _name);
+    expect(_nameField, findsOneWidget);
+    await pumpApp(tester, store: _storeWith(second, owner: 'another'));
+    expect(_nameField, findsNothing);
+    await _showAndTap(tester, _key('fs-add-habit-first'));
+    await typeInto(tester, _nameField, _replacement);
+    first.pending!.complete();
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(_nameField).controller!.text, _replacement);
+    expect(
+      (await tester.runAsync(() => second.watch().first))![_first],
+      isNull,
+    );
+    await tapVisible(tester, _key('fs-save-habit'));
+    expect(
+      (await tester.runAsync(() => second.watch().first))![_first]?.name,
+      _replacement,
+    );
+  });
   testWidgets(
     'personal habits change only the ring and survive a SQLite reopen',
     (tester) async {
