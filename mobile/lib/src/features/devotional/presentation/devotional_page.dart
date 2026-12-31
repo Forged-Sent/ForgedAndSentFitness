@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../app/local_store.dart';
 import '../../../core/clock.dart';
 import '../../../core/date_text.dart';
 import '../../../core/local_date.dart';
@@ -136,22 +137,38 @@ class _DevotionalPageState extends ConsumerState<DevotionalPage> {
 
   Future<void> _amen(LocalDate shownDay) async {
     if (_saving) return;
+    final store = ref.read(localStoreProvider);
     setState(() => _saving = true);
     final outcome = await ref
         .read(todayViewModelProvider.notifier)
         .completeDevotional(shownDay: shownDay);
     if (!mounted) return;
+    // The result belongs to the reading he tapped, even if the clock or
+    // the displayed reading has moved to another day while it saved.
+    final sameReading = _sameReading(store, shownDay);
     setState(() {
       _saving = false;
-      _saveFailed = outcome == AmenOutcome.failed;
+      _saveFailed = sameReading && outcome == AmenOutcome.failed;
     });
     // A refused tap needs nothing more here: the day on screen has already
     // been moved on, and [_onNewDay] resets the page and says why.
-    if (outcome == AmenOutcome.saved) widget.onBack();
+    // A branch can still be mounted after he switches tabs.
+    if (sameReading &&
+        outcome == AmenOutcome.saved &&
+        TickerMode.valuesOf(context).enabled &&
+        (ModalRoute.isCurrentOf(context) ?? true)) {
+      widget.onBack();
+    }
   }
 
-  Future<void> _undo() async {
+  bool _sameReading(LocalStore store, LocalDate shownDay) =>
+      identical(store, ref.read(localStoreProvider)) &&
+      shownDay == LocalDate.of(ref.read(clockProvider).now()) &&
+      shownDay == ref.read(todayViewModelProvider).value?.date;
+
+  Future<void> _undo(LocalDate shownDay) async {
     if (_saving) return;
+    final store = ref.read(localStoreProvider);
     setState(() => _saving = true);
     final saved = await ref
         .read(todayViewModelProvider.notifier)
@@ -159,7 +176,7 @@ class _DevotionalPageState extends ConsumerState<DevotionalPage> {
     if (!mounted) return;
     setState(() {
       _saving = false;
-      _saveFailed = !saved;
+      _saveFailed = !saved && _sameReading(store, shownDay);
     });
   }
 
@@ -400,7 +417,7 @@ class _DevotionalPageState extends ConsumerState<DevotionalPage> {
                           saveFailed: _saveFailed,
                           durable: view.durable,
                           onAmen: () => _amen(view.date),
-                          onUndo: _undo,
+                          onUndo: () => _undo(view.date),
                         ),
                       ),
                     ],

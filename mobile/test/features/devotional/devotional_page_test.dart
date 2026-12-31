@@ -2,8 +2,10 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:forged_and_sent/src/app/local_store.dart';
 import 'package:forged_and_sent/src/core/clock.dart';
 import 'package:forged_and_sent/src/core/local_date.dart';
 import 'package:forged_and_sent/src/design/fs_button.dart';
@@ -13,8 +15,10 @@ import 'package:forged_and_sent/src/design/fs_tag.dart';
 import 'package:forged_and_sent/src/features/devotional/data/devotional_library.dart';
 import 'package:forged_and_sent/src/features/devotional/domain/devotional.dart';
 import 'package:forged_and_sent/src/features/devotional/presentation/devotional_page.dart';
+import 'package:forged_and_sent/src/features/today/data/drift_day_repository.dart';
 import 'package:forged_and_sent/src/features/today/domain/completion_event.dart';
 import 'package:forged_and_sent/src/features/today/presentation/today_page.dart';
+import 'package:forged_and_sent/src/storage/app_database.dart';
 
 import '../../support/event_ids.dart';
 import '../../support/fs_test_support.dart';
@@ -103,12 +107,240 @@ class _IdTakenRepository extends TestDayRepository {
       : await super.record(event, alsoInState: alsoInState);
 }
 
+class _HeldAmenRepository extends DriftDayRepository {
+  _HeldAmenRepository(
+    super.database, {
+    this.fail = false,
+    this.holdUndoOnly = false,
+  });
+
+  final bool holdUndoOnly;
+
+  final bool fail;
+
+  final started = Completer<void>();
+  final release = Completer<void>();
+
+  @override
+  Future<RecordOutcome> record(
+    CompletionEvent event, {
+    bool alsoInState = false,
+  }) async {
+    if (holdUndoOnly && event.done) {
+      return super.record(event, alsoInState: alsoInState);
+    }
+    started.complete();
+    await release.future;
+    if (fail) throw StateError('Synthetic save failure');
+    return super.record(event, alsoInState: alsoInState);
+  }
+}
+
+LocalStore _withHeldAmen(_HeldAmenRepository days, AppDatabase database) {
+  final fixture = testStore();
+  return LocalStore(
+    ownerId: fixture.ownerId,
+    days: days,
+    journal: fixture.journal,
+    settings: fixture.settings,
+    workouts: fixture.workouts,
+    close: database.close,
+  );
+}
+
 void main() {
   setUpAll(loadAppFonts);
 
   final library = loadBundledLibrary();
   final reading = library.forDate(_nov10)!;
   final nextReading = library.forDate(_nov11)!;
+
+  testWidgets('a late Amen saves without leaving the Walk draft', (
+    tester,
+  ) async {
+    final folder = (await tester.runAsync(
+      () => Directory.systemTemp.createTemp('fs-amen-return-'),
+    ))!;
+    addTearDown(() => folder.delete(recursive: true));
+    final file = File('${folder.path}/day.sqlite');
+    final database = AppDatabase(NativeDatabase(file));
+    var closed = false;
+    addTearDown(() async {
+      if (!closed) await database.close();
+    });
+    final days = _HeldAmenRepository(database);
+    final store = _withHeldAmen(days, database);
+    final app = await pumpApp(tester, store: store);
+    await openDevotional(tester);
+    await scrollReaderToEnd(tester);
+    await tester.tap(amenButton);
+    await tester.pump();
+    expect(days.started.isCompleted, isTrue);
+    try {
+      await openTab(tester, 'Walk');
+      await tapVisible(tester, find.byKey(const ValueKey('fs-journal-new')));
+      await typeInto(tester, entryBox, 'Synthetic Walk draft');
+
+      days.release.complete();
+      await tester.pumpAndSettle();
+      expect(entryBox, findsOneWidget);
+      expect(
+        tester.widget<TextField>(entryBox).controller!.text,
+        'Synthetic Walk draft',
+      );
+      expect(await app.savedEvents(tester, _nov10, _devotional), hasLength(1));
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+      await tester.runAsync(database.close);
+      closed = true;
+      final reopened = AppDatabase(NativeDatabase(file));
+      addTearDown(reopened.close);
+      final saved = DriftDayRepository(reopened);
+      await tester.runAsync(() async {
+        expect(
+          await saved.eventsFor(store.ownerId, _nov10, _devotional),
+          hasLength(1),
+        );
+        expect(
+          (await saved.watchDay(store.ownerId, _nov10).first).isDone(
+            _devotional,
+          ),
+          isTrue,
+        );
+      });
+    } finally {
+      if (!days.release.isCompleted) days.release.complete();
+    }
+  });
+
+  testWidgets('an Amen from the previous store cannot navigate the reading', (
+    tester,
+  ) async {
+    final database = AppDatabase(NativeDatabase.memory());
+    addTearDown(database.close);
+    final days = _HeldAmenRepository(database);
+    final first = await pumpApp(tester, store: _withHeldAmen(days, database));
+    await openDevotional(tester);
+    await scrollReaderToEnd(tester);
+    await tester.tap(amenButton);
+    await tester.pump();
+    expect(days.started.isCompleted, isTrue);
+    try {
+      final second = await pumpApp(
+        tester,
+        store: LocalStore.inMemory(ownerId: 'second-local-owner'),
+      );
+      expect(find.byType(DevotionalPage), findsOneWidget);
+      days.release.complete();
+      await tester.pumpAndSettle();
+      expect(find.byType(DevotionalPage), findsOneWidget);
+      expect(
+        await first.savedEvents(tester, _nov10, _devotional),
+        hasLength(1),
+      );
+      expect(await second.savedEvents(tester, _nov10, _devotional), isEmpty);
+    } finally {
+      if (!days.release.isCompleted) days.release.complete();
+    }
+  });
+
+  for (final scenario in ['new day', 'other owner', 'same reading']) {
+    testWidgets('a held Undo failure belongs only to its reading: $scenario', (
+      tester,
+    ) async {
+      final db = AppDatabase(NativeDatabase.memory());
+      addTearDown(db.close);
+      final days = _HeldAmenRepository(db, fail: true, holdUndoOnly: true);
+      final app = await pumpApp(tester, store: _withHeldAmen(days, db));
+      await completeDevotional(tester);
+      await openDevotional(tester);
+      expect(_amen(tester).label, 'Amen. Undo');
+      await tester.ensureVisible(amenButton);
+      await tester.pumpAndSettle();
+      await tester.tap(amenButton);
+      await tester.pump();
+      expect(days.started.isCompleted, isTrue);
+      try {
+        if (scenario == 'new day') {
+          app.clock.time = DateTime(2026, 11, 11, 0, 5);
+          await backgroundAndResume(tester);
+          expect(_verse(tester), nextReading.bsbText);
+        } else if (scenario == 'other owner') {
+          final second = await pumpApp(
+            tester,
+            store: LocalStore.inMemory(ownerId: 'other-owner'),
+          );
+          expect(
+            await second.savedEvents(tester, _nov10, _devotional),
+            isEmpty,
+          );
+        }
+        days.release.complete();
+        await tester.pumpAndSettle();
+        expect(find.byType(DevotionalPage), findsOneWidget);
+        await scrollReaderToEnd(tester);
+        expect(
+          find.text('That did not save. Try again.'),
+          scenario == 'same reading' ? findsOneWidget : findsNothing,
+        );
+        expect(_amen(tester).onPressed, isNotNull);
+        expect(
+          (await app.savedDay(tester, _nov10)).isDone(_devotional),
+          isTrue,
+        );
+        expect(
+          await app.savedEvents(tester, _nov10, _devotional),
+          hasLength(1),
+        );
+        expect(await app.savedEvents(tester, _nov11, _devotional), isEmpty);
+      } finally {
+        if (!days.release.isCompleted) days.release.complete();
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pumpAndSettle();
+      }
+    });
+  }
+
+  for (final fail in [false, true]) {
+    testWidgets(
+      'a held Amen ${fail ? 'failure' : 'success'} leaves the new day '
+      'reading alone',
+      (tester) async {
+        final db = AppDatabase(NativeDatabase.memory());
+        addTearDown(db.close);
+        final days = _HeldAmenRepository(db, fail: fail);
+        final app = await pumpApp(tester, store: _withHeldAmen(days, db));
+        await openDevotional(tester);
+        await scrollReaderToEnd(tester);
+        await tester.tap(amenButton);
+        await tester.pump();
+        expect(days.started.isCompleted, isTrue);
+        try {
+          app.clock.time = DateTime(2026, 11, 11, 0, 5);
+          await backgroundAndResume(tester);
+          expect(_verse(tester), nextReading.bsbText);
+
+          days.release.complete();
+          await tester.pumpAndSettle();
+          expect(find.byType(DevotionalPage), findsOneWidget);
+          expect(_verse(tester), nextReading.bsbText);
+          await scrollReaderToEnd(tester);
+          expect(find.text('That did not save. Try again.'), findsNothing);
+          expect(_amen(tester).onPressed, isNotNull);
+          expect(
+            await app.savedEvents(tester, _nov10, _devotional),
+            hasLength(fail ? 0 : 1),
+          );
+          expect(await app.savedEvents(tester, _nov11, _devotional), isEmpty);
+        } finally {
+          if (!days.release.isCompleted) days.release.complete();
+          await tester.pumpWidget(const SizedBox.shrink());
+          await tester.pumpAndSettle();
+        }
+      },
+    );
+  }
 
   testWidgets('the devotional box opens today\'s real reading', (tester) async {
     await pumpApp(tester);
