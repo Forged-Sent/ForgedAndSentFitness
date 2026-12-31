@@ -1,7 +1,9 @@
 import '../../../core/local_date.dart';
+import '../../../core/send_state.dart';
 import 'prescription.dart';
+import 'week_order.dart';
 import 'workout_plan.dart' as plan;
-import 'workout_plan.dart' show readSupersetMark;
+import 'workout_plan.dart' show WorkoutPlan, readSupersetMark;
 
 /// What a set row is for.
 enum SetKind {
@@ -221,6 +223,10 @@ class SessionExercise {
       workingSets.isNotEmpty &&
       workingSets.length < maxSets;
 
+  /// Whether another movement can be put in this one's place: only while
+  /// nothing is entered in any of its sets.
+  bool get canSwap => sets.every((SessionSet set) => set.isBlank);
+
   /// True for a row he added during the workout: one after the plan's own,
   /// or a warm-up set, which the plan never has.
   bool isAdded(SessionSet set) =>
@@ -330,6 +336,8 @@ class WorkoutSession {
     this.finishedAtUtc,
     this.finishUtcOffset,
     this.superset = const <int>[],
+    this.sendState,
+    this.refusalReason,
   }) : assert(startedAtUtc.isUtc, 'startedAtUtc must be a UTC DateTime'),
        assert(
          finishedAtUtc == null || finishedAtUtc.isUtc,
@@ -355,6 +363,13 @@ class WorkoutSession {
   final String title;
   final String sessionType;
   final int minutes;
+
+  /// Whether this is the workout the program holds for the optional fourth
+  /// day, read from the session's own copy: the program gives the type
+  /// "Optional" to that day and to no other, which a test holds the
+  /// bundled program to. Only such a workout can have been started on a
+  /// rest day (record `2026-12-05-rest-day-activity`, choice A).
+  bool get fourthDayWorkout => sessionType == plan.PlannedWorkout.optionalType;
 
   /// When Amen was tapped, and the phone's offset from UTC at that moment.
   final DateTime startedAtUtc;
@@ -387,7 +402,31 @@ class WorkoutSession {
     exercises.length,
   );
 
+  /// Every movement the session holds.
+  Set<String> get movementIds => <String>{
+    for (final exercise in exercises) exercise.movementId,
+  };
+
   bool get finished => finishedAtUtc != null;
+
+  /// Where the finished workout stands in the outbox, written with its
+  /// finish (S4a slice 4). Null while it is in progress: nothing of a
+  /// workout in progress is ever sent (W1).
+  final SendState? sendState;
+
+  /// Why the server refused it, when [sendState] is refused.
+  final String? refusalReason;
+
+  /// What Train lists of this workout.
+  WorkoutSummary get summary => WorkoutSummary(
+    id: id,
+    ownerId: ownerId,
+    day: day,
+    title: title,
+    startedAtUtc: startedAtUtc,
+    startUtcOffset: startUtcOffset,
+    finishedAtUtc: finishedAtUtc,
+  );
 
   /// The time on the phone's clock when the session started.
   DateTime get startedAtWallClock => startedAtUtc.add(startUtcOffset);
@@ -448,6 +487,7 @@ class NewSession {
     required this.startedAt,
     required this.finishEventId,
     required this.exercises,
+    required this.seen,
     this.superset = const <int>[],
   });
 
@@ -470,14 +510,77 @@ class NewSession {
   /// The plan's superset mark for the day: see [WorkoutSession.superset].
   final List<int> superset;
 
+  /// The plan, the week's order and the week's workouts this session was
+  /// taken from. The store starts nothing if it holds another of any by
+  /// then: the day may have another workout now, or rest.
+  final WeekSeen seen;
+
+  /// Whether [other], a workout the store holds, is this same session of
+  /// the plan in the same week, on another day. A session of the plan is
+  /// started once in its week, also where that other day is one he may not
+  /// trade.
+  bool isHeldBy(WorkoutSession other) =>
+      other.ownerId == ownerId &&
+      other.day != day &&
+      mondayOf(other.day) == mondayOf(day) &&
+      other.program == program &&
+      other.planWeek == planWeek &&
+      other.planDay == planDay;
+
   LocalDate get day => LocalDate.of(startedAt);
 }
 
+/// What a week was worked out from: his plan, the week's order and the
+/// workouts on its days, exactly as the store held them. Plan and order are
+/// null where it held none.
+///
+/// These three are all a week is worked out from. The one rule for it:
+/// whoever trades or resets its days, or starts or discards a workout in it,
+/// says what he worked from, and the store does it only if it still holds
+/// all three, in the same step.
+class WeekSeen {
+  const WeekSeen(
+    this.plan,
+    this.order, {
+    this.started = const <LocalDate, String>{},
+  });
+
+  final WorkoutPlan? plan;
+  final WeekOrder? order;
+
+  /// The days of the week with a workout on them, started or finished, each
+  /// with the workout's id.
+  final Map<LocalDate, String> started;
+
+  @override
+  bool operator ==(Object other) =>
+      other is WeekSeen &&
+      other.plan == plan &&
+      other.order == order &&
+      other.started.length == started.length &&
+      started.entries.every((day) => other.started[day.key] == day.value);
+
+  @override
+  int get hashCode => Object.hash(plan, order, started.length);
+}
+
+/// The days [sessions] are on, as [WeekSeen.started] has them.
+Map<LocalDate, String> startedDays(Iterable<WorkoutSession?> sessions) =>
+    <LocalDate, String>{
+      for (final session in sessions)
+        if (session != null) session.day: session.id,
+    };
+
 /// What was logged for one movement the last time it was done.
 class LastTime {
-  const LastTime({required this.day, required this.sets});
+  const LastTime({required this.day, required this.name, required this.sets});
 
   final LocalDate day;
+
+  /// The name the lift had that day. It is found by its movement, and one
+  /// movement has other names with other equipment: "Floor Press" is done
+  /// with a barbell or with dumbbells.
+  final String name;
 
   /// The sets with reps entered, in the order they were done. A set left
   /// empty that day is not here, and the sets after it keep their own
@@ -581,11 +684,73 @@ FinishCheck checkBeforeFinish(WorkoutSession session) {
   return FinishCheck(fixes: fixes, uncounted: uncounted);
 }
 
+/// What came of asking the store to discard a session.
+enum DiscardOutcome {
+  discarded,
+
+  /// It is finished, and so locked. Nothing was deleted.
+  finished,
+
+  /// There is no such session.
+  gone,
+
+  /// The plan or the week's order is not the one it was asked from.
+  /// Nothing was deleted.
+  weekChanged,
+}
+
 /// What finishing a session did.
 enum FinishOutcome {
-  /// The session is now finished and the day's Workout box is checked.
+  /// The session is now finished, and the day's Workout box is checked
+  /// unless it was finished as a rest day's.
   finished,
 
   /// The session was already finished. Nothing changed.
   alreadyFinished,
+}
+
+/// What Train lists of one workout: no exercise and no set (S4a slice 4).
+/// Train lists every workout outside its week, so it reads these, never
+/// whole workouts; the workout page reads the whole one by its id.
+class WorkoutSummary {
+  const WorkoutSummary({
+    required this.id,
+    required this.ownerId,
+    required this.day,
+    required this.title,
+    required this.startedAtUtc,
+    required this.startUtcOffset,
+    this.finishedAtUtc,
+  });
+
+  final String id;
+  final String ownerId;
+  final LocalDate day;
+  final String title;
+  final DateTime startedAtUtc;
+  final Duration startUtcOffset;
+  final DateTime? finishedAtUtc;
+
+  bool get finished => finishedAtUtc != null;
+
+  /// The time on the phone's clock when the workout started.
+  DateTime get startedAtWallClock => startedAtUtc.add(startUtcOffset);
+}
+
+/// The session shown on a day with multiple workouts. Prefer an open one,
+/// otherwise the one finished most recently. The input is in start order.
+WorkoutSession? shownWorkout(Iterable<WorkoutSession> sessions) {
+  WorkoutSession? open;
+  WorkoutSession? finished;
+  for (final session in sessions) {
+    if (!session.finished) {
+      if (open == null || !session.startedAtUtc.isBefore(open.startedAtUtc)) {
+        open = session;
+      }
+    } else if (finished == null ||
+        !session.finishedAtUtc!.isBefore(finished.finishedAtUtc!)) {
+      finished = session;
+    }
+  }
+  return open ?? finished;
 }
