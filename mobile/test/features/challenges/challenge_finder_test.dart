@@ -1,0 +1,213 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:forged_and_sent/src/app/local_store.dart';
+import 'package:forged_and_sent/src/core/local_date.dart';
+import 'package:forged_and_sent/src/design/fs_theme.dart';
+import 'package:forged_and_sent/src/features/challenges/application/challenge_guide_provider.dart';
+import 'package:forged_and_sent/src/features/challenges/data/challenge_guide_loader.dart';
+import 'package:forged_and_sent/src/features/challenges/presentation/challenge_guide_sheet.dart';
+import 'package:forged_and_sent/src/features/workout/domain/workout_session.dart';
+
+import '../../support/fs_test_support.dart';
+
+class _DelayedSessions extends TestWorkoutRepository {
+  _DelayedSessions(super.days);
+  final gate = Completer<void>();
+
+  @override
+  Stream<List<WorkoutSession>> watchSessionsOn(String ownerId, LocalDate day) =>
+      super.watchSessionsOn(ownerId, day).asyncMap((value) async {
+        await gate.future;
+        return value;
+      });
+}
+
+final _openFinder = find.byKey(const ValueKey<String>('fs-find-challenge'));
+final _query = find.byKey(const ValueKey<String>('fs-challenge-query'));
+final _clear = find.byKey(const ValueKey<String>('fs-clear-guide-query'));
+final _cancel = find.byKey(const ValueKey<String>('fs-cancel-guide-query'));
+Finder _hit(int week, String slot) =>
+    find.byKey(ValueKey<String>('fs-guide-hit-$week-$slot'));
+Finder _detail(int week, String slot) =>
+    find.byKey(ValueKey<String>('fs-guide-detail-$week-$slot'));
+
+Future<void> _open(
+  WidgetTester tester, {
+  Size size = phone,
+  double scale = 1,
+}) async {
+  tester.view.physicalSize = size;
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  tester.platformDispatcher.textScaleFactorTestValue = scale;
+  addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+  final guide = const ChallengeGuideLoader().fromJson(
+    File(ChallengeGuideLoader.asset).readAsStringSync(),
+  );
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [challengeGuideProvider.overrideWith((ref) async => guide)],
+      child: MaterialApp(
+        theme: FsTheme.light,
+        home: const Scaffold(body: ChallengeGuideSheet()),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+  await tapVisible(tester, _openFinder);
+}
+
+Future<void> _search(WidgetTester tester, String text) async {
+  await tapVisible(tester, _query);
+  await tester.enterText(_query, text);
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  setUpAll(loadAppFonts);
+
+  testWidgets('finder remains usable while the Train plan is loading', (
+    tester,
+  ) async {
+    final days = TestDayRepository();
+    final original = testStore(days: days);
+    final workouts = _DelayedSessions(days);
+    final store = LocalStore(
+      ownerId: original.ownerId,
+      days: days,
+      journal: original.journal,
+      settings: original.settings,
+      workouts: workouts,
+      close: original.close,
+    );
+    await pumpApp(tester, store: store, clock: TestClock(liftingEvening));
+    await openTab(tester, 'Train');
+    expect(trainTodayRow, findsNothing);
+    await tapVisible(
+      tester,
+      find.byKey(const ValueKey<String>('fs-challenge-guide')),
+    );
+    await tapVisible(tester, _openFinder);
+    await _search(tester, 'iron 2');
+    expect(_hit(2, 'iron'), findsOneWidget);
+    workouts.gate.complete();
+    await tester.pumpAndSettle();
+    expect(_hit(2, 'iron'), findsOneWidget);
+  });
+
+  testWidgets('blank prompt, prefix and cross-field searches', (tester) async {
+    await _open(tester);
+    expect(
+      find.text('Search by week, challenge or equipment.'),
+      findsOneWidget,
+    );
+    expect(_hit(1, 'family'), findsNothing);
+    await _search(tester, 'iron found');
+    expect(_hit(1, 'iron'), findsOneWidget);
+    expect(_hit(1, 'family'), findsNothing);
+    await _search(tester, 'pull-up bar');
+    expect(_hit(2, 'iron'), findsOneWidget);
+    await _search(tester, 'watch pray');
+    expect(_hit(1, 'family'), findsOneWidget);
+    await _search(tester, 'not-a-challenge-xyz');
+    expect(find.text('No matching challenges.'), findsOneWidget);
+  });
+
+  testWidgets('number selects exactly week 52 and opens selected detail', (
+    tester,
+  ) async {
+    await _open(tester, size: const Size(320, 568));
+    await _search(tester, '52');
+    expect(_hit(52, 'family'), findsOneWidget);
+    expect(_hit(52, 'iron'), findsOneWidget);
+    expect(_hit(52, 'endure'), findsOneWidget);
+    expect(_hit(1, 'iron'), findsNothing);
+    await tapVisible(tester, _hit(52, 'endure'));
+    await tester.pumpAndSettle();
+    expect(_query, findsNothing);
+    expect(_detail(52, 'endure').hitTestable(), findsOneWidget);
+    expect(find.text('Gauntlet: Year-End Ruck'), findsOneWidget);
+    final text = tester
+        .widgetList<Text>(
+          find.descendant(
+            of: find.byType(ChallengeGuideSheet),
+            matching: find.byType(Text),
+          ),
+        )
+        .map((e) => e.data ?? '')
+        .join(' ');
+    expect(
+      text,
+      isNot(
+        matches(
+          RegExp(
+            r'\b(points?|scor(e|es|ing)|rank(ed|ing)?|proof|standings?)\b',
+            caseSensitive: false,
+          ),
+        ),
+      ),
+    );
+  });
+
+  testWidgets(
+    'keyboard submission opens the precise title even with a number',
+    (tester) async {
+      await _open(tester);
+      await _search(tester, 'Foundation 50');
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pumpAndSettle();
+      expect(_query, findsNothing);
+      expect(_detail(1, 'iron').hitTestable(), findsOneWidget);
+    },
+  );
+
+  testWidgets('clear, cancel and reopen do not retain the query', (
+    tester,
+  ) async {
+    await _open(tester);
+    await _search(tester, 'foundation');
+    await tapVisible(tester, _clear);
+    expect(tester.widget<TextField>(_query).controller!.text, isEmpty);
+    expect(
+      find.text('Search by week, challenge or equipment.'),
+      findsOneWidget,
+    );
+    await _search(tester, 'family');
+    await tapVisible(tester, _cancel);
+    expect(_query, findsNothing);
+    await tapVisible(tester, _openFinder);
+    expect(tester.widget<TextField>(_query).controller!.text, isEmpty);
+    expect(
+      find.text('Search by week, challenge or equipment.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('large text with keyboard and Escape keeps the guide usable', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    try {
+      await _open(tester, size: const Size(320, 568), scale: 3.12);
+      await _search(tester, 'endure 52');
+      expect(tester.testTextInput.isVisible, isTrue);
+      await tapVisible(tester, _hit(52, 'endure'));
+      expect(_detail(52, 'endure').hitTestable(), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tapVisible(tester, _openFinder);
+      await _search(tester, 'iron');
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(_query, findsNothing);
+      expect(find.byType(ChallengeGuideSheet), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    } finally {
+      semantics.dispose();
+    }
+  });
+}

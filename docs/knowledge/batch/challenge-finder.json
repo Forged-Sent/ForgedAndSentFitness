@@ -1,0 +1,6 @@
+{
+  "row": "Weekly challenges: proposed contract",
+  "change": "Search the bundled weekly guide by title, Family, Iron or Endure, equipment, season and week. A result opens its heading on the correct week. No query, selection or activity is saved.",
+  "evidence": "mobile/test/features/challenges/challenge_index_test.dart and challenge_finder_test.dart cover all 156 titles, exact week numbers, slots, clear, cancel, keyboard, large type and delayed plan reads. Screenshots await visual approval.",
+  "next": "Keep search scoped to the displayed guide. The challenge participation decisions and server calendar remain separate."
+}

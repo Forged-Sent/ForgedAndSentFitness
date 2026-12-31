@@ -11,6 +11,7 @@ import '../../../design/fs_tokens.dart';
 import '../../../design/fs_typography.dart';
 import '../application/challenge_guide_provider.dart';
 import '../domain/challenge_guide.dart';
+import 'challenge_finder.dart';
 import 'week_picker.dart';
 
 /// A reference to the bundled program. The selected page is not a group
@@ -35,6 +36,21 @@ class ChallengeGuideSheet extends ConsumerStatefulWidget {
 
 class _ChallengeGuideSheetState extends ConsumerState<ChallengeGuideSheet> {
   int _page = 0;
+  final _heading = GlobalKey();
+  String? _selectedSlot;
+
+  Future<void> _find(ChallengeGuide guide) async {
+    final result = await findChallenge(context, guide);
+    if (!mounted || result == null) return;
+    setState(() {
+      _page = result.week - 1;
+      _selectedSlot = result.challenge.slot;
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final target = _heading.currentContext;
+      if (target != null) Scrollable.ensureVisible(target, alignment: 0.15);
+    });
+  }
 
   Future<void> _chooseWeek(ChallengeGuide guide) async {
     final number = await pickGuideWeek(context, guide, _page + 1);
@@ -97,9 +113,19 @@ class _ChallengeGuideSheetState extends ConsumerState<ChallengeGuideSheet> {
                   label: 'Choose a week',
                   onPressed: () => _chooseWeek(guide),
                 ),
+                const SizedBox(height: 8),
+                FsButton.ghost(
+                  key: const ValueKey('fs-find-challenge'),
+                  label: 'Find a challenge',
+                  onPressed: () => _find(guide),
+                ),
                 for (final challenge in guide.weeks[_page].challenges) ...[
                   const SizedBox(height: 16),
-                  _ChallengeCard(challenge),
+                  _ChallengeCard(
+                    challenge,
+                    week: _page + 1,
+                    anchor: challenge.slot == _selectedSlot ? _heading : null,
+                  ),
                 ],
                 const SizedBox(height: 16),
                 if (_page + 1 < guide.weeks.length)
@@ -129,7 +155,9 @@ class _ChallengeGuideSheetState extends ConsumerState<ChallengeGuideSheet> {
 }
 
 class _ChallengeCard extends StatelessWidget {
-  const _ChallengeCard(this.challenge);
+  const _ChallengeCard(this.challenge, {required this.week, this.anchor});
+  final int week;
+  final GlobalKey? anchor;
 
   final GuideChallenge challenge;
 
@@ -156,7 +184,13 @@ class _ChallengeCard extends StatelessWidget {
             color: colors.accent,
           ),
           const SizedBox(height: 4),
-          FsSectionHead(title: challenge.name),
+          KeyedSubtree(
+            key: ValueKey('fs-guide-detail-$week-${challenge.slot}'),
+            child: KeyedSubtree(
+              key: anchor,
+              child: FsSectionHead(title: challenge.name),
+            ),
+          ),
           const SizedBox(height: 10),
           Text(challenge.description, style: body),
           if (challenge.equipment != 'None') ...[

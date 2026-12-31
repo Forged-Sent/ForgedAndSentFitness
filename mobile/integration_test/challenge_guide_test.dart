@@ -30,6 +30,22 @@ void main() {
       expect(find.text('Pray By Name'), findsOneWidget);
       expect(find.text('Pull-Up 10'), findsOneWidget);
       expect(find.text('Burpee 50'), findsOneWidget);
+      await showAndTap(tester, find.byKey(const ValueKey('fs-find-challenge')));
+      await tester.enterText(
+        find.byKey(const ValueKey('fs-challenge-query')),
+        'endure 52',
+      );
+      await tester.pumpAndSettle();
+      await showAndTap(
+        tester,
+        find.byKey(const ValueKey('fs-guide-hit-52-endure')),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('fs-guide-detail-52-endure')).hitTestable(),
+        findsOneWidget,
+      );
+      expect(find.text('Gauntlet: Year-End Ruck'), findsOneWidget);
       await showAndTap(tester, buttonLabelled('Back to Train'));
       expect(find.byType(ChallengeGuideSheet), findsNothing);
       expect(find.byType(TrainPage), findsOneWidget);
