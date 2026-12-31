@@ -4,15 +4,31 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:forged_and_sent/src/app/local_store.dart';
+import 'package:forged_and_sent/src/core/local_date.dart';
 import 'package:forged_and_sent/src/design/fs_button.dart';
 import 'package:forged_and_sent/src/design/fs_theme.dart';
 import 'package:forged_and_sent/src/features/challenges/application/challenge_guide_provider.dart';
 import 'package:forged_and_sent/src/features/challenges/data/challenge_guide_loader.dart';
 import 'package:forged_and_sent/src/features/challenges/domain/challenge_guide.dart';
 import 'package:forged_and_sent/src/features/challenges/presentation/challenge_guide_sheet.dart';
+import 'package:forged_and_sent/src/features/workout/domain/workout_session.dart';
 import 'package:forged_and_sent/src/features/workout/presentation/train_page.dart';
 
 import '../../support/fs_test_support.dart';
+
+class _DelayedSessions extends TestWorkoutRepository {
+  _DelayedSessions(super.days);
+
+  final gate = Completer<void>();
+
+  @override
+  Stream<List<WorkoutSession>> watchSessionsOn(String ownerId, LocalDate day) =>
+      super.watchSessionsOn(ownerId, day).asyncMap((sessions) async {
+        await gate.future;
+        return sessions;
+      });
+}
 
 final _link = find.byKey(const ValueKey<String>('fs-challenge-guide'));
 final _choose = find.byKey(const ValueKey<String>('fs-choose-week'));
@@ -164,6 +180,33 @@ void main() {
       if (week.number < 52) await tapVisible(tester, _button('Next week'));
     }
   });
+
+  testWidgets(
+    'return keeps the guide link visible if the plan arrives while reading',
+    (tester) async {
+      final days = TestDayRepository();
+      final original = testStore(days: days);
+      final workouts = _DelayedSessions(days);
+      final store = LocalStore(
+        ownerId: original.ownerId,
+        days: days,
+        journal: original.journal,
+        settings: original.settings,
+        workouts: workouts,
+        close: original.close,
+      );
+      await pumpApp(tester, store: store, clock: TestClock(liftingEvening));
+      await openTab(tester, 'Train');
+      expect(trainTodayRow, findsNothing);
+      await tapVisible(tester, _link);
+      workouts.gate.complete();
+      await tester.pumpAndSettle();
+      expect(find.text('Watch and Pray'), findsOneWidget);
+      await tapVisible(tester, _button('Back to Train'));
+      expect(trainTodayRow, findsOneWidget);
+      expect(_link.hitTestable(), findsOneWidget);
+    },
+  );
 
   testWidgets('Back cancels week selection before closing the guide', (
     tester,

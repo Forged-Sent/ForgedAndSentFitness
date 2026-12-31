@@ -67,12 +67,26 @@ class TrainPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final discarding = ref.watch(workoutBeingDiscardedProvider);
     // The bundled program stays readable even while the plan is unavailable.
-    final guide = FsChevronRow(
-      key: const ValueKey<String>('fs-challenge-guide'),
-      title: 'Weekly challenges',
-      subtitle: 'Browse Family, Iron and Endure by week',
-      mark: FsRowMark.chevron,
-      onTap: () => showChallengeGuide(context),
+    final guide = Builder(
+      key: const ValueKey<String>('fs-challenge-link'),
+      builder: (anchor) => FsChevronRow(
+        key: const ValueKey<String>('fs-challenge-guide'),
+        title: 'Weekly challenges',
+        subtitle: 'Browse Family, Iron and Endure by week',
+        mark: FsRowMark.chevron,
+        onTap: () async {
+          await showChallengeGuide(anchor);
+          // A slow plan read may have inserted the whole week above the
+          // link while the guide was open. Return to the control he used.
+          if (!anchor.mounted || ModalRoute.of(anchor)?.isCurrent != true) {
+            return;
+          }
+          await Scrollable.ensureVisible(
+            anchor,
+            alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+          );
+        },
+      ),
     );
     final state = ref.watch(trainViewModelProvider);
     // While a new value is on its way the last one stays on screen.
