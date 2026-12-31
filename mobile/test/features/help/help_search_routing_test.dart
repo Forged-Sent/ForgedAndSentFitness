@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forged_and_sent/src/app/help_search_launcher.dart';
+import 'package:forged_and_sent/src/app/local_store.dart';
 import 'package:forged_and_sent/src/design/fs_hero_header.dart';
 import 'package:forged_and_sent/src/features/devotional/presentation/devotional_page.dart';
 import 'package:forged_and_sent/src/features/help/presentation/help_search_page.dart';
@@ -9,10 +12,37 @@ import 'package:forged_and_sent/src/features/settings/presentation/settings_page
 import 'package:forged_and_sent/src/features/today/presentation/today_page.dart';
 import 'package:forged_and_sent/src/features/workout/presentation/train_page.dart';
 import 'package:forged_and_sent/src/features/workout/presentation/workout_page.dart';
+import 'package:forged_and_sent/src/features/workout/domain/workout_plan.dart';
 
 import '../../support/fs_test_support.dart';
 
 const String _draft = 'half-written prayer for my brother';
+
+class _HeldPlan extends TestWorkoutRepository {
+  _HeldPlan(super.days, this.gate);
+  final Completer<void> gate;
+
+  @override
+  Future<WorkoutPlan> ensurePlan(
+    String ownerId,
+    WorkoutPlan Function() create,
+  ) async {
+    await gate.future;
+    return super.ensurePlan(ownerId, create);
+  }
+}
+
+LocalStore _heldStore(Completer<void> gate) {
+  final base = testStore();
+  return LocalStore(
+    ownerId: base.ownerId,
+    days: base.days,
+    journal: base.journal,
+    settings: base.settings,
+    workouts: _HeldPlan(base.days, gate),
+    close: base.close,
+  );
+}
 
 /// Opens the search from the page on screen, asks, and taps the answer. The
 /// notice is left on screen: it is looked at before it times out.
@@ -58,6 +88,211 @@ void _expectDraftKept(WidgetTester tester) {
 
 void main() {
   setUpAll(loadAppFonts);
+
+  testWidgets('Move a day opens Your week on a small phone', (tester) async {
+    await pumpApp(tester, size: const Size(320, 568), textScale: 3.12);
+    await _askAndGo(tester, 'move training day', 'move-day');
+    expect(find.byType(TrainPage), findsOneWidget);
+    expect(
+      find.text('Your week is not available yet. Try again.'),
+      findsNothing,
+    );
+    expect(find.text('Your week'), findsOneWidget);
+    expect(find.text('Your week').hitTestable(), findsOneWidget);
+    expect(find.text(helpAlreadyHereNotice('Train')), findsNothing);
+    expect(find.byType(WorkoutPage), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Move a day reveals the week when already on Train', (
+    tester,
+  ) async {
+    await pumpApp(tester, size: const Size(320, 568), textScale: 2);
+    await openTab(tester, 'Train');
+    await _askAndGo(tester, 'move training day', 'move-day');
+    expect(find.text('Your week').hitTestable(), findsOneWidget);
+    expect(find.text(helpAlreadyHereNotice('Train')), findsNothing);
+  });
+
+  testWidgets('Move a day keeps an open workout instead of replacing it', (
+    tester,
+  ) async {
+    await pumpApp(tester, clock: TestClock(liftingEvening));
+    await openTab(tester, 'Train');
+    await tester.ensureVisible(trainTodayRow);
+    await tester.pumpAndSettle();
+    await tester.tap(trainTodayRow);
+    await tester.pumpAndSettle();
+    expect(find.byType(WorkoutPage), findsOneWidget);
+    await openTab(tester, 'Today');
+    await _askAndGo(tester, 'move training day', 'move-day');
+    expect(find.byType(WorkoutPage), findsOneWidget);
+    expect(find.text(helpKeptPageNotice('Train')), findsOneWidget);
+    await systemBack(tester);
+    expect(find.byType(TrainPage), findsOneWidget);
+  });
+
+  testWidgets('a delayed week cannot reveal after leaving Train', (
+    tester,
+  ) async {
+    final gate = Completer<void>();
+    final store = _heldStore(gate);
+    addTearDown(() {
+      if (!gate.isCompleted) gate.complete();
+    });
+    await pumpApp(
+      tester,
+      store: store,
+      size: const Size(320, 568),
+      textScale: 2,
+    );
+    await _askAndGo(tester, 'move training day', 'move-day');
+    expect(find.byType(TrainPage), findsOneWidget);
+    expect(find.text('Your week'), findsNothing);
+    await openTab(tester, 'Today');
+    gate.complete();
+    await tester.pumpAndSettle();
+    await openTab(tester, 'Train');
+    final trainScroll = find
+        .descendant(
+          of: find.byType(TrainPage),
+          matching: find.byType(Scrollable),
+        )
+        .first;
+    expect(tester.state<ScrollableState>(trainScroll).position.pixels, 0);
+    expect(
+      find.text('Your week is not available yet. Try again.'),
+      findsNothing,
+    );
+  });
+
+  testWidgets('a delayed week is revealed when it becomes available', (
+    tester,
+  ) async {
+    final gate = Completer<void>();
+    final store = _heldStore(gate);
+    addTearDown(() {
+      if (!gate.isCompleted) gate.complete();
+    });
+    await pumpApp(
+      tester,
+      store: store,
+      size: const Size(320, 568),
+      textScale: 2,
+    );
+    await _askAndGo(tester, 'move training day', 'move-day');
+    gate.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('Your week').hitTestable(), findsOneWidget);
+  });
+
+  for (final timeout in [false, true]) {
+    testWidgets(
+      'a root dialog prevents ${timeout ? 'timeout notice' : 'delayed reveal'}',
+      (tester) async {
+        final gate = Completer<void>();
+        final store = _heldStore(gate);
+        addTearDown(() {
+          if (!gate.isCompleted) gate.complete();
+        });
+        await pumpApp(
+          tester,
+          store: store,
+          size: const Size(320, 568),
+          textScale: 2,
+        );
+        await _askAndGo(tester, 'move training day', 'move-day');
+        expect(find.text('Your week'), findsNothing);
+        final trainContext = tester.element(find.byType(TrainPage));
+        unawaited(
+          showDialog<void>(
+            context: trainContext,
+            useRootNavigator: true,
+            builder: (context) =>
+                const AlertDialog(title: Text('Covering dialog')),
+          ),
+        );
+        await tester.pumpAndSettle();
+        if (timeout) {
+          await tester.pump(const Duration(seconds: 6));
+        } else {
+          gate.complete();
+          await tester.pumpAndSettle();
+        }
+        expect(
+          find.text('Your week is not available yet. Try again.'),
+          findsNothing,
+        );
+        Navigator.of(
+          tester.element(find.text('Covering dialog')),
+          rootNavigator: true,
+        ).pop();
+        await tester.pumpAndSettle();
+        if (!gate.isCompleted) gate.complete();
+        await tester.pumpAndSettle();
+        final trainScroll = find
+            .descendant(
+              of: find.byType(TrainPage),
+              matching: find.byType(Scrollable),
+            )
+            .first;
+        expect(tester.state<ScrollableState>(trainScroll).position.pixels, 0);
+        expect(
+          find.text('Your week is not available yet. Try again.'),
+          findsNothing,
+        );
+      },
+    );
+  }
+
+  testWidgets('opening another search cancels a pending week reveal', (
+    tester,
+  ) async {
+    final gate = Completer<void>();
+    final store = _heldStore(gate);
+    addTearDown(() {
+      if (!gate.isCompleted) gate.complete();
+    });
+    await pumpApp(
+      tester,
+      store: store,
+      size: const Size(320, 568),
+      textScale: 2,
+    );
+    await _askAndGo(tester, 'move training day', 'move-day');
+    expect(find.text('Your week'), findsNothing);
+    await tester.tap(heroButton(FsHeroActionKind.search));
+    await tester.pumpAndSettle();
+    gate.complete();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(HelpSearchPage.closeKey));
+    await tester.pumpAndSettle();
+    final trainScroll = find
+        .descendant(
+          of: find.byType(TrainPage),
+          matching: find.byType(Scrollable),
+        )
+        .first;
+    expect(tester.state<ScrollableState>(trainScroll).position.pixels, 0);
+  });
+
+  testWidgets(
+    'a search opened for an earlier store cannot navigate the replacement',
+    (tester) async {
+      await pumpApp(tester);
+      await tester.tap(heroButton(FsHeroActionKind.search));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(HelpSearchPage.queryKey),
+        'move training day',
+      );
+      await tester.pumpAndSettle();
+      await pumpApp(tester, store: LocalStore.inMemory(ownerId: 'other'));
+      await tapVisible(tester, find.byKey(HelpSearchPage.goKey('move-day')));
+      expect(find.byType(TodayPage), findsOneWidget);
+      expect(find.byType(TrainPage), findsNothing);
+    },
+  );
 
   testWidgets('asking for the tab he is on says so and loses nothing', (
     tester,

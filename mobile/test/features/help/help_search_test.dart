@@ -9,6 +9,17 @@ List<String> _ids(String query) => <String>[
 ];
 
 void main() {
+  test('finds the built Train actions', () {
+    for (final pair in <(String, String)>[
+      ('move training day', 'move-day'),
+      ('add warm up', 'warm-up-sets'),
+      ('remove warm up', 'warm-up-sets'),
+      ('reorder supersets', 'reorder-lifts'),
+      ('choose alt', 'alternate-lift'),
+    ]) {
+      expect(_ids(pair.$1), contains(pair.$2), reason: pair.$1);
+    }
+  });
   test('one unambiguous edit of a bundled keyword can be suggested', () {
     for (final typo in ['jounral', 'jurnal', 'journnal', 'journel']) {
       expect(HelpSearch.search(typo), isEmpty, reason: typo);

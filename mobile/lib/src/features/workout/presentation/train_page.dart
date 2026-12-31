@@ -17,6 +17,7 @@ import '../../../design/fs_section_head.dart';
 import '../../../design/fs_tokens.dart';
 import '../../../design/fs_typography.dart';
 import '../../../design/fs_typography_workout.dart';
+import '../../help/presentation/help_section_anchor.dart';
 import '../../today/presentation/today_page.dart' show notSavedNotice;
 import '../domain/workout_session.dart';
 import 'move_day_dialog.dart';
@@ -675,7 +676,10 @@ class _WeekCardState extends ConsumerState<_WeekCard> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          const FsSectionHead(title: 'Your week'),
+          const HelpSectionAnchor(
+            section: HelpSection.yourWeek,
+            child: FsSectionHead(title: 'Your week'),
+          ),
           const SizedBox(height: FsSectionSpacing.headToMeter),
           for (final day in view.week) ...<Widget>[
             FsChevronRow(

@@ -8,6 +8,51 @@ import 'help_topic.dart';
 /// here.
 const List<HelpTopic> helpTopics = <HelpTopic>[
   HelpTopic(
+    id: 'move-day',
+    title: 'Move a training day',
+    answer:
+        'On Train, find Your week and tap Move on an available day. '
+        'Choose another available day to trade their places. Days that cannot '
+        'be moved explain why.',
+    place: 'Your week on Train',
+    destination: HelpDestination.train,
+    section: HelpSection.yourWeek,
+    keywords: <String>['move', 'training', 'day', 'trade', 'swap', 'week'],
+  ),
+  HelpTopic(
+    id: 'warm-up-sets',
+    title: 'Add or remove warm-up sets',
+    answer:
+        'Start or resume a workout on Train. On a lift, tap Add warm-up '
+        'to add a row above the working sets. An empty warm-up row can be '
+        'removed.',
+    place: 'Train',
+    destination: HelpDestination.train,
+    keywords: <String>['warm', 'warmup', 'up', 'add', 'remove', 'sets'],
+  ),
+  HelpTopic(
+    id: 'reorder-lifts',
+    title: 'Reorder lifts and supersets',
+    answer:
+        'In an open workout, tap Reorder and drag a handle. A superset '
+        'moves as one. Tap Done to return to your sets. The order is for '
+        'this workout.',
+    place: 'Train',
+    destination: HelpDestination.train,
+    keywords: <String>['reorder', 'order', 'lifts', 'exercise', 'supersets'],
+  ),
+  HelpTopic(
+    id: 'alternate-lift',
+    title: 'Choose an alternate lift',
+    answer:
+        'In an open workout, tap Alt on an eligible lift and choose an '
+        'available alternate. Alt is offered before anything is entered on '
+        'the lift. The change is for this session.',
+    place: 'Train',
+    destination: HelpDestination.train,
+    keywords: <String>['alt', 'alternate', 'swap', 'choose', 'lift'],
+  ),
+  HelpTopic(
     id: 'today',
     title: 'Today',
     answer:

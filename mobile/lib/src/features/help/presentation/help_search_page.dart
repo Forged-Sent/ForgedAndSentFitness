@@ -14,7 +14,7 @@ import '../domain/help_topic.dart';
 ///
 /// What he types lives in this page's state only. It is not stored, logged,
 /// sent or put in an address, and the page returns nothing but the
-/// [HelpDestination] he chose (or null for Back and Close). The app layer
+/// [HelpTarget] he chose (or null for Back and Close). The app layer
 /// pushes a new page each time, so the next opening starts empty.
 class HelpSearchPage extends StatefulWidget {
   const HelpSearchPage({super.key});
@@ -123,7 +123,7 @@ class _HelpSearchPageState extends State<HelpSearchPage> {
           const SizedBox(height: 12),
           _AnswerCard(
             topic: topic,
-            onGo: () => Navigator.of(context).pop(topic.destination),
+            onGo: () => Navigator.of(context).pop(topic.target),
           ),
         ],
       ];

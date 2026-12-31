@@ -9,6 +9,11 @@ enum HelpDestination {
   settings,
 }
 
+/// A built section within a destination.
+enum HelpSection { yourWeek }
+
+typedef HelpTarget = ({HelpDestination destination, HelpSection? section});
+
 /// One answer in the help search: what a page or feature does, in a few
 /// lines, and where "Take me there" goes.
 final class HelpTopic {
@@ -19,6 +24,7 @@ final class HelpTopic {
     required this.place,
     required this.destination,
     required this.keywords,
+    this.section,
   });
 
   /// Stable and unique. Widget keys and tests use it.
@@ -33,6 +39,8 @@ final class HelpTopic {
   final String place;
 
   final HelpDestination destination;
+  final HelpSection? section;
+  HelpTarget get target => (destination: destination, section: section);
 
   /// Words he might type for this answer.
   final List<String> keywords;

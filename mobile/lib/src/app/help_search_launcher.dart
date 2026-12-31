@@ -1,9 +1,15 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../design/fs_tokens.dart';
 import '../features/help/domain/help_topic.dart';
 import '../features/help/presentation/help_search_page.dart';
+import '../features/help/presentation/help_section_anchor.dart';
+import '../features/workout/presentation/train_view_model.dart';
+import 'local_store.dart';
 import 'shell_destinations.dart';
 
 /// The route of each page the help search can open. Every one is built.
@@ -24,20 +30,49 @@ String helpDestinationPath(HelpDestination destination) =>
 /// and nothing he types leaves the page. It is a new page each time, so the
 /// next opening is empty. Back and Close return null and change nothing.
 Future<void> openHelpSearch(BuildContext context) async {
-  final route = MaterialPageRoute<HelpDestination>(
+  final router = GoRouter.of(context);
+  _pendingReveal[router]?.call();
+  final source = router.state.uri;
+  final sourceRoute = ModalRoute.of(context);
+  final container = ProviderScope.containerOf(context, listen: false);
+  final store = container.read(localStoreProvider);
+  var canceled = false;
+  void watchNavigation() {
+    if (router.state.uri != source) canceled = true;
+  }
+
+  final ownerChange = container.listen(localStoreProvider, (_, next) {
+    if (!identical(store, next)) canceled = true;
+  });
+  router.routerDelegate.addListener(watchNavigation);
+  final route = MaterialPageRoute<HelpTarget>(
     fullscreenDialog: true,
     builder: (BuildContext context) => const HelpSearchPage(),
   );
-  final destination = await Navigator.of(
-    context,
-    rootNavigator: true,
-  ).push<HelpDestination>(route);
-  if (destination == null) return;
-  // Let the search Scaffold leave before showing a notice on the tab.
-  await route.completed;
-  if (!context.mounted) return;
-  _goTo(context, destination);
+  final HelpTarget? target;
+  try {
+    target = await Navigator.of(context, rootNavigator: true).push(route);
+    if (target == null) return;
+    await route.completed;
+  } finally {
+    router.routerDelegate.removeListener(watchNavigation);
+    ownerChange.close();
+  }
+  if (canceled ||
+      !context.mounted ||
+      sourceRoute?.isCurrent != true ||
+      !_sameStore(context, container, store))
+    return;
+  _goTo(context, target, router, container, store);
 }
+
+bool _sameStore(
+  BuildContext context,
+  ProviderContainer container,
+  LocalStore store,
+) =>
+    identical(ProviderScope.containerOf(context, listen: false), container) &&
+    identical(container.read(localStoreProvider), store);
 
 /// Opens [destination] without dropping what he left open.
 ///
@@ -49,9 +84,15 @@ Future<void> openHelpSearch(BuildContext context) async {
 /// his open page with a short notice, and Back goes through the pages he left.
 /// A tab's first page is reached with `goBranch`. Only a page under a tab that
 /// is at its first page is opened with `go`.
-void _goTo(BuildContext context, HelpDestination destination) {
+void _goTo(
+  BuildContext context,
+  HelpTarget target,
+  GoRouter router,
+  ProviderContainer container,
+  LocalStore store,
+) {
   final shell = StatefulNavigationShell.of(context);
-  final path = helpDestinationPath(destination);
+  final path = helpDestinationPath(target.destination);
   final index = ShellDestinations.all.indexWhere(
     (ShellDestination tab) =>
         path == tab.path || path.startsWith('${tab.path}/'),
@@ -64,15 +105,107 @@ void _goTo(BuildContext context, HelpDestination destination) {
   if (keptPage) {
     shell.goBranch(index);
     _notify(context, helpKeptPageNotice(tab.label));
-  } else if (isTabRoot && index == shell.currentIndex) {
+  } else if (isTabRoot &&
+      index == shell.currentIndex &&
+      target.section == null) {
     // He asked for the tab he is on. Nothing changes, so say so.
     shell.goBranch(index);
     _notify(context, helpAlreadyHereNotice(tab.label));
   } else if (isTabRoot) {
     shell.goBranch(index);
   } else {
-    context.go(path);
+    if (isTabRoot) {
+      shell.goBranch(index);
+    } else {
+      context.go(path);
+    }
   }
+  final section = target.section;
+  if (section == null || keptPage) return;
+  final key = container.read(helpSectionKeysProvider)[section]!;
+  _revealWeek(context, router, container, store, path, key);
+}
+
+final _pendingReveal = Expando<VoidCallback>();
+
+void _revealWeek(
+  BuildContext context,
+  GoRouter router,
+  ProviderContainer container,
+  LocalStore store,
+  String path,
+  GlobalKey key,
+) {
+  _pendingReveal[router]?.call();
+  var closed = false;
+  ProviderSubscription<AsyncValue<TrainView>>? viewSubscription;
+  ProviderSubscription<LocalStore>? storeSubscription;
+  Timer? timeout;
+  late VoidCallback navigationChanged;
+  bool current() =>
+      context.mounted &&
+      _sameStore(context, container, store) &&
+      router.state.uri.path == path &&
+      !Navigator.of(context, rootNavigator: true).canPop();
+  void cancel() {
+    if (closed) return;
+    closed = true;
+    timeout?.cancel();
+    viewSubscription?.close();
+    storeSubscription?.close();
+    router.routerDelegate.removeListener(navigationChanged);
+    _pendingReveal[router] = null;
+  }
+
+  void fail() {
+    final show = current();
+    cancel();
+    if (show) _notify(context, 'Your week is not available yet. Try again.');
+  }
+
+  navigationChanged = () {
+    if (!current()) cancel();
+  };
+  void schedule() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (closed) return;
+      if (!current()) {
+        cancel();
+        return;
+      }
+      final view = container.read(trainViewModelProvider);
+      if (view.isLoading) return;
+      if (view.hasError || view.value == null) {
+        fail();
+        return;
+      }
+      final anchor = key.currentContext;
+      if (anchor == null) return;
+      if (ModalRoute.of(anchor)?.isCurrent != true ||
+          !TickerMode.valuesOf(anchor).enabled) {
+        cancel();
+        return;
+      }
+      cancel();
+      unawaited(Scrollable.ensureVisible(anchor));
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
+  _pendingReveal[router] = cancel;
+  router.routerDelegate.addListener(navigationChanged);
+  storeSubscription = container.listen(localStoreProvider, (_, next) {
+    if (!identical(store, next)) cancel();
+  });
+  viewSubscription = container.listen(trainViewModelProvider, (_, next) {
+    if (next.hasError && !next.isLoading) {
+      fail();
+      return;
+    }
+    if (!next.isLoading && next.value != null) schedule();
+  });
+  timeout = Timer(const Duration(seconds: 5), fail);
+  schedule();
 }
 
 // Deduplicate a repeat while the notice is visible or queued. Never
