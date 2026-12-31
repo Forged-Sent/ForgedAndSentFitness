@@ -377,11 +377,11 @@ class _JournalEntryPageState extends ConsumerState<JournalEntryPage> {
     JournalEntry? editing;
     if (widget.entryId != null && !_separate) {
       final list = entries.value;
-      if (entries.hasError || list == null) {
+      if (entries.isLoading || entries.hasError || list == null) {
+        final failed = entries.hasError && !entries.isLoading;
         return _plain(
-          entries.hasError
-              ? 'Your journal could not be read.'
-              : JournalEntryText.loading,
+          failed ? 'Your journal could not be read.' : JournalEntryText.loading,
+          onRetry: failed && !_busy ? () => _retryRead(store) : null,
         );
       }
       for (final entry in list) {
@@ -586,7 +586,20 @@ class _JournalEntryPageState extends ConsumerState<JournalEntryPage> {
     if (!_busy) widget.onDone();
   }
 
-  Widget _plain(String message) {
+  void _retryRead(LocalStore store) {
+    if (!mounted ||
+        _busy ||
+        _storeExpired ||
+        !identical(store, ref.read(localStoreProvider))) {
+      return;
+    }
+    final entries = ref.read(journalEntriesProvider);
+    if (entries.hasError && !entries.isLoading) {
+      ref.invalidate(journalEntriesProvider);
+    }
+  }
+
+  Widget _plain(String message, {VoidCallback? onRetry}) {
     final colors = FsColors.of(context);
     return ListView(
       padding: const EdgeInsets.fromLTRB(
@@ -600,11 +613,21 @@ class _JournalEntryPageState extends ConsumerState<JournalEntryPage> {
         // this page is not left before the answer either.
         FsPageBar(onBack: _leave, trailing: 'Write it down'),
         const SizedBox(height: FsSpacing.block),
-        Text(
-          message,
-          key: const ValueKey<String>('fs-entry-state'),
-          style: FsText.body.copyWith(color: colors.text),
+        Semantics(
+          liveRegion: true,
+          child: Text(
+            message,
+            key: const ValueKey<String>('fs-entry-state'),
+            style: FsText.body.copyWith(color: colors.text),
+          ),
         ),
+        if (onRetry != null) ...[
+          const SizedBox(height: FsSpacing.heroGap),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: FsButton.ghost(label: 'Try again', onPressed: onRetry),
+          ),
+        ],
       ],
     );
   }

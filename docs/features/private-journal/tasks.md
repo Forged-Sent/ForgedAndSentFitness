@@ -51,6 +51,7 @@ Part of [FNS-003](requirements.md). Approved by the maintainer on 2026-11-19; th
 - An entry deleted on the other tab while it is open here with words of his typed over it: the box and his words stay, the page says so, and the next save writes them as a new entry. With nothing of his in the box the page says the entry is gone. Tested on screen; the tests fail without the rule.
 - A tap on the tab he is already on, while a save is on its way, does not close the entry page, on Today and on Walk: when the save then fails his words and the line that says so are still there. Once nothing is on its way the same tap returns the tab to its first page. Tested on screen; the tests fail without the rule.
 - A change that is already stored is admitted only to its own owner and for its own entry.
+- [Journal editor tests](../../../mobile/test/features/journal/journal_page_test.dart) verify read-only retry at 2× on a 320×568 viewport, including the accessible button label, original revision recovery, concurrent edits, tombstones and an old owner’s retry callback. The retry tests and the focused editor and Saved card suite passed on Windows. No device run is recorded for this change.
 - The web preview does not say "Saved" after a save.
 - The check on what the journal may import knows `cloud_functions` as a Firebase package.
 - The Walk tab shows the same entries as the Journal page under Today; an entry can be written, changed and deleted there, and Walk stays the tab he is on.
