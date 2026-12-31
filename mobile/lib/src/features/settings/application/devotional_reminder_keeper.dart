@@ -260,9 +260,16 @@ class DevotionalReminderKeeper {
     // Everything else that waits is of an earlier row. Only today's own, due
     // already and not given yet, is left to come: the phone may be late.
     final wanted = <int>{for (final (:day, at: _) in row) numberOf(day)};
-    final due = _timeOn(today, reminder.hour, reminder.minute).subtract(ahead);
+    // Verify the pending alarm against the saved schedule for this setting,
+    // not a moment recalculated in the destination zone. Keep it only if
+    // that original moment still falls on today's local calendar date.
     final late =
-        !reminded && waiting[numberOf(today)] == due && !row.any(_isOn(today));
+        !reminded &&
+        todays != null &&
+        waiting[numberOf(today)] == todays.subtract(ahead) &&
+        !todays.isBefore(_timeOn(today, 0, 0)) &&
+        todays.isBefore(_timeOn(today.addDays(1), 0, 0)) &&
+        !row.any(_isOn(today));
     final stale = <int>[
       for (final id in waiting.keys)
         if (!wanted.contains(id) && !(late && id == numberOf(today))) id,

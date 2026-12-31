@@ -349,6 +349,72 @@ void main() {
     expect(phone.moments.first, DateTime(2026, 11, 11, 20).toUtc());
   });
 
+  test(
+    'an undelivered morning reminder survives moving east after its local time',
+    () async {
+      clock.time = tz.TZDateTime(
+        tz.getLocation('Europe/London'),
+        2026,
+        11,
+        10,
+        5,
+      );
+      await keeper(timeOn: _in('Europe/London')).change(_atSix);
+      final today = LocalDate.of(clock.time);
+      final id = DevotionalReminderKeeper.numberOf(today);
+      final original = DateTime.utc(2026, 11, 10, 6);
+      expect(phone.waitingAt[id], original);
+
+      clock.time = tz.TZDateTime(
+        tz.getLocation('Europe/Berlin'),
+        2026,
+        11,
+        10,
+        7,
+        1,
+      );
+      final reopened = keeper(timeOn: _in('Europe/Berlin'));
+      await reopened.sync();
+      expect(phone.shown, isEmpty);
+      expect(phone.waitingAt[id], original);
+      expect(phone.waitingAt, hasLength(31));
+      expect(phone.deliver(clock.time), original);
+      await reopened.sync();
+      expect(phone.waitingAt, hasLength(30));
+    },
+  );
+
+  test(
+    'an old reminder crossing midnight is replaced by the next local day',
+    () async {
+      clock.time = tz.TZDateTime(
+        tz.getLocation('Europe/London'),
+        2026,
+        11,
+        10,
+        22,
+      );
+      const lateEvening = DevotionalReminder(on: true, hour: 23);
+      await keeper(timeOn: _in('Europe/London')).change(lateEvening);
+      final today = LocalDate.of(clock.time);
+      final id = DevotionalReminderKeeper.numberOf(today);
+      expect(phone.waitingAt[id], DateTime.utc(2026, 11, 10, 23));
+
+      clock.time = tz.TZDateTime(
+        tz.getLocation('Europe/Berlin'),
+        2026,
+        11,
+        10,
+        23,
+        1,
+      );
+      await keeper(timeOn: _in('Europe/Berlin')).sync();
+      expect(phone.waitingAt[id], isNull);
+      expect(phone.moments.first, DateTime.utc(2026, 11, 11, 22));
+      expect(phone.waitingAt, hasLength(30));
+    },
+  );
+
   test('the phone is late with today\'s and he opens the app first: it still '
       'comes, and the row behind it is full', () async {
     final kept = keeper();
