@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../app/local_store.dart';
 import '../../../core/clock.dart';
 import '../../../core/date_text.dart';
+import '../../../core/event_id.dart';
 import '../../../core/local_date.dart';
 import '../../today/domain/completion_event.dart';
 import '../../today/presentation/today_view_model.dart' show doneByDayProvider;
@@ -27,6 +28,7 @@ class TrainDay {
     required this.done,
     required this.isToday,
     this.sessions = const <WorkoutSummary>[],
+    this.own = const <WorkoutSummary>[],
     this.hasSession = false,
     this.hasOptionalSession = false,
     this.movedFrom,
@@ -51,6 +53,7 @@ class TrainDay {
 
   /// Every workout stored on this day, in the order they were started.
   final List<WorkoutSummary> sessions;
+  final List<WorkoutSummary> own;
 
   /// Whether a workout was started on the day. It is then what the day
   /// shows and opens, whatever the plan says of the day now.
@@ -100,6 +103,7 @@ class TrainView {
     required this.week,
     required this.todaySession,
     this.todaySessions = const <WorkoutSession>[],
+    this.ownToday = const <WorkoutSession>[],
     this.earlier = const <TrainDay>[],
     this.later = const <TrainDay>[],
     required this.carriedOver,
@@ -130,6 +134,7 @@ class TrainView {
   /// only when one came from his other phone, or from the signed-out
   /// profile (W1; S4a slice 4).
   final List<WorkoutSession> todaySessions;
+  final List<WorkoutSession> ownToday;
 
   /// Every day before this week that holds a workout, oldest first, with
   /// its workouts (F39, D12).
@@ -342,7 +347,11 @@ class TrainViewModel extends AsyncNotifier<TrainView> {
         isToday: day == date,
         sessions: <WorkoutSummary>[
           for (final s in sessionsByDay[day] ?? const <WorkoutSession>[])
-            s.summary,
+            if (!s.isOwn) s.summary,
+        ],
+        own: [
+          for (final s in sessionsByDay[day] ?? const <WorkoutSession>[])
+            if (s.isOwn) s.summary,
         ],
         hasSession: session != null,
         hasOptionalSession: optional && (session?.fourthDayWorkout ?? false),
@@ -428,7 +437,8 @@ class TrainViewModel extends AsyncNotifier<TrainView> {
       message: message,
       week: week,
       todaySession: todaySession,
-      todaySessions: todaySessions,
+      todaySessions: todaySessions.where((s) => !s.isOwn).toList(),
+      ownToday: todaySessions.where((s) => s.isOwn).toList(),
       earlier: earlier,
       later: later,
       carriedOver: carriedOver,
@@ -585,6 +595,25 @@ class TrainViewModel extends AsyncNotifier<TrainView> {
     }
   }
 
+  /// Read the clock at Amen, just as for a program workout. These rows
+  /// have no slot in the week and never produce a completion event.
+  Future<WorkoutSession> startOwn(String name, LocalStore owner) {
+    if (!identical(owner, ref.read(localStoreProvider))) {
+      throw StateError('The local profile changed.');
+    }
+    final at = ref.read(clockProvider).now();
+    final id = ref.read(eventIdProvider);
+    return owner.workouts.startSession(
+      NewSession.own(
+        id: id(),
+        ownerId: owner.ownerId,
+        name: name,
+        startedAt: at,
+        finishEventId: id(),
+      ),
+    );
+  }
+
   /// Discards [session], a workout begun on an earlier day and not
   /// finished, once he has confirmed it on the "Workout in progress" card
   /// (record `2026-12-05-workout-never-finished`, choice A): it is deleted
@@ -601,7 +630,8 @@ class TrainViewModel extends AsyncNotifier<TrainView> {
   /// ([TrainView.carriedOverSeen]). Null if that could not be read: nothing
   /// is deleted then.
   Future<DiscardResult> discard(WorkoutSession session, WeekSeen? seen) async {
-    if (!ref.mounted) return DiscardResult.failed;
+    if (!ref.mounted || session.ownerId != ref.read(localStoreProvider).ownerId)
+      return DiscardResult.failed;
     final problem = ref.read(discardProblemProvider.notifier)..set(null);
     final result = await _discard(session, seen);
     if (result != DiscardResult.discarded && problem.ref.mounted) {
@@ -642,7 +672,8 @@ class TrainViewModel extends AsyncNotifier<TrainView> {
         final sessions = await sessionsLoading;
         final plan = seen?.plan;
         // As a trade is refused: not on a workout that was not there.
-        if (seen != null &&
+        if (!session.isOwn &&
+            seen != null &&
             plan != null &&
             mapEquals(startedDays(sessions), seen.started)) {
           from = await keepWeekOrder(

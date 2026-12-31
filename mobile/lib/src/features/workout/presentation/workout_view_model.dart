@@ -848,6 +848,9 @@ enum StartOutcome {
 /// one any more. The page has drawn the week again by then.
 const String weekChangedNotice = 'Your week has changed. Look at it again.';
 
+const String ownNameTooLongNotice =
+    'Use at most $ownNameLimit characters. Some symbols count more than once.';
+
 /// Presentation state for one day's workout page.
 ///
 /// The truth of an in-progress workout is the store, not this object
@@ -1280,11 +1283,11 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
   ///
   /// It takes its turn behind every change already made, like a change to
   /// a set.
-  Future<bool> addSet(SessionExercise exercise) {
+  Future<bool> addSet(SessionExercise exercise, {bool warmUp = false}) {
     final workouts = _workouts;
     final setId = ref.read(eventIdProvider)();
     return _write(
-      () => workouts.addSet(exercise.id, setId: setId),
+      () => workouts.addSet(exercise.id, setId: setId, warmUp: warmUp),
       change: rowsChange(exercise.id),
     );
   }
@@ -1326,19 +1329,25 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
   /// The exercises he can add to [session], named for the equipment of his
   /// plan. Throws if the library or the plan cannot be read.
   Future<List<ExerciseChoice>> exercisesToAdd(WorkoutSession session) async {
-    final libraryLoading = ref.read(workoutLibraryProvider.future);
-    final planLoading = ref.read(workoutPlanProvider.future);
-    final library = await libraryLoading;
-    final plan = await planLoading;
+    final store = ref.read(localStoreProvider);
+    // A private workout uses the stored equipment preference when it can.
+    // Its picker does not create a plan.
+    final (library, plan) = await (
+      ref.read(workoutLibraryProvider.future),
+      session.isOwn
+          ? store.workouts.readPlan(store.ownerId)
+          : ref.read(workoutPlanProvider.future),
+    ).wait;
+    final equipment = plan?.equipment ?? WorkoutPlan.defaultEquipment;
     return exerciseChoices(
       <ListedMovement>[
         for (final movement in library.movements)
           (
             id: movement.id,
-            name: library.nameFor(movement.id, plan.equipment),
+            name: library.nameFor(movement.id, equipment),
             pattern: movement.pattern,
             muscles: movement.muscles,
-            weightMode: library.weightModeOf(movement.id, plan.equipment),
+            weightMode: library.weightModeOf(movement.id, equipment),
           ),
       ],
       inProgram: movementsOf(library.days),

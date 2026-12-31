@@ -5,6 +5,39 @@ import 'week_order.dart';
 import 'workout_plan.dart' as plan;
 import 'workout_plan.dart' show WorkoutPlan, readSupersetMark;
 
+/// Own workouts stay outside the program, completion ledger and outbox.
+const ownWorkoutType = 'Member workout';
+const ownNameLimit = 80;
+
+String cleanWorkoutName(String input) =>
+    input.trim().replaceAll(RegExp(r'\s+'), ' ');
+
+/// Private movements use a separate namespace, even when a name matches
+/// the library. A spelling change creates a new local history.
+String privateMovementId(String name) =>
+    'own:${cleanWorkoutName(name).toLowerCase()}';
+
+/// What a set row is for.
+enum SetKind {
+  /// A set of the plan, or one he added: it counts.
+  working,
+
+  /// Counts toward totals, never records or last time (Q19 C).
+  warmUp,
+}
+
+/// The most warm-up sets an exercise takes.
+const int maxWarmUpSets = 4;
+
+/// Snapshot the rows before a save can yield to another edit.
+List<SessionExercise> storableExercises(Iterable<SessionExercise> exercises) {
+  final copy = <SessionExercise>[
+    for (final exercise in exercises)
+      exercise.withSets(List<SessionSet>.unmodifiable(exercise.sets)),
+  ];
+  return List<SessionExercise>.unmodifiable(copy);
+}
+
 /// One set of an exercise in a session.
 class SessionSet {
   const SessionSet({
@@ -14,12 +47,19 @@ class SessionSet {
     this.reps,
     this.weightLb,
     this.ticked = false,
+    this.kind = SetKind.working,
   });
 
   /// Client-generated, and the set's only key.
   final String id;
 
+  /// Where the row stands among the rows of its own [kind], from 0. So a
+  /// warm-up set never moves a working set out of line with "last time".
   final int position;
+
+  final SetKind kind;
+
+  bool get isWarmUp => kind == SetKind.warmUp;
 
   /// What the plan asked for in this set, for example `5` or `25 sec`.
   final String target;
@@ -103,6 +143,8 @@ class SessionExercise {
   /// The seconds left on a paused rest timer. Null when it is not paused.
   final int? restPausedSeconds;
 
+  /// Its rows, warm-up sets and working sets. Whatever counts sets reads
+  /// [workingSets], [countedSets] or [isLogged], never this.
   final List<SessionSet> sets;
 
   /// True for an exercise he added to the workout himself. The plan did not
@@ -112,6 +154,68 @@ class SessionExercise {
   /// Whether he can remove the exercise: only one he added, and only while
   /// nothing is entered in any of its sets, as for an added set.
   bool get canBeRemoved => added && sets.every((SessionSet set) => set.isBlank);
+
+  /// This exercise with [sets] in place of its own.
+  SessionExercise withSets(List<SessionSet> sets) => SessionExercise(
+    id: id,
+    position: position,
+    movementId: movementId,
+    name: name,
+    prescription: prescription,
+    measure: measure,
+    weightMode: weightMode,
+    restBaseSeconds: restBaseSeconds,
+    restEndsAtUtc: restEndsAtUtc,
+    restPausedSeconds: restPausedSeconds,
+    added: added,
+    sets: sets,
+  );
+
+  /// The sets of the plan and those he added after them.
+  List<SessionSet> get workingSets => <SessionSet>[
+    for (final set in sets)
+      if (!set.isWarmUp) set,
+  ];
+
+  List<SessionSet> get warmUpSets => <SessionSet>[
+    for (final set in sets)
+      if (set.isWarmUp) set,
+  ];
+
+  /// Workout totals include logged warm-ups. Records use [recordSets].
+  List<SessionSet> get countedSets => <SessionSet>[
+    for (final set in sets)
+      if (isLogged(set)) set,
+  ];
+
+  Iterable<SessionSet> get recordSets =>
+      sets.where((set) => !set.isWarmUp && isLogged(set));
+
+  /// What "last time" keeps of this exercise: its working sets with reps,
+  /// each with its own place. Empty for one not counted in reps.
+  List<LastSet> get lastSets => <LastSet>[
+    if (measure == SetMeasure.reps)
+      for (final set in workingSets)
+        if ((set.reps ?? 0) > 0)
+          LastSet(
+            position: set.position,
+            reps: set.reps!,
+            weightLb: set.weightLb,
+          ),
+  ];
+
+  /// What a row is called, by where it stands among the rows of its kind:
+  /// "Set 1", or "W1" for a warm-up set.
+  String labelOf(SessionSet set) => set.isWarmUp
+      ? 'W${warmUpSets.indexOf(set) + 1}'
+      : 'Set ${workingSets.indexOf(set) + 1}';
+
+  /// Whether he can add a warm-up set: an exercise whose sets are counted,
+  /// with fewer than [maxWarmUpSets] of them.
+  bool get canAddWarmUpSet =>
+      measure != SetMeasure.tick &&
+      workingSets.isNotEmpty &&
+      warmUpSets.length < maxWarmUpSets;
 
   /// The first exercise of a superset has no rest timer.
   bool get hasRestTimer => !isSupersetFirst(prescription);
@@ -124,15 +228,19 @@ class SessionExercise {
   /// with fewer than [maxSets] rows. An exercise that is only marked done
   /// has no sets to add to.
   bool get canAddSet =>
-      measure != SetMeasure.tick && sets.isNotEmpty && sets.length < maxSets;
+      measure != SetMeasure.tick &&
+      workingSets.isNotEmpty &&
+      workingSets.length < maxSets;
 
   /// Whether another movement can be put in this one's place: only while
   /// nothing is entered in any of its sets.
   bool get canSwap => sets.every((SessionSet set) => set.isBlank);
 
-  /// True for a row he added during the workout, after the plan's own.
+  /// True for a row he added during the workout: one after the plan's own,
+  /// or a warm-up set, which the plan never has.
   bool isAdded(SessionSet set) =>
-      measure != SetMeasure.tick && set.position >= plannedSets;
+      measure != SetMeasure.tick &&
+      (set.isWarmUp || set.position >= plannedSets);
 
   /// Whether [set] can be removed: only a row he added, and only while
   /// nothing is entered in it. A row from the plan is never removed;
@@ -140,7 +248,7 @@ class SessionExercise {
   bool canRemove(SessionSet set) => isAdded(set) && set.isBlank;
 
   /// Whether [set] counts as logged: a tick, or reps (or seconds) together
-  /// with a weight where the lift needs one. The prototype's `paintDone`.
+  /// with a weight where the lift needs one.
   bool isLogged(SessionSet set) {
     if (measure == SetMeasure.tick) return set.ticked;
     return (set.reps ?? 0) > 0 &&
@@ -155,7 +263,13 @@ class SessionExercise {
   /// for one left empty, and for a tick row.
   SetGap? gapOf(SessionSet set) {
     if (measure == SetMeasure.tick || isLogged(set)) return null;
-    if ((set.reps ?? 0) > 0) return SetGap.weight;
+    if ((set.reps ?? 0) > 0) {
+      return weightMode == WeightMode.required &&
+              measure != SetMeasure.seconds &&
+              set.weightLb == null
+          ? SetGap.weight
+          : null;
+    }
     return set.weightLb == null ? null : SetGap.reps;
   }
 
@@ -254,6 +368,7 @@ class WorkoutSession {
 
   final String title;
   final String sessionType;
+  bool get isOwn => sessionType == ownWorkoutType;
   final int minutes;
 
   /// Whether this is the workout the program holds for the optional fourth
@@ -283,23 +398,35 @@ class WorkoutSession {
   /// superset, and for one started before the mark was stored.
   final List<int> superset;
 
+  /// A valid stored mark names only plan exercises, at their current list
+  /// indices. A mark that includes an added exercise is ignored.
+  List<int> get planSupersetPlaces => _planSupersetPlaces(exercises);
+
+  List<int> _planSupersetPlaces(List<SessionExercise> order) {
+    final places = readSupersetMark(superset, order.length);
+    return places.any((place) => order[place].added) ? const [] : places;
+  }
+
+  /// The mark after moving exercises or removing an added exercise. A
+  /// valid pair moves together. An invalid mark survives only if it stays
+  /// invalid in the new order.
+  List<int> supersetInExerciseOrder(List<SessionExercise> order) {
+    final places = planSupersetPlaces;
+    if (places.isEmpty) {
+      return _planSupersetPlaces(order).isEmpty ? superset : const [];
+    }
+    final firstId = exercises[places.first].id;
+    final shift =
+        order.indexWhere((exercise) => exercise.id == firstId) - places.first;
+    return shift == 0
+        ? superset
+        : List<int>.unmodifiable([for (final place in places) place + shift]);
+  }
+
   /// The superset label of each exercise, for drawing: "A1" and "A2" for
-  /// the two the session's own [superset] names, null for the others.
-  ///
-  /// From what the session holds, never from the program: a session is
-  /// its own record. A mark that does not fit the session's exercises is
-  /// read as none, as [readSupersetMark] reads the plan's.
-  ///
-  /// The mark is the plan's, so it is held against the plan's exercises
-  /// only: an exercise he added is never part of a superset, and does not
-  /// make a mark fit that did not.
-  List<String?> get supersetLabels => plan.supersetLabels(
-    readSupersetMark(
-      superset,
-      exercises.where((SessionExercise e) => !e.added).length,
-    ),
-    exercises.length,
-  );
+  /// the exercises [planSupersetPlaces] names, null for the others.
+  List<String?> get supersetLabels =>
+      plan.supersetLabels(planSupersetPlaces, exercises.length);
 
   /// Every movement the session holds.
   Set<String> get movementIds => <String>{
@@ -352,8 +479,7 @@ class WorkoutSession {
     var sets = 0;
     var volume = 0.0;
     for (final exercise in exercises) {
-      for (final set in exercise.sets) {
-        if (!exercise.isLogged(set)) continue;
+      for (final set in exercise.countedSets) {
         sets++;
         final weight = set.weightLb ?? 0;
         if (exercise.measure == SetMeasure.reps && weight > 0) {
@@ -375,6 +501,33 @@ class SessionTotals {
 /// A session about to be started: everything [WorkoutSession] holds except
 /// what is entered later.
 class NewSession {
+  factory NewSession.own({
+    required String id,
+    required String ownerId,
+    required String name,
+    required DateTime startedAt,
+    required String finishEventId,
+  }) {
+    final title = cleanWorkoutName(name);
+    if (title.isEmpty || title.runes.length > ownNameLimit) {
+      throw ArgumentError('Enter a workout name of up to 80 characters.');
+    }
+    return NewSession(
+      id: id,
+      ownerId: ownerId,
+      program: ownWorkoutType,
+      planDay: 0,
+      planWeek: 0,
+      title: title,
+      sessionType: ownWorkoutType,
+      minutes: 0,
+      startedAt: startedAt,
+      finishEventId: finishEventId,
+      exercises: const [],
+      seen: const WeekSeen(null, null),
+    );
+  }
+
   const NewSession({
     required this.id,
     required this.ownerId,
@@ -398,6 +551,7 @@ class NewSession {
   final int planWeek;
   final String title;
   final String sessionType;
+  bool get isOwn => sessionType == ownWorkoutType;
   final int minutes;
 
   /// The phone's local time when Amen was tapped. The session's day is the
@@ -549,11 +703,11 @@ FinishCheck checkBeforeFinish(WorkoutSession session) {
   for (final exercise in session.exercises) {
     if (exercise.measure == SetMeasure.tick) continue;
     final unit = exercise.measure == SetMeasure.seconds ? 'seconds' : 'reps';
-    for (var i = 0; i < exercise.sets.length; i++) {
-      final set = exercise.sets[i];
+    for (final set in exercise.sets) {
       if (exercise.isLogged(set)) continue;
-      final label = '${exercise.name}, Set ${i + 1}';
-      switch (exercise.gapOf(set)) {
+      final gap = exercise.gapOf(set);
+      final label = '${exercise.name}, ${exercise.labelOf(set)}';
+      switch (gap) {
         case SetGap.weight:
           fixes.add(SetIssue(setId: set.id, text: '$label: add the weight'));
         case SetGap.reps:
@@ -636,6 +790,7 @@ WorkoutSession? shownWorkout(Iterable<WorkoutSession> sessions) {
   WorkoutSession? open;
   WorkoutSession? finished;
   for (final session in sessions) {
+    if (session.isOwn) continue;
     if (!session.finished) {
       if (open == null || !session.startedAtUtc.isBefore(open.startedAtUtc)) {
         open = session;

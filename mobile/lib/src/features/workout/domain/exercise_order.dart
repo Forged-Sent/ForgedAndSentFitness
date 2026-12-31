@@ -1,4 +1,3 @@
-import 'workout_plan.dart' show readSupersetMark;
 import 'workout_session.dart';
 
 // The order he gives the exercises of a workout in progress. The
@@ -8,12 +7,6 @@ import 'workout_session.dart';
 // back, because a new session is made from the plan, never from an
 // earlier session.
 
-/// The places of [session]'s superset, as [readSupersetMark] reads the
-/// mark the session holds. Empty when it holds none, or one that does not
-/// fit its exercises.
-List<int> _superset(WorkoutSession session) =>
-    readSupersetMark(session.superset, session.exercises.length);
-
 /// The blocks [session]'s exercises are moved in, in the order they stand:
 /// each exercise on its own, and the exercises of the superset together,
 /// in their own order, as one block.
@@ -22,7 +15,7 @@ List<int> _superset(WorkoutSession session) =>
 /// mark, or one that does not fit its exercises, has no superset here
 /// either, and each exercise is a block of its own.
 List<List<SessionExercise>> exerciseBlocks(WorkoutSession session) {
-  final superset = _superset(session);
+  final superset = session.planSupersetPlaces;
   final blocks = <List<SessionExercise>>[];
   final exercises = session.exercises;
   for (var i = 0; i < exercises.length; i++) {
@@ -63,7 +56,7 @@ bool isExerciseOrder(WorkoutSession session, List<String> ids) {
     return false;
   }
   final superset = <String>[
-    for (final place in _superset(session)) exercises[place].id,
+    for (final place in session.planSupersetPlaces) exercises[place].id,
   ];
   if (superset.isEmpty) return true;
   final first = ids.indexOf(superset.first);
@@ -76,15 +69,15 @@ bool isExerciseOrder(WorkoutSession session, List<String> ids) {
 /// [session] with its exercises in the order [ids], which
 /// [isExerciseOrder] must accept: each exercise's position is its new
 /// place, and the superset mark names the places its exercises then stand
-/// at. Nothing else changes: not a set, not a rest timer. A session that
-/// holds no mark, or one that does not fit, keeps the mark it holds.
+/// at. An invalid mark is cleared if the new order would make it valid.
 WorkoutSession sessionInOrder(WorkoutSession session, List<String> ids) {
   final byId = <String, SessionExercise>{
     for (final exercise in session.exercises) exercise.id: exercise,
   };
-  final supersetIds = <String>[
-    for (final place in _superset(session)) session.exercises[place].id,
-  ];
+  final exercises = List<SessionExercise>.unmodifiable(<SessionExercise>[
+    for (var place = 0; place < ids.length; place++)
+      _atPlace(byId[ids[place]]!, place),
+  ]);
   return WorkoutSession(
     id: session.id,
     ownerId: session.ownerId,
@@ -100,15 +93,10 @@ WorkoutSession sessionInOrder(WorkoutSession session, List<String> ids) {
     finishedAtUtc: session.finishedAtUtc,
     finishUtcOffset: session.finishUtcOffset,
     finishEventId: session.finishEventId,
-    superset: supersetIds.isEmpty
-        ? session.superset
-        : List<int>.unmodifiable(<int>[
-            for (final id in supersetIds) ids.indexOf(id),
-          ]),
-    exercises: List<SessionExercise>.unmodifiable(<SessionExercise>[
-      for (var place = 0; place < ids.length; place++)
-        _atPlace(byId[ids[place]]!, place),
-    ]),
+    superset: session.supersetInExerciseOrder(exercises),
+    exercises: exercises,
+    sendState: session.sendState,
+    refusalReason: session.refusalReason,
   );
 }
 
@@ -131,10 +119,8 @@ SessionExercise _atPlace(SessionExercise exercise, int place) =>
 
 /// An added exercise can be moved ahead of a superset. Its removal shifts
 /// the list indices even though the other rows keep their stored positions.
-List<int> supersetAfterRemoval(WorkoutSession session, String id) {
-  final places = _superset(session);
-  final at = session.exercises.indexWhere((e) => e.id == id);
-  if (places.isEmpty || at < 0 || at > places.last) return session.superset;
-  if (places.contains(at)) return const <int>[];
-  return [for (final place in places) place - 1];
-}
+List<int> supersetAfterRemoval(WorkoutSession session, String id) =>
+    session.supersetInExerciseOrder([
+      for (final exercise in session.exercises)
+        if (exercise.id != id) exercise,
+    ]);

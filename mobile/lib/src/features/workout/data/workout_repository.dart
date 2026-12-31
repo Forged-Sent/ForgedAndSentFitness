@@ -71,6 +71,7 @@ abstract interface class WorkoutRepository {
     required WeekSeen seen,
   });
 
+  /// Own workouts are opened separately by id and never take a plan slot.
   /// The workout of [day] the phone shows for that day, with its exercises
   /// and sets: the current value at once, then again after every change.
   /// Null if the day has none. A day can hold more than one (W1: one
@@ -133,7 +134,8 @@ abstract interface class WorkoutRepository {
 
   /// Stores [session] with every exercise and set, in one transaction.
   ///
-  /// One start per owner per day: if the owner already has a workout on
+  /// Own workouts are independent. For the plan, one start per owner
+  /// per day: if the owner already has a planned workout on
   /// that day, nothing is stored and the one shown for that day is
   /// returned, so a double tap on Amen starts one workout. The check and
   /// the insert are one transaction; no key of the database keeps it since
@@ -149,14 +151,14 @@ abstract interface class WorkoutRepository {
   Future<void> setWeight(String setId, double? weightLb);
   Future<void> setTicked(String setId, {required bool ticked});
 
-  /// Adds one set to the end of an exercise's rows, with the id [setId]
-  /// and the same target as the set before it. True if it was added.
-  ///
-  /// Nothing is added, and the answer is false, when the exercise already
-  /// has [maxSets] rows, when it is only marked done, when its session is
-  /// finished or does not exist, or when a set already has the id [setId]:
-  /// an add asked for twice adds one row.
-  Future<bool> addSet(String exerciseId, {required String setId});
+  /// Append a warm-up above the working sets or append a working set.
+  /// Each kind has its own limit and numbering. Requires a fresh id and
+  /// an open, non-tick exercise. Returns false when no row was added.
+  Future<bool> addSet(
+    String exerciseId, {
+    required String setId,
+    bool warmUp = false,
+  });
 
   /// Removes a set he added during the workout, and moves the rows after
   /// it up by one. True if it was removed.
@@ -252,6 +254,7 @@ abstract interface class WorkoutRepository {
   /// Workout box of the day the session was started on, in one
   /// transaction.
   ///
+  /// Own workouts stay local, with no completion event or outbox entry.
   /// With [restDay], his plan gives that day to rest, and the box is left
   /// as it is: no completion is recorded (record
   /// `2026-12-05-rest-day-activity`, choice A). The caller knows whether
@@ -271,7 +274,8 @@ abstract interface class WorkoutRepository {
   /// progress" card (decision 2026-12-05-workout-never-finished, choice A).
   ///
   /// A finished workout is locked: it is not deleted, and its Workout box
-  /// stays checked. Nor is anything deleted unless the store still holds
+  /// stays checked. Own workouts have no week order to preserve. A
+  /// planned workout can be deleted only if the store still holds
   /// [seen], the plan, the order and the workouts of the session's week:
   /// that order may
   /// be all that keeps the days of the week as he traded them once the

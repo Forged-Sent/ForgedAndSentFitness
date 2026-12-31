@@ -395,7 +395,9 @@ class _LiveExercise extends StatelessWidget {
                   setIndex: i,
                   exercise: exercise,
                   set: exercise.sets[i],
-                  previous: last?.at(exercise.sets[i].position),
+                  previous: exercise.sets[i].isWarmUp
+                      ? null
+                      : last?.at(exercise.sets[i].position),
                   needsFixing: needsFixing.contains(exercise.sets[i].id),
                   onReps: (double? reps) {
                     if (!takes(exercise.sets[i])) return;
@@ -433,7 +435,8 @@ class _LiveExercise extends StatelessWidget {
                     child: FsButton.mini(
                       key: ValueKey<String>('fs-remove-set-$index-$i'),
                       label: 'Remove',
-                      semanticLabel: 'Remove set ${i + 1}, which is empty',
+                      semanticLabel:
+                          'Remove ${exercise.labelOf(exercise.sets[i]).toLowerCase()}, which is empty',
                       onPressed: () => onRemove(exercise, exercise.sets[i]),
                     ),
                   ),
@@ -448,7 +451,9 @@ class _LiveExercise extends StatelessWidget {
         ],
         // "Add set" stands where it always has; "Alt" is to its right, so
         // nothing on the page moves when it comes or goes.
-        if (exercise.canAddSet || onSwap != null) ...<Widget>[
+        if (exercise.canAddSet ||
+            exercise.canAddWarmUpSet ||
+            onSwap != null) ...<Widget>[
           const SizedBox(height: 8),
           _Closed(
             closed: closed,
@@ -465,6 +470,16 @@ class _LiveExercise extends StatelessWidget {
                       semanticLabel: 'Add a set to ${exercise.name}',
                       onPressed: () =>
                           track(_rowsChange(exercise), model.addSet(exercise)),
+                    ),
+                  if (exercise.canAddWarmUpSet)
+                    FsButton.mini(
+                      key: ValueKey<String>('fs-warm-up-$index'),
+                      label: 'Add warm-up',
+                      semanticLabel: 'Add a warm-up set to ${exercise.name}',
+                      onPressed: () => track(
+                        _rowsChange(exercise),
+                        model.addSet(exercise, warmUp: true),
+                      ),
                     ),
                   if (onSwap != null)
                     FsButton.mini(
@@ -498,7 +513,9 @@ class _LiveExercise extends StatelessWidget {
   /// "Target: 5 reps per set", "Target: 25 sec per set", or for ramp sets
   /// "Target: 5, then 3, then 1 rep, adding weight each set".
   static String _targetLine(SessionExercise exercise) {
-    final targets = <String>[for (final set in exercise.sets) set.target];
+    final targets = <String>[
+      for (final set in exercise.workingSets) set.target,
+    ];
     if (targets.toSet().length > 1) {
       return 'Target: ${targets.join(', then ')} '
           '${targets.last == '1' ? 'rep' : 'reps'}, adding weight each set';
@@ -712,7 +729,7 @@ class _SetRow extends StatelessWidget {
     final colors = FsColors.of(context);
     final timed = exercise.measure == SetMeasure.seconds;
     final loaded = exercise.weightMode == WeightMode.required;
-    final label = 'Set ${setIndex + 1}';
+    final label = exercise.labelOf(set);
     final logged = exercise.isLogged(set);
     final hasReps = (set.reps ?? 0) > 0;
     final before = previous;
@@ -833,7 +850,7 @@ class _SetRow extends StatelessWidget {
 
   /// Ramp sets each have their own target, shown in the empty box.
   bool get _ramp =>
-      exercise.sets.map((SessionSet s) => s.target).toSet().length > 1;
+      exercise.workingSets.map((SessionSet s) => s.target).toSet().length > 1;
 }
 
 /// The round mark at the right of a set row. It fills on its own once the

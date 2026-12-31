@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../app/local_store.dart';
 import '../../../app/shell_destinations.dart';
 import '../../../core/clock.dart';
 import '../../../core/date_text.dart';
@@ -18,11 +19,17 @@ import '../../../design/fs_tokens.dart';
 import '../../../design/fs_typography.dart';
 import '../../../design/fs_typography_workout.dart';
 import '../../today/presentation/today_page.dart' show notSavedNotice;
+import '../data/workout_library.dart';
 import '../domain/workout_session.dart';
+import 'workout_prayer_dialog.dart';
 import 'move_day_dialog.dart';
 import 'train_view_model.dart';
 import 'workout_view_model.dart'
-    show sessionForDayProvider, weekChangedNotice, workoutsFinishingProvider;
+    show
+        ownNameTooLongNotice,
+        sessionForDayProvider,
+        weekChangedNotice,
+        workoutsFinishingProvider;
 import 'workout_page.dart' show FinishNowRequest;
 
 /// What the "Workout in progress" card says when a discard could not be
@@ -150,6 +157,8 @@ class TrainPage extends ConsumerWidget {
                       discarding: discarding,
                     ),
                     const SizedBox(height: FsSpacing.block),
+                    _MyWorkouts(sessions: view.ownToday, onOpen: onOpenSession),
+                    const SizedBox(height: FsSpacing.block),
                     _WeekCard(
                       view: view,
                       onOpenWorkout: onOpenWorkout,
@@ -184,6 +193,195 @@ class TrainPage extends ConsumerWidget {
       ],
     );
   }
+}
+
+/// Today's private sessions have their own rows. The plan remains
+/// independently startable, including when a private workout is open.
+class _MyWorkouts extends ConsumerStatefulWidget {
+  const _MyWorkouts({required this.sessions, required this.onOpen});
+  final List<WorkoutSession> sessions;
+  final void Function(LocalDate, String) onOpen;
+  @override
+  ConsumerState<_MyWorkouts> createState() => _MyWorkoutsState();
+}
+
+class _MyWorkoutsState extends ConsumerState<_MyWorkouts> {
+  bool _busy = false;
+  String? _error;
+  Future<void> _start() async {
+    if (_busy) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    final owner = ref.read(localStoreProvider);
+    try {
+      final name = await showFsDialog<String>(
+        context,
+        builder: (_) => const _NameWorkout(),
+      );
+      if (!mounted || name == null) return;
+      final library = await ref.read(workoutLibraryProvider.future);
+      if (!mounted) return;
+      final amen = await showWorkoutPrayer(context, library.prayerLines);
+      if (!mounted || !amen) return;
+      final session = await ref
+          .read(trainViewModelProvider.notifier)
+          .startOwn(name, owner);
+      if (mounted && identical(ref.read(localStoreProvider), owner)) {
+        widget.onOpen(session.day, session.id);
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(
+          () => _error =
+              'Could not open the workout. Check your workouts before trying again.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _discard(WorkoutSession session) async {
+    if (_busy) return;
+    final confirmed = await showFsDialog<bool>(
+      context,
+      builder: (_) => _DiscardDialog(session: session),
+    );
+    if (!mounted ||
+        confirmed != true ||
+        ref.read(workoutBeingDiscardedProvider) != null ||
+        ref.read(workoutsFinishingProvider).contains(session.id))
+      return;
+    final result = await ref
+        .read(trainViewModelProvider.notifier)
+        .discard(session, null);
+    if (mounted)
+      setState(
+        () => _error = switch (result) {
+          DiscardResult.failed => trainDiscardFailedNotice,
+          DiscardResult.finished => trainDiscardFinishedNotice,
+          DiscardResult.discarded => null,
+        },
+      );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final discarding = ref.watch(workoutBeingDiscardedProvider);
+    final finishing = ref.watch(workoutsFinishingProvider);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (widget.sessions.isNotEmpty)
+          FsCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'My workouts today',
+                  style: FsText.body.copyWith(color: FsColors.of(context).text),
+                ),
+                for (final session in widget.sessions) ...[
+                  FsChevronRow(
+                    key: ValueKey<String>('fs-own-${session.id}'),
+                    title: session.title,
+                    subtitle:
+                        '${clockTime(session.startedAtWallClock)} · ${session.finished ? 'Finished' : 'In progress'}',
+                    mark: session.finished
+                        ? FsRowMark.check
+                        : FsRowMark.chevron,
+                    onTap: discarding == session.id
+                        ? null
+                        : () => widget.onOpen(session.day, session.id),
+                  ),
+                  if (!session.finished)
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: FsButton.mini(
+                        key: ValueKey<String>('fs-own-discard-${session.id}'),
+                        label: 'Discard',
+                        semanticLabel: 'Discard ${session.title}',
+                        onPressed:
+                            _busy ||
+                                discarding != null ||
+                                finishing.contains(session.id)
+                            ? null
+                            : () => _discard(session),
+                      ),
+                    ),
+                ],
+              ],
+            ),
+          ),
+        if (_error case final message?)
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              message,
+              style: FsText.body.copyWith(color: FsColors.of(context).text),
+            ),
+          ),
+        FsButton.ghost(
+          key: const ValueKey<String>('fs-own-start'),
+          label: 'Add your own workout',
+          onPressed: _busy ? null : _start,
+        ),
+      ],
+    );
+  }
+}
+
+class _NameWorkout extends StatefulWidget {
+  const _NameWorkout();
+  @override
+  State<_NameWorkout> createState() => _NameWorkoutState();
+}
+
+class _NameWorkoutState extends State<_NameWorkout> {
+  String _name = '';
+
+  bool get _tooLong => _name.runes.length > ownNameLimit;
+
+  @override
+  Widget build(BuildContext context) => FsDialog(
+    title: 'Add your own workout',
+    children: [
+      Text(
+        'This workout stays on this device and leaves your plan and Today’s box unchanged.',
+        style: FsText.body.copyWith(color: FsColors.of(context).text),
+      ),
+      const SizedBox(height: 12),
+      TextField(
+        key: const ValueKey<String>('fs-own-name'),
+        autocorrect: false,
+        enableSuggestions: false,
+        textInputAction: TextInputAction.done,
+        style: FsText.body.copyWith(color: FsColors.of(context).text),
+        decoration: InputDecoration(
+          labelText: 'Workout name',
+          border: const OutlineInputBorder(),
+          errorText: _tooLong ? ownNameTooLongNotice : null,
+          errorMaxLines: 4,
+        ),
+        onChanged: (text) => setState(() => _name = cleanWorkoutName(text)),
+      ),
+    ],
+    actions: [
+      FsButton(
+        key: const ValueKey<String>('fs-own-next'),
+        label: 'Continue',
+        onPressed: _name.isEmpty || _tooLong
+            ? null
+            : () => Navigator.of(context).pop(_name),
+      ),
+      FsButton.ghost(
+        label: 'Cancel',
+        onPressed: () => Navigator.of(context).pop(),
+      ),
+    ],
+  );
 }
 
 /// A workout begun on an earlier day and still open, with the way back
@@ -746,8 +944,11 @@ class _WeekCardState extends ConsumerState<_WeekCard> {
             ),
             // Every workout of a past or later day, each by its id (F39,
             // D12). Today's are on today's card.
-            if (day.listsWorkouts && !day.isToday)
-              for (final session in day.sessions)
+            if (!day.isToday)
+              for (final session in [
+                if (day.listsWorkouts) ...day.sessions,
+                ...day.own,
+              ])
                 Padding(
                   padding: const EdgeInsetsDirectional.only(start: 52),
                   child: FsChevronRow(

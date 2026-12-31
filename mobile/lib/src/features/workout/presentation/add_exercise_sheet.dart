@@ -11,7 +11,8 @@ import '../../../design/fs_typography.dart';
 import '../../../design/fs_typography_workout.dart';
 import '../domain/exercise_choice.dart';
 import '../domain/prescription.dart';
-import 'workout_view_model.dart' show ExerciseAdd;
+import '../domain/workout_session.dart';
+import 'workout_view_model.dart' show ExerciseAdd, ownNameTooLongNotice;
 
 /// What the sheet says until the app can check an exercise against what he
 /// said he cannot do (FNS-007 leaves that to a feature of its own).
@@ -45,28 +46,37 @@ typedef AddExercise =
 /// once the exercise is stored.
 Future<void> showAddExerciseSheet(
   BuildContext context, {
-  required List<ExerciseChoice> choices,
+  required List<ExerciseChoice>? choices,
   required AddExercise onAdd,
+  Set<String>? privateIds,
 }) => Navigator.of(context, rootNavigator: true).push<void>(
   MaterialPageRoute<void>(
     fullscreenDialog: true,
-    builder: (BuildContext context) =>
-        AddExerciseSheet(choices: choices, onAdd: onAdd),
+    builder: (BuildContext context) => AddExerciseSheet(
+      choices: choices,
+      onAdd: onAdd,
+      privateIds: privateIds,
+    ),
   ),
 );
 
 /// The list of the movement library with a search box over it, then three
-/// boxes for the exercise he picks: sets, reps and rest. The prototype's
-/// `drawExPicker`, without "Enter your own exercise".
+/// boxes for the exercise he picks: sets, reps and rest. A private workout
+/// also accepts an exercise typed by name.
 class AddExerciseSheet extends StatefulWidget {
   const AddExerciseSheet({
     super.key,
     required this.choices,
     required this.onAdd,
+    this.privateIds,
   });
 
-  final List<ExerciseChoice> choices;
+  /// Null when the library list could not be loaded for a private workout.
+  final List<ExerciseChoice>? choices;
   final AddExercise onAdd;
+
+  /// Only an own workout accepts a private movement.
+  final Set<String>? privateIds;
 
   @override
   State<AddExerciseSheet> createState() => _AddExerciseSheetState();
@@ -211,8 +221,12 @@ class _AddExerciseSheetState extends State<AddExerciseSheet> {
 
   Widget _listView() {
     final colors = FsColors.of(context);
+    final name = cleanWorkoutName(_search.text);
+    final tooLong =
+        widget.privateIds != null && name.runes.length > ownNameLimit;
+    final custom = privateMovementId(name);
     final found = <ExerciseChoice>[
-      for (final choice in widget.choices)
+      for (final choice in widget.choices ?? const <ExerciseChoice>[])
         if (choice.matches(_search.text.trim())) choice,
     ];
     // The title and the search box scroll with the list, so that at the
@@ -248,9 +262,47 @@ class _AddExerciseSheetState extends State<AddExerciseSheet> {
                 const SizedBox(height: 14),
                 _SearchBox(
                   controller: _search,
+                  errorText: tooLong ? ownNameTooLongNotice : null,
                   onChanged: (_) => setState(() {}),
                 ),
-                if (found.isEmpty)
+                if (widget.privateIds case final ids?) ...[
+                  const SizedBox(height: 10),
+                  if (widget.choices == null) ...[
+                    Text(
+                      'The library list is unavailable. You can still type a name.',
+                      style: FsText.bodySmall.copyWith(color: colors.text),
+                    ),
+                    const SizedBox(height: 10),
+                  ],
+                  Text(
+                    'Type a name to add your own exercise. It stays on this phone and has no instructions or restriction checks.',
+                    style: FsText.bodySmall.copyWith(color: colors.textMuted),
+                  ),
+                  if (name.isNotEmpty && !tooLong)
+                    FsChevronRow(
+                      key: const ValueKey<String>('fs-add-typed'),
+                      title: name,
+                      subtitle: ids.contains(custom)
+                          ? 'Already in this workout'
+                          : 'Use this name · Choose load or bodyweight',
+                      mark: ids.contains(custom)
+                          ? FsRowMark.none
+                          : FsRowMark.chevron,
+                      onTap: ids.contains(custom)
+                          ? null
+                          : () => _pick(
+                              ExerciseChoice(
+                                movementId: custom,
+                                name: name,
+                                detail: 'Private exercise',
+                                weightMode: WeightMode.required,
+                                inWorkout: false,
+                                searchText: name.toLowerCase(),
+                              ),
+                            ),
+                    ),
+                ],
+                if (found.isEmpty && widget.privateIds == null)
                   Padding(
                     padding: const EdgeInsets.only(top: 14),
                     child: Semantics(
@@ -341,6 +393,37 @@ class _AddExerciseSheetState extends State<AddExerciseSheet> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: <Widget>[
+                    if (picked.movementId.startsWith('own:')) ...[
+                      const SizedBox(height: 12),
+                      Text(
+                        picked.weightMode == WeightMode.required
+                            ? 'Loaded exercise · Enter the weight you lift.'
+                            : 'Bodyweight exercise · Enter only extra weight.',
+                        style: FsText.body.copyWith(color: colors.text),
+                      ),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: FsButton.mini(
+                          key: const ValueKey<String>('fs-typed-load'),
+                          label: picked.weightMode == WeightMode.required
+                              ? 'Use bodyweight'
+                              : 'Use a load',
+                          onPressed: () => setState(
+                            () => _picked = ExerciseChoice(
+                              movementId: picked.movementId,
+                              name: picked.name,
+                              detail: picked.detail,
+                              weightMode:
+                                  picked.weightMode == WeightMode.required
+                                  ? WeightMode.optional
+                                  : WeightMode.required,
+                              inWorkout: false,
+                              searchText: picked.name.toLowerCase(),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                     _NumberBox(
                       fieldKey: 'fs-add-exercise-sets',
                       label: 'Sets',
@@ -493,10 +576,15 @@ class _NumberBox extends StatelessWidget {
 }
 
 class _SearchBox extends StatelessWidget {
-  const _SearchBox({required this.controller, required this.onChanged});
+  const _SearchBox({
+    required this.controller,
+    required this.onChanged,
+    this.errorText,
+  });
 
   final TextEditingController controller;
   final ValueChanged<String> onChanged;
+  final String? errorText;
 
   @override
   Widget build(BuildContext context) {
@@ -513,6 +601,7 @@ class _SearchBox extends StatelessWidget {
         onChanged: onChanged,
         textInputAction: TextInputAction.search,
         autocorrect: false,
+        enableSuggestions: false,
         style: FsText.body.copyWith(color: colors.text),
         cursorColor: colors.accent,
         decoration: InputDecoration(
@@ -529,6 +618,8 @@ class _SearchBox extends StatelessWidget {
           border: border(colors.hairline, 1),
           enabledBorder: border(colors.hairline, 1),
           focusedBorder: border(colors.accent, 1.5),
+          errorText: errorText,
+          errorMaxLines: 4,
         ),
       ),
     );

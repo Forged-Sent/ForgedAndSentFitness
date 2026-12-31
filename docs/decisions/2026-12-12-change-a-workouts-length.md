@@ -2,13 +2,16 @@
 kind: decision
 decision_id: 2026-12-12-change-a-workouts-length
 title: May he change how long a workout lasted, when, and within what limits?
-status: open
-decided_on:
+status: decided
+decided_on: 2026-12-26
 decided_by: maintainer
 recorded_from: the overnight run of 2026-12-12, from the maintainer's note on his answer to record 2026-12-05-workout-never-finished
 affects: FNS-004, FNS-005
 supersedes: none
 atlas_item: workout-length
+option: A
+proposed_by: sfcsmithc-afk
+answer_number: 258
 ---
 
 ## Question
@@ -41,7 +44,9 @@ A workout lasts from Amen to Finish: the clock at the top of the workout page co
 
 ## Answer
 
-Not answered yet.
+**A.** No: a workout lasts from Amen to Finish, as today.
+
+Proposed by sfcsmithc-afk in [answer 258](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/258). Accepted by the maintainer on 2026-12-26.
 
 ## Consequences
 
@@ -52,3 +57,5 @@ It does not decide whether anything else of a finished workout may change (recor
 ## Source
 
 The maintainer's note on his answer to record `2026-12-05-workout-never-finished` ([answer 194](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/194)), quoted in that record. Written as an open record by the overnight run of 2026-12-12, branch `claude/workout-finish-or-discard`, which builds answer A. FNS-004, its rules on the clock, Finish and the locked summary; FNS-005 and record `2026-11-30-s4a-w1-two-phones-change-one-workout` on what is sent once a workout is finished.
+
+Recorded on 2026-12-26 by the workflow `decision-record.yml` from [answer 258](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/258), which sfcsmithc-afk posted and the maintainer accepted. It is decided only once the pull request that carries this change is merged.

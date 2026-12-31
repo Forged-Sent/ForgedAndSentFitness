@@ -31,12 +31,12 @@ import '../application/rest_alert_keeper.dart';
 import '../data/workout_alternates.dart';
 import '../data/workout_library.dart';
 import '../domain/exercise_choice.dart';
+import '../domain/exercise_order.dart';
 import '../domain/prescription.dart';
 import '../domain/workout_session.dart';
 import 'add_exercise_sheet.dart';
 import 'train_view_model.dart'
     show discardedSessionsProvider, workoutBeingDiscardedProvider;
-import '../domain/exercise_order.dart';
 import '../domain/workout_swap.dart';
 import 'swap_dialog.dart';
 import 'workout_prayer_dialog.dart';
@@ -931,21 +931,26 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
     setState(() => _busy = true);
     try {
       final model = _model;
-      final List<ExerciseChoice> choices;
+      List<ExerciseChoice>? choices;
       try {
         choices = await model.exercisesToAdd(session);
       } catch (_) {
-        if (mounted) {
-          setState(() => _mark(_listChange, saved: false));
-          _toTop();
+        if (!session.isOwn) {
+          if (mounted) {
+            setState(() => _mark(_listChange, saved: false));
+            _toTop();
+          }
+          return;
         }
-        return;
       }
       if (!mounted) return;
       setState(() => _mark(_listChange, saved: true));
       await showAddExerciseSheet(
         context,
         choices: choices,
+        privateIds: session.isOwn
+            ? session.exercises.map((e) => e.movementId).toSet()
+            : null,
         onAdd:
             ({
               required ExerciseChoice choice,
@@ -1437,7 +1442,9 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
     final String? meta;
     final String title;
     if (session != null) {
-      meta = _meta(session.planWeek, session.planDay, session.minutes);
+      meta = session.isOwn
+          ? 'My own workout'
+          : _meta(session.planWeek, session.planDay, session.minutes);
       title = session.title;
     } else if (planDay != null && planDay.startable && workout != null) {
       meta = _meta(workout.week, workout.day, workout.minutes);
@@ -1884,7 +1891,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
 /// A finished workout: when it was finished, what was done, and every
 /// logged set as text. Nothing here can be edited. The prototype's
 /// `drawLockedSummary`, without its PR count and share button, which are
-/// later build steps, and without warm-up sets, which are not logged.
+/// later build steps. Warm-ups retain their W labels.
 ///
 /// Its one button opens a new journal entry about the workout (record
 /// `2026-12-06-journal-write-about-a-workout`, choice A). It changes
@@ -1981,8 +1988,12 @@ class _LockedSummary extends ConsumerWidget {
             child: FsButton.ghost(
               key: const ValueKey<String>('fs-workout-write-about'),
               label: writeAboutWorkout,
-              onPressed: () =>
-                  open(AboutWorkout(day: session.day, title: session.title)),
+              onPressed: () => open(
+                AboutWorkout(
+                  day: session.day,
+                  title: session.isOwn ? 'My own workout' : session.title,
+                ),
+              ),
             ),
           ),
           Semantics(
@@ -2079,7 +2090,8 @@ class _SummaryExercise extends StatelessWidget {
       final set = exercise.sets[i];
       if (!exercise.isLogged(set)) {
         final notCounted = _notCounted(set);
-        if (notCounted != null) lines.add(('Set ${i + 1}', notCounted, false));
+        if (notCounted != null)
+          lines.add((exercise.labelOf(set), notCounted, false));
         continue;
       }
       final String value;
@@ -2111,7 +2123,7 @@ class _SummaryExercise extends StatelessWidget {
             value = '${set.reps} reps (bodyweight)';
           }
       }
-      lines.add(('Set ${i + 1}', value, true));
+      lines.add((exercise.labelOf(set), value, true));
     }
 
     return DecoratedBox(

@@ -2,22 +2,28 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:forged_and_sent/src/app/local_store.dart';
+import 'package:forged_and_sent/src/app/open_local_store_native.dart';
 import 'package:forged_and_sent/src/core/local_date.dart';
 import 'package:forged_and_sent/src/design/fs_button.dart';
 import 'package:forged_and_sent/src/design/fs_theme.dart';
 import 'package:forged_and_sent/src/features/workout/domain/exercise_choice.dart';
 import 'package:forged_and_sent/src/features/workout/domain/prescription.dart';
+import 'package:forged_and_sent/src/features/workout/domain/workout_plan.dart';
 import 'package:forged_and_sent/src/features/workout/domain/workout_session.dart';
 import 'package:forged_and_sent/src/features/workout/presentation/add_exercise_sheet.dart';
 import 'package:forged_and_sent/src/features/workout/presentation/workout_page.dart';
+import 'package:forged_and_sent/src/features/workout/presentation/workout_view_model.dart'
+    show workoutPlanProvider;
 
 import '../../support/fs_test_support.dart';
 import 'workout_repository_contract.dart'
     show AskedOfAWeek, exercise, newSession;
 
 /// Adding an exercise to the workout he is doing, and removing one he added
-/// (choice A of the open record
+/// (choice B of the accepted record
 /// `2026-12-06-workout-add-exercise-and-own-workouts`).
 
 const LocalDate _monday = LocalDate(2026, 11, 9);
@@ -36,6 +42,32 @@ final Finder _notice = _key('fs-add-exercise-notice');
 final Finder _saveFailed = _key('fs-workout-save-failed');
 Finder _choice(String movementId) => _key('fs-choice-$movementId');
 Finder _removeExercise(int index) => _key('fs-remove-exercise-$index');
+
+class _FailingPlanRepository extends TestWorkoutRepository {
+  _FailingPlanRepository(super.days);
+
+  @override
+  Future<WorkoutPlan> ensurePlan(
+    String ownerId,
+    WorkoutPlan Function() create,
+  ) async {
+    if (failPlanReads) throw StateError('The test refused this plan read.');
+    return super.ensurePlan(ownerId, create);
+  }
+}
+
+LocalStore _storeWithFailingPlan() {
+  final days = TestDayRepository();
+  final store = testStore(days: days);
+  return LocalStore(
+    ownerId: store.ownerId,
+    days: days,
+    journal: store.journal,
+    settings: store.settings,
+    workouts: _FailingPlanRepository(days),
+    close: store.close,
+  );
+}
 
 Future<void> _openSheet(WidgetTester tester) async {
   await showOnWorkoutPage(tester, _open);
@@ -109,6 +141,250 @@ void main() {
     ],
     inProgram: movementsOf(library.days),
     inWorkout: inWorkout,
+  );
+
+  testWidgets('on a rest day Not now creates no custom workout', (
+    tester,
+  ) async {
+    final app = await pumpApp(
+      tester,
+      clock: TestClock(DateTime(2026, 11, 15, 12)),
+    );
+    await openTab(tester, 'Train');
+    await tapVisible(tester, _key('fs-own-start'));
+    await tester.enterText(_key('fs-own-name'), 'Private rest day');
+    await tester.pumpAndSettle();
+    await tapVisible(tester, _key('fs-own-next'));
+    await tapVisible(tester, _key('fs-prayer-not-now'));
+    final stored = await tester.runAsync(
+      () => app.store.workouts
+          .watchSessionsOn(app.ownerId, const LocalDate(2026, 11, 15))
+          .first,
+    );
+    expect(stored, isEmpty);
+  });
+
+  Future<AppHarness> namedWorkout(
+    WidgetTester tester, {
+    LocalStore? store,
+  }) async {
+    final app = await pumpApp(
+      tester,
+      clock: TestClock(liftingEvening),
+      store: store,
+    );
+    await openTab(tester, 'Train');
+    await tapVisible(tester, _key('fs-own-start'));
+    await tester.enterText(_key('fs-own-name'), 'Garage session');
+    await tester.pumpAndSettle();
+    await tapVisible(tester, _key('fs-own-next'));
+    expect(prayerAmenButton, findsOneWidget);
+    expect(await app.savedSession(tester, _monday), isNull);
+    await tapVisible(tester, prayerAmenButton);
+    expect(find.text('GARAGE SESSION'), findsOneWidget);
+    return app;
+  }
+
+  testWidgets(
+    'a named workout accepts a private lift and leaves the plan available',
+    (tester) async {
+      final app = await namedWorkout(tester);
+      await _openSheet(tester);
+      await tester.enterText(_search, 'Suitcase march');
+      await tester.pumpAndSettle();
+      await tapVisible(tester, _key('fs-add-typed'));
+      await tapVisible(tester, _add);
+      await typeNumber(tester, repsField(0, 0), '8');
+      await typeNumber(tester, weightField(0, 0), '12');
+      await showOnWorkoutPage(tester, finishWorkoutButton);
+      await tapVisible(tester, finishWorkoutButton);
+      await tapVisible(tester, _key('fs-finish-anyway'));
+      expect(lockedSummary, findsOneWidget);
+      final stored = await tester.runAsync(
+        () => app.store.workouts.watchSessionsOn(app.ownerId, _monday).first,
+      );
+      expect(stored!.single.isOwn, isTrue);
+      expect(stored.single.sendState, isNull);
+      expect(stored.single.exercises.single.movementId, 'own:suitcase march');
+      expect(stored.single.totals.volumeLb, 96);
+      expect(await app.savedSession(tester, _monday), isNull);
+      await systemBack(tester);
+      await tester.pumpAndSettle();
+      await tapVisible(tester, trainTodayRow);
+      await startWorkout(tester);
+      expect((await app.savedSession(tester, _monday))!.isOwn, isFalse);
+    },
+  );
+
+  testWidgets('discarding an unfinished named workout needs confirmation', (
+    tester,
+  ) async {
+    final app = await namedWorkout(tester);
+    await systemBack(tester);
+    await tester.pumpAndSettle();
+    final stored = await tester.runAsync(
+      () => app.store.workouts.watchSessionsOn(app.ownerId, _monday).first,
+    );
+    final discard = _key('fs-own-discard-${stored!.single.id}');
+    await tapVisible(tester, discard);
+    await tapVisible(tester, _key('fs-discard-keep'));
+    expect(discard, findsOneWidget);
+    await tapVisible(tester, discard);
+    await tapVisible(tester, _key('fs-discard-confirm'));
+    expect(discard, findsNothing);
+    expect(find.text('Garage session'), findsNothing);
+  });
+
+  testWidgets(
+    'workout and exercise names explain the same limit for combined emoji',
+    (tester) async {
+      final app = await pumpApp(tester, clock: TestClock(liftingEvening));
+      // One visible emoji made up of four Unicode code points.
+      const emoji = '\u{1F469}\u{1F3FD}\u200D\u{1F4BB}';
+      final over = 'a' * 77 + emoji;
+      final fits = 'a' * 76 + emoji;
+      final error = find.text(
+        'Use at most 80 characters. Some symbols count more than once.',
+      );
+      final nameField = _key('fs-own-name');
+      await openTab(tester, 'Train');
+      await tapVisible(tester, _key('fs-own-start'));
+      await _type(tester, nameField, over);
+      expect(error, findsOneWidget);
+      expect(tester.widget<FsButton>(_key('fs-own-next')).onPressed, isNull);
+      final pasted = 'a' * 85 + emoji;
+      await _type(tester, nameField, pasted);
+      expect(
+        tester.widget<EditableText>(find.byType(EditableText)).controller.text,
+        pasted,
+      );
+      await _type(tester, nameField, fits);
+      expect(error, findsNothing);
+      await tapVisible(tester, _key('fs-own-next'));
+      await tapVisible(tester, prayerAmenButton);
+      await _openSheet(tester);
+      await _type(tester, _search, over);
+      expect(error, findsOneWidget);
+      expect(_key('fs-add-typed'), findsNothing);
+      await _type(tester, _search, pasted);
+      expect(
+        tester.widget<EditableText>(find.byType(EditableText)).controller.text,
+        pasted,
+      );
+      expect(_key('fs-add-typed'), findsNothing);
+      await _type(tester, _search, fits);
+      expect(error, findsNothing);
+      await tapVisible(tester, _key('fs-add-typed'));
+      await tapVisible(tester, _add);
+      final stored = await tester.runAsync(
+        () => app.store.workouts.watchSessionsOn(app.ownerId, _monday).first,
+      );
+      expect(stored!.single.title, fits);
+      expect(stored.single.exercises.single.name, fits);
+    },
+  );
+
+  testWidgets('a plan read error still allows a typed private lift', (
+    tester,
+  ) async {
+    final app = await namedWorkout(tester, store: _storeWithFailingPlan());
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(WorkoutPage)),
+    );
+    final workouts = app.store.workouts as _FailingPlanRepository;
+    final planBefore = await tester.runAsync(
+      () => workouts.readPlan(app.ownerId),
+    );
+    expect(planBefore, isNotNull);
+    workouts.failPlanReads = true;
+    container.invalidate(workoutPlanProvider);
+    await _openSheet(tester);
+    expect(_sheet, findsOneWidget);
+    expect(
+      find.text('The library list is unavailable. You can still type a name.'),
+      findsOneWidget,
+    );
+    await _type(tester, _search, 'Sled push');
+    await tapVisible(tester, _key('fs-add-typed'));
+    await tapVisible(tester, _add);
+    final stored = await tester.runAsync(
+      () => workouts.watchSessionsOn(app.ownerId, _monday).first,
+    );
+    expect(stored!.single.isOwn, isTrue);
+    expect(stored.single.exercises.single.movementId, 'own:sled push');
+    workouts.failPlanReads = false;
+    expect(
+      await tester.runAsync(() => workouts.readPlan(app.ownerId)),
+      planBefore,
+    );
+  });
+
+  testWidgets('a plan read error still blocks the planned exercise picker', (
+    tester,
+  ) async {
+    final app = await pumpApp(
+      tester,
+      clock: TestClock(liftingEvening),
+      store: _storeWithFailingPlan(),
+    );
+    await openTodaysWorkout(tester);
+    await startWorkout(tester);
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(WorkoutPage)),
+    );
+    (app.store.workouts as _FailingPlanRepository).failPlanReads = true;
+    final plan = container.listen(workoutPlanProvider, (_, _) {});
+    addTearDown(plan.close);
+    container.invalidate(workoutPlanProvider);
+    await tester.pumpAndSettle();
+    expect(container.read(workoutPlanProvider).hasError, isTrue);
+    await _openSheet(tester);
+    expect(_sheet, findsNothing);
+    await showOnWorkoutPage(tester, _saveFailed);
+    expect(_saveFailed, findsOneWidget);
+  });
+
+  test(
+    'a superset still labels its plan lifts on disk after moving an added lift',
+    () async {
+      final folder = await Directory.systemTemp.createTemp(
+        'fs-added-superset-',
+      );
+      addTearDown(() => folder.delete(recursive: true));
+      final first = await openLocalStoreIn(folder, background: false);
+      final owner = first.ownerId;
+      try {
+        await first.workouts.seedSession(
+          newSession('pair', liftingEvening, owner: owner, superset: [0, 1]),
+        );
+        expect(
+          await first.workouts.addExercise(
+            'pair',
+            exercise('curl', position: 2, movementId: 'Barbell Curl'),
+          ),
+          isTrue,
+        );
+        expect(
+          await first.workouts.reorderExercises('pair', [
+            'curl',
+            'pair-squat',
+            'pair-plank',
+          ]),
+          isTrue,
+        );
+      } finally {
+        await first.close();
+      }
+      final reopened = await openLocalStoreIn(folder, background: false);
+      addTearDown(reopened.close);
+      final session = (await reopened.workouts.readSession(owner, _monday))!;
+      expect(session.exercises.map((exercise) => exercise.id), [
+        'curl',
+        'pair-squat',
+        'pair-plank',
+      ]);
+      expect(session.supersetLabels, [null, 'A1', 'A2']);
+    },
   );
 
   group('the list', () {

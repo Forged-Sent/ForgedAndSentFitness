@@ -146,6 +146,82 @@ void main() {
       expect((await relaunched.workouts.watchPlan(owner).first)!.start, nov9);
     });
 
+    test(
+      'a private workout survives a restart and stays off the outbox',
+      () async {
+        final folder = await temporaryFolder();
+        final first = await openLocalStoreIn(folder, background: false);
+        final at = DateTime(2026, 11, 12, 9);
+        final id = eid('private');
+        final owner = first.ownerId;
+        await first.workouts.startSession(
+          NewSession.own(
+            id: id,
+            ownerId: owner,
+            name: 'Morning session',
+            startedAt: at,
+            finishEventId: eid('private-finish'),
+          ),
+        );
+        final lift = exercise(
+          'lift',
+          position: 0,
+          movementId: privateMovementId('Sled pull'),
+          name: 'Sled pull',
+        );
+        expect(await first.workouts.addExercise(id, lift), isTrue);
+        await first.workouts.setReps('lift-s0', 8);
+        await first.workouts.setWeight('lift-s0', 40);
+        await first.close();
+        final reopened = await openLocalStoreIn(folder, background: false);
+        await reopened.workouts.finishSession(
+          id,
+          at.add(const Duration(minutes: 20)),
+        );
+        await reopened.close();
+        final finalStore = await openLocalStoreIn(folder, background: false);
+        addTearDown(finalStore.close);
+        final session = (await finalStore.workouts.readSessionById(id))!;
+        expect(session.title, 'Morning session');
+        expect(session.isOwn, isTrue);
+        expect(session.finished, isTrue);
+        expect(session.sendState, isNull);
+        expect(session.exercises.single.added, isTrue);
+        expect(session.totals.volumeLb, 320);
+        expect(await finalStore.workouts.readSession(owner, nov12), isNull);
+        expect(
+          (await finalStore.days.watchDay(owner, nov12).first).isDone(
+            DayItems.workout,
+          ),
+          isFalse,
+        );
+      },
+    );
+
+    test(
+      'a warm-up survives reopening and stays out of working history',
+      () async {
+        final folder = await temporaryFolder();
+        final first = await openLocalStoreIn(folder, background: false);
+        await first.workouts.startSession(
+          newSession('s1', DateTime(2026, 11, 12, 18, 10)),
+        );
+        expect(
+          await first.workouts.addSet('s1-squat', setId: 'w1', warmUp: true),
+          isTrue,
+        );
+        await first.workouts.setReps('w1', 8);
+        await first.workouts.setWeight('w1', 45);
+        await first.close();
+        final reopened = await openLocalStoreIn(folder, background: false);
+        addTearDown(reopened.close);
+        final s = (await reopened.workouts.readSession(ownerA, nov12))!;
+        expect(s.exercises.first.warmUpSets.single.weightLb, 45);
+        expect(s.exercises.first.lastSets, isEmpty);
+        expect(s.totals.volumeLb, 360);
+      },
+    );
+
     test('trade two days, close the database, reopen: the week is still as '
         'he traded it', () async {
       final folder = await temporaryFolder();

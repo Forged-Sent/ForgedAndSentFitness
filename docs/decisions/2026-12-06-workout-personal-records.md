@@ -2,14 +2,17 @@
 kind: decision
 decision_id: 2026-12-06-workout-personal-records
 title: Does a finished workout tell him when he set a personal record, and what counts as one?
-status: open
-decided_on:
+status: decided
+decided_on: 2026-12-26
 decided_by: maintainer
 recorded_from: the overnight run of 2026-12-06, drafting the rest of the workout page as a proposed section of FNS-004
 affects: FNS-004
 supersedes: none
 atlas_item: c-workout-prs
 code: Workout-Q16
+option: B
+proposed_by: sfcsmithc-afk
+answer_number: 250
 ---
 
 ## Question
@@ -42,7 +45,9 @@ The finished workout's summary counts pounds moved and sets logged and names no 
 
 ## Answer
 
-Not answered yet.
+**B.** As A, and also a volume PR: more pounds moved on that lift in one day than on any earlier day, as the prototype does.
+
+Proposed by sfcsmithc-afk in [answer 250](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/250). Accepted by the maintainer on 2026-12-26.
 
 ## Consequences
 
@@ -53,3 +58,5 @@ This record does not decide points for a PR or who else sees one (S4b, FNS-006; 
 ## Source
 
 FNS-004 ("The summary counts sets logged and has no PR count; PRs are a later step"); Q5 on the Decisions page; review finding R5 (`docs/reviews/2026-11-10-prototype-to-flutter/01-DECISIONS.md`); the prototype v254 (`liftStatsOf`, `awardPRs`, `PR_PTS` in `versions/app-v254.html` on branch `app/v241-bold`), described here and not decided. Written as an open record by the overnight run of 2026-12-06 (decisions D1 and D4 of 2026-12-05), branch `claude/contract-workout-area`.
+
+Recorded on 2026-12-26 by the workflow `decision-record.yml` from [answer 250](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/250), which sfcsmithc-afk posted and the maintainer accepted. It is decided only once the pull request that carries this change is merged.

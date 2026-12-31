@@ -357,11 +357,15 @@ void main() {
     final message = find.byKey(const ValueKey<String>('fs-train-message'));
 
     /// What stands at the foot of today's card: [last], then the card's
-    /// own padding, then the gap of a block, then "Your week".
+    /// own padding, the independent workout action and then "Your week".
     void expectFoot(Finder last) {
       final card = tester.getRect(todayCard);
       expect(card.bottom - tester.getRect(last).bottom, FsSpacing.card);
-      expect(tester.getRect(weekCard).top - card.bottom, FsSpacing.block);
+      final own = tester.getRect(
+        find.byKey(const ValueKey<String>('fs-own-start')),
+      );
+      expect(own.top - card.bottom, FsSpacing.block);
+      expect(tester.getRect(weekCard).top - own.bottom, FsSpacing.block);
     }
 
     // Today's Workout box, before anything is started.

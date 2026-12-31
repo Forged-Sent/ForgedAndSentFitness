@@ -330,7 +330,7 @@
       "type": "decision",
       "label": "Whether he may change how long a workout lasted, and within what limits",
       "waitingOn": "maintainer-decision",
-      "detail": "Asked with the answer to never-finished. In an open record: A: no, Amen to Finish. B: before it is locked, he may make it shorter, never under one minute a set (Claude's pick). C: at any time on the locked summary.",
+      "detail": "Decided 2026-12-26, A. Duration stays fixed from Amen to Finish.",
       "prompts": [
         "p17"
       ],
@@ -898,7 +898,7 @@
       "type": "decision",
       "label": "Whether he can add an exercise, and log a workout of his own",
       "waitingOn": "maintainer-decision",
-      "detail": "Three choices: add an exercise from the library to today's workout; that and his own named workouts beside the plan, against the one-session-a-day rule; or neither.",
+      "detail": "Decided 2026-12-26, B. Add library exercises to a workout or start an independent private workout with library or typed movements.",
       "prompts": [
         "p17"
       ],
@@ -1153,7 +1153,7 @@
       "type": "decision",
       "label": "Whether he can log warm-up sets, and whether they count",
       "waitingOn": "maintainer-decision",
-      "detail": "Three choices: warm-up rows kept apart and never counted; no warm-up rows; or warm-up rows counted like other sets.",
+      "detail": "Decided 2026-12-26, C. Logged warm-up sets count toward total pounds and sets, never records or last time.",
       "prompts": [
         "p17"
       ],
@@ -1162,6 +1162,23 @@
       "evidence": [
         {
           "path": "docs/decisions/2026-12-06-workout-warm-up-sets.md"
+        }
+      ]
+    },
+    {
+      "id": "c-workout-warmup-version",
+      "type": "decision",
+      "label": "Which version of the phone's database adds the mark for warm-up sets?",
+      "waitingOn": "maintainer-decision",
+      "detail": "Open version-order discussion. #176 landed as version 6. The patch tests version 7 after it and preserves the version 6 schema.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-15-which-database-version-holds-warm-up-sets.md",
+      "family": "Workout area (FNS-004 sections, FNS-020): questions open in the proposal",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-15-which-database-version-holds-warm-up-sets.md"
         }
       ]
     },
@@ -3691,7 +3708,8 @@
         },
         {
           "label": "Own workouts",
-          "state": "remaining",
+          "state": "built",
+          "note": "Choice B keeps personal workouts local and separate from the plan. Device checks remain.",
           "blockedBy": [
             "c-train",
             "c-workout-add"
@@ -4209,8 +4227,9 @@
           ]
         },
         {
-          "label": "Change how long a workout lasted",
-          "state": "remaining",
+          "label": "Duration from Amen to Finish",
+          "state": "built",
+          "note": "Choice A keeps the existing clock. No editing control is planned.",
           "blockedBy": [
             "workout-length"
           ]
@@ -4321,7 +4340,8 @@
         },
         {
           "label": "Add exercise",
-          "state": "remaining",
+          "state": "built",
+          "note": "The library picker logs reps. Counting a new exercise in seconds awaits its own decision.",
           "work": [
             "Add an exercise to today's workout"
           ],
@@ -4423,11 +4443,16 @@
         },
         {
           "label": "Warm-up sets",
-          "state": "remaining",
+          "state": "built",
+          "work": [
+            "Warm-up sets"
+          ],
           "blockedBy": [
             "c-workout",
-            "c-workout-warmup-sets"
-          ]
+            "c-workout-warmup-sets",
+            "c-workout-warmup-version"
+          ],
+          "note": "The warm-up rows and totals follow C. The version-order discussion is preserved for review after #176."
         },
         {
           "label": "Auto-fill",

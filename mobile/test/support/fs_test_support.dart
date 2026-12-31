@@ -407,10 +407,14 @@ class TestWorkoutRepository extends MemoryWorkoutRepository {
   }
 
   @override
-  Future<bool> addSet(String exerciseId, {required String setId}) async {
+  Future<bool> addSet(
+    String exerciseId, {
+    required String setId,
+    bool warmUp = false,
+  }) async {
     await _held?.future;
     _refuse();
-    return super.addSet(exerciseId, setId: setId);
+    return super.addSet(exerciseId, setId: setId, warmUp: warmUp);
   }
 
   @override

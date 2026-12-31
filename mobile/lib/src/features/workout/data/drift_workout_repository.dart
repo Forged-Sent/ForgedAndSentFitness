@@ -161,6 +161,7 @@ class DriftWorkoutRepository implements WorkoutRepository {
     // A downloaded, finished workout can coexist with the open one.
     final byDay = <LocalDate, List<WorkoutSessionRow>>{};
     for (final row in sessions) {
+      if (row.sessionType == ownWorkoutType) continue;
       (byDay[LocalDate.parse(row.day)] ??= []).add(row);
     }
     return WeekSeen(
@@ -242,6 +243,7 @@ class DriftWorkoutRepository implements WorkoutRepository {
     WorkoutSessionRow? open;
     WorkoutSessionRow? finished;
     for (final row in rows) {
+      if (row.sessionType == ownWorkoutType) continue;
       if (row.finishedAtUtcMs == null) {
         if (open == null || later(row, open)) {
           open = row;
@@ -355,7 +357,7 @@ class DriftWorkoutRepository implements WorkoutRepository {
                 session.superset.isEmpty ? null : session.superset.join(','),
               ),
               sendState: Value(
-                session.finished
+                session.finished && !session.isOwn
                     ? (session.sendState ?? SendState.pending).name
                     : null,
               ),
@@ -391,6 +393,7 @@ class DriftWorkoutRepository implements WorkoutRepository {
                 id: set.id,
                 exerciseId: exercise.id,
                 position: set.position,
+                isWarmUp: Value(set.isWarmUp),
                 target: set.target,
                 reps: Value(set.reps),
                 weightLb: Value(set.weightLb),
@@ -430,31 +433,34 @@ class DriftWorkoutRepository implements WorkoutRepository {
   }
 
   @override
-  Future<WorkoutSession> startSession(NewSession session) {
+  Future<WorkoutSession> startSession(NewSession session) async {
+    final exercises = storableExercises(session.exercises);
     return _db.transaction(() async {
-      // The check that keeps one start per owner per day, with no key of
-      // the database behind it since schema version 6: SQLite runs one
-      // write transaction at a time, so two starts begun together store one.
-      final existing = _shown(await _rowsOn(session.ownerId, session.day));
-      if (existing != null) return _session(existing);
-      final monday = mondayOf(session.day);
-      if (await _seenNow(session.ownerId, monday) != session.seen) {
-        throw const WeekChanged();
-      }
-      final held =
-          await (_db.select(_db.workoutSessions)..where(
-                (t) =>
-                    t.ownerId.equals(session.ownerId) &
-                    t.program.equals(session.program) &
-                    t.planWeek.equals(session.planWeek) &
-                    t.planDay.equals(session.planDay) &
-                    t.day.isIn(<String>[
-                      for (var i = 0; i < 7; i++) monday.addDays(i).iso,
-                    ]),
-              ))
-              .get();
-      if (held.isNotEmpty) {
-        throw StateError('Another day of the week holds this session.');
+      if (!session.isOwn) {
+        // The check that keeps one planned start per owner per day, with no key of
+        // the database behind it since schema version 6: SQLite runs one
+        // write transaction at a time, so two starts begun together store one.
+        final existing = _shown(await _rowsOn(session.ownerId, session.day));
+        if (existing != null) return _session(existing);
+        final monday = mondayOf(session.day);
+        if (await _seenNow(session.ownerId, monday) != session.seen) {
+          throw const WeekChanged();
+        }
+        final held =
+            await (_db.select(_db.workoutSessions)..where(
+                  (t) =>
+                      t.ownerId.equals(session.ownerId) &
+                      t.program.equals(session.program) &
+                      t.planWeek.equals(session.planWeek) &
+                      t.planDay.equals(session.planDay) &
+                      t.day.isIn(<String>[
+                        for (var i = 0; i < 7; i++) monday.addDays(i).iso,
+                      ]),
+                ))
+                .get();
+        if (held.isNotEmpty) {
+          throw StateError('Another day of the week holds this session.');
+        }
       }
 
       await _db
@@ -480,7 +486,7 @@ class DriftWorkoutRepository implements WorkoutRepository {
           );
       await _db.batch((batch) {
         batch.insertAll(_db.workoutExercises, <WorkoutExercisesCompanion>[
-          for (final exercise in session.exercises)
+          for (final exercise in exercises)
             WorkoutExercisesCompanion.insert(
               id: exercise.id,
               sessionId: session.id,
@@ -494,12 +500,13 @@ class DriftWorkoutRepository implements WorkoutRepository {
             ),
         ]);
         batch.insertAll(_db.workoutSets, <WorkoutSetsCompanion>[
-          for (final exercise in session.exercises)
+          for (final exercise in exercises)
             for (final set in exercise.sets)
               WorkoutSetsCompanion.insert(
                 id: set.id,
                 exerciseId: exercise.id,
                 position: set.position,
+                isWarmUp: Value(set.isWarmUp),
                 target: set.target,
               ),
         ]);
@@ -554,7 +561,11 @@ class DriftWorkoutRepository implements WorkoutRepository {
   }
 
   @override
-  Future<bool> addSet(String exerciseId, {required String setId}) {
+  Future<bool> addSet(
+    String exerciseId, {
+    required String setId,
+    bool warmUp = false,
+  }) {
     return _db.transaction(() async {
       final exercise = await _exerciseInOpenSession(exerciseId);
       if (exercise == null || exercise.measure == SetMeasure.tick.name) {
@@ -565,7 +576,10 @@ class DriftWorkoutRepository implements WorkoutRepository {
                 ..where((t) => t.exerciseId.equals(exerciseId))
                 ..orderBy([(t) => OrderingTerm.asc(t.position)]))
               .get();
-      if (sets.isEmpty || sets.length >= maxSets) return false;
+      final working = sets.where((s) => !s.isWarmUp).toList();
+      final count = warmUp ? sets.length - working.length : working.length;
+      if (working.isEmpty || count >= (warmUp ? maxWarmUpSets : maxSets))
+        return false;
       // An id is a set's only key: one already in use is not used again.
       final taken = await (_db.select(
         _db.workoutSets,
@@ -577,8 +591,9 @@ class DriftWorkoutRepository implements WorkoutRepository {
             WorkoutSetsCompanion.insert(
               id: setId,
               exerciseId: exerciseId,
-              position: sets.last.position + 1,
-              target: sets.last.target,
+              isWarmUp: Value(warmUp),
+              position: count,
+              target: warmUp ? working.first.target : working.last.target,
             ),
           );
       return true;
@@ -601,7 +616,8 @@ class DriftWorkoutRepository implements WorkoutRepository {
       final exercise = await _exerciseInOpenSession(set.exerciseId);
       if (exercise == null ||
           exercise.measure == SetMeasure.tick.name ||
-          set.position < plannedSetCount(exercise.prescription)) {
+          (!set.isWarmUp &&
+              set.position < plannedSetCount(exercise.prescription))) {
         return false;
       }
       await (_db.delete(
@@ -611,9 +627,10 @@ class DriftWorkoutRepository implements WorkoutRepository {
       // gap and "last time" lines up with what he sees.
       await _db.customUpdate(
         'UPDATE workout_sets SET position = position - 1 '
-        'WHERE exercise_id = ? AND position > ?',
+        'WHERE exercise_id = ? AND is_warm_up = ? AND position > ?',
         variables: <Variable<Object>>[
           Variable<String>(set.exerciseId),
+          Variable<bool>(set.isWarmUp),
           Variable<int>(set.position),
         ],
         updates: {_db.workoutSets},
@@ -651,7 +668,15 @@ class DriftWorkoutRepository implements WorkoutRepository {
       )..where((t) => t.id.equals(sessionId))).getSingleOrNull();
       // A finished session is locked.
       if (session == null || session.finishedAtUtcMs != null) return false;
-      if (exercise.sets.isEmpty || exercise.sets.length > maxSets) {
+      if (exercise.movementId.startsWith('own:') &&
+          (session.sessionType != ownWorkoutType ||
+              exercise.movementId != privateMovementId(exercise.name) ||
+              cleanWorkoutName(exercise.name).isEmpty ||
+              exercise.name.runes.length > ownNameLimit))
+        return false;
+      if (exercise.warmUpSets.isNotEmpty ||
+          exercise.sets.isEmpty ||
+          exercise.sets.length > maxSets) {
         return false;
       }
       final others = await (_db.select(
@@ -835,19 +860,17 @@ class DriftWorkoutRepository implements WorkoutRepository {
           WorkoutExercisesCompanion(position: Value(exercise.position)),
         );
       }
-      // The mark names places, so it moves with its two lifts. A mark that
-      // does not fit the session was never a superset, and is left as it is.
-      await (_db.update(
-        _db.workoutSessions,
-      )..where((t) => t.id.equals(sessionId))).write(
-        WorkoutSessionsCompanion(
-          supersetPlaces: Value<String?>(
-            moved.superset.isEmpty
-                ? row.supersetPlaces
-                : moved.superset.join(','),
+      if (!identical(moved.superset, session.superset)) {
+        await (_db.update(
+          _db.workoutSessions,
+        )..where((t) => t.id.equals(sessionId))).write(
+          WorkoutSessionsCompanion(
+            supersetPlaces: Value<String?>(
+              moved.superset.isEmpty ? null : moved.superset.join(','),
+            ),
           ),
-        ),
-      );
+        );
+      }
       return true;
     });
   }
@@ -911,6 +934,7 @@ class DriftWorkoutRepository implements WorkoutRepository {
         throw StateError('There is no workout session with this id.');
       }
       if (row.finishedAtUtcMs != null) return FinishOutcome.alreadyFinished;
+      final own = row.sessionType == ownWorkoutType;
 
       await (_db.update(
         _db.workoutSessions,
@@ -918,8 +942,8 @@ class DriftWorkoutRepository implements WorkoutRepository {
         WorkoutSessionsCompanion(
           finishedAtUtcMs: Value(now.toUtc().millisecondsSinceEpoch),
           finishUtcOffsetMinutes: Value(now.timeZoneOffset.inMinutes),
-          // Into the workout outbox, in the finish's own transaction.
-          sendState: Value(SendState.pending.name),
+          // Private titles and typed movements must never enter the outbox.
+          sendState: Value(own ? null : SendState.pending.name),
         ),
       );
       // A rest timer left running stops with the workout.
@@ -932,7 +956,7 @@ class DriftWorkoutRepository implements WorkoutRepository {
         ),
       );
       // On a rest day the box is left as it is.
-      if (restDay) return FinishOutcome.finished;
+      if (own || restDay) return FinishOutcome.finished;
       // The same database and the same transaction: the session is never
       // finished without its completion, or the reverse. The box belongs
       // to the day the session started on, whatever day it is now.
@@ -972,7 +996,8 @@ class DriftWorkoutRepository implements WorkoutRepository {
       if (row == null) return DiscardOutcome.gone;
       if (row.finishedAtUtcMs != null) return DiscardOutcome.finished;
       final monday = mondayOf(LocalDate.parse(row.day));
-      if (await _seenNow(row.ownerId, monday) != seen) {
+      if (row.sessionType != ownWorkoutType &&
+          await _seenNow(row.ownerId, monday) != seen) {
         return DiscardOutcome.weekChanged;
       }
       // Sets first, then exercises, then the session: each row refers to
@@ -1022,6 +1047,7 @@ class DriftWorkoutRepository implements WorkoutRepository {
                 sessions.day.isSmallerThanValue(before.iso) &
                 exercises.movementId.isIn(ids) &
                 exercises.measure.equals(SetMeasure.reps.name) &
+                sets.isWarmUp.equals(false) &
                 sets.reps.isBiggerThanValue(0),
           )
           ..orderBy(<OrderingTerm>[
@@ -1130,7 +1156,10 @@ class DriftWorkoutRepository implements WorkoutRepository {
     final setRows =
         await (_db.select(_db.workoutSets)
               ..where((t) => t.exerciseId.isIn(exerciseRows.map((e) => e.id)))
-              ..orderBy([(t) => OrderingTerm.asc(t.position)]))
+              ..orderBy([
+                (t) => OrderingTerm.desc(t.isWarmUp),
+                (t) => OrderingTerm.asc(t.position),
+              ]))
             .get();
     final added = await _addedAmong(exerciseRows.map((e) => e.id));
     final setsByExercise = <String, List<SessionSet>>{};
@@ -1142,6 +1171,7 @@ class DriftWorkoutRepository implements WorkoutRepository {
               id: set.id,
               position: set.position,
               target: set.target,
+              kind: set.isWarmUp ? SetKind.warmUp : SetKind.working,
               reps: set.reps,
               weightLb: set.weightLb,
               ticked: set.ticked,
