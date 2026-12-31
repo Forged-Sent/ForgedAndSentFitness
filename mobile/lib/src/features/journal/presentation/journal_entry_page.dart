@@ -262,7 +262,7 @@ class _JournalEntryPageState extends ConsumerState<JournalEntryPage> {
   /// conflict. Changing tags alone does not make a copy of the old words.
   bool get _hasEditedWords {
     final text = JournalText.clean(_text.text);
-    return text != null && text != _filledText;
+    return text != null && text != _filledText?.trim();
   }
 
   Future<void> _delete(JournalEntry entry) async {

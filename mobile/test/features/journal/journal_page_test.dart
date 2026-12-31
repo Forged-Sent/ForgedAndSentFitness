@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forged_and_sent/src/app/local_store.dart';
@@ -7,11 +8,13 @@ import 'package:forged_and_sent/src/design/fs_button.dart';
 import 'package:forged_and_sent/src/design/fs_hero_header.dart';
 import 'package:forged_and_sent/src/design/fs_page_bar.dart';
 import 'package:forged_and_sent/src/design/fs_shell.dart';
+import 'package:forged_and_sent/src/features/journal/data/drift_journal_repository.dart';
 import 'package:forged_and_sent/src/features/journal/domain/journal_entry.dart';
 import 'package:forged_and_sent/src/features/journal/presentation/journal_entry_page.dart';
 import 'package:forged_and_sent/src/features/journal/presentation/journal_page.dart';
 import 'package:forged_and_sent/src/features/settings/presentation/settings_page.dart';
 import 'package:forged_and_sent/src/features/today/presentation/today_page.dart';
+import 'package:forged_and_sent/src/storage/app_database.dart';
 
 import '../../support/fs_test_support.dart';
 
@@ -989,6 +992,51 @@ void main() {
       await tester.pumpAndSettle();
       return app;
     }
+
+    testWidgets('deleting an untouched padded legacy entry discards its box', (
+      tester,
+    ) async {
+      final database = AppDatabase(NativeDatabase.memory());
+      addTearDown(database.close);
+      final base = testStore();
+      final store = LocalStore(
+        ownerId: base.ownerId,
+        days: base.days,
+        journal: DriftJournalRepository(database),
+        settings: base.settings,
+        workouts: base.workouts,
+        close: database.close,
+      );
+      await _seed(
+        tester,
+        store,
+        'j1',
+        'private words',
+        at: DateTime(2026, 11, 9, 18),
+      );
+      await tester.runAsync(
+        () => database.customStatement(
+          'UPDATE journal_entries SET body = ?, body_format = ? WHERE id = ?',
+          ['  private words  ', 'plain-v1', 'j1'],
+        ),
+      );
+      await pumpApp(tester, store: store);
+      await openTab(tester, 'Walk');
+      await tapVisible(tester, _row('j1'));
+      expect(_typed(tester), '  private words  ');
+
+      await openTab(tester, 'Today');
+      await openJournal(tester);
+      await tapVisible(tester, _row('j1'));
+      await tapVisible(tester, entryDelete);
+      await tapVisible(tester, entryDelete);
+      await openTab(tester, 'Walk');
+
+      expect(find.text(JournalEntryText.gone), findsOneWidget);
+      expect(entryBox, findsNothing);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+    });
 
     for (final saveInFlight in [false, true]) {
       testWidgets(
