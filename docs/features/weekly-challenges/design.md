@@ -8,6 +8,8 @@ Design page for [FNS-013](requirements.md). **Group participation is proposed.**
 - L11 and Challenges-Q3 A provide 52 weeks of Family, Iron and Endure. The bundled `challenge_guide.json` contains only display fields from `seed/weekly-challenges.json`. The loader checks week numbers and slot order. A failed read can be retried. The guide does not request permission, save a selection, record a result or read a member's profile.
 
 - `domain/challenge_index.dart` matches only the bundled guide. `presentation/challenge_finder.dart` returns a position to `presentation/challenge_guide_sheet.dart`. No user data enters the index. A leading Back button cancels, and Clear stays in the field.
+- `presentation/challenge_filters.dart` shows the three types and the distinct equipment labels from the guide. The text query and filters work together. Closing a picker leaves both unchanged. Reopening a picker brings the selected row into view for keyboard input.
+- The Android API 36 emulator check also reached Endure in week 3 by picking Endure and Backpack. That combination matches ten challenges. Tests cover every type and label combination, no results, resetting filters, reuse after dismissal and a keyboard on a small display.
 - Verified all 156 titles, week and slot ambiguity, numbers within a title, equipment, keyboard navigation, return after a delayed plan read and large text. The Android emulator check in the combined preview opened Endure in week 52 from week 2 and returned to Train. No group data or real member was used.
 
 ### Proposed group feature

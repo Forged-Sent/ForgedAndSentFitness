@@ -32,7 +32,7 @@ This contract covers the Atlas item `c-challenges`: the challenge page reached f
 
 [Challenges-Q3 A](../../decisions/2026-12-05-challenges-first-release.md) specifies Family, Iron and Endure. Until S4b scores, he may see only his own results. Standings come with server scoring. The decision does not approve this contract.
 
-In the implemented guide, Find a challenge looks up a title, week number, season, slot or equipment across all 156 entries. Choosing a result opens that challenge. Clearing the field leaves search open. Cancel returns to the same place in the guide. The app keeps neither his query nor his selection after closing the guide.
+In the implemented guide, Find a challenge looks up a title, week number, season, slot or equipment across all 156 entries. Choose Type or Equipment to browse without typing, or use both to narrow a search. Each equipment option matches its entire label, so “None” excludes “Dumbbells or none”. Choosing a result opens that challenge. Clearing the field leaves the filters set. Reset filters keeps the typed words. Cancel returns to the same place in the guide. The app keeps neither his query nor his selection after closing the guide.
 
 The offline guide on Train lets him choose a program week and read its three challenges, including the scaled and alternate versions supplied with the program. A page number does not indicate when the group can submit results. The guide reads no account data, records no choice, and offers no way to enter a result.
 

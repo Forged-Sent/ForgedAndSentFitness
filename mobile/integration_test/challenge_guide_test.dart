@@ -17,7 +17,15 @@ void main() {
       await startAppOn(tester, LaterDayClock(daysLater: 0));
       await tester.tap(tabNamed('Train'));
       final link = find.byKey(const ValueKey<String>('fs-challenge-guide'));
-      await waitFor(tester, () => link.evaluate().isNotEmpty, what: 'Train');
+      // The guide is usable immediately, but the plan can still insert
+      // cards above it. Wait for the ordinary Train layout before scrolling.
+      await waitFor(
+        tester,
+        () =>
+            find.byKey(const ValueKey('fs-train-today')).evaluate().isNotEmpty,
+        what: 'Train’s day card',
+      );
+      await tester.pumpAndSettle();
       await showAndTap(tester, link);
       await waitFor(
         tester,
