@@ -511,9 +511,9 @@ void main() {
         (Appearance.phone, Appearance.dark, Brightness.light, Brightness.light),
         (Appearance.phone, Appearance.light, Brightness.dark, Brightness.dark),
       ]) {
-    testWidgets('chosen in Settings: ${saved.name} (was ${before.name}); the '
-        'app and its database file are closed; started again through startApp '
-        'on a ${phoneLook.name} phone, the first frame is ${expected.name}', (
+    testWidgets('after SQLite reopens with ${saved.name} (was ${before.name}), '
+        'startApp receives the recovered value through the test store and '
+        'draws ${expected.name} on a ${phoneLook.name} phone at first frame', (
       tester,
     ) async {
       tester.platformDispatcher.platformBrightnessTestValue = phoneLook;

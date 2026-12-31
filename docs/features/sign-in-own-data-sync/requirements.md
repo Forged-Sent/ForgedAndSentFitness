@@ -150,7 +150,7 @@ Written from what `main` stores today (`mobile/lib/src/storage/app_database.dart
 | Journal entries and their changes (Q8) | The man | **No** |
 | Fasting (Q3) | The man | **No** |
 | Weight, body measurements, injuries, nutrition | The man | **No.** None of them is stored on `main`. The only weight the workout tables hold is the weight on the bar, or the load added to a bodyweight lift; the box for it says not to enter body weight (FNS-004, "Nothing about the body") |
-| The phone's settings (the preview-points switch; whether he was asked to allow rest alerts) | The man | **No** (proposed) |
+| The phone's settings (Appearance, the preview-points switch and whether he was asked to allow rest alerts) | The man | **No** (proposed) |
 
 ### Rules that follow from decisions
 

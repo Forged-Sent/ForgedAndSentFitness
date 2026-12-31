@@ -1,6 +1,6 @@
 # Settings tasks (proposed)
 
-Tasks for [FNS-015](requirements.md), to be carried out once the maintainer approves this contract and answers the records it names. **Only task 2 is done.** Each task is a pull request with its tests, its work-board row and its Atlas items.
+Task 2, Appearance, implements [the maintainer’s decision](../../decisions/2026-12-06-settings-appearance.md) while [FNS-015](requirements.md) is still proposed. The remaining tasks wait for contract approval and the decisions they need. Each task is a pull request with its tests, its work-board row and its Atlas items.
 
 1. **Sections that come and go with their features**: the registration of a section by its feature, and a test that no section is drawn for a feature that is not built.
 2. **Appearance**, as record `2026-12-06-settings-appearance` decided (B): Dark, Light or Follow the phone, kept on this phone. Done.

@@ -19,8 +19,7 @@ const String settingNotSavedNotice = 'That did not save. Try again.';
 
 /// Settings, as far as build step S1 needs them: the switch that shows
 /// preview point values (decision Q5), light or dark, the scripture credits,
-/// and the way
-/// to the developer's build status page.
+/// and the way to the developer's build status page.
 class SettingsPage extends ConsumerStatefulWidget {
   const SettingsPage({
     super.key,
