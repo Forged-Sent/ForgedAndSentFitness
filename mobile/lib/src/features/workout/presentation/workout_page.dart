@@ -422,7 +422,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
       ref.read(workoutViewModelProvider(_key)).value?.session;
 
   StreamProvider<WorkoutSession?> get _storedWorkout => _key.sessionId == null
-      ? sessionForDayProvider(widget.day)
+      ? sessionForDayProvider(_key.day)
       : sessionByIdProvider(_key.sessionId!);
 
   /// Each time the page's workout is loaded or changes. The first time it

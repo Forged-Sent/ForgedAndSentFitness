@@ -62,26 +62,26 @@ void main() {
         expect(shownIn(tester, repsField(place, 0)), enteredSets.first.$1);
         expect(shownIn(tester, weightField(place, 0)), enteredSets.first.$2);
       }
+      // Verify both names while the list has built their group. After the
+      // final exercise a forward drag can no longer reach this earlier row.
+      if (place == 4) {
+        expect(supersetGroup, findsOneWidget);
+        Finder inGroup(Finder what) =>
+            find.descendant(of: supersetGroup, matching: what);
+        expect(
+          inGroup(find.text(expected[4], skipOffstage: false)),
+          findsOneWidget,
+        );
+        expect(
+          inGroup(find.text(expected[5], skipOffstage: false)),
+          findsOneWidget,
+        );
+        expect(
+          inGroup(find.text(expected[6], skipOffstage: false)),
+          findsNothing,
+        );
+      }
     }
-    // The superset is still one group, its two lifts in their own order.
-    await reachOnWorkoutPage(
-      tester,
-      supersetGroup,
-      what: 'the superset',
-      fromTop: true,
-    );
-    await showOnWorkoutPage(tester, supersetGroup);
-    Finder inGroup(Finder what) =>
-        find.descendant(of: supersetGroup, matching: what);
-    expect(
-      inGroup(find.text(expected[4], skipOffstage: false)),
-      findsOneWidget,
-    );
-    expect(
-      inGroup(find.text(expected[5], skipOffstage: false)),
-      findsOneWidget,
-    );
-    expect(inGroup(find.text(expected[6], skipOffstage: false)), findsNothing);
     // The plan is as it was: next week's workout comes in its order.
     expect(await planOrder(tester, clock), plan);
     debugPrint('DEVICE TEST: the new order survived the restart.');
