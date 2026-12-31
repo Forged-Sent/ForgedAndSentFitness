@@ -560,7 +560,10 @@ class TodayViewModel extends AsyncNotifier<TodayView> {
       rule: rule,
       doneByDay: doneByDay,
       today: today,
-      workedOutOn: <LocalDate>[for (final workout in finished) workout.day],
+      workedOutOn: <LocalDate>[
+        for (final workout in finished)
+          if (workout.finishedOn case final day?) day,
+      ],
     );
     return grace ? library.withVerse(graceReference) : null;
   }

@@ -104,6 +104,37 @@ void main() {
     );
   });
 
+  testWidgets('an optional workout finished after midnight counts toward '
+      'grace only on the next day', (tester) async {
+    final store = testStore();
+    await tester.runAsync(
+      () => store.workouts.ensurePlan(
+        store.ownerId,
+        () => WorkoutPlan.startingFor(const LocalDate(2026, 11, 9)),
+      ),
+    );
+    final app = await pumpApp(
+      tester,
+      store: store,
+      clock: TestClock(DateTime(2026, 11, 14, 23, 55)),
+    );
+    await openTab(tester, 'Train');
+    await tester.tap(_optionalButton);
+    await tester.pumpAndSettle();
+    await startWorkout(tester);
+    app.clock.time = DateTime(2026, 11, 15, 0, 10);
+    await _finish(tester);
+    expect(lockedSummary, findsOneWidget);
+    expect(await app.savedDoneDays(tester), isEmpty);
+
+    // Sunday is the first day on which he finished anything.
+    await relaunchApp(tester, app);
+    expect(_grace, findsNothing);
+    app.clock.time = DateTime(2026, 11, 16, 9);
+    await relaunchApp(tester, app);
+    expect(_grace, findsOneWidget);
+  });
+
   testWidgets('a man whose one earlier deed is the optional workout of his '
       'Saturday off has the line of grace on Monday, after a Sunday he did '
       'not read', (tester) async {
