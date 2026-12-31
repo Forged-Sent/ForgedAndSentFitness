@@ -376,10 +376,10 @@ class _JournalEntryPageState extends ConsumerState<JournalEntryPage> {
 
     JournalEntry? editing;
     if (widget.entryId != null && !_separate) {
-      final list = entries.value;
+      final list = entries.isLoading ? null : entries.value;
       if (entries.hasError || list == null) {
         return _plain(
-          entries.hasError
+          entries.hasError && !entries.isLoading
               ? 'Your journal could not be read.'
               : JournalEntryText.loading,
         );

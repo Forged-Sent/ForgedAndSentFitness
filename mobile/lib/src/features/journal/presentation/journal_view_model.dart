@@ -56,7 +56,8 @@ final journalHasEntryProvider = Provider.autoDispose.family<bool, String>((
   entryId,
 ) {
   final entries = ref.watch(journalEntriesProvider);
-  return !entries.hasError &&
+  return !entries.isLoading &&
+      !entries.hasError &&
       (entries.value?.any((entry) => entry.id == entryId) ?? false);
 });
 
