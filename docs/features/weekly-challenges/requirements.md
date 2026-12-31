@@ -8,9 +8,9 @@ source_ref: claude/contract-challenges
 source_sha: 4f26f6e301be26dc37a7162fbe8d34181a47e719
 approved_by: none
 test_plan: rules tests in the emulator for a member, another member, a man of another group and a signed-out client reading and writing attempts and proof; the server refuses an attempt after the cutoff the deadline record sets, tested just before and just after it and through the server function as well as by a direct write; proof visible only to those the viewer record names; scores written only by the server; account deletion removes his attempts and proof; widget tests for each result type, a failed upload, offline and a closed week; text scale 1.3 and 390 by 844 golden images in dark and light
-verified_tests: none
-implementation_paths: none
-verification: none
+verified_tests: mobile/test/features/challenges/challenge_finder_test.dart, mobile/test/features/challenges/challenge_index_test.dart, mobile/test/features/challenges/challenge_guide_sheet_test.dart, mobile/test/features/challenges/challenge_guide_data_test.dart, mobile/integration_test/challenge_guide_test.dart
+implementation_paths: mobile/lib/src/features/challenges
+verification: offline reference guide and search only. See design.md for their checks. Group participation remains proposed.
 ---
 
 # Weekly challenges
@@ -31,6 +31,8 @@ This contract covers the Atlas item `c-challenges`: the challenge page reached f
 ## Approved user outcome and scope
 
 [Challenges-Q3 A](../../decisions/2026-12-05-challenges-first-release.md) specifies Family, Iron and Endure. Until S4b scores, he may see only his own results. Standings come with server scoring. The decision does not approve this contract.
+
+In the implemented guide, Find a challenge looks up a title, week number, season, slot or equipment across all 156 entries. Choosing a result opens that challenge. Clearing the field leaves search open. Cancel returns to the same place in the guide. The app keeps neither his query nor his selection after closing the guide.
 
 The offline guide on Train lets him choose a program week and read its three challenges, including the scaled and alternate versions supplied with the program. A page number does not indicate when the group can submit results. The guide reads no account data, records no choice, and offers no way to enter a result.
 

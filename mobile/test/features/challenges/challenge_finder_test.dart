@@ -171,6 +171,17 @@ void main() {
   ) async {
     await _open(tester);
     await _search(tester, 'foundation');
+    expect(find.byTooltip('Clear search'), findsOneWidget);
+    expect(find.byTooltip('Cancel search'), findsOneWidget);
+    // Keep the way out separate from the control that erases the query.
+    expect(
+      tester.getRect(_cancel).right,
+      lessThanOrEqualTo(tester.getRect(_query).left),
+    );
+    expect(
+      find.descendant(of: _cancel, matching: find.byType(BackButtonIcon)),
+      findsOneWidget,
+    );
     await tapVisible(tester, _clear);
     expect(tester.widget<TextField>(_query).controller!.text, isEmpty);
     expect(

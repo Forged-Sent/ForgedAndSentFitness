@@ -81,6 +81,12 @@ class _ChallengeFinderState extends State<_ChallengeFinder> {
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
                   child: Row(
                     children: [
+                      IconButton(
+                        key: const ValueKey('fs-cancel-guide-query'),
+                        tooltip: 'Cancel search',
+                        onPressed: () => Navigator.of(context).pop(),
+                        icon: const BackButtonIcon(),
+                      ),
                       Expanded(
                         child: TextField(
                           key: const ValueKey('fs-challenge-query'),
@@ -109,12 +115,6 @@ class _ChallengeFinderState extends State<_ChallengeFinder> {
                                   ),
                           ),
                         ),
-                      ),
-                      IconButton(
-                        key: const ValueKey('fs-cancel-guide-query'),
-                        tooltip: 'Cancel search',
-                        onPressed: () => Navigator.of(context).pop(),
-                        icon: const Icon(Icons.close),
                       ),
                     ],
                   ),
