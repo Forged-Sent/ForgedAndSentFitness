@@ -108,7 +108,7 @@ class MemoryWorkoutRepository implements WorkoutRepository {
         _liftNotes.remove(key);
         _changes.add(null);
       }
-    } else if (current?.changeId != changeId) {
+    } else {
       _liftNotes[key] = LiftNote(
         ownerId: ownerId,
         movementId: movementId,

@@ -105,6 +105,40 @@ class _RefusingNotes extends TestWorkoutRepository {
 void main() {
   for (final useSqlite in [false, true]) {
     test(
+      'discarding the source keeps its owner’s reminder for a later workout (sqlite: $useSqlite)',
+      () async {
+        final db = useSqlite ? AppDatabase(NativeDatabase.memory()) : null;
+        if (db != null) addTearDown(db.close);
+        final WorkoutRepository workouts = db == null
+            ? TestWorkoutRepository(TestDayRepository())
+            : DriftWorkoutRepository(db, DriftDayRepository(db));
+        final at = DateTime(2026, 11, 12, 18);
+        await workouts.startSession(newSession('first', at));
+        expect(await _save(workouts, _reminder), isTrue);
+        expect(
+          await workouts.discardSession(
+            'first',
+            seen: await workouts.seen(ownerA, LocalDate.of(at)),
+          ),
+          DiscardOutcome.discarded,
+        );
+        expect(await workouts.readSessionById('first'), isNull);
+        final later = at.add(const Duration(days: 7));
+        await workouts.startSession(
+          newSession(
+            'later',
+            later,
+            seen: await workouts.seen(ownerA, LocalDate.of(later)),
+          ),
+        );
+        final note = await workouts.watchLiftNote(ownerA, _movement).first;
+        expect(note?.ownerId, ownerA);
+        expect(note?.sessionId, 'first');
+        expect(note?.body.value, _reminder);
+        expect(await workouts.watchLiftNote(ownerB, _movement).first, isNull);
+      },
+    );
+    test(
       'an older session cannot replace or clear the later note (sqlite: $useSqlite)',
       () async {
         final db = useSqlite ? AppDatabase(NativeDatabase.memory()) : null;
