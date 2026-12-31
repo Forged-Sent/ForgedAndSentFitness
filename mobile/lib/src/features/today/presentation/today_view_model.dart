@@ -29,6 +29,7 @@ import '../domain/first_orders.dart';
 import '../domain/full_day.dart';
 import '../domain/grace.dart';
 import '../domain/rule_r2.dart' show EventStanding, standingsOf;
+import '../domain/sit_out.dart';
 import '../domain/streak.dart';
 
 /// One of the day's boxes together with whether it is checked.
@@ -54,6 +55,7 @@ class BoxView {
 /// Everything Today and the devotional reader show for one local day.
 class TodayView {
   const TodayView({
+    required this.store,
     required this.date,
     required this.missionLine,
     required this.boxes,
@@ -62,10 +64,14 @@ class TodayView {
     required this.streakDays,
     required this.showPreviewPoints,
     required this.durable,
+    required this.sitOut,
+    required this.sitOutReadFailed,
     this.graceVerse,
     this.firstOrders = const <({FirstOrder order, bool done})>[],
   });
 
+  /// Identifies the local profile that owns this snapshot during a refresh.
+  final LocalStore store;
   final LocalDate date;
   final String missionLine;
   final List<BoxView> boxes;
@@ -77,8 +83,12 @@ class TodayView {
   /// Today's reading, or null if the bundled file has none for this date.
   final Devotional? reading;
 
-  /// Decision Q6: consecutive days with the devotional done.
-  final int streakDays;
+  /// Decision Q6, with protected misses skipped. Null while the sit-out
+  /// history is unknown, since a count could then be wrong.
+  final int? streakDays;
+
+  final SitOutHistory? sitOut;
+  final bool sitOutReadFailed;
 
   /// Set on a day after one he missed, until he has read today's: the
   /// bundled reading whose verse stands under the line of grace. See
@@ -131,6 +141,8 @@ enum AmenOutcome {
   failed,
 }
 
+enum SitOutSave { saved, stale, failed }
+
 /// One owner's boxes for [day], straight from the store.
 final dayRecordProvider = StreamProvider.family<DayRecord, LocalDate>((
   ref,
@@ -154,6 +166,14 @@ final firstOrdersGoneProvider = StreamProvider<bool?>(
   retry: (retryCount, error) => null,
 );
 
+/// Each profile has its own stream so a new profile cannot inherit the
+/// previous profile's value while its settings load.
+final sitOutHistoryProvider = StreamProvider.autoDispose
+    .family<SitOutHistory, LocalStore>(
+      (ref, store) => store.settings.watchSitOutHistory(store.ownerId),
+      retry: (retryCount, error) => null,
+    );
+
 /// Presentation state for Today and the reader: loading, an error, or the
 /// day's view.
 ///
@@ -169,6 +189,8 @@ class TodayViewModel extends AsyncNotifier<TodayView> {
   Future<TodayView> build() async {
     final date = ref.watch(todayDateProvider);
     final store = ref.watch(localStoreProvider);
+    final sitOutState = ref.watch(sitOutHistoryProvider(store));
+    final sitOut = sitOutState.hasError ? null : sitOutState.value;
     ref.listen(storedPlanProvider, (_, _) {});
     _askForFirstPlan(store);
     final content = await ref.watch(todayContentProvider.future);
@@ -178,11 +200,14 @@ class TodayViewModel extends AsyncNotifier<TodayView> {
     final showPoints = await ref.watch(showPreviewPointsProvider.future);
     final noWorkout = await ref.watch(dayWithoutWorkoutProvider.future);
     final orders = await _firstOrders(doneByDay, date);
-    final graceVerse = await _graceVerse(library, doneByDay, date);
+    final graceVerse = sitOut == null || sitOut.covers(date.previous)
+        ? null
+        : await _graceVerse(library, doneByDay, date);
 
     bool isDone(DayBox box) => box.item != null && record.isDone(box.item!);
 
     return TodayView(
+      store: store,
       date: date,
       missionLine: content.missionFor(date),
       boxes: <BoxView>[
@@ -197,15 +222,49 @@ class TodayViewModel extends AsyncNotifier<TodayView> {
       ],
       record: record,
       reading: library.forDate(date),
-      streakDays: StreakRule.devotional.length(
-        doneByDay: doneByDay,
-        today: date,
-      ),
+      streakDays: sitOut == null
+          ? null
+          : StreakRule.devotional.length(
+              doneByDay: doneByDay,
+              today: date,
+              heldOn: sitOut.covers,
+            ),
+      sitOut: sitOut,
+      sitOutReadFailed: sitOutState.hasError,
       showPreviewPoints: showPoints,
       durable: store.days.durable,
       firstOrders: orders,
       graceVerse: graceVerse,
     );
+  }
+
+  /// Acts on the exact local profile and day shown in the confirmation.
+  /// Checks them again inside the settings transaction, after any wait.
+  Future<SitOutSave> saveSitOut({
+    required LocalStore owner,
+    required LocalDate shownDay,
+    LocalDate? returningFrom,
+  }) async {
+    if (!ref.mounted || !identical(owner, ref.read(localStoreProvider))) {
+      return SitOutSave.stale;
+    }
+    final bool stored;
+    try {
+      stored = await owner.settings.changeSitOutHistory(owner.ownerId, (now) {
+        if (!ref.mounted ||
+            !identical(owner, ref.read(localStoreProvider)) ||
+            LocalDate.of(ref.read(clockProvider).now()) != shownDay) {
+          return null;
+        }
+        return returningFrom == null
+            ? now.startOn(shownDay)
+            : now.returnOn(shownDay, expectedStart: returningFrom);
+      });
+    } catch (_) {
+      return SitOutSave.failed;
+    }
+    if (ref.mounted) ref.read(todayDateProvider.notifier).refresh();
+    return stored ? SitOutSave.saved : SitOutSave.stale;
   }
 
   /// What the full-day dialog of [day] says, or null if it was shown on that
@@ -602,6 +661,7 @@ class TodayViewModel extends AsyncNotifier<TodayView> {
     ref.invalidate(doneByDayProvider);
     ref.invalidate(showPreviewPointsProvider);
     ref.invalidate(firstOrdersGoneProvider);
+    ref.invalidate(sitOutHistoryProvider(ref.read(localStoreProvider)));
     ref.invalidate(canTrainTodayProvider);
     ref.invalidate(storedPlanProvider);
     ref.invalidate(dayWithoutWorkoutProvider);

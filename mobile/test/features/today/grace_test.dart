@@ -130,6 +130,7 @@ void main() {
         'day, not three', (tester) async {
       await openAfter(tester, <int>[3, 2]);
       await completeDevotional(tester);
+      await scrollTodayToTop(tester);
       expect(_card, findsNothing);
       expect(find.text('1 DAY'), findsOneWidget);
     });

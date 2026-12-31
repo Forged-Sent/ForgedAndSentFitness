@@ -1,11 +1,13 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:drift/drift.dart' show InsertMode;
 
 import '../../../core/local_date.dart';
 import '../../../storage/app_database.dart';
+import '../../today/domain/sit_out.dart';
 
-/// Device-only settings: one switch, and two things the app remembers.
+/// Device-only settings and things the app remembers.
 abstract interface class SettingsRepository {
   /// Decision Q5: point values are hidden until the server scores them.
   /// This switch, off by default, shows the prototype's values, labelled
@@ -45,6 +47,16 @@ abstract interface class SettingsRepository {
 
   /// Remembers that they are gone. It is never set back.
   Future<void> markFirstOrdersGone();
+
+  /// Reads only this owner's private sit-out history, outside the outbox.
+  Stream<SitOutHistory> watchSitOutHistory(String ownerId);
+
+  /// Applies [change] to the latest history for [ownerId] in one write.
+  /// A null result means the request was stale or would break a limit.
+  Future<bool> changeSitOutHistory(
+    String ownerId,
+    SitOutHistory? Function(SitOutHistory current) change,
+  );
 }
 
 class DriftSettingsRepository implements SettingsRepository {
@@ -148,6 +160,82 @@ class DriftSettingsRepository implements SettingsRepository {
       .insertOnConflictUpdate(
         AppSettingsCompanion.insert(key: _firstOrdersGone, value: 'true'),
       );
+
+  static String _sitOutKey(String ownerId) => 'sit_out_history:$ownerId';
+
+  @override
+  Stream<SitOutHistory> watchSitOutHistory(String ownerId) {
+    final query = _db.select(_db.appSettings)
+      ..where((t) => t.key.equals(_sitOutKey(ownerId)));
+    return query.watchSingleOrNull().map((row) => _decodeSitOut(row?.value));
+  }
+
+  @override
+  Future<bool> changeSitOutHistory(
+    String ownerId,
+    SitOutHistory? Function(SitOutHistory current) change,
+  ) => _db.transaction(() async {
+    final key = _sitOutKey(ownerId);
+    final row = await (_db.select(
+      _db.appSettings,
+    )..where((t) => t.key.equals(key))).getSingleOrNull();
+    final next = change(_decodeSitOut(row?.value));
+    if (next == null) return false;
+    await _db
+        .into(_db.appSettings)
+        .insertOnConflictUpdate(
+          AppSettingsCompanion.insert(
+            key: key,
+            value: jsonEncode({
+              'version': 1,
+              'spans': [
+                for (final span in next.spans)
+                  [span.start.iso, span.returnedOn?.iso],
+              ],
+            }),
+          ),
+        );
+    return true;
+  });
+
+  // Decode errors contain no stored dates, setting key or owner ID.
+  static SitOutHistory _decodeSitOut(String? value) {
+    if (value == null) return SitOutHistory.empty;
+    const invalid = FormatException('Invalid sit-out history.');
+    try {
+      // Version 1 has a single object containing two fields and a list
+      // of date pairs. Never rewrite a newer or ambiguous shape as v1.
+      final fields = <String>{};
+      final Object? decoded = jsonDecode(
+        value,
+        reviver: (Object? key, Object? item) {
+          if (key is String &&
+              ((key != 'version' && key != 'spans') || !fields.add(key))) {
+            throw invalid;
+          }
+          return item;
+        },
+      );
+      if (decoded case {
+        'version': final int version,
+        'spans': final List<Object?> spans,
+      } when version == 1) {
+        return SitOutHistory.fromSpans([
+          for (final span in spans)
+            switch (span) {
+              [final String start, final String? back] => SitOutSpan(
+                LocalDate.parse(start),
+                returnedOn: back == null ? null : LocalDate.parse(back),
+              ),
+              _ => throw invalid,
+            },
+        ]);
+      }
+    } on FormatException {
+      throw invalid;
+    }
+    throw invalid;
+  }
 }
 
 /// Settings held in memory only: the web preview and widget tests.
@@ -164,6 +252,8 @@ class MemorySettingsRepository implements SettingsRepository {
   bool _show;
   bool _asked;
   bool? _ordersGone;
+  final _sitOutHistories = <String, SitOutHistory>{};
+  final _sitOutChanges = StreamController<String>.broadcast();
 
   @override
   Stream<bool> watchShowPreviewPoints() {
@@ -219,5 +309,29 @@ class MemorySettingsRepository implements SettingsRepository {
   Future<void> markFirstOrdersGone() async {
     _ordersGone = true;
     _changes.add(null);
+  }
+
+  @override
+  Stream<SitOutHistory> watchSitOutHistory(String ownerId) =>
+      Stream.multi((controller) {
+        SitOutHistory read() =>
+            _sitOutHistories[ownerId] ?? SitOutHistory.empty;
+        controller.add(read());
+        final changes = _sitOutChanges.stream
+            .where((owner) => owner == ownerId)
+            .listen((_) => controller.add(read()));
+        controller.onCancel = changes.cancel;
+      });
+
+  @override
+  Future<bool> changeSitOutHistory(
+    String ownerId,
+    SitOutHistory? Function(SitOutHistory current) change,
+  ) async {
+    final next = change(_sitOutHistories[ownerId] ?? SitOutHistory.empty);
+    if (next == null) return false;
+    _sitOutHistories[ownerId] = next;
+    _sitOutChanges.add(ownerId);
+    return true;
   }
 }

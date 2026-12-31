@@ -1,0 +1,226 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/date_text.dart';
+import '../../../core/local_date.dart';
+import '../../../design/fs_button.dart';
+import '../../../design/fs_card.dart';
+import '../../../design/fs_colors.dart';
+import '../../../design/fs_dialog.dart';
+import '../../../design/fs_tokens.dart';
+import '../../../design/fs_typography.dart';
+import '../domain/sit_out.dart';
+import 'today_view_model.dart';
+
+/// The device-only action beneath Today's boxes.
+class SitOutControl extends ConsumerStatefulWidget {
+  const SitOutControl({super.key, required this.view, required this.today});
+
+  final TodayView view;
+  final LocalDate today;
+
+  @override
+  ConsumerState<SitOutControl> createState() => _SitOutControlState();
+}
+
+class _SitOutControlState extends ConsumerState<SitOutControl> {
+  bool _busy = false;
+  String? _error;
+
+  Future<void> _confirmChange({SitOutSpan? active}) async {
+    if (_busy) return;
+    final shown = widget.view;
+    final day = shown.date;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final confirmed = await showFsDialog<bool>(
+        context,
+        builder: (_) => _SitOutConfirmation(
+          day: day,
+          active: active,
+          durable: shown.durable,
+        ),
+      );
+      if (!mounted || confirmed != true) return;
+      final result = await ref
+          .read(todayViewModelProvider.notifier)
+          .saveSitOut(
+            owner: shown.store,
+            shownDay: day,
+            returningFrom: active?.start,
+          );
+      if (!mounted) return;
+      setState(() {
+        _error = switch (result) {
+          SitOutSave.saved => null,
+          SitOutSave.stale =>
+            'The day or sit-out changed. Check the dates and try again.',
+          SitOutSave.failed =>
+            'The sit-out change could not be saved. Try again.',
+        };
+      });
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = FsColors.of(context);
+    final view = widget.view;
+    final updatingDay = view.date != widget.today;
+    final history = view.sitOut;
+    final active = history?.activeOn(view.date);
+    final blocked = history?.blockOn(view.date);
+    final message =
+        _error ??
+        switch (blocked) {
+          SitOutBlock.backToBack =>
+            'Take at least one ordinary day between sit-outs.',
+          SitOutBlock.limit =>
+            'You have already started two sit-outs in the last 90 days.',
+          SitOutBlock.earlierDate =>
+            'The phone’s date is earlier than your last sit-out change.',
+          _ => null,
+        };
+    if (history == null && !view.sitOutReadFailed)
+      return const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (view.sitOutReadFailed)
+          FsCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    'Your sit-out dates could not be loaded.',
+                    style: FsText.body.copyWith(color: colors.text),
+                  ),
+                ),
+                const SizedBox(height: FsSpacing.block),
+                FsButton.ghost(
+                  key: const ValueKey<String>('fs-sit-out-retry'),
+                  label: 'Try again',
+                  semanticLabel: 'Retry loading sit-out dates',
+                  onPressed: () =>
+                      ref.invalidate(sitOutHistoryProvider(view.store)),
+                ),
+              ],
+            ),
+          )
+        else if (active != null)
+          FsCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'Sitting out through ${monthAndDay(active.endExclusive.previous)}',
+                  style: FsText.body.copyWith(color: colors.text),
+                ),
+                const SizedBox(height: FsSpacing.block),
+                FsButton.ghost(
+                  key: const ValueKey<String>('fs-sit-out-back'),
+                  label: 'I’m back',
+                  onPressed: _busy || updatingDay
+                      ? null
+                      : () => _confirmChange(active: active),
+                ),
+              ],
+            ),
+          )
+        else
+          FsButton.ghost(
+            key: const ValueKey<String>('fs-sit-out-start'),
+            label: 'Sit out a week',
+            onPressed: _busy || updatingDay || blocked != null
+                ? null
+                : _confirmChange,
+          ),
+        if (message != null) ...[
+          const SizedBox(height: FsSpacing.block),
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              message,
+              style: FsText.body.copyWith(
+                color: _error == null ? colors.textMuted : colors.danger,
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _SitOutConfirmation extends StatelessWidget {
+  const _SitOutConfirmation({
+    required this.day,
+    this.active,
+    required this.durable,
+  });
+
+  final LocalDate day;
+  final SitOutSpan? active;
+  final bool durable;
+
+  @override
+  Widget build(BuildContext context) {
+    final body = FsText.body.copyWith(color: FsColors.of(context).text);
+    final start = active;
+    final last = day.addDays(sitOutDays - 1);
+    return FsDialog(
+      title: start == null ? 'Sit out a week' : 'Return early',
+      children: [
+        if (start == null) ...[
+          Text(
+            'From ${heroDateLine(day)}, ${day.year}\n'
+            'Through ${heroDateLine(last)}, ${last.year}',
+            style: body,
+          ),
+          const SizedBox(height: FsSpacing.block),
+          Text(
+            'Missed devotionals won’t break your streak during these dates. '
+            'You can still check boxes, and skipped boxes earn no points.',
+            style: body,
+          ),
+          const SizedBox(height: FsSpacing.block),
+          Text(
+            durable
+                ? 'Your dates stay on this device. You can come back early.'
+                : 'This preview keeps your dates until you close it.',
+            style: body,
+          ),
+        ] else
+          Text(
+            start.start == day
+                ? 'Today will be an ordinary day. This sit-out protects no days '
+                      'and still counts as one of your two starts in 90 days.'
+                : 'This sit-out will hold your streak through '
+                      '${monthAndDay(day.previous)}. Today will be an ordinary day.',
+            style: body,
+          ),
+      ],
+      actions: [
+        FsButton(
+          key: ValueKey<String>(
+            start == null ? 'fs-sit-out-confirm' : 'fs-sit-out-back-confirm',
+          ),
+          label: start == null ? 'Sit out 7 days' : 'I’m back',
+          onPressed: () => Navigator.of(context).pop(true),
+        ),
+        FsButton.ghost(
+          key: const ValueKey<String>('fs-sit-out-cancel'),
+          label: 'Cancel',
+          onPressed: () => Navigator.of(context).pop(false),
+        ),
+      ],
+    );
+  }
+}

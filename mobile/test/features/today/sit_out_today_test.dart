@@ -1,0 +1,391 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:forged_and_sent/src/app/local_store.dart';
+import 'package:forged_and_sent/src/core/clock.dart';
+import 'package:forged_and_sent/src/core/local_date.dart';
+import 'package:forged_and_sent/src/design/fs_button.dart';
+import 'package:forged_and_sent/src/design/fs_dialog.dart';
+import 'package:forged_and_sent/src/features/settings/data/settings_repository.dart';
+import 'package:forged_and_sent/src/features/today/domain/completion_event.dart';
+import 'package:forged_and_sent/src/features/today/domain/sit_out.dart';
+import 'package:forged_and_sent/src/features/today/presentation/today_page.dart';
+import 'package:forged_and_sent/src/features/workout/domain/workout_plan.dart';
+
+import '../../support/event_ids.dart';
+import '../../support/fs_test_support.dart';
+
+const _date = LocalDate(2026, 12, 28);
+
+Finder _key(String value) => find.byKey(ValueKey<String>(value));
+final _start = _key('fs-sit-out-start');
+final _startConfirm = _key('fs-sit-out-confirm');
+final _return = _key('fs-sit-out-back');
+final _returnConfirm = _key('fs-sit-out-back-confirm');
+final _retry = _key('fs-sit-out-retry');
+
+DateTime _morning(LocalDate day) => DateTime(day.year, day.month, day.day, 8);
+
+Future<void> _showControl(WidgetTester tester, Finder target) async {
+  if (target.evaluate().isEmpty) {
+    await tester.scrollUntilVisible(target, 150, scrollable: todayScrollable);
+  }
+  await tester.ensureVisible(target);
+  await tester.pumpAndSettle();
+}
+
+Future<void> _tapControl(WidgetTester tester, Finder target) async {
+  await _showControl(tester, target);
+  await tapVisible(tester, target);
+}
+
+Future<void> _advance(
+  WidgetTester tester,
+  TestClock clock,
+  LocalDate day,
+) async {
+  clock.time = _morning(day);
+  ProviderScope.containerOf(
+    tester.element(find.byType(TodayPage)),
+  ).read(todayDateProvider.notifier).refresh();
+  await tester.pumpAndSettle();
+}
+
+Future<void> _startSitOut(WidgetTester tester) async {
+  await _tapControl(tester, _start);
+  await tapVisible(tester, _startConfirm);
+}
+
+Future<void> _returnEarly(WidgetTester tester) async {
+  await _tapControl(tester, _return);
+  await tapVisible(tester, _returnConfirm);
+}
+
+Future<SitOutHistory> _history(WidgetTester tester, LocalStore store) async =>
+    (await tester.runAsync(
+      () => store.settings.watchSitOutHistory(store.ownerId).first,
+    ))!;
+
+LocalStore _anotherOwner(LocalStore first) => LocalStore(
+  ownerId: 'another-local-owner',
+  days: first.days,
+  journal: first.journal,
+  settings: first.settings,
+  workouts: first.workouts,
+  close: first.close,
+);
+
+class _SitOutSettings extends MemorySettingsRepository {
+  _SitOutSettings() : super(firstOrdersGone: true);
+
+  bool failRead = false;
+  bool failSave = false;
+  Completer<void>? saveGate;
+  String? waitingOwner;
+  Completer<void>? readGate;
+
+  @override
+  Stream<SitOutHistory> watchSitOutHistory(String ownerId) => failRead
+      ? Stream.error(StateError('Test read failure.'))
+      : super.watchSitOutHistory(ownerId).asyncMap((history) async {
+          if (ownerId == waitingOwner) await readGate?.future;
+          return history;
+        });
+
+  @override
+  Future<bool> changeSitOutHistory(
+    String ownerId,
+    SitOutHistory? Function(SitOutHistory current) change,
+  ) async {
+    await saveGate?.future;
+    if (failSave) throw StateError('Test save failure.');
+    return super.changeSitOutHistory(ownerId, change);
+  }
+}
+
+void main() {
+  setUpAll(loadAppFonts);
+
+  testWidgets(
+    'confirm seven dates, miss two readings, reopen Today and keep checking boxes',
+    (tester) async {
+      final store = testStore();
+      final clock = TestClock(_morning(_date));
+      await tester.runAsync(() async {
+        for (final i in [2, 1]) {
+          await store.days.record(
+            CompletionEvent.complete(
+              id: eid('sit-reading-$i'),
+              ownerId: store.ownerId,
+              item: DayItems.devotional,
+              tappedAt: _morning(_date.addDays(-i)),
+            ),
+          );
+        }
+        await store.workouts.savePlan(
+          store.ownerId,
+          WorkoutPlan.startingFor(_date),
+        );
+      });
+      final first = await pumpApp(tester, clock: clock, store: store);
+      final original = await first.savedDoneDays(tester);
+      await _tapControl(tester, _start);
+      expect(
+        find.textContaining('From Monday, December 28, 2026'),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining('Through Sunday, January 3, 2027'),
+        findsOneWidget,
+      );
+      expect(
+        find.text('Your dates stay on this device. You can come back early.'),
+        findsOneWidget,
+      );
+      expect((await _history(tester, store)).spans, isEmpty);
+      await tapVisible(tester, _startConfirm);
+      expect(await first.savedDoneDays(tester), original);
+      expect(find.text('Sitting out through January 3'), findsOneWidget);
+
+      // Recreate the app and providers while keeping the owner's store.
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+      clock.time = _morning(_date.addDays(2));
+      final reopened = await pumpApp(tester, clock: clock, store: store);
+      expect(find.text('STREAK: 2 DAYS'), findsOneWidget);
+      expect(find.text(graceLine), findsNothing);
+      expect(await reopened.savedDoneDays(tester), original);
+      for (final day in [_date, _date.addDays(1)]) {
+        for (final item in [DayItems.devotional, DayItems.workout]) {
+          expect(await reopened.savedEvents(tester, day, item), isEmpty);
+        }
+      }
+      await completeDevotional(tester);
+      await scrollTodayToTop(tester);
+      expect(find.text('STREAK: 3 DAYS'), findsOneWidget);
+      expect((await reopened.savedDoneDays(tester))[_date.addDays(2)], {
+        DayItems.devotional,
+      });
+      await _returnEarly(tester);
+      final afterReturn = await _history(tester, store);
+      expect(afterReturn.spans.single.returnedOn, _date.addDays(2));
+      expect(afterReturn.covers(_date.addDays(1)), isTrue);
+      expect(afterReturn.covers(_date.addDays(2)), isFalse);
+      await scrollTodayToTop(tester);
+      expect(find.text('STREAK: 3 DAYS'), findsOneWidget);
+
+      await _advance(tester, clock, _date.addDays(1));
+      await _showControl(tester, _start);
+      expect(_return, findsNothing);
+      expect(tester.widget<FsButton>(_start).onPressed, isNull);
+      expect(
+        (await _history(tester, store)).spans.single.returnedOn,
+        _date.addDays(2),
+      );
+    },
+  );
+
+  testWidgets(
+    'a same-day return uses one start and a third start is disabled',
+    (tester) async {
+      final clock = TestClock(_morning(_date));
+      final app = await pumpApp(tester, clock: clock);
+      await _startSitOut(tester);
+      await _tapControl(tester, _return);
+      expect(find.textContaining('protects no days'), findsOneWidget);
+      await tapVisible(tester, _returnConfirm);
+      await _showControl(tester, _start);
+      expect(tester.widget<FsButton>(_start).onPressed, isNull);
+      expect(
+        find.text('Take at least one ordinary day between sit-outs.'),
+        findsOneWidget,
+      );
+
+      await _advance(tester, clock, _date.addDays(1));
+      await _startSitOut(tester);
+      await _returnEarly(tester);
+      await _advance(tester, clock, _date.addDays(2));
+      await _showControl(tester, _start);
+      expect(tester.widget<FsButton>(_start).onPressed, isNull);
+      expect(
+        find.text('You have already started two sit-outs in the last 90 days.'),
+        findsOneWidget,
+      );
+      expect((await _history(tester, app.store)).spans, hasLength(2));
+      expect(await app.savedDoneDays(tester), isEmpty);
+    },
+  );
+
+  testWidgets('a confirmation open at midnight cannot start the wrong week', (
+    tester,
+  ) async {
+    final clock = TestClock(DateTime(2026, 12, 28, 23, 59, 59));
+    final app = await pumpApp(tester, clock: clock);
+    await _tapControl(tester, _start);
+    expect(find.textContaining('From Monday, December 28'), findsOneWidget);
+    await _advance(tester, clock, _date.addDays(1));
+    await tapVisible(tester, _startConfirm);
+    expect((await _history(tester, app.store)).spans, isEmpty);
+    expect(
+      find.text('The day or sit-out changed. Check the dates and try again.'),
+      findsOneWidget,
+    );
+    await _tapControl(tester, _start);
+    expect(find.textContaining('From Tuesday, December 29'), findsOneWidget);
+    await tapVisible(tester, _startConfirm);
+    expect(
+      (await _history(tester, app.store)).spans.single.start,
+      _date.addDays(1),
+    );
+  });
+
+  testWidgets(
+    'a queued write checks the day again before applying the change',
+    (tester) async {
+      final settings = _SitOutSettings()..saveGate = Completer<void>();
+      final store = testStore(settings: settings);
+      final clock = TestClock(_morning(_date));
+      await pumpApp(tester, store: store, clock: clock);
+      await _startSitOut(tester);
+      await _advance(tester, clock, _date.addDays(1));
+      settings.saveGate!.complete();
+      await tester.pumpAndSettle();
+      expect((await _history(tester, store)).spans, isEmpty);
+      expect(
+        find.text('The day or sit-out changed. Check the dates and try again.'),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets('an owner switch discards a queued confirmation', (tester) async {
+    final settings = _SitOutSettings()..saveGate = Completer<void>();
+    final first = testStore(settings: settings);
+    final second = _anotherOwner(first);
+    final clock = TestClock(_morning(_date));
+    await pumpApp(tester, store: first, clock: clock);
+    await _startSitOut(tester);
+    await pumpApp(tester, store: second, clock: clock);
+    settings.saveGate!.complete();
+    await tester.pumpAndSettle();
+    expect((await _history(tester, first)).spans, isEmpty);
+    expect((await _history(tester, second)).spans, isEmpty);
+  });
+
+  testWidgets('a new owner never sees the previous owner’s protected dates', (
+    tester,
+  ) async {
+    final settings = _SitOutSettings();
+    final first = testStore(settings: settings);
+    final second = _anotherOwner(first);
+    final clock = TestClock(_morning(_date));
+    await pumpApp(tester, store: first, clock: clock);
+    await _startSitOut(tester);
+    expect(find.text('Sitting out through January 3'), findsOneWidget);
+
+    settings.waitingOwner = second.ownerId;
+    settings.readGate = Completer<void>();
+    await pumpApp(tester, store: second, clock: clock);
+    await showBox(tester, 't_devo');
+    await scrollTodayToTop(tester);
+    expect(_return, findsNothing);
+    expect(_start, findsNothing);
+    expect(find.text('Sitting out through January 3'), findsNothing);
+    expect(find.text('UNAVAILABLE'), findsOneWidget);
+
+    settings.readGate!.complete();
+    settings.readGate = null;
+    settings.waitingOwner = null;
+    await tester.pumpAndSettle();
+    await _showControl(tester, _start);
+    expect(tester.widget<FsButton>(_start).onPressed, isNotNull);
+    expect((await _history(tester, first)).spans.single.start, _date);
+    expect((await _history(tester, second)).spans, isEmpty);
+  });
+
+  testWidgets('grace is shown for an ordinary miss after his return', (
+    tester,
+  ) async {
+    final store = testStore();
+    await tester.runAsync(() async {
+      await store.days.record(
+        CompletionEvent.complete(
+          id: eid('past-reading'),
+          ownerId: store.ownerId,
+          item: DayItems.devotional,
+          tappedAt: _morning(_date.previous),
+        ),
+      );
+      await store.settings.changeSitOutHistory(
+        store.ownerId,
+        (history) => history.startOn(_date),
+      );
+    });
+    final clock = TestClock(_morning(_date.addDays(2)));
+    await pumpApp(tester, store: store, clock: clock);
+    expect(find.text(graceLine), findsNothing);
+    await _returnEarly(tester);
+    await scrollTodayToTop(tester);
+    expect(find.text(graceLine), findsNothing);
+    expect(find.text('STREAK: 1 DAY'), findsOneWidget);
+
+    await _advance(tester, clock, _date.addDays(3));
+    expect(find.text(graceLine), findsOneWidget);
+    expect(find.text('STREAK: 1 DAY'), findsNothing);
+  });
+
+  testWidgets('read and save failures leave Today usable and allow retry', (
+    tester,
+  ) async {
+    final settings = _SitOutSettings()..failRead = true;
+    final store = testStore(settings: settings);
+    final app = await pumpApp(
+      tester,
+      store: store,
+      clock: TestClock(_morning(_date)),
+    );
+    expect(find.text('UNAVAILABLE'), findsOneWidget);
+    await completeDevotional(tester);
+    expect((await app.savedDoneDays(tester))[_date], {DayItems.devotional});
+    await _showControl(tester, _retry);
+    expect(
+      find.text('Your sit-out dates could not be loaded.'),
+      findsOneWidget,
+    );
+    expect(_start, findsNothing);
+    settings.failRead = false;
+    await tapVisible(tester, _retry);
+    settings.failSave = true;
+    await _startSitOut(tester);
+    expect(
+      find.text('The sit-out change could not be saved. Try again.'),
+      findsOneWidget,
+    );
+    expect((await _history(tester, store)).spans, isEmpty);
+    settings.failSave = false;
+    await _startSitOut(tester);
+    expect((await _history(tester, store)).spans.single.start, _date);
+  });
+
+  testWidgets(
+    'the confirmation fits at large text and Android back cancels it',
+    (tester) async {
+      final app = await pumpApp(
+        tester,
+        clock: TestClock(_morning(_date)),
+        size: const Size(375, 667),
+        textScale: 3.12,
+      );
+      await _tapControl(tester, _start);
+      expect(find.byType(FsDialog), findsOneWidget);
+      await tester.ensureVisible(_startConfirm);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      await systemBack(tester);
+      expect(find.byType(FsDialog), findsNothing);
+      expect((await _history(tester, app.store)).spans, isEmpty);
+    },
+  );
+}

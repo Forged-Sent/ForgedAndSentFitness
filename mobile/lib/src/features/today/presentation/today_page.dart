@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../app/local_store.dart';
 import '../../../core/clock.dart';
 import '../../../core/date_text.dart';
 import '../../../core/local_date.dart';
@@ -22,6 +23,7 @@ import '../domain/completion_event.dart';
 import '../domain/day_box.dart';
 import '../domain/first_orders.dart';
 import 'full_day_dialog.dart';
+import 'sit_out_control.dart';
 import 'today_view_model.dart';
 
 /// What every screen says where nothing is kept after the app closes: the
@@ -169,6 +171,7 @@ class _TodayPageState extends ConsumerState<TodayPage> {
   @override
   Widget build(BuildContext context) {
     final today = ref.watch(todayDateProvider);
+    final store = ref.watch(localStoreProvider);
     final state = ref.watch(todayViewModelProvider);
     final wasOnScreen = _onScreen;
     _onScreen =
@@ -186,8 +189,14 @@ class _TodayPageState extends ConsumerState<TodayPage> {
     // The page then turns to the new day as a whole, where he was on it. If
     // the new day cannot be read, nothing of yesterday stays.
     final last = state.value;
-    final view = last?.date == today || !state.hasError ? last : null;
+    final view =
+        last != null &&
+            identical(last.store, store) &&
+            (last.date == today || !state.hasError)
+        ? last
+        : null;
     final date = view?.date ?? today;
+    final streakDays = view?.streakDays;
     if (view != null && view.date == today && view.fullDay && _onScreen) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) unawaited(_offerFullDay(view.date));
@@ -200,7 +209,7 @@ class _TodayPageState extends ConsumerState<TodayPage> {
         FsHeroHeader(
           large: true,
           kicker: heroDateLine(date),
-          note: view == null ? null : streakLine(view.streakDays),
+          note: streakDays == null ? null : streakLine(streakDays),
           title: 'Today’s Mission',
           subtitle: view?.missionLine,
           actions: <FsHeroAction>[
@@ -271,6 +280,20 @@ class _TodayPageState extends ConsumerState<TodayPage> {
                 )
               : const _LoadingCard(),
         ),
+        if (view != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              FsSpacing.page,
+              0,
+              FsSpacing.page,
+              FsSpacing.pageBottom,
+            ),
+            child: SitOutControl(
+              key: ObjectKey(store),
+              view: view,
+              today: today,
+            ),
+          ),
       ],
     );
   }
@@ -286,6 +309,7 @@ class _ProgressPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final streakDays = view.streakDays;
     final rows = <(String, String)>[
       for (final category in BoxCategory.values)
         (
@@ -293,7 +317,12 @@ class _ProgressPanel extends StatelessWidget {
           '${view.countsFor(category).done} of '
               '${view.countsFor(category).total}',
         ),
-      ('Streak', '${view.streakDays} ${view.streakDays == 1 ? 'day' : 'days'}'),
+      (
+        'Streak',
+        streakDays == null
+            ? 'Unavailable'
+            : '$streakDays ${streakDays == 1 ? 'day' : 'days'}',
+      ),
     ];
 
     return ColoredBox(
