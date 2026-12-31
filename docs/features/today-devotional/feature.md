@@ -182,7 +182,7 @@ The six tab labels at the foot of every page, which no feature contract covers, 
 
 **Whether he can remove the sentence is an open question:** record `2026-12-31-today-creed-remove-the-sentence`. As built he can change it ("Change my sentence") and not clear it; nothing else here waits on the answer.
 
-**Details the record does not name, easy to change:** a sentence is at most 80 characters, on one line (raising the limit changes nothing that is stored); "Mark not done" clears the day's check, as in the prototype; the label stays "My Mission", although the mission line of FNS-014, which his group sees, is another thing.
+**Details the record does not name, easy to change:** the current editor keeps the [provisional 80-character limit](../../decisions/2026-12-31-today-creed-length.md) from the prototype. Blank and invisible-only entries re-open the editor without erasing any saved value. The limit counts UTF-16 code units. "Mark not done" clears the day's check, as in the prototype; the label stays "My Mission", although the mission line of FNS-014, which his group sees, is another thing.
 
 **Tests:** `mobile/test/features/today/creed_test.dart`, `mobile/test/features/settings/settings_repository_test.dart`, `mobile/test/features/today/today_golden_test.dart`, and on a device `mobile/integration_test/creed_restart_1_write_test.dart` with `creed_restart_2_verify_test.dart` (the sentence and the check after the app was killed) and `screens_audit_test.dart`.
 
