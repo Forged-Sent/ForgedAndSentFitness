@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forged_and_sent/src/app/local_store.dart';
 import 'package:forged_and_sent/src/design/fs_button.dart';
@@ -9,6 +10,8 @@ import 'package:forged_and_sent/src/core/local_date.dart';
 import 'package:forged_and_sent/src/features/workout/domain/workout_session.dart';
 import 'package:forged_and_sent/src/features/workout/presentation/train_page.dart';
 import 'package:forged_and_sent/src/features/workout/presentation/workout_page.dart';
+import 'package:forged_and_sent/src/features/workout/presentation/workout_view_model.dart'
+    show WorkoutKey, workoutViewModelProvider;
 import 'package:go_router/go_router.dart';
 
 import '../../support/event_ids.dart';
@@ -172,6 +175,61 @@ void main() {
       );
     });
   }
+
+  testWidgets(
+    'reordering the selected same-day session never replaces it with the default',
+    (tester) async {
+      final store = testStore();
+      await tester.runAsync(() async {
+        await store.workouts.storeOtherWorkout(
+          _workout('first', 'Earlier', DateTime(2026, 11, 9, 6)),
+        );
+        await store.workouts.storeOtherWorkout(
+          _workout('later', 'Later', DateTime(2026, 11, 9, 17)),
+        );
+      });
+      await pumpApp(tester, store: store, clock: TestClock(liftingEvening));
+      await openTab(tester, 'Train');
+      await tapVisible(
+        tester,
+        find.byKey(const ValueKey<String>('fs-train-workout-first')),
+      );
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(WorkoutPage)),
+      );
+      const day = LocalDate(2026, 11, 9);
+      final byDay = workoutViewModelProvider(const WorkoutKey(day));
+      final selected = workoutViewModelProvider(const WorkoutKey(day, 'first'));
+      final follow = container.listen(byDay, (_, _) {});
+      addTearDown(follow.close);
+      await tester.pumpAndSettle();
+      WorkoutSession shown() => container.read(selected).requireValue.session!;
+      expect(container.read(byDay).requireValue.session!.id, 'later');
+      final original = shown();
+      expect(original.id, 'first');
+      final save = container
+          .read(selected.notifier)
+          .moveBlock(original.exercises.first.id, 1);
+      // Check the optimistic frame as well as the store's eventual answer.
+      expect(shown().id, 'first');
+      expect(shown().exercises.last.id, original.exercises.first.id);
+      expect(
+        container.read(byDay).requireValue.session!.exercises.first.id,
+        'later-squat',
+      );
+      await tester.pumpAndSettle();
+      expect(await save, isTrue);
+      expect(shown().id, 'first');
+      expect(
+        (await store.workouts.readSessionById('first'))!.exercises.first.id,
+        'first-plank',
+      );
+      expect(
+        (await store.workouts.readSessionById('later'))!.exercises.first.id,
+        'later-squat',
+      );
+    },
+  );
 
   testWidgets('finishing on a page opened by its id finishes that workout '
       'and not the one the day shows', (tester) async {

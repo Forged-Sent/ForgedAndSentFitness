@@ -821,6 +821,12 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
   String? _lastTimesFor;
   Map<String, LastTime> _lastTimes = const <String, LastTime>{};
 
+  /// Build and optimistic updates must always read the same workout.
+  StreamProvider<WorkoutSession?> get _selectedSession {
+    final id = key.sessionId;
+    return id == null ? sessionForDayProvider(day) : sessionByIdProvider(id);
+  }
+
   @override
   Future<WorkoutView> build() async {
     final writes = _writes = ref.watch(workoutWritesProvider);
@@ -833,9 +839,7 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
     // of what the plan prescribed, so it is drawn from that copy alone and
     // opens even when the plan or the program cannot be read.
     final id = key.sessionId;
-    var session = id == null
-        ? null
-        : await ref.watch(sessionByIdProvider(id).future);
+    final session = await ref.watch(_selectedSession.future);
     // A workout asked for by its id is shown only if it is this owner's and
     // of this page's day. Otherwise the page says it is not on this phone,
     // and shows no other workout under that link (F39's fix, D12).
@@ -854,7 +858,6 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
         notFound: true,
       );
     }
-    session ??= await ref.watch(sessionForDayProvider(day).future);
     if (session != null) {
       final lastTimesFor = <String>[
         session.id,
@@ -958,8 +961,14 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
   /// on this opening of the page or an earlier one: the page shows it now.
   void _orderChanged() {
     final view = state.value;
-    final held = ref.read(sessionForDayProvider(day)).value;
-    if (view?.session == null || held == null) return;
+    final shown = view?.session;
+    if (shown == null) return;
+    final held = ref.read(_selectedSession).value;
+    if (held == null ||
+        held.id != shown.id ||
+        held.day != day ||
+        held.ownerId != shown.ownerId)
+      return;
     state = AsyncData<WorkoutView>(
       _viewOf(_inOrderAsked(held), today: view!.today, durable: view.durable),
     );
@@ -1386,11 +1395,15 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
     final writes = _writes;
     final sessionId = session.id;
     writes.askOrder(sessionId, order);
-    return _write(() async {
-      if (!await workouts.reorderExercises(sessionId, order)) {
-        throw StateError('The store took no new order.');
-      }
-    }, change: orderChange).then((bool stored) {
+    return _write(
+      () async {
+        if (!await workouts.reorderExercises(sessionId, order)) {
+          throw StateError('The store took no new order.');
+        }
+      },
+      change: orderChange,
+      sessionId: sessionId,
+    ).then((bool stored) {
       writes.orderAnswered(sessionId, order, stored: stored);
       return stored;
     });
