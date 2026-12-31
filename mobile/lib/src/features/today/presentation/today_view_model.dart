@@ -145,6 +145,15 @@ final doneByDayProvider = StreamProvider<Map<LocalDate, Set<String>>>((ref) {
   return store.days.watchDoneByDay(store.ownerId);
 });
 
+// A refresh follows the owner's box stream even when the checked days
+// stay the same, because another finish can be filed under an existing box.
+final _workoutEventDatesProvider = FutureProvider.autoDispose
+    .family<List<LocalDate>, LocalDate>((ref, day) {
+      final store = ref.watch(localStoreProvider);
+      ref.watch(doneByDayProvider);
+      return TodayViewModel._workoutEventDates(store, day);
+    }, retry: (_, _) => null);
+
 final showPreviewPointsProvider = StreamProvider<bool>(
   (ref) => ref.watch(localStoreProvider).settings.watchShowPreviewPoints(),
 );
@@ -178,7 +187,7 @@ class TodayViewModel extends AsyncNotifier<TodayView> {
     final showPoints = await ref.watch(showPreviewPointsProvider.future);
     final noWorkout = await ref.watch(dayWithoutWorkoutProvider.future);
     final orders = await _firstOrders(doneByDay, date);
-    final graceVerse = await _graceVerse(library, doneByDay, date);
+    final graceVerse = _graceVerse(library, doneByDay, date);
 
     bool isDone(DayBox box) => box.item != null && record.isDone(box.item!);
 
@@ -301,14 +310,29 @@ class TodayViewModel extends AsyncNotifier<TodayView> {
     // Null while that is still being read or cannot be read: Today does not
     // wait for it, and is worked out again when it arrives.
     final finished = _finishedWorkouts(today);
-    final wereDone = await _wereDone(doneByDay, today, finished);
+    final readOn = <LocalDate>[
+      for (final day in doneByDay.entries)
+        if (day.value.contains(DayItems.devotional) &&
+            day.key.compareTo(today) < 0)
+          day.key,
+    ];
+    final history = readOn.isEmpty
+        ? (dates: const <LocalDate>[], pending: false, failed: false)
+        : _workoutEventHistory(doneByDay);
+    final wereDone = await _wereDone(
+      readOn,
+      finished,
+      history.dates,
+      history.pending || history.failed,
+    );
     if (wereDone ?? false) {
       _ordersDone = true;
       await closeFirstOrders();
       return none;
     }
     // Known in a moment: a list that is over is not shown until then.
-    if (wereDone == null && training.isLoading) return none;
+    if (wereDone == null && (training.isLoading || history.pending))
+      return none;
     final workoutBoxChecked = doneByDay.values.any(
       (Set<String> items) => items.contains(DayItems.workout),
     );
@@ -341,46 +365,41 @@ class TodayViewModel extends AsyncNotifier<TodayView> {
   /// showed him ([_couldTrainOn]). Null if the plan, the program, his
   /// workouts, a workout's event or the week of a day he read cannot be read.
   Future<bool?> _wereDone(
-    Map<LocalDate, Set<String>> doneByDay,
-    LocalDate today,
+    List<LocalDate> readOn,
     List<WorkoutSummary>? finished,
+    List<LocalDate> eventDates,
+    bool historyIncomplete,
   ) async {
-    final readOn = <LocalDate>[
-      for (final day in doneByDay.entries)
-        if (day.value.contains(DayItems.devotional) &&
-            day.key.compareTo(today) < 0)
-          day.key,
-    ];
     if (readOn.isEmpty) return false;
+    final store = ref.read(localStoreProvider);
+    LocalDate? finishedOn;
+    for (final date in [
+      ...eventDates,
+      for (final workout in finished ?? const <WorkoutSummary>[])
+        if (workout.ownerId == store.ownerId && workout.finishedOn != null)
+          workout.finishedOn!,
+    ]) {
+      if (finishedOn == null || date.compareTo(finishedOn) < 0) {
+        finishedOn = date;
+      }
+    }
+    final knownFinish = finishedOn;
+    if (knownFinish != null &&
+        readOn.any((day) => knownFinish.compareTo(day) <= 0)) {
+      return true;
+    }
     final library = ref.watch(workoutLibraryProvider).value;
     final stored = ref.watch(storedPlanProvider);
     if (library == null ||
         !stored.hasValue ||
         stored.hasError ||
-        finished == null) {
+        finished == null ||
+        historyIncomplete) {
       return null;
     }
     final plan = stored.value;
-    final store = ref.read(localStoreProvider);
-    final finishedOnDays = <LocalDate>[];
     final couldTrain = <LocalDate, bool>{};
-    LocalDate? finishedOn;
     try {
-      for (final day in doneByDay.entries) {
-        if (!day.value.contains(DayItems.workout)) continue;
-        finishedOnDays.addAll(await _workoutEventDates(store, day.key));
-      }
-      // The day each was finished is on its summary: no workout is read whole.
-      for (final workout in finished) {
-        final on = workout.finishedOn;
-        if (on == null || workout.ownerId != store.ownerId) continue;
-        finishedOnDays.add(on);
-      }
-      for (final on in finishedOnDays) {
-        if (finishedOn == null || on.compareTo(finishedOn) < 0) {
-          finishedOn = on;
-        }
-      }
       for (final day in readOn) {
         // A day by the end of which he had finished one is settled already.
         if (finishedOn != null && finishedOn.compareTo(day) <= 0) continue;
@@ -463,11 +482,11 @@ class TodayViewModel extends AsyncNotifier<TodayView> {
   /// His workouts are read only where they could give it: he missed
   /// yesterday, and his boxes show nothing done on an earlier day. A workout
   /// finished on a day that is off checks no box.
-  Future<Devotional?> _graceVerse(
+  Devotional? _graceVerse(
     DevotionalLibrary library,
     Map<LocalDate, Set<String>> doneByDay,
     LocalDate today,
-  ) async {
+  ) {
     const rule = StreakRule.devotional;
     if (graceForYesterday(rule: rule, doneByDay: doneByDay, today: today)) {
       return library.withVerse(graceReference);
@@ -485,24 +504,32 @@ class TodayViewModel extends AsyncNotifier<TodayView> {
         )) {
       return library.withVerse(graceReference);
     }
-    // A completion can be available without its workout summary. The box
-    // belongs to the workout's start date, so use the event's actual tap date.
-    for (final day in doneByDay.entries) {
-      if (!day.value.contains(DayItems.workout)) continue;
-      try {
-        final dates = await _workoutEventDates(store, day.key);
-        if (dates.any((date) => date.compareTo(today) < 0)) {
-          return library.withVerse(graceReference);
-        }
-      } catch (_) {
-        // This box cannot establish a finish date. Other evidence still can.
-        _askAgain = true;
-      }
-    }
-    return null;
+    // The checked box is filed under the start date. Only known finish
+    // dates can establish earlier activity while event history loads.
+    final history = _workoutEventHistory(doneByDay);
+    return history.dates.any((date) => date.compareTo(today) < 0)
+        ? library.withVerse(graceReference)
+        : null;
   }
 
-  Future<List<LocalDate>> _workoutEventDates(
+  ({List<LocalDate> dates, bool pending, bool failed}) _workoutEventHistory(
+    Map<LocalDate, Set<String>> doneByDay,
+  ) {
+    final dates = <LocalDate>[];
+    var pending = false;
+    var failed = false;
+    for (final day in doneByDay.entries) {
+      if (!day.value.contains(DayItems.workout)) continue;
+      final state = ref.watch(_workoutEventDatesProvider(day.key));
+      pending |= state.isLoading;
+      failed |= state.hasError;
+      if (!state.isLoading && !state.hasError) dates.addAll(state.requireValue);
+    }
+    if (failed) _askAgain = true;
+    return (dates: dates, pending: pending, failed: failed);
+  }
+
+  static Future<List<LocalDate>> _workoutEventDates(
     LocalStore store,
     LocalDate filedDay,
   ) async {
@@ -599,6 +626,7 @@ class TodayViewModel extends AsyncNotifier<TodayView> {
     ref.invalidate(firstOrdersGoneProvider);
     ref.invalidate(sessionsBeforeProvider);
     ref.invalidate(sessionsAfterProvider);
+    ref.invalidate(_workoutEventDatesProvider);
     ref.invalidateSelf();
   }
 
@@ -629,6 +657,7 @@ class TodayViewModel extends AsyncNotifier<TodayView> {
     ref.invalidate(dayWithoutWorkoutProvider);
     ref.invalidate(sessionsBeforeProvider);
     ref.invalidate(sessionsAfterProvider);
+    ref.invalidate(_workoutEventDatesProvider);
     if (_planUnreadOn != null) _firstPlan = null;
     ref.invalidateSelf();
     await future.then<void>((_) {}, onError: (Object _) {});

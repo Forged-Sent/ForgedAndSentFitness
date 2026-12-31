@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forged_and_sent/src/core/local_date.dart';
@@ -103,6 +105,76 @@ void main() {
       await tester.runAsync(() => settings.watchFirstOrdersGone().first),
       isTrue,
     );
+  });
+
+  testWidgets('Today renders before historical workout events are read', (
+    tester,
+  ) async {
+    final gate = Completer<void>();
+    final days = _HeldWorkoutEvents(gate.future);
+    final store = testStore(days: days);
+    await days.record(
+      CompletionEvent.complete(
+        id: eid('older-lift'),
+        ownerId: store.ownerId,
+        item: DayItems.workout,
+        tappedAt: DateTime(2026, 11, 13, 17),
+      ),
+    );
+    try {
+      await pumpApp(
+        tester,
+        store: store,
+        clock: TestClock(DateTime(2026, 11, 14, 9)),
+      );
+      expect(box('t_devo'), findsOneWidget);
+      expect(_grace, findsNothing);
+      gate.complete();
+      await tester.pumpAndSettle();
+      expect(_grace, findsOneWidget);
+    } finally {
+      if (!gate.isCompleted) gate.complete();
+    }
+  });
+
+  testWidgets('held history leaves first orders undecided until the prior '
+      'finish is confirmed', (tester) async {
+    final gate = Completer<void>();
+    final days = _HeldWorkoutEvents(gate.future);
+    final settings = MemorySettingsRepository(firstOrdersGone: false);
+    final store = testStore(days: days, settings: settings);
+    for (final item in [DayItems.devotional, DayItems.workout]) {
+      await days.record(
+        CompletionEvent.complete(
+          id: eid(item),
+          ownerId: store.ownerId,
+          item: item,
+          tappedAt: DateTime(2026, 11, 13, 17),
+        ),
+      );
+    }
+    try {
+      await pumpApp(
+        tester,
+        store: store,
+        clock: TestClock(DateTime(2026, 11, 14, 9)),
+      );
+      expect(box('t_devo'), findsOneWidget);
+      expect(_card, findsNothing);
+      expect(
+        await tester.runAsync(() => settings.watchFirstOrdersGone().first),
+        isFalse,
+      );
+      gate.complete();
+      await tester.pumpAndSettle();
+      expect(_card, findsNothing);
+      expect(
+        await tester.runAsync(() => settings.watchFirstOrdersGone().first),
+        isTrue,
+      );
+    } finally {
+      if (!gate.isCompleted) gate.complete();
+    }
   });
 
   testWidgets('an ordinary workout finished after midnight counts toward '
@@ -289,5 +361,21 @@ class _WorkoutEventHistory extends TestDayRepository {
     }
     if (throwsOnRead) throw StateError('Workout events unavailable');
     return [];
+  }
+}
+
+class _HeldWorkoutEvents extends TestDayRepository {
+  _HeldWorkoutEvents(this.ready);
+
+  final Future<void> ready;
+
+  @override
+  Future<List<CompletionEvent>> eventsFor(
+    String ownerId,
+    LocalDate day,
+    String item,
+  ) async {
+    if (item == DayItems.workout) await ready;
+    return super.eventsFor(ownerId, day, item);
   }
 }
