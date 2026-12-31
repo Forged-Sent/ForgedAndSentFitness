@@ -298,7 +298,9 @@ class TodayViewModel extends AsyncNotifier<TodayView> {
     final training = ref.watch(canTrainTodayProvider);
     final canTrain = training.isLoading ? null : training.value;
     // Every workout he finished, on any day, also one that checked no box.
-    final finished = await _finishedWorkouts(today);
+    // Null while that is still being read or cannot be read: Today does not
+    // wait for it, and is worked out again when it arrives.
+    final finished = _finishedWorkouts(today);
     final wereDone = await _wereDone(doneByDay, today, finished);
     if (wereDone ?? false) {
       _ordersDone = true;
@@ -317,9 +319,16 @@ class TodayViewModel extends AsyncNotifier<TodayView> {
       // that day is off, checks no box (record `2026-12-05-rest-day-activity`,
       // choice A), and is a finished workout all the same.
       workoutDone: workoutBoxChecked || (finished?.isNotEmpty ?? false),
-      workoutToday: canTrain ?? false,
+      // Until it can be told whether he finished a workout, the step is left
+      // out rather than shown open, and the list is never closed on that.
+      workoutToday:
+          (canTrain ?? false) && (workoutBoxChecked || finished != null),
     );
-    if (canTrain == null || orders.any((step) => !step.done)) return orders;
+    if (canTrain == null ||
+        !(workoutBoxChecked || finished != null) ||
+        orders.any((step) => !step.done)) {
+      return orders;
+    }
     _ordersDone = true;
     await closeFirstOrders();
     return none;
@@ -381,12 +390,11 @@ class TodayViewModel extends AsyncNotifier<TodayView> {
           }
         }
       }
+      // The day each was finished is on its summary: no workout is read whole.
       for (final workout in finished) {
-        final session = await store.workouts.readSessionById(workout.id);
-        final at = session?.finishedAtWallClock;
-        if (session == null || at == null) continue;
-        if (session.ownerId != store.ownerId) continue;
-        finishedOnDays.add(LocalDate.of(at));
+        final on = workout.finishedOn;
+        if (on == null || workout.ownerId != store.ownerId) continue;
+        finishedOnDays.add(on);
       }
       for (final on in finishedOnDays) {
         if (finishedOn == null || on.compareTo(finishedOn) < 0) {
@@ -448,20 +456,27 @@ class TodayViewModel extends AsyncNotifier<TodayView> {
 
   /// Every workout he finished, on any day, also one that checked no box:
   /// the optional fourth day's, done while that day is off (record
-  /// `2026-12-05-rest-day-activity`, choice A). Null if they cannot be read.
-  Future<List<WorkoutSummary>?> _finishedWorkouts(LocalDate today) async {
-    try {
-      final upToToday = await ref.watch(
-        sessionsBeforeProvider(today.addDays(1)).future,
-      );
-      final later = await ref.watch(sessionsAfterProvider(today).future);
-      return <WorkoutSummary>[
-        for (final workout in <WorkoutSummary>[...upToToday, ...later])
-          if (workout.finished) workout,
-      ];
-    } catch (_) {
+  /// `2026-12-05-rest-day-activity`, choice A). Null while they are still
+  /// being read, and if they cannot be read: nothing here waits for them, and
+  /// Today is worked out again when they arrive. A failed read is asked for
+  /// again when he is back on Today ([askAgainForFirstOrders]).
+  List<WorkoutSummary>? _finishedWorkouts(LocalDate today) {
+    final upToToday = ref.watch(sessionsBeforeProvider(today.addDays(1)));
+    final later = ref.watch(sessionsAfterProvider(today));
+    if (upToToday.hasError || later.hasError) _askAgain = true;
+    if (!upToToday.hasValue ||
+        upToToday.hasError ||
+        !later.hasValue ||
+        later.hasError) {
       return null;
     }
+    return <WorkoutSummary>[
+      for (final workout in <WorkoutSummary>[
+        ...upToToday.requireValue,
+        ...later.requireValue,
+      ])
+        if (workout.finished) workout,
+    ];
   }
 
   /// The verse under the line of grace, or null; see [graceForYesterday].
@@ -480,7 +495,7 @@ class TodayViewModel extends AsyncNotifier<TodayView> {
     if (!missedYesterday(rule: rule, doneByDay: doneByDay, today: today)) {
       return null;
     }
-    final finished = await _finishedWorkouts(today);
+    final finished = _finishedWorkouts(today);
     if (finished == null) return null;
     final grace = graceForYesterday(
       rule: rule,
@@ -560,6 +575,8 @@ class TodayViewModel extends AsyncNotifier<TodayView> {
       ref.invalidate(storedPlanProvider);
     }
     ref.invalidate(firstOrdersGoneProvider);
+    ref.invalidate(sessionsBeforeProvider);
+    ref.invalidate(sessionsAfterProvider);
     ref.invalidateSelf();
   }
 
@@ -588,6 +605,8 @@ class TodayViewModel extends AsyncNotifier<TodayView> {
     ref.invalidate(canTrainTodayProvider);
     ref.invalidate(storedPlanProvider);
     ref.invalidate(dayWithoutWorkoutProvider);
+    ref.invalidate(sessionsBeforeProvider);
+    ref.invalidate(sessionsAfterProvider);
     if (_planUnreadOn != null) _firstPlan = null;
     ref.invalidateSelf();
     await future.then<void>((_) {}, onError: (Object _) {});

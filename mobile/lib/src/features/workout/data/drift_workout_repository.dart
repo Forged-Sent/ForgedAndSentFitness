@@ -941,6 +941,9 @@ class DriftWorkoutRepository implements WorkoutRepository {
   }
 
   static WorkoutSummary _summary(WorkoutSessionRow row) => WorkoutSummary(
+    finishUtcOffset: row.finishUtcOffsetMinutes == null
+        ? null
+        : Duration(minutes: row.finishUtcOffsetMinutes!),
     id: row.id,
     ownerId: row.ownerId,
     day: LocalDate.parse(row.day),
