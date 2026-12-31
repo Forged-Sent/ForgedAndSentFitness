@@ -79,8 +79,9 @@ class _JournalPageState extends ConsumerState<JournalPage> {
   _PrayerUpdate? _undo;
   String? _message;
 
-  void _setPrayerStatus(JournalEntry entry) {
+  void _setPrayerStatus(LocalStore source, JournalEntry entry) {
     if (!_canAct() ||
+        !identical(source, _store) ||
         entry.ownerId != _store!.ownerId ||
         _retry?.change.entryId == entry.id) {
       return;
@@ -103,7 +104,9 @@ class _JournalPageState extends ConsumerState<JournalPage> {
   }
 
   bool _canAct() =>
-      !_prayerBusy && identical(_store, ref.read(localStoreProvider));
+      mounted &&
+      !_prayerBusy &&
+      identical(_store, ref.read(localStoreProvider));
 
   void _undoUpdate(_PrayerUpdate update) {
     if (!_canAct() || !identical(_undo, update)) return;
@@ -182,7 +185,10 @@ class _JournalPageState extends ConsumerState<JournalPage> {
     final entries = ref.watch(journalEntriesProvider);
     final durable = ref.watch(journalDurableProvider);
     final today = ref.watch(todayDateProvider);
-    final owned = entries.hasError
+    // While the new read is pending Riverpod can retain the previous
+    // store's entries or read error, even when both stores use the same ID.
+    final failed = entries.hasError && !entries.isLoading;
+    final owned = entries.hasError || entries.isLoading
         ? null
         : entries.value?.where((entry) => entry.ownerId == store.ownerId);
     final list = owned == null
@@ -282,7 +288,7 @@ class _JournalPageState extends ConsumerState<JournalPage> {
               const SizedBox(height: FsSpacing.heroGap),
               if (list == null)
                 Text(
-                  entries.hasError
+                  failed
                       ? 'Your journal could not be read.'
                       : 'Loading your journal…',
                   key: const ValueKey<String>('fs-journal-state'),
@@ -300,23 +306,32 @@ class _JournalPageState extends ConsumerState<JournalPage> {
                     entry: entry,
                     when: journalWhen(entry, today),
                     onOpen: () {
-                      if (identical(store, ref.read(localStoreProvider))) {
+                      if (mounted &&
+                          identical(store, ref.read(localStoreProvider))) {
                         widget.onOpenEntry(entry.id);
                       }
                     },
                     onUpdatePrayer:
                         !_prayerBusy &&
                             (retry == null || retry.change.entryId != entry.id)
-                        ? () => _setPrayerStatus(entry)
+                        ? () => _setPrayerStatus(store, entry)
                         : null,
                   ),
-              if (list == null && entries.hasError) ...<Widget>[
+              if (list == null && failed) ...<Widget>[
                 const SizedBox(height: 14),
                 Align(
                   alignment: Alignment.centerLeft,
                   child: FsButton.ghost(
                     label: 'Try again',
-                    onPressed: () => ref.invalidate(journalEntriesProvider),
+                    onPressed: () {
+                      if (!mounted ||
+                          !identical(store, ref.read(localStoreProvider)))
+                        return;
+                      final current = ref.read(journalEntriesProvider);
+                      if (current.hasError && !current.isLoading) {
+                        ref.invalidate(journalEntriesProvider);
+                      }
+                    },
                   ),
                 ),
               ],
