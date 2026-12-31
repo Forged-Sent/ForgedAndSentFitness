@@ -1342,7 +1342,7 @@
       "type": "decision",
       "label": "Whether a finished workout offers a way to write about it",
       "waitingOn": "maintainer-decision",
-      "detail": "Two choices: a button on the summary that opens a new private entry; or none.",
+      "detail": "Decided 2026-12-26: A, a button on the summary that opens a new private entry. The other was none.",
       "prompts": [
         "p17"
       ],
@@ -5216,10 +5216,16 @@
         },
         {
           "label": "'Write about this workout' from a finished workout",
-          "state": "remaining",
-          "blockedBy": [
-            "c-journal",
-            "c-journal-workout"
+          "state": "built",
+          "tests": [
+            {
+              "path": "mobile/test/features/journal/write_about_workout_test.dart",
+              "contains": "the button opens an empty private entry with the workout as "
+            },
+            {
+              "path": "mobile/integration_test/workout_write_about_test.dart",
+              "contains": "a finished workout is written about on the device"
+            }
           ]
         }
       ],

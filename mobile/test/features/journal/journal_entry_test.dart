@@ -128,5 +128,22 @@ void main() {
         'Tue, Nov 3 · Devotional',
       );
     });
+
+    test('about a workout, today and on an earlier day', () {
+      expect(
+        journalWhen(_entry(day: today, source: JournalSource.workout), today),
+        'Today · Workout',
+      );
+      expect(
+        journalWhen(
+          _entry(
+            day: const LocalDate(2026, 11, 3),
+            source: JournalSource.workout,
+          ),
+          today,
+        ),
+        'Tue, Nov 3 · Workout',
+      );
+    });
   });
 }
