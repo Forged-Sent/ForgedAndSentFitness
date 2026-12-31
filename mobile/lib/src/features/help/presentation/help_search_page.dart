@@ -59,6 +59,9 @@ class _HelpSearchPageState extends State<HelpSearchPage> {
     final note = FsText.bodySmall.copyWith(color: colors.textMuted);
     final typed = _query.trim().isNotEmpty;
     final results = HelpSearch.search(_query);
+    final correction = results.isEmpty
+        ? HelpSearch.suggestSpelling(_query)
+        : null;
 
     OutlineInputBorder border(Color color, double width) => OutlineInputBorder(
       borderRadius: BorderRadius.circular(FsRadius.base),
@@ -94,6 +97,17 @@ class _HelpSearchPageState extends State<HelpSearchPage> {
             style: FsText.body.copyWith(color: colors.text),
           ),
         ),
+        if (correction != null) ...[
+          const SizedBox(height: 8),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: FsButton.ghost(
+              label: 'Did you mean $correction?',
+              semanticLabel: 'Did you mean $correction?',
+              onPressed: () => _pick(correction),
+            ),
+          ),
+        ],
       ];
     } else {
       body = <Widget>[

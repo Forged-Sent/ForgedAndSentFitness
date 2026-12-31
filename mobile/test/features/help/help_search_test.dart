@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forged_and_sent/src/features/help/domain/help_catalog.dart';
 import 'package:forged_and_sent/src/features/help/domain/help_search.dart';
+import 'package:forged_and_sent/src/features/help/domain/spelling_fallback.dart';
 import 'package:forged_and_sent/src/features/help/domain/help_topic.dart';
 
 List<String> _ids(String query) => <String>[
@@ -8,6 +9,47 @@ List<String> _ids(String query) => <String>[
 ];
 
 void main() {
+  test('one unambiguous edit of a bundled keyword can be suggested', () {
+    for (final typo in ['jounral', 'jurnal', 'journnal', 'journel']) {
+      expect(HelpSearch.search(typo), isEmpty, reason: typo);
+      expect(HelpSearch.suggestSpelling(typo), 'journal', reason: typo);
+    }
+  });
+
+  test(
+    'short, malformed, unsupported and unrelated words have no suggestion',
+    () {
+      for (final query in [
+        'jour',
+        'journal',
+        'journa',
+        'jxxrnal',
+        'jounral notes',
+        'jounral!',
+        '12345',
+        '???',
+        'weighn',
+        'zqxvq',
+      ]) {
+        expect(HelpSearch.suggestSpelling(query), isNull, reason: query);
+      }
+    },
+  );
+
+  test(
+    'distinct nearby keywords are ambiguous but repeated keywords are not',
+    () {
+      expect(SpellingFallback(['planer', 'planes']).correct('planet'), isNull);
+      expect(
+        SpellingFallback(['planer', 'planer']).correct('planet'),
+        'planer',
+      );
+      expect(
+        SpellingFallback(['planer', 'planetary']).correct('planet'),
+        isNull,
+      );
+    },
+  );
   test('bundled answers state only what the app does', () {
     String answer(String id) =>
         helpTopics.firstWhere((HelpTopic topic) => topic.id == id).answer;

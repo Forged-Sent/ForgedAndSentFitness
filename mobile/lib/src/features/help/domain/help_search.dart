@@ -1,11 +1,20 @@
 import 'help_catalog.dart';
 import 'help_topic.dart';
+import 'spelling_fallback.dart';
 
 /// The help search: matches what he types against the bundled help. It runs
 /// on the phone, keeps nothing and sends nothing.
 abstract final class HelpSearch {
   /// The most answers one search shows.
   static const int maxResults = 6;
+
+  static final _spelling = SpellingFallback(
+    helpTopics.expand((topic) => topic.keywords.expand(_words)),
+  );
+
+  /// A suggestion to offer only when the regular search returned no answers.
+  static String? suggestSpelling(String query) =>
+      _spelling.correct(query.trim().toLowerCase());
 
   /// Words typed after this many characters are not read.
   static const int maxQueryLength = 80;

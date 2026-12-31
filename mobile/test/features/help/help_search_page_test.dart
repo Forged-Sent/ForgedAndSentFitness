@@ -61,6 +61,23 @@ String _typed(WidgetTester tester) =>
 void main() {
   setUpAll(loadAppFonts);
 
+  testWidgets('Help offers a typo correction and waits for Take me there', (
+    tester,
+  ) async {
+    await pumpApp(tester, size: const Size(320, 568), textScale: 2);
+    await _open(tester);
+    await _ask(tester, 'jounral');
+    final suggestion = find.bySemanticsLabel('Did you mean journal?');
+    expect(_typed(tester), 'jounral');
+    expect(_goButtons, findsNothing);
+    await tapVisible(tester, suggestion);
+    expect(_typed(tester), 'journal');
+    expect(find.byType(HelpSearchPage), findsOneWidget);
+    final next = find.byKey(HelpSearchPage.goKey('journal'));
+    await tapVisible(tester, next);
+    expect(find.byType(JournalPage), findsOneWidget);
+  });
+
   testWidgets('the search button opens a search with suggestions', (
     tester,
   ) async {
