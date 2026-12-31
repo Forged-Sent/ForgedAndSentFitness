@@ -1,0 +1,6 @@
+{
+  "row": "Today's remaining cards and boxes: proposed section of FNS-002",
+  "change": "Atlas c-today-habits implements Today-Q9 choice A. Today offers two private habit slots. Checks count in the member’s ring. Rename keeps the habit’s marks, and remove clears the slot and its marks. Today-Q4 choice A reserves mission completion for program boxes.",
+  "evidence": "All 1,543 Windows Flutter tests passed, including 28 focused cases covering Today taps, a SQLite close and reopen, the next day, rename and replacement, retry, owner isolation, redacted diagnostics and a 320×568 screen at 2× text with a simulated keyboard. All 12 Today goldens passed after updating only today_boxes_dark.png and today_boxes_light.png for the longer scroll extent. The program card pixels match in both themes after aligning their scroll positions. The owner-scoped AppSettings key requires no migration. Flutter analysis passed. Android and iOS runtime are unverified.",
+  "next": "Update the Today row, parity and Atlas c-today-habits together. Verify on Android and iOS."
+}

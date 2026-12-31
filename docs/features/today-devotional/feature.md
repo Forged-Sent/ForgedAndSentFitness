@@ -117,7 +117,7 @@ One deliberate difference: the prototype works out the day of the year from elap
 
 ## Proposed addition, written after the approval: Today's remaining cards and boxes
 
-**This section is not part of what the maintainer approved on 2026-11-19, and nothing in it is built.** It was drafted by Claude in the overnight run of 2026-12-06 with prompt P08's method, as his decision D4 of 2026-12-05 asks for the areas of the app that had no contract: a proposal whose open questions are decision records. It covers the Atlas item `c-today`, the cards and boxes on Today that S1 left out. It is **proposed** until he approves it, and each open question is decided only by its record. It changes nothing approved above; where a choice in a record would change an approved rule (the streak of Q6, or FNS-004's rule that the app stores nothing about his body), the record says so, and the change is made after his answer with prompt P18.
+**This section remains a proposal. The maintainer separately approved Your two under Today-Q9 A on 2026-12-26.** It was drafted by Claude in the overnight run of 2026-12-06 with prompt P08's method, as his decision D4 of 2026-12-05 asks for the areas of the app that had no contract: a proposal whose open questions are decision records. It covers the Atlas item `c-today`, the cards and boxes on Today that S1 left out. It is **proposed** until he approves it, and each open question is decided only by its record. It changes nothing approved above; where a choice in a record would change an approved rule (the streak of Q6, or FNS-004's rule that the app stores nothing about his body), the record says so, and the change is made after his answer with prompt P18.
 
 **Already decided, or proposed elsewhere, and not asked again here**
 
@@ -130,7 +130,9 @@ One deliberate difference: the prototype works out the day of the year from elap
 
 1. **The My Creed box** (the app labels it "My Mission", v254's name; the seed calls it "My Creed"). What it holds and where his creed is kept: **BLOCKED** on record `2026-12-06-today-my-creed`.
 2. **First orders.** Whether a new man sees a list of first steps, and what is on it: **BLOCKED** on record `2026-12-06-today-first-orders`.
-3. **"Your two" habits.** **BLOCKED** on record `2026-12-06-today-your-two-habits`.
+3. **Your two.** [Today-Q9 A](../../decisions/2026-12-06-today-your-two-habits.md) lets a member name up to two private habits below the program boxes. Checking or unchecking a named habit changes only his personal ring. A new local day starts unchecked. A rename keeps the checks. Removing a habit clears its name and daily marks, and a replacement starts fresh. A failed write leaves the previous state intact so he can try again.
+
+   **Local storage.** Each habit has a distinct identifier. The app keeps the two names and their checked dates together under an owner-specific key in the existing settings table. This uses the owner file's existing backup behavior. Neither names nor marks enter program events, streaks, daily completion, scores, logs, shared views or the outbox. The program tally is unchanged under the [full-day decision](../../decisions/2026-12-06-today-mission-complete.md).
 4. **The Stand Firm creed card.** Proposed: a card above Today's boxes, "The Stand Firm creed", with 1 Corinthians 16:13–14, read-only, counting nothing, under Q7 as a whole: the BSB by default, a BSB and ESV tab, and Crossway's notice wherever ESV text shows. Today only verse 13 is bundled, in ESV (`seed/esv-verses.json`); the BSB text of both verses and the ESV of verse 14 are a change to the bundled scripture files, taken from a published text and checked as the work board's row on checking bundled scripture asks, never typed or copied from the prototype, and counted in Q7's ESV limits. FNS-004 records that the workout prayer echoes the same verses, and the work board's "Scripture licence" row carries that echo.
 5. **The grace card.** **BLOCKED** on record `2026-12-06-today-grace-reset`.
 6. **Sitting out a week.** **BLOCKED** on record `2026-12-06-today-sit-out`.
@@ -152,7 +154,7 @@ Where a card above appears "on his Sabbath", that is the weekly rest day of his 
 
 **Failure and offline.** All local, as above. A box or a value that cannot be stored says "That did not save. Try again." and shows what is stored, as Today's boxes already do.
 
-**Not verified:** nothing in this section is built or run.
+**Verification.** The Your two tests in `mobile/test/features/today/your_two_test.dart` cover tapping through Today, reopening SQLite, changing dates, retrying writes, removing and replacing habits, owner separation and accessible controls. Android and iOS runtime are unverified. The other items remain separate work.
 
 ## Built after the approval: the streak line at the largest text sizes
 

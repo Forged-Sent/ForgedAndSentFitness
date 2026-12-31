@@ -1,0 +1,288 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/clock.dart';
+import '../../../core/local_date.dart';
+import '../../../design/fs_box_row.dart';
+import '../../../design/fs_button.dart';
+import '../../../design/fs_card.dart';
+import '../../../design/fs_colors.dart';
+import '../../../design/fs_dialog.dart';
+import '../../../design/fs_section_head.dart';
+import '../../../design/fs_text_area.dart';
+import '../../../design/fs_typography.dart';
+import '../domain/personal_habit.dart';
+import 'personal_habits_model.dart';
+
+const _saveFailure = 'That did not save. Try again.';
+
+class YourTwoCard extends ConsumerStatefulWidget {
+  const YourTwoCard({super.key, required this.day});
+
+  final LocalDate day;
+
+  @override
+  ConsumerState<YourTwoCard> createState() => _YourTwoCardState();
+}
+
+class _YourTwoCardState extends ConsumerState<YourTwoCard> {
+  bool _checking = false;
+  bool _failed = false;
+
+  Future<void> _check(
+    HabitSlot slot,
+    PersonalHabit habit, {
+    required bool checked,
+  }) async {
+    if (_checking) return;
+    final day = widget.day;
+    if (LocalDate.of(ref.read(clockProvider).now()) != day) {
+      ref.read(todayDateProvider.notifier).refresh();
+      return;
+    }
+    setState(() {
+      _checking = true;
+      _failed = false;
+    });
+    try {
+      await ref
+          .read(personalHabitsModelProvider)
+          .setChecked(slot, habit, day, checked: checked);
+    } on PersonalHabitStoreFailure {
+      if (mounted) setState(() => _failed = true);
+    } finally {
+      if (mounted) setState(() => _checking = false);
+    }
+  }
+
+  void _openEditor(HabitSlot slot, PersonalHabit? habit) {
+    final model = ref.read(personalHabitsModelProvider);
+    final saveName = model.nameEditor(slot, habit);
+    showFsDialog<void>(
+      context,
+      builder: (_) => _HabitEditor(
+        habit: habit,
+        onSave: saveName,
+        onRemove: habit == null ? null : () => model.remove(slot, habit),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = ref.watch(personalHabitsProvider);
+    final habits = state.asData?.value;
+    final colors = FsColors.of(context);
+    return FsCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const FsSectionHead(title: 'Your two'),
+          const SizedBox(height: FsSectionSpacing.rows),
+          if (habits != null) ...[
+            if (habits.count < HabitSlot.values.length) ...[
+              Text(
+                'Choose habits you want to build. For example, read ten pages.',
+                style: FsText.bodySmall.copyWith(color: colors.textMuted),
+              ),
+              const SizedBox(height: FsSectionSpacing.rows),
+            ],
+            if (_failed) ...[
+              const _HabitError(message: _saveFailure),
+              const SizedBox(height: FsSectionSpacing.rows),
+            ],
+            for (final slot in HabitSlot.values) ...[
+              if (slot != HabitSlot.first)
+                const SizedBox(height: FsSectionSpacing.rows),
+              if (habits[slot] case final habit?)
+                _habitRow(slot, habit)
+              else
+                FsButton.ghost(
+                  key: ValueKey('fs-add-habit-${slot.name}'),
+                  label: 'Add a habit',
+                  semanticLabel: 'Add habit ${slot.index + 1}',
+                  onPressed: _checking ? null : () => _openEditor(slot, null),
+                ),
+            ],
+          ] else if (state.hasError) ...[
+            const _HabitError(message: 'Your habits could not be loaded.'),
+            const SizedBox(height: FsSectionSpacing.rows),
+            FsButton.ghost(
+              label: 'Try again',
+              onPressed: () => ref.invalidate(personalHabitsProvider),
+            ),
+          ] else
+            const Text('Loading habits…'),
+        ],
+      ),
+    );
+  }
+
+  Widget _habitRow(HabitSlot slot, PersonalHabit habit) {
+    final checked = habit.checkedOn(widget.day);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        FsBoxRow(
+          key: ValueKey('fs-habit-box-${slot.name}'),
+          command: 'Habit ${slot.index + 1}',
+          title: habit.name,
+          subtitle: checked ? 'Done today' : 'Check when done',
+          checked: checked,
+          onTap: _checking
+              ? null
+              : () => _check(slot, habit, checked: !checked),
+        ),
+        const SizedBox(height: FsSectionSpacing.rows),
+        Align(
+          alignment: Alignment.centerRight,
+          child: FsButton.mini(
+            key: ValueKey('fs-edit-habit-${slot.name}'),
+            label: 'Edit',
+            semanticLabel: 'Edit ${habit.name}',
+            onPressed: _checking ? null : () => _openEditor(slot, habit),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _HabitEditor extends StatefulWidget {
+  const _HabitEditor({
+    required this.habit,
+    required this.onSave,
+    required this.onRemove,
+  });
+
+  final PersonalHabit? habit;
+  final Future<void> Function(String) onSave;
+  final Future<void> Function()? onRemove;
+
+  @override
+  State<_HabitEditor> createState() => _HabitEditorState();
+}
+
+class _HabitEditorState extends State<_HabitEditor> {
+  late final _name = TextEditingController(text: widget.habit?.name);
+  bool _saving = false;
+  bool _failed = false;
+  bool _confirmRemove = false;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit(Future<void> Function() action) async {
+    if (_saving) return;
+    setState(() {
+      _saving = true;
+      _failed = false;
+    });
+    try {
+      await action();
+      if (mounted) Navigator.of(context).pop();
+    } on PersonalHabitStoreFailure {
+      if (!mounted) return;
+      setState(() {
+        _saving = false;
+        _failed = true;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final remove = widget.onRemove;
+    return PopScope(
+      canPop: !_saving,
+      child: Padding(
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.viewInsetsOf(context).bottom,
+        ),
+        child: FsDialog(
+          title: _confirmRemove
+              ? 'Remove this habit?'
+              : widget.habit == null
+              ? 'Add a habit'
+              : 'Edit habit',
+          children: [
+            if (_confirmRemove)
+              const Text('This removes the habit and its past checks.')
+            else
+              FsTextArea(
+                key: const ValueKey('fs-habit-name'),
+                controller: _name,
+                semanticLabel: 'Habit name',
+                hint: 'Read ten pages',
+                minLines: 1,
+                maxLines: 3,
+                maxLength: maxHabitNameLength,
+                enabled: !_saving,
+                onChanged: (_) => setState(() {}),
+              ),
+            if (_failed) ...[
+              const SizedBox(height: FsSectionSpacing.rows),
+              const _HabitError(message: _saveFailure),
+            ],
+          ],
+          actions: [
+            if (_confirmRemove && remove != null)
+              FsButton(
+                key: const ValueKey('fs-confirm-remove-habit'),
+                label: 'Remove habit',
+                onPressed: _saving ? null : () => _submit(remove),
+              )
+            else
+              FsButton(
+                key: const ValueKey('fs-save-habit'),
+                label: 'Save habit',
+                onPressed: _saving || _name.text.trim().isEmpty
+                    ? null
+                    : () => _submit(() => widget.onSave(_name.text)),
+              ),
+            FsButton.ghost(
+              label: 'Cancel',
+              onPressed: _saving
+                  ? null
+                  : _confirmRemove
+                  ? () => setState(() {
+                      _confirmRemove = false;
+                      _failed = false;
+                    })
+                  : () => Navigator.of(context).pop(),
+            ),
+            if (remove != null && !_confirmRemove)
+              FsButton.ghost(
+                key: const ValueKey('fs-remove-habit'),
+                label: 'Remove habit',
+                onPressed: _saving
+                    ? null
+                    : () => setState(() {
+                        _confirmRemove = true;
+                        _failed = false;
+                      }),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _HabitError extends StatelessWidget {
+  const _HabitError({required this.message});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    liveRegion: true,
+    child: Text(
+      message,
+      style: FsText.bodySmall.copyWith(color: FsColors.of(context).danger),
+    ),
+  );
+}

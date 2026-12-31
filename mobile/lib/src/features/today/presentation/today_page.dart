@@ -15,7 +15,9 @@ import '../../../design/fs_tokens.dart';
 import '../../../design/fs_typography.dart';
 import '../domain/completion_event.dart';
 import '../domain/day_box.dart';
+import 'personal_habits_model.dart';
 import 'today_view_model.dart';
+import 'your_two_card.dart';
 
 /// What every screen says where nothing is kept after the app closes: the
 /// web preview, or a phone whose storage could not be opened.
@@ -62,6 +64,7 @@ class TodayPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final date = ref.watch(todayDateProvider);
     final state = ref.watch(todayViewModelProvider);
+    final habits = ref.watch(personalHabitsProvider).asData?.value;
     // While a new value is on its way (a box was just checked, or midnight
     // passed) the last one stays on screen instead of a loading card.
     final view = state.value;
@@ -97,7 +100,12 @@ class TodayPage extends ConsumerWidget {
             ),
           ],
         ),
-        if (view != null) _ProgressPanel(view: view),
+        if (view != null)
+          _ProgressPanel(
+            view: view,
+            personalDone: habits?.checkedOn(date) ?? 0,
+            personalTotal: habits?.count ?? 0,
+          ),
         Padding(
           padding: const EdgeInsets.fromLTRB(
             FsSpacing.page,
@@ -118,6 +126,16 @@ class TodayPage extends ConsumerWidget {
                 )
               : const _LoadingCard(),
         ),
+        if (view != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              FsSpacing.page,
+              0,
+              FsSpacing.page,
+              FsSpacing.pageBottom,
+            ),
+            child: YourTwoCard(day: date),
+          ),
       ],
     );
   }
@@ -127,12 +145,20 @@ class TodayPage extends ConsumerWidget {
 /// boxes and the streak. The prototype's `.ready`, without its week-points
 /// line: the app computes no totals (decision Q5).
 class _ProgressPanel extends StatelessWidget {
-  const _ProgressPanel({required this.view});
+  const _ProgressPanel({
+    required this.view,
+    required this.personalDone,
+    required this.personalTotal,
+  });
 
   final TodayView view;
+  final int personalDone;
+  final int personalTotal;
 
   @override
   Widget build(BuildContext context) {
+    final ringDone = view.doneCount + personalDone;
+    final ringTotal = view.total + personalTotal;
     final rows = <(String, String)>[
       for (final category in BoxCategory.values)
         (
@@ -153,11 +179,10 @@ class _ProgressPanel extends StatelessWidget {
         child: Row(
           children: <Widget>[
             FsProgressRing(
-              done: view.doneCount,
-              total: view.total,
+              done: ringDone,
+              total: ringTotal,
               caption: 'Boxes',
-              semanticLabel:
-                  '${view.doneCount} of ${view.total} boxes done today',
+              semanticLabel: '$ringDone of $ringTotal boxes done today',
             ),
             const SizedBox(width: 16),
             Expanded(
