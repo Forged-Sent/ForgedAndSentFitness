@@ -243,38 +243,99 @@ class _MyWorkouts extends ConsumerStatefulWidget {
 class _MyWorkoutsState extends ConsumerState<_MyWorkouts> {
   bool _busy = false;
   String? _error;
+  Object? _startRequest;
+  Object? _ownDialogRequest;
+  bool _savingStart = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!TickerMode.valuesOf(context).enabled ||
+        ModalRoute.isCurrentOf(context) == false) {
+      if (_startRequest != null && !_savingStart) _busy = false;
+      _startRequest = null;
+    }
+  }
+
+  bool _startIsCurrent(Object request, LocalStore owner) =>
+      mounted &&
+      identical(_startRequest, request) &&
+      identical(ref.read(localStoreProvider), owner) &&
+      TickerMode.valuesOf(context).enabled &&
+      ModalRoute.isCurrentOf(context) == true &&
+      !Navigator.of(context, rootNavigator: true).canPop();
+
   Future<void> _start() async {
-    if (_busy) return;
+    if (!mounted ||
+        _busy ||
+        !TickerMode.valuesOf(context).enabled ||
+        ModalRoute.isCurrentOf(context) != true ||
+        Navigator.of(context, rootNavigator: true).canPop())
+      return;
+    final request = Object();
+    _startRequest = request;
+    final root = Navigator.of(context, rootNavigator: true);
+    void watchRoot(Duration _) {
+      if (!mounted || !identical(_startRequest, request)) return;
+      if (!identical(_ownDialogRequest, request) && root.canPop()) {
+        _startRequest = null;
+        if (!_savingStart) setState(() => _busy = false);
+        return;
+      }
+      // Route transitions schedule their own frames; do not force frames
+      // merely to watch a read or save whose completion time is unknown.
+      WidgetsBinding.instance.addPostFrameCallback(watchRoot);
+    }
+
+    WidgetsBinding.instance.addPostFrameCallback(watchRoot);
     setState(() {
       _busy = true;
       _error = null;
     });
     final owner = ref.read(localStoreProvider);
+    var saving = false;
     try {
+      _ownDialogRequest = request;
       final name = await showFsDialog<String>(
         context,
-        builder: (_) => const _NameWorkout(),
+        builder: (_) =>
+            _OwnStartStoreDialog(store: owner, child: const _NameWorkout()),
       );
-      if (!mounted || name == null) return;
+      if (identical(_ownDialogRequest, request)) _ownDialogRequest = null;
+      if (!_startIsCurrent(request, owner) || name == null) return;
       final library = await ref.read(workoutLibraryProvider.future);
-      if (!mounted) return;
-      final amen = await showWorkoutPrayer(context, library.prayerLines);
-      if (!mounted || !amen) return;
+      if (!_startIsCurrent(request, owner)) return;
+      _ownDialogRequest = request;
+      final amen = await showFsDialog<bool>(
+        context,
+        builder: (_) => _OwnStartStoreDialog(
+          store: owner,
+          child: WorkoutPrayerDialog(lines: library.prayerLines),
+        ),
+      );
+      if (identical(_ownDialogRequest, request)) _ownDialogRequest = null;
+      if (!_startIsCurrent(request, owner) || amen != true) return;
+      saving = true;
+      _savingStart = true;
       final session = await ref
           .read(trainViewModelProvider.notifier)
           .startOwn(name, owner);
-      if (mounted && identical(ref.read(localStoreProvider), owner)) {
+      if (_startIsCurrent(request, owner)) {
         widget.onOpen(session.day, session.id);
       }
     } catch (_) {
-      if (mounted) {
+      if (_startIsCurrent(request, owner)) {
         setState(
           () => _error =
               'Could not open the workout. Check your workouts before trying again.',
         );
       }
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (identical(_ownDialogRequest, request)) _ownDialogRequest = null;
+      final ownsBusy = identical(_startRequest, request) || saving;
+      if (identical(_startRequest, request)) _startRequest = null;
+      if (saving) _savingStart = false;
+      if (mounted && ownsBusy) setState(() => _busy = false);
     }
   }
 
@@ -395,6 +456,28 @@ class _MyWorkoutsState extends ConsumerState<_MyWorkouts> {
         ),
       ],
     );
+  }
+}
+
+/// The dialog's text belongs to the store that opened it, even while covered.
+class _OwnStartStoreDialog extends ConsumerWidget {
+  const _OwnStartStoreDialog({required this.store, required this.child});
+  final LocalStore store;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (identical(ref.watch(localStoreProvider), store)) return child;
+    final route = ModalRoute.of(context);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (context.mounted &&
+          !identical(ref.read(localStoreProvider), store) &&
+          route != null &&
+          route.isActive) {
+        route.navigator?.removeRoute(route);
+      }
+    });
+    return const SizedBox.shrink();
   }
 }
 

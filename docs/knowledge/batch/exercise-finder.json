@@ -1,6 +1,6 @@
 {
   "row": "Workout",
-  "change": "In Add exercise, type pullup, pull-up or pull up to find the same library lift. An exact library name appears above the private option, which keeps its spelling and punctuation. Keyboard Search focuses the first available result without choosing it.",
-  "evidence": "add_exercise_test.dart checks bundled library identity, display name precedence, keyboard Search at large text, existing private names skipped for keyboard focus, alternate names, symbols, unavailable library and the spelling of saved private lifts.",
+  "change": "In Add exercise, type pullup, pull-up or pull up to find the same library lift. An exact library name appears above the private option, which keeps its spelling and punctuation. Keyboard Search focuses the first available result without choosing it. Leaving Train retires a pending own-workout start's navigation while a save already in progress can finish.",
+  "evidence": "add_exercise_test.dart checks bundled library identity, display name precedence, keyboard Search at large text, existing private names skipped for keyboard focus, alternate names, symbols, unavailable library and the spelling of saved private lifts. Held library and save tests cover leaving Train, preserving a journal draft, retry, avoiding duplicate starts and a covering root dialog. A store replacement test checks that a covered naming dialog is scrubbed and removed.",
   "next": "Check the exercise list with VoiceOver and TalkBack on phones."
 }

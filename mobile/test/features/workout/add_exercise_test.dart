@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -6,6 +7,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forged_and_sent/src/design/fs_chevron_row.dart';
 import 'package:forged_and_sent/src/app/local_store.dart';
+import 'package:forged_and_sent/src/app/forged_sent_app.dart';
+import 'package:forged_and_sent/src/core/clock.dart';
+import 'package:forged_and_sent/src/design/fs_hero_header.dart';
+import 'package:forged_and_sent/src/features/workout/data/workout_library.dart';
+import 'package:forged_and_sent/src/features/journal/presentation/journal_entry_page.dart';
 import 'package:forged_and_sent/src/app/open_local_store_native.dart';
 import 'package:forged_and_sent/src/core/local_date.dart';
 import 'package:forged_and_sent/src/design/fs_button.dart';
@@ -56,6 +62,35 @@ class _FailingPlanRepository extends TestWorkoutRepository {
     if (failPlanReads) throw StateError('The test refused this plan read.');
     return super.ensurePlan(ownerId, create);
   }
+}
+
+class _HeldOwnStart extends TestWorkoutRepository {
+  _HeldOwnStart(super.days);
+  Completer<void>? gate;
+  bool fail = false;
+  int attempts = 0;
+
+  @override
+  Future<WorkoutSession> startSession(NewSession session) async {
+    if (session.sessionType == ownWorkoutType) {
+      attempts++;
+      await gate?.future;
+      if (fail) throw StateError('Synthetic start failure');
+    }
+    return super.startSession(session);
+  }
+}
+
+LocalStore _heldStartStore(_HeldOwnStart workouts, TestDayRepository days) {
+  final base = testStore(days: days);
+  return LocalStore(
+    ownerId: base.ownerId,
+    days: days,
+    journal: base.journal,
+    settings: base.settings,
+    workouts: workouts,
+    close: base.close,
+  );
 }
 
 LocalStore _storeWithFailingPlan() {
@@ -142,6 +177,345 @@ Future<(AppHarness, int)> _withCurl(
 void main() {
   setUpAll(loadAppFonts);
   final library = loadBundledWorkoutLibrary();
+
+  Future<void> draftOnToday(WidgetTester tester) async {
+    await openTab(tester, 'Today');
+    await tapVisible(tester, heroButton(FsHeroActionKind.journal));
+    await typeInto(tester, entryBox, 'A private unsaved draft');
+  }
+
+  void expectDraft(WidgetTester tester) {
+    expect(find.byType(JournalEntryPage), findsOneWidget);
+    expect(
+      tester.widget<TextField>(entryBox).controller!.text,
+      'A private unsaved draft',
+    );
+  }
+
+  testWidgets('a slow library cannot open prayer after a tab detour', (
+    tester,
+  ) async {
+    final gate = Completer<WorkoutLibrary>();
+    addTearDown(() {
+      if (!gate.isCompleted) gate.complete(library);
+    });
+    final store = testStore();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          localStoreProvider.overrideWithValue(store),
+          clockProvider.overrideWithValue(TestClock(liftingEvening)),
+          workoutLibraryProvider.overrideWith((ref) => gate.future),
+        ],
+        child: const ForgedSentApp(mode: 'preview'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await openTab(tester, 'Train');
+    await tapVisible(tester, _key('fs-own-start'));
+    await _type(tester, _key('fs-own-name'), 'Garage session');
+    await tapVisible(tester, _key('fs-own-next'));
+    await openTab(tester, 'Today');
+    await openTab(tester, 'Train');
+    await draftOnToday(tester);
+    gate.complete(library);
+    await tester.pumpAndSettle();
+    expect(prayerAmenButton, findsNothing);
+    expectDraft(tester);
+  });
+
+  testWidgets('replacing the store scrubs the covered name dialog', (
+    tester,
+  ) async {
+    final first = testStore();
+    await pumpApp(tester, store: first, clock: TestClock(liftingEvening));
+    await openTab(tester, 'Train');
+    await tapVisible(tester, _key('fs-own-start'));
+    await _type(tester, _key('fs-own-name'), 'Private draft name');
+    final namingContext = tester.element(_key('fs-own-name'));
+    unawaited(
+      showDialog<void>(
+        context: namingContext,
+        useRootNavigator: true,
+        builder: (_) => const AlertDialog(title: Text('Covering dialog')),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await pumpApp(tester, store: testStore(), clock: TestClock(liftingEvening));
+    expect(find.text('Covering dialog'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey<String>('fs-own-name'), skipOffstage: false),
+      findsNothing,
+    );
+    Navigator.of(
+      tester.element(find.text('Covering dialog')),
+      rootNavigator: true,
+    ).pop();
+    await tester.pumpAndSettle();
+    expect(_key('fs-own-name'), findsNothing);
+  });
+
+  testWidgets('a transient root dialog retires a waiting library request', (
+    tester,
+  ) async {
+    final gate = Completer<WorkoutLibrary>();
+    addTearDown(() {
+      if (!gate.isCompleted) gate.complete(library);
+    });
+    final store = testStore();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          localStoreProvider.overrideWithValue(store),
+          clockProvider.overrideWithValue(TestClock(liftingEvening)),
+          workoutLibraryProvider.overrideWith((ref) => gate.future),
+        ],
+        child: const ForgedSentApp(mode: 'preview'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await openTab(tester, 'Train');
+    await tapVisible(tester, _key('fs-own-start'));
+    await _type(tester, _key('fs-own-name'), 'Garage session');
+    await tapVisible(tester, _key('fs-own-next'));
+    final trainContext = tester.element(_key('fs-own-start'));
+    unawaited(
+      showDialog<void>(
+        context: trainContext,
+        useRootNavigator: true,
+        builder: (_) => const AlertDialog(title: Text('Covering dialog')),
+      ),
+    );
+    await tester.pumpAndSettle();
+    Navigator.of(
+      tester.element(find.text('Covering dialog')),
+      rootNavigator: true,
+    ).pop();
+    await tester.pumpAndSettle();
+    gate.complete(library);
+    await tester.pumpAndSettle();
+    expect(prayerAmenButton, findsNothing);
+    expect(
+      await tester.runAsync(
+        () => store.workouts.watchSessionsOn(store.ownerId, _monday).first,
+      ),
+      isEmpty,
+    );
+  });
+
+  testWidgets('a transient root dialog retires navigation after a held save', (
+    tester,
+  ) async {
+    final days = TestDayRepository();
+    final workouts = _HeldOwnStart(days)..gate = Completer<void>();
+    addTearDown(() {
+      if (workouts.gate?.isCompleted == false) workouts.gate!.complete();
+    });
+    final store = _heldStartStore(workouts, days);
+    await pumpApp(tester, store: store, clock: TestClock(liftingEvening));
+    await openTab(tester, 'Train');
+    await tapVisible(tester, _key('fs-own-start'));
+    await _type(tester, _key('fs-own-name'), 'Garage session');
+    await tapVisible(tester, _key('fs-own-next'));
+    await tapVisible(tester, prayerAmenButton);
+    final trainContext = tester.element(_key('fs-own-start'));
+    unawaited(
+      showDialog<void>(
+        context: trainContext,
+        useRootNavigator: true,
+        builder: (_) => const AlertDialog(title: Text('Covering dialog')),
+      ),
+    );
+    await tester.pumpAndSettle();
+    Navigator.of(
+      tester.element(find.text('Covering dialog')),
+      rootNavigator: true,
+    ).pop();
+    await tester.pumpAndSettle();
+    workouts.gate!.complete();
+    await tester.pumpAndSettle();
+    expect(find.byType(WorkoutPage), findsNothing);
+    final sessions = await tester.runAsync(
+      () => store.workouts.watchSessionsOn(store.ownerId, _monday).first,
+    );
+    expect(sessions!.where((s) => s.isOwn), hasLength(1));
+    await tapVisible(tester, _key('fs-own-${sessions.first.id}'));
+    expect(find.text('GARAGE SESSION'), findsOneWidget);
+  });
+
+  testWidgets('a saved own workout cannot navigate over a journal draft', (
+    tester,
+  ) async {
+    final days = TestDayRepository();
+    final workouts = _HeldOwnStart(days)..gate = Completer<void>();
+    addTearDown(() {
+      if (workouts.gate?.isCompleted == false) workouts.gate!.complete();
+    });
+    final store = _heldStartStore(workouts, days);
+    await pumpApp(tester, store: store, clock: TestClock(liftingEvening));
+    await openTab(tester, 'Train');
+    await tapVisible(tester, _key('fs-own-start'));
+    await _type(tester, _key('fs-own-name'), 'Garage session');
+    await tapVisible(tester, _key('fs-own-next'));
+    await tapVisible(tester, prayerAmenButton);
+    expect(workouts.attempts, 1);
+    await openTab(tester, 'Today');
+    await openTab(tester, 'Train');
+    expect(tester.widget<FsButton>(_key('fs-own-start')).onPressed, isNull);
+    await draftOnToday(tester);
+    workouts.gate!.complete();
+    await tester.pumpAndSettle();
+    expectDraft(tester);
+    final sessions = await tester.runAsync(
+      () => store.workouts.watchSessionsOn(store.ownerId, _monday).first,
+    );
+    expect(sessions!.where((s) => s.isOwn), hasLength(1));
+    await openTab(tester, 'Train');
+    await tapVisible(tester, _key('fs-own-${sessions.first.id}'));
+    expect(find.text('GARAGE SESSION'), findsOneWidget);
+  });
+
+  testWidgets('returning to Train does not revive an earlier library request', (
+    tester,
+  ) async {
+    final gate = Completer<WorkoutLibrary>();
+    addTearDown(() {
+      if (!gate.isCompleted) gate.complete(library);
+    });
+    final store = testStore();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          localStoreProvider.overrideWithValue(store),
+          clockProvider.overrideWithValue(TestClock(liftingEvening)),
+          workoutLibraryProvider.overrideWith((ref) => gate.future),
+        ],
+        child: const ForgedSentApp(mode: 'preview'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await openTab(tester, 'Train');
+    await tapVisible(tester, _key('fs-own-start'));
+    await _type(tester, _key('fs-own-name'), 'Garage session');
+    await tapVisible(tester, _key('fs-own-next'));
+    await openTab(tester, 'Today');
+    await openTab(tester, 'Train');
+    gate.complete(library);
+    await tester.pumpAndSettle();
+    expect(prayerAmenButton, findsNothing);
+    expect(tester.widget<FsButton>(_key('fs-own-start')).onPressed, isNotNull);
+    expect(
+      await tester.runAsync(
+        () => store.workouts.watchSessionsOn(store.ownerId, _monday).first,
+      ),
+      isEmpty,
+    );
+  });
+
+  testWidgets('a canceled library wait can be retried before it finishes', (
+    tester,
+  ) async {
+    final gate = Completer<WorkoutLibrary>();
+    addTearDown(() {
+      if (!gate.isCompleted) gate.complete(library);
+    });
+    final store = testStore();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          localStoreProvider.overrideWithValue(store),
+          clockProvider.overrideWithValue(TestClock(liftingEvening)),
+          workoutLibraryProvider.overrideWith((ref) => gate.future),
+        ],
+        child: const ForgedSentApp(mode: 'preview'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await openTab(tester, 'Train');
+    await tapVisible(tester, _key('fs-own-start'));
+    await _type(tester, _key('fs-own-name'), 'First request');
+    await tapVisible(tester, _key('fs-own-next'));
+    await openTab(tester, 'Today');
+    await openTab(tester, 'Train');
+    await tapVisible(tester, _key('fs-own-start'));
+    await _type(tester, _key('fs-own-name'), 'Second request');
+    await tapVisible(tester, _key('fs-own-next'));
+    gate.complete(library);
+    await tester.pumpAndSettle();
+    expect(prayerAmenButton, findsOneWidget);
+    await tapVisible(tester, prayerAmenButton);
+    expect(find.text('SECOND REQUEST'), findsOneWidget);
+    final sessions = await tester.runAsync(
+      () => store.workouts.watchSessionsOn(store.ownerId, _monday).first,
+    );
+    expect(sessions!.where((s) => s.isOwn), hasLength(1));
+    expect(sessions.single.title, 'Second request');
+  });
+
+  testWidgets('a late failed start keeps the draft and permits retry', (
+    tester,
+  ) async {
+    final days = TestDayRepository();
+    final workouts = _HeldOwnStart(days)
+      ..gate = Completer<void>()
+      ..fail = true;
+    addTearDown(() {
+      if (workouts.gate?.isCompleted == false) workouts.gate!.complete();
+    });
+    final store = _heldStartStore(workouts, days);
+    await pumpApp(tester, store: store, clock: TestClock(liftingEvening));
+    await openTab(tester, 'Train');
+    await tapVisible(tester, _key('fs-own-start'));
+    await _type(tester, _key('fs-own-name'), 'Garage session');
+    await tapVisible(tester, _key('fs-own-next'));
+    await tapVisible(tester, prayerAmenButton);
+    await draftOnToday(tester);
+    workouts.gate!.complete();
+    await tester.pumpAndSettle();
+    expectDraft(tester);
+    expect(
+      find.text(
+        'Could not open the workout. Check your workouts before trying again.',
+      ),
+      findsNothing,
+    );
+    workouts.fail = false;
+    workouts.gate = null;
+    await openTab(tester, 'Train');
+    await tapVisible(tester, _key('fs-own-start'));
+    await _type(tester, _key('fs-own-name'), 'Garage session');
+    await tapVisible(tester, _key('fs-own-next'));
+    await tapVisible(tester, prayerAmenButton);
+    expect(find.text('GARAGE SESSION'), findsOneWidget);
+    expect(workouts.attempts, 2);
+  });
+
+  testWidgets('a start that fails on Train says so and can be retried', (
+    tester,
+  ) async {
+    final days = TestDayRepository();
+    final workouts = _HeldOwnStart(days)..fail = true;
+    final store = _heldStartStore(workouts, days);
+    await pumpApp(tester, store: store, clock: TestClock(liftingEvening));
+    await openTab(tester, 'Train');
+    await tapVisible(tester, _key('fs-own-start'));
+    await _type(tester, _key('fs-own-name'), 'Garage session');
+    await tapVisible(tester, _key('fs-own-next'));
+    await tapVisible(tester, prayerAmenButton);
+    expect(
+      find.text(
+        'Could not open the workout. Check your workouts before trying again.',
+      ),
+      findsOneWidget,
+    );
+    workouts.fail = false;
+    await tapVisible(tester, _key('fs-own-start'));
+    await _type(tester, _key('fs-own-name'), 'Garage session');
+    await tapVisible(tester, _key('fs-own-next'));
+    await tapVisible(tester, prayerAmenButton);
+    expect(find.text('GARAGE SESSION'), findsOneWidget);
+    expect(workouts.attempts, 2);
+  });
 
   List<ExerciseChoice> choicesFor(
     String equipment, {
