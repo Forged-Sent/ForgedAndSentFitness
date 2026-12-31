@@ -371,7 +371,16 @@ final personalRecordsProvider = FutureProvider.autoDispose
       final store = ref.watch(localStoreProvider);
       final id = key.sessionId;
       if (id == null) return const <String, PersonalRecord>{};
-      final session = await ref.watch(sessionByIdProvider(id).future);
+      // A different finished session can change this day's volume without
+      // changing the selected session itself.
+      final sessions = await ref.watch(sessionsOnDayProvider(key.day).future);
+      WorkoutSession? session;
+      for (final candidate in sessions) {
+        if (candidate.id == id) {
+          session = candidate;
+          break;
+        }
+      }
       if (session == null ||
           session.ownerId != store.ownerId ||
           session.day != key.day ||
