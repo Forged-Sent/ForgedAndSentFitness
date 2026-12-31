@@ -90,9 +90,11 @@ class _ExerciseFrame extends StatelessWidget {
     required this.name,
     required this.prescription,
     this.supersetLabel,
+    this.headingKey,
     this.children = const <Widget>[],
   });
 
+  final GlobalKey? headingKey;
   final String name;
   final String prescription;
 
@@ -115,65 +117,74 @@ class _ExerciseFrame extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
             // One stop for a screen reader: the exercise and what to do.
-            Semantics(
-              container: true,
-              header: true,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  if (supersetLabel == null)
-                    Text(
-                      name,
-                      style: FsWorkoutText.exerciseName.copyWith(
-                        color: colors.text,
-                      ),
-                    )
-                  else
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        DecoratedBox(
-                          decoration: BoxDecoration(
-                            border: Border.all(color: colors.accent),
-                            borderRadius: BorderRadius.circular(FsRadius.base),
-                          ),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 6,
-                              vertical: 2,
+            Focus(
+              debugLabel: headingKey == null ? null : 'Selected lift heading',
+              canRequestFocus: headingKey != null,
+              skipTraversal: true,
+              includeSemantics: headingKey != null,
+              child: Semantics(
+                key: headingKey,
+                container: true,
+                header: true,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    if (supersetLabel == null)
+                      Text(
+                        name,
+                        style: FsWorkoutText.exerciseName.copyWith(
+                          color: colors.text,
+                        ),
+                      )
+                    else
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          DecoratedBox(
+                            decoration: BoxDecoration(
+                              border: Border.all(color: colors.accent),
+                              borderRadius: BorderRadius.circular(
+                                FsRadius.base,
+                              ),
                             ),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 2,
+                              ),
+                              child: Text(
+                                supersetLabel!,
+                                key: ValueKey<String>(
+                                  'fs-superset-label-$supersetLabel',
+                                ),
+                                semanticsLabel: 'Superset $supersetLabel',
+                                style: FsWorkoutText.setLabel.copyWith(
+                                  color: colors.accent,
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
                             child: Text(
-                              supersetLabel!,
-                              key: ValueKey<String>(
-                                'fs-superset-label-$supersetLabel',
-                              ),
-                              semanticsLabel: 'Superset $supersetLabel',
-                              style: FsWorkoutText.setLabel.copyWith(
-                                color: colors.accent,
+                              name,
+                              style: FsWorkoutText.exerciseName.copyWith(
+                                color: colors.text,
                               ),
                             ),
                           ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            name,
-                            style: FsWorkoutText.exerciseName.copyWith(
-                              color: colors.text,
-                            ),
-                          ),
-                        ),
-                      ],
+                        ],
+                      ),
+                    const SizedBox(height: 2),
+                    Text(
+                      prescription,
+                      style: FsWorkoutText.prescription.copyWith(
+                        color: colors.accent,
+                      ),
                     ),
-                  const SizedBox(height: 2),
-                  Text(
-                    prescription,
-                    style: FsWorkoutText.prescription.copyWith(
-                      color: colors.accent,
-                    ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
             ...children,
@@ -279,6 +290,9 @@ class _LiveExercise extends StatelessWidget {
     final last = exercise.measure == SetMeasure.reps ? lastTime : null;
 
     return _ExerciseFrame(
+      headingKey: target?.lift == true && target?.id == exercise.id
+          ? target?.label
+          : null,
       name: exercise.name,
       prescription: exercise.prescription,
       supersetLabel: supersetLabel,
@@ -351,7 +365,8 @@ class _LiveExercise extends StatelessWidget {
                 // keyboard focus and no screen-reader action.
                 removing: removing.contains(exercise.sets[i].id),
                 child: _SetRow(
-                  marker: target?.id == exercise.sets[i].id
+                  marker:
+                      target?.lift == false && target?.id == exercise.sets[i].id
                       ? target?.label
                       : null,
                   exerciseIndex: index,
@@ -578,7 +593,8 @@ class _LastTimeLine extends StatelessWidget {
 /// seconds, a box for the weight where the lift takes one, and a mark that
 /// fills once the set is logged. The prototype's `.setrow`.
 class _SetTarget {
-  _SetTarget(this.id);
+  _SetTarget(this.id, {this.lift = false});
+  final bool lift;
   final String id;
   final GlobalKey label = GlobalKey();
 }

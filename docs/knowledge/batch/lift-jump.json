@@ -1,0 +1,6 @@
+{
+  "row": "S3 Workout logging",
+  "change": "Go to lift opens a numbered list in the current session. It keeps duplicate lift names distinguishable and focuses the chosen heading without opening the keyboard. The shortcut fits beside the clock when there is room. Fix it accounts for a late change to the measured height of preceding rows.",
+  "evidence": "workout_page_test.dart covers reordering, a superset, store changes, navigation, cancelling and interrupting scroll motion. The 320×568 layout passed at 3.12×. Four visual comparisons changed only between x=208 and 374 and y=104 and 149 in the clock bar. In the combined preview the first required field was hidden under the header. Two regressions reproduced, then all ten Fix it checks passed.",
+  "next": "Check spoken focus with TalkBack and VoiceOver on phones."
+}

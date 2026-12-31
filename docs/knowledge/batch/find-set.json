@@ -1,5 +1,5 @@
 {
-  "row": "Workout",
+  "row": "S3 Workout logging",
   "change": "Tap Fix it on the Finish check to see the first incomplete set, including a warm-up or a set in a superset. Dismissing the question leaves the page in place. Switching stores clears old rows and Finish actions.",
   "evidence": "workout_page_test.dart and train_finish_or_discard_test.dart cover required fields, the keyboard staying closed, large text, delayed reads, navigation and store replacement.",
   "next": "Verify scrolling and spoken focus on Android and iPhone hardware."

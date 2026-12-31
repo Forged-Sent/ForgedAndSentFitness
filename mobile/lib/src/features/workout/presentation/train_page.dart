@@ -1,4 +1,6 @@
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart' show FocusSemanticEvent;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/local_store.dart';
@@ -185,6 +187,7 @@ class TrainPage extends ConsumerWidget {
                       _OtherDaysCard(
                         key: const ValueKey<String>('fs-train-earlier'),
                         title: 'Earlier days',
+                        indexMonths: true,
                         days: view.earlier,
                         rowKey: 'fs-earlier-workout',
                         onOpenSession: goSession,
@@ -843,9 +846,10 @@ class _WeekCardState extends ConsumerState<_WeekCard> {
 /// "Earlier days" or "Later days": each day outside this week that holds a
 /// workout, oldest first, and under it each of its workouts, opened by its
 /// id (F39, the maintainer's decision D12).
-class _OtherDaysCard extends StatelessWidget {
+class _OtherDaysCard extends ConsumerStatefulWidget {
   const _OtherDaysCard({
     super.key,
+    this.indexMonths = false,
     required this.title,
     required this.days,
     required this.rowKey,
@@ -855,6 +859,7 @@ class _OtherDaysCard extends StatelessWidget {
 
   final String title;
   final List<TrainDay> days;
+  final bool indexMonths;
   final String rowKey;
   final void Function(LocalDate day, String sessionId) onOpenSession;
 
@@ -862,18 +867,128 @@ class _OtherDaysCard extends StatelessWidget {
   final String? discarding;
 
   @override
+  ConsumerState<_OtherDaysCard> createState() => _OtherDaysCardState();
+}
+
+class _OtherDaysCardState extends ConsumerState<_OtherDaysCard> {
+  LocalStore? _owner;
+  Object? _menu;
+  (int, int)? _landing;
+  final _heading = GlobalKey();
+
+  bool _active(LocalStore store) =>
+      mounted &&
+      identical(store, ref.read(localStoreProvider)) &&
+      TickerMode.valuesOf(context).enabled &&
+      ModalRoute.isCurrentOf(context) != false;
+
+  void _choose(LocalStore store, Object menu, (int, int) month) {
+    if (!_active(store) || !identical(menu, _menu)) return;
+    if (!widget.days.any((day) => (day.date.year, day.date.month) == month)) {
+      return;
+    }
+    setState(() {
+      _menu = null;
+      _landing = month;
+    });
+    // Collapsing the index changes the scroll extent. Use the heading's
+    // actual position after layout, including at large accessibility sizes.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!_active(store) || _landing != month || _menu != null) return;
+      final target = _heading.currentContext;
+      if (target == null) return;
+      final focus = Focus.of(target)..requestFocus();
+      Scrollable.ensureVisible(target);
+      if (kIsWeb ||
+          (defaultTargetPlatform != TargetPlatform.android &&
+              defaultTargetPlatform != TargetPlatform.iOS)) {
+        return;
+      }
+      // Only on an explicit jump, after the heading has reached the viewport.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (_active(store) &&
+            _landing == month &&
+            identical(_heading.currentContext, target) &&
+            focus.hasPrimaryFocus) {
+          target.findRenderObject()?.sendSemanticsEvent(
+            const FocusSemanticEvent(),
+          );
+        }
+      });
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final store = ref.watch(localStoreProvider);
     final colors = FsColors.of(context);
+    final days = widget.days;
+    final rowKey = widget.rowKey;
+    final discarding = widget.discarding;
+    final onOpenSession = widget.onOpenSession;
+    // D12 lists all saved days, oldest first. Index only months with rows.
+    final starts = <(int, int), LocalDate>{};
+    if (widget.indexMonths) {
+      for (final day in days) {
+        final date = day.date;
+        starts.putIfAbsent((date.year, date.month), () => date);
+      }
+    }
+    if (!identical(store, _owner) || !_active(store) || starts.length < 2) {
+      _owner = store;
+      _menu = null;
+      _landing = null;
+    }
+    final menu = _menu;
     return FsCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          FsSectionHead(title: title),
+          FsSectionHead(title: widget.title),
+          if (starts.length > 1) ...[
+            const SizedBox(height: FsSpacing.block),
+            FsButton.ghost(
+              key: const ValueKey('fs-history-months'),
+              label: menu == null ? 'Go to month' : 'Cancel',
+              onPressed: () {
+                if (!_active(store) || !identical(menu, _menu)) return;
+                setState(() {
+                  _landing = null;
+                  _menu = menu == null ? Object() : null;
+                });
+              },
+            ),
+            if (menu != null) ...[
+              const SizedBox(height: FsSpacing.heroGap),
+              Wrap(
+                spacing: FsSpacing.heroGap,
+                runSpacing: FsSpacing.heroGap,
+                children: [
+                  for (final date in starts.values.toList().reversed)
+                    FsButton.mini(
+                      key: ValueKey((date.year, date.month)),
+                      label: monthAndYear(date),
+                      onPressed: () =>
+                          _choose(store, menu, (date.year, date.month)),
+                    ),
+                ],
+              ),
+            ],
+          ],
           for (final day in days) ...<Widget>[
             const SizedBox(height: 12),
-            Text(
-              heroDateLine(day.date),
-              style: FsText.bodySmall.copyWith(color: colors.textMuted),
+            Focus(
+              skipTraversal: true,
+              child: Semantics(
+                header: true,
+                key: day.date == starts[_landing] ? _heading : null,
+                child: Text(
+                  widget.indexMonths
+                      ? '${heroDateLine(day.date)}, ${day.date.year}'
+                      : heroDateLine(day.date),
+                  style: FsText.bodySmall.copyWith(color: colors.textMuted),
+                ),
+              ),
             ),
             for (final session in day.sessions) ...<Widget>[
               const SizedBox(height: 8),

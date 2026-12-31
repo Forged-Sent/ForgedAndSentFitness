@@ -1,10 +1,12 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart' show ValueListenable;
+import 'package:flutter/foundation.dart'
+    show ValueListenable, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart'
     show RenderAbstractViewport, RenderProxyBox;
-import 'package:flutter/semantics.dart' show CustomSemanticsAction;
+import 'package:flutter/semantics.dart'
+    show CustomSemanticsAction, FocusSemanticEvent;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/local_store.dart';
@@ -13,6 +15,7 @@ import '../../../core/date_text.dart';
 import '../../../core/local_date.dart';
 import '../../../core/time_text.dart';
 import '../../../design/fs_button.dart';
+import '../../../design/fs_chevron_row.dart';
 import '../../../design/fs_colors.dart';
 import '../../../design/fs_dialog.dart';
 import '../../../design/fs_label_caps.dart';
@@ -283,16 +286,18 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
   _SetTarget? _target;
   void Function(Duration)? _afterFeed;
 
-  void _revealCorrection(
+  void _revealTarget(
     _SetTarget target,
     String sessionId,
-    LocalStore store,
-  ) {
+    LocalStore store, {
+    double? selectedAt,
+  }) {
     var remaining = 300;
+    var aligned = false;
     bool? forward;
     var reversed = false;
     WorkoutSession? checked;
-    double? lastOffset;
+    double? lastOffset = selectedAt;
     void advance(Duration _) {
       if (!mounted ||
           !_onScreen ||
@@ -310,7 +315,11 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
           session.finished ||
           session.ownerId != store.ownerId)
         return;
-      if (!identical(session, checked)) {
+      if (target.lift &&
+          !session.exercises.any((exercise) => exercise.id == target.id)) {
+        return;
+      }
+      if (!target.lift && !identical(session, checked)) {
         final fixes = checkBeforeFinish(session).fixes;
         if (!fixes.any((issue) => issue.setId == target.id)) {
           // Finish read the stored changes directly. Resume on a fresh
@@ -325,9 +334,48 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
       if (position.isScrollingNotifier.value ||
           (lastOffset != null && (position.pixels - lastOffset!).abs() > 1))
         return;
-      final marker = target.label.currentContext?.findRenderObject();
+      final heading = target.label.currentContext;
+      final marker = heading?.findRenderObject();
       if (marker != null && marker.attached) {
         unawaited(position.ensureVisible(marker, alignment: 0.4));
+        // Revealing a lazy child can build earlier rows of a different
+        // height. Align once more after layout unless he has scrolled away.
+        if (!aligned) {
+          aligned = true;
+          lastOffset = position.pixels;
+          WidgetsBinding.instance
+            ..addPostFrameCallback(advance)
+            ..ensureVisualUpdate();
+          return;
+        }
+        if (target.lift && heading != null) {
+          final focus = Focus.of(heading)..requestFocus();
+          if (!kIsWeb &&
+              (defaultTargetPlatform == TargetPlatform.android ||
+                  defaultTargetPlatform == TargetPlatform.iOS)) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted &&
+                  _onScreen &&
+                  identical(_target, target) &&
+                  identical(ref.read(localStoreProvider), store) &&
+                  focus.hasPrimaryFocus &&
+                  marker.attached) {
+                marker.sendSemanticsEvent(const FocusSemanticEvent());
+              }
+            });
+          }
+        }
+        return;
+      }
+      if (target.lift && forward == null && position.extentBefore > 0) {
+        // A lazy viewport can underestimate its end. For an unbuilt lift,
+        // start at the known beginning instead of guessing its direction.
+        forward = true;
+        position.jumpTo(position.minScrollExtent);
+        lastOffset = position.minScrollExtent;
+        WidgetsBinding.instance
+          ..addPostFrameCallback(advance)
+          ..ensureVisualUpdate();
         return;
       }
       forward ??= position.extentBefore < position.extentAfter;
@@ -351,6 +399,103 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
     }
 
     WidgetsBinding.instance.addPostFrameCallback(advance);
+  }
+
+  ModalRoute<dynamic>? _liftPickerRoute;
+  bool _pickingLift = false;
+
+  void _retireLiftPicker() {
+    final route = _liftPickerRoute;
+    if (route == null) return;
+    _liftPickerRoute = null;
+    WidgetsBinding.instance
+      ..addPostFrameCallback((_) {
+        if (route.isActive) route.navigator?.removeRoute(route);
+      })
+      ..ensureVisualUpdate();
+  }
+
+  bool _canJump(WorkoutSession session) =>
+      mounted &&
+      identical(widget.store, ref.read(localStoreProvider)) &&
+      _shown == session.id &&
+      _session?.id == session.id &&
+      _session?.finished == false &&
+      !_busy &&
+      !_reordering;
+
+  Future<void> _goToLift(WorkoutSession session) async {
+    if (_pickingLift || !_onScreen || !_canJump(session)) return;
+    _pickingLift = true;
+    FocusManager.instance.primaryFocus?.unfocus();
+    final store = widget.store;
+    final provider = workoutViewModelProvider(_key);
+    double? selectedAt;
+    final id = await showFsDialog<String>(
+      context,
+      builder: (_) => Consumer(
+        builder: (dialog, dialogRef, _) {
+          _liftPickerRoute = ModalRoute.of(dialog);
+          final currentStore = dialogRef.watch(localStoreProvider);
+          final current = dialogRef.watch(provider).value?.session;
+          if (!mounted ||
+              !_pickingLift ||
+              _shown != session.id ||
+              !identical(store, currentStore) ||
+              current?.id != session.id ||
+              current?.finished != false) {
+            _retireLiftPicker();
+            return const SizedBox.shrink();
+          }
+          void answer(String? exerciseId) {
+            if (dialog.mounted &&
+                ModalRoute.isCurrentOf(dialog) == true &&
+                _canJump(session)) {
+              if (exerciseId != null && _scroll.hasClients) {
+                final position = _scroll.position;
+                // Stop motion already in progress at selection. The reveal
+                // still yields to scrolling that starts after this tap.
+                position.jumpTo(position.pixels);
+                selectedAt = position.pixels;
+              }
+              Navigator.of(dialog).pop(exerciseId);
+            }
+          }
+
+          final lifts = current!.exercises;
+          return FsDialog(
+            title: 'Go to lift',
+            actions: const [],
+            children: [
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: FsButton.ghost(
+                  label: 'Cancel',
+                  onPressed: () => answer(null),
+                ),
+              ),
+              for (var i = 0; i < lifts.length; i++)
+                FsChevronRow(
+                  key: ValueKey('fs-jump-lift-${lifts[i].id}'),
+                  title: lifts[i].name,
+                  subtitle: 'Lift ${i + 1} of ${lifts.length}',
+                  mark: FsRowMark.chevron,
+                  onTap: () => answer(lifts[i].id),
+                ),
+            ],
+          );
+        },
+      ),
+    );
+    _pickingLift = false;
+    _liftPickerRoute = null;
+    if (id == null || !_canJump(session)) return;
+    final target = _SetTarget(id, lift: true);
+    setState(() {
+      _afterFeed = null;
+      _target = target;
+    });
+    _revealTarget(target, session.id, store, selectedAt: selectedAt);
   }
 
   /// True while he puts the exercises in another order: the exercises are
@@ -415,6 +560,16 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
   /// place of standing fixed above it.
   bool _topScrolls = false;
 
+  bool _editingSet = false;
+
+  void _updateInputFocus() {
+    final focused = FocusManager.instance.primaryFocus?.context;
+    final editing =
+        focused?.findAncestorStateOfType<_WorkoutPageState>() == this &&
+        focused?.findAncestorStateOfType<EditableTextState>() != null;
+    if (editing != _editingSet) setState(() => _editingSet = editing);
+  }
+
   /// When the phone puts the app in the background it may stop it at any
   /// moment. Every change is already on its way to the store; this waits
   /// for the last of them.
@@ -435,6 +590,7 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
   @override
   void initState() {
     super.initState();
+    FocusManager.instance.addListener(_updateInputFocus);
     _openedOn = ref.read(todayDateProvider);
     _writes = ref.read(workoutWritesProvider);
     _writes.picks.addListener(_picksChanged);
@@ -476,6 +632,7 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
   /// The workout the page showed is gone, and everything the page knew of it
   /// goes with it: another takes its place with nothing of it to say.
   void _releaseSession() {
+    _retireLiftPicker();
     _shown = null;
     _drawn = null;
     _target = null;
@@ -638,6 +795,8 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
 
   @override
   void dispose() {
+    FocusManager.instance.removeListener(_updateInputFocus);
+    _retireLiftPicker();
     // What this page said did not save is forgotten as he leaves it. What
     // failed in the moment he left, or while the line that says so was out
     // of his sight, is not.
@@ -1205,8 +1364,7 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
         _needsFixing = <String>{for (final issue in check.fixes) issue.setId};
         _target = fix == true ? _SetTarget(check.fixes.first.setId) : null;
       });
-      if (_target case final target?)
-        _revealCorrection(target, tappedOn, store);
+      if (_target case final target?) _revealTarget(target, tappedOn, store);
       return;
     }
     if (check.uncounted.isNotEmpty) {
@@ -1706,23 +1864,73 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
     // above it. The scroll view and its list of rows stay the same widgets
     // in the same place, so every row keeps its boxes, and the box he is
     // in its keyboard.
-    final top = <Widget>[
-      bar,
-      if (session != null)
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            FsSpacing.page,
-            8,
-            FsSpacing.page,
-            4,
-          ),
-          child: _ClockBar(session: session),
-        ),
-    ];
-
+    final hasJump =
+        view.live &&
+        session != null &&
+        session.exercises.length > 1 &&
+        !_editingSet &&
+        !reordering;
+    final action = hasJump && MediaQuery.viewInsetsOf(context).bottom == 0
+        ? FsButton.mini(
+            key: const ValueKey<String>('fs-go-to-lift'),
+            label: 'Go to lift',
+            onPressed: _busy ? null : () => _goToLift(session),
+          )
+        : null;
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints page) {
         _checkTold();
+        // Keep the first exercise and its rest controls in reach. At larger
+        // text sizes give the clock the full line and measure a separate slot.
+        final scaler = MediaQuery.textScalerOf(context);
+        final inline =
+            hasJump &&
+            page.maxWidth - 2 * FsSpacing.page >= 20 * scaler.scale(16);
+        final top = <Widget>[
+          bar,
+          if (session != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                FsSpacing.page,
+                8,
+                FsSpacing.page,
+                4,
+              ),
+              child: Row(
+                children: [
+                  Expanded(child: _ClockBar(session: session)),
+                  if (inline && action != null) ...[
+                    const SizedBox(width: FsSpacing.block),
+                    action,
+                  ],
+                ],
+              ),
+            ),
+        ];
+        final jumpHeight = hasJump && !inline
+            ? (scaler.scale(FsText.buttonMini.fontSize!) *
+                          FsText.buttonMini.height! +
+                      16)
+                  .clamp(FsSizes.miniButtonHeight + 4, double.infinity)
+                  .ceilToDouble()
+            : 0.0;
+        final jump = jumpHeight > 0
+            ? SizedBox(
+                height: jumpHeight,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    FsSpacing.page,
+                    0,
+                    FsSpacing.page,
+                    4,
+                  ),
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: action,
+                  ),
+                ),
+              )
+            : null;
         final boxHeight = FsNumberField.heightOf(context);
         final measuredFor = (
           page.maxWidth,
@@ -1730,16 +1938,27 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
           MediaQuery.boldTextOf(context),
         );
         final known = _topMeasuredFor == measuredFor && _topHeight != null;
-        final topScrolls = !known || page.maxHeight - _topHeight! < boxHeight;
+        final topScrolls =
+            !known || page.maxHeight - _topHeight! - jumpHeight < boxHeight;
         // Only a page that had its top fixed and now has too little room,
         // not one that does not know its top's height yet.
         if (known && topScrolls && !_topScrolls) _showTheBoxHeTypesIn();
         _topScrolls = topScrolls;
+        // In a short window the controls and rows share the viewport. Keep
+        // the shortcut reachable on its own when there is still room for a set.
+        final jumpScrolls =
+            topScrolls &&
+            (MediaQuery.viewInsetsOf(context).bottom > 0 ||
+                page.maxHeight - jumpHeight < boxHeight);
 
         final measuredTop = _ReportsHeight(
           key: const ValueKey<String>('fs-workout-top'),
-          onHeight: (double height) =>
-              _noteTopHeight(measuredFor, height, page.maxHeight, boxHeight),
+          onHeight: (double height) => _noteTopHeight(
+            measuredFor,
+            height,
+            page.maxHeight - jumpHeight,
+            boxHeight,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,
@@ -1751,6 +1970,7 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
             if (!topScrolls) measuredTop,
+            if (jump != null && !jumpScrolls) jump,
             Expanded(
               key: const ValueKey<String>('fs-workout-list'),
               // With the rows alone this is what a `ListView` of them with
@@ -1760,6 +1980,8 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
                 semanticChildCount: reordering ? blocks.length : rows.length,
                 slivers: <Widget>[
                   if (topScrolls) SliverToBoxAdapter(child: measuredTop),
+                  if (jump != null && jumpScrolls)
+                    SliverToBoxAdapter(child: jump),
                   SliverPadding(
                     key: const ValueKey<String>('fs-workout-rows'),
                     padding: const EdgeInsets.fromLTRB(

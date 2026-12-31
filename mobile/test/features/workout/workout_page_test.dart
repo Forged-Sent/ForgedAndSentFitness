@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:forged_and_sent/src/app/local_store.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
@@ -354,6 +355,183 @@ const List<String> _mondayOrder = <String>[
 
 void main() {
   setUpAll(loadAppFonts);
+
+  testWidgets('Go to lift cannot leave an orphan dialog before first layout', (
+    tester,
+  ) async {
+    await pumpApp(tester, clock: TestClock(liftingEvening));
+    await openTodaysWorkout(tester);
+    await startWorkout(tester);
+    final router = GoRouter.of(tester.element(find.byType(WorkoutPage)));
+    final go = find.byKey(const ValueKey('fs-go-to-lift'));
+    tester.widget<FsButton>(go).onPressed!();
+    router.go('/train');
+    await tester.pumpAndSettle();
+    expect(find.byType(TrainPage), findsOneWidget);
+    expect(find.byType(FsDialog), findsNothing);
+  });
+
+  testWidgets('Go to lift selection takes over existing movement', (
+    tester,
+  ) async {
+    final app = await pumpApp(tester, clock: TestClock(liftingEvening));
+    await openTodaysWorkout(tester);
+    await startWorkout(tester);
+    final session = (await app.savedSession(tester, _monday))!;
+    await tapVisible(tester, find.byKey(const ValueKey('fs-go-to-lift')));
+    final position = tester.state<ScrollableState>(workoutScrollable).position;
+    unawaited(
+      position.animateTo(
+        900,
+        duration: const Duration(seconds: 5),
+        curve: Curves.linear,
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(position.isScrollingNotifier.value, isTrue);
+    await tester.tap(
+      find.byKey(ValueKey('fs-jump-lift-${session.exercises.first.id}')),
+    );
+    await tester.pumpAndSettle();
+    expect(position.pixels, lessThan(100));
+
+    await tapVisible(tester, find.byKey(const ValueKey('fs-go-to-lift')));
+    await tester.tap(
+      find.byKey(ValueKey('fs-jump-lift-${session.exercises.first.id}')),
+    );
+    // A new scroll after selecting a lift takes precedence over the jump.
+    final newOffset = position.pixels + 100;
+    position.jumpTo(newOffset);
+    await tester.pumpAndSettle();
+    expect(position.pixels, newOffset);
+  });
+
+  testWidgets('Go to lift distinguishes duplicate names at large text', (
+    tester,
+  ) async {
+    final clock = TestClock(liftingEvening);
+    final app = await pumpApp(tester, clock: clock);
+    await tester.runAsync(
+      () => app.store.workouts.seedSession(
+        newSession(
+          'jumps',
+          liftingEvening,
+          owner: app.ownerId,
+          superset: const <int>[4, 5],
+          exercises: [
+            for (var i = 0; i < 7; i++)
+              exercise(
+                'jump-$i',
+                position: i,
+                movementId: 'Back Squat',
+                name: 'Back Squat',
+              ),
+          ],
+        ),
+      ),
+    );
+    expect(
+      await tester.runAsync(
+        () => app.store.workouts.reorderExercises('jumps', [
+          'jump-6',
+          for (var i = 0; i < 6; i++) 'jump-$i',
+        ]),
+      ),
+      isTrue,
+    );
+    await tester.pumpAndSettle();
+    await openTodaysWorkout(tester);
+    tester.view.physicalSize = const Size(320, 568);
+    tester.platformDispatcher.textScaleFactorTestValue = 3.12;
+    await tester.pumpAndSettle();
+    final go = find.byKey(const ValueKey<String>('fs-go-to-lift'));
+    await tapVisible(tester, go);
+    final choice = find.byKey(const ValueKey<String>('fs-jump-lift-jump-5'));
+    expect(tester.widget<FsChevronRow>(choice).subtitle, 'Lift 7 of 7');
+    await tapVisible(tester, choice);
+    expect(
+      find.byKey(const ValueKey<String>('fs-jump-lift-jump-5')),
+      findsNothing,
+    );
+    expect(
+      find
+          .descendant(
+            of: find.byKey(
+              const ValueKey<String>('fs-workout-row-exercise-jump-5'),
+            ),
+            matching: find.text('Back Squat'),
+          )
+          .hitTestable(),
+      findsOneWidget,
+    );
+    expect(tester.testTextInput.isVisible, isFalse);
+    expect(tester.takeException(), isNull);
+
+    await tapVisible(tester, go);
+    final stale = tester.widget<FsChevronRow>(choice).onTap!;
+    await pumpApp(tester, store: testStore(), clock: clock);
+    stale();
+    await tester.pumpAndSettle();
+    expect(choice, findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+    'Go to lift returns to a named exercise without moving on Cancel',
+    (tester) async {
+      final app = await pumpApp(tester, clock: TestClock(liftingEvening));
+      await openTodaysWorkout(tester);
+      await startWorkout(tester);
+      await typeNumber(tester, repsField(0, 0), '5');
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pumpAndSettle();
+      final position = tester
+          .state<ScrollableState>(workoutScrollable)
+          .position;
+      position.jumpTo(position.maxScrollExtent);
+      await tester.pumpAndSettle();
+      final offset = position.pixels;
+      final go = find.byKey(const ValueKey<String>('fs-go-to-lift'));
+      Focus.of(
+        tester.element(
+          find.descendant(of: go, matching: find.text('GO TO LIFT')),
+        ),
+      ).requestFocus();
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      await tapVisible(tester, find.text('CANCEL'));
+      expect(position.pixels, offset);
+
+      await tester.tap(go);
+      await tester.pumpAndSettle();
+      final session = (await app.savedSession(tester, _monday))!;
+      final first = find.byKey(
+        ValueKey('fs-jump-lift-${session.exercises.first.id}'),
+      );
+      expect(first, findsOneWidget);
+      await tapVisible(tester, first);
+      final headingFocus = find.byWidgetPredicate(
+        (widget) =>
+            widget is Focus && widget.debugLabel == 'Selected lift heading',
+      );
+      expect(headingFocus, findsOneWidget);
+      expect(
+        FocusManager.instance.primaryFocus?.debugLabel,
+        'Selected lift heading',
+      );
+      expect(go, findsOneWidget);
+      expect(position.pixels, lessThan(offset));
+      expect(tester.testTextInput.isVisible, isFalse);
+      expect(
+        (await app.savedSession(
+          tester,
+          _monday,
+        ))!.exercises.first.sets.first.reps,
+        5,
+      );
+    },
+  );
 
   final library = loadBundledWorkoutLibrary();
 
