@@ -21,8 +21,13 @@ abstract interface class JournalRepository {
   /// Stores [change] and brings its entry up to date in one transaction.
   ///
   /// A save for an id with no entry makes the entry. A save for an existing
-  /// entry replaces its text. A delete empties the entry and marks it
-  /// deleted. A change whose id is already stored changes nothing, and so
+  /// entry replaces its text, and its tags when the save names them
+  /// ([JournalChange.tags]); otherwise it keeps them. A mark
+  /// ([JournalChange.markAnswered], [JournalChange.reopen]) sets only a
+  /// prayer's answered date, and writes nothing for an entry that is not
+  /// tagged Prayer. A delete empties the entry, its tags and answered date
+  /// with its words, and marks it deleted. A change whose id is already
+  /// stored changes nothing, and so
   /// does any change to an entry that was deleted. A save that says what
   /// its writer knew of the entry ([JournalChange.knownChanges],
   /// [JournalChange.baseRevision]) changes nothing if the entry was

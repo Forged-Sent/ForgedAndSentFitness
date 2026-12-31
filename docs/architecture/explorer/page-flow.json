@@ -5310,7 +5310,7 @@
           "evidence": [
             {
               "path": "mobile/lib/src/features/journal/presentation/journal_page.dart",
-              "contains": "label: 'Open entry from $when. $preview'"
+              "contains": "'Open entry from $when'"
             }
           ]
         }

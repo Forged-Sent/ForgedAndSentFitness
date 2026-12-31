@@ -1,0 +1,400 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:forged_and_sent/src/app/local_store.dart';
+import 'package:forged_and_sent/src/app/open_local_store_native.dart';
+import 'package:forged_and_sent/src/core/clock.dart';
+import 'package:forged_and_sent/src/core/event_id.dart';
+import 'package:forged_and_sent/src/core/local_date.dart';
+import 'package:forged_and_sent/src/design/fs_theme.dart';
+import 'package:forged_and_sent/src/features/journal/domain/journal_entry.dart';
+import 'package:forged_and_sent/src/features/journal/presentation/journal_entry_page.dart';
+
+import 'package:forged_and_sent/src/features/journal/presentation/journal_page.dart';
+
+import '../../support/fs_test_support.dart';
+
+final _newEntry = find.byKey(const ValueKey<String>('fs-journal-new'));
+final _prayingFor = _choice('Praying for');
+final _answered = _choice('Answered');
+final _entries = _choice('Entries');
+
+Finder _choice(String label) => find.widgetWithText(ChoiceChip, label);
+
+Finder _tag(JournalTag tag) => find.widgetWithText(FilterChip, tag.label);
+
+Future<void> _writePrayer(WidgetTester tester, String text) async {
+  await tapVisible(tester, _newEntry);
+  await typeInto(tester, entryBox, text);
+  await tapVisible(tester, _tag(JournalTag.family));
+  await tapVisible(tester, _tag(JournalTag.prayer));
+  await tapVisible(tester, entrySave);
+}
+
+Future<void> _seedPrayer(LocalStore store, {String text = 'For my family.'}) {
+  return store.journal.apply(
+    JournalChange.save(
+      id: 'seed',
+      ownerId: store.ownerId,
+      entryId: 'prayer',
+      text: text,
+      source: JournalSource.pen,
+      at: referenceTime,
+      tags: const {JournalTag.family, JournalTag.prayer},
+    ),
+  );
+}
+
+void main() {
+  setUpAll(loadAppFonts);
+
+  testWidgets('tags are picked explicitly and prayer updates can be undone', (
+    tester,
+  ) async {
+    final store = testStore();
+    final clock = TestClock();
+    await pumpApp(tester, store: store, clock: clock);
+    await openJournal(tester);
+    await tapVisible(tester, _newEntry);
+    await typeInto(tester, entryBox, 'Dear God, pray for my family.');
+    expect(
+      tester.widget<FilterChip>(_tag(JournalTag.prayer)).selected,
+      isFalse,
+    );
+    expect(find.byType(FilterChip), findsNWidgets(8));
+    await tapVisible(tester, _tag(JournalTag.family));
+    await tapVisible(tester, _tag(JournalTag.prayer));
+    await tapVisible(tester, _tag(JournalTag.work));
+    await tapVisible(tester, _tag(JournalTag.work));
+    await tapVisible(tester, entrySave);
+    expect(find.text('Family · Prayer'), findsOneWidget);
+
+    await tapVisible(tester, _prayingFor);
+    await tapVisible(tester, find.text('MARK ANSWERED'));
+    expect(find.text('Dear God, pray for my family.'), findsNothing);
+    await tapVisible(tester, _answered);
+    expect(find.text('Answered Tue, Nov 10, 2026'), findsOneWidget);
+    await tapVisible(tester, find.text('Dear God, pray for my family.'));
+    await typeInto(tester, entryBox, 'My family is doing well.');
+    await tapVisible(tester, entrySave);
+    await tapVisible(tester, _answered);
+    expect(find.text('Family · Prayer'), findsOneWidget);
+    expect(find.text('Answered Tue, Nov 10, 2026'), findsOneWidget);
+
+    clock.time = DateTime(2026, 11, 11, 11);
+    await tapVisible(tester, find.text('REOPEN'));
+    expect(find.text('My family is doing well.'), findsNothing);
+    await tapVisible(tester, _prayingFor);
+    expect(find.text('My family is doing well.'), findsOneWidget);
+    await tapVisible(tester, find.text('UNDO'));
+    await tapVisible(tester, _answered);
+    expect(find.text('Answered Tue, Nov 10, 2026'), findsOneWidget);
+
+    await tapVisible(tester, find.text('My family is doing well.'));
+    await tapVisible(tester, _tag(JournalTag.prayer));
+    await tapVisible(tester, entrySave);
+    await tapVisible(tester, _answered);
+    expect(find.text('My family is doing well.'), findsNothing);
+    await tapVisible(tester, _entries);
+    await tapVisible(tester, find.text('My family is doing well.'));
+    await tapVisible(tester, _tag(JournalTag.prayer));
+    await tapVisible(tester, entrySave);
+    await tapVisible(tester, _prayingFor);
+    expect(find.text('Family · Prayer'), findsOneWidget);
+    expect(find.text('MARK ANSWERED'), findsOneWidget);
+    expect(find.text('Answered Tue, Nov 10, 2026'), findsNothing);
+  });
+
+  testWidgets('a failed entry save retains tags and long text on retry', (
+    tester,
+  ) async {
+    final journal = TestJournalRepository()..failWrites = true;
+    await pumpApp(tester, store: testStore(journal: journal));
+    await openJournal(tester);
+    final text = 'For my family. ${'Words. ' * 400}';
+    await _writePrayer(tester, text);
+    expect(find.text(JournalEntryText.failed), findsOneWidget);
+    expect(tester.widget<TextField>(entryBox).controller!.text, text);
+    expect(tester.widget<FilterChip>(_tag(JournalTag.family)).selected, isTrue);
+    expect(tester.widget<FilterChip>(_tag(JournalTag.prayer)).selected, isTrue);
+    journal.failWrites = false;
+    await tapVisible(tester, entrySave);
+    expect(journal.sent.last.id, journal.sent.first.id);
+    await tapVisible(tester, _prayingFor);
+    expect(find.text('${text.trim().substring(0, 220)}…'), findsOneWidget);
+    expect(find.text('Family · Prayer'), findsOneWidget);
+  });
+
+  testWidgets('a prayer retry is idempotent across a lost answer', (
+    tester,
+  ) async {
+    final journal = TestJournalRepository();
+    final store = testStore(journal: journal);
+    await _seedPrayer(store);
+    await pumpApp(tester, store: store);
+    await openJournal(tester);
+    await tapVisible(tester, _prayingFor);
+    journal
+      ..answerGate = Completer<void>()
+      ..throwAfterStoring = true;
+    final mark = find.text('MARK ANSWERED');
+    await tester.ensureVisible(mark);
+    await tester.pumpAndSettle();
+    await tester.tap(mark);
+    await tester.tap(mark, warnIfMissed: false);
+    expect(journal.attempts, 2);
+    journal.answerGate!.complete();
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Could not confirm the prayer update. Try again.'),
+      findsOneWidget,
+    );
+
+    journal.throwAfterStoring = false;
+    await tapVisible(tester, find.text('RETRY PRAYER UPDATE'));
+    expect(journal.sent.last.id, journal.sent[1].id);
+    expect((await journal.entry(store.ownerId, 'prayer'))?.revision, 2);
+    await tapVisible(tester, _answered);
+    expect(find.text('Answered Tue, Nov 10, 2026'), findsOneWidget);
+    await tapVisible(tester, find.text('UNDO'));
+    expect((await journal.entry(store.ownerId, 'prayer'))?.answeredOn, isNull);
+  });
+
+  testWidgets('a stale prayer action leaves the newer text and tags in place', (
+    tester,
+  ) async {
+    final journal = TestJournalRepository();
+    final store = testStore(journal: journal);
+    await _seedPrayer(store);
+    await pumpApp(tester, store: store);
+    await openJournal(tester);
+    await tapVisible(tester, _prayingFor);
+    await tester.ensureVisible(find.text('MARK ANSWERED'));
+    await tester.pumpAndSettle();
+    // The next frame has not delivered the update to the list yet.
+    await journal.apply(
+      JournalChange.save(
+        id: 'other-edit',
+        ownerId: store.ownerId,
+        entryId: 'prayer',
+        text: 'This entry changed.',
+        source: JournalSource.pen,
+        at: referenceTime,
+        tags: const {JournalTag.family},
+      ),
+    );
+    await tester.tap(find.text('MARK ANSWERED'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('This entry has changed or was removed. Check your journal.'),
+      findsOneWidget,
+    );
+    await tapVisible(tester, _entries);
+    expect(find.text('This entry changed.'), findsOneWidget);
+    expect(find.text('Family'), findsOneWidget);
+    expect(find.text('MARK ANSWERED'), findsNothing);
+    expect(find.text('UNDO'), findsNothing);
+  });
+
+  testWidgets('undo cannot reopen a prayer after another edit', (tester) async {
+    final journal = TestJournalRepository();
+    final store = testStore(journal: journal);
+    await _seedPrayer(store);
+    await pumpApp(tester, store: store);
+    await openJournal(tester);
+    await tapVisible(tester, _prayingFor);
+    await tapVisible(tester, find.text('MARK ANSWERED'));
+    await journal.apply(
+      JournalChange.save(
+        id: 'later-edit',
+        ownerId: store.ownerId,
+        entryId: 'prayer',
+        text: 'My updated prayer.',
+        source: JournalSource.pen,
+        at: referenceTime,
+      ),
+    );
+    await tapVisible(tester, find.text('UNDO'));
+    expect(
+      find.text('This entry has changed or was removed. Check your journal.'),
+      findsOneWidget,
+    );
+    await tapVisible(tester, _answered);
+    expect(find.text('My updated prayer.'), findsOneWidget);
+    expect(find.text('Answered Tue, Nov 10, 2026'), findsOneWidget);
+  });
+
+  testWidgets('a pending prayer response stays with its original owner', (
+    tester,
+  ) async {
+    final journal = TestJournalRepository();
+    final original = testStore(journal: journal);
+    final replacement = LocalStore.inMemory(ownerId: 'replacement');
+    await _seedPrayer(original, text: 'Original owner prayer.');
+    await _seedPrayer(replacement, text: 'Replacement owner prayer.');
+
+    var event = 0;
+    final clock = TestClock();
+    String nextId() => 'change-${++event}';
+    Widget app(LocalStore store) => ProviderScope(
+      overrides: [
+        localStoreProvider.overrideWithValue(store),
+        clockProvider.overrideWithValue(clock),
+        eventIdProvider.overrideWithValue(nextId),
+      ],
+      child: MaterialApp(
+        theme: FsTheme.dark,
+        home: Scaffold(
+          body: JournalPage(
+            onBack: null,
+            onNewEntry: () {},
+            onOpenEntry: (_) {},
+          ),
+        ),
+      ),
+    );
+    await tester.pumpWidget(app(original));
+    await tester.pumpAndSettle();
+    await tapVisible(tester, _prayingFor);
+
+    journal.answerGate = Completer<void>();
+    await tapVisible(tester, find.text('MARK ANSWERED'));
+    expect(find.text('Updating prayer\u2026'), findsOneWidget);
+    await tester.pumpWidget(app(replacement));
+    await tester.pumpAndSettle();
+    expect(find.text('Original owner prayer.'), findsNothing);
+    expect(find.text('Replacement owner prayer.'), findsOneWidget);
+    expect(find.text('Updating prayer\u2026'), findsNothing);
+
+    // A delayed response must also be ignored if the original store returns.
+    await tester.pumpWidget(app(original));
+    await tester.pumpAndSettle();
+    journal.answerGate!.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('Original owner prayer.'), findsOneWidget);
+    expect(find.text('Prayer moved to Answered.'), findsNothing);
+    expect(find.text('UNDO'), findsNothing);
+
+    await tester.pumpWidget(app(replacement));
+    await tester.pumpAndSettle();
+    expect(find.text('Original owner prayer.'), findsNothing);
+    expect(find.text('Replacement owner prayer.'), findsOneWidget);
+    expect(find.text('Prayer moved to Answered.'), findsNothing);
+    expect(find.text('UNDO'), findsNothing);
+    expect(find.text('MARK ANSWERED'), findsOneWidget);
+    expect(
+      (await replacement.journal.entry(
+        replacement.ownerId,
+        'prayer',
+      ))?.answeredOn,
+      isNull,
+    );
+  });
+
+  testWidgets('prayer views and all tags are usable at 2x in RTL', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 568);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final store = testStore();
+    await _seedPrayer(store);
+    var editing = false;
+    final clock = TestClock();
+    Widget app() => ProviderScope(
+      overrides: [
+        localStoreProvider.overrideWithValue(store),
+        clockProvider.overrideWithValue(clock),
+      ],
+      child: MaterialApp(
+        theme: FsTheme.light,
+        home: Directionality(
+          textDirection: TextDirection.rtl,
+          child: MediaQuery(
+            data: const MediaQueryData(textScaler: TextScaler.linear(2)),
+            child: Scaffold(
+              body: editing
+                  ? JournalEntryPage(entryId: 'prayer', onDone: () {})
+                  : JournalPage(
+                      onBack: null,
+                      onNewEntry: () {},
+                      onOpenEntry: (_) => editing = true,
+                    ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpWidget(app());
+    await tester.pumpAndSettle();
+    await tapVisible(tester, _answered);
+    await tapVisible(tester, _prayingFor);
+    await tapVisible(tester, find.text('For my family.'));
+    expect(editing, isTrue);
+    await tester.pumpWidget(app());
+    await tester.pumpAndSettle();
+    for (final tag in JournalTag.values) {
+      await tapVisible(tester, _tag(tag));
+    }
+    expect(
+      tester.widget<FilterChip>(_tag(JournalTag.godShowedMe)).selected,
+      isTrue,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('closing an editor discards unsaved tag changes', (tester) async {
+    final store = testStore();
+    await _seedPrayer(store);
+    await pumpApp(tester, store: store);
+    await openJournal(tester);
+    await tapVisible(tester, find.text('For my family.'));
+    await tapVisible(tester, _tag(JournalTag.prayer));
+    await tapVisible(tester, find.text('CLOSE'));
+    expect(find.text('Family · Prayer'), findsOneWidget);
+    await tapVisible(tester, _prayingFor);
+    expect(find.text('For my family.'), findsOneWidget);
+  });
+
+  testWidgets(
+    'answered prayers appear after opening the same SQLite file again',
+    (tester) async {
+      final folder = Directory.systemTemp.createTempSync('fs-prayer-ui-');
+      addTearDown(() => folder.deleteSync(recursive: true));
+      final store = (await tester.runAsync(
+        () => openLocalStoreIn(folder, background: false),
+      ))!;
+      LocalStore? database = store;
+      addTearDown(() async => database?.close());
+      await tester.runAsync(() => _seedPrayer(store));
+      await pumpApp(tester, store: store);
+      await openJournal(tester);
+      await tapVisible(tester, _prayingFor);
+      await tapVisible(tester, find.text('MARK ANSWERED'));
+      expect(
+        (await store.journal.entry(store.ownerId, 'prayer'))?.answeredOn,
+        LocalDate.of(referenceTime),
+      );
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+      await tester.runAsync(store.close);
+      database = null;
+
+      final reopened = (await tester.runAsync(
+        () => openLocalStoreIn(folder, background: false),
+      ))!;
+      database = reopened;
+      await pumpApp(tester, store: reopened);
+      await openJournal(tester);
+      await tapVisible(tester, _answered);
+      expect(find.text('For my family.'), findsOneWidget);
+      expect(find.text('Family · Prayer'), findsOneWidget);
+      expect(find.text('Answered Tue, Nov 10, 2026'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+    },
+  );
+}

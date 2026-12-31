@@ -329,6 +329,7 @@ class JournalActions {
     required Set<String> knownChanges,
     JournalSource source = JournalSource.pen,
     String prompt = '',
+    Set<JournalTag>? tags,
   }) async {
     final store = _ref.read(localStoreProvider);
     try {
@@ -343,6 +344,7 @@ class JournalActions {
           prompt: prompt,
           baseRevision: baseRevision,
           knownChanges: knownChanges,
+          tags: tags,
         ),
       );
       return switch (outcome) {
@@ -350,6 +352,61 @@ class JournalActions {
         JournalOutcome.entryGone ||
         JournalOutcome.changedElsewhere => EntrySave.separate,
       };
+    } catch (_) {
+      return EntrySave.failed;
+    }
+  }
+
+  /// Creates a guarded change once, so Retry can send the same event even
+  /// when the first attempt committed but its answer did not arrive.
+  JournalChange prayerChange({
+    required String entryId,
+    required int revision,
+    required LocalDate? answeredOn,
+  }) {
+    final store = _ref.read(localStoreProvider);
+    final id = _ref.read(eventIdProvider)();
+    final at = _ref.read(clockProvider).now();
+    return answeredOn == null
+        ? JournalChange.reopen(
+            id: id,
+            ownerId: store.ownerId,
+            entryId: entryId,
+            at: at,
+            baseRevision: revision,
+          )
+        : JournalChange.markAnswered(
+            id: id,
+            ownerId: store.ownerId,
+            entryId: entryId,
+            at: at,
+            baseRevision: revision,
+            answeredOn: answeredOn,
+          );
+  }
+
+  Future<EntrySave> applyPrayerChange(JournalChange change) async {
+    final store = _ref.read(localStoreProvider);
+    if (change.ownerId != store.ownerId) return EntrySave.separate;
+    try {
+      switch (await store.journal.apply(change)) {
+        case JournalOutcome.applied:
+          return EntrySave.saved;
+        case JournalOutcome.duplicate:
+          final current = await store.journal.entry(
+            store.ownerId,
+            change.entryId,
+          );
+          return current != null &&
+                  current.isPrayer &&
+                  current.revision == change.baseRevision! + 1 &&
+                  current.answeredOn == change.answeredOn
+              ? EntrySave.saved
+              : EntrySave.separate;
+        case JournalOutcome.entryGone:
+        case JournalOutcome.changedElsewhere:
+          return EntrySave.separate;
+      }
     } catch (_) {
       return EntrySave.failed;
     }

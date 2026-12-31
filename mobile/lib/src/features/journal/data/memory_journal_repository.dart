@@ -75,6 +75,14 @@ class MemoryJournalRepository implements JournalRepository {
     final int revision;
     switch (change.kind) {
       case JournalChangeKind.save:
+        // The same rule as the Drift store for his words, his tags and the
+        // answered date.
+        final after = JournalContent.after(change, current?.content);
+        if (after == null) {
+          return current == null
+              ? JournalOutcome.entryGone
+              : JournalOutcome.changedElsewhere;
+        }
         revision = (current?.revision ?? 0) + 1;
         _entries[change.entryId] = current == null
             ? JournalEntry(
@@ -83,10 +91,12 @@ class MemoryJournalRepository implements JournalRepository {
                 day: change.day,
                 createdAtUtc: change.atUtc,
                 utcOffset: change.utcOffset,
-                text: change.text,
+                text: after.text,
                 source: change.source,
                 prompt: change.prompt,
                 revision: revision,
+                tags: after.tags,
+                answeredOn: after.answeredOn,
               )
             : JournalEntry(
                 id: current.id,
@@ -94,11 +104,17 @@ class MemoryJournalRepository implements JournalRepository {
                 day: current.day,
                 createdAtUtc: current.createdAtUtc,
                 utcOffset: current.utcOffset,
-                text: change.text,
+                text: after.text,
                 source: current.source,
                 prompt: current.prompt,
                 revision: revision,
-                editedAtUtc: change.atUtc,
+                // Marking a prayer answered, or putting it back, is not an
+                // edit of his words.
+                editedAtUtc: change.marksPrayer
+                    ? current.editedAtUtc
+                    : change.atUtc,
+                tags: after.tags,
+                answeredOn: after.answeredOn,
               );
       case JournalChangeKind.delete:
         if (current == null) return JournalOutcome.entryGone;

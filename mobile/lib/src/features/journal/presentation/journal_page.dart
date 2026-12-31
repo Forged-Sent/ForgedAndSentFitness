@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../app/local_store.dart';
 import '../../../core/clock.dart';
+import '../../../core/date_text.dart';
+import '../../../core/local_date.dart';
 import '../../../design/fs_button.dart';
 import '../../../design/fs_colors.dart';
 import '../../../design/fs_hero_header.dart';
@@ -33,11 +36,22 @@ const String journalEmptyText =
     'Nothing written yet. Write under today’s reading, or tap New entry '
     'and write about your workout, your day, your family or your faith.';
 
-/// "My journal": his entries, newest first. Tapping one opens it.
-///
-/// The prototype's `drawJournalPage`, without its prayer tabs, tags and
-/// search, which prompt P06 leaves for later.
-class JournalPage extends ConsumerWidget {
+enum _JournalView {
+  entries('Entries', journalEmptyText),
+  prayingFor(
+    'Praying for',
+    'No prayers here yet. Add the Prayer tag to an entry.',
+  ),
+  answered('Answered', 'No prayers marked answered yet.');
+
+  const _JournalView(this.label, this.emptyMessage);
+
+  final String label;
+  final String emptyMessage;
+}
+
+/// "My journal": his entries, including the two views for his prayers.
+class JournalPage extends ConsumerStatefulWidget {
   const JournalPage({
     super.key,
     required this.onBack,
@@ -52,17 +66,125 @@ class JournalPage extends ConsumerWidget {
   final ValueChanged<String> onOpenEntry;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<JournalPage> createState() => _JournalPageState();
+}
+
+class _JournalPageState extends ConsumerState<JournalPage> {
+  _JournalView _view = _JournalView.entries;
+  LocalStore? _store;
+  _PrayerUpdate? _pending;
+  bool get _prayerBusy => _pending != null;
+  _PrayerUpdate? _retry;
+  _PrayerUpdate? _undo;
+  String? _message;
+
+  void _setPrayerStatus(JournalEntry entry) {
+    if (!_canAct() ||
+        entry.ownerId != _store!.ownerId ||
+        _retry?.change.entryId == entry.id) {
+      return;
+    }
+    final last = _undo?.change;
+    if (last?.entryId == entry.id && last?.baseRevision == entry.revision) {
+      return;
+    }
+    final answeredOn = entry.isAnswered
+        ? null
+        : LocalDate.of(ref.read(clockProvider).now());
+    final change = ref
+        .read(journalActionsProvider)
+        .prayerChange(
+          entryId: entry.id,
+          revision: entry.revision,
+          answeredOn: answeredOn,
+        );
+    _apply(_PrayerUpdate(change, entry.answeredOn));
+  }
+
+  bool _canAct() =>
+      !_prayerBusy && identical(_store, ref.read(localStoreProvider));
+
+  void _undoUpdate(_PrayerUpdate update) {
+    if (!_canAct() || !identical(_undo, update)) return;
+    final change = update.change;
+    final inverse = ref
+        .read(journalActionsProvider)
+        .prayerChange(
+          entryId: change.entryId,
+          revision: change.baseRevision! + 1,
+          answeredOn: update.previousDate,
+        );
+    _apply(_PrayerUpdate(inverse, change.answeredOn, isUndo: true));
+  }
+
+  Future<void> _apply(_PrayerUpdate update) async {
+    if (!_canAct()) return;
+    final store = _store;
+    setState(() {
+      _pending = update;
+      _message = 'Updating prayer…';
+      _retry = null;
+      _undo = null;
+    });
+    final change = update.change;
+    final actions = ref.read(journalActionsProvider);
+    final result = await actions.applyPrayerChange(change);
+    if (!mounted ||
+        !identical(_pending, update) ||
+        !identical(store, ref.read(localStoreProvider))) {
+      return;
+    }
+    setState(() {
+      _pending = null;
+      switch (result) {
+        case EntrySave.saved:
+          _message = change.answeredOn == null
+              ? 'Prayer moved to Praying for.'
+              : 'Prayer moved to Answered.';
+          // Undo uses the revision this event produced, even when a retry
+          // learns about an earlier commit after someone else edited it.
+          if (!update.isUndo) _undo = update;
+        case EntrySave.failed:
+          _message = 'Could not confirm the prayer update. Try again.';
+          _retry = update;
+        case EntrySave.separate:
+          _message =
+              'This entry has changed or was removed. Check your journal.';
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final store = ref.watch(localStoreProvider);
+    if (!identical(_store, store)) {
+      _store = store;
+      _view = _JournalView.entries;
+      _pending = null;
+      _retry = _undo = null;
+      _message = null;
+    }
     final colors = FsColors.of(context);
     final entries = ref.watch(journalEntriesProvider);
     final durable = ref.watch(journalDurableProvider);
     final today = ref.watch(todayDateProvider);
-    final list = entries.value;
+    final owned = entries.hasError
+        ? null
+        : entries.value?.where((entry) => entry.ownerId == store.ownerId);
+    final list = owned == null
+        ? null
+        : switch (_view) {
+            _JournalView.entries => owned.toList(),
+            _JournalView.prayingFor => JournalPrayers.prayingFor(owned),
+            _JournalView.answered => JournalPrayers.answered(owned),
+          };
+    final retry = _retry;
+    final undo = _undo;
 
     return ListView(
       padding: EdgeInsets.zero,
       children: <Widget>[
-        if (onBack != null)
+        if (widget.onBack != null)
           Padding(
             padding: const EdgeInsets.fromLTRB(
               FsSpacing.page,
@@ -70,7 +192,7 @@ class JournalPage extends ConsumerWidget {
               FsSpacing.page,
               2,
             ),
-            child: FsPageBar(onBack: onBack!, trailing: 'Write it down'),
+            child: FsPageBar(onBack: widget.onBack!, trailing: 'Write it down'),
           ),
         const FsHeroHeader(kicker: 'Only you can read it', title: 'My journal'),
         Padding(
@@ -89,7 +211,7 @@ class JournalPage extends ConsumerWidget {
                   key: const ValueKey<String>('fs-journal-new'),
                   label: 'New entry',
                   semanticLabel: 'New journal entry',
-                  onPressed: onNewEntry,
+                  onPressed: widget.onNewEntry,
                 ),
               ),
               if (!durable) ...<Widget>[
@@ -99,7 +221,51 @@ class JournalPage extends ConsumerWidget {
                   style: FsText.bodySmall.copyWith(color: colors.danger),
                 ),
               ],
-              const SizedBox(height: 10),
+              const SizedBox(height: FsSpacing.heroGap),
+              Wrap(
+                spacing: FsSpacing.heroGap,
+                children: <Widget>[
+                  for (final view in _JournalView.values)
+                    ChoiceChip(
+                      label: Text(view.label),
+                      materialTapTargetSize: MaterialTapTargetSize.padded,
+                      selected: _view == view,
+                      onSelected: (_) => setState(() => _view = view),
+                    ),
+                ],
+              ),
+              if (_message case final message?) ...<Widget>[
+                const SizedBox(height: FsSpacing.heroGap),
+                Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    message,
+                    style: FsText.bodySmall.copyWith(
+                      color: retry != null ? colors.danger : colors.text,
+                    ),
+                  ),
+                ),
+                if (retry != null)
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: FsButton.ghost(
+                      label: 'Retry prayer update',
+                      onPressed: () {
+                        if (identical(_retry, retry)) _apply(retry);
+                      },
+                    ),
+                  ),
+                if (undo != null)
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: FsButton.ghost(
+                      label: 'Undo',
+                      semanticLabel: 'Undo prayer update',
+                      onPressed: () => _undoUpdate(undo),
+                    ),
+                  ),
+              ],
+              const SizedBox(height: FsSpacing.heroGap),
               if (list == null)
                 Text(
                   entries.hasError
@@ -110,7 +276,7 @@ class JournalPage extends ConsumerWidget {
                 )
               else if (list.isEmpty)
                 Text(
-                  journalEmptyText,
+                  _view.emptyMessage,
                   key: const ValueKey<String>('fs-journal-empty'),
                   style: FsText.body.copyWith(color: colors.textMuted),
                 )
@@ -119,7 +285,16 @@ class JournalPage extends ConsumerWidget {
                   _EntryRow(
                     entry: entry,
                     when: journalWhen(entry, today),
-                    onOpen: () => onOpenEntry(entry.id),
+                    onOpen: () {
+                      if (identical(store, ref.read(localStoreProvider))) {
+                        widget.onOpenEntry(entry.id);
+                      }
+                    },
+                    onUpdatePrayer:
+                        !_prayerBusy &&
+                            (retry == null || retry.change.entryId != entry.id)
+                        ? () => _setPrayerStatus(entry)
+                        : null,
                   ),
               if (list == null && entries.hasError) ...<Widget>[
                 const SizedBox(height: 14),
@@ -139,51 +314,111 @@ class JournalPage extends ConsumerWidget {
   }
 }
 
+/// The original operation and date needed to retry it or reverse it.
+class _PrayerUpdate {
+  const _PrayerUpdate(this.change, this.previousDate, {this.isUndo = false});
+
+  final JournalChange change;
+  final LocalDate? previousDate;
+  final bool isUndo;
+}
+
 /// One entry in the list: when it was written, then how it starts.
 class _EntryRow extends StatelessWidget {
   const _EntryRow({
     required this.entry,
     required this.when,
     required this.onOpen,
+    required this.onUpdatePrayer,
   });
 
   final JournalEntry entry;
   final String when;
   final VoidCallback onOpen;
+  final VoidCallback? onUpdatePrayer;
 
   @override
   Widget build(BuildContext context) {
     final colors = FsColors.of(context);
     final preview = journalPreview(entry.text);
 
-    return Semantics(
-      button: true,
-      label: 'Open entry from $when. $preview',
-      excludeSemantics: true,
-      onTap: onOpen,
-      child: InkWell(
-        key: ValueKey<String>('fs-journal-entry-${entry.id}'),
-        onTap: onOpen,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            border: Border(bottom: BorderSide(color: colors.hairline)),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
-                FsLabelCaps(
-                  when,
-                  style: FsText.kicker,
-                  color: colors.highlight,
+    final answeredOn = entry.answeredOn;
+    final answeredDate = answeredOn == null
+        ? null
+        : 'Answered ${shortDate(answeredOn)}, ${answeredOn.year}';
+    final tags = entry.tags.map((tag) => tag.label).toList();
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: colors.hairline)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Semantics(
+            button: true,
+            label: <String>[
+              'Open entry from $when',
+              preview,
+              if (tags.isNotEmpty) 'Tags: ${tags.join(', ')}',
+              if (answeredDate != null) answeredDate,
+            ].join('. '),
+            excludeSemantics: true,
+            onTap: onOpen,
+            child: InkWell(
+              key: ValueKey<String>('fs-journal-entry-${entry.id}'),
+              onTap: onOpen,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    FsLabelCaps(
+                      when,
+                      style: FsText.kicker,
+                      color: colors.highlight,
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      preview,
+                      style: FsText.body.copyWith(color: colors.text),
+                    ),
+                    if (tags.isNotEmpty) ...<Widget>[
+                      const SizedBox(height: 4),
+                      Text(
+                        tags.join(' · '),
+                        style: FsText.bodySmall.copyWith(
+                          color: colors.textMuted,
+                        ),
+                      ),
+                    ],
+                    if (answeredDate != null) ...<Widget>[
+                      const SizedBox(height: 4),
+                      Text(
+                        answeredDate,
+                        style: FsText.bodySmall.copyWith(
+                          color: colors.textMuted,
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
-                const SizedBox(height: 4),
-                Text(preview, style: FsText.body.copyWith(color: colors.text)),
-              ],
+              ),
             ),
           ),
-        ),
+          if (entry.isPrayer)
+            Padding(
+              padding: const EdgeInsets.only(bottom: FsSpacing.heroGap),
+              child: FsButton.ghost(
+                key: ValueKey<String>('fs-journal-prayer-${entry.id}'),
+                label: entry.isAnswered ? 'Reopen' : 'Mark answered',
+                semanticLabel: entry.isAnswered
+                    ? 'Reopen prayer'
+                    : 'Mark prayer answered',
+                onPressed: onUpdatePrayer,
+              ),
+            ),
+        ],
       ),
     );
   }

@@ -1045,8 +1045,7 @@ void main() {
         );
         await openJournal(tester);
         expect(tester.takeException(), isNull);
-        await tester.tap(_row('j1'));
-        await tester.pumpAndSettle();
+        await tapVisible(tester, _row('j1'));
         await tapVisible(tester, entryDelete);
         expect(tester.takeException(), isNull);
       },
