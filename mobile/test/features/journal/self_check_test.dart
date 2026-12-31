@@ -696,20 +696,79 @@ void main() {
       expect(await app.savedJournal(tester), hasLength(1));
     });
 
-    testWidgets('a save stored after all, its answer lost, is one entry', (
+    testWidgets('a lost save answer retried on Monday keeps the Sunday entry', (
       tester,
     ) async {
       final journal = TestJournalRepository()..throwAfterStoring = true;
-      final app = await open(tester, _sunday, journal: journal);
+      final firstTap = DateTime(2026, 11, 15, 23, 58);
+      final app = await open(tester, firstTap, journal: journal);
       await tapVisible(tester, _start);
       await typeInto(tester, _box(0), 'My temper.');
       await tapVisible(tester, _save);
       expect(tester.widget<Text>(_message).data, SelfCheckText.failed);
+      final original = (await app.savedJournal(tester)).single;
+
+      app.clock.time = DateTime(2026, 11, 16, 0, 4);
+      await backgroundAndResume(tester);
       journal.throwAfterStoring = false;
       await tapVisible(tester, _save);
-      expect(find.byType(JournalPage), findsOneWidget);
-      expect(await app.savedJournal(tester), hasLength(1));
+
+      expect(find.text(SelfCheckText.saved), findsOneWidget);
+      final entry = (await app.savedJournal(tester)).single;
+      expect(entry.id, original.id);
+      expect(entry.day, const LocalDate(2026, 11, 15));
+      expect(entry.createdAtUtc, firstTap.toUtc());
+      expect(entry.utcOffset, firstTap.timeZoneOffset);
+      expect(journal.sent.last.id, journal.sent.first.id);
     });
+
+    testWidgets(
+      'Save again after deleting a Sunday entry uses the Monday tap',
+      (tester) async {
+        final journal = TestJournalRepository()..throwAfterStoring = true;
+        final app = await open(
+          tester,
+          DateTime(2026, 11, 15, 23, 58),
+          journal: journal,
+        );
+        await tapVisible(tester, _start);
+        const answer = 'My temper.';
+        await typeInto(tester, _box(0), answer);
+        await tapVisible(tester, _save);
+        expect(tester.widget<Text>(_message).data, SelfCheckText.failed);
+        final original = (await app.savedJournal(tester)).single;
+        expect(original.day, const LocalDate(2026, 11, 15));
+        journal.throwAfterStoring = false;
+
+        app.clock.time = DateTime(2026, 11, 16, 0, 4);
+        await backgroundAndResume(tester);
+        await openTab(tester, 'Today');
+        await openJournal(tester);
+        await tapVisible(
+          tester,
+          find.byKey(ValueKey<String>('fs-journal-entry-${original.id}')),
+        );
+        await tapVisible(tester, entryDelete);
+        await tapVisible(tester, entryDelete);
+        expect(await app.savedJournal(tester), isEmpty);
+
+        await openTab(tester, 'Walk');
+        await tapVisible(tester, _save);
+        expect(tester.widget<Text>(_message).data, contains('Save again'));
+        expect(tester.widget<TextField>(_box(0)).controller!.text, answer);
+        expect(journal.sent.last.id, journal.sent.first.id);
+        expect(await app.savedJournal(tester), isEmpty);
+
+        final separateTap = app.clock.time = DateTime(2026, 11, 16, 0, 11, 20);
+        await tapVisible(tester, _save);
+        final separate = (await app.savedJournal(tester)).single;
+        expect(separate.id, isNot(original.id));
+        expect(separate.text, original.text);
+        expect(separate.day, const LocalDate(2026, 11, 16));
+        expect(separate.createdAtUtc, separateTap.toUtc());
+        expect(separate.utcOffset, separateTap.timeZoneOffset);
+      },
+    );
 
     testWidgets('it follows the rest day of his plan, not Sunday', (
       tester,

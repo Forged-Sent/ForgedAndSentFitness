@@ -194,6 +194,7 @@ class _SelfCheckPageState extends ConsumerState<SelfCheckPage> {
           _message = SelfCheckText.another;
         case SelfCheckSave.separate:
           _entryId = null;
+          _at = null;
           _attempt = null;
           _sent.clear();
           _toldOfAnother = false;
