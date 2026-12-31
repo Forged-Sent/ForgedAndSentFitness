@@ -250,6 +250,66 @@ void main() {
     expect(_typed(tester), isEmpty);
   });
 
+  testWidgets('large text leaves search reachable above the keyboard', (
+    tester,
+  ) async {
+    await pumpApp(tester, size: const Size(320, 568), textScale: 3.12);
+    await _open(tester);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+    addTearDown(tester.view.resetViewInsets);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+
+    final viewport = find.descendant(
+      of: find.byType(HelpSearchPage),
+      matching: find.byType(SingleChildScrollView),
+    );
+    expect(tester.getSize(viewport).height, greaterThan(0));
+    expect(tester.testTextInput.isVisible, isTrue);
+
+    await tester.ensureVisible(_query);
+    await tester.pumpAndSettle();
+    expect(_query.hitTestable(), findsOneWidget);
+    await _ask(tester, 'rest timer');
+    final go = find.byKey(HelpSearchPage.goKey('rest-timer'));
+    final scroll = find
+        .descendant(of: viewport, matching: find.byType(Scrollable))
+        .first;
+    await tester.scrollUntilVisible(go, 120, scrollable: scroll);
+    await tester.pumpAndSettle();
+    expect(go.hitTestable(), findsOneWidget);
+    expect(tester.testTextInput.isVisible, isTrue);
+
+    await tester.ensureVisible(find.byKey(HelpSearchPage.queryKey));
+    await tester.pumpAndSettle();
+    await _ask(tester, 'unmatched phrase');
+    final none = find.byKey(HelpSearchPage.noneKey);
+    await tester.scrollUntilVisible(none, 100, scrollable: scroll);
+    await tester.pumpAndSettle();
+    expect(none.hitTestable(), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    final close = find.byKey(HelpSearchPage.closeKey);
+    tester.state<ScrollableState>(scroll).position.jumpTo(0);
+    await tester.pumpAndSettle();
+    await tester.tap(close);
+    await tester.pumpAndSettle();
+    expect(find.byType(HelpSearchPage), findsNothing);
+    expect(find.byType(TodayPage), findsOneWidget);
+
+    // Closing the route hides the real keyboard. The test controls its
+    // inset, so restore the full viewport before reopening Search.
+    tester.view.resetViewInsets();
+    await tester.pumpAndSettle();
+    await _open(tester);
+    expect(_typed(tester), isEmpty);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+    await tester.pumpAndSettle();
+    expect(tester.testTextInput.isVisible, isTrue);
+    await systemBack(tester);
+    expect(find.byType(HelpSearchPage), findsNothing);
+  });
+
   testWidgets('large text in the light theme lays out without error', (
     tester,
   ) async {

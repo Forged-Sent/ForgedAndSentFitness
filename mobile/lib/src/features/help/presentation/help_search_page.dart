@@ -36,6 +36,7 @@ class HelpSearchPage extends StatefulWidget {
 
 class _HelpSearchPageState extends State<HelpSearchPage> {
   final TextEditingController _controller = TextEditingController();
+  final GlobalKey _headerKey = GlobalKey();
   String _query = '';
 
   @override
@@ -114,6 +115,82 @@ class _HelpSearchPageState extends State<HelpSearchPage> {
       ];
     }
 
+    final header = Padding(
+      key: _headerKey,
+      padding: const EdgeInsets.fromLTRB(FsSpacing.page, 12, FsSpacing.page, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: Semantics(
+                  header: true,
+                  child: Text(
+                    'Search how the app works',
+                    style: FsText.sectionTitle.copyWith(color: colors.text),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              FsButton.mini(
+                key: HelpSearchPage.closeKey,
+                label: 'Close',
+                onPressed: () => Navigator.of(context).pop(),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Semantics(
+            label: 'Search how the app works',
+            child: TextField(
+              key: HelpSearchPage.queryKey,
+              controller: _controller,
+              autofocus: true,
+              onChanged: (String text) => setState(() => _query = text),
+              onSubmitted: (_) => FocusScope.of(context).unfocus(),
+              textInputAction: TextInputAction.search,
+              keyboardType: TextInputType.text,
+              // What he types here is his own. Ask the keyboard not to
+              // suggest, correct or learn from it. Android keyboards
+              // honor this; iOS has no such setting.
+              autocorrect: false,
+              enableSuggestions: false,
+              enableIMEPersonalizedLearning: false,
+              maxLength: HelpSearch.maxQueryLength,
+              maxLengthEnforcement: MaxLengthEnforcement.enforced,
+              buildCounter:
+                  (
+                    BuildContext context, {
+                    required int currentLength,
+                    required bool isFocused,
+                    required int? maxLength,
+                  }) => null,
+              style: FsText.body.copyWith(color: colors.text),
+              cursorColor: colors.accent,
+              decoration: InputDecoration(
+                hintText: 'Try “rest timer”',
+                hintStyle: FsText.body.copyWith(color: colors.textMuted),
+                filled: true,
+                fillColor: colors.surfaceRaised,
+                contentPadding: const EdgeInsets.all(FsSpacing.card),
+                border: border(colors.hairline, 1),
+                enabledBorder: border(colors.hairline, 1),
+                focusedBorder: border(colors.accent, 1.5),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+    final keyboardVisible = MediaQuery.viewInsetsOf(context).bottom > 0;
+    const resultsPadding = EdgeInsets.fromLTRB(
+      FsSpacing.page,
+      FsSpacing.block,
+      FsSpacing.page,
+      FsSpacing.pageBottom,
+    );
+
     // Search paints its own background behind the status bar, unlike
     // the shell's dark brand strip. Match the icons to this surface.
     return AnnotatedRegion<SystemUiOverlayStyle>(
@@ -123,101 +200,37 @@ class _HelpSearchPageState extends State<HelpSearchPage> {
       child: Scaffold(
         backgroundColor: colors.background,
         body: SafeArea(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  FsSpacing.page,
-                  12,
-                  FsSpacing.page,
-                  0,
-                ),
-                child: Column(
+          child: keyboardVisible
+              // Move the same header so the focused field keeps its state.
+              ? SingleChildScrollView(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      header,
+                      Padding(
+                        padding: resultsPadding,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: body,
+                        ),
+                      ),
+                    ],
+                  ),
+                )
+              : Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: <Widget>[
-                    Row(
-                      children: <Widget>[
-                        Expanded(
-                          child: Semantics(
-                            header: true,
-                            child: Text(
-                              'Search how the app works',
-                              style: FsText.sectionTitle.copyWith(
-                                color: colors.text,
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        FsButton.mini(
-                          key: HelpSearchPage.closeKey,
-                          label: 'Close',
-                          onPressed: () => Navigator.of(context).pop(),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    Semantics(
-                      label: 'Search how the app works',
-                      child: TextField(
-                        key: HelpSearchPage.queryKey,
-                        controller: _controller,
-                        autofocus: true,
-                        onChanged: (String text) =>
-                            setState(() => _query = text),
-                        onSubmitted: (_) => FocusScope.of(context).unfocus(),
-                        textInputAction: TextInputAction.search,
-                        keyboardType: TextInputType.text,
-                        // What he types here is his own. Ask the keyboard not to
-                        // suggest, correct or learn from it. Android keyboards
-                        // honor this; iOS has no such setting.
-                        autocorrect: false,
-                        enableSuggestions: false,
-                        enableIMEPersonalizedLearning: false,
-                        maxLength: HelpSearch.maxQueryLength,
-                        maxLengthEnforcement: MaxLengthEnforcement.enforced,
-                        buildCounter:
-                            (
-                              BuildContext context, {
-                              required int currentLength,
-                              required bool isFocused,
-                              required int? maxLength,
-                            }) => null,
-                        style: FsText.body.copyWith(color: colors.text),
-                        cursorColor: colors.accent,
-                        decoration: InputDecoration(
-                          hintText: 'Try “rest timer”',
-                          hintStyle: FsText.body.copyWith(
-                            color: colors.textMuted,
-                          ),
-                          filled: true,
-                          fillColor: colors.surfaceRaised,
-                          contentPadding: const EdgeInsets.all(FsSpacing.card),
-                          border: border(colors.hairline, 1),
-                          enabledBorder: border(colors.hairline, 1),
-                          focusedBorder: border(colors.accent, 1.5),
-                        ),
+                    header,
+                    Expanded(
+                      child: ListView(
+                        keyboardDismissBehavior:
+                            ScrollViewKeyboardDismissBehavior.onDrag,
+                        padding: resultsPadding,
+                        children: body,
                       ),
                     ),
                   ],
                 ),
-              ),
-              Expanded(
-                child: ListView(
-                  keyboardDismissBehavior:
-                      ScrollViewKeyboardDismissBehavior.onDrag,
-                  padding: const EdgeInsets.fromLTRB(
-                    FsSpacing.page,
-                    FsSpacing.block,
-                    FsSpacing.page,
-                    FsSpacing.pageBottom,
-                  ),
-                  children: body,
-                ),
-              ),
-            ],
-          ),
         ),
       ),
     );

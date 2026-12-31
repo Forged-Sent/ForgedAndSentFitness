@@ -9,8 +9,8 @@ source_sha: 4f26f6e301be26dc37a7162fbe8d34181a47e719
 approved_by: none
 test_plan: help sheet widget tests for each built page (opens, reads by screen reader, closes with back and Escape), search tests (a word finds its page, nothing found says so, a destination that is not built is never offered), take me there opens the right page, header button tests on every tab, text scale 1.3 and 390 by 844 golden images in dark and light, the pen opening a new journal entry from each page that draws it, and if a tour is chosen then offered once at the end of setup, not offered again after Finish or Skip, and shown again from Settings
 verified_tests: mobile/test/features/help/search_status_test.dart, mobile/test/features/help/help_search_test.dart, mobile/test/features/help/help_search_page_test.dart, mobile/test/features/help/help_search_routing_test.dart
-implementation_paths: mobile/lib/src/features/help, mobile/lib/src/app/help_search_launcher.dart, mobile/lib/src/app/forged_sent_app.dart, mobile/lib/src/design/fs_hero_header.dart
-verification: Windows Flutter rule and widget tests for search and navigation. Phone runs and real screen readers remain unverified.
+implementation_paths: mobile/lib/src/features/help, mobile/lib/src/features/help/presentation/help_search_page.dart, mobile/lib/src/app/help_search_launcher.dart, mobile/lib/src/app/forged_sent_app.dart, mobile/lib/src/design/fs_hero_header.dart
+verification: Windows Flutter rule and widget tests cover search, navigation, and scrolling the search header and results at 320 by 568 with 3.12 text scale and a simulated 300-point keyboard inset. Phone runs and real screen readers remain unverified.
 ---
 
 # Help, Ask and the header buttons
