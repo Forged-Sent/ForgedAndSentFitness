@@ -29,6 +29,31 @@ class FsHeroAction {
   final VoidCallback? onPressed;
 }
 
+/// Lets the app give the round search button a handler without the design
+/// package knowing what it opens. A search button whose [FsHeroAction] has
+/// no `onPressed` uses this scope's [onSearch], if there is one; without a
+/// scope it stays drawn and does nothing.
+class FsHeroActionScope extends InheritedWidget {
+  const FsHeroActionScope({
+    super.key,
+    required this.onSearch,
+    required super.child,
+  });
+
+  /// Called with the button's own context.
+  final void Function(BuildContext context) onSearch;
+
+  /// The handler of the nearest scope, or null.
+  static void Function(BuildContext context)? maybeSearchOf(
+    BuildContext context,
+  ) =>
+      context.dependOnInheritedWidgetOfExactType<FsHeroActionScope>()?.onSearch;
+
+  @override
+  bool updateShouldNotify(FsHeroActionScope oldWidget) =>
+      onSearch != oldWidget.onSearch;
+}
+
 /// The header of a top-level page: the mountain photograph under a dark
 /// wash, a small caps line, the page title and round action buttons.
 ///
@@ -588,7 +613,11 @@ class _HeroRoundButton extends StatelessWidget {
       child: glyph,
     );
 
-    final onPressed = action.onPressed;
+    final search = action.kind == FsHeroActionKind.search
+        ? FsHeroActionScope.maybeSearchOf(context)
+        : null;
+    final VoidCallback? onPressed =
+        action.onPressed ?? (search == null ? null : () => search(context));
     if (onPressed == null) {
       return ExcludeSemantics(child: circle);
     }

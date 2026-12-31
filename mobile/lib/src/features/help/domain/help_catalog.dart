@@ -1,0 +1,170 @@
+import 'help_topic.dart';
+
+/// The help the search can find, in the order ties are shown.
+///
+/// It describes only what is built. A page that is not built has no entry,
+/// so the search never offers it (decision `2026-12-05-help-search-button`,
+/// A). The pull request that builds a page adds its entry and search words
+/// here.
+const List<HelpTopic> helpTopics = <HelpTopic>[
+  HelpTopic(
+    id: 'today',
+    title: 'Today',
+    answer:
+        'Today shows the date, your streak, a progress ring and the day’s '
+        'boxes. Open the devotional box to read, and the workout box to go '
+        'to Train. The workout box checks itself when you finish a workout.',
+    place: 'Today',
+    destination: HelpDestination.today,
+    keywords: <String>[
+      'today',
+      'mission',
+      'streak',
+      'progress',
+      'ring',
+      'boxes',
+      'checklist',
+      'day',
+    ],
+  ),
+  HelpTopic(
+    id: 'devotional',
+    title: 'Today’s reading',
+    answer:
+        'Open the devotional box on Today for the day’s reading. Read it in '
+        'the BSB or the ESV, open it in prayer, reflect and write it down. '
+        'Scroll to the bottom to say Amen.',
+    place: 'Today’s reading',
+    destination: HelpDestination.devotional,
+    keywords: <String>[
+      'devotional',
+      'devotion',
+      'reading',
+      'scripture',
+      'bible',
+      'verse',
+      'prayer',
+      'pray',
+      'amen',
+      'bsb',
+      'esv',
+      'reflect',
+    ],
+  ),
+  HelpTopic(
+    id: 'journal',
+    title: 'My journal',
+    answer:
+        'Your journal is private: only you can read it, it is not sent to '
+        'any server, and it is never scored. Find it on the Walk tab, in '
+        'Settings, or from a reading.',
+    place: 'My journal',
+    destination: HelpDestination.journal,
+    keywords: <String>[
+      'journal',
+      'entries',
+      'entry',
+      'notes',
+      'private',
+      'diary',
+      'walk',
+    ],
+  ),
+  HelpTopic(
+    id: 'new-entry',
+    title: 'Write a journal entry',
+    answer:
+        'Tap New entry in My journal, or the pen in Today’s header, to '
+        'write. You can also write about a finished workout from its page.',
+    place: 'A new journal entry',
+    destination: HelpDestination.newJournalEntry,
+    keywords: <String>['journal', 'new', 'entry', 'write', 'pen', 'notes'],
+  ),
+  HelpTopic(
+    id: 'rest-timer',
+    title: 'Rest timer',
+    answer:
+        'Each exercise on a workout page has its own rest timer. Log a set, '
+        'then rest. If this app may send notifications on your phone, it '
+        'alerts you when the rest is over.',
+    place: 'Train',
+    destination: HelpDestination.train,
+    keywords: <String>[
+      'rest',
+      'timer',
+      'alert',
+      'alerts',
+      'notification',
+      'notifications',
+      'sets',
+    ],
+  ),
+  HelpTopic(
+    id: 'train',
+    title: 'Train',
+    answer:
+        'Train shows today’s session and your week, Monday to Sunday. Open '
+        'a day to see its workout and log your sets.',
+    place: 'Train',
+    destination: HelpDestination.train,
+    keywords: <String>[
+      'train',
+      'workout',
+      'exercise',
+      'week',
+      'plan',
+      'lift',
+      'lifting',
+      'session',
+      'move',
+    ],
+  ),
+  HelpTopic(
+    id: 'finish-workout',
+    title: 'Finish or discard a workout',
+    answer:
+        'Tap Finish workout on the workout page when you are done. A '
+        'workout still in progress shows a card on Train with Finish now '
+        'and Discard. Discard asks you first.',
+    place: 'Train',
+    destination: HelpDestination.train,
+    keywords: <String>[
+      'finish',
+      'discard',
+      'progress',
+      'workout',
+      'stop',
+      'remove',
+    ],
+  ),
+  HelpTopic(
+    id: 'settings',
+    title: 'Settings',
+    answer:
+        'Open Settings with the round profile button in Today’s header. It '
+        'holds the switch for point values, a way to My journal, the '
+        'scripture credits and Build status.',
+    place: 'Settings',
+    destination: HelpDestination.settings,
+    keywords: <String>[
+      'settings',
+      'profile',
+      'preferences',
+      'credits',
+      'build',
+      'status',
+      'switch',
+    ],
+  ),
+  HelpTopic(
+    id: 'points',
+    title: 'Points',
+    answer:
+        'Point values are a preview, not official, and the app does not '
+        'score anything yet. Turn them on or off with Show point values in '
+        'Settings.',
+    place: 'Settings',
+    destination: HelpDestination.settings,
+    keywords: <String>['points', 'point', 'score', 'scoring', 'preview'],
+  ),
+];

@@ -1,0 +1,96 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:forged_and_sent/src/features/help/domain/help_catalog.dart';
+import 'package:forged_and_sent/src/features/help/domain/help_search.dart';
+import 'package:forged_and_sent/src/features/help/domain/help_topic.dart';
+
+List<String> _ids(String query) => <String>[
+  for (final topic in HelpSearch.search(query)) topic.id,
+];
+
+void main() {
+  test('rest timer finds the rest timer first', () {
+    expect(_ids('rest timer').first, 'rest-timer');
+    expect(_ids('Rest-Timer!').first, 'rest-timer');
+    expect(_ids('timers').first, 'rest-timer');
+  });
+
+  test('devotional, journal and Settings find their pages first', () {
+    expect(_ids('devotional').first, 'devotional');
+    expect(_ids('journal').first, 'journal');
+    expect(_ids('Settings').first, 'settings');
+    expect(_ids('how do I write a journal entry').first, 'new-entry');
+  });
+
+  test('words typed so far already find the answer', () {
+    expect(_ids('devo').first, 'devotional');
+    expect(_ids('sett').first, 'settings');
+  });
+
+  test('an empty, blank or meaningless query finds nothing', () {
+    expect(_ids(''), isEmpty);
+    expect(_ids('   '), isEmpty);
+    expect(_ids('the'), isEmpty);
+    expect(_ids('a'), isEmpty);
+    expect(_ids('!!!'), isEmpty);
+  });
+
+  test('nonsense finds nothing, and so does a page that is not built', () {
+    expect(_ids('xyzzy plugh'), isEmpty);
+    expect(_ids('rest xyzzy'), isEmpty);
+    for (final notBuilt in <String>['fuel', 'board', 'rally', 'groups']) {
+      expect(_ids(notBuilt), isEmpty, reason: notBuilt);
+    }
+  });
+
+  test('never more than six answers', () {
+    final many = <HelpTopic>[
+      for (var i = 0; i < 8; i++)
+        HelpTopic(
+          id: 't$i',
+          title: 'Alpha $i',
+          answer: 'An answer.',
+          place: 'Today',
+          destination: HelpDestination.today,
+          keywords: const <String>['alpha'],
+        ),
+    ];
+    final found = HelpSearch.search('alpha', topics: many);
+    expect(found, hasLength(6));
+    expect(found.map((t) => t.id), <String>[
+      't0',
+      't1',
+      't2',
+      't3',
+      't4',
+      't5',
+    ]);
+  });
+
+  test('a very long query does not fail', () {
+    expect(HelpSearch.search('x' * 5000), isEmpty);
+    expect(HelpSearch.search('${'rest ' * 100}timer'), isNotEmpty);
+  });
+
+  test('every suggestion finds an answer', () {
+    expect(HelpSearch.suggestions.length, lessThanOrEqualTo(6));
+    for (final suggestion in HelpSearch.suggestions) {
+      expect(HelpSearch.search(suggestion), isNotEmpty, reason: suggestion);
+    }
+  });
+
+  test('the catalog is well formed', () {
+    final ids = helpTopics.map((t) => t.id).toList();
+    expect(ids.toSet(), hasLength(ids.length));
+    for (final topic in helpTopics) {
+      expect(topic.title, isNotEmpty);
+      expect(topic.answer, isNotEmpty);
+      expect(topic.place, isNotEmpty);
+      expect(topic.keywords, isNotEmpty);
+    }
+    // Every page the search can open has an answer that names it.
+    expect(
+      helpTopics.map((t) => t.destination).toSet(),
+      HelpDestination.values.toSet(),
+    );
+  });
+}
