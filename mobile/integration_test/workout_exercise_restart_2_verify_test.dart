@@ -27,6 +27,8 @@ void main() {
     );
     final place = found!.exercises.length - 1;
     expect(found.exercises.last.name, keptExercise);
+    expect(found.exercises.last.movementId, 'Goblet Squat');
+    expect(found.exercises.last.prescription, '3 x 10 (rest 90 sec)');
     expect(found.exercises.last.added, isTrue);
     expect(
       found.exercises.last.isLogged(found.exercises.last.sets.first),

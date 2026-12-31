@@ -4,14 +4,15 @@ import 'workout_plan.dart';
 /// One exercise of the list he adds one from: a name as his equipment has
 /// it, and the movement of the library that stands behind it.
 class ExerciseChoice {
-  const ExerciseChoice({
+  ExerciseChoice({
     required this.movementId,
     required this.name,
     required this.detail,
     required this.weightMode,
     required this.inWorkout,
-    required String searchText,
-  }) : _searchText = searchText;
+    List<String> aliases = const [],
+  }) : _literal = _fold([name, ...aliases].join(' ')),
+       _compact = [name, ...aliases].map(_compactField).join(' ');
 
   /// The movement the exercise is added as. "Last time" finds it by this.
   final String movementId;
@@ -29,16 +30,50 @@ class ExerciseChoice {
   /// True if today's workout already has it.
   final bool inWorkout;
 
-  /// Everything a search looks in, in small letters.
-  final String _searchText;
+  // Spaces separate independent fields, even in the compact index.
+  // "barbellcurl" can match "Barbell Curl", but a name cannot run into
+  // a muscle or the next alternate name.
+  final String _literal;
+  final String _compact;
 
-  /// Whether every word of [query] is in the name, the kind, the muscles,
-  /// or a name the library has for it. An empty search finds everything.
-  bool matches(String query) => query
-      .toLowerCase()
-      .split(RegExp(r'\s+'))
-      .every((String word) => _searchText.contains(word));
+  /// Every word has to occur, in any order. A query of punctuation alone
+  /// stays literal, so a lone dash never becomes an empty match.
+  bool matches(String query) => _containsAll(_words(query));
+
+  bool _containsAll(List<({String literal, String compact})> words) =>
+      words.every(
+        (word) => word.compact.isEmpty
+            ? _literal.contains(word.literal)
+            : _compact.contains(word.compact),
+      );
+
+  /// Tokenize a search once for the entire picker.
+  static List<ExerciseChoice> matching(
+    Iterable<ExerciseChoice> choices,
+    String query,
+  ) {
+    final words = _words(query);
+    return [
+      for (final c in choices)
+        if (c._containsAll(words)) c,
+    ];
+  }
 }
+
+final _dash = RegExp('[‐‑‒–—−]');
+final _apostrophe = RegExp('[‘’ʼ]');
+final _space = RegExp(r'\s+');
+final _joiner = RegExp(r"[-'\s]");
+
+String _fold(String text) =>
+    text.toLowerCase().replaceAll(_dash, '-').replaceAll(_apostrophe, "'");
+
+String _compactField(String text) => _fold(text).replaceAll(_joiner, '');
+
+List<({String literal, String compact})> _words(String query) => [
+  for (final word in _fold(query).split(_space))
+    if (word.isNotEmpty) (literal: word, compact: word.replaceAll(_joiner, '')),
+];
 
 /// A movement of the library as the list needs it.
 typedef ListedMovement = ({
@@ -90,10 +125,9 @@ List<ExerciseChoice> exerciseChoices(
         ].where((String part) => part.isNotEmpty).join(' · '),
         weightMode: chosen.weightMode,
         inWorkout: same.any((m) => inWorkout.contains(m.id)),
-        searchText: <String>[
-          entry.key,
+        aliases: <String>[
           for (final m in same) ...<String>[m.id, m.pattern, m.muscles],
-        ].join(' ').toLowerCase(),
+        ],
       ),
     );
   }

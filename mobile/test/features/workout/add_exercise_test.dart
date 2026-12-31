@@ -617,6 +617,135 @@ void main() {
   );
 
   group('the list', () {
+    testWidgets('keyboard can clear a search without picking a lift', (
+      tester,
+    ) async {
+      final app = await pumpApp(tester, clock: TestClock(liftingEvening));
+      await openTodaysWorkout(tester);
+      await startWorkout(tester);
+      final before = (await _stored(app, tester)).length;
+      await _openSheet(tester);
+      await _type(tester, _search, 'GobletSquat');
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(tester.widget<TextField>(_search).controller!.text, isEmpty);
+      expect(find.byTooltip('Clear exercise search'), findsNothing);
+      expect(_form, findsNothing);
+      expect(await _stored(app, tester), hasLength(before));
+    });
+
+    test(
+      'partial words, symbols and separate labels keep their boundaries',
+      () {
+        final press = ExerciseChoice(
+          movementId: 'press',
+          name: 'Side Press',
+          aliases: ['Over-Head Raise', 'Shoulders', '#2 + 3'],
+          detail: '',
+          weightMode: WeightMode.required,
+          inWorkout: false,
+        );
+        final rows = [press];
+        for (final query in [
+          ' ',
+          'head shoulders',
+          'sidepress #2',
+          'overhe',
+          'oVer‑HeAd +',
+        ]) {
+          expect(ExerciseChoice.matching(rows, query), [press], reason: query);
+        }
+        for (final query in [
+          'raiseShoulders',
+          'pressover',
+          '---',
+          '#3',
+          '2+4',
+        ]) {
+          expect(ExerciseChoice.matching(rows, query), isEmpty, reason: query);
+        }
+      },
+    );
+
+    testWidgets(
+      'a personal lift keeps its exact name when a library row also matches',
+      (tester) async {
+        final app = await namedWorkout(tester);
+        await _openSheet(tester);
+        await _type(tester, _search, 'Barbell‑Curl');
+        expect(_choice('Barbell Curl'), findsOneWidget);
+        await tapVisible(tester, _key('fs-add-typed'));
+        await tapVisible(tester, _add);
+        final sessions = await tester.runAsync(
+          () => app.store.workouts.watchSessionsOn(app.ownerId, _monday).first,
+        );
+        final added = sessions!.single.exercises.single;
+        expect(added.name, 'Barbell‑Curl');
+        expect(added.movementId, 'own:barbell‑curl');
+        expect(sessions.single.sendState, isNull);
+        expect(await app.savedSession(tester, _monday), isNull);
+      },
+    );
+
+    test('spelling variants find the same library movement', () {
+      final choices = choicesFor('Full Gym', inWorkout: {'Pull-Up'});
+      ExerciseChoice lift(String id) =>
+          choices.singleWhere((c) => c.movementId == id);
+      final pull = lift('Pull-Up');
+      for (final query in [
+        'pullup',
+        'Pull-Up',
+        'up PULL',
+        'Pull‑up',
+        'pull up',
+      ]) {
+        expect(pull.matches(query), isTrue, reason: query);
+      }
+      expect(pull.inWorkout, isTrue);
+      expect(lift("Child's Pose").matches('childs pose'), isTrue);
+      expect(lift("Child's Pose").matches('Child’s'), isTrue);
+      expect(lift("Child's Pose").matches("child's"), isTrue);
+      final curl = lift('Barbell Curl');
+      expect(curl.matches('arms barbellcurl'), isTrue);
+      expect(curl.matches('barbell-curl'), isTrue);
+      expect(curl.matches('barbellcurl squat'), isFalse);
+      expect(curl.matches('curlbarbell'), isFalse);
+      expect(curl.matches('curl#'), isFalse);
+      expect(curl.matches('-'), isFalse);
+      expect(pull.matches('-'), isTrue);
+      expect(pull.matches('pullup +'), isFalse);
+      expect(pull.matches('pullup 2'), isFalse);
+    });
+
+    testWidgets(
+      'clear a failed search then add the library lift by compact name',
+      (tester) async {
+        final app = await pumpApp(tester, clock: TestClock(liftingEvening));
+        await openTodaysWorkout(tester);
+        await startWorkout(tester);
+        final before = (await _stored(app, tester)).length;
+        await _openSheet(tester);
+        final clear = find.byTooltip('Clear exercise search');
+        expect(clear, findsNothing);
+        await _type(tester, _search, 'unknown lift');
+        await tapVisible(tester, clear);
+        expect(tester.widget<TextField>(_search).controller!.text, isEmpty);
+        expect(clear, findsNothing);
+        expect(await _stored(app, tester), hasLength(before));
+        await _pick(tester, 'barbellcurl', 'Barbell Curl');
+        await tapVisible(tester, _add);
+        final added = (await _stored(app, tester)).last;
+        expect(added.movementId, 'Barbell Curl');
+        expect(added.name, library.nameFor('Barbell Curl', 'Full Gym'));
+        expect(added.prescription, '3 x 10 (rest 90 sec)');
+        await _openSheet(tester);
+        expect(tester.widget<TextField>(_search).controller!.text, isEmpty);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
     const setups = <String>[
       'Full Gym',
       'Home Gym (Barbell + Dumbbells)',

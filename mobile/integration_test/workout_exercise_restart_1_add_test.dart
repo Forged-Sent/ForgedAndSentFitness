@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forged_and_sent/src/features/workout/presentation/workout_page.dart';
@@ -34,6 +33,7 @@ void main() {
           'from the emulator and run both halves again.',
     );
 
+    await pumpUntilFound(tester, startWorkoutButton);
     await tester.tap(startWorkoutButton);
     await tester.pumpAndSettle();
     expect(find.byType(WorkoutPrayerDialog), findsOneWidget);
@@ -91,13 +91,31 @@ Future<void> addFromLibrary(WidgetTester tester, String name) async {
   await pumpUntilFound(tester, addExerciseSearch);
   await tester.tap(addExerciseSearch);
   await tester.pumpAndSettle();
-  await tester.enterText(addExerciseSearch, name);
+  if (name == keptExercise) {
+    await tester.enterText(addExerciseSearch, 'unlisted example');
+    await tester.pumpAndSettle();
+    final clear = find.byTooltip('Clear exercise search');
+    await tester.ensureVisible(clear);
+    await tester.pumpAndSettle();
+    await tester.tap(clear);
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<TextField>(addExerciseSearch).controller!.text,
+      isEmpty,
+    );
+    expect(clear, findsNothing);
+    await tester.enterText(addExerciseSearch, 'dumbbell goblet-squat');
+  } else {
+    await tester.enterText(addExerciseSearch, name);
+  }
   await tester.pumpAndSettle();
   final row = find.descendant(
     of: find.byKey(const ValueKey<String>('fs-add-exercise-list')),
     matching: find.text(name),
   );
-  // The search box holds the same words, so the row is the last of them.
+  // An exact query also occurs in the text field. Pick the result row.
+  await tester.ensureVisible(row.last);
+  await tester.pumpAndSettle();
   await tester.tap(row.last);
   await pumpUntilFound(tester, addExerciseAdd);
   await tester.ensureVisible(addExerciseAdd);

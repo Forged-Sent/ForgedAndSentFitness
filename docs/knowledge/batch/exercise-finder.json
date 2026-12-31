@@ -1,0 +1,6 @@
+{
+  "row": "Workout",
+  "change": "In Add exercise, type pullup, pull-up or pull up to find the same library lift. Clear the search with one tap. Private names keep their spelling and punctuation.",
+  "evidence": "add_exercise_test.dart checks the bundled library, private and program workouts, alternate names, symbols, clearing the field and the stored lift identity.",
+  "next": "Check the exercise list with VoiceOver and TalkBack on phones."
+}

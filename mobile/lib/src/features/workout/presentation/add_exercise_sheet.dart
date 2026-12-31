@@ -225,10 +225,10 @@ class _AddExerciseSheetState extends State<AddExerciseSheet> {
     final tooLong =
         widget.privateIds != null && name.runes.length > ownNameLimit;
     final custom = privateMovementId(name);
-    final found = <ExerciseChoice>[
-      for (final choice in widget.choices ?? const <ExerciseChoice>[])
-        if (choice.matches(_search.text.trim())) choice,
-    ];
+    final found = ExerciseChoice.matching(
+      widget.choices ?? const <ExerciseChoice>[],
+      _search.text,
+    );
     // The title and the search box scroll with the list, so that at the
     // largest text size there is room for the list itself.
     return CustomScrollView(
@@ -297,7 +297,6 @@ class _AddExerciseSheetState extends State<AddExerciseSheet> {
                                 detail: 'Private exercise',
                                 weightMode: WeightMode.required,
                                 inWorkout: false,
-                                searchText: name.toLowerCase(),
                               ),
                             ),
                     ),
@@ -418,7 +417,6 @@ class _AddExerciseSheetState extends State<AddExerciseSheet> {
                                   ? WeightMode.optional
                                   : WeightMode.required,
                               inWorkout: false,
-                              searchText: picked.name.toLowerCase(),
                             ),
                           ),
                         ),
@@ -605,6 +603,16 @@ class _SearchBox extends StatelessWidget {
         style: FsText.body.copyWith(color: colors.text),
         cursorColor: colors.accent,
         decoration: InputDecoration(
+          suffixIcon: controller.text.isEmpty
+              ? null
+              : IconButton(
+                  tooltip: 'Clear exercise search',
+                  icon: Icon(Icons.clear, color: colors.text),
+                  onPressed: () {
+                    controller.clear();
+                    onChanged('');
+                  },
+                ),
           // Drawn only: a screen reader has the box's name.
           hint: ExcludeSemantics(
             child: Text(
