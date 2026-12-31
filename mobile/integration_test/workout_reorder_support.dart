@@ -114,13 +114,13 @@ Future<List<String>> planOrder(WidgetTester tester, Clock clock) async {
 /// The order the first half leaves the workout in, from the plan's order
 /// of a day a new plan opens on: seven exercises, the superset at places
 /// 5 and 6 (see `supersetPairByTitle`). The first lift is dragged down one
-/// place, then the superset is moved up one place, past the fifth lift,
-/// with a screen reader's "Move up".
+/// place, then the superset is moved up one place through the Move picker.
+/// A screen reader's "Move down" moves the third lift down one place.
 List<String> reorderedPlan(List<String> plan) => <String>[
   plan[1],
   plan[0],
-  plan[2],
   plan[3],
+  plan[2],
   plan[5],
   plan[6],
   plan[4],

@@ -31,6 +31,8 @@ void main() {
     final plan = fixedPlanOrder(found!.title);
     final expected = reorderedPlan(plan);
     expect(<String>[for (final e in found.exercises) e.name], expected);
+    final originalFirst = found.exercises[1].sets.first;
+    expect((originalFirst.reps, originalFirst.weightLb), (5, 135.0));
     expect(found.superset, <int>[4, 5]);
     expect(
       <int>[for (final e in found.exercises) e.position],
@@ -56,6 +58,10 @@ void main() {
         findsOneWidget,
         reason: 'Exercise ${place + 1} is ${expected[place]}.',
       );
+      if (place == 1) {
+        expect(shownIn(tester, repsField(place, 0)), enteredSets.first.$1);
+        expect(shownIn(tester, weightField(place, 0)), enteredSets.first.$2);
+      }
     }
     // The superset is still one group, its two lifts in their own order.
     await reachOnWorkoutPage(

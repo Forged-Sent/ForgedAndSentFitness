@@ -1,0 +1,6 @@
+{
+  "row": "Reorder exercises within a workout",
+  "change": "In Reorder, each exercise or intact superset has a Move button that works by tap or keyboard. The scrollable picker follows the current session order and closes if the workout or store changes. The button sits beside the drag handle and moves below the names on narrow screens with large text.",
+  "evidence": "Atlas reorder. workout_page.dart and workout_page_layout.dart use the existing write and recovery path. workout_page_test.dart covers the four directions, cancel, duplicate requests, save failure and retry, valid directions after an endpoint rollback, stale workout or store beneath another modal, keyboard at 320 by 568 with 3.12x text, sustained large-text drag autoscroll, and exercise IDs, sets and running rest after widget relaunch. Flutter 3.47.8 analysis and all 823 workout tests passed on Windows, including 51 reorder tests and a SQLite close-and-reopen test. The workout_reorder_restart integration pair covers drag, the Move picker, screen-reader actions and the logged set. Android and iOS device runs NOT VERIFIED.",
+  "next": "Run the workout_reorder_restart device pair on Android and iOS, including large text. After merge, reconcile the row and Atlas reorder case. The local placement is reversible in workout_page_layout.dart."
+}

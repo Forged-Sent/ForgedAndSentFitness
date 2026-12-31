@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart' show ValueListenable;
+import 'package:flutter/foundation.dart' show ValueListenable, listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart'
     show RenderAbstractViewport, RenderProxyBox;
@@ -268,10 +268,11 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
   Set<String> _needsFixing = const <String>{};
 
   /// True while he puts the exercises in another order: the exercises are
-  /// one short row each, an exercise or a superset, which he drags by its
-  /// handle. From the tap on "Reorder" until "Done".
+  /// one short row each, an exercise or a superset. From "Reorder" until
+  /// "Done".
   bool _reordering = false;
   final _orderListKey = GlobalKey<SliverReorderableListState>();
+  bool _movePickerOpen = false;
 
   /// The block he is dragging by its handle: its first exercise, where it
   /// stood when he picked it up, and how many orders he had asked for by
@@ -419,6 +420,10 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
 
   WorkoutSession? get _session =>
       ref.read(workoutViewModelProvider(_key)).value?.session;
+
+  StreamProvider<WorkoutSession?> get _storedWorkout => _key.sessionId == null
+      ? sessionForDayProvider(widget.day)
+      : sessionByIdProvider(_key.sessionId!);
 
   /// Each time the page's workout is loaded or changes. The first time it
   /// shows a workout, the page takes the changes to its sets that failed
@@ -765,11 +770,72 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
     }
   }
 
-  /// A screen reader's action on the block whose first exercise is [id]: it
-  /// goes one place up or down, or to an end. It is worked out from the order
-  /// the workout has now. For the quarter of a second in which a row he let
-  /// go of comes down that is not the order drawn, but the block still goes
-  /// the way he asked, and past one other.
+  /// The session backing a Move button or its open picker, while the workout
+  /// is current and can still be changed.
+  WorkoutSession? _sessionForMove(String sessionId) {
+    if (!mounted ||
+        !_reordering ||
+        _opening ||
+        _busy ||
+        _setUnsaved ||
+        _shown != sessionId ||
+        !identical(_writes, ref.read(workoutWritesProvider)) ||
+        !TickerMode.valuesOf(context).enabled ||
+        ModalRoute.of(context)?.isCurrent == false ||
+        ModalRoute.of(Navigator.of(context).context)?.isCurrent == false) {
+      return null;
+    }
+    final view = ref.read(workoutViewModelProvider(_key));
+    final session = view.asData?.value.session;
+    if (session == null ||
+        view.isLoading ||
+        session.id != sessionId ||
+        session.finished ||
+        _boxesClosed(session)) {
+      return null;
+    }
+    // The view model may still have its previous value when the store has
+    // already reported a different session, a finish or an error.
+    final stored = ref.read(_storedWorkout).asData?.value;
+    return stored != null && stored.id == sessionId && !stored.finished
+        ? session
+        : null;
+  }
+
+  Future<void> _pickMove(String sessionId, String id) async {
+    if (_movePickerOpen) return;
+    final session = _sessionForMove(sessionId);
+    if (session == null) return;
+    final blocks = exerciseBlocks(session);
+    final place = blocks.indexWhere((block) => block.first.id == id);
+    if (place < 0 || blocks.length < 2) return;
+    final exerciseIds = blocks[place].map((e) => e.id).toList();
+    final picker = _MoveBlockDialog(
+      workout: _key,
+      storedWorkout: _storedWorkout,
+      writes: _writes,
+      sessionId: sessionId,
+      exerciseIds: exerciseIds,
+    );
+
+    _movePickerOpen = true;
+    try {
+      final move = await showFsDialog<_Move>(context, builder: (_) => picker);
+      if (move == null) return;
+      final current = _sessionForMove(sessionId);
+      if (current == null ||
+          _moveBlockIndex(exerciseBlocks(current), exerciseIds) < 0) {
+        return;
+      }
+      _moveBy(id, move);
+    } finally {
+      _movePickerOpen = false;
+    }
+  }
+
+  /// Moves the block whose first exercise is [id] from its current place.
+  /// A picker may be open through a failed save, and a screen reader may
+  /// act while the drawn order still shows a dropped row coming down.
   void _moveBy(String id, _Move move) {
     final session = _session;
     if (session == null) return;
@@ -1476,7 +1542,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
             key: const ValueKey<String>('fs-reorder-help'),
             padding: const EdgeInsets.only(bottom: 10),
             child: Text(
-              'Drag a handle to move an exercise. A superset moves as one. '
+              'Drag a handle or tap Move. A superset moves as one. '
               'This order is for today; next week the plan’s order comes '
               'back.',
               semanticsLabel:
@@ -1621,7 +1687,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
                               // one's way down.
                               SliverIgnorePointer(
                                 ignoring: _settling != null,
-                                sliver: _orderList(blocks, colors),
+                                sliver: _orderList(session!.id, blocks, colors),
                               ),
                             ],
                           )
@@ -1643,7 +1709,11 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
   /// Flutter's would come in by [SliverReorderableList.onReorderItem], the
   /// way it also says that a dropped row is down, and the page could only
   /// guess which of the two it was told.
-  Widget _orderList(List<List<SessionExercise>> blocks, FsColors colors) {
+  Widget _orderList(
+    String sessionId,
+    List<List<SessionExercise>> blocks,
+    FsColors colors,
+  ) {
     return SliverReorderableList(
       key: _orderListKey,
       itemCount: blocks.length,
@@ -1664,6 +1734,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
         count: blocks.length,
         block: blocks[place],
         onMove: (_Move move) => _moveBy(blocks[place].first.id, move),
+        onPickMove: () => _pickMove(sessionId, blocks[place].first.id),
       ),
     );
   }
