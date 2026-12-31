@@ -72,6 +72,9 @@ class JournalPage extends ConsumerStatefulWidget {
 class _JournalPageState extends ConsumerState<JournalPage> {
   _JournalView _view = _JournalView.entries;
   LocalStore? _store;
+  JournalTag? _tagFilter;
+  // A live reorder must not transfer keyboard focus to a different tag.
+  final _tagChipKeys = <JournalTag, UniqueKey>{};
   _PrayerUpdate? _pending;
   bool get _prayerBusy => _pending != null;
   _PrayerUpdate? _retry;
@@ -163,6 +166,8 @@ class _JournalPageState extends ConsumerState<JournalPage> {
     if (!identical(_store, store)) {
       _store = store;
       _view = _JournalView.entries;
+      _tagFilter = null;
+      _tagChipKeys.clear();
       _pending = null;
       _retry = _undo = null;
       _message = null;
@@ -176,11 +181,40 @@ class _JournalPageState extends ConsumerState<JournalPage> {
     final failed = entries.hasError && !entries.isLoading;
     final owned = entries.hasError || entries.isLoading
         ? null
-        : entries.value?.where((entry) => entry.ownerId == store.ownerId);
+        : entries.value
+              ?.where((entry) => entry.ownerId == store.ownerId)
+              .toList();
+    final tags = widget.onBack == null && owned != null
+        ? JournalTag.ordered(owned.expand((entry) => entry.tags))
+        : const <JournalTag>{};
+    if (owned != null && !tags.contains(_tagFilter)) _tagFilter = null;
+    final filter = _tagFilter;
+    final options = [
+      for (final tag in tags)
+        if (tag == filter || owned!.any((entry) => !entry.tags.contains(tag)))
+          tag,
+    ];
+    void selectTag(JournalTag? tag) {
+      if (!mounted ||
+          !identical(store, ref.read(localStoreProvider)) ||
+          !identical(entries, ref.read(journalEntriesProvider)) ||
+          _view != _JournalView.entries ||
+          !TickerMode.valuesOf(context).enabled ||
+          ModalRoute.isCurrentOf(context) == false) {
+        return;
+      }
+      setState(() => _tagFilter = tag);
+    }
+
     final list = owned == null
         ? null
         : switch (_view) {
-            _JournalView.entries => owned.toList(),
+            _JournalView.entries =>
+              filter == null
+                  ? owned
+                  : owned
+                        .where((entry) => entry.tags.contains(filter))
+                        .toList(),
             _JournalView.prayingFor => JournalPrayers.prayingFor(owned),
             _JournalView.answered => JournalPrayers.answered(owned),
           };
@@ -240,6 +274,30 @@ class _JournalPageState extends ConsumerState<JournalPage> {
                     ),
                 ],
               ),
+              if (_view == _JournalView.entries && options.isNotEmpty) ...[
+                const SizedBox(height: FsSpacing.heroGap),
+                Text('Filter by tag', style: FsText.bodySmall),
+                Wrap(
+                  spacing: FsSpacing.heroGap,
+                  children: [
+                    for (final tag in options)
+                      ChoiceChip(
+                        key: _tagChipKeys.putIfAbsent(tag, UniqueKey.new),
+                        label: Text(tag.label),
+                        materialTapTargetSize: MaterialTapTargetSize.padded,
+                        selected: filter == tag,
+                        onSelected: (selected) =>
+                            selectTag(selected ? tag : null),
+                      ),
+                    if (filter != null)
+                      FsButton.ghost(
+                        label: 'Clear filter',
+                        semanticLabel: 'Clear tag filter',
+                        onPressed: () => selectTag(null),
+                      ),
+                  ],
+                ),
+              ],
               if (_message case final message?) ...<Widget>[
                 const SizedBox(height: FsSpacing.heroGap),
                 Semantics(
