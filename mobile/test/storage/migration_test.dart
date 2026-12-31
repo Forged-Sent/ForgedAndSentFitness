@@ -21,6 +21,7 @@ import 'generated_migrations/schema_v2.dart' as v2;
 import 'generated_migrations/schema_v3.dart' as v3;
 import 'generated_migrations/schema_v4.dart' as v4;
 import 'generated_migrations/schema_v5.dart' as v5;
+import 'generated_migrations/schema_v6.dart' as v6;
 import '../support/event_ids.dart';
 
 /// Schema migrations, tested against the frozen schema of every version
@@ -93,26 +94,26 @@ void main() {
   }
 
   test(
-    'version 1 migrates to version 6 with exactly the frozen schema',
+    'version 1 migrates to version 7 with exactly the frozen schema',
     () async {
       final connection = await verifier.startAt(1);
       final database = AppDatabase(connection);
       addTearDown(database.close);
 
-      await verifier.migrateAndValidate(database, 6);
+      await verifier.migrateAndValidate(database, 7);
     },
   );
 
-  test('a new install is created at version 6 with the same schema', () async {
+  test('a new install is created at version 7 with the same schema', () async {
     final database = AppDatabase(NativeDatabase.memory());
     addTearDown(database.close);
 
-    await verifier.migrateAndValidate(database, 6);
+    await verifier.migrateAndValidate(database, 7);
 
     final version = await database
         .customSelect('PRAGMA user_version')
         .getSingle();
-    expect(version.read<int>('user_version'), 6);
+    expect(version.read<int>('user_version'), 7);
   });
 
   test(
@@ -125,7 +126,7 @@ void main() {
 
       final database = AppDatabase(schema.newConnection());
       addTearDown(database.close);
-      await verifier.migrateAndValidate(database, 6);
+      await verifier.migrateAndValidate(database, 7);
 
       final events = await (database.select(
         database.completionEvents,
@@ -168,7 +169,7 @@ void main() {
     },
   );
 
-  test('version 2 migrates to version 6 with exactly the frozen schema, and '
+  test('version 2 migrates to version 7 with exactly the frozen schema, and '
       'the journal and the rows of version 1 are all still there', () async {
     final schema = await verifier.schemaAt(2);
     final old = v2.DatabaseAtV2(schema.newConnection());
@@ -200,7 +201,7 @@ void main() {
 
     final database = AppDatabase(schema.newConnection());
     addTearDown(database.close);
-    await verifier.migrateAndValidate(database, 6);
+    await verifier.migrateAndValidate(database, 7);
 
     final entry = (await database.select(database.journalEntries).get()).single;
     expect(
@@ -262,7 +263,7 @@ void main() {
     );
   }
 
-  test('version 3 migrates to version 6 with exactly the frozen schema: a '
+  test('version 3 migrates to version 7 with exactly the frozen schema: a '
       'workout already in the file is as it was, and its new column is '
       'empty', () async {
     final schema = await verifier.schemaAt(3);
@@ -272,7 +273,7 @@ void main() {
 
     final database = AppDatabase(schema.newConnection());
     addTearDown(database.close);
-    await verifier.migrateAndValidate(database, 6);
+    await verifier.migrateAndValidate(database, 7);
 
     final session =
         (await database.select(database.workoutSessions).get()).single;
@@ -575,7 +576,7 @@ void main() {
     await store.close();
     final check = sqlite3.open(file.path);
     addTearDown(check.close);
-    expect(check.select('PRAGMA user_version').single.values.single, 6);
+    expect(check.select('PRAGMA user_version').single.values.single, 7);
   });
 
   test(
@@ -743,7 +744,7 @@ void main() {
     ]);
   });
 
-  test('version 4 migrates to version 6 with exactly the frozen schema, and '
+  test('version 4 migrates to version 7 with exactly the frozen schema, and '
       'each event is linked to the one before it in its box and one longer, '
       'with two items written in turn and old links missing or stale (S4a '
       'slice 3)', () async {
@@ -805,7 +806,7 @@ void main() {
 
     final database = AppDatabase(schema.newConnection());
     addTearDown(database.close);
-    await verifier.migrateAndValidate(database, 6);
+    await verifier.migrateAndValidate(database, 7);
 
     final all = await (database.select(
       database.completionEvents,
@@ -1131,12 +1132,12 @@ void main() {
     }
   }
 
-  /// What a file at version 6 must hold after [writeV4Rows], whichever way
+  /// What a file at version 7 must hold after [writeV4Rows], whichever way
   /// it got there: every count, the events' chain lengths and links as
   /// [chains] says, the day states as they were, and slice 4's send states,
   /// plan marks and kept workouts, with every exercise and set linked and
   /// logged as before.
-  Future<void> expectV4RowsAtV6(
+  Future<void> expectV4RowsAtV7(
     AppDatabase database, {
     List<(String, int, String?)> chains = builtByStep5,
     String eventSendState = 'pending',
@@ -1259,7 +1260,7 @@ void main() {
       (await database.customSelect('PRAGMA user_version').getSingle())
           .read<int>('user_version');
 
-  test('version 4 migrates to version 6 with exactly the frozen schema, '
+  test('version 4 migrates to version 7 with exactly the frozen schema, '
       "through slice 3's step and then slice 4's: each event gets the chain "
       'length its links imply, the day states are kept, every event and every '
       'finished workout is pending, a workout in progress has no send state, '
@@ -1272,12 +1273,12 @@ void main() {
 
     final database = AppDatabase(schema.newConnection());
     addTearDown(database.close);
-    await verifier.migrateAndValidate(database, 6);
-    await expectV4RowsAtV6(database);
+    await verifier.migrateAndValidate(database, 7);
+    await expectV4RowsAtV7(database);
     await expectStep6Marks(database);
   });
 
-  test("a version 5 file, as slice 3 leaves it, migrates to version 6 with "
+  test("a version 5 file, as slice 3 leaves it, migrates to version 7 with "
       'exactly the frozen schema: chain lengths and links stay as version 5 '
       'had them, even a branch that the step from 4 to 5 would not build, '
       'and the send states are added', () async {
@@ -1303,8 +1304,8 @@ void main() {
 
     final database = AppDatabase(schema.newConnection());
     addTearDown(database.close);
-    await verifier.migrateAndValidate(database, 6);
-    await expectV4RowsAtV6(database, chains: branched, branched: true);
+    await verifier.migrateAndValidate(database, 7);
+    await expectV4RowsAtV7(database, chains: branched, branched: true);
     await expectStep6Marks(database);
 
     // R2 finds every event of the box in order, with d4 the one that counts,
@@ -1346,7 +1347,7 @@ void main() {
 
   test('an update to version 5 that was cut off after its step and before '
       'its number was recorded opens again with the same chain lengths, '
-      'links and day states, and goes on to version 6', () async {
+      'links and day states, and goes on to version 7', () async {
     final schema = await verifier.schemaAt(5);
     final old = v5.DatabaseAtV5(schema.newConnection());
     await writeV4Rows(old);
@@ -1358,10 +1359,31 @@ void main() {
 
     final database = AppDatabase(schema.newConnection());
     addTearDown(database.close);
-    await expectV4RowsAtV6(database);
+    await expectV4RowsAtV7(database);
     await expectStep6Marks(database);
-    expect(await userVersion(database), 6);
+    expect(await userVersion(database), 7);
   });
+
+  test(
+    'version 6 to 7 preserves every existing set as a working set',
+    () async {
+      final schema = await verifier.schemaAt(6);
+      final old = v6.DatabaseAtV6(schema.newConnection());
+      await writeV4Rows(old);
+      await old.close();
+      final database = AppDatabase(schema.newConnection());
+      addTearDown(database.close);
+      await verifier.migrateAndValidate(database, 7);
+      final sets = await database.select(database.workoutSets).get();
+      expect(
+        sets.map((s) => (s.id, s.isWarmUp, s.reps, s.weightLb)),
+        unorderedEquals([
+          ('s1-e0-s0', false, 5, 135.0),
+          ('s2-e0-s0', false, 5, 135.0),
+        ]),
+      );
+    },
+  );
 
   test('an update to version 6 that was cut off after its step and before '
       'its number was recorded opens again with everything kept as it was, '
@@ -1391,8 +1413,8 @@ void main() {
 
     database = AppDatabase(NativeDatabase(file));
     addTearDown(database.close);
-    expect(await userVersion(database), 6);
-    await expectV4RowsAtV6(database, eventSendState: 'uploaded');
+    expect(await userVersion(database), 7);
+    await expectV4RowsAtV7(database, eventSendState: 'uploaded');
     final sessions = await (database.select(
       database.workoutSessions,
     )..orderBy([(t) => OrderingTerm.asc(t.id)])).get();
@@ -1463,7 +1485,7 @@ void main() {
     final version = await database
         .customSelect('PRAGMA user_version')
         .getSingle();
-    expect(version.read<int>('user_version'), 6);
+    expect(version.read<int>('user_version'), 7);
   });
 
   test('a day\'s sessions are read through the (owner, day) index, which '

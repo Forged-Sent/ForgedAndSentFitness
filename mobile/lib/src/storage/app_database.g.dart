@@ -4944,6 +4944,21 @@ class $WorkoutSetsTable extends WorkoutSets
     type: DriftSqlType.double,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _isWarmUpMeta = const VerificationMeta(
+    'isWarmUp',
+  );
+  @override
+  late final GeneratedColumn<bool> isWarmUp = GeneratedColumn<bool>(
+    'is_warm_up',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_warm_up" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
   static const VerificationMeta _tickedMeta = const VerificationMeta('ticked');
   @override
   late final GeneratedColumn<bool> ticked = GeneratedColumn<bool>(
@@ -4965,6 +4980,7 @@ class $WorkoutSetsTable extends WorkoutSets
     target,
     reps,
     weightLb,
+    isWarmUp,
     ticked,
   ];
   @override
@@ -5020,6 +5036,12 @@ class $WorkoutSetsTable extends WorkoutSets
         weightLb.isAcceptableOrUnknown(data['weight_lb']!, _weightLbMeta),
       );
     }
+    if (data.containsKey('is_warm_up')) {
+      context.handle(
+        _isWarmUpMeta,
+        isWarmUp.isAcceptableOrUnknown(data['is_warm_up']!, _isWarmUpMeta),
+      );
+    }
     if (data.containsKey('ticked')) {
       context.handle(
         _tickedMeta,
@@ -5059,6 +5081,10 @@ class $WorkoutSetsTable extends WorkoutSets
         DriftSqlType.double,
         data['${effectivePrefix}weight_lb'],
       ),
+      isWarmUp: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_warm_up'],
+      )!,
       ticked: attachedDatabase.typeMapping.read(
         DriftSqlType.bool,
         data['${effectivePrefix}ticked'],
@@ -5088,6 +5114,9 @@ class WorkoutSetRow extends DataClass implements Insertable<WorkoutSetRow> {
   /// lift. Never the member's body weight. Null until entered.
   final double? weightLb;
 
+  /// False for every set recorded before version 7.
+  final bool isWarmUp;
+
   /// For an exercise that is only marked done.
   final bool ticked;
   const WorkoutSetRow({
@@ -5097,6 +5126,7 @@ class WorkoutSetRow extends DataClass implements Insertable<WorkoutSetRow> {
     required this.target,
     this.reps,
     this.weightLb,
+    required this.isWarmUp,
     required this.ticked,
   });
   @override
@@ -5112,6 +5142,7 @@ class WorkoutSetRow extends DataClass implements Insertable<WorkoutSetRow> {
     if (!nullToAbsent || weightLb != null) {
       map['weight_lb'] = Variable<double>(weightLb);
     }
+    map['is_warm_up'] = Variable<bool>(isWarmUp);
     map['ticked'] = Variable<bool>(ticked);
     return map;
   }
@@ -5126,6 +5157,7 @@ class WorkoutSetRow extends DataClass implements Insertable<WorkoutSetRow> {
       weightLb: weightLb == null && nullToAbsent
           ? const Value.absent()
           : Value(weightLb),
+      isWarmUp: Value(isWarmUp),
       ticked: Value(ticked),
     );
   }
@@ -5142,6 +5174,7 @@ class WorkoutSetRow extends DataClass implements Insertable<WorkoutSetRow> {
       target: serializer.fromJson<String>(json['target']),
       reps: serializer.fromJson<int?>(json['reps']),
       weightLb: serializer.fromJson<double?>(json['weightLb']),
+      isWarmUp: serializer.fromJson<bool>(json['isWarmUp']),
       ticked: serializer.fromJson<bool>(json['ticked']),
     );
   }
@@ -5155,6 +5188,7 @@ class WorkoutSetRow extends DataClass implements Insertable<WorkoutSetRow> {
       'target': serializer.toJson<String>(target),
       'reps': serializer.toJson<int?>(reps),
       'weightLb': serializer.toJson<double?>(weightLb),
+      'isWarmUp': serializer.toJson<bool>(isWarmUp),
       'ticked': serializer.toJson<bool>(ticked),
     };
   }
@@ -5166,6 +5200,7 @@ class WorkoutSetRow extends DataClass implements Insertable<WorkoutSetRow> {
     String? target,
     Value<int?> reps = const Value.absent(),
     Value<double?> weightLb = const Value.absent(),
+    bool? isWarmUp,
     bool? ticked,
   }) => WorkoutSetRow(
     id: id ?? this.id,
@@ -5174,6 +5209,7 @@ class WorkoutSetRow extends DataClass implements Insertable<WorkoutSetRow> {
     target: target ?? this.target,
     reps: reps.present ? reps.value : this.reps,
     weightLb: weightLb.present ? weightLb.value : this.weightLb,
+    isWarmUp: isWarmUp ?? this.isWarmUp,
     ticked: ticked ?? this.ticked,
   );
   WorkoutSetRow copyWithCompanion(WorkoutSetsCompanion data) {
@@ -5186,6 +5222,7 @@ class WorkoutSetRow extends DataClass implements Insertable<WorkoutSetRow> {
       target: data.target.present ? data.target.value : this.target,
       reps: data.reps.present ? data.reps.value : this.reps,
       weightLb: data.weightLb.present ? data.weightLb.value : this.weightLb,
+      isWarmUp: data.isWarmUp.present ? data.isWarmUp.value : this.isWarmUp,
       ticked: data.ticked.present ? data.ticked.value : this.ticked,
     );
   }
@@ -5199,14 +5236,23 @@ class WorkoutSetRow extends DataClass implements Insertable<WorkoutSetRow> {
           ..write('target: $target, ')
           ..write('reps: $reps, ')
           ..write('weightLb: $weightLb, ')
+          ..write('isWarmUp: $isWarmUp, ')
           ..write('ticked: $ticked')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode =>
-      Object.hash(id, exerciseId, position, target, reps, weightLb, ticked);
+  int get hashCode => Object.hash(
+    id,
+    exerciseId,
+    position,
+    target,
+    reps,
+    weightLb,
+    isWarmUp,
+    ticked,
+  );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -5217,6 +5263,7 @@ class WorkoutSetRow extends DataClass implements Insertable<WorkoutSetRow> {
           other.target == this.target &&
           other.reps == this.reps &&
           other.weightLb == this.weightLb &&
+          other.isWarmUp == this.isWarmUp &&
           other.ticked == this.ticked);
 }
 
@@ -5227,6 +5274,7 @@ class WorkoutSetsCompanion extends UpdateCompanion<WorkoutSetRow> {
   final Value<String> target;
   final Value<int?> reps;
   final Value<double?> weightLb;
+  final Value<bool> isWarmUp;
   final Value<bool> ticked;
   final Value<int> rowid;
   const WorkoutSetsCompanion({
@@ -5236,6 +5284,7 @@ class WorkoutSetsCompanion extends UpdateCompanion<WorkoutSetRow> {
     this.target = const Value.absent(),
     this.reps = const Value.absent(),
     this.weightLb = const Value.absent(),
+    this.isWarmUp = const Value.absent(),
     this.ticked = const Value.absent(),
     this.rowid = const Value.absent(),
   });
@@ -5246,6 +5295,7 @@ class WorkoutSetsCompanion extends UpdateCompanion<WorkoutSetRow> {
     required String target,
     this.reps = const Value.absent(),
     this.weightLb = const Value.absent(),
+    this.isWarmUp = const Value.absent(),
     this.ticked = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
@@ -5259,6 +5309,7 @@ class WorkoutSetsCompanion extends UpdateCompanion<WorkoutSetRow> {
     Expression<String>? target,
     Expression<int>? reps,
     Expression<double>? weightLb,
+    Expression<bool>? isWarmUp,
     Expression<bool>? ticked,
     Expression<int>? rowid,
   }) {
@@ -5269,6 +5320,7 @@ class WorkoutSetsCompanion extends UpdateCompanion<WorkoutSetRow> {
       if (target != null) 'target': target,
       if (reps != null) 'reps': reps,
       if (weightLb != null) 'weight_lb': weightLb,
+      if (isWarmUp != null) 'is_warm_up': isWarmUp,
       if (ticked != null) 'ticked': ticked,
       if (rowid != null) 'rowid': rowid,
     });
@@ -5281,6 +5333,7 @@ class WorkoutSetsCompanion extends UpdateCompanion<WorkoutSetRow> {
     Value<String>? target,
     Value<int?>? reps,
     Value<double?>? weightLb,
+    Value<bool>? isWarmUp,
     Value<bool>? ticked,
     Value<int>? rowid,
   }) {
@@ -5291,6 +5344,7 @@ class WorkoutSetsCompanion extends UpdateCompanion<WorkoutSetRow> {
       target: target ?? this.target,
       reps: reps ?? this.reps,
       weightLb: weightLb ?? this.weightLb,
+      isWarmUp: isWarmUp ?? this.isWarmUp,
       ticked: ticked ?? this.ticked,
       rowid: rowid ?? this.rowid,
     );
@@ -5317,6 +5371,9 @@ class WorkoutSetsCompanion extends UpdateCompanion<WorkoutSetRow> {
     if (weightLb.present) {
       map['weight_lb'] = Variable<double>(weightLb.value);
     }
+    if (isWarmUp.present) {
+      map['is_warm_up'] = Variable<bool>(isWarmUp.value);
+    }
     if (ticked.present) {
       map['ticked'] = Variable<bool>(ticked.value);
     }
@@ -5335,6 +5392,7 @@ class WorkoutSetsCompanion extends UpdateCompanion<WorkoutSetRow> {
           ..write('target: $target, ')
           ..write('reps: $reps, ')
           ..write('weightLb: $weightLb, ')
+          ..write('isWarmUp: $isWarmUp, ')
           ..write('ticked: $ticked, ')
           ..write('rowid: $rowid')
           ..write(')'))
@@ -8224,6 +8282,7 @@ typedef $$WorkoutSetsTableCreateCompanionBuilder =
       required String target,
       Value<int?> reps,
       Value<double?> weightLb,
+      Value<bool> isWarmUp,
       Value<bool> ticked,
       Value<int> rowid,
     });
@@ -8235,6 +8294,7 @@ typedef $$WorkoutSetsTableUpdateCompanionBuilder =
       Value<String> target,
       Value<int?> reps,
       Value<double?> weightLb,
+      Value<bool> isWarmUp,
       Value<bool> ticked,
       Value<int> rowid,
     });
@@ -8293,6 +8353,11 @@ class $$WorkoutSetsTableFilterComposer
 
   ColumnFilters<double> get weightLb => $composableBuilder(
     column: $table.weightLb,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isWarmUp => $composableBuilder(
+    column: $table.isWarmUp,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -8359,6 +8424,11 @@ class $$WorkoutSetsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<bool> get isWarmUp => $composableBuilder(
+    column: $table.isWarmUp,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<bool> get ticked => $composableBuilder(
     column: $table.ticked,
     builder: (column) => ColumnOrderings(column),
@@ -8411,6 +8481,9 @@ class $$WorkoutSetsTableAnnotationComposer
 
   GeneratedColumn<double> get weightLb =>
       $composableBuilder(column: $table.weightLb, builder: (column) => column);
+
+  GeneratedColumn<bool> get isWarmUp =>
+      $composableBuilder(column: $table.isWarmUp, builder: (column) => column);
 
   GeneratedColumn<bool> get ticked =>
       $composableBuilder(column: $table.ticked, builder: (column) => column);
@@ -8473,6 +8546,7 @@ class $$WorkoutSetsTableTableManager
                 Value<String> target = const Value.absent(),
                 Value<int?> reps = const Value.absent(),
                 Value<double?> weightLb = const Value.absent(),
+                Value<bool> isWarmUp = const Value.absent(),
                 Value<bool> ticked = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => WorkoutSetsCompanion(
@@ -8482,6 +8556,7 @@ class $$WorkoutSetsTableTableManager
                 target: target,
                 reps: reps,
                 weightLb: weightLb,
+                isWarmUp: isWarmUp,
                 ticked: ticked,
                 rowid: rowid,
               ),
@@ -8493,6 +8568,7 @@ class $$WorkoutSetsTableTableManager
                 required String target,
                 Value<int?> reps = const Value.absent(),
                 Value<double?> weightLb = const Value.absent(),
+                Value<bool> isWarmUp = const Value.absent(),
                 Value<bool> ticked = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => WorkoutSetsCompanion.insert(
@@ -8502,6 +8578,7 @@ class $$WorkoutSetsTableTableManager
                 target: target,
                 reps: reps,
                 weightLb: weightLb,
+                isWarmUp: isWarmUp,
                 ticked: ticked,
                 rowid: rowid,
               ),

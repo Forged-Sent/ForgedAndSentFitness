@@ -148,14 +148,14 @@ abstract interface class WorkoutRepository {
   Future<void> setWeight(String setId, double? weightLb);
   Future<void> setTicked(String setId, {required bool ticked});
 
-  /// Adds one set to the end of an exercise's rows, with the id [setId]
-  /// and the same target as the set before it. True if it was added.
-  ///
-  /// Nothing is added, and the answer is false, when the exercise already
-  /// has [maxSets] rows, when it is only marked done, when its session is
-  /// finished or does not exist, or when a set already has the id [setId]:
-  /// an add asked for twice adds one row.
-  Future<bool> addSet(String exerciseId, {required String setId});
+  /// Append a warm-up above the working sets or append a working set.
+  /// Each kind has its own limit and numbering. Requires a fresh id and
+  /// an open, non-tick exercise. Returns false when no row was added.
+  Future<bool> addSet(
+    String exerciseId, {
+    required String setId,
+    bool warmUp = false,
+  });
 
   /// Removes a set he added during the workout, and moves the rows after
   /// it up by one. True if it was removed.
