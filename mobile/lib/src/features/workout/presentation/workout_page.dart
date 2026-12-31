@@ -140,33 +140,20 @@ class WroteAboutWorkout {
 /// address, or, in the web preview, the browser's Back and Forward. The
 /// token makes sure a request finishes nothing a second time.
 class FinishNowRequest {
-  FinishNowRequest._({
+  /// A new request, good for one use by the store that issued it.
+  FinishNowRequest.issue({
+    required LocalStore store,
     required this.day,
     required this.sessionId,
     required this.tappedAt,
-    required int token,
-  }) : _token = token;
+  }) : _store = WeakReference(store);
 
-  /// A new request, good for one use.
-  factory FinishNowRequest.issue({
-    required LocalDate day,
-    required String sessionId,
-    required DateTime tappedAt,
-  }) {
-    final token = ++_lastToken;
-    _unused.add(token);
-    return FinishNowRequest._(
-      day: day,
-      sessionId: sessionId,
-      tappedAt: tappedAt,
-      token: token,
-    );
-  }
+  // A request may survive in navigation history. It must not keep a local
+  // store alive, and an equal owner ID is not the same open store.
+  final WeakReference<LocalStore> _store;
+  bool _claimed = false;
 
-  static int _lastToken = 0;
-
-  /// The tokens issued in this run of the app and not used yet.
-  static final Set<int> _unused = <int>{};
+  bool _belongsTo(LocalStore store) => identical(_store.target, store);
 
   /// The day of the workout: the page's day.
   final LocalDate day;
@@ -177,11 +164,11 @@ class FinishNowRequest {
   /// The moment of the tap on Train.
   final DateTime tappedAt;
 
-  final int _token;
-
-  /// True the first time it is asked, and never again, for this request or
-  /// any copy of it.
-  bool claim() => _unused.remove(_token);
+  bool _claim(LocalStore store) {
+    if (_claimed) return false;
+    _claimed = true;
+    return _belongsTo(store);
+  }
 }
 
 /// One day's workout: the plan before it is started, the set rows while it
@@ -445,9 +432,6 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
   /// left, when the ref can no longer be read.
   late final WorkoutWrites _writes;
 
-  /// Whether [WorkoutPage.finishNow] has had its one turn.
-  bool _finishedOnOpen = false;
-
   @override
   void initState() {
     super.initState();
@@ -609,18 +593,36 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
   /// rebuilt route or the browser's history, finishes nothing. The finish
   /// time is the moment of the tap on Train.
   void _finishOnceLoaded(WorkoutView? view) {
-    if (view == null || _finishedOnOpen) return;
-    _finishedOnOpen = true;
+    if (view == null) return;
+    // Each request carries its own one-use claim. A reused route can
+    // receive a new request without creating a new page state.
     final request = widget.page.finishNow!;
-    if (!request.claim()) return;
+    final store = widget.store;
+    if (!request._claim(store)) return;
     final session = view.session;
     if (session == null ||
         session.finished ||
-        session.id != request.sessionId) {
+        session.id != request.sessionId ||
+        session.day != request.day ||
+        session.ownerId != store.ownerId) {
       return;
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _finish(request.sessionId, at: request.tappedAt);
+      if (!mounted ||
+          !_onScreen ||
+          !identical(widget.page.finishNow, request) ||
+          !request._belongsTo(ref.read(localStoreProvider))) {
+        return;
+      }
+      final live = _session;
+      if (live != null &&
+          !live.finished &&
+          live.ownerId == store.ownerId &&
+          live.day == request.day &&
+          live.id == request.sessionId &&
+          _shown == request.sessionId) {
+        _finish(request.sessionId, at: request.tappedAt);
+      }
     });
   }
 
@@ -1294,6 +1296,10 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
   @override
   void didUpdateWidget(_StoreWorkout oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (widget.page.finishNow != null &&
+        !identical(widget.page.finishNow, oldWidget.page.finishNow)) {
+      _finishOnceLoaded(ref.read(workoutViewModelProvider(_key)).asData?.value);
+    }
     if (!identical(widget.page.wroteAboutIt, oldWidget.page.wroteAboutIt)) {
       _sayWrote = widget.page.wroteAboutIt?.tell() ?? false;
     }

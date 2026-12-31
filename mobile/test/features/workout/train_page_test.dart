@@ -661,8 +661,9 @@ void main() {
       );
       model.read(todayDateProvider.notifier).refresh();
       final result = await tester.runAsync(
-        () =>
-            model.read(trainViewModelProvider.notifier).resetWeek(seen, monday),
+        () => model
+            .read(trainViewModelProvider.notifier)
+            .resetWeek(store, seen, monday),
       );
       expect(result, WeekChange.refused);
       await tester.pumpAndSettle();

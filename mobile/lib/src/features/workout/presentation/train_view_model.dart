@@ -94,6 +94,7 @@ class TrainDay {
 /// Everything Train shows.
 class TrainView {
   const TrainView({
+    required this.store,
     required this.today,
     required this.status,
     required this.message,
@@ -108,6 +109,8 @@ class TrainView {
     this.carriedOverSeen,
     this.canReset = false,
   });
+
+  final LocalStore store;
 
   /// Today's line: also the first card on the page.
   final TrainDay today;
@@ -222,7 +225,10 @@ final workoutBeingDiscardedProvider =
 
 class WorkoutBeingDiscarded extends Notifier<String?> {
   @override
-  String? build() => null;
+  String? build() {
+    ref.watch(localStoreProvider);
+    return null;
+  }
 
   // ignore: use_setters_to_change_properties
   void set(String? id) => state = id;
@@ -235,6 +241,9 @@ final trainViewModelProvider = AsyncNotifierProvider<TrainViewModel, TrainView>(
 );
 
 class TrainViewModel extends AsyncNotifier<TrainView> {
+  bool _owns(LocalStore store) =>
+      ref.mounted && identical(store, ref.read(localStoreProvider));
+
   @override
   Future<TrainView> build() async {
     final date = ref.watch(todayDateProvider);
@@ -272,7 +281,9 @@ class TrainViewModel extends AsyncNotifier<TrainView> {
     );
     final seen = WeekSeen(plan, stored, started: startedDays(sessions.values));
     // If it cannot be stored now, whoever needs it stored tries again.
-    keepWeekOrder(store, library, plan, seen, order).ignore();
+    if (_owns(store)) {
+      keepWeekOrder(store, library, plan, seen, order).ignore();
+    }
 
     TrainDay dayOf(LocalDate day) {
       final planDay = library.dayFor(plan, day, order);
@@ -383,6 +394,7 @@ class TrainViewModel extends AsyncNotifier<TrainView> {
     }
 
     return TrainView(
+      store: store,
       today: today,
       status: status,
       message: message,
@@ -430,7 +442,13 @@ class TrainViewModel extends AsyncNotifier<TrainView> {
 
   /// Trades the sessions of two days of this week. [seen] is the week the
   /// row he tapped was drawn from ([TrainView.seen]).
-  Future<WeekChange> trade(WeekSeen seen, LocalDate a, LocalDate b) => _change(
+  Future<WeekChange> trade(
+    LocalStore store,
+    WeekSeen seen,
+    LocalDate a,
+    LocalDate b,
+  ) => _change(
+    store,
     seen,
     a,
     (order, canMove) =>
@@ -449,11 +467,14 @@ class TrainViewModel extends AsyncNotifier<TrainView> {
   /// after the week has turned.
   /// Refused if there is nothing left it may put back. [seen] is the week
   /// the button was drawn from.
-  Future<WeekChange> resetWeek(WeekSeen seen, LocalDate day) =>
-      _change(seen, day, (order, canMove) {
-        final after = order.reset(canMove);
-        return after == order ? null : after;
-      });
+  Future<WeekChange> resetWeek(
+    LocalStore store,
+    WeekSeen seen,
+    LocalDate day,
+  ) => _change(store, seen, day, (order, canMove) {
+    final after = order.reset(canMove);
+    return after == order ? null : after;
+  });
 
   /// Changes the order of the week that holds [shown], as it was when he
   /// tapped: [seen] comes from the row or button itself, never from what
@@ -461,13 +482,14 @@ class TrainViewModel extends AsyncNotifier<TrainView> {
   /// may still move is worked out when the store takes the change: the day
   /// may have turned since.
   Future<WeekChange> _change(
+    LocalStore store,
     WeekSeen seen,
     LocalDate shown,
     WeekOrder? Function(WeekOrder order, bool Function(LocalDate) canMove)
     change,
   ) async {
     // Taken from the ref before the first wait: he may leave the page.
-    final store = ref.read(localStoreProvider);
+    if (!_owns(store)) return WeekChange.changed;
     final clock = ref.read(clockProvider);
     final libraryLoading = ref.read(workoutLibraryProvider.future);
     // Rows of last week, tapped after the week has turned.
@@ -491,7 +513,7 @@ class TrainViewModel extends AsyncNotifier<TrainView> {
       final sessions = await sessionsLoading;
       // No order is worked out from a workout that was not there when he
       // tapped: it can be gone again before the store is asked.
-      if (!mapEquals(startedDays(sessions), seen.started)) {
+      if (!_owns(store) || !mapEquals(startedDays(sessions), seen.started)) {
         return WeekChange.changed;
       }
       final kept = await keepWeekOrder(
@@ -501,6 +523,7 @@ class TrainViewModel extends AsyncNotifier<TrainView> {
         seen,
         weekOrderUnder(library, plan, shown, seen.order, sessions: sessions),
       );
+      if (!_owns(store)) return WeekChange.changed;
       var asked = false;
       final stored = await store.workouts.changeWeekOrder(
         store.ownerId,
@@ -538,7 +561,7 @@ class TrainViewModel extends AsyncNotifier<TrainView> {
       );
       if (stored) return WeekChange.stored;
       // The day may have turned under the page: draw the one it is.
-      if (ref.mounted) ref.read(todayDateProvider.notifier).refresh();
+      if (_owns(store)) ref.read(todayDateProvider.notifier).refresh();
       return asked ? WeekChange.refused : WeekChange.changed;
     } catch (_) {
       return WeekChange.failed;
@@ -560,19 +583,28 @@ class TrainViewModel extends AsyncNotifier<TrainView> {
   /// [seen] is the week the card was drawn from
   /// ([TrainView.carriedOverSeen]). Null if that could not be read: nothing
   /// is deleted then.
-  Future<DiscardResult> discard(WorkoutSession session, WeekSeen? seen) async {
-    if (!ref.mounted) return DiscardResult.failed;
+  Future<DiscardResult> discard(
+    LocalStore store,
+    WorkoutSession session,
+    WeekSeen? seen,
+  ) async {
+    if (!_owns(store) || session.ownerId != store.ownerId) {
+      return DiscardResult.failed;
+    }
     final problem = ref.read(discardProblemProvider.notifier)..set(null);
-    final result = await _discard(session, seen);
-    if (result != DiscardResult.discarded && problem.ref.mounted) {
+    final result = await _discard(store, session, seen);
+    if (result != DiscardResult.discarded && _owns(store)) {
       problem.set((sessionId: session.id, day: session.day, result: result));
     }
     return result;
   }
 
-  Future<DiscardResult> _discard(WorkoutSession session, WeekSeen? seen) async {
+  Future<DiscardResult> _discard(
+    LocalStore store,
+    WorkoutSession session,
+    WeekSeen? seen,
+  ) async {
     // Taken from the ref before the first wait, as the workout page does.
-    final store = ref.read(localStoreProvider);
     final workouts = store.workouts;
     final writes = ref.read(workoutWritesProvider);
     final alerts = ref.read(restAlertKeeperProvider);
@@ -599,7 +631,8 @@ class TrainViewModel extends AsyncNotifier<TrainView> {
         final sessions = await sessionsLoading;
         final plan = seen?.plan;
         // As a trade is refused: not on a workout that was not there.
-        if (seen != null &&
+        if (_owns(store) &&
+            seen != null &&
             plan != null &&
             mapEquals(startedDays(sessions), seen.started)) {
           from = await keepWeekOrder(
@@ -619,13 +652,15 @@ class TrainViewModel extends AsyncNotifier<TrainView> {
       } catch (_) {
         from = null;
       }
+      if (!_owns(store)) return DiscardResult.failed;
       var outcome = DiscardOutcome.weekChanged;
       final saved = await writes.add(session.day, () async {
+        if (!_owns(store)) return;
         outcome = await workouts.discardSession(session.id, seen: from);
         // What of it could not be stored is gone with it.
         if (outcome == DiscardOutcome.discarded) writes.discarded(session.id);
       });
-      unawaited(alerts.sync());
+      if (_owns(store)) unawaited(alerts.sync());
       if (!saved) return DiscardResult.failed;
       return switch (outcome) {
         // Gone already is what he asked for.
@@ -635,7 +670,7 @@ class TrainViewModel extends AsyncNotifier<TrainView> {
         DiscardOutcome.weekChanged => DiscardResult.failed,
       };
     } finally {
-      discarding.set(null);
+      if (_owns(store)) discarding.set(null);
     }
   }
 
