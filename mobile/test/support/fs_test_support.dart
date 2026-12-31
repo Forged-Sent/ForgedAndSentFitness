@@ -136,6 +136,9 @@ class TestJournalRepository extends MemoryJournalRepository {
   /// at the screen while a save is on its way.
   Completer<void>? gate;
 
+  /// When set, a change is stored at once and its answer waits here.
+  Completer<void>? answerGate;
+
   @override
   bool get durable => true;
 
@@ -146,6 +149,7 @@ class TestJournalRepository extends MemoryJournalRepository {
     if (gate != null) await gate!.future;
     if (failWrites) throw StateError('The test refused this save.');
     final outcome = await super.apply(change);
+    await answerGate?.future;
     if (throwAfterStoring) throw StateError('The answer was lost.');
     return outcome;
   }

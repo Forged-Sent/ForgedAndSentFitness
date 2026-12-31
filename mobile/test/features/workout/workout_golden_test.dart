@@ -8,10 +8,9 @@ import '../../support/fs_test_support.dart';
 /// Golden images of Train and the workout page at 390x844, the size of the
 /// prototype reference screenshots in `docs/design/reference/s3-train-workout/`.
 ///
-/// The maintainer approved S3's images on 2026-11-22. Which images are new
-/// or redrawn since, and NOT APPROVED, is listed in
-/// `docs/design/DESIGN-SYSTEM.md`: they record what the screens look like,
-/// not what they should look like.
+/// See `docs/design/DESIGN-SYSTEM.md` for the S3 approvals. Later
+/// revisions, including the four journal images, await visual review.
+/// These baselines record the current rendering.
 ///
 /// A Flutter render cannot match a browser render pixel for pixel. The
 /// maintainer approves each image by eye beside the prototype; after that
@@ -192,6 +191,29 @@ void main() {
       await expectLater(
         find.byType(MaterialApp),
         matchesGoldenFile('goldens/workout_locked_$name.png'),
+      );
+
+      // The foot of the summary, "Write about this workout", and the entry
+      // it opens.
+      final write = find.byKey(
+        const ValueKey<String>('fs-workout-write-about'),
+      );
+      await showOnWorkoutPage(tester, write);
+      await tester.tap(write);
+      await tester.pumpAndSettle();
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('goldens/workout_write_about_$name.png'),
+      );
+      await typeInto(tester, entryBox, 'The last set was a fight.');
+      await tapVisible(tester, entrySave);
+      await showOnWorkoutPage(
+        tester,
+        find.byKey(const ValueKey<String>('fs-workout-wrote-about')),
+      );
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('goldens/workout_locked_foot_$name.png'),
       );
     }, skip: skip);
   }
