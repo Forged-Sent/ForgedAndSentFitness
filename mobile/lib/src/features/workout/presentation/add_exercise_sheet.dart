@@ -84,6 +84,8 @@ class AddExerciseSheet extends StatefulWidget {
 
 class _AddExerciseSheetState extends State<AddExerciseSheet> {
   final TextEditingController _search = TextEditingController();
+  final _results = GlobalKey();
+  final _resultsFocus = FocusNode(debugLabel: 'Exercise Search result');
 
   /// How far down the list he was when he picked an exercise, so "Back"
   /// returns him there.
@@ -115,6 +117,7 @@ class _AddExerciseSheetState extends State<AddExerciseSheet> {
   @override
   void dispose() {
     _search.dispose();
+    _resultsFocus.dispose();
     _list.dispose();
     super.dispose();
   }
@@ -219,16 +222,91 @@ class _AddExerciseSheetState extends State<AddExerciseSheet> {
     );
   }
 
+  void _showResults(String query) {
+    if (query.trim().isEmpty) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted ||
+          _picked != null ||
+          _search.text != query ||
+          ModalRoute.isCurrentOf(context) == false) {
+        return;
+      }
+      final result = _results.currentContext;
+      if (result == null) return;
+      Scrollable.ensureVisible(result);
+      final action = _resultsFocus.traversalDescendants.firstOrNull;
+      (action ?? _resultsFocus).requestFocus();
+    });
+  }
+
+  Widget _resultAnchor(Widget child) => Focus(
+    key: _results,
+    focusNode: _resultsFocus,
+    skipTraversal: true,
+    includeSemantics: false,
+    child: child,
+  );
+
+  Widget _libraryRow(ExerciseChoice choice, {bool exact = false}) {
+    final detail = choice.inWorkout ? 'In this workout already' : choice.detail;
+    return FsChevronRow(
+      key: ValueKey<String>('fs-choice-${choice.movementId}'),
+      title: choice.name,
+      subtitle: exact
+          ? ['Library exercise', if (detail.isNotEmpty) detail].join(' · ')
+          : detail,
+      mark: choice.inWorkout ? FsRowMark.none : FsRowMark.chevron,
+      emphasis: FsRowEmphasis.plain,
+      dim: choice.inWorkout,
+      onTap: choice.inWorkout ? null : () => _pick(choice),
+    );
+  }
+
   Widget _listView() {
     final colors = FsColors.of(context);
     final name = cleanWorkoutName(_search.text);
     final tooLong =
         widget.privateIds != null && name.runes.length > ownNameLimit;
-    final custom = privateMovementId(name);
+    final ids = widget.privateIds;
+    final customId = privateMovementId(name);
+    final custom = ids != null && name.isNotEmpty && !tooLong
+        ? ExerciseChoice(
+            movementId: customId,
+            name: name,
+            detail: 'Private exercise',
+            weightMode: WeightMode.required,
+            inWorkout: ids.contains(customId),
+          )
+        : null;
     final found = ExerciseChoice.matching(
       widget.choices ?? const <ExerciseChoice>[],
       _search.text,
     );
+    final display = <ExerciseChoice>[];
+    final canonical = <ExerciseChoice>[];
+    final compact = <ExerciseChoice>[];
+    final remaining = <ExerciseChoice>[];
+    for (final choice in found) {
+      if (ids != null && choice.matchesDisplayNameExactly(name)) {
+        display.add(choice);
+      } else if (ids != null && choice.matchesNameExactly(name)) {
+        canonical.add(choice);
+      } else if (ids != null && choice.matchesCompactName(name)) {
+        compact.add(choice);
+      } else {
+        remaining.add(choice);
+      }
+    }
+    final exact = [...display, ...canonical, ...compact];
+    final rows = [...exact, if (custom != null) custom, ...remaining];
+    final first = name.isEmpty
+        ? null
+        : rows.where((choice) => !choice.inWorkout).firstOrNull ??
+              rows.firstOrNull;
+    final anchorIndex = first == null ? -1 : remaining.indexOf(first);
+    Widget anchor(ExerciseChoice choice, Widget child) =>
+        identical(choice, first) ? _resultAnchor(child) : child;
+
     // The title and the search box scroll with the list, so that at the
     // largest text size there is room for the list itself.
     return CustomScrollView(
@@ -264,8 +342,14 @@ class _AddExerciseSheetState extends State<AddExerciseSheet> {
                   controller: _search,
                   errorText: tooLong ? ownNameTooLongNotice : null,
                   onChanged: (_) => setState(() {}),
+                  onSubmitted: _showResults,
                 ),
-                if (widget.privateIds case final ids?) ...[
+                if (exact.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  for (final choice in exact)
+                    anchor(choice, _libraryRow(choice, exact: true)),
+                ],
+                if (ids != null) ...[
                   const SizedBox(height: 10),
                   if (widget.choices == null) ...[
                     Text(
@@ -278,39 +362,34 @@ class _AddExerciseSheetState extends State<AddExerciseSheet> {
                     'Type a name to add your own exercise. It stays on this phone and has no instructions or restriction checks.',
                     style: FsText.bodySmall.copyWith(color: colors.textMuted),
                   ),
-                  if (name.isNotEmpty && !tooLong)
-                    FsChevronRow(
-                      key: const ValueKey<String>('fs-add-typed'),
-                      title: name,
-                      subtitle: ids.contains(custom)
-                          ? 'Already in this workout'
-                          : 'Use this name · Choose load or bodyweight',
-                      mark: ids.contains(custom)
-                          ? FsRowMark.none
-                          : FsRowMark.chevron,
-                      onTap: ids.contains(custom)
-                          ? null
-                          : () => _pick(
-                              ExerciseChoice(
-                                movementId: custom,
-                                name: name,
-                                detail: 'Private exercise',
-                                weightMode: WeightMode.required,
-                                inWorkout: false,
-                              ),
-                            ),
+                  if (custom != null)
+                    anchor(
+                      custom,
+                      FsChevronRow(
+                        key: const ValueKey<String>('fs-add-typed'),
+                        title: name,
+                        subtitle: custom.inWorkout
+                            ? 'Private exercise · Already in this workout'
+                            : 'Private exercise · Choose load or bodyweight',
+                        mark: custom.inWorkout
+                            ? FsRowMark.none
+                            : FsRowMark.chevron,
+                        onTap: custom.inWorkout ? null : () => _pick(custom),
+                      ),
                     ),
                 ],
                 if (found.isEmpty && widget.privateIds == null)
                   Padding(
                     padding: const EdgeInsets.only(top: 14),
-                    child: Semantics(
-                      liveRegion: true,
-                      child: Text(
-                        'No exercise found. Try another word, such as a '
-                        'muscle.',
-                        key: const ValueKey<String>('fs-add-exercise-none'),
-                        style: FsText.body.copyWith(color: colors.textMuted),
+                    child: _resultAnchor(
+                      Semantics(
+                        liveRegion: true,
+                        child: Text(
+                          'No exercise found. Try another word, such as a '
+                          'muscle.',
+                          key: const ValueKey<String>('fs-add-exercise-none'),
+                          style: FsText.body.copyWith(color: colors.textMuted),
+                        ),
                       ),
                     ),
                   ),
@@ -325,22 +404,23 @@ class _AddExerciseSheetState extends State<AddExerciseSheet> {
             FsSpacing.page,
             FsSpacing.pageBottom,
           ),
-          sliver: SliverList.builder(
-            itemCount: found.length,
-            itemBuilder: (BuildContext context, int i) {
-              final choice = found[i];
-              return FsChevronRow(
-                key: ValueKey<String>('fs-choice-${choice.movementId}'),
-                title: choice.name,
-                subtitle: choice.inWorkout
-                    ? 'In this workout already'
-                    : choice.detail,
-                mark: choice.inWorkout ? FsRowMark.none : FsRowMark.chevron,
-                emphasis: FsRowEmphasis.plain,
-                dim: choice.inWorkout,
-                onTap: choice.inWorkout ? null : () => _pick(choice),
-              );
-            },
+          sliver: SliverMainAxisGroup(
+            slivers: [
+              if (anchorIndex > 0)
+                SliverList.builder(
+                  itemCount: anchorIndex,
+                  itemBuilder: (context, i) => _libraryRow(remaining[i]),
+                ),
+              if (anchorIndex >= 0)
+                SliverToBoxAdapter(
+                  child: _resultAnchor(_libraryRow(remaining[anchorIndex])),
+                ),
+              SliverList.builder(
+                itemCount: remaining.length - anchorIndex - 1,
+                itemBuilder: (context, i) =>
+                    _libraryRow(remaining[anchorIndex + i + 1]),
+              ),
+            ],
           ),
         ),
       ],
@@ -577,11 +657,13 @@ class _SearchBox extends StatelessWidget {
   const _SearchBox({
     required this.controller,
     required this.onChanged,
+    required this.onSubmitted,
     this.errorText,
   });
 
   final TextEditingController controller;
   final ValueChanged<String> onChanged;
+  final ValueChanged<String> onSubmitted;
   final String? errorText;
 
   @override
@@ -597,6 +679,7 @@ class _SearchBox extends StatelessWidget {
         key: const ValueKey<String>('fs-add-exercise-search'),
         controller: controller,
         onChanged: onChanged,
+        onSubmitted: onSubmitted,
         textInputAction: TextInputAction.search,
         autocorrect: false,
         enableSuggestions: false,

@@ -11,7 +11,13 @@ class ExerciseChoice {
     required this.weightMode,
     required this.inWorkout,
     List<String> aliases = const [],
-  }) : _literal = _fold([name, ...aliases].join(' ')),
+    List<String> alternateMovementIds = const [],
+  }) : _exactNames = {
+         name,
+         movementId,
+         ...alternateMovementIds,
+       }.map(_phrase).toSet(),
+       _literal = _fold([name, ...aliases].join(' ')),
        _compact = [name, ...aliases].map(_compactField).join(' ');
 
   /// The movement the exercise is added as. "Last time" finds it by this.
@@ -33,8 +39,24 @@ class ExerciseChoice {
   // Spaces separate independent fields, even in the compact index.
   // "barbellcurl" can match "Barbell Curl", but a name cannot run into
   // a muscle or the next alternate name.
+  final Set<String> _exactNames;
   final String _literal;
   final String _compact;
+
+  /// Whether the query names the row exactly as it appears on screen.
+  bool matchesDisplayNameExactly(String query) =>
+      _phrase(name) == _phrase(query);
+
+  /// A full display name or library movement name, including movements
+  /// represented by this same equipment row.
+  bool matchesNameExactly(String query) => _exactNames.contains(_phrase(query));
+
+  /// A full name with joiners omitted, such as "pullup" for "Pull-Up".
+  bool matchesCompactName(String query) {
+    final compact = _compactField(query);
+    return compact.isNotEmpty &&
+        _exactNames.any((name) => _compactField(name) == compact);
+  }
 
   /// Every word has to occur, in any order. A query of punctuation alone
   /// stays literal, so a lone dash never becomes an empty match.
@@ -67,6 +89,8 @@ final _joiner = RegExp(r"[-'\s]");
 
 String _fold(String text) =>
     text.toLowerCase().replaceAll(_dash, '-').replaceAll(_apostrophe, "'");
+
+String _phrase(String text) => _fold(text).trim().replaceAll(_space, ' ');
 
 String _compactField(String text) => _fold(text).replaceAll(_joiner, '');
 
@@ -125,6 +149,7 @@ List<ExerciseChoice> exerciseChoices(
         ].where((String part) => part.isNotEmpty).join(' · '),
         weightMode: chosen.weightMode,
         inWorkout: same.any((m) => inWorkout.contains(m.id)),
+        alternateMovementIds: [for (final m in same) m.id],
         aliases: <String>[
           for (final m in same) ...<String>[m.id, m.pattern, m.muscles],
         ],

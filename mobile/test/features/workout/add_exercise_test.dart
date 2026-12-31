@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:forged_and_sent/src/design/fs_chevron_row.dart';
 import 'package:forged_and_sent/src/app/local_store.dart';
 import 'package:forged_and_sent/src/app/open_local_store_native.dart';
 import 'package:forged_and_sent/src/core/local_date.dart';
@@ -16,7 +17,7 @@ import 'package:forged_and_sent/src/features/workout/domain/workout_session.dart
 import 'package:forged_and_sent/src/features/workout/presentation/add_exercise_sheet.dart';
 import 'package:forged_and_sent/src/features/workout/presentation/workout_page.dart';
 import 'package:forged_and_sent/src/features/workout/presentation/workout_view_model.dart'
-    show workoutPlanProvider;
+    show ExerciseAdd, workoutPlanProvider;
 
 import '../../support/event_ids.dart';
 import '../../support/fs_test_support.dart';
@@ -184,11 +185,15 @@ void main() {
   Future<AppHarness> namedWorkout(
     WidgetTester tester, {
     LocalStore? store,
+    Size? size,
+    double textScale = 1,
   }) async {
     final app = await pumpApp(
       tester,
       clock: TestClock(liftingEvening),
       store: store,
+      size: size ?? phone,
+      textScale: textScale,
     );
     await openTab(tester, 'Train');
     await tapVisible(tester, _key('fs-own-start'));
@@ -617,6 +622,153 @@ void main() {
   );
 
   group('the list', () {
+    testWidgets(
+      'exact library name precedes the private option at phone size',
+      (tester) async {
+        final app = await namedWorkout(tester, size: const Size(390, 844));
+        await _openSheet(tester);
+        await _type(tester, _search, 'Goblet Squat');
+        final library = _choice('Goblet Squat');
+        final custom = _key('fs-add-typed');
+        expect(
+          tester.getTopLeft(library).dy,
+          lessThan(tester.getTopLeft(custom).dy),
+        );
+        expect(
+          tester.widget<FsChevronRow>(custom).subtitle,
+          contains('Private exercise'),
+        );
+        await tapVisible(tester, library);
+        await tapVisible(tester, _add);
+        final sessions = await tester.runAsync(
+          () => app.store.workouts.watchSessionsOn(app.ownerId, _monday).first,
+        );
+        expect(sessions!.single.exercises.single.movementId, 'Goblet Squat');
+        expect(sessions.single.sendState, isNull);
+      },
+    );
+
+    testWidgets('display name Wall Sit precedes the canonical movement match', (
+      tester,
+    ) async {
+      final picked = <String>[];
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: FsTheme.dark,
+          home: AddExerciseSheet(
+            choices: choicesFor('Bodyweight Only'),
+            privateIds: const {},
+            onAdd:
+                ({
+                  required choice,
+                  required sets,
+                  required reps,
+                  required restSeconds,
+                }) async {
+                  picked.add(choice.movementId);
+                  return ExerciseAdd.refused;
+                },
+          ),
+        ),
+      );
+      await _type(tester, _search, 'Wall Sit');
+      final display = _choice('Leg Press');
+      final canonical = _choice('Wall Sit');
+      expect(tester.widget<FsChevronRow>(display).title, 'Wall Sit');
+      expect(
+        tester.widget<FsChevronRow>(canonical).title,
+        'Bodyweight Wall Sit',
+      );
+      expect(
+        tester.getTopLeft(display).dy,
+        lessThan(tester.getTopLeft(canonical).dy),
+      );
+      await tapVisible(tester, display);
+      await tapVisible(tester, _add);
+      await tapVisible(tester, _key('fs-add-exercise-back'));
+      await tapVisible(tester, canonical);
+      await tapVisible(tester, _add);
+      expect(picked, ['Leg Press', 'Wall Sit']);
+    });
+
+    testWidgets('keyboard Search skips an unavailable private duplicate', (
+      tester,
+    ) async {
+      await namedWorkout(tester);
+      await _openSheet(tester);
+      await _type(tester, _search, 'pullup');
+      await tapVisible(tester, _key('fs-add-typed'));
+      await tapVisible(tester, _add);
+      await _openSheet(tester);
+      await _type(tester, _search, 'pullup');
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pumpAndSettle();
+      final private = _key('fs-add-typed');
+      expect(tester.widget<FsChevronRow>(private).onTap, isNull);
+      expect(
+        tester.widget<FsChevronRow>(private).subtitle,
+        contains('Already in this workout'),
+      );
+      final library = _choice('Pull-Up');
+      final title = find.descendant(
+        of: library,
+        matching: find.text('Pull-Up'),
+      );
+      expect(title.hitTestable(), findsOneWidget);
+      expect(Focus.of(tester.element(title)).hasPrimaryFocus, isTrue);
+      expect(_form, findsNothing);
+    });
+
+    testWidgets('keyboard Search exposes results without choosing a lift', (
+      tester,
+    ) async {
+      final app = await namedWorkout(tester);
+      tester.view.physicalSize = const Size(320, 568);
+      tester.platformDispatcher.textScaleFactorTestValue = 3.12;
+      await tester.pumpAndSettle();
+      await _openSheet(tester);
+      await tapVisible(tester, _search);
+      await _type(tester, _search, 'Goblet Squat');
+      final scrollable = find
+          .descendant(
+            of: _key('fs-add-exercise-list'),
+            matching: find.byType(Scrollable),
+          )
+          .first;
+      final position = tester.state<ScrollableState>(scrollable).position;
+      final before = position.pixels;
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pumpAndSettle();
+      expect(position.pixels, greaterThan(before));
+      expect(_choice('Goblet Squat').hitTestable(), findsOneWidget);
+      expect(_form, findsNothing);
+      final title = find.descendant(
+        of: _choice('Goblet Squat'),
+        matching: find.text('Dumbbell Goblet Squat'),
+      );
+      expect(Focus.of(tester.element(title)).hasPrimaryFocus, isTrue);
+      final sessions = await tester.runAsync(
+        () => app.store.workouts.watchSessionsOn(app.ownerId, _monday).first,
+      );
+      expect(sessions!.single.exercises, isEmpty);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+      final privateTitle = find.descendant(
+        of: _key('fs-add-typed'),
+        matching: find.text('Goblet Squat'),
+      );
+      expect(Focus.of(tester.element(privateTitle)).hasPrimaryFocus, isTrue);
+      expect(_form, findsNothing);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.pumpAndSettle();
+      expect(Focus.of(tester.element(title)).hasPrimaryFocus, isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(_form, findsOneWidget);
+    });
+
     testWidgets('keyboard can clear a search without picking a lift', (
       tester,
     ) async {
@@ -648,6 +800,10 @@ void main() {
           inWorkout: false,
         );
         final rows = [press];
+        expect(press.matchesNameExactly('  SIDE   PRESS '), isTrue);
+        expect(press.matchesNameExactly('sidepress'), isFalse);
+        expect(press.matchesNameExactly('Shoulders'), isFalse);
+
         for (final query in [
           ' ',
           'head shoulders',
