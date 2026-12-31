@@ -13,8 +13,11 @@ import '../domain/prescription.dart';
 /// The image and the screen reader use precisely the same approved lines.
 /// The canvas has no access to the workout, its notes or the app shell.
 class WorkoutCardImage extends StatefulWidget {
-  const WorkoutCardImage({super.key, required this.card});
-  final WorkoutCard card;
+  const WorkoutCardImage({super.key, required WorkoutCard card}) : card = card;
+
+  /// Keep only page and transform while the same store rereads its card.
+  const WorkoutCardImage.loading({super.key}) : card = null;
+  final WorkoutCard? card;
 
   @override
   State<WorkoutCardImage> createState() => _WorkoutCardImageState();
@@ -156,16 +159,26 @@ class _WorkoutCardImageState extends State<WorkoutCardImage> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _pagesOfCard = _pages(widget.card, FsColors.of(context));
+    final card = widget.card;
+    _pagesOfCard = card == null ? const [] : _pages(card, FsColors.of(context));
   }
 
   @override
   void didUpdateWidget(WorkoutCardImage old) {
     super.didUpdateWidget(old);
-    if (old.card != widget.card) {
-      // Equivalent snapshots arrive as new objects. Preserve the selected
-      // page and zoom only if the displayed lines still agree.
-      final next = _pages(widget.card, FsColors.of(context));
+    final card = widget.card;
+    if (card == null) {
+      _pagesOfCard = const [];
+      return;
+    }
+    if (old.card != card) {
+      final next = _pages(card, FsColors.of(context));
+      // A held read removed all of the previous content. Keep the position
+      // if this page still exists in the same owner's finished workout.
+      if (old.card == null && _index < next.length) {
+        _pagesOfCard = next;
+        return;
+      }
       final same =
           next.length == _pagesOfCard.length &&
           next.asMap().entries.every(
@@ -204,6 +217,13 @@ class _WorkoutCardImageState extends State<WorkoutCardImage> {
 
   @override
   Widget build(BuildContext context) {
+    if (widget.card == null) {
+      return const Center(
+        child: CircularProgressIndicator(
+          semanticsLabel: 'Loading workout card',
+        ),
+      );
+    }
     final page = _pagesOfCard[_index];
     final n = _pagesOfCard.length;
     final colors = FsColors.of(context);

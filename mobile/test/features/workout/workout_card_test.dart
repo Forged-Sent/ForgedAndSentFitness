@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -21,7 +22,7 @@ import 'package:forged_and_sent/src/features/workout/domain/workout_session.dart
 import '../../support/fs_test_support.dart'
     show TestWorkoutRepository, loadBundledWorkoutLibrary, testStore;
 import 'workout_repository_contract.dart'
-    show AskedOfAWeek, newSession, ownerA, ownerB;
+    show AskedOfAWeek, exercise, newSession, ownerA, ownerB;
 
 const _day = LocalDate(2026, 11, 9);
 const _title = 'Private workout title';
@@ -213,6 +214,83 @@ void main() {
         labels[labels.length - 2],
       );
       expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'hold a card refresh on page two without revealing old pixels or losing zoom',
+    (tester) async {
+      final store = testStore();
+      final workouts = store.workouts;
+      await tester.runAsync(() async {
+        final start = DateTime(2026, 11, 9, 18);
+        await workouts.seedSession(
+          newSession(
+            'chosen',
+            start,
+            owner: store.ownerId,
+            exercises: [
+              for (var i = 0; i < 7; i++)
+                exercise('lift-$i', position: i, movementId: 'Back Squat'),
+            ],
+          ),
+        );
+        for (var i = 0; i < 7; i++) {
+          for (var j = 0; j < 3; j++) {
+            await workouts.setReps('lift-$i-s$j', i + 1);
+            await workouts.setWeight('lift-$i-s$j', 105);
+          }
+        }
+        await workouts.finishSession(
+          'chosen',
+          start.add(const Duration(minutes: 28)),
+        );
+      });
+      final waiting = Completer<WorkoutCardCatalog>();
+      var delayed = false;
+      final container = ProviderContainer(
+        overrides: [
+          localStoreProvider.overrideWithValue(store),
+          workoutLibraryProvider.overrideWith((ref) async => library),
+          workoutCardCatalogProvider.overrideWith(
+            (ref) async => delayed ? await waiting.future : catalog,
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            home: Scaffold(
+              body: WorkoutCardButton(
+                workout: const WorkoutKey(_day, 'chosen'),
+                ownerId: store.ownerId,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.byKey(const ValueKey('fs-view-workout-card')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Next page'));
+      await tester.pumpAndSettle();
+      tester.widget<Slider>(find.byType(Slider)).onChanged!(2);
+      await tester.pumpAndSettle();
+      final second = find.bySemanticsLabel(RegExp('Page 2 of'));
+      expect(second, findsOneWidget);
+      expect(tester.widget<Slider>(find.byType(Slider)).value, 2);
+      delayed = true;
+      container.invalidate(workoutCardCatalogProvider);
+      await tester.pump();
+      await tester.pump();
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(find.byKey(const ValueKey('fs-card-image')), findsNothing);
+      expect(find.bySemanticsLabel(RegExp('Back Squat')), findsNothing);
+      waiting.complete(catalog);
+      await tester.pumpAndSettle();
+      expect(second, findsOneWidget);
+      expect(tester.widget<Slider>(find.byType(Slider)).value, 2);
     },
   );
 

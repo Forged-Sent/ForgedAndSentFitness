@@ -119,11 +119,7 @@ class _CardBody extends ConsumerWidget {
       );
     }
     if (reads.any((read) => read.isLoading || !read.hasValue)) {
-      return const Center(
-        child: CircularProgressIndicator(
-          semanticsLabel: 'Loading workout card',
-        ),
-      );
+      return const WorkoutCardImage.loading();
     }
     final saved = sessions.requireValue.where(
       (s) =>
