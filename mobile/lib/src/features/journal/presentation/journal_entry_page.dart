@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../app/local_store.dart';
 import '../../../core/clock.dart';
 import '../../../core/date_text.dart';
 import '../../../core/event_id.dart';
@@ -29,6 +30,8 @@ abstract final class JournalEntryText {
       'That did not save. Your entry is still here. Try again.';
   static const String deleteFailed =
       'That did not delete. Your entry is still here. Try again.';
+  static const String deleteChanged =
+      'This entry changed. Reopen it before deleting.';
   static const String delete = 'Delete this entry';
   static const String deleteSure = 'Tap again to delete this entry';
   static const String gone = 'This entry is no longer in your journal.';
@@ -103,6 +106,7 @@ class _JournalEntryPageState extends ConsumerState<JournalEntryPage> {
   /// The revision of the entry the box was filled from. A save names it,
   /// so words he was never shown here are not replaced.
   int? _filledRevision;
+  LocalStore? _filledStore;
 
   /// The words the box was filled with: what is in the box and is not
   /// these is his, typed here and not yet saved.
@@ -142,6 +146,8 @@ class _JournalEntryPageState extends ConsumerState<JournalEntryPage> {
   VoidCallback? _leaving;
   String? _message;
   bool _deleteArmed = false;
+  bool _deleteConflict = false;
+  String? _deleteChangeId;
 
   @override
   void didChangeDependencies() {
@@ -232,6 +238,8 @@ class _JournalEntryPageState extends ConsumerState<JournalEntryPage> {
     _attempt = null;
     _sent.clear();
     _deleteArmed = false;
+    _deleteConflict = false;
+    _deleteChangeId = null;
     _message = JournalEntryText.separate;
   }
 
@@ -243,7 +251,15 @@ class _JournalEntryPageState extends ConsumerState<JournalEntryPage> {
   }
 
   Future<void> _delete(JournalEntry entry) async {
-    if (_busy) return;
+    if (!mounted || _busy || _deleteConflict) return;
+    final store = _filledStore;
+    final revision = _filledRevision;
+    if (store == null ||
+        revision == null ||
+        !identical(store, ref.read(localStoreProvider)) ||
+        entry.ownerId != store.ownerId) {
+      return;
+    }
     if (!_deleteArmed) {
       setState(() => _deleteArmed = true);
       return;
@@ -252,20 +268,33 @@ class _JournalEntryPageState extends ConsumerState<JournalEntryPage> {
       _busy = true;
       _message = null;
     });
-    final deleted = await ref.read(journalActionsProvider).delete(entry.id);
+    final result = await ref
+        .read(journalActionsProvider)
+        .delete(
+          changeId: _deleteChangeId ??= ref.read(eventIdProvider)(),
+          entryId: entry.id,
+          baseRevision: revision,
+          knownChanges: _sent,
+        );
     if (!mounted) return;
-    if (deleted) {
+    if (!identical(store, ref.read(localStoreProvider))) {
+      setState(() => _busy = false);
+      return;
+    }
+    if (result == EntryDelete.deleted) {
       setState(() => _leaving = widget.onDone);
       return;
     }
     _notStored(() {
       _deleteArmed = false;
-      _message = JournalEntryText.deleteFailed;
+      _deleteConflict = result == EntryDelete.changed;
+      if (!_deleteConflict) _message = JournalEntryText.deleteFailed;
     });
   }
 
   @override
   Widget build(BuildContext context) {
+    final store = ref.watch(localStoreProvider);
     // Another tab's pages are kept with their tickers off.
     if (TickerMode.valuesOf(context).enabled && _leaving != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _leaveStored());
@@ -286,7 +315,9 @@ class _JournalEntryPageState extends ConsumerState<JournalEntryPage> {
         );
       }
       for (final entry in list) {
-        if (entry.id == widget.entryId) editing = entry;
+        if (entry.id == widget.entryId && entry.ownerId == store.ownerId) {
+          editing = entry;
+        }
       }
       if (editing == null) {
         // His own save or delete is on its way; its answer decides.
@@ -300,11 +331,16 @@ class _JournalEntryPageState extends ConsumerState<JournalEntryPage> {
       } else if (!_filled) {
         _filled = true;
         _filledRevision = editing.revision;
+        _filledStore = store;
         _filledText = editing.text;
         _text.text = editing.text;
       }
     }
     final isNew = widget.entryId == null || _separate;
+    final message = [
+      if (_message case final message?) message,
+      if (_deleteConflict) JournalEntryText.deleteChanged,
+    ].join(' ');
 
     final when = editing == null
         ? '${shortDate(today)} · ${clockTime(ref.read(clockProvider).now())}'
@@ -361,12 +397,12 @@ class _JournalEntryPageState extends ConsumerState<JournalEntryPage> {
           ],
           Semantics(
             liveRegion: true,
-            child: _message == null
+            child: message.isEmpty
                 ? const SizedBox.shrink()
                 : Padding(
                     padding: const EdgeInsets.only(top: 8),
                     child: Text(
-                      _message!,
+                      message,
                       key: const ValueKey<String>('fs-entry-message'),
                       style: FsText.bodySmall.copyWith(
                         color: colors.danger,
@@ -391,7 +427,9 @@ class _JournalEntryPageState extends ConsumerState<JournalEntryPage> {
             label: 'Close',
             onPressed: _busy ? null : _leave,
           ),
-          if (editing != null) ...<Widget>[
+          if (editing != null &&
+              !_deleteConflict &&
+              identical(_filledStore, store)) ...<Widget>[
             const SizedBox(height: FsSpacing.block),
             Align(
               alignment: Alignment.centerLeft,

@@ -1,0 +1,6 @@
+{
+  "row": "S2 Private journal",
+  "change": "The two-tap journal delete checks the revision shown in the editor. If another page saved newer words, the entry and the open draft stay available, and the editor asks the member to reopen the latest entry before deleting.",
+  "evidence": "journal_page_test.dart covers deletion from a stale editor, keeping the draft, and retrying after opening the latest revision. Both repository contract suites cover save and delete order, owner isolation, and idempotency. drift_journal_repository_test.dart holds a SQLite edit ahead of deletion and reopens the database to check both outcomes.",
+  "next": "Verify the two-tab confirmation and recovery on a phone."
+}

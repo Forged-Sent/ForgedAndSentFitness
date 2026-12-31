@@ -264,6 +264,86 @@ void main() {
   });
 
   group('the same entry open on the Walk tab and under Today', () {
+    testWidgets('old delete confirmation keeps the newer revision and draft', (
+      tester,
+    ) async {
+      final journal = TestJournalRepository();
+      final app = await pumpApp(tester, store: testStore(journal: journal));
+      await _seed(
+        tester,
+        app.store,
+        'j1',
+        'Original words.',
+        at: DateTime(2026, 11, 9, 18),
+      );
+      await openJournal(tester);
+      await tapVisible(tester, _row('j1'));
+      await typeInto(tester, entryBox, 'Unstored Today words.');
+      await tapVisible(tester, entryDelete);
+
+      await openTab(tester, 'Walk');
+      await tapVisible(tester, _row('j1'));
+      await typeInto(tester, entryBox, 'Newer Walk words.');
+      await tapVisible(tester, entrySave);
+      await openTab(tester, 'Today');
+      expect(_typed(tester), 'Unstored Today words.');
+      await tapVisible(tester, entryDelete);
+
+      expect((await app.savedJournal(tester)).map((entry) => entry.text), [
+        'Newer Walk words.',
+      ]);
+      expect(_typed(tester), 'Unstored Today words.');
+      expect(
+        _message(tester),
+        'This entry changed. Reopen it before deleting.',
+      );
+      journal.failWrites = true;
+      await tapVisible(tester, entrySave);
+      expect(
+        _message(tester),
+        '${JournalEntryText.failed} ${JournalEntryText.deleteChanged}',
+      );
+      expect(_typed(tester), 'Unstored Today words.');
+      journal.failWrites = false;
+      await tapVisible(tester, entrySave);
+      expect(_message(tester), JournalEntryText.separate);
+      expect(_typed(tester), 'Unstored Today words.');
+      expect((await app.savedJournal(tester)).single.text, 'Newer Walk words.');
+
+      await tapVisible(tester, find.byKey(const ValueKey('fs-entry-close')));
+      await tapVisible(tester, _row('j1'));
+      expect(_typed(tester), 'Newer Walk words.');
+      await tapVisible(tester, entryDelete);
+      expect((await app.savedJournal(tester)).single.text, 'Newer Walk words.');
+      await tapVisible(tester, entryDelete);
+      expect(await app.savedJournal(tester), isEmpty);
+    });
+
+    testWidgets('delete accepts this editor’s save when its answer was lost', (
+      tester,
+    ) async {
+      final journal = TestJournalRepository();
+      final app = await pumpApp(tester, store: testStore(journal: journal));
+      await _seed(
+        tester,
+        app.store,
+        'j1',
+        'Original words.',
+        at: DateTime(2026, 11, 9, 18),
+      );
+      await openJournal(tester);
+      await tapVisible(tester, _row('j1'));
+      await typeInto(tester, entryBox, 'My edit.');
+      journal.throwAfterStoring = true;
+      await tapVisible(tester, entrySave);
+      expect(_message(tester), JournalEntryText.failed);
+      expect((await app.savedJournal(tester)).single.text, 'My edit.');
+      journal.throwAfterStoring = false;
+      await tapVisible(tester, entryDelete);
+      await tapVisible(tester, entryDelete);
+      expect(await app.savedJournal(tester), isEmpty);
+    });
+
     // Each tab keeps its own pages, so one entry can be open in both.
     Future<AppHarness> openInBoth(WidgetTester tester) async {
       final app = await pumpApp(tester);
