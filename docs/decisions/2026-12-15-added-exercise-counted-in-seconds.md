@@ -5,7 +5,7 @@ title: When he adds an exercise, can he count its sets in seconds as well as in 
 status: open
 decided_on:
 decided_by: maintainer
-recorded_from: the overnight run of 2026-12-15, building choice A of the open record 2026-12-06-workout-add-exercise-and-own-workouts ahead of its answer
+recorded_from: the 2026-12-15 work on adding an exercise, later included in Workout-Q10 B on 2026-12-26
 affects: FNS-004
 supersedes: none
 atlas_item: c-workout-add-seconds
@@ -53,4 +53,4 @@ This record does not decide whether he can add an exercise, or whether a timed s
 
 ## Source
 
-Found by the overnight run of 2026-12-15 while building `claude/workout-add-exercise`. The prototype's switch is in `drawExPicker` in `versions/app-v254.html` on branch `app/v241-bold`.
+The question arose on `claude/workout-add-exercise` on 2026-12-15, before [Workout-Q10 B](2026-12-06-workout-add-exercise-and-own-workouts.md) was decided. The accepted scope includes the exercise form that prompted it. The prototype's switch is in `drawExPicker` in `versions/app-v254.html` on branch `app/v241-bold`.

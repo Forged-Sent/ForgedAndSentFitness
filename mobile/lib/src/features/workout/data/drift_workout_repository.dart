@@ -1008,12 +1008,15 @@ class DriftWorkoutRepository implements WorkoutRepository {
   @override
   Future<DiscardOutcome> discardSession(
     String sessionId, {
+    required String ownerId,
     required WeekSeen? seen,
   }) {
     return _db.transaction(() async {
-      final row = await (_db.select(
-        _db.workoutSessions,
-      )..where((t) => t.id.equals(sessionId))).getSingleOrNull();
+      final row =
+          await (_db.select(_db.workoutSessions)..where(
+                (t) => t.id.equals(sessionId) & t.ownerId.equals(ownerId),
+              ))
+              .getSingleOrNull();
       // A finished workout is locked here, not just on the screen: it is
       // never deleted, and its box stays checked.
       if (row == null) return DiscardOutcome.gone;

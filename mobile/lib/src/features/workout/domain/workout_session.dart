@@ -738,7 +738,7 @@ enum DiscardOutcome {
   /// It is finished, and so locked. Nothing was deleted.
   finished,
 
-  /// There is no such session.
+  /// There is no such session for the requesting owner.
   gone,
 
   /// The plan or the week's order is not the one it was asked from.

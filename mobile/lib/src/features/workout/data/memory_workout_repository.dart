@@ -619,9 +619,12 @@ class MemoryWorkoutRepository implements WorkoutRepository {
   @override
   Future<DiscardOutcome> discardSession(
     String sessionId, {
+    required String ownerId,
     required WeekSeen? seen,
   }) => _inTurn(() async {
-    final index = _sessions.indexWhere((s) => s.id == sessionId);
+    final index = _sessions.indexWhere(
+      (s) => s.id == sessionId && s.ownerId == ownerId,
+    );
     if (index < 0) return DiscardOutcome.gone;
     final session = _sessions[index];
     // A finished session is locked: it is never deleted.

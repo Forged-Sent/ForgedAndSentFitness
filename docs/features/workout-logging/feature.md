@@ -459,6 +459,7 @@ Both repositories check finished state and reject private movements on the plan.
 
 - **Sets are counted in reps only.** Many movements in the library are stretches, holds or runs, and he can add one only as reps. Whether he can choose seconds is the open record [`2026-12-15-added-exercise-counted-in-seconds`](../../decisions/2026-12-15-added-exercise-counted-in-seconds.md).
 - The finished summary lists an added exercise like any other and does not say he added it.
+- The week view shows finished personal workouts for the displayed week. Earlier finished sessions stay on the phone. Train has no separate personal history list for those dates.
 - Nothing limits how many exercises he adds. The prototype stops at 20.
 - After a removal the places of the remaining exercises can have a gap. Their order is kept.
 

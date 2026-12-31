@@ -276,9 +276,10 @@ abstract interface class WorkoutRepository {
     bool restDay = false,
   });
 
-  /// Deletes a session that is not finished, with every exercise and set
-  /// of it, in one transaction. This is "Discard" on Train's "Workout in
-  /// progress" card (decision 2026-12-05-workout-never-finished, choice A).
+  /// Deletes an unfinished session belonging to [ownerId], with its
+  /// exercises and sets in one transaction. This is "Discard" on Train's
+  /// "Workout in progress" card (decision 2026-12-05-workout-never-finished,
+  /// choice A).
   ///
   /// A finished workout is locked: it is not deleted, and its Workout box
   /// stays checked. Own workouts have no week order to preserve. A
@@ -291,6 +292,7 @@ abstract interface class WorkoutRepository {
   /// session in progress has checked none.
   Future<DiscardOutcome> discardSession(
     String sessionId, {
+    required String ownerId,
     required WeekSeen? seen,
   });
 

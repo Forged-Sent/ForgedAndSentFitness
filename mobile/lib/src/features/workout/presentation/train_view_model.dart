@@ -705,7 +705,11 @@ class TrainViewModel extends AsyncNotifier<TrainView> {
           : await _weekBeforeDiscard(store, session.day, seen);
       var outcome = DiscardOutcome.weekChanged;
       final saved = await writes.add(session.day, () async {
-        outcome = await workouts.discardSession(session.id, seen: from);
+        outcome = await workouts.discardSession(
+          session.id,
+          ownerId: store.ownerId,
+          seen: from,
+        );
         // What of it could not be stored is gone with it.
         if (outcome == DiscardOutcome.discarded) {
           writes.discarded(session.id);

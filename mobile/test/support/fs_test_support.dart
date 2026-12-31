@@ -261,7 +261,7 @@ class TestWorkoutRepository extends MemoryWorkoutRepository {
   Future<DiscardOutcome> discardAheadOfHeld(
     WorkoutSession session,
     WeekSeen seen,
-  ) => super.discardSession(session.id, seen: seen);
+  ) => super.discardSession(session.id, ownerId: session.ownerId, seen: seen);
 
   @override
   Stream<List<WorkoutSession>> watchSessionsOn(String ownerId, LocalDate day) =>
@@ -429,11 +429,12 @@ class TestWorkoutRepository extends MemoryWorkoutRepository {
   @override
   Future<DiscardOutcome> discardSession(
     String sessionId, {
+    required String ownerId,
     required WeekSeen? seen,
   }) async {
     await _held?.future;
     _refuse();
-    return super.discardSession(sessionId, seen: seen);
+    return super.discardSession(sessionId, ownerId: ownerId, seen: seen);
   }
 
   @override

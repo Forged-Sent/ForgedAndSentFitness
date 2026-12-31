@@ -147,7 +147,8 @@ extension AskedOfAWeek on WorkoutRepository {
     String sessionId, {
     String owner = ownerA,
     LocalDate day = nov12,
-  }) async => discardSession(sessionId, seen: await seen(owner, day));
+  }) async =>
+      discardSession(sessionId, ownerId: owner, seen: await seen(owner, day));
 }
 
 /// The rules every store of workout plans and sessions must follow. Run
@@ -215,7 +216,11 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
           (sessions) => sessions.every((session) => session.id != 'old-open'),
         );
         expect(
-          await workouts.discardSession('old-open', seen: null),
+          await workouts.discardSession(
+            'old-open',
+            ownerId: ownerA,
+            seen: null,
+          ),
           DiscardOutcome.discarded,
         );
         expect((await afterDiscard).map((session) => session.id), [
@@ -288,7 +293,7 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
         expect(done.sendState, isNull);
         expect(await workoutBox(nov12), isFalse);
         expect(
-          await workouts.discardSession(mine.id, seen: null),
+          await workouts.discardSession(mine.id, ownerId: ownerA, seen: null),
           DiscardOutcome.finished,
         );
         expect((await session(nov12))!.id, planned.id);
@@ -329,7 +334,11 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
         await workouts.setReps('leg-s0', 3);
         await workouts.setWeight('leg-s0', 100);
         final finish = workouts.finishSession(mine.id, end);
-        final discard = workouts.discardSession(mine.id, seen: null);
+        final discard = workouts.discardSession(
+          mine.id,
+          ownerId: ownerA,
+          seen: null,
+        );
         expect(await finish, FinishOutcome.finished);
         expect(await discard, DiscardOutcome.finished);
         final locked = (await workouts.readSessionById(mine.id))!;
@@ -348,13 +357,41 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
       await workouts.startSession(own('mine'));
       await workouts.startSession(own('second'));
       expect(
-        await workouts.discardSession('mine', seen: null),
+        await workouts.discardSession('mine', ownerId: ownerA, seen: null),
         DiscardOutcome.discarded,
       );
       expect(await workouts.readSessionById('mine'), isNull);
       expect((await session(nov12))!.id, planned.id);
       expect((await workouts.readSessionById('second'))!.isOwn, isTrue);
       expect(await workoutBox(nov12), isFalse);
+    });
+
+    test('discarding requires the owner of the unfinished session', () async {
+      final mine = await workouts.startSession(own('mine'));
+      await workouts.addExercise(
+        mine.id,
+        exercise('lift', position: 0, movementId: 'Back Squat'),
+      );
+      await workouts.setReps('lift-s0', 3);
+      await workouts.setWeight('lift-s0', 100);
+
+      expect(
+        await workouts.discardSession(mine.id, ownerId: ownerB, seen: null),
+        DiscardOutcome.gone,
+      );
+      final kept = (await workouts.readSessionById(mine.id))!;
+      expect(kept.ownerId, ownerA);
+      expect(kept.finished, isFalse);
+      final lift = kept.exercises.single;
+      expect(lift.id, 'lift');
+      expect(lift.sets.first.reps, 3);
+      expect(lift.sets.first.weightLb, 100);
+
+      expect(
+        await workouts.discardSession(mine.id, ownerId: ownerA, seen: null),
+        DiscardOutcome.discarded,
+      );
+      expect(await workouts.readSessionById(mine.id), isNull);
     });
   });
 
@@ -1069,7 +1106,7 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
         );
         expect(asked, isFalse, reason: reason);
         expect(
-          await workouts.discardSession('mon', seen: seen),
+          await workouts.discardSession('mon', ownerId: ownerA, seen: seen),
           DiscardOutcome.weekChanged,
           reason: reason,
         );
@@ -1093,6 +1130,7 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
       expect(
         await workouts.discardSession(
           'mon',
+          ownerId: ownerA,
           seen: now(<LocalDate, String>{nov9: 'mon', wednesday: 'wed'}),
         ),
         DiscardOutcome.discarded,
@@ -1150,7 +1188,7 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
           );
           expect(asked, isFalse, reason: '$started');
           expect(
-            await workouts.discardSession('mon', seen: seen),
+            await workouts.discardSession('mon', ownerId: ownerA, seen: seen),
             DiscardOutcome.weekChanged,
             reason: '$started',
           );
@@ -1168,6 +1206,7 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
         expect(
           await workouts.discardSession(
             'mon',
+            ownerId: ownerA,
             seen: WeekSeen(
               null,
               null,
@@ -1232,7 +1271,7 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
             isFalse,
           );
           expect(
-            await workouts.discardSession('mon', seen: seen),
+            await workouts.discardSession('mon', ownerId: ownerA, seen: seen),
             DiscardOutcome.weekChanged,
           );
         }
@@ -3134,7 +3173,7 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
         final seen = await workouts.seen(ownerA, nov12);
         expect(seen.started[nov12], 'open');
         expect(
-          await workouts.discardSession('open', seen: seen),
+          await workouts.discardSession('open', ownerId: ownerA, seen: seen),
           DiscardOutcome.discarded,
         );
         expect(await workouts.readSessionById('open'), isNull);
