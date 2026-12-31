@@ -1,0 +1,6 @@
+{
+  "row": "Journal editor and page",
+  "change": "Walk → Review journal text → Go to month jumps within the full oldest-first review. Earlier and later entries stay available. Back to start returns to the warning.",
+  "evidence": "JournalReviewReader in journal_review_reader.dart and journal_text_review_test.dart cover 1,100 rows at 320 × 568 and 3.12×, keyboard focus when a newer month arrives, Back, removal of the selected entry, a failed stream and a store switch.",
+  "next": "Verify spoken navigation on physical phones. File handoff stays separate."
+}

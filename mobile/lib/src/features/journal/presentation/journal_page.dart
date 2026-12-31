@@ -13,6 +13,7 @@ import '../../../design/fs_page_bar.dart';
 import '../../../design/fs_tokens.dart';
 import '../../../design/fs_typography.dart';
 import '../domain/journal_entry.dart';
+import 'journal_review_reader.dart';
 import 'journal_view_model.dart';
 
 /// How many characters of an entry the list shows before "…". The
@@ -361,143 +362,104 @@ class _JournalTextReviewState extends State<_JournalTextReview> {
   @override
   Widget build(BuildContext context) {
     final colors = FsColors.of(context);
-    return PopScope(
-      canPop: false,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) widget.onClose();
+    return StreamBuilder<List<JournalEntry>>(
+      key: ValueKey(_generation),
+      stream: _entries,
+      builder: (context, snapshot) {
+        final failed =
+            snapshot.hasError ||
+            snapshot.connectionState == ConnectionState.done;
+        final loading =
+            snapshot.connectionState == ConnectionState.waiting ||
+            !snapshot.hasData;
+        final entries = failed || loading
+            ? <JournalEntry>[]
+            : (snapshot.data!
+                  .where((entry) => entry.ownerId == widget.store.ownerId)
+                  .toList()
+                ..sort((a, b) {
+                  final time = a.createdAtUtc.compareTo(b.createdAtUtc);
+                  return time != 0 ? time : a.id.compareTo(b.id);
+                }));
+        return JournalReviewReader(
+          entries: entries,
+          onClose: widget.onClose,
+          header: Padding(
+            padding: const EdgeInsets.all(FsSpacing.page),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                FsPageBar(onBack: widget.onClose, trailing: 'Journal text'),
+                const SizedBox(height: FsSpacing.block),
+                Semantics(
+                  header: true,
+                  child: Text(
+                    'Private journal review',
+                    style: FsText.sectionTitle.copyWith(color: colors.text),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'This is a private on-device review. A text file would be unprotected.',
+                  style: FsText.bodySmall.copyWith(color: colors.textMuted),
+                ),
+                const SizedBox(height: FsSpacing.block),
+                if (!widget.store.journal.durable)
+                  Text(
+                    journalNotSavedNotice,
+                    style: FsText.bodySmall.copyWith(color: colors.danger),
+                  ),
+                if (failed) ...[
+                  const Text('Could not load journal text.'),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: FsButton.ghost(
+                      label: 'Try again',
+                      onPressed: _retry,
+                    ),
+                  ),
+                ] else if (loading)
+                  const Text('Loading journal text…')
+                else if (entries.isEmpty)
+                  const Text('No saved entries yet.'),
+              ],
+            ),
+          ),
+          buildEntry: (entry, last) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  '${shortDate(entry.day)}, ${entry.day.year} · ${clockTime(entry.createdAtLocal)}',
+                  style: FsText.heroSubtitle.copyWith(color: colors.highlight),
+                ),
+                const SizedBox(height: 6),
+                if (entry.prompt.isNotEmpty) ...[
+                  Text(
+                    entry.prompt,
+                    style: FsText.bodySmall.copyWith(color: colors.textMuted),
+                  ),
+                  const SizedBox(height: 4),
+                ],
+                if (entry.tags.isNotEmpty)
+                  Text(
+                    'Tags: ${entry.tags.map((tag) => tag.label).join(', ')}',
+                    style: FsText.bodySmall.copyWith(color: colors.textMuted),
+                  ),
+                Text(
+                  entry.text,
+                  style: FsText.body.copyWith(color: colors.text),
+                ),
+                if (!last)
+                  Divider(
+                    height: FsSpacing.block * 1.5,
+                    color: colors.hairline,
+                  ),
+              ],
+            );
+          },
+        );
       },
-      child: StreamBuilder<List<JournalEntry>>(
-        key: ValueKey(_generation),
-        stream: _entries,
-        builder: (context, snapshot) {
-          final failed =
-              snapshot.hasError ||
-              snapshot.connectionState == ConnectionState.done;
-          final loading =
-              snapshot.connectionState == ConnectionState.waiting ||
-              !snapshot.hasData;
-          final entries = failed || loading
-              ? <JournalEntry>[]
-              : (snapshot.data!
-                    .where((entry) => entry.ownerId == widget.store.ownerId)
-                    .toList()
-                  ..sort((a, b) {
-                    final time = a.createdAtUtc.compareTo(b.createdAtUtc);
-                    return time != 0 ? time : a.id.compareTo(b.id);
-                  }));
-          return CustomScrollView(
-            key: const ValueKey<String>('fs-journal-text-review'),
-            slivers: [
-              SliverPadding(
-                padding: const EdgeInsets.all(FsSpacing.page),
-                sliver: SliverToBoxAdapter(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      FsPageBar(
-                        onBack: widget.onClose,
-                        trailing: 'Journal text',
-                      ),
-                      const SizedBox(height: FsSpacing.block),
-                      Semantics(
-                        header: true,
-                        child: Text(
-                          'Private journal review',
-                          style: FsText.sectionTitle.copyWith(
-                            color: colors.text,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        'This is a private on-device review. A text file would be unprotected.',
-                        style: FsText.bodySmall.copyWith(
-                          color: colors.textMuted,
-                        ),
-                      ),
-                      const SizedBox(height: FsSpacing.block),
-                      if (!widget.store.journal.durable)
-                        Text(
-                          journalNotSavedNotice,
-                          style: FsText.bodySmall.copyWith(
-                            color: colors.danger,
-                          ),
-                        ),
-                      if (failed) ...[
-                        const Text('Could not load journal text.'),
-                        Align(
-                          alignment: Alignment.centerLeft,
-                          child: FsButton.ghost(
-                            label: 'Try again',
-                            onPressed: _retry,
-                          ),
-                        ),
-                      ] else if (loading)
-                        const Text('Loading journal text…')
-                      else if (entries.isEmpty)
-                        const Text('No saved entries yet.'),
-                    ],
-                  ),
-                ),
-              ),
-              SliverPadding(
-                padding: const EdgeInsets.symmetric(horizontal: FsSpacing.page),
-                sliver: SliverList(
-                  delegate: SliverChildBuilderDelegate((context, index) {
-                    final entry = entries[index];
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Text(
-                          '${shortDate(entry.day)}, ${entry.day.year} · ${clockTime(entry.createdAtLocal)}',
-                          style: FsText.heroSubtitle.copyWith(
-                            color: colors.highlight,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        if (entry.prompt.isNotEmpty) ...[
-                          Text(
-                            entry.prompt,
-                            style: FsText.bodySmall.copyWith(
-                              color: colors.textMuted,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                        ],
-                        if (entry.tags.isNotEmpty)
-                          Text(
-                            'Tags: ${entry.tags.map((tag) => tag.label).join(', ')}',
-                            style: FsText.bodySmall.copyWith(
-                              color: colors.textMuted,
-                            ),
-                          ),
-                        Text(
-                          entry.text,
-                          style: FsText.body.copyWith(color: colors.text),
-                        ),
-                        if (index + 1 < entries.length)
-                          Divider(
-                            height: FsSpacing.block * 1.5,
-                            color: colors.hairline,
-                          ),
-                      ],
-                    );
-                  }, childCount: entries.length),
-                ),
-              ),
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.all(FsSpacing.page),
-                  child: FsButton.ghost(
-                    label: 'Close',
-                    onPressed: widget.onClose,
-                  ),
-                ),
-              ),
-            ],
-          );
-        },
-      ),
     );
   }
 }
