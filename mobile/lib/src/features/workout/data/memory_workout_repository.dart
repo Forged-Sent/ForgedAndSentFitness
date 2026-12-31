@@ -97,6 +97,12 @@ class MemoryWorkoutRepository implements WorkoutRepository {
     }
     final key = (ownerId, movementId);
     final current = _liftNotes[key];
+    if (current?.changeId == changeId) return true;
+    if (current != null &&
+        current.sessionId != sessionId &&
+        current.sessionStartedAtUtcMs >=
+            session.startedAtUtc.millisecondsSinceEpoch)
+      return false;
     if (body.isEmpty) {
       if (current?.sessionId == sessionId) {
         _liftNotes.remove(key);

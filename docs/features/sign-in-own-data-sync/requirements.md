@@ -148,6 +148,7 @@ Written from what `main` stores today (`mobile/lib/src/storage/app_database.dart
 | The server's decision on each deletion request id (the id, a time and a reason) | The server, about him | Stored on the server, each in a document of its own that no client can read or write; the Function answers his phone from it. An id more than five minutes ahead of the server's time, and a malformed id, are refused with no decision stored (D9, K48, K55, K75); a kept decision is never changed (K70) |
 | Day state (what each box shows) | The man | **No.** Each device works it out from his events with rule R2 |
 | Journal entries and their changes (Q8) | The man | **No** |
+| Private movement reminders ([Workout-Q14 A](../../decisions/2026-12-06-workout-lift-notes.md)) | The man | **No.** The separate owner-local table is excluded from workouts, events and pending sends. |
 | Fasting (Q3) | The man | **No** |
 | Weight, body measurements, injuries, nutrition | The man | **No.** None of them is stored on `main`. The only weight the workout tables hold is the weight on the bar, or the load added to a bodyweight lift; the box for it says not to enter body weight (FNS-004, "Nothing about the body") |
 | The phone's settings (the preview-points switch; whether he was asked to allow rest alerts) | The man | **No** (proposed) |

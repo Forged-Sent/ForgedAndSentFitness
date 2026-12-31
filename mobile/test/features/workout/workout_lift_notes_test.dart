@@ -4,6 +4,7 @@ import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:forged_and_sent/src/app/local_store.dart';
 import 'package:forged_and_sent/src/app/open_local_store_native.dart';
 import 'package:forged_and_sent/src/core/local_date.dart';
@@ -11,6 +12,8 @@ import 'package:forged_and_sent/src/features/today/data/drift_day_repository.dar
 import 'package:forged_and_sent/src/features/workout/data/drift_workout_repository.dart';
 import 'package:forged_and_sent/src/features/workout/data/workout_repository.dart';
 import 'package:forged_and_sent/src/features/workout/domain/lift_note.dart';
+import 'package:forged_and_sent/src/features/workout/domain/workout_session.dart';
+import 'package:forged_and_sent/src/features/workout/presentation/workout_page.dart';
 import 'package:forged_and_sent/src/storage/app_database.dart';
 
 import '../../support/event_ids.dart';
@@ -54,6 +57,25 @@ Future<bool> _save(
   text: text,
 );
 
+WorkoutSession _otherSession(String id, DateTime at, String owner) {
+  final made = newSession(id, at, owner: owner);
+  return WorkoutSession(
+    id: id,
+    ownerId: owner,
+    day: LocalDate.of(at),
+    program: made.program,
+    planDay: made.planDay,
+    planWeek: made.planWeek,
+    title: made.title,
+    sessionType: made.sessionType,
+    minutes: made.minutes,
+    startedAtUtc: at.toUtc(),
+    startUtcOffset: at.timeZoneOffset,
+    finishEventId: made.finishEventId,
+    exercises: made.exercises,
+  );
+}
+
 class _RefusingNotes extends TestWorkoutRepository {
   _RefusingNotes(super.days);
 
@@ -81,6 +103,213 @@ class _RefusingNotes extends TestWorkoutRepository {
 }
 
 void main() {
+  for (final useSqlite in [false, true]) {
+    test(
+      'an older session cannot replace or clear the later note (sqlite: $useSqlite)',
+      () async {
+        final db = useSqlite ? AppDatabase(NativeDatabase.memory()) : null;
+        if (db != null) addTearDown(db.close);
+        final WorkoutRepository workouts = db == null
+            ? TestWorkoutRepository(TestDayRepository())
+            : DriftWorkoutRepository(db, DriftDayRepository(db));
+        final at = DateTime(2026, 11, 12, 18);
+        await workouts.startSession(newSession('first', at));
+        await workouts.storeOtherWorkout(
+          _otherSession('later', at.add(const Duration(days: 1)), ownerA),
+        );
+        expect(await _save(workouts, _reminder, session: 'later'), isTrue);
+        expect(await _save(workouts, 'stale', change: 'older-write'), isFalse);
+        expect(await _save(workouts, ' ', change: 'older-clear'), isFalse);
+        expect(
+          (await workouts.watchLiftNote(ownerA, _movement).first)?.body.value,
+          _reminder,
+        );
+      },
+    );
+    test(
+      'equal start times cannot overwrite another session (sqlite: $useSqlite)',
+      () async {
+        final db = useSqlite ? AppDatabase(NativeDatabase.memory()) : null;
+        if (db != null) addTearDown(db.close);
+        final WorkoutRepository workouts = db == null
+            ? TestWorkoutRepository(TestDayRepository())
+            : DriftWorkoutRepository(db, DriftDayRepository(db));
+        final at = DateTime(2026, 11, 12, 18);
+        await workouts.startSession(newSession('first', at));
+        await workouts.storeOtherWorkout(_otherSession('later', at, ownerA));
+        expect(await _save(workouts, _reminder, session: 'later'), isTrue);
+        expect(await _save(workouts, 'stale', change: 'stale'), isFalse);
+        expect(
+          (await workouts.watchLiftNote(ownerA, _movement).first)?.body.value,
+          _reminder,
+        );
+        expect(await _save(workouts, ' ', change: 'clear'), isFalse);
+        expect(
+          (await workouts.watchLiftNote(ownerA, _movement).first)?.body.value,
+          _reminder,
+        );
+      },
+    );
+    test(
+      'later notes and replayed clears are protected (sqlite: $useSqlite)',
+      () async {
+        final db = useSqlite ? AppDatabase(NativeDatabase.memory()) : null;
+        if (db != null) addTearDown(db.close);
+        final WorkoutRepository workouts = db == null
+            ? TestWorkoutRepository(TestDayRepository())
+            : DriftWorkoutRepository(db, DriftDayRepository(db));
+        final at = DateTime(2026, 11, 12, 18);
+        await workouts.startSession(newSession('first', at));
+        final later = at.add(const Duration(days: 1));
+        await workouts.startSession(
+          newSession(
+            'later',
+            later,
+            seen: await workouts.seen(ownerA, LocalDate.of(later)),
+          ),
+        );
+        expect(await _save(workouts, _reminder, session: 'later'), isTrue);
+        expect(await _save(workouts, ' ', session: 'later'), isTrue);
+        expect(
+          (await workouts.watchLiftNote(ownerA, _movement).first)?.body.value,
+          _reminder,
+        );
+        expect(await _save(workouts, 'stale', change: 'stale'), isFalse);
+        expect(
+          (await workouts.watchLiftNote(ownerA, _movement).first)?.body.value,
+          _reminder,
+        );
+      },
+    );
+  }
+  testWidgets('an older session hides its editor when a newer note exists', (
+    tester,
+  ) async {
+    final store = testStore();
+    final laterAt = liftingEvening.add(const Duration(days: 7));
+    await tester.runAsync(() async {
+      await store.workouts.storeOtherWorkout(
+        _otherSession('first', liftingEvening, store.ownerId),
+      );
+      await store.workouts.storeOtherWorkout(
+        _otherSession('later', laterAt, store.ownerId),
+      );
+      expect(
+        await _save(
+          store.workouts,
+          _reminder,
+          owner: store.ownerId,
+          session: 'later',
+        ),
+        isTrue,
+      );
+    });
+    await pumpApp(tester, store: store, clock: TestClock(liftingEvening));
+    await openTodaysWorkout(tester);
+    expect(find.text(_reminder), findsNothing);
+    expect(_noteButton(0), findsNothing);
+  });
+
+  testWidgets(
+    'an older open editor cannot replace a newer note; the next session sees it',
+    (tester) async {
+      final app = await pumpApp(tester, clock: TestClock(liftingEvening));
+      await openTodaysWorkout(tester);
+      await startWorkout(tester);
+      await _openEditor(tester, 0);
+      await tester.enterText(_field, 'Older draft');
+      final laterAt = liftingEvening.add(const Duration(days: 7));
+      await tester.runAsync(() async {
+        await app.store.workouts.storeOtherWorkout(
+          _otherSession('later', laterAt, app.ownerId),
+        );
+        expect(
+          await _save(
+            app.store.workouts,
+            _reminder,
+            owner: app.ownerId,
+            session: 'later',
+          ),
+          isTrue,
+        );
+      });
+      await tester.pumpAndSettle();
+      await tapVisible(tester, find.byKey(_saveKey));
+      await tester.pumpAndSettle();
+      expect(find.text('The note did not save. Try again.'), findsOneWidget);
+      expect(
+        (await tester.runAsync(
+          () => app.store.workouts.watchLiftNote(app.ownerId, _movement).first,
+        ))?.body.value,
+        _reminder,
+      );
+      await tapVisible(tester, find.text('CANCEL'));
+      await tester.pumpAndSettle();
+      expect(_noteButton(0), findsNothing);
+      final thirdAt = laterAt.add(const Duration(days: 7));
+      await tester.runAsync(
+        () => app.store.workouts.storeOtherWorkout(
+          _otherSession('third', thirdAt, app.ownerId),
+        ),
+      );
+      final router = GoRouter.of(tester.element(find.byType(WorkoutPage)));
+      router.go('/train/workout/${LocalDate.of(thirdAt).iso}?session=third');
+      await tester.pumpAndSettle();
+      await showOnWorkoutPage(tester, find.text(_reminder));
+      expect(find.text(_reminder), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'a later note has its own heading after an older dated working set',
+    (tester) async {
+      final store = testStore();
+      final firstAt = liftingEvening.subtract(const Duration(days: 14));
+      final noteAt = liftingEvening.subtract(const Duration(days: 7));
+      await tester.runAsync(() async {
+        final workouts = store.workouts;
+        await workouts.storeOtherWorkout(
+          _otherSession('first', firstAt, store.ownerId),
+        );
+        await workouts.setReps('first-squat-s0', 5);
+        await workouts.setWeight('first-squat-s0', 135);
+        await workouts.finishSession(
+          'first',
+          firstAt.add(const Duration(minutes: 20)),
+        );
+        await workouts.storeOtherWorkout(
+          _otherSession('later', noteAt, store.ownerId),
+        );
+        expect(
+          await _save(
+            workouts,
+            _reminder,
+            owner: store.ownerId,
+            session: 'later',
+          ),
+          isTrue,
+        );
+        await workouts.finishSession(
+          'later',
+          noteAt.add(const Duration(minutes: 20)),
+        );
+        await workouts.storeOtherWorkout(
+          _otherSession('third', liftingEvening, store.ownerId),
+        );
+      });
+      await pumpApp(tester, store: store, clock: TestClock(liftingEvening));
+      await openTodaysWorkout(tester);
+      await showOnWorkoutPage(tester, find.text(_reminder));
+      expect(find.text('LAST TIME · OCT 26'), findsOneWidget);
+      expect(
+        find.text('135 lb × 5 reps on your last working set'),
+        findsOneWidget,
+      );
+      expect(find.text('NOTE FOR NEXT TIME'), findsOneWidget);
+      expect(find.text(_reminder), findsOneWidget);
+    },
+  );
+
   testWidgets(
     'a saved reminder appears on the matching lift after reopening SQLite',
     (tester) async {

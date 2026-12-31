@@ -604,6 +604,12 @@ class DriftWorkoutRepository implements WorkoutRepository {
             exercise?.movementId != movementId) {
           return false;
         }
+        final current = await _liftNote(ownerId, movementId).getSingleOrNull();
+        if (current?.changeId == changeId) return true;
+        if (current != null &&
+            current.sessionId != sessionId &&
+            current.sessionStartedAtUtcMs >= session.startedAtUtcMs)
+          return false;
         if (body.isEmpty) {
           await (_db.delete(_db.liftNotes)..where(
                 (note) =>
@@ -614,8 +620,6 @@ class DriftWorkoutRepository implements WorkoutRepository {
               .go();
           return true;
         }
-        final current = await _liftNote(ownerId, movementId).getSingleOrNull();
-        if (current?.changeId == changeId) return true;
         await _db
             .into(_db.liftNotes)
             .insertOnConflictUpdate(

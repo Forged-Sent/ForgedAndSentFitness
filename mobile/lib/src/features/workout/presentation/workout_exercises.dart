@@ -490,7 +490,11 @@ class _LiveExercise extends ConsumerWidget {
               onPressed: closed ? null : () => ref.invalidate(noteProvider),
             ),
           ),
-        ] else if (note.hasValue) ...<Widget>[
+        ] else if (note.hasValue &&
+            (stored == null ||
+                editable != null ||
+                stored.sessionStartedAtUtcMs <
+                    sessionStartedAtUtc.millisecondsSinceEpoch)) ...<Widget>[
           const SizedBox(height: FsSpacing.card),
           Align(
             alignment: Alignment.centerLeft,
@@ -628,6 +632,12 @@ class _LastTimeLine extends StatelessWidget {
                   '${set.reps} reps on your last working set'
                   '${history!.name == name ? '' : ', as ${history.name}'}',
                   style: FsText.bodySmall.copyWith(color: colors.text),
+                ),
+              if (note != null && history != null)
+                FsLabelCaps(
+                  'Note for next time',
+                  style: FsWorkoutText.statLabel,
+                  color: colors.textMuted,
                 ),
               if (note case final reminder?)
                 Text(
