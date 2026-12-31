@@ -5,7 +5,7 @@ title: While five of Today's boxes are not active yet, what does the ring count?
 status: open
 decided_on:
 decided_by: maintainer
-recorded_from: the overnight run of 2026-12-15, branch claude/today-mission-complete
+recorded_from: the overnight run of 2026-12-15, branch claude/today-mission-complete, clarified after the 2026-12-26 decision on full days
 affects: FNS-002
 supersedes: none
 atlas_item: today-ring-not-active
@@ -47,7 +47,7 @@ Not answered yet.
 
 What waits on it: how the full-day line reads beside the ring, in "A full day" of FNS-002, and the Atlas item `today-ring-not-active`.
 
-This record does not decide whether a full day is marked at all (`2026-12-06-today-mission-complete` decides that) or which boxes become active.
+A and B keep the existing [full-day decision](2026-12-06-today-mission-complete.md). Choosing C would amend it for the pilot by delaying the full-day treatment until all seven program boxes are active. This question remains open. It does not decide which boxes become active.
 
 ## Source
 

@@ -39,7 +39,7 @@ void main() {
     });
 
     test('the full-day dialog was never shown on a new install, and then was '
-        'shown on the days marked, the last three of them, apart from the '
+        'shown on every date marked, however many came after, apart from the '
         'other settings', () async {
       final settings = await create();
       const first = LocalDate(2026, 11, 15);
@@ -53,10 +53,31 @@ void main() {
         expect(await settings.fullDayShownOn(first.addDays(ago)), isTrue);
       }
       await settings.markFullDayShown(first.addDays(3));
-      expect(await settings.fullDayShownOn(first), isFalse);
-      expect(await settings.fullDayShownOn(first.addDays(3)), isTrue);
+      // Decision 2026-12-06-today-mission-complete, choice A: one celebration
+      // per local date, so a fourth date does not push the first one out.
+      for (var ago = 0; ago < 4; ago++) {
+        expect(await settings.fullDayShownOn(first.addDays(ago)), isTrue);
+      }
+      expect(await settings.fullDayShownOn(first.addDays(4)), isFalse);
+      expect(await settings.fullDayShownOn(first.addDays(-1)), isFalse);
       expect(await settings.restAlertAsked(), isFalse);
       expect(await settings.watchShowPreviewPoints().first, isFalse);
+    });
+
+    test('dates marked twice and dates marked at the same time are all '
+        'kept', () async {
+      final settings = await create();
+      const first = LocalDate(2026, 12, 1);
+      await Future.wait(<Future<void>>[
+        for (var i = 0; i < 12; i++)
+          settings.markFullDayShown(first.addDays(i)),
+        for (var i = 0; i < 12; i++)
+          settings.markFullDayShown(first.addDays(i)),
+      ]);
+      for (var i = 0; i < 12; i++) {
+        expect(await settings.fullDayShownOn(first.addDays(i)), isTrue);
+      }
+      expect(await settings.fullDayShownOn(first.addDays(12)), isFalse);
     });
 
     test('the first orders: not asked on a new install, then his, then gone '
@@ -105,6 +126,85 @@ void main() {
       final reopened = await openLocalStoreIn(folder, background: false);
       addTearDown(reopened.close);
       expect(await reopened.settings.restAlertAsked(), isTrue);
+    });
+
+    test('four dates marked, close, reopen, clock back on the first date: the '
+        'dialog is not shown again', () async {
+      final folder = await Directory.systemTemp.createTemp('fs-fullday-test-');
+      addTearDown(() async {
+        if (await folder.exists()) await folder.delete(recursive: true);
+      });
+      const first = LocalDate(2026, 12, 1);
+
+      final before = await openLocalStoreIn(folder, background: false);
+      for (var i = 0; i < 4; i++) {
+        await before.settings.markFullDayShown(first.addDays(i));
+      }
+      await before.close();
+
+      final reopened = await openLocalStoreIn(folder, background: false);
+      addTearDown(reopened.close);
+      for (var i = 0; i < 4; i++) {
+        expect(
+          await reopened.settings.fullDayShownOn(first.addDays(i)),
+          isTrue,
+        );
+      }
+      expect(await reopened.settings.fullDayShownOn(first.addDays(4)), isFalse);
+      // A duplicate mark after the restart changes nothing.
+      await reopened.settings.markFullDayShown(first);
+      expect(await reopened.settings.fullDayShownOn(first), isTrue);
+    });
+
+    test('dates saved by the earlier version in the single row still count, '
+        'and that row is left as it was', () async {
+      final database = AppDatabase(NativeDatabase.memory());
+      addTearDown(database.close);
+      await database
+          .into(database.appSettings)
+          .insert(
+            AppSettingsCompanion.insert(
+              key: 'full_day_shown',
+              value: '2026-11-15,2026-11-16,2026-11-17',
+            ),
+          );
+      final settings = DriftSettingsRepository(database);
+      const first = LocalDate(2026, 11, 15);
+
+      for (var i = 0; i < 3; i++) {
+        expect(await settings.fullDayShownOn(first.addDays(i)), isTrue);
+      }
+      expect(await settings.fullDayShownOn(first.addDays(3)), isFalse);
+
+      await settings.markFullDayShown(first.addDays(3));
+      await settings.markFullDayShown(first.addDays(4));
+      for (var i = 0; i < 5; i++) {
+        expect(await settings.fullDayShownOn(first.addDays(i)), isTrue);
+      }
+      final legacy = await (database.select(
+        database.appSettings,
+      )..where((t) => t.key.equals('full_day_shown'))).getSingle();
+      expect(legacy.value, '2026-11-15,2026-11-16,2026-11-17');
+    });
+
+    test('two repositories on one database, marking the same and different '
+        'dates at the same time, lose none', () async {
+      final database = AppDatabase(NativeDatabase.memory());
+      addTearDown(database.close);
+      final one = DriftSettingsRepository(database);
+      final two = DriftSettingsRepository(database);
+      const first = LocalDate(2026, 12, 10);
+
+      await Future.wait(<Future<void>>[
+        for (var i = 0; i < 8; i++) one.markFullDayShown(first.addDays(i)),
+        for (var i = 4; i < 12; i++) two.markFullDayShown(first.addDays(i)),
+      ]);
+
+      for (var i = 0; i < 12; i++) {
+        expect(await one.fullDayShownOn(first.addDays(i)), isTrue);
+        expect(await two.fullDayShownOn(first.addDays(i)), isTrue);
+      }
+      expect(await one.fullDayShownOn(first.addDays(12)), isFalse);
     });
   });
 }

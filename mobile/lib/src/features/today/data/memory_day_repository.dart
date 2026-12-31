@@ -35,6 +35,10 @@ class MemoryDayRepository implements DayRepository {
       _watch(() => _record(ownerId, day));
 
   @override
+  Future<DayRecord> readDay(String ownerId, LocalDate day) async =>
+      _record(ownerId, day);
+
+  @override
   Stream<Map<LocalDate, Set<String>>> watchDoneByDay(String ownerId) =>
       _watch(() => _doneByDay(ownerId));
 
