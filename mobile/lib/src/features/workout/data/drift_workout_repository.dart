@@ -670,10 +670,12 @@ class DriftWorkoutRepository implements WorkoutRepository {
       if (session == null || session.finishedAtUtcMs != null) return false;
       if (exercise.movementId.startsWith('own:') &&
           (session.sessionType != ownWorkoutType ||
-              exercise.movementId != privateMovementId(exercise.name) ||
-              cleanWorkoutName(exercise.name).isEmpty ||
-              exercise.name.runes.length > ownNameLimit))
+              exercise.name.isEmpty ||
+              exercise.name.runes.length > ownNameLimit ||
+              exercise.name != cleanWorkoutName(exercise.name) ||
+              exercise.movementId != privateMovementId(exercise.name))) {
         return false;
+      }
       if (exercise.warmUpSets.isNotEmpty ||
           exercise.sets.isEmpty ||
           exercise.sets.length > maxSets) {

@@ -135,7 +135,7 @@ flutter test integration_test/workout_exercise_restart_2_verify_test.dart -d <de
 
 The first starts today's workout, adds two exercises from the library, logs a set of the second and removes the first, which is empty, and checks the database file. The second starts a new process, expects the second exercise in its place, marked "Added by you", with the set he logged and no "Remove exercise", clears the set, removes the exercise and checks the file again. It uninstalls the app.
 
-It passed on 2026-12-15 on `FS_S1_Restart_API_36`, a Tuesday, with the clock moved to Wednesday.
+The library add and remove path in a planned workout passed on an earlier build on 2026-12-15 on `FS_S1_Restart_API_36`, with the clock moved to Wednesday. Device restart for personal workouts and typed exercises is **NOT VERIFIED**.
 
 ## The reorder restart test
 

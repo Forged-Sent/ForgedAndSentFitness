@@ -178,6 +178,33 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
       startedAt: at,
       finishEventId: eid('$id-finish'),
     );
+
+    test('a typed exercise name must already be normalized', () async {
+      final mine = await workouts.startSession(own('mine'));
+      const movementId = 'own:sled pull';
+      final unnormalized = exercise(
+        'typed',
+        position: 0,
+        movementId: movementId,
+        name: '  Sled   pull ',
+      );
+      expect(await workouts.addExercise(mine.id, unnormalized), isFalse);
+      expect((await workouts.readSessionById(mine.id))!.exercises, isEmpty);
+
+      final normalized = exercise(
+        'typed',
+        position: 0,
+        movementId: movementId,
+        name: 'Sled pull',
+      );
+      expect(await workouts.addExercise(mine.id, normalized), isTrue);
+      final stored = (await workouts.readSessionById(
+        mine.id,
+      ))!.exercises.single;
+      expect(stored.movementId, movementId);
+      expect(stored.name, 'Sled pull');
+    });
+
     test(
       'a private workout leaves the plan startable and creates no completion or outbox item',
       () async {
