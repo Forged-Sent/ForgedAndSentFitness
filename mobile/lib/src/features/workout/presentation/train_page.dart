@@ -174,7 +174,7 @@ class TrainPage extends ConsumerWidget {
                     ),
                     const SizedBox(height: FsSpacing.block),
                     _WeekCard(
-                      key: ObjectKey(store),
+                      key: _WeekKey(store),
                       view: view,
                       onOpenWorkout: goWorkout,
                       onOpenSession: goSession,
@@ -651,6 +651,12 @@ class _TodayCard extends StatelessWidget {
       ),
     );
   }
+}
+
+// My workouts and Your week can be siblings for the same store.
+// Scope identity to this card so a store switch still resets its state.
+class _WeekKey extends ObjectKey {
+  const _WeekKey(super.value);
 }
 
 /// "Your week": one row per day, Monday to Sunday. The prototype's

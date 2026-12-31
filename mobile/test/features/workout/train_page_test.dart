@@ -57,9 +57,18 @@ void main() {
     tester,
   ) async {
     // Tuesday, November 10: a recovery day of the plan's first week.
-    await pumpApp(tester);
+    final app = await pumpApp(tester);
     await openTab(tester, 'Train');
 
+    // Another Train card can use the same store as its identity. The
+    // week must be keyed independently of that sibling.
+    expect(
+      find.ancestor(
+        of: find.text('Your week'),
+        matching: find.byKey(ObjectKey(app.store)),
+      ),
+      findsNothing,
+    );
     expect(find.byType(TrainPage), findsOneWidget);
     expect(find.text('TRAIN'), findsWidgets);
     expect(find.text('STRENGTH IS FOR SERVING'), findsOneWidget);
