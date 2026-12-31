@@ -191,7 +191,10 @@ GoRouter buildFsRouter({
                               _ => null,
                             },
                             onWriteAbout: (AboutWorkout about) => context.go(
-                              ShellDestinations.writeAboutPath(day.iso),
+                              ShellDestinations.writeAboutPath(
+                                day.iso,
+                                sessionId: sessionId,
+                              ),
                               extra: about,
                             ),
                             wroteAboutIt: switch (state.extra) {
@@ -215,14 +218,10 @@ GoRouter buildFsRouter({
                                 (BuildContext context, GoRouterState state) =>
                                     state.extra is AboutWorkout
                                     ? null
-                                    : ShellDestinations.workoutPath(
-                                        state.pathParameters['day']!,
-                                      ),
+                                    : _workoutLocation(state),
                             builder:
                                 (BuildContext context, GoRouterState state) {
-                                  final workout = ShellDestinations.workoutPath(
-                                    state.pathParameters['day']!,
-                                  );
+                                  final workout = _workoutLocation(state);
                                   return JournalEntryPage(
                                     about: state.extra! as AboutWorkout,
                                     onDone: () => context.go(workout),
@@ -279,6 +278,11 @@ bool _topPageHoldsHim(GlobalKey<NavigatorState> tab) {
   });
   return top?.popDisposition == RoutePopDisposition.doNotPop;
 }
+
+String _workoutLocation(GoRouterState state) => ShellDestinations.workoutPath(
+  state.pathParameters['day']!,
+  sessionId: state.uri.queryParameters['session'],
+);
 
 /// The page of a new journal entry about a finished workout, under it.
 const String _writePath = 'write';

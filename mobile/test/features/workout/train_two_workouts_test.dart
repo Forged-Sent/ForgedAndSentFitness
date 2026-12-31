@@ -108,6 +108,71 @@ void main() {
     expect(finishWorkoutButton, findsOneWidget);
   });
 
+  for (final action in ['Close', 'Back', 'Save']) {
+    testWidgets('journal $action returns to the selected same-day workout', (
+      tester,
+    ) async {
+      final store = await _storeWithTwo(tester);
+      final app = await pumpApp(
+        tester,
+        store: store,
+        clock: TestClock(liftingEvening),
+      );
+      await openTab(tester, 'Train');
+      final router = GoRouter.of(tester.element(find.byType(TrainPage)));
+      await tapVisible(
+        tester,
+        find.byKey(const ValueKey<String>('fs-train-workout-w-early')),
+      );
+      final write = find.byKey(
+        const ValueKey<String>('fs-workout-write-about'),
+      );
+      await showOnWorkoutPage(tester, write);
+      await tester.tap(write);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('From your other phone'), findsOneWidget);
+      await typeInto(tester, entryBox, 'A private reflection.');
+      expect(
+        router.state.uri.toString(),
+        '/train/workout/2026-11-09/write?session=w-early',
+      );
+      if (action == 'Save') {
+        await tapVisible(tester, entrySave);
+      } else if (action == 'Close') {
+        await tapVisible(
+          tester,
+          find.byKey(const ValueKey<String>('fs-entry-close')),
+        );
+      } else {
+        await systemBack(tester);
+      }
+      expect(
+        router.state.uri.toString(),
+        '/train/workout/2026-11-09?session=w-early',
+      );
+      expect(
+        tester.widget<WorkoutPage>(find.byType(WorkoutPage)).sessionId,
+        'w-early',
+      );
+      expect(lockedSummary, findsOneWidget);
+      final entries = await app.savedJournal(tester);
+      if (action == 'Save') {
+        expect(entries.single.prompt, contains('From your other phone'));
+        final wrote = find.byKey(
+          const ValueKey<String>('fs-workout-wrote-about'),
+        );
+        await showOnWorkoutPage(tester, wrote);
+        expect(wrote, findsOneWidget);
+      } else {
+        expect(entries, isEmpty);
+      }
+      expect(
+        (await store.workouts.readSessionById('w-late'))!.finished,
+        isFalse,
+      );
+    });
+  }
+
   testWidgets('finishing on a page opened by its id finishes that workout '
       'and not the one the day shows', (tester) async {
     final store = testStore();
