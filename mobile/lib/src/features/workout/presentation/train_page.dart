@@ -684,9 +684,8 @@ class _WeekCardState extends ConsumerState<_WeekCard> {
                   ? FsRowEmphasis.current
                   : FsRowEmphasis.plain,
               leading: _Weekday(date: day.date),
-              // A day that holds one stored workout names that workout, not
-              // what the plan holds for the day, and is marked finished
-              // when it is, whatever the day's box says.
+              // An opening row names its stored workout. Today's optional
+              // off-day workout opens from the card above.
               title: _single(day)?.title ?? day.title,
               subtitle: <String>[
                 if (day.isToday) 'Today',
@@ -838,7 +837,9 @@ class _OtherDaysCard extends StatelessWidget {
 
 /// The one stored workout of [day] when its row opens it, or null.
 WorkoutSummary? _single(TrainDay day) =>
-    day.sessions.length == 1 && !day.listsWorkouts ? day.sessions.single : null;
+    day.opens && day.sessions.length == 1 && !day.listsWorkouts
+    ? day.sessions.single
+    : null;
 
 /// "THU" over "12" at the left of a week row.
 class _Weekday extends StatelessWidget {
