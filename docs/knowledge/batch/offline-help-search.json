@@ -1,6 +1,6 @@
 {
   "row": "Help, Ask and the header buttons: proposed contract",
   "change": "Help-Q1 A enables offline search in the header. Read up to six built-in answers, then use Take me there to open the named page. Going to a tab with work in progress preserves that page and its draft. No query is saved, logged or sent.",
-  "evidence": "28 tests in mobile/test/features/help cover the matching rules, actual navigation, Close and Back, unsaved journal text, workout return, screen reader labels and small screens at larger text sizes. Hardware and device screen readers are unverified.",
+  "evidence": "Tests in mobile/test/features/help cover the matching rules, actual navigation, Close and Back, unsaved journal text, workout return, screen reader labels and small screens at larger text sizes. Train and Fuel expose a separate 48 by 48 Search button. A semantic tap opens Help without turning the page title into a button. All 85 focused checks passed including shell and Today images. Hardware and device screen readers are unverified.",
   "next": "Update the Help row, Atlas c-help-search and prototype parity together. The tour decision remains open. Separate help sheets and other header actions are outside Help-Q1."
 }

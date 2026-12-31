@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forged_and_sent/src/design/fs_button.dart';
 import 'package:forged_and_sent/src/design/fs_hero_header.dart';
@@ -274,6 +275,66 @@ void main() {
     );
     handle.dispose();
   });
+
+  for (final (tabName, kicker) in [
+    ('Train', 'Strength is for serving'),
+    ('Fuel', 'Stewardship of the body'),
+  ]) {
+    testWidgets('the single Search action is isolated in the $tabName hero', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      try {
+        await pumpApp(tester);
+        await openTab(tester, tabName);
+        final button = heroButton(FsHeroActionKind.search);
+        final node = tester.getSemantics(button);
+        expect(
+          node,
+          isSemantics(
+            label: 'Search how the app works',
+            isButton: true,
+            hasTapAction: true,
+          ),
+        );
+        expect(node.rect.size, const Size(48, 48));
+        expect(node.rect.size, tester.getSize(button));
+        expect(
+          find.bySemanticsLabel('Search how the app works'),
+          findsOneWidget,
+        );
+        final title = tester.getSemantics(
+          find.descendant(
+            of: find.byType(FsHeroHeader),
+            matching: find.text(tabName.toUpperCase()),
+          ),
+        );
+        expect(title.label, contains(tabName));
+        expect(
+          title.getSemanticsData().hasAction(SemanticsAction.tap),
+          isFalse,
+        );
+        final kickerNode = tester.getSemantics(find.text(kicker.toUpperCase()));
+        expect(
+          kickerNode.getSemanticsData().hasAction(SemanticsAction.tap),
+          isFalse,
+        );
+        for (final label in [
+          'How this page works',
+          'New journal entry',
+          'Tags',
+          'Your profile',
+        ]) {
+          expect(find.bySemanticsLabel(label), findsNothing);
+        }
+        node.owner!.performAction(node.id, SemanticsAction.tap);
+        await tester.pumpAndSettle();
+        expect(find.byType(HelpSearchPage), findsOneWidget);
+      } finally {
+        handle.dispose();
+      }
+    });
+  }
 
   testWidgets('an answer button is named for a screen reader with its place', (
     tester,

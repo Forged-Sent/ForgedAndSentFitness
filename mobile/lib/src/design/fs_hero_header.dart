@@ -674,6 +674,7 @@ class _HeroRoundButton extends StatelessWidget {
     }
     return Semantics(
       key: ValueKey<String>('fs-hero-${action.kind.name}'),
+      container: true,
       button: true,
       label: action.label,
       // This node stands in for the glyph under it, so it carries the tap.
