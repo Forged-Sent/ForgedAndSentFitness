@@ -207,6 +207,7 @@ class MemoryWorkoutRepository implements WorkoutRepository {
       setId,
       (set) => SessionSet(
         id: set.id,
+        kind: set.kind,
         position: set.position,
         target: set.target,
         reps: reps,
@@ -222,6 +223,7 @@ class MemoryWorkoutRepository implements WorkoutRepository {
       setId,
       (set) => SessionSet(
         id: set.id,
+        kind: set.kind,
         position: set.position,
         target: set.target,
         reps: set.reps,
@@ -237,6 +239,7 @@ class MemoryWorkoutRepository implements WorkoutRepository {
       setId,
       (set) => SessionSet(
         id: set.id,
+        kind: set.kind,
         position: set.position,
         target: set.target,
         reps: set.reps,
@@ -247,34 +250,44 @@ class MemoryWorkoutRepository implements WorkoutRepository {
   );
 
   @override
-  Future<bool> addSet(String exerciseId, {required String setId}) =>
-      _inTurn(() async {
-        // An id is a set's only key: one already in use is not used again.
-        final taken = _sessions.any(
-          (s) => s.exercises.any((e) => e.sets.any((set) => set.id == setId)),
-        );
-        if (taken) return false;
-        for (var i = 0; i < _sessions.length; i++) {
-          final session = _sessions[i];
-          // A finished session is locked.
-          if (session.finished) continue;
-          final found = session.exercises.where((e) => e.id == exerciseId);
-          if (found.isEmpty) continue;
-          final exercise = found.first;
-          if (!exercise.canAddSet) return false;
-          final last = exercise.sets.last;
-          _replaceSets(i, exerciseId, <SessionSet>[
-            ...exercise.sets,
-            SessionSet(
-              id: setId,
-              position: last.position + 1,
-              target: last.target,
-            ),
-          ]);
-          return true;
-        }
+  Future<bool> addSet(
+    String exerciseId, {
+    required String setId,
+    bool warmUp = false,
+  }) => _inTurn(() async {
+    // An id is a set's only key: one already in use is not used again.
+    final taken = _sessions.any(
+      (s) => s.exercises.any((e) => e.sets.any((set) => set.id == setId)),
+    );
+    if (taken) return false;
+    for (var i = 0; i < _sessions.length; i++) {
+      final session = _sessions[i];
+      // A finished session is locked.
+      if (session.finished) continue;
+      final found = session.exercises.where((e) => e.id == exerciseId);
+      if (found.isEmpty) continue;
+      final exercise = found.first;
+      if (warmUp ? !exercise.canAddWarmUpSet : !exercise.canAddSet) {
         return false;
-      });
+      }
+      final working = exercise.workingSets;
+      final warm = exercise.warmUpSets;
+      final row = SessionSet(
+        id: setId,
+        kind: warmUp ? SetKind.warmUp : SetKind.working,
+        position: warmUp ? warm.length : working.length,
+        target: warmUp ? working.first.target : working.last.target,
+      );
+      _replaceSets(i, exerciseId, <SessionSet>[
+        ...warm,
+        if (warmUp) row,
+        ...working,
+        if (!warmUp) row,
+      ]);
+      return true;
+    }
+    return false;
+  });
 
   @override
   Future<bool> removeSet(String setId) => _inTurn(() async {
@@ -291,9 +304,10 @@ class MemoryWorkoutRepository implements WorkoutRepository {
           for (final other in exercise.sets)
             if (other.id != setId)
               // The rows after it move up.
-              other.position > set.position
+              other.kind == set.kind && other.position > set.position
                   ? SessionSet(
                       id: other.id,
+                      kind: other.kind,
                       position: other.position - 1,
                       target: other.target,
                       reps: other.reps,
@@ -345,6 +359,7 @@ class MemoryWorkoutRepository implements WorkoutRepository {
                     for (final set in exercise.sets)
                       SessionSet(
                         id: newId(),
+                        kind: set.kind,
                         position: set.position,
                         target: set.target,
                       ),

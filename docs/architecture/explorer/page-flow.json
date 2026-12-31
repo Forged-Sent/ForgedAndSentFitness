@@ -1136,7 +1136,7 @@
       "type": "decision",
       "label": "Whether he can log warm-up sets, and whether they count",
       "waitingOn": "maintainer-decision",
-      "detail": "Three choices: warm-up rows kept apart and never counted; no warm-up rows; or warm-up rows counted like other sets.",
+      "detail": "Decided 2026-12-26, C. Logged warm-up sets count toward total pounds and sets, never records or last time.",
       "prompts": [
         "p17"
       ],
@@ -1153,7 +1153,7 @@
       "type": "decision",
       "label": "Which version of the phone's database adds the mark for warm-up sets?",
       "waitingOn": "maintainer-decision",
-      "detail": "In an open record: A: wait for pull request #176, then version 7 (Claude's pick). B: version 6 on main now, and #176 renumbers. C: version 7 on top of #176.",
+      "detail": "Open version-order discussion. #176 landed as version 6. The patch tests version 7 after it and preserves the version 6 schema.",
       "prompts": [
         "p17"
       ],
@@ -4412,15 +4412,16 @@
         },
         {
           "label": "Warm-up sets",
-          "state": "remaining",
+          "state": "built",
           "work": [
-            "Warm-up sets: the rules that keep them out of the count"
+            "Warm-up sets"
           ],
           "blockedBy": [
             "c-workout",
             "c-workout-warmup-sets",
             "c-workout-warmup-version"
-          ]
+          ],
+          "note": "The warm-up rows and totals follow C. The version-order discussion is preserved for review after #176."
         },
         {
           "label": "Auto-fill",

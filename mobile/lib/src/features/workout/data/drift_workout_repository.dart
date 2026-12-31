@@ -391,6 +391,7 @@ class DriftWorkoutRepository implements WorkoutRepository {
                 id: set.id,
                 exerciseId: exercise.id,
                 position: set.position,
+                isWarmUp: Value(set.isWarmUp),
                 target: set.target,
                 reps: Value(set.reps),
                 weightLb: Value(set.weightLb),
@@ -501,6 +502,7 @@ class DriftWorkoutRepository implements WorkoutRepository {
                 id: set.id,
                 exerciseId: exercise.id,
                 position: set.position,
+                isWarmUp: Value(set.isWarmUp),
                 target: set.target,
               ),
         ]);
@@ -555,7 +557,11 @@ class DriftWorkoutRepository implements WorkoutRepository {
   }
 
   @override
-  Future<bool> addSet(String exerciseId, {required String setId}) {
+  Future<bool> addSet(
+    String exerciseId, {
+    required String setId,
+    bool warmUp = false,
+  }) {
     return _db.transaction(() async {
       final exercise = await _exerciseInOpenSession(exerciseId);
       if (exercise == null || exercise.measure == SetMeasure.tick.name) {
@@ -566,7 +572,10 @@ class DriftWorkoutRepository implements WorkoutRepository {
                 ..where((t) => t.exerciseId.equals(exerciseId))
                 ..orderBy([(t) => OrderingTerm.asc(t.position)]))
               .get();
-      if (sets.isEmpty || sets.length >= maxSets) return false;
+      final working = sets.where((s) => !s.isWarmUp).toList();
+      final count = warmUp ? sets.length - working.length : working.length;
+      if (working.isEmpty || count >= (warmUp ? maxWarmUpSets : maxSets))
+        return false;
       // An id is a set's only key: one already in use is not used again.
       final taken = await (_db.select(
         _db.workoutSets,
@@ -578,8 +587,9 @@ class DriftWorkoutRepository implements WorkoutRepository {
             WorkoutSetsCompanion.insert(
               id: setId,
               exerciseId: exerciseId,
-              position: sets.last.position + 1,
-              target: sets.last.target,
+              isWarmUp: Value(warmUp),
+              position: count,
+              target: warmUp ? working.first.target : working.last.target,
             ),
           );
       return true;
@@ -602,7 +612,8 @@ class DriftWorkoutRepository implements WorkoutRepository {
       final exercise = await _exerciseInOpenSession(set.exerciseId);
       if (exercise == null ||
           exercise.measure == SetMeasure.tick.name ||
-          set.position < plannedSetCount(exercise.prescription)) {
+          (!set.isWarmUp &&
+              set.position < plannedSetCount(exercise.prescription))) {
         return false;
       }
       await (_db.delete(
@@ -612,9 +623,10 @@ class DriftWorkoutRepository implements WorkoutRepository {
       // gap and "last time" lines up with what he sees.
       await _db.customUpdate(
         'UPDATE workout_sets SET position = position - 1 '
-        'WHERE exercise_id = ? AND position > ?',
+        'WHERE exercise_id = ? AND is_warm_up = ? AND position > ?',
         variables: <Variable<Object>>[
           Variable<String>(set.exerciseId),
+          Variable<bool>(set.isWarmUp),
           Variable<int>(set.position),
         ],
         updates: {_db.workoutSets},
@@ -880,6 +892,7 @@ class DriftWorkoutRepository implements WorkoutRepository {
                 sessions.day.isSmallerThanValue(before.iso) &
                 exercises.movementId.isIn(ids) &
                 exercises.measure.equals(SetMeasure.reps.name) &
+                sets.isWarmUp.equals(false) &
                 sets.reps.isBiggerThanValue(0),
           )
           ..orderBy(<OrderingTerm>[
@@ -988,7 +1001,10 @@ class DriftWorkoutRepository implements WorkoutRepository {
     final setRows =
         await (_db.select(_db.workoutSets)
               ..where((t) => t.exerciseId.isIn(exerciseRows.map((e) => e.id)))
-              ..orderBy([(t) => OrderingTerm.asc(t.position)]))
+              ..orderBy([
+                (t) => OrderingTerm.desc(t.isWarmUp),
+                (t) => OrderingTerm.asc(t.position),
+              ]))
             .get();
     final setsByExercise = <String, List<SessionSet>>{};
     for (final set in setRows) {
@@ -999,6 +1015,7 @@ class DriftWorkoutRepository implements WorkoutRepository {
               id: set.id,
               position: set.position,
               target: set.target,
+              kind: set.isWarmUp ? SetKind.warmUp : SetKind.working,
               reps: set.reps,
               weightLb: set.weightLb,
               ticked: set.ticked,

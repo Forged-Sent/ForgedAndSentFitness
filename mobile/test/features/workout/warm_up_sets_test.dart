@@ -3,10 +3,6 @@ import 'package:forged_and_sent/src/core/local_date.dart';
 import 'package:forged_and_sent/src/features/workout/domain/prescription.dart';
 import 'package:forged_and_sent/src/features/workout/domain/workout_session.dart';
 
-/// The rules that keep warm-up sets apart (choice A of the open record
-/// `2026-12-06-workout-warm-up-sets`). They are held here before any screen
-/// or store has such a row: the database has no place for one yet.
-
 SessionSet _set(
   String id,
   int position, {
@@ -70,11 +66,11 @@ void main() {
   final plain = _squat(working);
   final warmed = _squat(<SessionSet>[...warmUps, ...working]);
 
-  test('pounds moved and sets logged are the same with and without them', () {
+  test('pounds moved and sets logged include warm-ups', () {
     expect(_session(plain).totals.volumeLb, 2000);
     expect(_session(plain).totals.loggedSets, 2);
-    expect(_session(warmed).totals.volumeLb, 2000);
-    expect(_session(warmed).totals.loggedSets, 2);
+    expect(_session(warmed).totals.volumeLb, 3035);
+    expect(_session(warmed).totals.loggedSets, 4);
   });
 
   test('the sets a personal record is worked out from leave them out, also a '
@@ -83,7 +79,7 @@ void main() {
       _warm('w1', 0, reps: 1, lb: 500),
       ...working,
     ]);
-    expect(exercise.countedSets.map((s) => s.id), <String>['a', 'b']);
+    expect(exercise.recordSets.map((s) => s.id), <String>['a', 'b']);
   });
 
   test('"last time" leaves them out, and each working set keeps its place', () {
@@ -150,24 +146,27 @@ void main() {
           _session(_squat(sets, weightMode: mode ?? WeightMode.required)),
         );
 
-    test('a whole warm-up set and an empty one are not mentioned', () {
-      final done = working.take(2).toList();
+    test('empty warm-ups get the same blank notice as other sets', () {
+      final result = check(<SessionSet>[
+        ...warmUps,
+        _warm('w3', 2),
+        ...working.take(2),
+      ]);
+      expect(result.onlyBlanks, isTrue);
       expect(
-        check(<SessionSet>[...warmUps, _warm('w3', 2), ...done]).clear,
-        isTrue,
+        result.uncounted.single.text,
+        'Barbell Back Squat, W3: nothing entered',
       );
     });
 
-    test('one entered halfway never holds Finish up: it is said to be not '
-        'counted, by its own name', () {
+    test('a warm-up missing required weight blocks Finish', () {
       final found = check(<SessionSet>[
         _warm('w1', 0, reps: 8),
         _warm('w2', 1, lb: 95),
         working.first,
       ]);
-      expect(found.fixes, isEmpty);
+      expect(found.fixes.single.text, 'Barbell Back Squat, W1: add the weight');
       expect(found.uncounted.map((i) => i.text), <String>[
-        'Barbell Back Squat, W1: reps but no weight',
         'Barbell Back Squat, W2: a weight but no reps',
       ]);
       expect(found.onlyBlanks, isFalse);

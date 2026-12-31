@@ -49,6 +49,8 @@ Not answered yet.
 
 ## Consequences
 
+**Implementation note, 2026-12-30.** The version ordering below was a question while #176 was in flight. #176 has since landed as version 6 and #387 recorded choice C for counting. This branch tests the next unused version, 7, after #176. It leaves version 6 intact. The alternatives below are retained for review. This note does not record a maintainer answer.
+
 What waits on it: the rows, the store and the summary of warm-up sets, in the proposed section "warm-up sets" of FNS-004, and the Atlas item `c-workout-warmup-version`. If `2026-12-06-workout-warm-up-sets` is answered with B, this question falls away for warm-up sets.
 
 This record does not decide whether he can log warm-up sets, whether they count, or whether S4a sends them (FNS-005).

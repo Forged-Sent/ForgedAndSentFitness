@@ -10,34 +10,19 @@ enum SetKind {
   /// A set of the plan, or one he added: it counts.
   working,
 
-  /// A warm-up set, "W1" to "W4" above the working sets (choice A of the
-  /// open record `2026-12-06-workout-warm-up-sets`). It is kept apart: it
-  /// never counts toward pounds moved, sets logged, a personal record or
-  /// "last time".
-  ///
-  /// The database has no place for this yet, so no store takes such a row:
-  /// see [storableExercises].
+  /// Counts toward totals, never records or last time (Q19 C).
   warmUp,
 }
 
 /// The most warm-up sets an exercise takes.
 const int maxWarmUpSets = 4;
 
-/// The exercises a store keeps for a new session: a copy of [exercises]
-/// that nobody else can change, or an error if they hold a warm-up set.
-///
-/// The database has no place to keep that a row is one. Stored without it,
-/// the row would come back as a working set and be counted, so until it has
-/// a place every store refuses the row instead. It is a copy so that a row
-/// put in the caller's list later cannot slip past the check.
+/// Snapshot the rows before a save can yield to another edit.
 List<SessionExercise> storableExercises(Iterable<SessionExercise> exercises) {
   final copy = <SessionExercise>[
     for (final exercise in exercises)
       exercise.withSets(List<SessionSet>.unmodifiable(exercise.sets)),
   ];
-  if (copy.any((exercise) => exercise.warmUpSets.isNotEmpty)) {
-    throw UnsupportedError('Warm-up sets cannot be stored yet.');
-  }
   return List<SessionExercise>.unmodifiable(copy);
 }
 
@@ -175,12 +160,14 @@ class SessionExercise {
       if (set.isWarmUp) set,
   ];
 
-  /// The sets that count as logged: what pounds moved, the number of sets
-  /// and a personal record are worked out from.
+  /// Workout totals include logged warm-ups. Records use [recordSets].
   List<SessionSet> get countedSets => <SessionSet>[
     for (final set in sets)
       if (isLogged(set)) set,
   ];
+
+  Iterable<SessionSet> get recordSets =>
+      sets.where((set) => !set.isWarmUp && isLogged(set));
 
   /// What "last time" keeps of this exercise: its working sets with reps,
   /// each with its own place. Empty for one not counted in reps.
@@ -239,10 +226,8 @@ class SessionExercise {
   bool canRemove(SessionSet set) => isAdded(set) && set.isBlank;
 
   /// Whether [set] counts as logged: a tick, or reps (or seconds) together
-  /// with a weight where the lift needs one. The prototype's `paintDone`. A
-  /// warm-up set never does.
+  /// with a weight where the lift needs one.
   bool isLogged(SessionSet set) {
-    if (set.isWarmUp) return false;
     if (measure == SetMeasure.tick) return set.ticked;
     return (set.reps ?? 0) > 0 &&
         (measure == SetMeasure.seconds ||
@@ -253,8 +238,7 @@ class SessionExercise {
   /// What [set] is missing, if something is entered in it and it still
   /// does not count: its reps (or seconds) where only a weight was typed,
   /// or its weight where the lift needs one. Null for a set that counts,
-  /// for one left empty, and for a tick row. A warm-up set is missing
-  /// something by the same rule, though it never counts.
+  /// for one left empty, and for a tick row.
   SetGap? gapOf(SessionSet set) {
     if (measure == SetMeasure.tick || isLogged(set)) return null;
     if ((set.reps ?? 0) > 0) {
@@ -652,15 +636,8 @@ FinishCheck checkBeforeFinish(WorkoutSession session) {
     for (final set in exercise.sets) {
       if (exercise.isLogged(set)) continue;
       final gap = exercise.gapOf(set);
-      // A warm-up set never counts and never holds Finish up. One entered
-      // halfway is said; one that is whole or empty has nothing to say.
-      if (set.isWarmUp && gap == null) continue;
       final label = '${exercise.name}, ${exercise.labelOf(set)}';
       switch (gap) {
-        case SetGap.weight when set.isWarmUp:
-          uncounted.add(
-            SetIssue(setId: set.id, text: '$label: $unit but no weight'),
-          );
         case SetGap.weight:
           fixes.add(SetIssue(setId: set.id, text: '$label: add the weight'));
         case SetGap.reps:

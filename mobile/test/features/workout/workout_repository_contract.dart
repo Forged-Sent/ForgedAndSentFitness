@@ -528,42 +528,46 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
     });
   });
 
-  test('a session with a warm-up set is refused whole: the database cannot '
-      'say yet that a row is one, and it must not come back as a working '
-      'set', () async {
-    final squat = exercise('squat', position: 0, movementId: 'Back Squat');
-    await expectLater(
-      workouts.startSession(
-        newSession(
-          's1',
-          DateTime(2026, 11, 12, 18, 10),
-          exercises: <SessionExercise>[
-            SessionExercise(
-              id: squat.id,
-              position: squat.position,
-              movementId: squat.movementId,
-              name: squat.name,
-              prescription: squat.prescription,
-              measure: squat.measure,
-              weightMode: squat.weightMode,
-              restBaseSeconds: squat.restBaseSeconds,
-              sets: <SessionSet>[
-                const SessionSet(
-                  id: 'w1',
-                  position: 0,
-                  target: '5',
-                  kind: SetKind.warmUp,
-                ),
-                ...squat.sets,
-              ],
-            ),
-          ],
-        ),
-      ),
-      throwsUnsupportedError,
-    );
-    expect(await session(nov12), isNull);
-  });
+  test(
+    'warm-ups have separate positions, limits and last-time history',
+    () async {
+      final started = DateTime(2026, 11, 12, 18, 10);
+      await workouts.startSession(newSession('s1', started));
+      Future<bool> add(String id) =>
+          workouts.addSet('s1-squat', setId: id, warmUp: true);
+      for (var i = 0; i < 4; i++) {
+        expect(await add('warm-$i'), isTrue);
+      }
+      expect(await add('too-many'), isFalse);
+      expect(await workouts.addSet('s1-squat', setId: 'extra'), isTrue);
+      await workouts.setReps('warm-1', 8);
+      await workouts.setWeight('warm-1', 45);
+      await workouts.setReps('s1-squat-s0', 5);
+      await workouts.setWeight('s1-squat-s0', 135);
+      expect(await workouts.removeSet('warm-1'), isFalse);
+      expect(await workouts.removeSet('warm-0'), isTrue);
+      expect(await add('warm-1'), isFalse);
+      final stored = (await session(nov12))!;
+      final squat = stored.exercises.first;
+      expect(squat.sets.first.id, 'warm-1');
+      expect(squat.warmUpSets.map((s) => s.position), [0, 1, 2]);
+      expect(squat.workingSets.first.position, 0);
+      expect(squat.workingSets.last.id, 'extra');
+      expect(stored.totals.volumeLb, 1035);
+      expect(stored.totals.loggedSets, 2);
+      await workouts.finishSession(
+        's1',
+        started.add(const Duration(minutes: 30)),
+      );
+      expect(await add('late'), isFalse);
+      final last = (await workouts.lastTimes(
+        ownerA,
+        before: nov13,
+        movementIds: ['Back Squat'],
+      ))['Back Squat']!;
+      expect(last.sets.single.weightLb, 135);
+    },
+  );
 
   test('what is stored is a copy: a row put in the list it was started with '
       'does not reach the store', () async {
