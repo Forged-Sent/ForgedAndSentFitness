@@ -271,6 +271,9 @@ class TestWorkoutRepository extends MemoryWorkoutRepository {
         )
       : super.watchSessionsOn(ownerId, day).asyncMap((sessions) async {
           await _sessionsHeld?.future;
+          if (failSessionsOnRefresh) {
+            throw StateError('The test refused this list of workouts.');
+          }
           return sessions;
         });
 
@@ -289,6 +292,9 @@ class TestWorkoutRepository extends MemoryWorkoutRepository {
   /// When true, what a stream the screens already listen to has to tell
   /// next is an error: the store changed, and reading it again failed.
   bool failSessionRefresh = false;
+
+  /// Fails updates to the list of workouts for each day.
+  bool failSessionsOnRefresh = false;
 
   @override
   Future<WorkoutSession?> readSession(String ownerId, LocalDate day) async {

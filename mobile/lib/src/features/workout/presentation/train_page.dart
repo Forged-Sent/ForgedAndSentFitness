@@ -87,7 +87,8 @@ class TrainPage extends ConsumerWidget {
             !discarded.contains(session.id))
           session,
     ];
-    final carried = view?.carriedOver;
+    final carriedOver = view?.carriedOver;
+    final carried = discarded.contains(carriedOver?.id) ? null : carriedOver;
     final personalIds = <String>{
       if (carried != null && carried.isOwn) carried.id,
       for (final session in personalSessions) session.id,
@@ -104,7 +105,7 @@ class TrainPage extends ConsumerWidget {
         : ref.watch(sessionByIdProvider(problem.sessionId)).value;
     final problemHere =
         problem != null &&
-        problem.sessionId != view?.carriedOver?.id &&
+        problem.sessionId != carried?.id &&
         (problem.result == DiscardResult.finished ||
             (named != null &&
                 named.ownerId == owner.ownerId &&
@@ -147,16 +148,13 @@ class TrainPage extends ConsumerWidget {
                   ),
                   const SizedBox(height: FsSpacing.block),
                 ],
-                if (view.carriedOver != null) ...<Widget>[
+                if (carried != null) ...<Widget>[
                   _CarriedOverCard(
-                    key: ValueKey(view.carriedOver!.id),
-                    session: view.carriedOver!,
+                    key: ValueKey(carried.id),
+                    session: carried,
                     seen: view.carriedOverSeen,
                     // By its id, so it is this workout that opens.
-                    onOpen: () => onOpenSession(
-                      view.carriedOver!.day,
-                      view.carriedOver!.id,
-                    ),
+                    onOpen: () => onOpenSession(carried.day, carried.id),
                     onFinishNow: onFinishWorkout,
                   ),
                   const SizedBox(height: FsSpacing.block),
@@ -182,7 +180,7 @@ class TrainPage extends ConsumerWidget {
                 today: today,
                 sessions: [
                   for (final session in personalSessions)
-                    if (session.id != view?.carriedOver?.id) session,
+                    if (session.id != carried?.id) session,
                 ],
                 loadFailed: personal.hasError,
                 onOpen: onOpenSession,

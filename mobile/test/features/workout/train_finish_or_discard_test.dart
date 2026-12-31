@@ -519,6 +519,7 @@ void main() {
       // The day is not held closed for good by a reading that failed.
       expect(container.read(workoutBeingDiscardedProvider), isNull);
       expect(container.read(discardedSessionsProvider), contains('mon'));
+      expect(_card, findsNothing);
 
       await tapVisible(
         tester,
@@ -536,6 +537,33 @@ void main() {
       expect(repsField(0, 0), findsNothing);
       expect(workouts.repsSent, sent);
       expect(await app.savedSession(tester, _monday), isNull);
+    });
+
+    testWidgets('a failed Train refresh cannot show a discarded workout card', (
+      tester,
+    ) async {
+      final app = await _withMondayLeftOpen(tester, log: _oneSet);
+      final workouts = app.store.workouts as TestWorkoutRepository;
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(TrainPage)),
+      );
+      workouts.failSessionsOnRefresh = true;
+      await tapVisible(tester, _discard);
+      await tapVisible(tester, _confirm);
+
+      expect(await app.savedSession(tester, _monday), isNull);
+      expect(container.read(workoutBeingDiscardedProvider), isNull);
+      expect(container.read(discardedSessionsProvider), contains('mon'));
+      final train = container.read(trainViewModelProvider);
+      expect(train.hasError, isTrue);
+      expect(train.value?.carriedOver?.id, 'mon');
+      expect(
+        find.ancestor(of: _card, matching: find.byType(FsCard)),
+        findsNothing,
+      );
+      expect(_card, findsNothing);
+      expect(_finishNow, findsNothing);
+      expect(_discard, findsNothing);
     });
 
     testWidgets('while it is on its way and the phone\'s date goes back to '
