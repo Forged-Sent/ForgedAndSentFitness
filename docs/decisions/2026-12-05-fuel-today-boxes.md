@@ -40,6 +40,14 @@ Today shows seven boxes. Hydrate and Calories are drawn faded and read "Not acti
 
 **Cons of C:** Needs a food log and targets first · Rewards eating less, close to what AGENTS.md rules out · May harm a man for whom counting has been unhealthy.
 
+Open note, 2026-12-26: sfcsmithc-afk answered "None of these" in [answer 238](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/238), and the maintainer accepted that. Nothing is decided. The choices above need another look.
+
+What sfcsmithc-afk wrote, as typed:
+
+```
+> Hydrate checks itself when he reaches his water goal. Calories is a box he checks himself to say whether he met his calorie goal. The Fuel food log stays optional for tracking what he ate.
+```
+
 ## Answer
 
 Not answered yet.

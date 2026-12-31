@@ -2,14 +2,17 @@
 kind: decision
 decision_id: 2026-12-06-today-progress-photos
 title: Does Today have a weekly progress-photos box?
-status: open
-decided_on:
+status: decided
+decided_on: 2026-12-26
 decided_by: maintainer
 recorded_from: the overnight run of 2026-12-06, drafting Today's remaining cards and boxes as a proposed section of FNS-002
 affects: FNS-002, FNS-004, FNS-005
 supersedes: none
 atlas_item: c-today-photos
 code: Today-Q6
+option: B
+proposed_by: sfcsmithc-afk
+answer_number: 240
 ---
 
 ## Question
@@ -35,7 +38,9 @@ The app stores nothing about his body (FNS-004, approved), and body data is kept
 
 ## Answer
 
-Not answered yet.
+**B.** On his Sabbath a photos card, not one of the boxes, that reminds him and shows done once he has taken his photos for the day, with the photos kept on his phone only, as Q8 has it for the pilot.
+
+Proposed by sfcsmithc-afk in [answer 240](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/240). Accepted by the maintainer on 2026-12-26.
 
 ## Consequences
 
@@ -46,3 +51,5 @@ This record does not decide whether progress photos exist or where they are kept
 ## Source
 
 Q8 on the Decisions page; FNS-004 ("Nothing about the body"); `seed/tasks.json`; the prototype v254 (the photos box in `derive`, `openProgress`, `addProgPhoto` in `versions/app-v254.html` on branch `app/v241-bold`), described here and not decided. Written as an open record by the overnight run of 2026-12-06 (decisions D1 and D4 of 2026-12-05), branch `claude/contract-today`.
+
+Recorded on 2026-12-26 by the workflow `decision-record.yml` from [answer 240](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/240), which sfcsmithc-afk posted and the maintainer accepted. It is decided only once the pull request that carries this change is merged.

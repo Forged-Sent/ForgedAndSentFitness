@@ -2,14 +2,17 @@
 kind: decision
 decision_id: 2026-12-06-steps-goal
 title: What step goal checks his Steps box?
-status: open
-decided_on:
+status: decided
+decided_on: 2026-12-26
 decided_by: maintainer
 recorded_from: the overnight run of 2026-12-06, drafting the proposed contract FNS-021 (steps and health data)
 affects: FNS-021, FNS-002
 supersedes: none
 atlas_item: c-steps-goal
 code: Steps-Q5
+option: B
+proposed_by: sfcsmithc-afk
+answer_number: 232
 ---
 
 ## Question
@@ -42,7 +45,9 @@ Today's Steps box reads "Not active yet" (FNS-002). In the prototype it checks i
 
 ## Answer
 
-Not answered yet.
+**B.** 10,000 steps, or 7,000 on his Sabbath, for every man, as the prototype.
+
+Proposed by sfcsmithc-afk in [answer 232](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/232). Accepted by the maintainer on 2026-12-26.
 
 ## Consequences
 
@@ -53,3 +58,5 @@ This record does not decide what is read, kept or seen, or scoring (their own re
 ## Source
 
 FNS-002; the Fuel record `2026-12-05-fuel-water-goal`; FNS-007 in pull request #109; the prototype v254 (`STEPS_GOAL`, `STEPS_GOAL_SABBATH`, `stepGoal` in `versions/app-v254.html` on branch `app/v241-bold`), described here and not decided. Written as an open record by the overnight run of 2026-12-06 (decisions D1 and D4 of 2026-12-05), branch `claude/contract-steps`.
+
+Recorded on 2026-12-26 by the workflow `decision-record.yml` from [answer 232](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/232), which sfcsmithc-afk posted and the maintainer accepted. It is decided only once the pull request that carries this change is merged.

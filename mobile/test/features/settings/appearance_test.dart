@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:forged_and_sent/main.dart';
 import 'package:forged_and_sent/src/app/forged_sent_app.dart';
 import 'package:forged_and_sent/src/app/local_store.dart';
+import 'package:forged_and_sent/src/app/open_local_store_native.dart';
 import 'package:forged_and_sent/src/design/fs_button.dart';
 import 'package:forged_and_sent/src/features/settings/data/settings_repository.dart';
 import 'package:forged_and_sent/src/features/settings/domain/appearance.dart';
@@ -488,6 +489,106 @@ void main() {
         expected,
       );
       await tester.pumpWidget(const SizedBox.shrink());
+    });
+  }
+
+  // Real SQLite in a temporary folder, saved to, closed and opened again, all
+  // inside ONE bounded runAsync and with nothing else in it: no widget, no
+  // pump, no fake clock. The app is then started by startApp itself (preview
+  // mode: no Firebase, and the store is the test's own, never the phone's).
+  // Its settings are a stub whose first read answers with what the real file
+  // gave back, and whose later reads (the app's own live read) wait until the
+  // test lets them answer. So no screen ever waits on a real database, and
+  // the first frame can only be in the look startApp read before it began.
+  // Choosing in the UI is tested separately, above.
+  Brightness firstFrameLook(WidgetTester tester) =>
+      Theme.of(tester.element(find.byType(Navigator).first)).brightness;
+
+  for (final (saved, before, phoneLook, expected)
+      in <(Appearance, Appearance, Brightness, Brightness)>[
+        (Appearance.dark, Appearance.light, Brightness.light, Brightness.dark),
+        (Appearance.light, Appearance.dark, Brightness.dark, Brightness.light),
+        (Appearance.phone, Appearance.dark, Brightness.light, Brightness.light),
+        (Appearance.phone, Appearance.light, Brightness.dark, Brightness.dark),
+      ]) {
+    testWidgets('chosen in Settings: ${saved.name} (was ${before.name}); the '
+        'app and its database file are closed; started again through startApp '
+        'on a ${phoneLook.name} phone, the first frame is ${expected.name}', (
+      tester,
+    ) async {
+      tester.platformDispatcher.platformBrightnessTestValue = phoneLook;
+      addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+
+      // The only place real SQLite is used. Everything in it runs on the real
+      // clock, and the timeout is a real one, so a stuck database fails here
+      // after 30 seconds instead of stalling the run.
+      Future<Appearance> saveCloseReopenRead() async {
+        final folder = await Directory.systemTemp.createTemp('fs-look-cold-');
+        try {
+          final first = await openLocalStoreIn(folder, background: false);
+          expect(first.settings.durable, isTrue);
+          await first.settings.setAppearance(before);
+          await first.settings.setAppearance(saved);
+          await Future<void>.delayed(const Duration(milliseconds: 50));
+          await first.close();
+          final second = await openLocalStoreIn(folder, background: false);
+          try {
+            return await second.settings.watchAppearance().first;
+          } finally {
+            await Future<void>.delayed(const Duration(milliseconds: 50));
+            await second.close();
+          }
+        } finally {
+          await folder.delete(recursive: true);
+        }
+      }
+
+      final stored = await tester.runAsync(
+        () => saveCloseReopenRead().timeout(const Duration(seconds: 30)),
+      );
+      expect(stored, saved, reason: 'what the reopened file holds');
+
+      // The stub read: the first listener (startApp\'s own read before the
+      // first frame) is answered with the stored look; every later listener
+      // (the app\'s live read) hears nothing until the test releases it.
+      late final StreamController<Appearance> live;
+      var served = false;
+      live = StreamController<Appearance>.broadcast(
+        onListen: () {
+          if (served) return;
+          served = true;
+          scheduleMicrotask(() => live.add(stored!));
+        },
+      );
+      addTearDown(live.close);
+      final store = _storeWith(_Settings()..silentReads = live);
+
+      await tester.runAsync(
+        () => startApp(
+          openStore: () async => (store: store, storageFailed: false),
+        ).timeout(const Duration(seconds: 30)),
+      );
+      // One frame, before the live read has answered: the look can only be
+      // the one startApp read before it started the app.
+      await tester.pump();
+      expect(firstFrameLook(tester), expected, reason: 'the first frame');
+      expect(
+        ProviderScope.containerOf(
+          tester.element(find.byType(ForgedSentApp)),
+        ).read(startAppearanceProvider),
+        saved,
+        reason: 'the look startApp handed to the app',
+      );
+
+      // The app\'s own live read now answers with the same stored look, and
+      // the frame does not change.
+      live.add(saved);
+      await tester.pump();
+      await tester.pump();
+      expect(firstFrameLook(tester), expected, reason: 'after the live read');
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
     });
   }
 
