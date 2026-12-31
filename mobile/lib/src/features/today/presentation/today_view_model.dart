@@ -120,6 +120,11 @@ class TodayView {
 
   bool get devotionalDone => record.isDone(DayItems.devotional);
 
+  bool belongsTo(LocalStore currentStore) =>
+      identical(store, currentStore) &&
+      record.ownerId == currentStore.ownerId &&
+      record.day == date;
+
   /// Done and total for one group of boxes.
   ({int done, int total}) countsFor(BoxCategory category) {
     final group = boxes.where((b) => b.box.category == category && b.toDo);
@@ -208,7 +213,7 @@ class TodayViewModel extends AsyncNotifier<TodayView> {
     final doneByDay = await ref.watch(doneByDayProvider.future);
     final showPoints = await ref.watch(showPreviewPointsProvider.future);
     final noWorkout = await ref.watch(dayWithoutWorkoutProvider.future);
-    final orders = await _firstOrders(doneByDay, date);
+    final orders = await _firstOrders(store, doneByDay, date);
     final graceVerse = sitOut == null || sitOut.covers(date.previous)
         ? null
         : _graceVerse(library, doneByDay, date);
@@ -279,20 +284,22 @@ class TodayViewModel extends AsyncNotifier<TodayView> {
   /// What the full-day dialog of [day] says, or null if it was shown on that
   /// day already. Throws if that cannot be read.
   Future<({String line, Devotional? verse})?> fullDayToShow(
+    LocalStore store,
     LocalDate day,
   ) async {
-    final settings = ref.read(localStoreProvider).settings;
+    if (!_isCurrentStore(store)) return null;
     final library = ref.read(devotionalLibraryProvider).value;
-    if (await settings.fullDayShownOn(day)) return null;
+    if (await store.settings.fullDayShownOn(day)) return null;
     final said = fullDayLineFor(day);
     return (line: said.line, verse: library?.withVerse(said.reference));
   }
 
   /// Remembers that the dialog of [day] was shown. If it cannot be stored, he
   /// may see it again after a restart, and nothing else is wrong.
-  Future<void> markFullDayShown(LocalDate day) async {
+  Future<void> markFullDayShown(LocalStore store, LocalDate day) async {
+    if (!_isCurrentStore(store)) return;
     try {
-      await ref.read(localStoreProvider).settings.markFullDayShown(day);
+      await store.settings.markFullDayShown(day);
     } catch (_) {
       // As above.
     }
@@ -306,7 +313,13 @@ class TodayViewModel extends AsyncNotifier<TodayView> {
   /// again, and lose to it. Throws if that cannot be read.
   Future<bool> stillFull(TodayView shown) async {
     final store = ref.read(localStoreProvider);
+    if (!shown.belongsTo(store)) return false;
     final record = await store.days.readDay(store.ownerId, shown.date);
+    if (!_isCurrentStore(store) ||
+        record.ownerId != store.ownerId ||
+        record.day != shown.date) {
+      return false;
+    }
     for (final open in shown.boxes.where((b) => b.box.active && b.toDo)) {
       final item = open.box.item;
       if (item == null || !record.isDone(item)) return false;
@@ -325,41 +338,45 @@ class TodayViewModel extends AsyncNotifier<TodayView> {
   /// whether he could train today, the workout step is left out and nothing
   /// is put away; Today does not wait for it.
   Future<List<({FirstOrder order, bool done})>> _firstOrders(
+    LocalStore store,
     Map<LocalDate, Set<String>> doneByDay,
     LocalDate today,
   ) async {
     const none = <({FirstOrder order, bool done})>[];
+    if (!_isCurrentStore(store)) return none;
     bool? gone;
     try {
       gone = await ref.watch(firstOrdersGoneProvider.future);
     } catch (_) {
       // Whether he is new is worked out now all the same: by the time the
       // mark can be read, Train may have made him a plan.
-      await _isNewMan(doneByDay, today);
-      _askAgain = true;
+      await _isNewMan(store, doneByDay, today);
+      if (_isCurrentStore(store)) _askAgain = true;
       return none;
     }
-    if (gone ?? false) return none;
+    if (!_isCurrentStore(store) || (gone ?? false)) return none;
     if (_ordersDone) {
-      await closeFirstOrders();
+      await closeFirstOrders(store);
       return none;
     }
     if (gone == null) {
-      final isNew = await _isNewMan(doneByDay, today);
+      final isNew = await _isNewMan(store, doneByDay, today);
+      if (!_isCurrentStore(store)) return none;
       if (isNew == null) {
         _askAgain = true;
         return none;
       }
       if (!isNew) {
-        await closeFirstOrders();
+        await closeFirstOrders(store);
         return none;
       }
       try {
-        await ref.read(localStoreProvider).settings.markFirstOrdersOpen();
+        await store.settings.markFirstOrdersOpen();
       } catch (_) {
         // He has them all the same, and it is tried again.
-        _askAgain = true;
+        if (_isCurrentStore(store)) _askAgain = true;
       }
+      if (!_isCurrentStore(store)) return none;
     }
     // While it is worked out again, as after midnight, the last answer is
     // another day's.
@@ -384,9 +401,10 @@ class TodayViewModel extends AsyncNotifier<TodayView> {
       history.dates,
       history.pending || history.failed,
     );
+    if (!_isCurrentStore(store)) return none;
     if (wereDone ?? false) {
       _ordersDone = true;
-      await closeFirstOrders();
+      await closeFirstOrders(store);
       return none;
     }
     // Known in a moment: a list that is over is not shown until then.
@@ -413,7 +431,7 @@ class TodayViewModel extends AsyncNotifier<TodayView> {
       return orders;
     }
     _ordersDone = true;
-    await closeFirstOrders();
+    await closeFirstOrders(store);
     return none;
   }
 
@@ -522,7 +540,9 @@ class TodayViewModel extends AsyncNotifier<TodayView> {
     final upToToday = ref.watch(sessionsBeforeProvider(today.addDays(1)));
     final later = ref.watch(sessionsAfterProvider(today));
     if (upToToday.hasError || later.hasError) _askAgain = true;
-    if (!upToToday.hasValue ||
+    if (upToToday.isLoading ||
+        later.isLoading ||
+        !upToToday.hasValue ||
         upToToday.hasError ||
         !later.hasValue ||
         later.hasError) {
@@ -633,7 +653,7 @@ class TodayViewModel extends AsyncNotifier<TodayView> {
   /// one as soon as he opens it, and a new man may open it before the app has
   /// worked out that he is new: that plan must not make him an old hand.
   void _askForFirstPlan(LocalStore store) {
-    if (_firstPlanFrom != store) {
+    if (!identical(_firstPlanFrom, store)) {
       _firstPlan = null;
       _newMan = null;
       _planUnreadOn = null;
@@ -651,9 +671,11 @@ class TodayViewModel extends AsyncNotifier<TodayView> {
   /// Whether he is new: nothing done on an earlier day, and no plan when
   /// Today was first opened. Null if his plan cannot be read.
   Future<bool?> _isNewMan(
+    LocalStore store,
     Map<LocalDate, Set<String>> doneByDay,
     LocalDate today,
   ) async {
+    if (!_isCurrentStore(store)) return null;
     if (_newMan != null) return _newMan;
     final didSomething = doneByDay.entries.any(
       (MapEntry<LocalDate, Set<String>> day) =>
@@ -664,9 +686,10 @@ class TodayViewModel extends AsyncNotifier<TodayView> {
     try {
       plan = await _firstPlan;
     } catch (_) {
-      _planUnreadOn ??= today;
+      if (_isCurrentStore(store)) _planUnreadOn ??= today;
       return null;
     }
+    if (!_isCurrentStore(store)) return null;
     final unreadOn = _planUnreadOn;
     // Read only later, the plan may be the one Train has made him since.
     return _newMan =
@@ -694,14 +717,18 @@ class TodayViewModel extends AsyncNotifier<TodayView> {
   bool _ordersDone = false;
 
   /// Puts the first steps away for good. False if that could not be stored.
-  Future<bool> closeFirstOrders() async {
+  Future<bool> closeFirstOrders(LocalStore store) async {
+    if (!_isCurrentStore(store)) return false;
     try {
-      await ref.read(localStoreProvider).settings.markFirstOrdersGone();
+      await store.settings.markFirstOrdersGone();
       return true;
     } catch (_) {
       return false;
     }
   }
+
+  bool _isCurrentStore(LocalStore store) =>
+      ref.mounted && identical(store, ref.read(localStoreProvider));
 
   /// Loads again after an error.
   Future<void> retry() async {

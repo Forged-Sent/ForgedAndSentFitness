@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:forged_and_sent/src/app/local_store.dart';
 import 'package:forged_and_sent/src/core/clock.dart' show todayDateProvider;
 import 'package:forged_and_sent/src/core/local_date.dart';
 import 'package:forged_and_sent/src/design/fs_box_row.dart';
@@ -14,6 +15,7 @@ import 'package:forged_and_sent/src/features/today/domain/first_orders.dart';
 import 'package:forged_and_sent/src/features/today/presentation/today_page.dart';
 import 'package:forged_and_sent/src/features/workout/data/workout_library.dart';
 import 'package:forged_and_sent/src/features/workout/domain/workout_plan.dart';
+import 'package:forged_and_sent/src/features/workout/domain/workout_session.dart';
 import 'package:forged_and_sent/src/features/workout/presentation/train_page.dart';
 import 'package:forged_and_sent/src/features/workout/presentation/workout_view_model.dart'
     show canTrainTodayProvider, storedPlanProvider;
@@ -37,8 +39,107 @@ Finder _step(FirstOrder order) => find.byKey(
 bool _checked(WidgetTester tester, FirstOrder order) =>
     tester.widget<FsBoxRow>(_step(order)).checked;
 
+class _SummaryStore extends TestWorkoutRepository {
+  _SummaryStore(super.days, {this.summary, this.ready});
+
+  final WorkoutSummary? summary;
+  final Completer<void>? ready;
+
+  @override
+  Stream<List<WorkoutSummary>> watchSummariesBefore(
+    String ownerId,
+    LocalDate day,
+  ) async* {
+    await ready?.future;
+    yield [if (summary case final finished?) finished];
+  }
+}
+
+LocalStore _withSummaries(
+  String owner, {
+  WorkoutSummary? summary,
+  Completer<void>? ready,
+}) {
+  final base = testStore(
+    settings: MemorySettingsRepository(firstOrdersGone: false),
+  );
+  return LocalStore(
+    ownerId: owner,
+    days: base.days,
+    journal: base.journal,
+    settings: base.settings,
+    workouts: _SummaryStore(base.days, summary: summary, ready: ready),
+    close: base.close,
+  );
+}
+
 void main() {
   setUpAll(loadAppFonts);
+
+  for (final sameOwner in [false, true]) {
+    testWidgets(
+      'retained workout history cannot close First Orders (same owner: $sameOwner)',
+      (tester) async {
+        final day = LocalDate.of(liftingEvening);
+        final first = _withSummaries(
+          'store-a',
+          summary: WorkoutSummary(
+            id: 'synthetic-session',
+            ownerId: 'store-a',
+            day: day,
+            title: 'Synthetic session',
+            startedAtUtc: liftingEvening.toUtc(),
+            startUtcOffset: liftingEvening.timeZoneOffset,
+            finishedAtUtc: liftingEvening.toUtc(),
+            finishUtcOffset: liftingEvening.timeZoneOffset,
+          ),
+        );
+        await pumpApp(tester, store: first, clock: TestClock(liftingEvening));
+        expect(_checked(tester, FirstOrder.workout), isTrue);
+
+        final ready = Completer<void>();
+        final second = _withSummaries(
+          sameOwner ? 'store-a' : 'store-b',
+          ready: ready,
+        );
+        await second.days.record(
+          CompletionEvent.complete(
+            id: eid('summary-B'),
+            ownerId: second.ownerId,
+            item: DayItems.devotional,
+            tappedAt: liftingEvening,
+          ),
+        );
+        try {
+          await pumpApp(
+            tester,
+            store: second,
+            clock: TestClock(liftingEvening),
+          );
+          expect(
+            await tester.runAsync(
+              () => second.settings.watchFirstOrdersGone().first,
+            ),
+            isFalse,
+          );
+          expect(_checked(tester, FirstOrder.devotional), isTrue);
+          expect(_step(FirstOrder.workout), findsNothing);
+
+          ready.complete();
+          await tester.pumpAndSettle();
+          expect(_checked(tester, FirstOrder.workout), isFalse);
+          expect(
+            await tester.runAsync(
+              () => second.settings.watchFirstOrdersGone().first,
+            ),
+            isFalse,
+          );
+        } finally {
+          if (!ready.isCompleted) ready.complete();
+        }
+      },
+    );
+  }
 
   group('the rule', () {
     List<(FirstOrder, bool)> steps({

@@ -85,10 +85,10 @@ class _TodayPageState extends ConsumerState<TodayPage> {
   /// since this page was opened.
   final Set<LocalDate> _fullDaysOn = <LocalDate>{};
 
-  /// True while it is asked whether to show it, and while it is open.
-  bool _offeringFullDay = false;
+  /// Identifies the active full-day offer while it is checked or displayed.
+  Object? _fullDayOffer;
 
-  /// True if another day was full while [_offeringFullDay] was.
+  /// True if another day was full while [_fullDayOffer] was.
   bool _anotherFullDay = false;
 
   /// Whether Today is what he is looking at, as the page was last built:
@@ -102,22 +102,30 @@ class _TodayPageState extends ConsumerState<TodayPage> {
   /// time the answer is there, it is not shown there, and waits again. So it
   /// does if it cannot be read whether it was shown: it is asked again the
   /// next time he comes to Today.
-  Future<void> _offerFullDay(LocalDate day) async {
+  Future<void> _offerFullDay(TodayView offered) async {
+    if (!mounted || !offered.belongsTo(ref.read(localStoreProvider))) return;
+    final day = offered.date;
+    final store = offered.store;
     if (_fullDaysOn.contains(day)) return;
-    if (_offeringFullDay) {
+    if (_fullDayOffer != null) {
       _anotherFullDay = true;
       return;
     }
-    _offeringFullDay = true;
+    final offer = _fullDayOffer = Object();
+
+    bool isCurrent() =>
+        mounted &&
+        identical(_fullDayOffer, offer) &&
+        offered.belongsTo(ref.read(localStoreProvider));
     try {
       final model = ref.read(todayViewModelProvider.notifier);
       final ({String line, Devotional? verse})? toShow;
       try {
-        toShow = await model.fullDayToShow(day);
+        toShow = await model.fullDayToShow(store, day);
       } catch (_) {
         return;
       }
-      if (!mounted) return;
+      if (!isCurrent()) return;
       if (toShow == null) {
         _fullDaysOn.add(day);
         return;
@@ -125,15 +133,20 @@ class _TodayPageState extends ConsumerState<TodayPage> {
       // He may have cleared a box since. The store knows it first.
       final shown = ref.read(todayViewModelProvider).value;
       try {
-        if (shown == null || !await model.stillFull(shown)) return;
+        if (shown == null ||
+            !shown.belongsTo(store) ||
+            shown.date != day ||
+            !await model.stillFull(shown)) {
+          return;
+        }
       } catch (_) {
         return;
       }
-      if (!mounted) return;
+      if (!isCurrent()) return;
       // A tap on another tab, or a page, may have come a moment ago: the
       // next frame draws it, and this page then knows it is not looked at.
       await WidgetsBinding.instance.endOfFrame;
-      if (!mounted) return;
+      if (!isCurrent()) return;
       final now = ref.read(todayViewModelProvider);
       final view = now.value;
       if (!_onScreen ||
@@ -142,6 +155,7 @@ class _TodayPageState extends ConsumerState<TodayPage> {
           now.isLoading ||
           now.hasError ||
           view == null ||
+          !view.belongsTo(store) ||
           view.date != day ||
           !view.fullDay ||
           // The clock itself: the page hears of midnight a moment later.
@@ -151,25 +165,36 @@ class _TodayPageState extends ConsumerState<TodayPage> {
       _fullDaysOn.add(day);
       await showFullDayDialog(
         context,
+        store: store,
         line: toShow.line,
         verse: toShow.verse,
         // Remembered once it stands on the screen, not before: an app
         // stopped in between shows it the next time.
-        onShown: () => unawaited(model.markFullDayShown(day)),
+        onShown: () {
+          if (isCurrent()) unawaited(model.markFullDayShown(store, day));
+        },
       );
       // He closed it, maybe while it was still coming up: once that day.
-      await model.markFullDayShown(day);
+      if (isCurrent()) await model.markFullDayShown(store, day);
     } finally {
-      _offeringFullDay = false;
-      if (_anotherFullDay && mounted) {
-        // Built again, the page offers the day that is on it now.
-        setState(() => _anotherFullDay = false);
+      if (identical(_fullDayOffer, offer)) {
+        _fullDayOffer = null;
+        if (_anotherFullDay && mounted) {
+          // Built again, the page offers the day that is on it now.
+          setState(() => _anotherFullDay = false);
+        }
       }
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<LocalStore>(localStoreProvider, (previous, next) {
+      if (identical(previous, next)) return;
+      _fullDaysOn.clear();
+      _fullDayOffer = null;
+      _anotherFullDay = false;
+    });
     final today = ref.watch(todayDateProvider);
     final store = ref.watch(localStoreProvider);
     final state = ref.watch(todayViewModelProvider);
@@ -179,7 +204,7 @@ class _TodayPageState extends ConsumerState<TodayPage> {
         (ModalRoute.isCurrentOf(context) ?? true);
     if (_onScreen && !wasOnScreen) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
+        if (!mounted || !identical(store, ref.read(localStoreProvider))) return;
         ref.read(todayViewModelProvider.notifier).askAgainForFirstOrders();
       });
     }
@@ -188,18 +213,36 @@ class _TodayPageState extends ConsumerState<TodayPage> {
     // under its own date: yesterday's checks never stand under the new one.
     // The page then turns to the new day as a whole, where he was on it. If
     // the new day cannot be read, nothing of yesterday stays.
+    final failed = !state.isLoading && state.hasError;
     final last = state.value;
     final view =
         last != null &&
-            identical(last.store, store) &&
+            last.belongsTo(store) &&
             (last.date == today || !state.hasError)
         ? last
         : null;
+    bool isCurrentView(TodayView shown) =>
+        mounted &&
+        shown.belongsTo(ref.read(localStoreProvider)) &&
+        identical(shown, ref.read(todayViewModelProvider).value);
+
+    void openBox(TodayView shown, VoidCallback open) {
+      if (isCurrentView(shown)) open();
+    }
+
+    void retry() {
+      if (!mounted || !identical(store, ref.read(localStoreProvider))) return;
+      final current = ref.read(todayViewModelProvider);
+      if (!current.isLoading && current.hasError) {
+        ref.read(todayViewModelProvider.notifier).retry();
+      }
+    }
+
     final date = view?.date ?? today;
     final streakDays = view?.streakDays;
     if (view != null && view.date == today && view.fullDay && _onScreen) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) unawaited(_offerFullDay(view.date));
+        if (isCurrentView(view)) unawaited(_offerFullDay(view));
       });
     }
 
@@ -257,27 +300,30 @@ class _TodayPageState extends ConsumerState<TodayPage> {
                     ],
                     if (view.firstOrders.isNotEmpty) ...<Widget>[
                       _FirstOrdersCard(
+                        key: ObjectKey(store),
                         steps: view.firstOrders,
-                        onOpenDevotional: widget.onOpenDevotional,
-                        onOpenTrain: widget.onOpenTrain,
-                        onClose: () => ref
-                            .read(todayViewModelProvider.notifier)
-                            .closeFirstOrders(),
+                        onOpenDevotional: () =>
+                            openBox(view, widget.onOpenDevotional),
+                        onOpenTrain: () => openBox(view, widget.onOpenTrain),
+                        onClose: () async {
+                          if (!isCurrentView(view)) return true;
+                          return ref
+                              .read(todayViewModelProvider.notifier)
+                              .closeFirstOrders(store);
+                        },
                       ),
                       const SizedBox(height: FsSpacing.block),
                     ],
                     _BoxesCard(
                       view: view,
-                      onOpenDevotional: widget.onOpenDevotional,
-                      onOpenTrain: widget.onOpenTrain,
+                      onOpenDevotional: () =>
+                          openBox(view, widget.onOpenDevotional),
+                      onOpenTrain: () => openBox(view, widget.onOpenTrain),
                     ),
                   ],
                 )
-              : state.hasError
-              ? _LoadFailedCard(
-                  onRetry: () =>
-                      ref.read(todayViewModelProvider.notifier).retry(),
-                )
+              : failed
+              ? _LoadFailedCard(onRetry: retry)
               : const _LoadingCard(),
         ),
         if (view != null)
@@ -410,6 +456,7 @@ class _GraceCard extends StatelessWidget {
 /// and it goes by itself when every step it shows is done.
 class _FirstOrdersCard extends StatefulWidget {
   const _FirstOrdersCard({
+    super.key,
     required this.steps,
     required this.onOpenDevotional,
     required this.onOpenTrain,

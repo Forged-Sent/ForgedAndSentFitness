@@ -1,7 +1,9 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:forged_and_sent/src/app/local_store.dart';
 import 'package:forged_and_sent/src/core/local_date.dart';
 import 'package:forged_and_sent/src/features/devotional/domain/devotional.dart';
 import 'package:forged_and_sent/src/features/settings/data/settings_repository.dart';
@@ -103,6 +105,89 @@ void main() {
       '2026-12-06-today-mission-complete)', () {
     final sunday = DateTime(2026, 11, 15, 9);
     final day = LocalDate.of(sunday);
+
+    testWidgets('a full-day offer cannot cross a store replacement', (
+      tester,
+    ) async {
+      final settings = _SlowSettings()..gate = Completer<void>();
+      try {
+        await pumpOn(tester, sunday, settings: settings);
+        await completeDevotional(tester);
+        expect(_dialog, findsNothing);
+
+        final replacement = testStore();
+        await replacement.workouts.ensurePlan(
+          replacement.ownerId,
+          () => WorkoutPlan.startingFor(const LocalDate(2026, 11, 9)),
+        );
+        await replacement.days.record(
+          CompletionEvent.complete(
+            id: eid('amen-B'),
+            ownerId: replacement.ownerId,
+            item: DayItems.devotional,
+            tappedAt: sunday,
+          ),
+        );
+        await replacement.settings.markFullDayShown(day);
+        await pumpApp(tester, store: replacement, clock: TestClock(sunday));
+        expect(_line, findsOneWidget);
+        expect(_dialog, findsNothing);
+
+        settings.gate!.complete();
+        await tester.pumpAndSettle();
+        expect(_dialog, findsNothing);
+      } finally {
+        if (!settings.gate!.isCompleted) settings.gate!.complete();
+      }
+    });
+
+    testWidgets('the open Full Day dialog closes on store replacement', (
+      tester,
+    ) async {
+      final first = await pumpOn(tester, sunday);
+      await completeDevotional(tester);
+      expect(_dialog, findsOneWidget);
+      expect(await first.store.settings.fullDayShownOn(day), isTrue);
+
+      final replacement = testStore();
+      final second = await pumpApp(
+        tester,
+        store: replacement,
+        clock: TestClock(sunday),
+      );
+      expect(second.ownerId, first.ownerId);
+      expect(_dialog, findsNothing);
+      expect(await replacement.settings.fullDayShownOn(day), isFalse);
+    });
+
+    testWidgets(
+      'a Full Day dialog retiring during its exit hides immediately',
+      (tester) async {
+        await pumpOn(tester, sunday);
+        await completeDevotional(tester);
+        expect(_dialog, findsOneWidget);
+        await tester.tap(_close);
+        await tester.pump();
+        expect(_dialog, findsOneWidget);
+
+        final scope = tester.widget<ProviderScope>(
+          find.byType(ProviderScope).first,
+        );
+        final replacement = testStore();
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              localStoreProvider.overrideWithValue(replacement),
+              ...scope.overrides.skip(1),
+            ],
+            child: scope.child,
+          ),
+        );
+        expect(_dialog, findsNothing);
+        expect(await replacement.settings.fullDayShownOn(day), isFalse);
+        await tester.pumpAndSettle();
+      },
+    );
 
     testWidgets('on a rest day Amen alone makes it: the line under the boxes, '
         'and once a dialog with a line and its verse', (tester) async {
