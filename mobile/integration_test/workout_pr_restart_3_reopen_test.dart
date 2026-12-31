@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forged_and_sent/src/core/local_date.dart';
 import 'package:integration_test/integration_test.dart';
@@ -22,5 +23,29 @@ void main() {
     await tester.tap(trainTodayRow);
     await tester.pumpAndSettle();
     await expectRecordShown(tester);
+    final card = find.byKey(const ValueKey('fs-view-workout-card'));
+    await showOnWorkoutPage(tester, card);
+    await tester.ensureVisible(card);
+    await tester.pumpAndSettle();
+    await tester.tap(card.hitTestable());
+    await tester.pumpAndSettle();
+    final image = find.byKey(const ValueKey('fs-card-image'));
+    await pumpUntilFound(tester, image);
+    final label = find.ancestor(
+      of: image,
+      matching: find.byWidgetPredicate(
+        (w) => w is Semantics && w.properties.image == true,
+      ),
+    );
+    final text = tester.widget<Semantics>(label).properties.label!;
+    expect(text, contains('Weight PR'));
+    expect(text, contains('Volume PR'));
+    expect(text, contains('5 reps × 140 lb'));
+    expect(text, contains('700 lb moved'));
+    expect(text, isNot(contains('135 lb')));
+    await tester.tap(find.byType(CloseButton));
+    await tester.pumpAndSettle();
+    expect(image, findsNothing);
+    expect(card.hitTestable(), findsOneWidget);
   });
 }

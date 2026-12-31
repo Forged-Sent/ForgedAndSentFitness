@@ -36,6 +36,7 @@ import '../domain/prescription.dart';
 import '../domain/workout_session.dart';
 import '../domain/workout_swap.dart';
 import 'swap_dialog.dart';
+import 'workout_card_sheet.dart';
 import 'workout_prayer_dialog.dart';
 import 'workout_save_barrier.dart';
 import 'workout_view_model.dart';
@@ -84,7 +85,7 @@ const String restAlertsOnTimeSetting = 'Alarms & reminders';
 const String personalRecordsNotChecked =
     'Personal records could not be checked.';
 
-/// The one button of a finished workout's summary.
+/// The journal action on a finished workout's summary.
 const String writeAboutWorkout = 'Write about this workout';
 
 /// The names the page keeps a change by while it is not stored. A set's
@@ -1683,7 +1684,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
 /// `drawLockedSummary`, without its PR count and share button, which are
 /// later build steps. Warm-ups retain their W labels.
 ///
-/// Its one button opens a new journal entry about the workout (record
+/// A private card can be previewed. The journal action opens an entry (record
 /// `2026-12-06-journal-write-about-a-workout`, choice A). It changes
 /// nothing of the workout.
 class _LockedSummary extends ConsumerWidget {
@@ -1813,6 +1814,11 @@ class _LockedSummary extends ConsumerWidget {
         ],
         for (final exercise in session.exercises)
           _SummaryExercise(exercise: exercise, record: records[exercise.id]),
+        const SizedBox(height: FsSpacing.block),
+        WorkoutCardButton(
+          workout: WorkoutKey(session.day, session.id),
+          ownerId: session.ownerId,
+        ),
         if (onWriteAbout case final open?) ...<Widget>[
           const SizedBox(height: FsSpacing.block),
           // Its own node: without it a screen reader joins the button to the

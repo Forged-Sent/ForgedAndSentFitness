@@ -1,0 +1,551 @@
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:forged_and_sent/src/app/local_store.dart';
+import 'package:forged_and_sent/src/features/workout/presentation/workout_card_catalog_provider.dart';
+import 'package:forged_and_sent/src/features/workout/presentation/workout_card_sheet.dart';
+import 'package:forged_and_sent/src/features/workout/presentation/workout_view_model.dart'
+    show WorkoutKey;
+import 'package:forged_and_sent/src/features/workout/presentation/workout_card_image.dart';
+import 'package:forged_and_sent/src/app/open_local_store_native.dart';
+import 'package:forged_and_sent/src/core/local_date.dart';
+import 'package:forged_and_sent/src/features/workout/application/workout_card.dart';
+import 'package:forged_and_sent/src/features/workout/data/workout_library.dart';
+import 'package:forged_and_sent/src/features/workout/domain/personal_record.dart';
+import 'package:forged_and_sent/src/features/workout/domain/prescription.dart';
+import 'package:forged_and_sent/src/features/workout/domain/workout_plan.dart';
+import 'package:forged_and_sent/src/features/workout/domain/workout_session.dart';
+
+import '../../support/fs_test_support.dart'
+    show TestWorkoutRepository, loadBundledWorkoutLibrary, testStore;
+import 'workout_repository_contract.dart'
+    show AskedOfAWeek, newSession, ownerA, ownerB;
+
+const _day = LocalDate(2026, 11, 9);
+const _title = 'Private workout title';
+const _privateExercise = 'Private rehab appointment';
+
+WorkoutSession _session(
+  List<SessionExercise> exercises, {
+  String owner = ownerA,
+  String program = WorkoutLibrary.program,
+  String sessionType = 'Core',
+  int planDay = 1,
+  int planWeek = 1,
+  bool finished = true,
+}) => WorkoutSession(
+  id: 'private-session-id',
+  ownerId: owner,
+  day: _day,
+  program: program,
+  planDay: planDay,
+  planWeek: planWeek,
+  title: _title,
+  sessionType: sessionType,
+  minutes: 80,
+  startedAtUtc: DateTime.utc(2026, 11, 10, 6, 45),
+  startUtcOffset: const Duration(hours: -7),
+  finishedAtUtc: finished ? DateTime.utc(2026, 11, 10, 7, 15) : null,
+  finishUtcOffset: const Duration(hours: -7),
+  finishEventId: 'private-completion-id',
+  refusalReason: 'Private refusal detail',
+  exercises: exercises,
+);
+
+SessionSet _set(
+  int position, {
+  int? amount,
+  double? weight,
+  bool warmUp = false,
+  bool ticked = false,
+}) => SessionSet(
+  id: 'private-set-$position',
+  position: position,
+  target: 'Private prescription target',
+  reps: amount,
+  weightLb: weight,
+  kind: warmUp ? SetKind.warmUp : SetKind.working,
+  ticked: ticked,
+);
+
+SessionExercise _exercise(
+  String id,
+  String movement,
+  List<SessionSet> sets, {
+  String name = _privateExercise,
+  SetMeasure measure = SetMeasure.reps,
+  WeightMode weightMode = WeightMode.required,
+}) => SessionExercise(
+  id: id,
+  position: 0,
+  movementId: movement,
+  name: name,
+  prescription: 'Private prescription',
+  measure: measure,
+  weightMode: weightMode,
+  restBaseSeconds: 120,
+  sets: sets,
+);
+
+typedef _Row = ({
+  SetMeasure measure,
+  int? amount,
+  double? load,
+  bool warmUp,
+  bool added,
+});
+
+_Row _row(WorkoutCardSet set) => (
+  measure: set.measure,
+  amount: set.amount,
+  load: set.weightLb,
+  warmUp: set.isWarmUp,
+  added: set.addedWeight,
+);
+
+void main() {
+  late WorkoutLibrary library;
+  late WorkoutCardCatalog catalog;
+
+  setUpAll(() {
+    library = loadBundledWorkoutLibrary();
+    catalog = WorkoutCardCatalog.fromJson(
+      File(WorkoutLibrary.movementsAsset).readAsStringSync(),
+    );
+  });
+
+  WorkoutCard? project(
+    WorkoutSession? session, {
+    Map<String, PersonalRecord> records = const {},
+    bool useLibrary = true,
+    bool useCatalog = true,
+  }) => projectWorkoutCard(
+    session,
+    ownerId: ownerA,
+    library: useLibrary ? library : null,
+    catalog: useCatalog ? catalog : null,
+    records: records,
+  );
+
+  testWidgets(
+    'all counted sets are readable in order with no private labels at large scale',
+    (tester) async {
+      tester.view.physicalSize = const Size(320, 480);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      tester.platformDispatcher.textScaleFactorTestValue = 3.12;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      WorkoutCard reload() => project(
+        _session(
+          [
+            for (var i = 0; i < 4; i++)
+              _exercise('private-$i', 'own:secret-$i', [
+                for (var s = 0; s < 10; s++)
+                  _set(s, amount: i * 10 + s + 1, weight: 85, warmUp: s == 0),
+                _set(10, weight: 999),
+              ]),
+          ],
+          program: 'Member workout',
+          sessionType: 'Member workout',
+          planDay: 0,
+          planWeek: 0,
+        ),
+      )!;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(body: WorkoutCardImage(card: reload())),
+        ),
+      );
+      final image = find.byKey(const ValueKey('fs-card-image'));
+      final read = find.ancestor(
+        of: image,
+        matching: find.byWidgetPredicate(
+          (w) => w is Semantics && w.properties.image == true,
+        ),
+      );
+      final labels = <String>[];
+      for (var i = 0; i < 40; i++) {
+        final text = tester.widget<Semantics>(read).properties.label!;
+        expect(text, contains('MY OWN WORKOUT'));
+        expect(text, contains('Another exercise'));
+        expect(text, isNot(contains('Private')));
+        expect(text, isNot(contains('secret')));
+        expect(text, isNot(contains('999')));
+        labels.add(text);
+        final next = find.byTooltip('Next page');
+        if (tester
+                .widget<IconButton>(
+                  find.ancestor(of: next, matching: find.byType(IconButton)),
+                )
+                .onPressed ==
+            null)
+          break;
+        await tester.tap(next);
+        await tester.pumpAndSettle();
+      }
+      expect(labels.length, greaterThan(1));
+      tester.widget<Slider>(find.byType(Slider)).onChanged!(2);
+      await tester.pumpAndSettle();
+      expect(tester.widget<Slider>(find.byType(Slider)).value, 2);
+      // The owner emitted a new instance of the same finished snapshot.
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(body: WorkoutCardImage(card: reload())),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.widget<Semantics>(read).properties.label, labels.last);
+      expect(tester.widget<Slider>(find.byType(Slider)).value, 2);
+      final words = labels.join('\n');
+      expect(RegExp('Warm-up').allMatches(words).length, 4);
+      expect(
+        RegExp(
+          r'(\d+) reps? × 85 lb',
+        ).allMatches(words).map((m) => int.parse(m[1]!)),
+        List.generate(40, (i) => i + 1),
+      );
+      await tester.tap(find.byTooltip('Previous page'));
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<Semantics>(read).properties.label,
+        labels[labels.length - 2],
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  for (final source in ['plan', 'catalog', 'history']) {
+    testWidgets(
+      'failed $source hides the image until retry can restore both records and names',
+      (tester) async {
+        final store = testStore();
+        final workouts = store.workouts as TestWorkoutRepository;
+        await tester.runAsync(() async {
+          for (final (id, date, day, weight) in [
+            ('older', DateTime(2026, 11, 2, 18), 1, 95.0),
+            ('chosen', DateTime(2026, 11, 9, 18), 8, 135.0),
+          ]) {
+            await workouts.seedSession(
+              newSession(id, date, owner: store.ownerId, planDay: day),
+            );
+            await workouts.setReps('$id-squat-s0', 5);
+            await workouts.setWeight('$id-squat-s0', weight);
+            await workouts.finishSession(
+              id,
+              date.add(const Duration(minutes: 41)),
+            );
+          }
+        });
+        var failed = true;
+        workouts.failHistoryReads = source == 'history';
+        final assets = [
+          workoutLibraryProvider.overrideWith((ref) async {
+            if (failed && source == 'plan')
+              throw StateError('synthetic private details');
+            return library;
+          }),
+          workoutCardCatalogProvider.overrideWith((ref) async {
+            if (failed && source == 'catalog')
+              throw StateError('synthetic private details');
+            return catalog;
+          }),
+        ];
+        final container = ProviderContainer(
+          retry: (_, _) => null,
+          overrides: [localStoreProvider.overrideWithValue(store), ...assets],
+        );
+        addTearDown(container.dispose);
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: MaterialApp(
+              home: Scaffold(
+                body: WorkoutCardButton(
+                  workout: const WorkoutKey(_day, 'chosen'),
+                  ownerId: store.ownerId,
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.tap(find.byKey(const ValueKey('fs-view-workout-card')));
+        await tester.pumpAndSettle();
+        expect(find.text('Could not load the workout card.'), findsOneWidget);
+        expect(find.textContaining('private details'), findsNothing);
+        expect(find.byType(WorkoutCardImage), findsNothing);
+        failed = false;
+        workouts.failHistoryReads = false;
+        await tester.tap(find.text('TRY AGAIN'));
+        await tester.pumpAndSettle();
+        expect(find.byType(WorkoutCardImage), findsOneWidget);
+        for (final term in [
+          'FULL BODY A: BACK SQUAT',
+          'Barbell Back Squat',
+          'Weight PR',
+          'Volume PR',
+        ]) {
+          expect(find.bySemanticsLabel(RegExp(term)), findsOneWidget);
+        }
+        // Same nominal owner, different store. Even this must drop all pixels.
+        container.updateOverrides([
+          localStoreProvider.overrideWithValue(testStore()),
+          ...assets,
+        ]);
+        await tester.pumpAndSettle();
+        expect(find.byType(WorkoutCardImage), findsNothing);
+        expect(find.bySemanticsLabel(RegExp('Back Squat')), findsNothing);
+        expect(
+          find.text('This workout is no longer available.'),
+          findsOneWidget,
+        );
+      },
+    );
+  }
+
+  test('project only a finished workout of the current owner', () {
+    final exercises = [
+      _exercise('l1', 'Back Squat', [_set(0, amount: 5, weight: 135)]),
+    ];
+    expect(project(null), isNull);
+    expect(project(_session(exercises, finished: false)), isNull);
+    expect(project(_session(exercises, owner: ownerB)), isNull);
+    expect(project(_session(exercises)), isNotNull);
+  });
+
+  test(
+    'use saved date and duration, bundled title, and actual swapped movement',
+    () {
+      // Its plan was Back Squat. The stored movement is Goblet Squat, while
+      // the stored name is stale and still names the planned lift.
+      final swapped = _exercise('swapped', 'Goblet Squat', [
+        _set(0, amount: 5, weight: 45),
+      ], name: library.nameFor('Back Squat', WorkoutPlan.defaultEquipment));
+      final card = project(_session([swapped]))!;
+      expect(card.title, 'Full Body A: Back Squat');
+      expect(card.day, _day);
+      expect(card.duration, const Duration(minutes: 30));
+      expect(card.volumeLb, 225);
+      expect(
+        card.exercises.single.name,
+        library.nameFor('Goblet Squat', WorkoutPlan.defaultEquipment),
+      );
+      expect(card.exercises.single.name, isNot(swapped.name));
+      expect(card.exercises.single.weightPr, isFalse);
+      expect(card.exercises.single.volumePr, isFalse);
+    },
+  );
+
+  test(
+    'private titles and custom names project only as the approved labels',
+    () {
+      // These are the stored markers of a personal workout on #202.
+      final personal = _session(
+        [
+          _exercise('private-exercise-id', 'own:private rehab appointment', [
+            _set(0, amount: 5, weight: 20),
+          ]),
+        ],
+        program: 'Member workout',
+        sessionType: 'Member workout',
+        planDay: 0,
+        planWeek: 0,
+      );
+      final card = project(personal)!;
+      expect(card.title, 'My own workout');
+      expect(card.exercises.single.name, 'Another exercise');
+      expect(card.volumeLb, 100);
+    },
+  );
+
+  test('unknown sources leave titles absent and never echo a name or ID', () {
+    final unmatched = _session([
+      _exercise('l1', _privateExercise, [_set(0, amount: 5, weight: 20)]),
+    ], planWeek: 50);
+    final card = project(unmatched)!;
+    expect(card.title, isNull);
+    expect(card.exercises.single.name, 'Another exercise');
+
+    final known = _session([
+      _exercise('l1', 'Back Squat', [_set(0, amount: 5, weight: 20)]),
+    ]);
+    final incomplete = project(known, useLibrary: false, useCatalog: false)!;
+    expect(incomplete.title, isNull);
+    expect(incomplete.exercises.single.name, 'Another exercise');
+    expect(incomplete.volumeLb, 100);
+    expect(
+      project(_session(known.exercises, program: 'Unknown program'))!.title,
+      isNull,
+    );
+    expect(
+      project(_session(known.exercises, sessionType: 'Recovery'))!.title,
+      isNull,
+    );
+  });
+
+  test(
+    'count every complete set, including warm-ups, with safe units and load',
+    () {
+      final session = _session([
+        _exercise('squat', 'Back Squat', [
+          _set(0, amount: 5, weight: 35, warmUp: true),
+          _set(0, amount: 5, weight: 100),
+          _set(1, weight: 9999),
+          _set(2, amount: 91),
+          _set(3),
+        ], name: 'Dumbbell Goblet Squat'),
+        _exercise('pushup', 'Push-Up', [
+          _set(0, amount: 9, weight: 10),
+        ], weightMode: WeightMode.optional),
+        _exercise(
+          'plank',
+          'Plank',
+          [_set(0, amount: 25, weight: 20), _set(1, weight: 8888)],
+          measure: SetMeasure.seconds,
+          weightMode: WeightMode.optional,
+        ),
+        _exercise('cardio', 'Zone 2 Cardio', [
+          _set(0, amount: 131, weight: 7777, ticked: true),
+          _set(1),
+        ], measure: SetMeasure.tick),
+        _exercise('blank', 'Goblet Squat', [_set(0)]),
+      ]);
+      final card = project(session)!;
+      expect(card.exercises, hasLength(4));
+      expect(card.exercises.first.name, 'Dumbbell Goblet Squat');
+      expect(card.volumeLb, 765);
+      expect(card.volumeLb, session.totals.volumeLb);
+      expect(card.exercises.expand((lift) => lift.sets).map(_row), [
+        (
+          measure: SetMeasure.reps,
+          amount: 5,
+          load: 35.0,
+          warmUp: true,
+          added: false,
+        ),
+        (
+          measure: SetMeasure.reps,
+          amount: 5,
+          load: 100.0,
+          warmUp: false,
+          added: false,
+        ),
+        (
+          measure: SetMeasure.reps,
+          amount: 9,
+          load: 10.0,
+          warmUp: false,
+          added: true,
+        ),
+        (
+          measure: SetMeasure.seconds,
+          amount: 25,
+          load: 20.0,
+          warmUp: false,
+          added: true,
+        ),
+        (
+          measure: SetMeasure.tick,
+          amount: null,
+          load: null,
+          warmUp: false,
+          added: false,
+        ),
+      ]);
+      expect(() => card.exercises.clear(), throwsUnsupportedError);
+      expect(() => card.exercises.first.sets.clear(), throwsUnsupportedError);
+    },
+  );
+
+  test('reuse earned weight and volume marks without warm-up awards', () {
+    final session = _session([
+      _exercise('squat', 'Back Squat', [
+        _set(0, amount: 5, weight: 220, warmUp: true),
+        _set(0, amount: 5, weight: 100),
+      ]),
+      _exercise('pushup', 'Push-Up', [
+        _set(0, amount: 10, weight: 90, warmUp: true),
+      ], weightMode: WeightMode.optional),
+    ]);
+    const historicalDay = '2026-11-02';
+    final records = personalRecords(
+      session,
+      RecordHistory([
+        (day: historicalDay, movement: 'Back Squat', weight: 95, volume: 450),
+        (day: _day.iso, movement: 'Back Squat', weight: 100, volume: 500),
+        (day: historicalDay, movement: 'Push-Up', weight: 1, volume: 1),
+        (day: _day.iso, movement: 'Push-Up', weight: 0, volume: 0),
+      ], _day.iso),
+    );
+    final card = project(session, records: records)!;
+    expect(card.exercises.map((lift) => (lift.weightPr, lift.volumePr)), [
+      (true, true),
+      (false, false),
+    ]);
+    expect(card.volumeLb, 2500);
+    final noHistory = project(session)!;
+    expect(
+      noHistory.exercises.every((lift) => !lift.weightPr && !lift.volumePr),
+      isTrue,
+    );
+  });
+
+  test(
+    'recompute the preview and both record marks after reopening SQLite',
+    () async {
+      final folder = await Directory.systemTemp.createTemp('fs-workout-card-');
+      addTearDown(() => folder.delete(recursive: true));
+      final store = await openLocalStoreIn(folder, background: false);
+      final owner = store.ownerId;
+      var closed = false;
+      addTearDown(() async {
+        if (!closed) await store.close();
+      });
+      for (final (id, date, day, weight) in [
+        ('older', DateTime(2026, 11, 2, 18), 1, 95.0),
+        ('chosen', DateTime(2026, 11, 9, 18), 8, 135.0),
+      ]) {
+        await store.workouts.seedSession(
+          newSession(id, date, owner: owner, planDay: day),
+        );
+        await store.workouts.setReps('$id-squat-s0', 5);
+        await store.workouts.setWeight('$id-squat-s0', weight);
+        await store.workouts.finishSession(
+          id,
+          date.add(const Duration(minutes: 41)),
+        );
+      }
+      await store.close();
+      closed = true;
+
+      final reopened = await openLocalStoreIn(folder, background: false);
+      addTearDown(reopened.close);
+      final session = (await reopened.workouts.readSessionById('chosen'))!;
+      final records = personalRecords(
+        session,
+        await reopened.workouts.recordHistory(
+          reopened.ownerId,
+          day: session.day,
+          movementIds: session.movementIds,
+        ),
+      );
+      final card = projectWorkoutCard(
+        session,
+        ownerId: reopened.ownerId,
+        library: library,
+        catalog: catalog,
+        records: records,
+      )!;
+      expect(card.day, _day);
+      expect(card.duration, const Duration(minutes: 41));
+      expect(card.title, 'Full Body A: Back Squat');
+      expect(card.volumeLb, 675);
+      final exercise = card.exercises.single;
+      expect(exercise.name, 'Barbell Back Squat');
+      expect(exercise.sets.single.amount, 5);
+      expect(exercise.sets.single.weightLb, 135);
+      expect((exercise.weightPr, exercise.volumePr), (true, true));
+    },
+  );
+}
