@@ -96,6 +96,9 @@ abstract final class ShellDestinations {
   /// `YYYY-MM-DD`.
   static String workoutPath(String isoDay) => '$trainPath/workout/$isoDay';
 
+  /// A new journal entry about the finished workout of that day.
+  static String writeAboutPath(String isoDay) => '${workoutPath(isoDay)}/write';
+
   static const ShellDestination train = ShellDestination(
     label: 'Train',
     path: trainPath,
