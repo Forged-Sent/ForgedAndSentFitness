@@ -9,6 +9,7 @@ import '../../../storage/app_database.dart';
 import '../../today/data/day_repository.dart';
 import '../../today/domain/completion_event.dart';
 import '../domain/exercise_order.dart';
+import '../domain/lift_note.dart';
 import '../domain/prescription.dart';
 import '../domain/week_order.dart';
 import '../domain/workout_plan.dart';
@@ -554,6 +555,86 @@ class DriftWorkoutRepository implements WorkoutRepository {
           exercises.id.equals(exerciseId) & sessions.finishedAtUtcMs.isNull(),
         );
     return (await query.getSingleOrNull())?.readTable(exercises);
+  }
+
+  Selectable<LiftNote> _liftNote(String ownerId, String movementId) =>
+      _db.select(_db.liftNotes)..where(
+        (note) =>
+            note.ownerId.equals(ownerId) & note.movementId.equals(movementId),
+      );
+
+  @override
+  Stream<LiftNote?> watchLiftNote(String ownerId, String movementId) async* {
+    try {
+      await for (final note in _liftNote(
+        ownerId,
+        movementId,
+      ).watchSingleOrNull()) {
+        yield note;
+      }
+    } catch (_) {
+      throw const LiftNoteStoreFailure();
+    }
+  }
+
+  @override
+  Future<bool> saveLiftNote(
+    String ownerId, {
+    required String sessionId,
+    required String exerciseId,
+    required String movementId,
+    required String changeId,
+    required String text,
+  }) async {
+    final body = text.trim();
+    if (body.length > maxLiftNoteLength) return false;
+    try {
+      return await _db.transaction(() async {
+        final session =
+            await (_db.select(_db.workoutSessions)..where(
+                  (row) =>
+                      row.id.equals(sessionId) &
+                      row.ownerId.equals(ownerId) &
+                      row.finishedAtUtcMs.isNull(),
+                ))
+                .getSingleOrNull();
+        if (session == null) return false;
+        final exercise = await _exerciseInOpenSession(exerciseId);
+        if (exercise?.sessionId != sessionId ||
+            exercise?.movementId != movementId) {
+          return false;
+        }
+        if (body.isEmpty) {
+          await (_db.delete(_db.liftNotes)..where(
+                (note) =>
+                    note.ownerId.equals(ownerId) &
+                    note.movementId.equals(movementId) &
+                    note.sessionId.equals(sessionId),
+              ))
+              .go();
+          return true;
+        }
+        final current = await _liftNote(ownerId, movementId).getSingleOrNull();
+        if (current?.changeId == changeId) return true;
+        await _db
+            .into(_db.liftNotes)
+            .insertOnConflictUpdate(
+              LiftNotesCompanion.insert(
+                ownerId: ownerId,
+                movementId: movementId,
+                sessionId: sessionId,
+                sessionStartedAtUtcMs: session.startedAtUtcMs,
+                changeId: changeId,
+                body: LiftNoteText(body),
+              ),
+            );
+        return true;
+      });
+    } catch (_) {
+      // A database failure can include its bound parameters. Never pass
+      // that error into UI, logging or crash reporting.
+      throw const LiftNoteStoreFailure();
+    }
   }
 
   @override

@@ -18,6 +18,7 @@ import '../../../design/fs_label_caps.dart';
 import '../../../design/fs_marks.dart';
 import '../../../design/fs_number_field.dart';
 import '../../../design/fs_page_bar.dart';
+import '../../../design/fs_text_area.dart';
 import '../../../design/fs_tokens.dart';
 import '../../../design/fs_typography.dart';
 import '../../../design/fs_typography_workout.dart';
@@ -31,6 +32,7 @@ import '../application/rest_alert_keeper.dart';
 import '../data/workout_alternates.dart';
 import '../data/workout_library.dart';
 import '../domain/exercise_order.dart';
+import '../domain/lift_note.dart';
 import '../domain/prescription.dart';
 import '../domain/workout_session.dart';
 import '../domain/workout_swap.dart';
@@ -41,6 +43,7 @@ import 'workout_view_model.dart';
 
 part 'workout_page_layout.dart';
 part 'workout_exercises.dart';
+part 'workout_lift_note_editor.dart';
 
 /// What the page says when midnight passed between opening it and tapping
 /// Start: the session of the day on screen can no longer be started.
@@ -1502,6 +1505,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
                 needsFixing: _needsFixing,
                 removing: _writes.removing.value,
                 sessionId: session.id,
+                sessionStartedAtUtc: session.startedAtUtc,
                 unsaved: _unsaved,
                 onRemove: _removeSet,
                 onSwap: _offersSwap(session, session.exercises[i], library)

@@ -5400,6 +5400,305 @@ class WorkoutSetsCompanion extends UpdateCompanion<WorkoutSetRow> {
   }
 }
 
+class $LiftNotesTable extends LiftNotes
+    with TableInfo<$LiftNotesTable, LiftNote> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $LiftNotesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _ownerIdMeta = const VerificationMeta(
+    'ownerId',
+  );
+  @override
+  late final GeneratedColumn<String> ownerId = GeneratedColumn<String>(
+    'owner_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _movementIdMeta = const VerificationMeta(
+    'movementId',
+  );
+  @override
+  late final GeneratedColumn<String> movementId = GeneratedColumn<String>(
+    'movement_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _sessionIdMeta = const VerificationMeta(
+    'sessionId',
+  );
+  @override
+  late final GeneratedColumn<String> sessionId = GeneratedColumn<String>(
+    'session_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _sessionStartedAtUtcMsMeta =
+      const VerificationMeta('sessionStartedAtUtcMs');
+  @override
+  late final GeneratedColumn<int> sessionStartedAtUtcMs = GeneratedColumn<int>(
+    'session_started_at_utc_ms',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _changeIdMeta = const VerificationMeta(
+    'changeId',
+  );
+  @override
+  late final GeneratedColumn<String> changeId = GeneratedColumn<String>(
+    'change_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<LiftNoteText, String> body =
+      GeneratedColumn<String>(
+        'body',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      ).withConverter<LiftNoteText>($LiftNotesTable.$converterbody);
+  @override
+  List<GeneratedColumn> get $columns => [
+    ownerId,
+    movementId,
+    sessionId,
+    sessionStartedAtUtcMs,
+    changeId,
+    body,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'lift_notes';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<LiftNote> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('owner_id')) {
+      context.handle(
+        _ownerIdMeta,
+        ownerId.isAcceptableOrUnknown(data['owner_id']!, _ownerIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_ownerIdMeta);
+    }
+    if (data.containsKey('movement_id')) {
+      context.handle(
+        _movementIdMeta,
+        movementId.isAcceptableOrUnknown(data['movement_id']!, _movementIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_movementIdMeta);
+    }
+    if (data.containsKey('session_id')) {
+      context.handle(
+        _sessionIdMeta,
+        sessionId.isAcceptableOrUnknown(data['session_id']!, _sessionIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_sessionIdMeta);
+    }
+    if (data.containsKey('session_started_at_utc_ms')) {
+      context.handle(
+        _sessionStartedAtUtcMsMeta,
+        sessionStartedAtUtcMs.isAcceptableOrUnknown(
+          data['session_started_at_utc_ms']!,
+          _sessionStartedAtUtcMsMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_sessionStartedAtUtcMsMeta);
+    }
+    if (data.containsKey('change_id')) {
+      context.handle(
+        _changeIdMeta,
+        changeId.isAcceptableOrUnknown(data['change_id']!, _changeIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_changeIdMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {ownerId, movementId};
+  @override
+  LiftNote map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return LiftNote(
+      ownerId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}owner_id'],
+      )!,
+      movementId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}movement_id'],
+      )!,
+      sessionId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}session_id'],
+      )!,
+      sessionStartedAtUtcMs: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}session_started_at_utc_ms'],
+      )!,
+      changeId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}change_id'],
+      )!,
+      body: $LiftNotesTable.$converterbody.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}body'],
+        )!,
+      ),
+    );
+  }
+
+  @override
+  $LiftNotesTable createAlias(String alias) {
+    return $LiftNotesTable(attachedDatabase, alias);
+  }
+
+  static TypeConverter<LiftNoteText, String> $converterbody =
+      const _LiftNoteTextConverter();
+}
+
+class LiftNotesCompanion extends UpdateCompanion<LiftNote> {
+  final Value<String> ownerId;
+  final Value<String> movementId;
+  final Value<String> sessionId;
+  final Value<int> sessionStartedAtUtcMs;
+  final Value<String> changeId;
+  final Value<LiftNoteText> body;
+  final Value<int> rowid;
+  const LiftNotesCompanion({
+    this.ownerId = const Value.absent(),
+    this.movementId = const Value.absent(),
+    this.sessionId = const Value.absent(),
+    this.sessionStartedAtUtcMs = const Value.absent(),
+    this.changeId = const Value.absent(),
+    this.body = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  LiftNotesCompanion.insert({
+    required String ownerId,
+    required String movementId,
+    required String sessionId,
+    required int sessionStartedAtUtcMs,
+    required String changeId,
+    required LiftNoteText body,
+    this.rowid = const Value.absent(),
+  }) : ownerId = Value(ownerId),
+       movementId = Value(movementId),
+       sessionId = Value(sessionId),
+       sessionStartedAtUtcMs = Value(sessionStartedAtUtcMs),
+       changeId = Value(changeId),
+       body = Value(body);
+  static Insertable<LiftNote> custom({
+    Expression<String>? ownerId,
+    Expression<String>? movementId,
+    Expression<String>? sessionId,
+    Expression<int>? sessionStartedAtUtcMs,
+    Expression<String>? changeId,
+    Expression<String>? body,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (ownerId != null) 'owner_id': ownerId,
+      if (movementId != null) 'movement_id': movementId,
+      if (sessionId != null) 'session_id': sessionId,
+      if (sessionStartedAtUtcMs != null)
+        'session_started_at_utc_ms': sessionStartedAtUtcMs,
+      if (changeId != null) 'change_id': changeId,
+      if (body != null) 'body': body,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  LiftNotesCompanion copyWith({
+    Value<String>? ownerId,
+    Value<String>? movementId,
+    Value<String>? sessionId,
+    Value<int>? sessionStartedAtUtcMs,
+    Value<String>? changeId,
+    Value<LiftNoteText>? body,
+    Value<int>? rowid,
+  }) {
+    return LiftNotesCompanion(
+      ownerId: ownerId ?? this.ownerId,
+      movementId: movementId ?? this.movementId,
+      sessionId: sessionId ?? this.sessionId,
+      sessionStartedAtUtcMs:
+          sessionStartedAtUtcMs ?? this.sessionStartedAtUtcMs,
+      changeId: changeId ?? this.changeId,
+      body: body ?? this.body,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (ownerId.present) {
+      map['owner_id'] = Variable<String>(ownerId.value);
+    }
+    if (movementId.present) {
+      map['movement_id'] = Variable<String>(movementId.value);
+    }
+    if (sessionId.present) {
+      map['session_id'] = Variable<String>(sessionId.value);
+    }
+    if (sessionStartedAtUtcMs.present) {
+      map['session_started_at_utc_ms'] = Variable<int>(
+        sessionStartedAtUtcMs.value,
+      );
+    }
+    if (changeId.present) {
+      map['change_id'] = Variable<String>(changeId.value);
+    }
+    if (body.present) {
+      map['body'] = Variable<String>(
+        $LiftNotesTable.$converterbody.toSql(body.value),
+      );
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('LiftNotesCompanion(')
+          ..write('ownerId: $ownerId, ')
+          ..write('movementId: $movementId, ')
+          ..write('sessionId: $sessionId, ')
+          ..write('sessionStartedAtUtcMs: $sessionStartedAtUtcMs, ')
+          ..write('changeId: $changeId, ')
+          ..write('body: $body, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -5418,6 +5717,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     this,
   );
   late final $WorkoutSetsTable workoutSets = $WorkoutSetsTable(this);
+  late final $LiftNotesTable liftNotes = $LiftNotesTable(this);
   late final Index workoutSessionsOwnerDay = Index(
     'workout_sessions_owner_day',
     'CREATE INDEX workout_sessions_owner_day ON workout_sessions (owner_id, day)',
@@ -5448,6 +5748,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     workoutSessions,
     workoutExercises,
     workoutSets,
+    liftNotes,
     workoutSessionsOwnerDay,
     workoutExercisesSession,
     workoutExercisesMovement,
@@ -8649,6 +8950,233 @@ typedef $$WorkoutSetsTableProcessedTableManager =
       WorkoutSetRow,
       PrefetchHooks Function({bool exerciseId})
     >;
+typedef $$LiftNotesTableCreateCompanionBuilder =
+    LiftNotesCompanion Function({
+      required String ownerId,
+      required String movementId,
+      required String sessionId,
+      required int sessionStartedAtUtcMs,
+      required String changeId,
+      required LiftNoteText body,
+      Value<int> rowid,
+    });
+typedef $$LiftNotesTableUpdateCompanionBuilder =
+    LiftNotesCompanion Function({
+      Value<String> ownerId,
+      Value<String> movementId,
+      Value<String> sessionId,
+      Value<int> sessionStartedAtUtcMs,
+      Value<String> changeId,
+      Value<LiftNoteText> body,
+      Value<int> rowid,
+    });
+
+class $$LiftNotesTableFilterComposer
+    extends Composer<_$AppDatabase, $LiftNotesTable> {
+  $$LiftNotesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get ownerId => $composableBuilder(
+    column: $table.ownerId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get movementId => $composableBuilder(
+    column: $table.movementId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get sessionId => $composableBuilder(
+    column: $table.sessionId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get sessionStartedAtUtcMs => $composableBuilder(
+    column: $table.sessionStartedAtUtcMs,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get changeId => $composableBuilder(
+    column: $table.changeId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<LiftNoteText, LiftNoteText, String> get body =>
+      $composableBuilder(
+        column: $table.body,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+}
+
+class $$LiftNotesTableOrderingComposer
+    extends Composer<_$AppDatabase, $LiftNotesTable> {
+  $$LiftNotesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get ownerId => $composableBuilder(
+    column: $table.ownerId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get movementId => $composableBuilder(
+    column: $table.movementId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get sessionId => $composableBuilder(
+    column: $table.sessionId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get sessionStartedAtUtcMs => $composableBuilder(
+    column: $table.sessionStartedAtUtcMs,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get changeId => $composableBuilder(
+    column: $table.changeId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get body => $composableBuilder(
+    column: $table.body,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$LiftNotesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $LiftNotesTable> {
+  $$LiftNotesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get ownerId =>
+      $composableBuilder(column: $table.ownerId, builder: (column) => column);
+
+  GeneratedColumn<String> get movementId => $composableBuilder(
+    column: $table.movementId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get sessionId =>
+      $composableBuilder(column: $table.sessionId, builder: (column) => column);
+
+  GeneratedColumn<int> get sessionStartedAtUtcMs => $composableBuilder(
+    column: $table.sessionStartedAtUtcMs,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get changeId =>
+      $composableBuilder(column: $table.changeId, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<LiftNoteText, String> get body =>
+      $composableBuilder(column: $table.body, builder: (column) => column);
+}
+
+class $$LiftNotesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $LiftNotesTable,
+          LiftNote,
+          $$LiftNotesTableFilterComposer,
+          $$LiftNotesTableOrderingComposer,
+          $$LiftNotesTableAnnotationComposer,
+          $$LiftNotesTableCreateCompanionBuilder,
+          $$LiftNotesTableUpdateCompanionBuilder,
+          (LiftNote, BaseReferences<_$AppDatabase, $LiftNotesTable, LiftNote>),
+          LiftNote,
+          PrefetchHooks Function()
+        > {
+  $$LiftNotesTableTableManager(_$AppDatabase db, $LiftNotesTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$LiftNotesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$LiftNotesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$LiftNotesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> ownerId = const Value.absent(),
+                Value<String> movementId = const Value.absent(),
+                Value<String> sessionId = const Value.absent(),
+                Value<int> sessionStartedAtUtcMs = const Value.absent(),
+                Value<String> changeId = const Value.absent(),
+                Value<LiftNoteText> body = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => LiftNotesCompanion(
+                ownerId: ownerId,
+                movementId: movementId,
+                sessionId: sessionId,
+                sessionStartedAtUtcMs: sessionStartedAtUtcMs,
+                changeId: changeId,
+                body: body,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String ownerId,
+                required String movementId,
+                required String sessionId,
+                required int sessionStartedAtUtcMs,
+                required String changeId,
+                required LiftNoteText body,
+                Value<int> rowid = const Value.absent(),
+              }) => LiftNotesCompanion.insert(
+                ownerId: ownerId,
+                movementId: movementId,
+                sessionId: sessionId,
+                sessionStartedAtUtcMs: sessionStartedAtUtcMs,
+                changeId: changeId,
+                body: body,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$LiftNotesTable, LiftNote>(table),
+                  BaseReferences<_$AppDatabase, $LiftNotesTable, LiftNote>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$LiftNotesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $LiftNotesTable,
+      LiftNote,
+      $$LiftNotesTableFilterComposer,
+      $$LiftNotesTableOrderingComposer,
+      $$LiftNotesTableAnnotationComposer,
+      $$LiftNotesTableCreateCompanionBuilder,
+      $$LiftNotesTableUpdateCompanionBuilder,
+      (LiftNote, BaseReferences<_$AppDatabase, $LiftNotesTable, LiftNote>),
+      LiftNote,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -8671,4 +9199,6 @@ class $AppDatabaseManager {
       $$WorkoutExercisesTableTableManager(_db, _db.workoutExercises);
   $$WorkoutSetsTableTableManager get workoutSets =>
       $$WorkoutSetsTableTableManager(_db, _db.workoutSets);
+  $$LiftNotesTableTableManager get liftNotes =>
+      $$LiftNotesTableTableManager(_db, _db.liftNotes);
 }

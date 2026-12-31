@@ -1,4 +1,5 @@
 import '../../../core/local_date.dart';
+import '../domain/lift_note.dart';
 import '../domain/week_order.dart';
 import '../domain/workout_plan.dart';
 import '../domain/workout_session.dart';
@@ -268,5 +269,20 @@ abstract interface class WorkoutRepository {
     String ownerId, {
     required LocalDate before,
     required Iterable<String> movementIds,
+  });
+
+  /// The owner's one local reminder for this movement, if any.
+  Stream<LiftNote?> watchLiftNote(String ownerId, String movementId);
+
+  /// Saves a private reminder from an open workout, independently of the
+  /// workout itself. Refuses a stale lift or another owner's workout.
+  /// An empty edit only clears a reminder saved from this same workout.
+  Future<bool> saveLiftNote(
+    String ownerId, {
+    required String sessionId,
+    required String exerciseId,
+    required String movementId,
+    required String changeId,
+    required String text,
   });
 }

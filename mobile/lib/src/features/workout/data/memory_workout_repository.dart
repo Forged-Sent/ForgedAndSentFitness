@@ -5,6 +5,7 @@ import '../../../core/send_state.dart';
 import '../../today/data/day_repository.dart';
 import '../../today/domain/completion_event.dart';
 import '../domain/exercise_order.dart';
+import '../domain/lift_note.dart';
 import '../domain/week_order.dart';
 import '../domain/workout_plan.dart';
 import '../domain/workout_session.dart';
@@ -26,6 +27,8 @@ class MemoryWorkoutRepository implements WorkoutRepository {
   final DayRepository _days;
   final Map<String, WorkoutPlan> _plans = <String, WorkoutPlan>{};
   final List<WorkoutSession> _sessions = <WorkoutSession>[];
+  final Map<(String, String), LiftNote> _liftNotes =
+      <(String, String), LiftNote>{};
   final Map<(String, LocalDate), WeekOrder> _weekOrders =
       <(String, LocalDate), WeekOrder>{};
   final StreamController<void> _changes = StreamController<void>.broadcast();
@@ -64,6 +67,54 @@ class MemoryWorkoutRepository implements WorkoutRepository {
 
   @override
   bool get durable => false;
+
+  @override
+  Stream<LiftNote?> watchLiftNote(String ownerId, String movementId) =>
+      _watch(() => _liftNotes[(ownerId, movementId)]);
+
+  @override
+  Future<bool> saveLiftNote(
+    String ownerId, {
+    required String sessionId,
+    required String exerciseId,
+    required String movementId,
+    required String changeId,
+    required String text,
+  }) => _inTurn(() async {
+    final body = text.trim();
+    final session = _sessions
+        .where((session) => session.id == sessionId)
+        .firstOrNull;
+    if (session == null ||
+        session.ownerId != ownerId ||
+        session.finished ||
+        body.length > maxLiftNoteLength ||
+        !session.exercises.any(
+          (exercise) =>
+              exercise.id == exerciseId && exercise.movementId == movementId,
+        )) {
+      return false;
+    }
+    final key = (ownerId, movementId);
+    final current = _liftNotes[key];
+    if (body.isEmpty) {
+      if (current?.sessionId == sessionId) {
+        _liftNotes.remove(key);
+        _changes.add(null);
+      }
+    } else if (current?.changeId != changeId) {
+      _liftNotes[key] = LiftNote(
+        ownerId: ownerId,
+        movementId: movementId,
+        sessionId: sessionId,
+        sessionStartedAtUtcMs: session.startedAtUtc.millisecondsSinceEpoch,
+        changeId: changeId,
+        body: LiftNoteText(body),
+      );
+      _changes.add(null);
+    }
+    return true;
+  });
 
   @override
   Stream<WorkoutPlan?> watchPlan(String ownerId) =>

@@ -195,7 +195,7 @@ String _setText(int reps, double? weightLb, {required bool loaded}) {
 
 /// An exercise of a session in progress: its set rows, last time's values
 /// beside them, and its rest timer.
-class _LiveExercise extends StatelessWidget {
+class _LiveExercise extends ConsumerWidget {
   const _LiveExercise({
     super.key,
     required this.index,
@@ -212,6 +212,7 @@ class _LiveExercise extends StatelessWidget {
     required this.closed,
     required this.model,
     required this.sessionId,
+    required this.sessionStartedAtUtc,
     required this.track,
   });
 
@@ -258,6 +259,8 @@ class _LiveExercise extends StatelessWidget {
   /// The id of the workout these rows were drawn for.
   final String sessionId;
 
+  final DateTime sessionStartedAtUtc;
+
   /// Follows one write, named by what it changes.
   final void Function(String change, Future<bool> write) track;
 
@@ -271,10 +274,21 @@ class _LiveExercise extends StatelessWidget {
       !_unsavedIn(unsaved, set);
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final colors = FsColors.of(context);
     final loaded = exercise.weightMode == WeightMode.required;
     final last = exercise.measure == SetMeasure.reps ? lastTime : null;
+    final noteProvider = workoutLiftNoteProvider(exercise.movementId);
+    final note = ref.watch(noteProvider);
+    final stored = note.asData?.value;
+    final editable = stored?.sessionId == sessionId ? stored : null;
+    final previous =
+        stored != null &&
+            editable == null &&
+            stored.sessionStartedAtUtcMs <
+                sessionStartedAtUtc.millisecondsSinceEpoch
+        ? stored.body.value
+        : null;
 
     return _ExerciseFrame(
       name: exercise.name,
@@ -305,9 +319,15 @@ class _LiveExercise extends StatelessWidget {
             ),
           ),
         ],
-        if (last != null && last.sets.isNotEmpty) ...<Widget>[
+        if ((last != null && last.sets.isNotEmpty) ||
+            previous != null) ...<Widget>[
           const SizedBox(height: 6),
-          _LastTimeLine(last: last, name: exercise.name, loaded: loaded),
+          _LastTimeLine(
+            last: last,
+            note: previous,
+            name: exercise.name,
+            loaded: loaded,
+          ),
         ],
         if (exercise.weightMode == WeightMode.optional &&
             exercise.measure == SetMeasure.reps) ...<Widget>[
@@ -454,6 +474,48 @@ class _LiveExercise extends StatelessWidget {
             style: FsText.bodySmall.copyWith(color: colors.textMuted),
           ),
         ],
+        if (note.hasError) ...<Widget>[
+          const SizedBox(height: FsSpacing.card),
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              'The lift note could not be loaded.',
+              style: FsText.bodySmall.copyWith(color: colors.danger),
+            ),
+          ),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: FsButton.mini(
+              label: 'Retry note',
+              onPressed: closed ? null : () => ref.invalidate(noteProvider),
+            ),
+          ),
+        ] else if (note.hasValue) ...<Widget>[
+          const SizedBox(height: FsSpacing.card),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: FsButton.mini(
+              key: ValueKey<String>('fs-workout-lift-note-$index'),
+              label: editable == null
+                  ? 'Add a note for next time'
+                  : 'Edit note for next time',
+              semanticLabel: editable == null
+                  ? 'Add a note for next time on ${exercise.name}'
+                  : 'Edit note for next time on ${exercise.name}',
+              onPressed: closed
+                  ? null
+                  : () => showFsDialog<void>(
+                      context,
+                      builder: (context) => _LiftNoteEditor(
+                        movementName: exercise.name,
+                        initialText: editable?.body.value ?? '',
+                        onSave: (text) =>
+                            model.saveLiftNote(sessionId, exercise, text),
+                      ),
+                    ),
+            ),
+          ),
+        ],
       ],
     );
   }
@@ -523,11 +585,13 @@ class _Closed extends StatelessWidget {
 class _LastTimeLine extends StatelessWidget {
   const _LastTimeLine({
     required this.last,
+    required this.note,
     required this.name,
     required this.loaded,
   });
 
-  final LastTime last;
+  final LastTime? last;
+  final String? note;
 
   /// The lift's name now. Where it had another that day, the line says so:
   /// a weight for a barbell is not one for two dumbbells.
@@ -537,8 +601,9 @@ class _LastTimeLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = FsColors.of(context);
-    final set = last.sets.last;
-    final weight = set.weightLb;
+    final history = last;
+    final set = history?.sets.lastOrNull;
+    final weight = set?.weightLb;
     return DecoratedBox(
       decoration: BoxDecoration(
         border: Border(left: BorderSide(color: colors.highlight, width: 3)),
@@ -551,16 +616,24 @@ class _LastTimeLine extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
               FsLabelCaps(
-                'Last time · ${shortMonthAndDay(last.day)}',
+                history == null
+                    ? 'Last time'
+                    : 'Last time · ${shortMonthAndDay(history.day)}',
                 style: FsWorkoutText.statLabel,
                 color: colors.textMuted,
               ),
-              Text(
-                '${loaded && weight != null && weight > 0 ? '${FsNumberField.format(weight)} lb × ' : ''}'
-                '${set.reps} reps on your last working set'
-                '${last.name == name ? '' : ', as ${last.name}'}',
-                style: FsText.bodySmall.copyWith(color: colors.text),
-              ),
+              if (set != null)
+                Text(
+                  '${loaded && weight != null && weight > 0 ? '${FsNumberField.format(weight)} lb × ' : ''}'
+                  '${set.reps} reps on your last working set'
+                  '${history!.name == name ? '' : ', as ${history.name}'}',
+                  style: FsText.bodySmall.copyWith(color: colors.text),
+                ),
+              if (note case final reminder?)
+                Text(
+                  reminder,
+                  style: FsText.bodySmall.copyWith(color: colors.text),
+                ),
             ],
           ),
         ),

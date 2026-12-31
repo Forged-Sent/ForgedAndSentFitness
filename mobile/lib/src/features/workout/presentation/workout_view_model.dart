@@ -14,6 +14,7 @@ import '../data/workout_alternates.dart';
 import '../data/workout_library.dart';
 import '../data/workout_repository.dart';
 import '../domain/exercise_order.dart';
+import '../domain/lift_note.dart';
 import '../domain/prescription.dart';
 import '../domain/week_order.dart';
 import '../domain/workout_plan.dart';
@@ -795,6 +796,12 @@ final workoutViewModelProvider = AsyncNotifierProvider.family
       retry: (retryCount, error) => null,
     );
 
+final workoutLiftNoteProvider = StreamProvider.autoDispose
+    .family<LiftNote?, String>((ref, movementId) {
+      final store = ref.watch(localStoreProvider);
+      return store.workouts.watchLiftNote(store.ownerId, movementId);
+    }, retry: (retryCount, error) => null);
+
 class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
   WorkoutViewModel(this.key);
 
@@ -1174,6 +1181,26 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
 
   /// The store, read now. See [_write].
   WorkoutRepository get _workouts => ref.read(localStoreProvider).workouts;
+
+  Future<bool> saveLiftNote(
+    String sessionId,
+    SessionExercise exercise,
+    String text,
+  ) async {
+    final store = ref.read(localStoreProvider);
+    try {
+      return await store.workouts.saveLiftNote(
+        store.ownerId,
+        sessionId: sessionId,
+        exerciseId: exercise.id,
+        movementId: exercise.movementId,
+        changeId: ref.read(eventIdProvider)(),
+        text: text,
+      );
+    } on LiftNoteStoreFailure {
+      return false;
+    }
+  }
 
   /// The three changes to a set name the workout the set is in, by
   /// [sessionId], as the page drew it: the day can show another by the time
