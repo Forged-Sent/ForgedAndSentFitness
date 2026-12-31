@@ -7,6 +7,7 @@ import 'package:forged_and_sent/src/features/today/domain/completion_event.dart'
 import 'package:forged_and_sent/src/features/today/domain/first_orders.dart';
 import 'package:forged_and_sent/src/features/workout/domain/workout_plan.dart';
 
+import '../../support/event_ids.dart';
 import '../../support/fs_test_support.dart';
 
 // The optional fourth day's workout, done while that day is off, checks no
@@ -104,6 +105,78 @@ void main() {
     );
   });
 
+  testWidgets('an ordinary workout finished after midnight counts toward '
+      'grace on its finish date', (tester) async {
+    const workoutDay = LocalDate(2026, 11, 13);
+    final app = await pumpApp(
+      tester,
+      clock: TestClock(DateTime(2026, 11, 13, 23, 55)),
+    );
+    await openTodaysWorkout(tester);
+    await startWorkout(tester);
+    app.clock.time = DateTime(2026, 11, 14, 0, 10);
+    await _finish(tester);
+    expect(lockedSummary, findsOneWidget);
+    expect((await app.savedDoneDays(tester))[workoutDay], {DayItems.workout});
+
+    await relaunchApp(tester, app);
+    expect(_grace, findsNothing);
+    app.clock.time = DateTime(2026, 11, 15, 9);
+    await relaunchApp(tester, app);
+    expect(_grace, findsOneWidget);
+  });
+
+  for (final (name, eventsAvailable, throws, laterGrace) in [
+    ('stored offset', true, false, true),
+    ('missing event history', false, false, false),
+    ('unreadable event history', false, true, false),
+  ]) {
+    testWidgets('grace uses workout event evidence with $name', (tester) async {
+      final days = _WorkoutEventHistory(eventsAvailable, throws);
+      final store = testStore(days: days);
+      const filed = LocalDate(2026, 11, 13);
+      final app = await pumpApp(
+        tester,
+        store: store,
+        clock: TestClock(DateTime(2026, 11, 14, 9)),
+      );
+      await tester.runAsync(
+        () => days.record(
+          CompletionEvent(
+            id: eid('overnight'),
+            ownerId: store.ownerId,
+            day: filed,
+            item: DayItems.workout,
+            done: true,
+            tappedAtUtc: DateTime.utc(2026, 11, 13, 22, 10),
+            utcOffset: const Duration(hours: 2),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect((await app.savedDoneDays(tester))[filed], {DayItems.workout});
+      expect(_grace, findsNothing);
+
+      app.clock.time = DateTime(2026, 11, 15, 9);
+      await relaunchApp(tester, app);
+      expect(_grace, laterGrace ? findsOneWidget : findsNothing);
+      if (throws) {
+        await tester.runAsync(
+          () => days.record(
+            CompletionEvent.complete(
+              id: eid('manual'),
+              ownerId: store.ownerId,
+              item: 'manual-box',
+              tappedAt: DateTime(2026, 11, 13, 12),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(_grace, findsOneWidget);
+      }
+    });
+  }
+
   testWidgets('an optional workout finished after midnight counts toward '
       'grace only on the next day', (tester) async {
     final store = testStore();
@@ -197,4 +270,24 @@ class _FullDisk extends MemorySettingsRepository {
   @override
   Future<void> markFirstOrdersGone() async =>
       throw StateError('The test refused this save.');
+}
+
+class _WorkoutEventHistory extends TestDayRepository {
+  _WorkoutEventHistory(this.available, this.throwsOnRead);
+
+  final bool available;
+  final bool throwsOnRead;
+
+  @override
+  Future<List<CompletionEvent>> eventsFor(
+    String ownerId,
+    LocalDate day,
+    String item,
+  ) async {
+    if (item != DayItems.workout || available) {
+      return super.eventsFor(ownerId, day, item);
+    }
+    if (throwsOnRead) throw StateError('Workout events unavailable');
+    return [];
+  }
 }
