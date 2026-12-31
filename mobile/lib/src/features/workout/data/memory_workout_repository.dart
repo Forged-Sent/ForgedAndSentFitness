@@ -714,6 +714,25 @@ class MemoryWorkoutRepository implements WorkoutRepository {
       _watch(() => _on(ownerId, day));
 
   @override
+  Stream<List<WorkoutSummary>> watchPersonalWorkouts(
+    String ownerId,
+    LocalDate today,
+  ) => _watch(() {
+    final personal =
+        [
+          for (final session in _sessions)
+            if (session.ownerId == ownerId &&
+                session.isOwn &&
+                (session.day == today || !session.finished))
+              session,
+        ]..sort((a, b) {
+          final byDay = a.day.compareTo(b.day);
+          return byDay != 0 ? byDay : a.startedAtUtc.compareTo(b.startedAtUtc);
+        });
+    return personal.map((session) => session.summary).toList();
+  });
+
+  @override
   Stream<List<WorkoutSummary>> watchSummariesAfter(
     String ownerId,
     LocalDate day,

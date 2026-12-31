@@ -18,6 +18,7 @@ import 'package:forged_and_sent/src/features/workout/presentation/workout_page.d
 import 'package:forged_and_sent/src/features/workout/presentation/workout_view_model.dart'
     show workoutPlanProvider;
 
+import '../../support/event_ids.dart';
 import '../../support/fs_test_support.dart';
 import 'workout_repository_contract.dart'
     show AskedOfAWeek, exercise, newSession;
@@ -68,6 +69,22 @@ LocalStore _storeWithFailingPlan() {
     close: store.close,
   );
 }
+
+Future<WorkoutSession> _seedOwn(
+  LocalStore store,
+  String id,
+  String name,
+  DateTime at, {
+  String? owner,
+}) => store.workouts.startSession(
+  NewSession.own(
+    id: id,
+    ownerId: owner ?? store.ownerId,
+    name: name,
+    startedAt: at,
+    finishEventId: eid('$id-finish'),
+  ),
+);
 
 Future<void> _openSheet(WidgetTester tester) async {
   await showOnWorkoutPage(tester, _open);
@@ -234,6 +251,218 @@ void main() {
     expect(discard, findsNothing);
     expect(find.text('Garage session'), findsNothing);
   });
+
+  for (final outsideWeek in [false, true]) {
+    testWidgets(
+      'each open personal workout can be discarded ${outsideWeek ? 'outside this week' : 'after midnight on the same starting day'}',
+      (tester) async {
+        final today = outsideWeek
+            ? DateTime(2026, 11, 16)
+            : DateTime(2026, 11, 10);
+        final lastStart = outsideWeek
+            ? DateTime(2026, 11, 15, 23)
+            : liftingEvening;
+        final store = testStore();
+        final workouts = store.workouts;
+        final owner = store.ownerId;
+        final plan = WorkoutPlan.startingFor(_monday);
+        final (first, second, finished, other) = (await tester.runAsync(
+          () async {
+            await workouts.savePlan(owner, plan);
+            await workouts.seedSession(
+              newSession('planned', liftingEvening, owner: owner),
+            );
+            final first = await _seedOwn(
+              store,
+              'first',
+              'First personal',
+              liftingEvening.subtract(const Duration(hours: 1)),
+            );
+            final second = await _seedOwn(
+              store,
+              'second',
+              'Second personal',
+              lastStart,
+            );
+            final finished = await _seedOwn(
+              store,
+              'finished',
+              'Finished personal',
+              today,
+            );
+            await workouts.finishSession(
+              finished.id,
+              today.add(const Duration(minutes: 10)),
+            );
+            final other = await _seedOwn(
+              store,
+              'other',
+              'Other owner personal',
+              lastStart,
+              owner: 'another-owner',
+            );
+            return (first, second, finished, other);
+          },
+        ))!;
+        await pumpApp(
+          tester,
+          store: store,
+          clock: TestClock(today.add(const Duration(hours: 8))),
+        );
+        await openTab(tester, 'Train');
+
+        expect(_key('fs-own-discard-${first.id}'), findsOneWidget);
+        expect(find.text('First personal'), findsOneWidget);
+        expect(find.text('Second personal'), findsOneWidget);
+        expect(find.text('Finished personal'), findsOneWidget);
+        expect(find.text('Other owner personal'), findsNothing);
+        expect(_key('fs-own-discard-${finished.id}'), findsNothing);
+        expect(_key('fs-week-workout-${finished.id}'), findsNothing);
+        await tapVisible(tester, _key('fs-own-${first.id}'));
+        expect(find.text('FIRST PERSONAL'), findsOneWidget);
+        await systemBack(tester);
+        await tester.pumpAndSettle();
+        final discard = _key('fs-own-discard-${first.id}');
+        await tapVisible(tester, discard);
+        expect(
+          find.textContaining('First personal, started on'),
+          findsOneWidget,
+        );
+        await tapVisible(tester, _key('fs-discard-keep'));
+        expect(discard, findsOneWidget);
+        await tapVisible(tester, discard);
+        await tapVisible(tester, _key('fs-discard-confirm'));
+        expect(find.text('First personal'), findsNothing);
+        expect(find.text('Second personal'), findsOneWidget);
+        await tester.runAsync(() async {
+          expect(await workouts.readSessionById(first.id), isNull);
+          expect(
+            (await workouts.readSessionById(second.id))!.finished,
+            isFalse,
+          );
+          expect(
+            (await workouts.readSessionById(finished.id))!.finished,
+            isTrue,
+          );
+          expect(
+            (await workouts.readSessionById(other.id))!.ownerId,
+            other.ownerId,
+          );
+          expect(
+            (await workouts.readSessionById('planned'))!.finished,
+            isFalse,
+          );
+          expect(await workouts.readPlan(owner), plan);
+        });
+      },
+    );
+  }
+
+  testWidgets(
+    'a personal workout finished while the discard dialog is open stays saved',
+    (tester) async {
+      final store = testStore();
+      final (first, second) = (await tester.runAsync(() async {
+        final first = await _seedOwn(
+          store,
+          'first',
+          'First personal',
+          liftingEvening,
+        );
+        final second = await _seedOwn(
+          store,
+          'second',
+          'Second personal',
+          liftingEvening.add(const Duration(hours: 1)),
+        );
+        return (first, second);
+      }))!;
+      final now = liftingEvening.add(const Duration(days: 1));
+      await pumpApp(tester, store: store, clock: TestClock(now));
+      await openTab(tester, 'Train');
+      await tapVisible(tester, _key('fs-own-discard-${first.id}'));
+      await tester.runAsync(() => store.workouts.finishSession(first.id, now));
+      await tester.pumpAndSettle();
+      await tapVisible(tester, _key('fs-discard-confirm'));
+      expect(
+        find.text('This workout was finished first, so it was kept.'),
+        findsOneWidget,
+      );
+      expect(_key('fs-own-discard-${first.id}'), findsNothing);
+      await tester.runAsync(() async {
+        expect(
+          (await store.workouts.readSessionById(first.id))!.finished,
+          isTrue,
+        );
+        expect(
+          (await store.workouts.readSessionById(second.id))!.finished,
+          isFalse,
+        );
+      });
+    },
+  );
+
+  testWidgets(
+    'Train keeps personal workouts accessible when the plan read fails on cold start',
+    (tester) async {
+      final store = _storeWithFailingPlan();
+      final workouts = store.workouts as _FailingPlanRepository;
+      final plan = WorkoutPlan.startingFor(_monday);
+      final (previous, today) = (await tester.runAsync(() async {
+        await workouts.savePlan(store.ownerId, plan);
+        final previous = await _seedOwn(
+          store,
+          'previous',
+          'Yesterday personal',
+          liftingEvening.subtract(const Duration(days: 1)),
+        );
+        final today = await _seedOwn(
+          store,
+          'today',
+          'Today personal',
+          liftingEvening,
+        );
+        return (previous, today);
+      }))!;
+      workouts.failPlanReads = true;
+      await pumpApp(tester, store: store, clock: TestClock(liftingEvening));
+      await openTab(tester, 'Train');
+      final planError = find.text('Your plan could not be loaded.');
+      final retry = find.byWidgetPredicate(
+        (widget) => widget is FsButton && widget.label == 'Try again',
+      );
+      expect(planError, findsOneWidget);
+      expect(trainTodayRow, findsNothing);
+      expect(_key('fs-own-${previous.id}'), findsOneWidget);
+      await tapVisible(tester, _key('fs-own-${today.id}'));
+      expect(find.text('TODAY PERSONAL'), findsOneWidget);
+      await systemBack(tester);
+      await tester.pumpAndSettle();
+      await tapVisible(tester, retry);
+      expect(planError, findsOneWidget);
+      expect(_key('fs-own-${today.id}'), findsOneWidget);
+
+      await tapVisible(tester, _key('fs-own-start'));
+      await _type(tester, _key('fs-own-name'), 'New personal');
+      await tapVisible(tester, _key('fs-own-next'));
+      await tapVisible(tester, prayerAmenButton);
+      expect(find.text('NEW PERSONAL'), findsOneWidget);
+      await systemBack(tester);
+      await tester.pumpAndSettle();
+
+      workouts.failPlanReads = false;
+      await tapVisible(tester, retry);
+      expect(planError, findsNothing);
+      expect(trainTodayRow, findsOneWidget);
+      expect(find.text('Today personal'), findsOneWidget);
+      expect(find.text('Yesterday personal'), findsOneWidget);
+      expect(find.text('New personal'), findsOneWidget);
+      expect(
+        await tester.runAsync(() => workouts.readPlan(store.ownerId)),
+        plan,
+      );
+    },
+  );
 
   testWidgets(
     'workout and exercise names explain the same limit for combined emoji',

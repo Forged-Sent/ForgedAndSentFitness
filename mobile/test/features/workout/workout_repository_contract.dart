@@ -171,12 +171,59 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
 
   group('a private workout beside the plan', () {
     final at = DateTime(2026, 11, 12, 8);
-    NewSession own(String id) => NewSession.own(
-      id: id,
-      ownerId: ownerA,
-      name: '  My   session ',
-      startedAt: at,
-      finishEventId: eid('$id-finish'),
+    NewSession own(String id, {DateTime? startedAt, String owner = ownerA}) =>
+        NewSession.own(
+          id: id,
+          ownerId: owner,
+          name: '  My   session ',
+          startedAt: startedAt ?? at,
+          finishEventId: eid('$id-finish'),
+        );
+
+    test(
+      'the personal list shows today and unfinished sessions across dates',
+      () async {
+        final past = at.subtract(const Duration(days: 8));
+        await workouts.startSession(own('old-open', startedAt: past));
+        await workouts.startSession(own('old-finished', startedAt: past));
+        await workouts.finishSession(
+          'old-finished',
+          past.add(const Duration(minutes: 1)),
+        );
+        await workouts.startSession(own('today-finished'));
+        await workouts.finishSession(
+          'today-finished',
+          at.add(const Duration(minutes: 1)),
+        );
+        await workouts.startSession(
+          own('today-open', startedAt: at.add(const Duration(hours: 1))),
+        );
+        await workouts.startSession(
+          own('future-open', startedAt: at.add(const Duration(days: 8))),
+        );
+        await workouts.startSession(own('other-owner', owner: ownerB));
+        await workouts.seedSession(newSession('planned', at));
+
+        final personal = workouts.watchPersonalWorkouts(ownerA, nov12);
+        expect((await personal.first).map((session) => session.id), [
+          'old-open',
+          'today-finished',
+          'today-open',
+          'future-open',
+        ]);
+        final afterDiscard = personal.firstWhere(
+          (sessions) => sessions.every((session) => session.id != 'old-open'),
+        );
+        expect(
+          await workouts.discardSession('old-open', seen: null),
+          DiscardOutcome.discarded,
+        );
+        expect((await afterDiscard).map((session) => session.id), [
+          'today-finished',
+          'today-open',
+          'future-open',
+        ]);
+      },
     );
 
     test('a typed exercise name must already be normalized', () async {

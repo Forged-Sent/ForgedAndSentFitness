@@ -27,7 +27,7 @@ import 'train_view_model.dart';
 import 'workout_view_model.dart'
     show
         ownNameTooLongNotice,
-        sessionForDayProvider,
+        sessionByIdProvider,
         weekChangedNotice,
         workoutsFinishingProvider;
 import 'workout_page.dart' show FinishNowRequest;
@@ -76,6 +76,23 @@ class TrainPage extends ConsumerWidget {
     final state = ref.watch(trainViewModelProvider);
     // While a new value is on its way the last one stays on screen.
     final view = state.value;
+    final today = ref.watch(todayDateProvider);
+    final owner = ref.watch(localStoreProvider);
+    final personal = ref.watch(trainPersonalWorkoutsProvider);
+    final discarded = ref.watch(discardedSessionsProvider);
+    final personalSessions = [
+      for (final session in personal.value ?? const <WorkoutSummary>[])
+        if (session.ownerId == owner.ownerId &&
+            (session.day == today || !session.finished) &&
+            !discarded.contains(session.id))
+          session,
+    ];
+    final carried = view?.carriedOver;
+    final personalIds = <String>{
+      if (carried != null && carried.isOwn) carried.id,
+      for (final session in personalSessions) session.id,
+      ...discarded,
+    };
     final destination = ShellDestinations.train;
     // A discard that did not happen is said on the workout's card. It is
     // said here if that card is not there: the workout was finished first, or
@@ -84,13 +101,13 @@ class TrainPage extends ConsumerWidget {
     final problem = ref.watch(discardProblemProvider);
     final named = problem == null
         ? null
-        : ref.watch(sessionForDayProvider(problem.day)).value;
+        : ref.watch(sessionByIdProvider(problem.sessionId)).value;
     final problemHere =
         problem != null &&
         problem.sessionId != view?.carriedOver?.id &&
         (problem.result == DiscardResult.finished ||
             (named != null &&
-                named.id == problem.sessionId &&
+                named.ownerId == owner.ownerId &&
                 !named.finished));
 
     return ListView(
@@ -108,98 +125,118 @@ class TrainPage extends ConsumerWidget {
             FsSpacing.page,
             FsSpacing.pageBottom,
           ),
-          child: view == null
-              ? state.hasError
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              if (view == null)
+                state.hasError
                     ? _LoadFailedCard(
                         onRetry: () =>
                             ref.read(trainViewModelProvider.notifier).retry(),
                       )
                     : const _LoadingCard()
-              : Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: <Widget>[
-                    if (problemHere) ...<Widget>[
-                      FsCard(
-                        child: _DiscardProblemLine(
-                          problem.result,
-                          elsewhere: problem.sessionId == view.todaySession?.id
-                              ? null
-                              : problem.day,
-                        ),
-                      ),
-                      const SizedBox(height: FsSpacing.block),
-                    ],
-                    if (view.carriedOver != null) ...<Widget>[
-                      _CarriedOverCard(
-                        session: view.carriedOver!,
-                        seen: view.carriedOverSeen,
-                        // By its id, so it is this workout that opens.
-                        onOpen: () => onOpenSession(
-                          view.carriedOver!.day,
-                          view.carriedOver!.id,
-                        ),
-                        onFinishNow: onFinishWorkout,
-                      ),
-                      const SizedBox(height: FsSpacing.block),
-                    ],
-                    _TodayCard(
-                      view: view,
-                      // A day that holds one workout opens it by its id, so
-                      // another arriving later is never the one opened.
-                      onOpen: () => view.todaySessions.length == 1
-                          ? onOpenSession(
-                              view.today.date,
-                              view.todaySessions.single.id,
-                            )
-                          : onOpenWorkout(view.today.date),
-                      onOpenSession: (String id) =>
-                          onOpenSession(view.today.date, id),
-                      discarding: discarding,
+              else ...<Widget>[
+                if (problemHere) ...<Widget>[
+                  FsCard(
+                    child: _DiscardProblemLine(
+                      problem.result,
+                      elsewhere: problem.sessionId == view.todaySession?.id
+                          ? null
+                          : problem.day,
                     ),
-                    const SizedBox(height: FsSpacing.block),
-                    _MyWorkouts(sessions: view.ownToday, onOpen: onOpenSession),
-                    const SizedBox(height: FsSpacing.block),
-                    _WeekCard(
-                      view: view,
-                      onOpenWorkout: onOpenWorkout,
-                      onOpenSession: onOpenSession,
-                      discarding: discarding,
+                  ),
+                  const SizedBox(height: FsSpacing.block),
+                ],
+                if (view.carriedOver != null) ...<Widget>[
+                  _CarriedOverCard(
+                    key: ValueKey(view.carriedOver!.id),
+                    session: view.carriedOver!,
+                    seen: view.carriedOverSeen,
+                    // By its id, so it is this workout that opens.
+                    onOpen: () => onOpenSession(
+                      view.carriedOver!.day,
+                      view.carriedOver!.id,
                     ),
-                    if (view.earlier.isNotEmpty) ...<Widget>[
-                      const SizedBox(height: FsSpacing.block),
-                      _OtherDaysCard(
-                        key: const ValueKey<String>('fs-train-earlier'),
-                        title: 'Earlier days',
-                        days: view.earlier,
-                        rowKey: 'fs-earlier-workout',
-                        onOpenSession: onOpenSession,
-                        discarding: discarding,
-                      ),
-                    ],
-                    if (view.later.isNotEmpty) ...<Widget>[
-                      const SizedBox(height: FsSpacing.block),
-                      _OtherDaysCard(
-                        key: const ValueKey<String>('fs-train-later'),
-                        title: 'Later days',
-                        days: view.later,
-                        rowKey: 'fs-later-workout',
-                        onOpenSession: onOpenSession,
-                        discarding: discarding,
-                      ),
-                    ],
-                  ],
+                    onFinishNow: onFinishWorkout,
+                  ),
+                  const SizedBox(height: FsSpacing.block),
+                ],
+                _TodayCard(
+                  view: view,
+                  // A day that holds one workout opens it by its id, so
+                  // another arriving later is never the one opened.
+                  onOpen: () => view.todaySessions.length == 1
+                      ? onOpenSession(
+                          view.today.date,
+                          view.todaySessions.single.id,
+                        )
+                      : onOpenWorkout(view.today.date),
+                  onOpenSession: (String id) =>
+                      onOpenSession(view.today.date, id),
+                  discarding: discarding,
                 ),
+              ],
+              const SizedBox(height: FsSpacing.block),
+              _MyWorkouts(
+                key: ObjectKey(owner),
+                today: today,
+                sessions: [
+                  for (final session in personalSessions)
+                    if (session.id != view?.carriedOver?.id) session,
+                ],
+                loadFailed: personal.hasError,
+                onOpen: onOpenSession,
+              ),
+              if (view != null) ...<Widget>[
+                const SizedBox(height: FsSpacing.block),
+                _WeekCard(
+                  view: view,
+                  onOpenWorkout: onOpenWorkout,
+                  onOpenSession: onOpenSession,
+                  discarding: discarding,
+                  personalIds: personalIds,
+                ),
+                if (view.earlier.isNotEmpty)
+                  _OtherDaysCard(
+                    key: const ValueKey<String>('fs-train-earlier'),
+                    title: 'Earlier days',
+                    days: view.earlier,
+                    rowKey: 'fs-earlier-workout',
+                    onOpenSession: onOpenSession,
+                    discarding: discarding,
+                    personalIds: personalIds,
+                  ),
+                if (view.later.isNotEmpty)
+                  _OtherDaysCard(
+                    key: const ValueKey<String>('fs-train-later'),
+                    title: 'Later days',
+                    days: view.later,
+                    rowKey: 'fs-later-workout',
+                    onOpenSession: onOpenSession,
+                    discarding: discarding,
+                    personalIds: personalIds,
+                  ),
+              ],
+            ],
+          ),
         ),
       ],
     );
   }
 }
 
-/// Today's private sessions have their own rows. The plan remains
-/// independently startable, including when a private workout is open.
+/// Today's personal sessions and the others he can still continue.
 class _MyWorkouts extends ConsumerStatefulWidget {
-  const _MyWorkouts({required this.sessions, required this.onOpen});
-  final List<WorkoutSession> sessions;
+  const _MyWorkouts({
+    super.key,
+    required this.today,
+    required this.sessions,
+    required this.loadFailed,
+    required this.onOpen,
+  });
+  final LocalDate today;
+  final List<WorkoutSummary> sessions;
+  final bool loadFailed;
   final void Function(LocalDate, String) onOpen;
   @override
   ConsumerState<_MyWorkouts> createState() => _MyWorkoutsState();
@@ -243,28 +280,37 @@ class _MyWorkoutsState extends ConsumerState<_MyWorkouts> {
     }
   }
 
-  Future<void> _discard(WorkoutSession session) async {
+  Future<void> _discard(WorkoutSummary session) async {
     if (_busy) return;
-    final confirmed = await showFsDialog<bool>(
-      context,
-      builder: (_) => _DiscardDialog(session: session),
-    );
-    if (!mounted ||
-        confirmed != true ||
-        ref.read(workoutBeingDiscardedProvider) != null ||
-        ref.read(workoutsFinishingProvider).contains(session.id))
-      return;
-    final result = await ref
-        .read(trainViewModelProvider.notifier)
-        .discard(session, null);
-    if (mounted)
-      setState(
-        () => _error = switch (result) {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    final owner = ref.read(localStoreProvider);
+    try {
+      final confirmed = await showFsDialog<bool>(
+        context,
+        builder: (_) => _DiscardDialog(session: session),
+      );
+      if (!mounted ||
+          confirmed != true ||
+          ref.read(workoutsFinishingProvider).contains(session.id)) {
+        return;
+      }
+      final result = await ref
+          .read(trainViewModelProvider.notifier)
+          .discardOwn(session, owner);
+      if (!mounted) return;
+      setState(() {
+        _error = switch (result) {
           DiscardResult.failed => trainDiscardFailedNotice,
           DiscardResult.finished => trainDiscardFinishedNotice,
           DiscardResult.discarded => null,
-        },
-      );
+        };
+      });
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   @override
@@ -280,15 +326,21 @@ class _MyWorkoutsState extends ConsumerState<_MyWorkouts> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  'My workouts today',
+                  widget.sessions.any((session) => session.day != widget.today)
+                      ? 'My workouts'
+                      : 'My workouts today',
                   style: FsText.body.copyWith(color: FsColors.of(context).text),
                 ),
                 for (final session in widget.sessions) ...[
                   FsChevronRow(
                     key: ValueKey<String>('fs-own-${session.id}'),
                     title: session.title,
-                    subtitle:
-                        '${clockTime(session.startedAtWallClock)} · ${session.finished ? 'Finished' : 'In progress'}',
+                    subtitle: [
+                      if (session.day != widget.today)
+                        heroDateLine(session.day),
+                      clockTime(session.startedAtWallClock),
+                      session.finished ? 'Finished' : 'In progress',
+                    ].join(' · '),
                     mark: session.finished
                         ? FsRowMark.check
                         : FsRowMark.chevron,
@@ -312,6 +364,21 @@ class _MyWorkoutsState extends ConsumerState<_MyWorkouts> {
                       ),
                     ),
                 ],
+              ],
+            ),
+          ),
+        if (widget.loadFailed)
+          FsCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Your personal workouts could not be loaded.'),
+                FsButton.ghost(
+                  label: 'Try again',
+                  semanticLabel: 'Retry loading personal workouts',
+                  onPressed: () =>
+                      ref.invalidate(trainPersonalWorkoutsProvider),
+                ),
               ],
             ),
           ),
@@ -395,6 +462,7 @@ class _NameWorkoutState extends State<_NameWorkout> {
 /// once he confirms. If he taps neither, the card stays.
 class _CarriedOverCard extends ConsumerStatefulWidget {
   const _CarriedOverCard({
+    super.key,
     required this.session,
     required this.seen,
     required this.onOpen,
@@ -437,16 +505,18 @@ class _CarriedOverCardState extends ConsumerState<_CarriedOverCard> {
     // Train's own, taken before the question: the workout can be finished
     // while it is open, and this card is then gone.
     final train = ref.read(trainViewModelProvider.notifier);
+    final owner = ref.read(localStoreProvider);
     final sure = await showFsDialog<bool>(
       context,
-      builder: (BuildContext context) => _DiscardDialog(session: session),
+      builder: (BuildContext context) =>
+          _DiscardDialog(session: session.summary),
     );
     // Android back, and "Keep it", answer no. A Finish confirmed while the
     // question stood comes first: nothing is discarded behind it.
     if (sure != true || (mounted && _finishPending(ref))) return;
     // Once it is stored the card goes when Train is drawn again from the
     // store, or shows the next workout left open, if there is one.
-    await train.discard(session, seen);
+    await train.discard(session, seen, owner);
   }
 
   @override
@@ -633,7 +703,7 @@ class _SideBySideOrStacked extends StatelessWidget {
 class _DiscardDialog extends StatelessWidget {
   const _DiscardDialog({required this.session});
 
-  final WorkoutSession session;
+  final WorkoutSummary session;
 
   @override
   Widget build(BuildContext context) {
@@ -826,6 +896,7 @@ class _WeekCard extends ConsumerStatefulWidget {
     required this.onOpenWorkout,
     required this.onOpenSession,
     required this.discarding,
+    required this.personalIds,
   });
 
   final TrainView view;
@@ -835,6 +906,7 @@ class _WeekCard extends ConsumerStatefulWidget {
   /// The id of the workout being discarded: its row opens nothing until the
   /// store answers.
   final String? discarding;
+  final Set<String> personalIds;
 
   @override
   ConsumerState<_WeekCard> createState() => _WeekCardState();
@@ -947,7 +1019,9 @@ class _WeekCardState extends ConsumerState<_WeekCard> {
             if (!day.isToday)
               for (final session in [
                 if (day.listsWorkouts) ...day.sessions,
-                ...day.own,
+                ...day.own.where(
+                  (session) => !widget.personalIds.contains(session.id),
+                ),
               ])
                 Padding(
                   padding: const EdgeInsetsDirectional.only(start: 52),
@@ -1006,6 +1080,7 @@ class _OtherDaysCard extends StatelessWidget {
     required this.rowKey,
     required this.onOpenSession,
     required this.discarding,
+    required this.personalIds,
   });
 
   final String title;
@@ -1015,37 +1090,54 @@ class _OtherDaysCard extends StatelessWidget {
 
   /// The id of the workout being discarded, whose row opens nothing.
   final String? discarding;
+  final Set<String> personalIds;
 
   @override
   Widget build(BuildContext context) {
     final colors = FsColors.of(context);
-    return FsCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          FsSectionHead(title: title),
-          for (final day in days) ...<Widget>[
-            const SizedBox(height: 12),
-            Text(
-              heroDateLine(day.date),
-              style: FsText.bodySmall.copyWith(color: colors.textMuted),
-            ),
-            for (final session in day.sessions) ...<Widget>[
-              const SizedBox(height: 8),
-              FsChevronRow(
-                key: ValueKey<String>('$rowKey-${session.id}'),
-                title: session.title,
-                subtitle:
-                    'Started ${clockTime(session.startedAtWallClock)} · '
-                    '${session.finished ? 'Finished · Tap to view' : 'In progress · Tap to continue'}',
-                mark: session.finished ? FsRowMark.check : FsRowMark.chevron,
-                onTap: session.id == discarding
-                    ? null
-                    : () => onOpenSession(day.date, session.id),
-              ),
-            ],
+    final visible = [
+      for (final day in days)
+        (
+          day.date,
+          day.sessions
+              .where((session) => !personalIds.contains(session.id))
+              .toList(),
+        ),
+    ];
+    if (visible.every((day) => day.$2.isEmpty)) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: FsSpacing.block),
+      child: FsCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            FsSectionHead(title: title),
+            for (final (day, sessions) in visible)
+              if (sessions.isNotEmpty) ...<Widget>[
+                const SizedBox(height: 12),
+                Text(
+                  heroDateLine(day),
+                  style: FsText.bodySmall.copyWith(color: colors.textMuted),
+                ),
+                for (final session in sessions) ...<Widget>[
+                  const SizedBox(height: 8),
+                  FsChevronRow(
+                    key: ValueKey<String>('$rowKey-${session.id}'),
+                    title: session.title,
+                    subtitle:
+                        'Started ${clockTime(session.startedAtWallClock)} · '
+                        '${session.finished ? 'Finished · Tap to view' : 'In progress · Tap to continue'}',
+                    mark: session.finished
+                        ? FsRowMark.check
+                        : FsRowMark.chevron,
+                    onTap: session.id == discarding
+                        ? null
+                        : () => onOpenSession(day, session.id),
+                  ),
+                ],
+              ],
           ],
-        ],
+        ),
       ),
     );
   }

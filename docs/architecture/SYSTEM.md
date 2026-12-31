@@ -67,7 +67,7 @@ flowchart LR
 
 **Personal workouts.** Train starts an independent local session by id on any day. Its session type distinguishes it from program workouts. It occupies no week slot. A finish locks it without creating a completion or outbox row. Names typed for these workouts or exercises stay in the owner’s local database. The local exercise marker in AppSettings is removed atomically with its exercise or discarded session.
 
-**Not implemented or validated:** an outbox or any sync of the locally stored events, real group membership, the workout features S3 left out (plan setup and the other three programs, lasting swaps, added exercises, personal records, sharing, charts, and anything about the member's body), the rest of the private data model (only the journal exists), journal export, encryption of the journal, server-authoritative scoring, DEV/PROD deployment, and authenticated role authorization. Nothing the app records leaves the device. Do not infer these from the diagram.
+**Not implemented or validated:** an outbox or any sync of the locally stored events, real group membership, the workout features S3 left out (plan setup and the other three programs, lasting swaps, seconds for added exercises, personal records, sharing, charts, and anything about the member's body), the rest of the private data model (only the journal exists), journal export, encryption of the journal, server-authoritative scoring, DEV/PROD deployment, and authenticated role authorization. Nothing the app records leaves the device. Do not infer these from the diagram.
 
 ## Planned target architecture (design intent, not present code)
 

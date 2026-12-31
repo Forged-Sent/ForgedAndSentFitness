@@ -103,7 +103,6 @@ class TrainView {
     required this.week,
     required this.todaySession,
     this.todaySessions = const <WorkoutSession>[],
-    this.ownToday = const <WorkoutSession>[],
     this.earlier = const <TrainDay>[],
     this.later = const <TrainDay>[],
     required this.carriedOver,
@@ -134,7 +133,6 @@ class TrainView {
   /// only when one came from his other phone, or from the signed-out
   /// profile (W1; S4a slice 4).
   final List<WorkoutSession> todaySessions;
-  final List<WorkoutSession> ownToday;
 
   /// Every day before this week that holds a workout, oldest first, with
   /// its workouts (F39, D12).
@@ -274,6 +272,13 @@ class DiscardedSessions extends Notifier<Set<String>> {
 }
 
 /// Presentation state for the Train tab: loading, an error, or the view.
+final trainPersonalWorkoutsProvider =
+    StreamProvider.autoDispose<List<WorkoutSummary>>((ref) {
+      final store = ref.watch(localStoreProvider);
+      final today = ref.watch(todayDateProvider);
+      return store.workouts.watchPersonalWorkouts(store.ownerId, today);
+    }, retry: (retryCount, error) => null);
+
 final trainViewModelProvider = AsyncNotifierProvider<TrainViewModel, TrainView>(
   TrainViewModel.new,
   retry: (retryCount, error) => null,
@@ -438,13 +443,12 @@ class TrainViewModel extends AsyncNotifier<TrainView> {
       week: week,
       todaySession: todaySession,
       todaySessions: todaySessions.where((s) => !s.isOwn).toList(),
-      ownToday: todaySessions.where((s) => s.isOwn).toList(),
       earlier: earlier,
       later: later,
       carriedOver: carriedOver,
       durable: store.workouts.durable,
       seen: seen,
-      carriedOverSeen: carriedOver == null
+      carriedOverSeen: carriedOver == null || carriedOver.isOwn
           ? null
           : mondayOf(carriedOver.day) == monday
           ? seen
@@ -614,6 +618,38 @@ class TrainViewModel extends AsyncNotifier<TrainView> {
     );
   }
 
+  /// Discards the exact personal session from the confirmation, even if
+  /// its row has moved or disappeared while the dialog was open.
+  Future<DiscardResult> discardOwn(
+    WorkoutSummary summary,
+    LocalStore owner,
+  ) async {
+    if (!ref.mounted ||
+        !identical(owner, ref.read(localStoreProvider)) ||
+        summary.ownerId != owner.ownerId) {
+      return DiscardResult.failed;
+    }
+    final WorkoutSession? session;
+    try {
+      session = await owner.workouts.readSessionById(summary.id);
+    } catch (_) {
+      return DiscardResult.failed;
+    }
+    if (!ref.mounted ||
+        !identical(owner, ref.read(localStoreProvider)) ||
+        ref.read(workoutBeingDiscardedProvider) != null) {
+      return DiscardResult.failed;
+    }
+    if (session == null) return DiscardResult.discarded;
+    if (!session.isOwn ||
+        session.ownerId != owner.ownerId ||
+        session.day != summary.day) {
+      return DiscardResult.failed;
+    }
+    if (session.finished) return DiscardResult.finished;
+    return _discard(session, null);
+  }
+
   /// Discards [session], a workout begun on an earlier day and not
   /// finished, once he has confirmed it on the "Workout in progress" card
   /// (record `2026-12-05-workout-never-finished`, choice A): it is deleted
@@ -627,11 +663,17 @@ class TrainViewModel extends AsyncNotifier<TrainView> {
   /// with it, and the phone's alert follows.
   ///
   /// [seen] is the week the card was drawn from
-  /// ([TrainView.carriedOverSeen]). Null if that could not be read: nothing
-  /// is deleted then.
-  Future<DiscardResult> discard(WorkoutSession session, WeekSeen? seen) async {
-    if (!ref.mounted || session.ownerId != ref.read(localStoreProvider).ownerId)
+  /// ([TrainView.carriedOverSeen]). A planned discard must match that week.
+  Future<DiscardResult> discard(
+    WorkoutSession session,
+    WeekSeen? seen,
+    LocalStore owner,
+  ) async {
+    if (!ref.mounted ||
+        !identical(owner, ref.read(localStoreProvider)) ||
+        session.ownerId != owner.ownerId) {
       return DiscardResult.failed;
+    }
     final problem = ref.read(discardProblemProvider.notifier)..set(null);
     final result = await _discard(session, seen);
     if (result != DiscardResult.discarded && problem.ref.mounted) {
@@ -648,14 +690,6 @@ class TrainViewModel extends AsyncNotifier<TrainView> {
     final alerts = ref.read(restAlertKeeperProvider);
     final discarding = ref.read(workoutBeingDiscardedProvider.notifier);
     final discarded = ref.read(discardedSessionsProvider.notifier);
-    final monday = mondayOf(session.day);
-    final libraryLoading = ref.read(workoutLibraryProvider.future);
-    final sessionsLoading = Future.wait(
-      weekSessionsOf(
-        (LocalDate day) => store.workouts.readSession(store.ownerId, day),
-        monday,
-      ),
-    )..ignore();
     discarding.set(session.id);
     var refused = false;
     var deleted = false;
@@ -666,33 +700,9 @@ class TrainViewModel extends AsyncNotifier<TrainView> {
       // day among them, would go back to what the plan first gave them.
       // If it cannot be stored nothing is deleted, but the store is asked
       // all the same: the workout may be finished, or gone.
-      WeekSeen? from;
-      try {
-        final library = await libraryLoading;
-        final sessions = await sessionsLoading;
-        final plan = seen?.plan;
-        // As a trade is refused: not on a workout that was not there.
-        if (!session.isOwn &&
-            seen != null &&
-            plan != null &&
-            mapEquals(startedDays(sessions), seen.started)) {
-          from = await keepWeekOrder(
-            store,
-            library,
-            plan,
-            seen,
-            weekOrderUnder(
-              library,
-              plan,
-              monday,
-              seen.order,
-              sessions: sessions,
-            ),
-          );
-        }
-      } catch (_) {
-        from = null;
-      }
+      final from = session.isOwn
+          ? null
+          : await _weekBeforeDiscard(store, session.day, seen);
       var outcome = DiscardOutcome.weekChanged;
       final saved = await writes.add(session.day, () async {
         outcome = await workouts.discardSession(session.id, seen: from);
@@ -705,7 +715,7 @@ class TrainViewModel extends AsyncNotifier<TrainView> {
           refused = true;
         }
       });
-      if (refused && ref.mounted) ref.invalidateSelf();
+      if (refused && !session.isOwn && ref.mounted) ref.invalidateSelf();
       unawaited(alerts.sync());
       if (!saved) return DiscardResult.failed;
       return switch (outcome) {
@@ -723,6 +733,37 @@ class TrainViewModel extends AsyncNotifier<TrainView> {
       } else {
         discarding.set(null);
       }
+    }
+  }
+
+  Future<WeekSeen?> _weekBeforeDiscard(
+    LocalStore store,
+    LocalDate day,
+    WeekSeen? seen,
+  ) async {
+    final plan = seen?.plan;
+    if (seen == null || plan == null) return null;
+    final monday = mondayOf(day);
+    try {
+      final (library, sessions) = await (
+        ref.read(workoutLibraryProvider.future),
+        Future.wait(
+          weekSessionsOf(
+            (LocalDate day) => store.workouts.readSession(store.ownerId, day),
+            monday,
+          ),
+        ),
+      ).wait;
+      if (!mapEquals(startedDays(sessions), seen.started)) return null;
+      return await keepWeekOrder(
+        store,
+        library,
+        plan,
+        seen,
+        weekOrderUnder(library, plan, monday, seen.order, sessions: sessions),
+      );
+    } catch (_) {
+      return null;
     }
   }
 

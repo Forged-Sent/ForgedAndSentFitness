@@ -434,7 +434,7 @@ The following sections describe the implemented parts of items 1, 2, 4 and 5.
 - **The picker says what is not checked:** "An exercise you add is not checked against any injury or limit. Choose one you can do safely." FNS-007 leaves applying his restrictions to added exercises to a feature of its own.
 - **Nothing changes in a finished workout**, and it holds for this session only: his plan is as it was.
 - On Train he can choose **Add your own workout** on any day, including a rest day. A name and Continue lead to the prayer. Not now saves nothing. Amen sets the start and local date. Finish locks the session. The clock cannot be edited.
-- Each personal workout opens by its own id. A private session leaves the plan available and never anchors a trade, checks a box or earns points. He can discard an unfinished workout after confirmation. Finished workouts cannot be deleted.
+- Each personal workout opens by its own id. A private session leaves the plan available and never anchors a trade, checks a box or earns points. Train loads today's personal workouts and any older unfinished ones independently of the plan. If the plan cannot be read, the personal list and launcher still work. Discard asks for confirmation and applies only to the selected unfinished session. The store refuses to discard a session that finished while the question was open.
 - He can choose library movements or type his own name for a lift. A typed lift has no instructions or restriction checks. He chooses loaded or bodyweight and enters reps. The same name with different capitalization or spacing shares local history. Private movements use separate ids from library movements.
 
 **Access and persistence**

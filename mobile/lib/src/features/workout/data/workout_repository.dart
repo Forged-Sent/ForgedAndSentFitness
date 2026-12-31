@@ -83,6 +83,13 @@ abstract interface class WorkoutRepository {
   /// Every workout of [day], in the order they were started.
   Stream<List<WorkoutSession>> watchSessionsOn(String ownerId, LocalDate day);
 
+  /// The owner's personal workouts of [today] and any still in progress
+  /// on other dates, ordered by day and then by when they were started.
+  Stream<List<WorkoutSummary>> watchPersonalWorkouts(
+    String ownerId,
+    LocalDate today,
+  );
+
   /// A summary of every workout of [ownerId] on a day before [day], with
   /// no exercise or set, oldest day first and,
   /// within a day, in the order they were started. Train lists them under

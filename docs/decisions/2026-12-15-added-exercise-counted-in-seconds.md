@@ -15,7 +15,7 @@ atlas_item: c-workout-add-seconds
 
 When he adds an exercise to today's workout, can he count its sets in seconds as well as in reps?
 
-Whether he can add an exercise at all is the open record `2026-12-06-workout-add-exercise-and-own-workouts`. Its choice A gives him three boxes: sets, reps and rest. The movement library also holds movements that are not counted in reps, such as planks, stretches and runs. The program writes those as a time ("3 x 30 sec"), and the app already reads that. In the prototype the picker has a Reps or Seconds switch. A timer for a timed set is proposed in FNS-009 and is not asked here.
+The maintainer chose [Workout-Q10 B](2026-12-06-workout-add-exercise-and-own-workouts.md) on 2026-12-26. The form for adding an exercise asks for sets, reps and rest. The movement library also holds movements that are not counted in reps, such as planks, stretches and runs. The program writes those as a time ("3 x 30 sec"), and the app already reads that. In the prototype the picker has a Reps or Seconds switch. A timer for a timed set is proposed in FNS-009 and is not asked here.
 
 - **A.** He chooses Reps or Seconds for the exercise he adds, as in the prototype. Claude's pick.
 - **B.** Reps only. A plank is added as reps.
@@ -47,7 +47,7 @@ Not answered yet.
 
 ## Consequences
 
-What waits on it: the sheet "Add exercise" opens, in the proposed section "add an exercise to today's workout" of FNS-004, and the Atlas item `c-workout-add-seconds`. If `2026-12-06-workout-add-exercise-and-own-workouts` is answered with C, this question falls away.
+What waits on it: the sheet "Add exercise" opens, in the proposed section "add an exercise to today's workout" of FNS-004, and the Atlas item `c-workout-add-seconds`. Workout-Q10 B permits adding exercises. Whether to count a timed addition in seconds remains open.
 
 This record does not decide whether he can add an exercise, or whether a timed set gets a timer (FNS-009).
 
