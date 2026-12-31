@@ -283,7 +283,7 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
   // The target may be many lazily built exercises away in either direction.
   // Overlap each viewport so variable-height rows cannot be skipped. Only the
   // label gets a key, keeping all number fields and their controllers intact.
-  _SetTarget? _target;
+  _WorkoutTarget? _target;
   // A lazy viewport can correct its offset during layout as more rows are
   // measured. Only actual scrolls notify the controller. Track those so a
   // user gesture cancels a jump, while a layout correction can settle.
@@ -293,7 +293,7 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
   _FailedSet? _visibleFailure;
 
   void _revealTarget(
-    _SetTarget target,
+    _WorkoutTarget target,
     String sessionId,
     LocalStore store, {
     int? selectedAt,
@@ -322,8 +322,8 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
           session.finished ||
           session.ownerId != store.ownerId)
         return;
-      if (target.lift &&
-          !session.exercises.any((exercise) => exercise.id == target.id)) {
+      if (target.destination != _Destination.set &&
+          !target.hasExerciseIn(session)) {
         return;
       }
       final failure = target.failure;
@@ -336,7 +336,9 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
           checked = session;
         }
       }
-      if (!target.lift && failure == null && !identical(session, checked)) {
+      if (target.destination == _Destination.set &&
+          failure == null &&
+          !identical(session, checked)) {
         // An optional review is navigation to this row, even if it was
         // just completed elsewhere. Never fall back to a similar name.
         final ready = reviewing
@@ -383,7 +385,9 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
                   identical(_target, target) &&
                   identical(ref.read(localStoreProvider), store) &&
                   focus.hasPrimaryFocus &&
-                  marker.attached) {
+                  marker.attached &&
+                  (target.destination != _Destination.rest ||
+                      (_canJump(session) && target.hasExerciseIn(_session!)))) {
                 marker.sendSemanticsEvent(const FocusSemanticEvent());
               }
             });
@@ -391,7 +395,9 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
         }
         return;
       }
-      if (target.lift && forward == null && position.extentBefore > 0) {
+      if (target.destination != _Destination.set &&
+          forward == null &&
+          position.extentBefore > 0) {
         // A lazy viewport can underestimate its end. For an unbuilt lift,
         // start at the known beginning instead of guessing its direction.
         forward = true;
@@ -489,7 +495,7 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
       return;
     }
     FocusManager.instance.primaryFocus?.unfocus();
-    final target = _SetTarget(failure.id, failure: failure);
+    final target = _WorkoutTarget(failure.id, failure: failure);
     final store = widget.store;
     void reveal() {
       if (!identical(_target, target) ||
@@ -518,7 +524,7 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
     final store = widget.store;
     final provider = workoutViewModelProvider(_key);
     int? selectedAt;
-    final id = await showFsDialog<String>(
+    final target = await showFsDialog<_WorkoutTarget>(
       context,
       builder: (_) => Consumer(
         builder: (dialog, dialogRef, _) {
@@ -530,22 +536,24 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
               _shown != session.id ||
               !identical(store, currentStore) ||
               current?.id != session.id ||
+              current?.ownerId != store.ownerId ||
               current?.finished != false) {
             _retireLiftPicker();
             return const SizedBox.shrink();
           }
-          void answer(String? exerciseId) {
+          void answer(_WorkoutTarget? choice) {
             if (dialog.mounted &&
                 ModalRoute.isCurrentOf(dialog) == true &&
                 _canJump(session)) {
-              if (exerciseId != null && _scroll.hasClients) {
+              if (choice != null && !choice.hasExerciseIn(_session!)) return;
+              if (choice != null && _scroll.hasClients) {
                 final position = _scroll.position;
                 // Stop motion already in progress at selection. The reveal
                 // still yields to scrolling that starts after this tap.
                 position.jumpTo(position.pixels);
                 selectedAt = _scrollRevision;
               }
-              Navigator.of(dialog).pop(exerciseId);
+              Navigator.of(dialog).pop(choice);
             }
           }
 
@@ -567,7 +575,21 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
                   title: lifts[i].name,
                   subtitle: 'Lift ${i + 1} of ${lifts.length}',
                   mark: FsRowMark.chevron,
-                  onTap: () => answer(lifts[i].id),
+                  onTap: () => answer(
+                    _WorkoutTarget(lifts[i].id, destination: _Destination.lift),
+                  ),
+                  action: _canFindRest(lifts[i])
+                      ? _FindRest(
+                          exercise: lifts[i],
+                          number: i + 1,
+                          onPressed: () => answer(
+                            _WorkoutTarget(
+                              lifts[i].id,
+                              destination: _Destination.rest,
+                            ),
+                          ),
+                        )
+                      : null,
                 ),
             ],
           );
@@ -576,8 +598,7 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
     );
     _pickingLift = false;
     _liftPickerRoute = null;
-    if (id == null || !_canJump(session)) return;
-    final target = _SetTarget(id, lift: true);
+    if (target == null || !_canJump(session)) return;
     setState(() {
       _afterFeed = null;
       _target = target;
@@ -1455,7 +1476,7 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
         setState(() {
           _busy = false;
           _needsFixing = {for (final fix in check.fixes) fix.setId};
-          _target = issue == null ? null : _SetTarget(issue.setId);
+          _target = issue == null ? null : _WorkoutTarget(issue.setId);
         });
         if (_target case final target?) {
           _revealTarget(target, tappedOn, store, reviewing: !hard);

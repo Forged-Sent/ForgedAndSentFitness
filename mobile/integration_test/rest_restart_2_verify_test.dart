@@ -65,6 +65,21 @@ void main() {
     // included.
     await openTodaysWorkout(tester);
     await pumpUntilFound(tester, workoutClock);
+    // The timer in Go to lift uses that same end. Jumping to it must
+    // neither reset it nor change how the phone alerts him.
+    if (found.exercises.length > 1) {
+      await showAndTap(tester, find.byKey(const ValueKey('fs-go-to-lift')));
+      final timer = find.byKey(
+        ValueKey('fs-jump-rest-${found.exercises.first.id}'),
+      );
+      await pumpUntilFound(tester, timer);
+      await showAndTap(tester, timer);
+      expect(restTime.hitTestable(), findsOneWidget);
+      expect(
+        (await sessionOn(tester, day))!.exercises.first.restEndsAtUtc,
+        ends,
+      );
+    }
     await showOnWorkoutPage(tester, restTime);
     expect(restGoLabel(tester), 'Pause');
     final shown = restLeft(tester);

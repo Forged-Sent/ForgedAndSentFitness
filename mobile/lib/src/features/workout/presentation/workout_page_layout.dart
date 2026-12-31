@@ -273,53 +273,51 @@ class _Notice extends StatelessWidget {
   }
 }
 
-/// A widget that redraws once a second while [running], for a time that
-/// is worked out from stored timestamps and the app's clock.
-class _EverySecond extends ConsumerStatefulWidget {
-  const _EverySecond({required this.running, required this.builder});
+/// A single UI tick for the session clock, rest bars and picker. The
+/// timestamps stay in the session. A changed phone clock can move a rest
+/// back across zero even while nothing in the store has changed.
+final _workoutTime = NotifierProvider.autoDispose<_WorkoutTime, DateTime>(
+  _WorkoutTime.new,
+);
+
+class _WorkoutTime extends Notifier<DateTime> {
+  @override
+  DateTime build() {
+    final clock = ref.watch(clockProvider);
+    final timer = Timer.periodic(const Duration(seconds: 1), (_) {
+      state = clock.now();
+    });
+    ref.onDispose(timer.cancel);
+    return clock.now();
+  }
+}
+
+class _EverySecond extends ConsumerWidget {
+  const _EverySecond({
+    required this.running,
+    required this.builder,
+    this.until,
+  });
 
   final bool running;
+  final DateTime? until;
   final Widget Function(BuildContext context, DateTime now) builder;
 
   @override
-  ConsumerState<_EverySecond> createState() => _EverySecondState();
-}
-
-class _EverySecondState extends ConsumerState<_EverySecond> {
-  Timer? _timer;
-
-  @override
-  void initState() {
-    super.initState();
-    _sync();
-  }
-
-  @override
-  void didUpdateWidget(_EverySecond oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    _sync();
-  }
-
-  void _sync() {
-    if (widget.running && _timer == null) {
-      _timer = Timer.periodic(const Duration(seconds: 1), (_) {
-        if (mounted) setState(() {});
-      });
-    } else if (!widget.running) {
-      _timer?.cancel();
-      _timer = null;
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (running) {
+      final end = until;
+      // Keep the final GO stable. If the clock moves back before the
+      // deadline, the selection changes and this view ticks again.
+      ref.watch(
+        _workoutTime.select(
+          (now) => end != null && !now.isBefore(end) ? end : now,
+        ),
+      );
     }
+    // A newly opened picker can be built between two ticks.
+    return builder(context, ref.watch(clockProvider).now());
   }
-
-  @override
-  void dispose() {
-    _timer?.cancel();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) =>
-      widget.builder(context, ref.watch(clockProvider).now());
 }
 
 /// The workout clock: how long the session has run, from the stored start

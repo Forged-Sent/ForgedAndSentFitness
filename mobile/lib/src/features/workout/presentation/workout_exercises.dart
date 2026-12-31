@@ -238,7 +238,7 @@ class _LiveExercise extends StatelessWidget {
   /// What was logged the last time this movement was done, if ever.
   final LastTime? lastTime;
 
-  final _SetTarget? target;
+  final _WorkoutTarget? target;
   final Set<String> needsFixing;
 
   /// The rows being removed, by set id: they take no typing.
@@ -290,7 +290,8 @@ class _LiveExercise extends StatelessWidget {
     final last = exercise.measure == SetMeasure.reps ? lastTime : null;
 
     return _ExerciseFrame(
-      headingKey: target?.lift == true && target?.id == exercise.id
+      headingKey:
+          target?.destination == _Destination.lift && target?.id == exercise.id
           ? target?.label
           : null,
       name: exercise.name,
@@ -377,7 +378,8 @@ class _LiveExercise extends StatelessWidget {
                       ? target?.failure
                       : null,
                   marker:
-                      target?.lift == false && target?.id == exercise.sets[i].id
+                      target?.destination == _Destination.set &&
+                          target?.id == exercise.sets[i].id
                       ? target?.label
                       : null,
                   exerciseIndex: index,
@@ -477,7 +479,18 @@ class _LiveExercise extends StatelessWidget {
           ),
         ],
         if (exercise.hasRestTimer)
-          _RestBar(index: index, exercise: exercise, model: model, track: track)
+          _RestBar(
+            index: index,
+            exercise: exercise,
+            model: model,
+            track: track,
+            marker:
+                target?.destination == _Destination.rest &&
+                    target?.id == exercise.id &&
+                    _canFindRest(exercise)
+                ? target?.label
+                : null,
+          )
         else ...<Widget>[
           const SizedBox(height: 6),
           Text(
@@ -605,12 +618,20 @@ class _LastTimeLine extends StatelessWidget {
 /// fills once the set is logged. The prototype's `.setrow`.
 typedef _FailedSet = ({String id, String change, int attempt, String label});
 
-class _SetTarget {
-  _SetTarget(this.id, {this.lift = false, this.failure});
-  final bool lift;
+enum _Destination { set, lift, rest }
+
+class _WorkoutTarget {
+  _WorkoutTarget(this.id, {this.destination = _Destination.set, this.failure});
+  final _Destination destination;
   final _FailedSet? failure;
   final String id;
   final GlobalKey label = GlobalKey();
+
+  bool hasExerciseIn(WorkoutSession session) => session.exercises.any(
+    (exercise) =>
+        exercise.id == id &&
+        (destination != _Destination.rest || _canFindRest(exercise)),
+  );
 }
 
 // Use the same focusable row label for Finish and Find set. The marker is
@@ -913,6 +934,49 @@ class _TickRow extends StatelessWidget {
   }
 }
 
+bool _canFindRest(SessionExercise exercise) =>
+    exercise.hasRestTimer &&
+    (exercise.restEndsAtUtc != null || exercise.restPausedSeconds != null);
+
+/// The picker reads the same stored timer as the rest controls. Only this
+/// button ticks. Its identity stays put when the countdown reaches zero.
+class _FindRest extends StatelessWidget {
+  const _FindRest({
+    required this.exercise,
+    required this.number,
+    required this.onPressed,
+  });
+
+  final SessionExercise exercise;
+  final int number;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return _EverySecond(
+      running: exercise.restEndsAtUtc != null,
+      until: exercise.restEndsAtUtc,
+      builder: (context, now) {
+        final rest = exercise.restAt(now.toUtc());
+        final time = minutesAndSeconds(rest.left);
+        final seconds = rest.left == 1 ? '1 second' : '${rest.left} seconds';
+        final (label, state) = rest.over
+            ? ('Rest • GO', 'Rest is over')
+            : rest.paused
+            ? ('Paused $time', 'Paused at $seconds')
+            : ('Rest $time', '$seconds remaining');
+        return FsButton.mini(
+          key: ValueKey('fs-jump-rest-${exercise.id}'),
+          label: label,
+          semanticLabel:
+              'Open rest timer for ${exercise.name}, lift $number. $state',
+          onPressed: onPressed,
+        );
+      },
+    );
+  }
+}
+
 /// The rest timer under an exercise: the time left, 15 seconds less or
 /// more, start or pause, and reset. The prototype's `restBar`.
 ///
@@ -921,6 +985,7 @@ class _TickRow extends StatelessWidget {
 /// makes no sound in this build step.
 class _RestBar extends StatelessWidget {
   const _RestBar({
+    required this.marker,
     required this.index,
     required this.exercise,
     required this.model,
@@ -931,6 +996,27 @@ class _RestBar extends StatelessWidget {
   final SessionExercise exercise;
   final WorkoutViewModel model;
   final void Function(String change, Future<bool> write) track;
+
+  final GlobalKey? marker;
+  Widget _timerLabel(RestState rest, Widget child) {
+    if (marker == null) return child;
+    final value = rest.over
+        ? 'Rest is over'
+        : rest.paused
+        ? 'Rest paused, ${rest.left} seconds'
+        : 'Rest, ${rest.left} seconds';
+    return Focus(
+      debugLabel: 'Selected rest timer',
+      skipTraversal: true,
+      child: Semantics(
+        key: marker,
+        container: true,
+        excludeSemantics: true,
+        label: '${exercise.name}, lift ${index + 1}. $value',
+        child: child,
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -947,6 +1033,7 @@ class _RestBar extends StatelessWidget {
           padding: const EdgeInsets.only(top: 10),
           child: _EverySecond(
             running: exercise.restEndsAtUtc != null,
+            until: exercise.restEndsAtUtc,
             builder: (BuildContext context, DateTime now) {
               final rest = exercise.restAt(now.toUtc());
               final time = rest.over ? 'GO' : minutesAndSeconds(rest.left);
@@ -955,34 +1042,37 @@ class _RestBar extends StatelessWidget {
                 runSpacing: 6,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: <Widget>[
-                  MergeSemantics(
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: <Widget>[
-                        FsLabelCaps(
-                          'Rest',
-                          style: FsText.stat,
-                          color: colors.textMuted,
-                        ),
-                        const SizedBox(width: 8),
-                        ConstrainedBox(
-                          constraints: const BoxConstraints(minWidth: 46),
-                          child: Text(
-                            time,
-                            key: ValueKey<String>('fs-rest-time-$index'),
-                            semanticsLabel: rest.over
-                                ? 'Rest is over'
-                                : '${rest.left} seconds',
-                            style: FsWorkoutText.restTime.copyWith(
-                              color: rest.over
-                                  ? colors.danger
-                                  : rest.running
-                                  ? colors.accent
-                                  : colors.text,
+                  _timerLabel(
+                    rest,
+                    MergeSemantics(
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                          FsLabelCaps(
+                            'Rest',
+                            style: FsText.stat,
+                            color: colors.textMuted,
+                          ),
+                          const SizedBox(width: 8),
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(minWidth: 46),
+                            child: Text(
+                              time,
+                              key: ValueKey<String>('fs-rest-time-$index'),
+                              semanticsLabel: rest.over
+                                  ? 'Rest is over'
+                                  : '${rest.left} seconds',
+                              style: FsWorkoutText.restTime.copyWith(
+                                color: rest.over
+                                    ? colors.danger
+                                    : rest.running
+                                    ? colors.accent
+                                    : colors.text,
+                              ),
                             ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                   FsButton.mini(

@@ -3262,6 +3262,158 @@ void main() {
   });
 
   group('the rest timer', () {
+    testWidgets(
+      'Go to lift tracks running and finished rest without changing it',
+      (tester) async {
+        final app = await pumpApp(tester, clock: TestClock(liftingEvening));
+        await openTodaysWorkout(tester);
+        await startWorkout(tester);
+        final first = (await app.savedSession(
+          tester,
+          _monday,
+        ))!.exercises.first;
+        final go = find.byKey(const ValueKey('fs-go-to-lift'));
+        final jump = find.byKey(ValueKey('fs-jump-rest-${first.id}'));
+        await tapVisible(tester, go);
+        expect(jump, findsNothing);
+        await tapVisible(tester, find.text('CANCEL'));
+        await _tapOnPage(tester, _rest('go', 0));
+        app.clock.time = liftingEvening.add(const Duration(seconds: 45));
+        await tester.pump(const Duration(seconds: 1));
+        await _tapOnPage(tester, _rest('go', 6));
+        await tapVisible(tester, go);
+        expect(jump, findsOneWidget);
+        expect(tester.widget<FsButton>(jump).label, 'Rest 1:15');
+        expect(
+          tester.getSemantics(jump).label,
+          'Open rest timer for ${first.name}, lift 1. 75 seconds remaining',
+        );
+        final focus = Focus.of(
+          tester.element(
+            find.descendant(of: jump, matching: find.byType(Text)),
+          ),
+        );
+        focus.requestFocus();
+        await tester.pumpAndSettle();
+        app.clock.time = liftingEvening.add(const Duration(seconds: 121));
+        await tester.pump(const Duration(seconds: 1));
+        expect(tester.widget<FsButton>(jump).label, 'Rest • GO');
+        expect(
+          tester.getSemantics(jump).label,
+          'Open rest timer for ${first.name}, lift 1. Rest is over',
+        );
+        final completed = tester.widget<FsButton>(jump);
+        await tester.pump(const Duration(seconds: 2));
+        expect(tester.widget<FsButton>(jump), same(completed));
+        // A phone clock correction is not an edit to the timer.
+        app.clock.time = liftingEvening.add(const Duration(seconds: 119));
+        await tester.pump(const Duration(seconds: 1));
+        expect(tester.widget<FsButton>(jump).label, 'Rest 0:01');
+        app.clock.time = liftingEvening.add(const Duration(seconds: 122));
+        await tester.pump(const Duration(seconds: 1));
+        expect(tester.widget<FsButton>(jump).label, 'Rest • GO');
+        expect(focus.hasPrimaryFocus, isTrue);
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.pumpAndSettle();
+        expect(find.byType(FsDialog), findsNothing);
+        expect(_rest('go', 0).hitTestable(), findsOneWidget);
+        expect(_restTime(tester, 0), 'GO');
+        expect(
+          tester
+              .getSemantics(find.byKey(const ValueKey('fs-rest-time-0')))
+              .label,
+          '${first.name}, lift 1. Rest is over',
+        );
+        expect(
+          FocusManager.instance.primaryFocus?.debugLabel,
+          'Selected rest timer',
+        );
+        expect(tester.testTextInput.isVisible, isFalse);
+        final stored = (await app.savedSession(tester, _monday))!.exercises;
+        expect(
+          stored.first.restEndsAtUtc,
+          liftingEvening.toUtc().add(const Duration(seconds: 120)),
+        );
+        expect(
+          stored[6].restEndsAtUtc,
+          liftingEvening.toUtc().add(const Duration(seconds: 105)),
+        );
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'Go to lift releases the rest marker when another view resets the timer',
+      (tester) async {
+        final app = await pumpApp(tester, clock: TestClock(liftingEvening));
+        await openTodaysWorkout(tester);
+        await startWorkout(tester);
+        final first = (await app.savedSession(
+          tester,
+          _monday,
+        ))!.exercises.first;
+        final go = find.byKey(const ValueKey('fs-go-to-lift'));
+        final jump = find.byKey(ValueKey('fs-jump-rest-${first.id}'));
+        await _tapOnPage(tester, _rest('go', 0));
+        await tapVisible(tester, go);
+        expect(jump, findsOneWidget);
+        await tester.tap(jump);
+        await tester.pump();
+        await tester.runAsync(
+          () => app.store.workouts.setRest(
+            first.id,
+            baseSeconds: first.restBaseSeconds,
+          ),
+        );
+        await tester.pumpAndSettle();
+        await showOnWorkoutPage(tester, _rest('go', 0));
+        expect(tester.widget<FsButton>(_rest('go', 0)).label, 'Start');
+        expect(
+          find.byWidgetPredicate(
+            (w) => w is Focus && w.debugLabel == 'Selected rest timer',
+          ),
+          findsNothing,
+        );
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'Go to lift reaches a paused rest at large text and reset removes the shortcut',
+      (tester) async {
+        final app = await pumpApp(tester, clock: TestClock(liftingEvening));
+        await openTodaysWorkout(tester);
+        await startWorkout(tester);
+        final first = (await app.savedSession(
+          tester,
+          _monday,
+        ))!.exercises.first;
+        final go = find.byKey(const ValueKey('fs-go-to-lift'));
+        final jump = find.byKey(ValueKey('fs-jump-rest-${first.id}'));
+        await _tapOnPage(tester, _rest('go', 0));
+        app.clock.time = liftingEvening.add(const Duration(seconds: 30));
+        await _tapOnPage(tester, _rest('go', 0));
+        await showOnWorkoutPage(tester, _rest('go', 6));
+        tester.view.physicalSize = const Size(320, 568);
+        tester.platformDispatcher.textScaleFactorTestValue = 3.12;
+        app.clock.time = liftingEvening.add(const Duration(minutes: 10));
+        await tester.pumpAndSettle();
+        await tapVisible(tester, go);
+        expect(jump, findsOneWidget);
+        expect(tester.widget<FsButton>(jump).label, 'Paused 1:30');
+        await tapVisible(tester, jump);
+        expect(_restTime(tester, 0), '1:30');
+        expect(
+          find.byKey(const ValueKey('fs-rest-time-0')).hitTestable(),
+          findsOneWidget,
+        );
+        expect(tester.widget<FsButton>(_rest('go', 0)).label, 'Resume');
+        await _tapOnPage(tester, _rest('reset', 0));
+        await tapVisible(tester, go);
+        expect(jump, findsNothing);
+        expect(tester.takeException(), isNull);
+      },
+    );
     testWidgets('counts down from the rest the prescription writes', (
       tester,
     ) async {
