@@ -64,6 +64,17 @@ void main() {
     ]);
   });
 
+  test('pending a decision, holds cannot inherit reps or vice versa', () {
+    expect(ids(groups('Leg Press'))['No Cable or Machine'], <String>[
+      'Goblet Squat',
+      'Split Squat',
+      'Sumo Squat',
+    ]);
+    final pallof = ids(groups('Pallof Press'))['No Cable or Machine'] ?? [];
+    expect(pallof, isNot(contains('Plank')));
+    expect(pallof, isNot(contains('Side Plank')));
+  });
+
   test('no body area and no discomfort is ever a reason', () {
     final titles = <String>{
       for (final movement in swapAlternates.keys)

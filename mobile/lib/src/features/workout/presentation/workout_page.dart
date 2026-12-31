@@ -751,7 +751,8 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
     }
     if (hasAlternates(
       exercise.movementId,
-      without: notOffered(library, session),
+      measure: exercise.measure,
+      without: notOffered(library, session, exercise),
     )) {
       return true;
     }

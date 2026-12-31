@@ -318,6 +318,7 @@ class MemoryWorkoutRepository implements WorkoutRepository {
       final found = session.exercises.where((e) => e.id == exerciseId);
       if (found.isEmpty) continue;
       if (!found.first.canSwap ||
+          !canKeepPrescription(found.first.measure, lift.movementId) ||
           session.exercises.any(
             (e) => e.id != exerciseId && e.movementId == lift.movementId,
           )) {

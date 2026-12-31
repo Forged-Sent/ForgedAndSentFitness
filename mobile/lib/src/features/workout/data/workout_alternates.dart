@@ -1,3 +1,4 @@
+import '../domain/prescription.dart';
 import '../domain/workout_swap.dart';
 import 'seed_alternates.dart';
 import 'workout_library.dart';
@@ -22,9 +23,17 @@ const Map<String, (List<String> words, String? setup)> _missing =
 
 /// Whether the seed lists any alternate for [movementId] that is not in
 /// [without], under missing equipment or low impact.
-bool hasAlternates(String movementId, {required Set<String> without}) =>
+bool hasAlternates(
+  String movementId, {
+  required Set<String> without,
+  SetMeasure measure = SetMeasure.reps,
+}) =>
+    canKeepPrescription(measure, movementId) &&
     (swapAlternates[movementId] ?? const <String, List<String>>{}).values.any(
-      (List<String> ids) => ids.any((String id) => !without.contains(id)),
+      (List<String> ids) => ids.any(
+        (String id) =>
+            !without.contains(id) && canKeepPrescription(measure, id),
+      ),
     );
 
 /// What he can pick in place of [movementId]: the seed's alternates under
@@ -36,14 +45,16 @@ List<SwapGroup> alternatesFor(
   String movementId,
   String equipment, {
   required Set<String> without,
+  SetMeasure measure = SetMeasure.reps,
 }) {
+  if (!canKeepPrescription(measure, movementId)) return const <SwapGroup>[];
   final listed = swapAlternates[movementId];
   if (listed == null) return const <SwapGroup>[];
   final groups = <SwapGroup>[];
   for (final (reason, note) in swapReasons) {
     final lifts = <SwapLift>[];
     for (final id in listed[reason] ?? const <String>[]) {
-      if (without.contains(id)) continue;
+      if (without.contains(id) || !canKeepPrescription(measure, id)) continue;
       final lift = _liftFor(library, id, equipment, reason);
       if (lift != null) lifts.add(lift);
     }
@@ -70,4 +81,24 @@ SwapLift? _liftFor(
     name: library.nameFor(id, setup),
     weightMode: library.weightModeOf(id, setup),
   );
+}
+
+/// Every same-unit replacement that can follow [original], including a
+/// second swap. A planned lift is reserved for its own exercise and can
+/// never be an intermediate step. The seed contains cycles.
+Set<String> swapDestinations(String original, Set<String> reserved) {
+  final pending = <String>[original];
+  final result = <String>{};
+  while (pending.isNotEmpty) {
+    final groups = swapAlternates[pending.removeLast()];
+    if (groups == null) continue;
+    for (final id in groups.values.expand((ids) => ids)) {
+      if (!reserved.contains(id) &&
+          repSwapMovements.contains(id) &&
+          result.add(id)) {
+        pending.add(id);
+      }
+    }
+  }
+  return result;
 }

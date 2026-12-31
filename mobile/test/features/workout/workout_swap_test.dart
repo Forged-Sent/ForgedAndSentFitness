@@ -16,7 +16,7 @@ import 'package:forged_and_sent/src/features/workout/domain/workout_session.dart
 import 'package:forged_and_sent/src/features/workout/presentation/swap_dialog.dart';
 import 'package:forged_and_sent/src/features/workout/presentation/workout_page.dart';
 import 'package:forged_and_sent/src/features/workout/presentation/workout_view_model.dart'
-    show backToThePlan, notOffered, storedPlanProvider;
+    show backToThePlan, notOffered, plannedLiftOf, storedPlanProvider;
 
 import '../../support/event_ids.dart';
 import '../../support/fs_test_support.dart';
@@ -301,6 +301,56 @@ void main() {
         planned.map((e) => (e.movementId, e.name, e.prescription)),
       );
     });
+
+    testWidgets(
+      'two swaps with the same prescription keep their originals after reorder and restart',
+      (tester) async {
+        var app = await started(tester);
+        final plan = (await app.savedSession(tester, _monday))!.exercises;
+        expect(plan[1].prescription, plan[2].prescription);
+        for (final (place, option) in [(1, 1), (2, 0)]) {
+          await _tapOnPage(tester, _alt(place));
+          await tester.ensureVisible(_option(0, option));
+          await tester.tap(_option(0, option));
+          await tester.pumpAndSettle();
+        }
+        await _tapOnPage(
+          tester,
+          find.byKey(const ValueKey<String>('fs-reorder-exercises')),
+        );
+        final next = find.byKey(const ValueKey<String>('fs-order-1'));
+        await showOnWorkoutPage(tester, next);
+        await tester.timedDrag(
+          find.byKey(const ValueKey<String>('fs-order-handle-0')),
+          Offset(0, tester.getSize(next).height * 0.75),
+          const Duration(milliseconds: 600),
+        );
+        await tester.pumpAndSettle();
+        await _tapOnPage(
+          tester,
+          find.byKey(const ValueKey<String>('fs-reorder-done')),
+        );
+        app = await relaunchApp(tester, app);
+        await openTodaysWorkout(tester);
+        final saved = (await app.savedSession(tester, _monday))!;
+        expect(saved.exercises.first.movementId, 'Push-Up');
+        expect(saved.exercises[2].movementId, 'Dumbbell Row');
+        for (final (place, original) in [(0, 1), (2, 2)]) {
+          await _tapOnPage(tester, _alt(place));
+          expect(find.text(backToThePlan.toUpperCase()), findsOneWidget);
+          expect(
+            tester.widget<FsButton>(_option(0, 0)).label,
+            plan[original].name,
+          );
+          await tester.ensureVisible(_option(0, 0));
+          await tester.tap(_option(0, 0));
+          await tester.pumpAndSettle();
+        }
+        final back = (await app.savedSession(tester, _monday))!.exercises;
+        expect(back.first.movementId, 'Dumbbell Bench Press');
+        expect(back[2].movementId, 'Barbell Row');
+      },
+    );
 
     testWidgets(
       'a swap in flight follows the exercise through a reorder and relaunch',
@@ -698,6 +748,51 @@ void main() {
     });
 
     test(
+      'a second swap cannot make two possible originals indistinguishable',
+      () async {
+        final library = loadBundledWorkoutLibrary();
+        final day = library.days.firstWhere((d) => d.day == 90);
+        final workouts = MemoryWorkoutRepository(MemoryDayRepository());
+        final session = await workouts.seedSession(
+          NewSession(
+            id: 'd90',
+            ownerId: 'local-test',
+            program: WorkoutLibrary.program,
+            planDay: day.day,
+            planWeek: day.week,
+            title: day.title,
+            sessionType: day.sessionType,
+            minutes: day.minutes,
+            startedAt: liftingEvening,
+            seen: nothingSeen,
+            finishEventId: eid('d90-finish'),
+            exercises: [
+              for (final (i, e) in day.exercises.indexed)
+                exercise(
+                  'e$i',
+                  position: i,
+                  movementId: e.movementId == 'Pull-Up'
+                      ? 'Inverted Row'
+                      : e.movementId,
+                  prescription: e.prescription,
+                ),
+            ],
+          ),
+        );
+        final row = session.exercises.firstWhere(
+          (e) => e.movementId == 'Barbell Row',
+        );
+        final other = session.exercises.firstWhere(
+          (e) => e.movementId == 'Inverted Row',
+        );
+        expect(plannedLiftOf(library, session, other), 'Pull-Up');
+        final blocked = notOffered(library, session, row);
+        expect(blocked, contains('Dumbbell Row'));
+        expect(blocked, isNot(contains('Chest-Supported Row')));
+      },
+    );
+
+    test(
       'on day 57 Triceps Kickback has Dips among its alternates: with the '
       'plan\'s Dips swapped out, Dips is still kept for its own place',
       () async {
@@ -780,7 +875,14 @@ void main() {
                   'e$i',
                   position: i,
                   movementId: e.movementId,
-                  name: e.movementId,
+                  name: library.nameFor(
+                    e.movementId,
+                    WorkoutPlan.defaultEquipment,
+                  ),
+                  weightMode: library.weightModeOf(
+                    e.movementId,
+                    WorkoutPlan.defaultEquipment,
+                  ),
                   prescription: e.prescription,
                 ),
             ],
@@ -852,6 +954,30 @@ void main() {
       expect(finished.movementId, 'Back Squat');
       expect(finished.sets.first.reps, 5);
       expect(finished.sets.first.weightLb, 135);
+    });
+
+    testWidgets('a changed equipment setup cannot change a started workout', (
+      tester,
+    ) async {
+      final app = await started(tester);
+      final before = await _first(tester, app);
+      final store = app.store.workouts;
+      final plan = (await store.readPlan(app.ownerId))!;
+      await store.savePlan(
+        app.ownerId,
+        plan.copyWith(equipment: 'Bodyweight Only'),
+      );
+      await tester.pumpAndSettle();
+      await _tapOnPage(tester, _alt(0));
+      expect(
+        find.byKey(const ValueKey<String>('fs-swap-unavailable')),
+        findsOneWidget,
+      );
+      await tester.tap(_keep);
+      await tester.pumpAndSettle();
+      final after = await _first(tester, app);
+      expect((after.name, after.weightMode), (before.name, before.weightMode));
+      expect(repsField(0, 0), findsOneWidget);
     });
 
     testWidgets('if the plan cannot be read the list says so, and nothing '

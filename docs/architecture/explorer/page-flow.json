@@ -911,6 +911,23 @@
       ]
     },
     {
+      "id": "swap-equipment-source",
+      "type": "decision",
+      "label": "Which equipment the swap list uses after the workout starts",
+      "waitingOn": "maintainer-decision",
+      "detail": "Keep the equipment at the start of the workout or read the current plan.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-30-swap-equipment-source.md",
+      "family": "Workout area (FNS-004 sections, FNS-020): questions open in the proposal",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-30-swap-equipment-source.md"
+        }
+      ]
+    },
+    {
       "id": "swap-reps-and-time",
       "type": "decision",
       "label": "What a swapped lift's sets ask for when one is done for reps and the other for time",
@@ -4259,6 +4276,7 @@
           "state": "built",
           "blockedBy": [
             "c-workout-swaps",
+            "swap-equipment-source",
             "swap-reps-and-time"
           ],
           "note": "Choice A of the record, decided on 2026-12-26. The line \"Swapped from ...\" is not built.",

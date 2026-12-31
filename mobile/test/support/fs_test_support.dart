@@ -177,6 +177,13 @@ class TestWorkoutRepository extends MemoryWorkoutRepository {
   bool failPlanReads = false;
 
   @override
+  Future<WorkoutPlan?> readPlan(String ownerId) async {
+    if (failPlanReads) throw StateError('The test refused this read.');
+    await planGate?.future;
+    return super.readPlan(ownerId);
+  }
+
+  @override
   Stream<WorkoutPlan?> watchPlan(String ownerId) => failPlanReads
       ? Stream<WorkoutPlan?>.error(StateError('The test refused this read.'))
       : super.watchPlan(ownerId).asyncMap((WorkoutPlan? plan) async {

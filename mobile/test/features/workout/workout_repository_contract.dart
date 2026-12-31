@@ -2216,6 +2216,32 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
     Future<bool> swap(String exerciseId, SwapLift lift) =>
         workouts.swapExercise(exerciseId, lift, newId: () => 'new-${made++}');
 
+    test(
+      'a stale picker cannot replace reps with a hold or seconds with reps',
+      () async {
+        await workouts.startSession(
+          newSession('s1', DateTime(2026, 11, 9, 18)),
+        );
+        final before = (await session(nov9))!;
+        const hold = SwapLift(
+          movementId: 'Wall Sit',
+          name: 'Wall Sit',
+          weightMode: WeightMode.none,
+        );
+        expect(await swap('s1-squat', hold), isFalse);
+        expect(await swap('s1-plank', goblet), isFalse);
+        final after = (await session(nov9))!;
+        expect(
+          after.exercises.map((e) => e.movementId),
+          before.exercises.map((e) => e.movementId),
+        );
+        expect(
+          after.exercises.expand((e) => e.sets.map((s) => s.id)),
+          before.exercises.expand((e) => e.sets.map((s) => s.id)),
+        );
+      },
+    );
+
     test('puts the new movement in its place and keeps the rest of the row, '
         'and nothing else in the session changes', () async {
       await workouts.startSession(

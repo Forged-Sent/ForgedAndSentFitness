@@ -9,6 +9,7 @@ import '../../../core/date_text.dart';
 import '../../../core/event_id.dart';
 import '../../../core/local_date.dart';
 import '../application/rest_alert_keeper.dart';
+import '../data/seed_alternates.dart' show swapAlternates;
 import '../data/workout_alternates.dart';
 import '../data/workout_library.dart';
 import '../data/workout_repository.dart';
@@ -1139,25 +1140,31 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
     WorkoutSession session,
     SessionExercise exercise,
   ) async {
-    // Listened to while it is waited for: a provider nobody listens to is
-    // paused, and one still loading would then never answer. Not through
-    // [ref], whose listeners go when this is built again, as after "Add set".
-    final listening = ref.container.listen(storedPlanProvider, (_, _) {});
-    final WorkoutLibrary library;
-    final WorkoutPlan? plan;
-    try {
-      // Waited for together, so a failure of either is answered here, and not
-      // for long: a plan that cannot be read is tried again for a while before
-      // it is given up, and he has tapped a button.
-      (library, plan) = await (
-        ref.read(workoutLibraryProvider.future),
-        // As it is stored: reading it here never makes him one.
-        ref.read(storedPlanProvider.future),
-      ).wait.timeout(const Duration(seconds: 3));
-    } finally {
-      listening.close();
-    }
+    // A paused plan provider may still expose the previous equipment.
+    // Read the store once. Reading here never creates a plan.
+    final store = ref.read(localStoreProvider);
+    const limit = Duration(seconds: 3);
+    final (library, plan) = await (
+      ref.read(workoutLibraryProvider.future).timeout(limit),
+      store.workouts.readPlan(store.ownerId).timeout(limit),
+    ).wait;
     final equipment = plan?.equipment ?? WorkoutPlan.defaultEquipment;
+    // A changed plan must not reinterpret a started workout. Check only
+    // lifts still on the plan: a swap can deliberately use other equipment.
+    // The handling of a mismatch waits on 2026-12-30-swap-equipment-source.
+    final plannedIds = <String>{
+      for (final day in library.days)
+        if (day.day == session.planDay)
+          for (final e in day.exercises) e.movementId,
+    };
+    for (final e in session.exercises) {
+      if (!plannedIds.contains(e.movementId)) continue;
+      if (library.nameFor(e.movementId, equipment) != e.name ||
+          (e.measure != SetMeasure.tick &&
+              library.weightModeOf(e.movementId, equipment) != e.weightMode)) {
+        throw StateError('Equipment differs from the started workout');
+      }
+    }
     final planned = plannedLiftOf(library, session, exercise);
     return <SwapGroup>[
       if (planned != null)
@@ -1176,7 +1183,8 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
         library,
         exercise.movementId,
         equipment,
-        without: notOffered(library, session),
+        measure: exercise.measure,
+        without: notOffered(library, session, exercise),
       ),
     ];
   }
@@ -1195,6 +1203,7 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
     final store = ref.read(localStoreProvider);
     final writes = _writes;
     final newId = ref.read(eventIdProvider);
+    final library = ref.read(workoutLibraryProvider).value;
     final sessionId = state.value?.session?.id;
     SwapPick pick(SwapState state) => SwapPick(
       sessionId: sessionId,
@@ -1213,7 +1222,12 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
           .expand((SessionExercise e) => e.sets)
           .any((SessionSet set) => SetChange.of(set.id).any(failed.contains));
       // Null where the exercise's workout is gone.
-      if (kept ?? true) return;
+      if (now == null || library == null || (kept ?? true)) return;
+      // A pick on another row can have reached the store since this list
+      // opened. Do not lose either way back to the plan.
+      if (lift.movementId != plannedLiftOf(library, now, exercise) &&
+          notOffered(library, now, exercise).contains(lift.movementId))
+        return;
       swapped = await store.workouts.swapExercise(
         exercise.id,
         lift,
@@ -1444,48 +1458,100 @@ const String backToThePlan = 'Today\u2019s plan';
 /// in it twice, and those the program has on its plan day, also one he has
 /// swapped out. Each of those has its own place, which can then always get
 /// it back.
-Set<String> notOffered(WorkoutLibrary? library, WorkoutSession session) =>
-    <String>{
-      ...session.movementIds,
-      if (library != null && session.program == WorkoutLibrary.program)
-        for (final workout in library.days)
-          if (workout.day == session.planDay)
-            for (final planned in workout.exercises) planned.movementId,
-    };
+Set<String> notOffered(
+  WorkoutLibrary? library,
+  WorkoutSession session, [
+  SessionExercise? exercise,
+]) {
+  final blocked = session.movementIds;
+  if (library == null || session.program != WorkoutLibrary.program) {
+    return blocked;
+  }
+  for (final workout in library.days) {
+    if (workout.day != session.planDay) continue;
+    blocked.addAll(workout.exercises.map((e) => e.movementId));
+    if (exercise == null) break;
+    // Until the original-movement column is available, hold only a
+    // combination that would make two missing originals indistinguishable.
+    final options = swapAlternates[exercise.movementId];
+    if (options != null) {
+      for (final id in options.values.expand((ids) => ids)) {
+        if (!blocked.contains(id) &&
+            canKeepPrescription(exercise.measure, id) &&
+            _original(workout, session, exercise, id) == null) {
+          blocked.add(id);
+        }
+      }
+    }
+    break;
+  }
+  return blocked;
+}
 
-/// The movement the plan has where [exercise] stands now, if he swapped it
-/// in and the plan's own is not in the session; else null.
-///
-/// The session does not keep which lift was swapped, so it is worked out
-/// from the bundled program: a lift of the session's plan day that the
-/// session no longer holds and that was prescribed in the very words this
-/// exercise still carries. Where more than one fits, it is the one at this
-/// exercise's place; where none of them is, nothing is offered rather than
-/// another exercise's lift.
+/// Reconstruct the original from immutable prescription text and the
+/// seed's permitted replacements. Never use a mutable display position.
 String? plannedLiftOf(
   WorkoutLibrary library,
   WorkoutSession session,
   SessionExercise exercise,
 ) {
-  if (session.program != WorkoutLibrary.program) return null;
-  final held = session.movementIds;
+  if (session.program != WorkoutLibrary.program ||
+      exercise.measure != SetMeasure.reps)
+    return null;
   for (final workout in library.days) {
-    if (workout.day != session.planDay) continue;
-    final planned = workout.exercises;
-    if (planned.any((e) => e.movementId == exercise.movementId)) return null;
-    bool fits(PlannedExercise e) =>
-        !held.contains(e.movementId) && e.prescription == exercise.prescription;
-    final fitting = planned.where(fits).toList();
-    if (fitting.length == 1) return fitting.single.movementId;
-    final place = exercise.position;
-    return place < planned.length && fits(planned[place])
-        ? planned[place].movementId
-        : null;
+    if (workout.day == session.planDay) {
+      return _original(workout, session, exercise, exercise.movementId);
+    }
   }
   return null;
 }
 
-/// What is stored for one rest timer.
+/// Match each substituted row to a different missing lift. Repeatedly
+/// remove a forced match from the remaining rows. A tie is not evidence:
+/// return nothing if any row in this prescription group is ambiguous.
+String? _original(
+  PlannedWorkout workout,
+  WorkoutSession session,
+  SessionExercise exercise,
+  String replacement,
+) {
+  final reserved = {for (final e in workout.exercises) e.movementId};
+  if (reserved.contains(replacement)) return null;
+  final rows = {
+    for (final row in session.exercises)
+      if (row.prescription == exercise.prescription)
+        row.id: row.id == exercise.id ? replacement : row.movementId,
+  };
+  final reachable = {
+    for (final e in workout.exercises)
+      if (e.prescription == exercise.prescription &&
+          !rows.containsValue(e.movementId))
+        e.movementId: swapDestinations(e.movementId, reserved),
+  };
+  final choices = {
+    for (final row in rows.entries)
+      if (!reserved.contains(row.value))
+        row.key: {
+          for (final e in reachable.entries)
+            if (e.value.contains(row.value)) e.key,
+        },
+  };
+  String? original;
+  while (choices.isNotEmpty) {
+    final certain = choices.entries
+        .where((e) => e.value.length == 1)
+        .firstOrNull;
+    if (certain == null) return null;
+    final lift = certain.value.single;
+    if (certain.key == exercise.id) original = lift;
+    choices.remove(certain.key);
+    for (final options in choices.values) {
+      options.remove(lift);
+    }
+  }
+  return original;
+}
+
 class _Rest {
   const _Rest({required this.base, this.endsAtUtc, this.pausedSeconds});
 

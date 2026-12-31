@@ -447,7 +447,12 @@ class DriftWorkoutRepository implements WorkoutRepository {
   }) {
     return _db.transaction(() async {
       final exercise = await _exerciseInOpenSession(exerciseId);
-      if (exercise == null) return false;
+      if (exercise == null ||
+          !canKeepPrescription(
+            SetMeasure.values.byName(exercise.measure),
+            lift.movementId,
+          ))
+        return false;
       final entered =
           await (_db.select(_db.workoutSets)
                 ..where(
