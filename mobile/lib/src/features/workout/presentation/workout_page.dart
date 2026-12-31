@@ -1675,7 +1675,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
 /// A finished workout: when it was finished, what was done, and every
 /// logged set as text. Nothing here can be edited. The prototype's
 /// `drawLockedSummary`, without its PR count and share button, which are
-/// later build steps, and without warm-up sets, which are not logged.
+/// later build steps. Warm-ups retain their W labels.
 ///
 /// Its one button opens a new journal entry about the workout (record
 /// `2026-12-06-journal-write-about-a-workout`, choice A). It changes
@@ -1870,7 +1870,8 @@ class _SummaryExercise extends StatelessWidget {
       final set = exercise.sets[i];
       if (!exercise.isLogged(set)) {
         final notCounted = _notCounted(set);
-        if (notCounted != null) lines.add(('Set ${i + 1}', notCounted, false));
+        if (notCounted != null)
+          lines.add((exercise.labelOf(set), notCounted, false));
         continue;
       }
       final String value;
@@ -1902,7 +1903,7 @@ class _SummaryExercise extends StatelessWidget {
             value = '${set.reps} reps (bodyweight)';
           }
       }
-      lines.add(('Set ${i + 1}', value, true));
+      lines.add((exercise.labelOf(set), value, true));
     }
 
     return DecoratedBox(

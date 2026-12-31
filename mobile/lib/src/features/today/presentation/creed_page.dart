@@ -213,7 +213,10 @@ class _CreedPageState extends ConsumerState<CreedPage> {
         ),
       ];
     } else {
-      final creed = _stored ?? stored.value;
+      // Older versions accepted invisible characters as a sentence.
+      // Offer to write one without silently changing the saved value.
+      final saved = _stored ?? stored.value;
+      final creed = saved != null && Creed.isBlank(saved) ? null : saved;
       body = creed == null || _changing
           ? _writing(colors, isNew: creed == null)
           : _reading(colors, creed, view, dayFailed: today.hasError);

@@ -5,11 +5,24 @@ abstract final class Creed {
   /// code units.
   static const int maxLength = 80;
 
+  /// Whole strings that show nothing: blank space and format-only characters
+  /// (zero-width space, joiners, direction marks, soft hyphen, fillers,
+  /// variation selectors, byte order mark). A joiner next to a visible
+  /// character is not matched, so emoji sequences and non-English writing
+  /// are untouched.
+  static final RegExp _blank = RegExp(
+    r'^[\s\u00AD\u034F\u061C\u115F\u1160\u17B4\u17B5\u180B-\u180F\u200B-\u200F\u202A-\u202E\u2060-\u206F\u3164\uFE00-\uFE0F\uFEFF\uFFA0]*$',
+  );
+
+  static bool isBlank(String text) => _blank.hasMatch(text);
+
   /// The sentence as it is kept: on one line, without blank space around
   /// it. Null when nothing is written or it is too long.
   static String? clean(String typed) {
     final text = typed.trim().replaceAll(RegExp(r'\s+'), ' ');
-    if (text.isEmpty || text.length > maxLength) return null;
+    if (text.length > maxLength || isBlank(text)) {
+      return null;
+    }
     return text;
   }
 }

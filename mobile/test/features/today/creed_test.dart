@@ -141,6 +141,28 @@ void main() {
     expect(Creed.clean('a' * 81), isNull);
   });
 
+  test('a sentence of only invisible format characters is not a creed, and '
+      'visible words, emoji and other scripts are kept as written', () {
+    expect(Creed.clean('\u200B'), isNull);
+    expect(Creed.clean(' \u200B\u200B \n'), isNull);
+    expect(Creed.clean('\u200B\u200C\u200D\u200E\u200F'), isNull);
+    expect(Creed.clean('\u2060\uFEFF\u00AD\u034F\u3164\uFE0F'), isNull);
+    expect(Creed.clean('\u200B' * 5), isNull);
+    const family = '\u{1F468}\u200D\u{1F469}\u200D\u{1F467}';
+    expect(Creed.clean(family), family);
+    expect(
+      Creed.clean('  $family  Stand\u200Bfirm '),
+      '$family Stand\u200Bfirm',
+    );
+    expect(Creed.clean('\u200BLead\u200B'), '\u200BLead\u200B');
+    // Persian writing keeps its zero-width non-joiner.
+    const persian = '\u0645\u06CC\u200C\u062E\u0648\u0627\u0647\u0645';
+    expect(Creed.clean(persian), persian);
+    // The length rule is unchanged.
+    expect(Creed.clean('a' * 80), 'a' * 80);
+    expect(Creed.clean('a' * 81), isNull);
+  });
+
   testWidgets('the first time the box opens a place to write it; written, it '
       'is there to read, and nothing is checked yet', (tester) async {
     final app = await _withCreed(tester, settings: _Settings());
@@ -214,6 +236,17 @@ void main() {
       (await app.savedDay(tester, _today)).isDone(DayItems.creed),
       isFalse,
     );
+  });
+
+  testWidgets('an invisible stored sentence offers the editor without an '
+      'automatic write or a completion action', (tester) async {
+    final settings = _Settings(creed: '\u200B');
+    await _withCreed(tester, settings: settings);
+    await _open(tester);
+    expect(_box, findsOneWidget);
+    expect(_key('complete'), findsNothing);
+    expect(settings.attempts, isZero);
+    expect(await tester.runAsync(() => settings.watchCreed().first), '\u200B');
   });
 
   testWidgets('the sentence is not on Today', (tester) async {
@@ -530,6 +563,59 @@ void main() {
       await app.savedEvents(tester, _today.addDays(1), DayItems.creed),
       isEmpty,
     );
+  });
+
+  testWidgets('a sentence of only zero-width spaces is refused with the same '
+      'line as an empty one, and his old creed is kept', (tester) async {
+    final settings = _Settings(creed: _creed);
+    final app = await _withCreed(tester, settings: settings);
+    await _open(tester);
+    await tapVisible(tester, _key('change'));
+    await typeInto(tester, _box, '\u200B\u200B\u200B');
+    await tapVisible(tester, _key('save'));
+    expect(_message(tester), CreedText.empty);
+    expect(settings.attempts, 0);
+    expect(
+      await tester.runAsync(() => app.store.settings.watchCreed().first),
+      _creed,
+    );
+    await tapVisible(tester, _key('cancel'));
+    expect(tester.widget<Text>(_key('words')).data, '“$_creed”');
+
+    // The first time, too: nothing is stored and the box stays open.
+    final fresh = _Settings();
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpAndSettle();
+    final app2 = await _withCreed(tester, settings: fresh);
+    await _open(tester);
+    await typeInto(tester, _box, '\u200B');
+    await tapVisible(tester, _key('save'));
+    expect(_message(tester), CreedText.empty);
+    expect(fresh.attempts, 0);
+    expect(
+      await tester.runAsync(() => app2.store.settings.watchCreed().first),
+      isNull,
+    );
+    expect(_box, findsOneWidget);
+  });
+
+  testWidgets('an emoji sequence with joiners is saved as written and is there '
+      'when the page is opened again', (tester) async {
+    const family = '\u{1F468}\u200D\u{1F469}\u200D\u{1F467}';
+    const words = '$family Stand firm';
+    final settings = _Settings();
+    final app = await _withCreed(tester, settings: settings);
+    await _open(tester);
+    await typeInto(tester, _box, words);
+    await tapVisible(tester, _key('save'));
+    expect(tester.widget<Text>(_key('words')).data, '“$words”');
+    expect(
+      await tester.runAsync(() => app.store.settings.watchCreed().first),
+      words,
+    );
+    await tapVisible(tester, _key('complete'));
+    await _open(tester);
+    expect(tester.widget<Text>(_key('words')).data, '“$words”');
   });
 
   testWidgets('the box stops at eighty as the rule counts them, so what it '
