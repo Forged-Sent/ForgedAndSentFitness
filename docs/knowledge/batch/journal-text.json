@@ -1,0 +1,6 @@
+{
+  "row": "Journal editor and page",
+  "change": "Review saved journal text on the device from the journal page, independent of the selected prayer filter.",
+  "evidence": "mobile/lib/src/features/journal/presentation/journal_page.dart and mobile/test/features/journal/journal_text_review_test.dart cover lazy review, owner isolation, failure, retry, live deletion, system Back and larger text. 271 focused checks and analysis passed. The restart test also opens the text after relaunch. Physical devices and export are NOT VERIFIED.",
+  "next": "Check the private review on physical phones. The file export and handoff remain blocked on the share mechanism decision."
+}

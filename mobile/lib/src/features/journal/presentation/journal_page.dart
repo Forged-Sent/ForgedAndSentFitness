@@ -71,6 +71,7 @@ class JournalPage extends ConsumerStatefulWidget {
 
 class _JournalPageState extends ConsumerState<JournalPage> {
   _JournalView _view = _JournalView.entries;
+  bool _reviewing = false;
   LocalStore? _store;
   _PrayerUpdate? _pending;
   bool get _prayerBusy => _pending != null;
@@ -160,11 +161,19 @@ class _JournalPageState extends ConsumerState<JournalPage> {
     if (!identical(_store, store)) {
       _store = store;
       _view = _JournalView.entries;
+      _reviewing = false;
       _pending = null;
       _retry = _undo = null;
       _message = null;
     }
     final colors = FsColors.of(context);
+    if (_reviewing) {
+      return _JournalTextReview(
+        key: ObjectKey(store),
+        store: store,
+        onClose: () => setState(() => _reviewing = false),
+      );
+    }
     final entries = ref.watch(journalEntriesProvider);
     final durable = ref.watch(journalDurableProvider);
     final today = ref.watch(todayDateProvider);
@@ -306,10 +315,189 @@ class _JournalPageState extends ConsumerState<JournalPage> {
                   ),
                 ),
               ],
+              const SizedBox(height: FsSpacing.block),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: FsButton.ghost(
+                  key: const ValueKey<String>('fs-journal-review-text'),
+                  label: 'Review journal text',
+                  onPressed: () => setState(() => _reviewing = true),
+                ),
+              ),
             ],
           ),
         ),
       ],
+    );
+  }
+}
+
+/// A fresh subscription for the active store, with no copied file or handoff.
+class _JournalTextReview extends StatefulWidget {
+  const _JournalTextReview({
+    super.key,
+    required this.store,
+    required this.onClose,
+  });
+
+  final LocalStore store;
+  final VoidCallback onClose;
+
+  @override
+  State<_JournalTextReview> createState() => _JournalTextReviewState();
+}
+
+class _JournalTextReviewState extends State<_JournalTextReview> {
+  late Stream<List<JournalEntry>> _entries = widget.store.journal.watchEntries(
+    widget.store.ownerId,
+  );
+  int _generation = 0;
+
+  void _retry() => setState(() {
+    _generation++;
+    _entries = widget.store.journal.watchEntries(widget.store.ownerId);
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = FsColors.of(context);
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) widget.onClose();
+      },
+      child: StreamBuilder<List<JournalEntry>>(
+        key: ValueKey(_generation),
+        stream: _entries,
+        builder: (context, snapshot) {
+          final failed =
+              snapshot.hasError ||
+              snapshot.connectionState == ConnectionState.done;
+          final loading =
+              snapshot.connectionState == ConnectionState.waiting ||
+              !snapshot.hasData;
+          final entries = failed || loading
+              ? <JournalEntry>[]
+              : (snapshot.data!
+                    .where((entry) => entry.ownerId == widget.store.ownerId)
+                    .toList()
+                  ..sort((a, b) {
+                    final time = a.createdAtUtc.compareTo(b.createdAtUtc);
+                    return time != 0 ? time : a.id.compareTo(b.id);
+                  }));
+          return CustomScrollView(
+            key: const ValueKey<String>('fs-journal-text-review'),
+            slivers: [
+              SliverPadding(
+                padding: const EdgeInsets.all(FsSpacing.page),
+                sliver: SliverToBoxAdapter(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      FsPageBar(
+                        onBack: widget.onClose,
+                        trailing: 'Journal text',
+                      ),
+                      const SizedBox(height: FsSpacing.block),
+                      Semantics(
+                        header: true,
+                        child: Text(
+                          'Private journal review',
+                          style: FsText.sectionTitle.copyWith(
+                            color: colors.text,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        'This is a private on-device review. A text file would be unprotected.',
+                        style: FsText.bodySmall.copyWith(
+                          color: colors.textMuted,
+                        ),
+                      ),
+                      const SizedBox(height: FsSpacing.block),
+                      if (!widget.store.journal.durable)
+                        Text(
+                          journalNotSavedNotice,
+                          style: FsText.bodySmall.copyWith(
+                            color: colors.danger,
+                          ),
+                        ),
+                      if (failed) ...[
+                        const Text('Could not load journal text.'),
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: FsButton.ghost(
+                            label: 'Try again',
+                            onPressed: _retry,
+                          ),
+                        ),
+                      ] else if (loading)
+                        const Text('Loading journal text…')
+                      else if (entries.isEmpty)
+                        const Text('No saved entries yet.'),
+                    ],
+                  ),
+                ),
+              ),
+              SliverPadding(
+                padding: const EdgeInsets.symmetric(horizontal: FsSpacing.page),
+                sliver: SliverList(
+                  delegate: SliverChildBuilderDelegate((context, index) {
+                    final entry = entries[index];
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          '${shortDate(entry.day)}, ${entry.day.year} · ${clockTime(entry.createdAtLocal)}',
+                          style: FsText.heroSubtitle.copyWith(
+                            color: colors.highlight,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        if (entry.prompt.isNotEmpty) ...[
+                          Text(
+                            entry.prompt,
+                            style: FsText.bodySmall.copyWith(
+                              color: colors.textMuted,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                        ],
+                        if (entry.tags.isNotEmpty)
+                          Text(
+                            'Tags: ${entry.tags.map((tag) => tag.label).join(', ')}',
+                            style: FsText.bodySmall.copyWith(
+                              color: colors.textMuted,
+                            ),
+                          ),
+                        Text(
+                          entry.text,
+                          style: FsText.body.copyWith(color: colors.text),
+                        ),
+                        if (index + 1 < entries.length)
+                          Divider(
+                            height: FsSpacing.block * 1.5,
+                            color: colors.hairline,
+                          ),
+                      ],
+                    );
+                  }, childCount: entries.length),
+                ),
+              ),
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.all(FsSpacing.page),
+                  child: FsButton.ghost(
+                    label: 'Close',
+                    onPressed: widget.onClose,
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
     );
   }
 }
