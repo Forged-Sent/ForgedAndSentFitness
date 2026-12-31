@@ -59,6 +59,23 @@ void _expectDraftKept(WidgetTester tester) {
 void main() {
   setUpAll(loadAppFonts);
 
+  testWidgets('asking for the tab he is on says so and loses nothing', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+
+    await _askAndGo(tester, 'today', 'today');
+
+    expect(find.byType(TodayPage), findsOneWidget);
+    expect(find.text(helpAlreadyHereNotice('Today')), findsOneWidget);
+
+    // Asked again with the notice still up: no second notice is layered.
+    await _askAndGo(tester, 'today', 'today');
+    expect(find.byType(TodayPage), findsOneWidget);
+    expect(find.byType(SnackBar), findsOneWidget);
+    await _waitOutNotice(tester);
+  });
+
   testWidgets('from Train, a page asked for under Today never replaces an '
       'entry left open there', (tester) async {
     await pumpApp(tester);

@@ -63,17 +63,11 @@ void _goTo(BuildContext context, HelpDestination destination) {
       shell.route.branches[index].navigatorKey.currentState?.canPop() ?? false;
   if (keptPage) {
     shell.goBranch(index);
-    final messenger = ScaffoldMessenger.maybeOf(context);
-    if (messenger != null) {
-      final notice = helpKeptPageNotice(tab.label);
-      // The tab bar is drawn inside the shell's body, so the notice floats
-      // above it instead of covering the tabs.
-      final bottom =
-          FsSizes.tabBar +
-          MediaQueryData.fromView(View.of(context)).padding.bottom +
-          12;
-      _showKeptPageNotice(messenger, notice, bottom);
-    }
+    _notify(context, helpKeptPageNotice(tab.label));
+  } else if (isTabRoot && index == shell.currentIndex) {
+    // He asked for the tab he is on. Nothing changes, so say so.
+    shell.goBranch(index);
+    _notify(context, helpAlreadyHereNotice(tab.label));
   } else if (isTabRoot) {
     shell.goBranch(index);
   } else {
@@ -109,3 +103,19 @@ void _showKeptPageNotice(
 String helpKeptPageNotice(String tabLabel) =>
     'Your open $tabLabel page is kept as you left it. '
     'Close it to open another.';
+
+/// What the help search says when he asks for the page of the tab he is
+/// already on, at its first page.
+String helpAlreadyHereNotice(String tabLabel) =>
+    'You are already on $tabLabel.';
+
+/// Shows [notice] above the tab bar, once while it is visible or queued.
+void _notify(BuildContext context, String notice) {
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  if (messenger == null) return;
+  final bottom =
+      FsSizes.tabBar +
+      MediaQueryData.fromView(View.of(context)).padding.bottom +
+      12;
+  _showKeptPageNotice(messenger, notice, bottom);
+}

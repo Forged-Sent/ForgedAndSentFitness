@@ -8,9 +8,9 @@ source_ref: claude/contract-help
 source_sha: 4f26f6e301be26dc37a7162fbe8d34181a47e719
 approved_by: none
 test_plan: help sheet widget tests for each built page (opens, reads by screen reader, closes with back and Escape), search tests (a word finds its page, nothing found says so, a destination that is not built is never offered), take me there opens the right page, header button tests on every tab, text scale 1.3 and 390 by 844 golden images in dark and light, the pen opening a new journal entry from each page that draws it, and if a tour is chosen then offered once at the end of setup, not offered again after Finish or Skip, and shown again from Settings
-verified_tests: none
-implementation_paths: none
-verification: none
+verified_tests: mobile/test/features/help/search_status_test.dart, mobile/test/features/help/help_search_test.dart, mobile/test/features/help/help_search_page_test.dart, mobile/test/features/help/help_search_routing_test.dart
+implementation_paths: mobile/lib/src/features/help, mobile/lib/src/app/help_search_launcher.dart, mobile/lib/src/app/forged_sent_app.dart, mobile/lib/src/design/fs_hero_header.dart
+verification: Windows Flutter rule and widget tests for search and navigation. Phone runs and real screen readers remain unverified.
 ---
 
 # Help, Ask and the header buttons
@@ -21,7 +21,7 @@ This contract covers the Atlas item `c-help`: the round search and help buttons 
 
 ## What is already decided
 
-- **Q1** (the [Decisions page](../../reviews/2026-11-10-prototype-to-flutter/01-DECISIONS.md)): v254 for layout and navigation. The round header buttons are part of that layout, and the shell already draws them (`mobile/lib/src/app/shell_destinations.dart`); all but two do nothing yet.
+- **Q1** (the [Decisions page](../../reviews/2026-11-10-prototype-to-flutter/01-DECISIONS.md)): v254 for layout and navigation. The round header buttons are part of that layout, and the shell already draws them (`mobile/lib/src/app/shell_destinations.dart`); the search button opens local help. Today’s profile and pen shortcuts keep their existing actions.
 - **Q5**: show boxes and streak, hide point values until S4. Help text follows it: it states no point value while points are hidden.
 - **Q6**: the streak is consecutive days with the devotional done. Help that explains the streak says so.
 - **The maintainer's decision of 2026-11-30 (D3):** the prototype shows what the finished app contains; how it behaves is decided only by a record or an approved contract. So the tour and Ask are in the finished app's inventory; whether each is in the first release, and what it does there, is asked below.
@@ -81,12 +81,12 @@ The tour still needs a decision. Search is independent of the tour.
 
 - Source of the inventory: the Atlas screen `help` and the items blocked by `c-help` in `docs/architecture/explorer/page-flow.json`; the parity row "Help and Ask"; `docs/reviews/2026-11-10-prototype-to-flutter/06-SCREENS-AND-UI.md` ("Proposed `HelpSheet`, `/ask`"; acceptance "Each page's help opens and deep-links").
 - The header delegates search to `mobile/lib/src/app/help_search_launcher.dart`. The plain-language catalog and matching rules are in `mobile/lib/src/features/help/domain/`. The tests in `mobile/test/features/help/` exercise ranking, navigation, screen reader labels and preservation of unsaved drafts.
-- NOT VERIFIED: nothing here is built or run.
+- The Windows tests exercise the real routes and preserve open drafts. Android and iOS device behavior and spoken output remain **NOT VERIFIED**.
 
-## Tasks (once approved)
+## Tasks and scope
 
 1. A help sheet component and its bundled content for the pages that are built: Today, the reading, the journal, Train, the workout page and Settings; widget and golden tests.
 2. Wire each page's help button; hide the button on a page with no help yet. Wire the pen on every page that draws it to a new journal entry, with a test per page.
-3. The search, as record `2026-12-05-help-search-button` is answered.
+3. The local search and destination buttons are implemented under [Help-Q1 A](../../decisions/2026-12-05-help-search-button.md).
 4. The tour, as record `2026-12-05-help-tour` is answered, after setup exists.
 5. Update the parity row, this contract's status fields and the Atlas items in the same pull request as each step.

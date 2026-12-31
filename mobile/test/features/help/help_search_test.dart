@@ -8,6 +8,20 @@ List<String> _ids(String query) => <String>[
 ];
 
 void main() {
+  test('bundled answers state only what the app does', () {
+    String answer(String id) =>
+        helpTopics.firstWhere((HelpTopic topic) => topic.id == id).answer;
+
+    expect(answer('today'), contains('rest day'));
+    expect(answer('rest-timer'), contains('does not start it'));
+    expect(answer('rest-timer'), contains('superset'));
+    expect(answer('finish-workout'), contains('earlier day'));
+    expect(answer('journal'), isNot(contains('only you')));
+    expect(answer('journal'), contains('Your journal is private.'));
+    expect(answer('journal'), isNot(contains(RegExp(r'backup|server'))));
+    expect(answer('devotional'), contains('ESV when it is available'));
+  });
+
   test('rest timer finds the rest timer first', () {
     expect(_ids('rest timer').first, 'rest-timer');
     expect(_ids('Rest-Timer!').first, 'rest-timer');

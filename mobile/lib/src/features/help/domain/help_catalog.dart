@@ -13,7 +13,9 @@ const List<HelpTopic> helpTopics = <HelpTopic>[
     answer:
         'Today shows the date, your streak, a progress ring and the day’s '
         'boxes. Open the devotional box to read, and the workout box to go '
-        'to Train. The workout box checks itself when you finish a workout.',
+        'to Train. The workout box checks itself when you finish the workout '
+        'planned for that day. An optional extra workout done on a rest day '
+        'does not check it.',
     place: 'Today',
     destination: HelpDestination.today,
     keywords: <String>[
@@ -32,8 +34,9 @@ const List<HelpTopic> helpTopics = <HelpTopic>[
     title: 'Today’s reading',
     answer:
         'Open the devotional box on Today for the day’s reading. Read it in '
-        'the BSB or the ESV, open it in prayer, reflect and write it down. '
-        'Scroll to the bottom to say Amen.',
+        'the BSB, or choose the ESV when it is available. Writing under it '
+        'is optional. '
+        'Scroll to the bottom to say Amen, which checks the devotional box.',
     place: 'Today’s reading',
     destination: HelpDestination.devotional,
     keywords: <String>[
@@ -55,9 +58,8 @@ const List<HelpTopic> helpTopics = <HelpTopic>[
     id: 'journal',
     title: 'My journal',
     answer:
-        'Your journal is private: only you can read it, it is not sent to '
-        'any server, and it is never scored. Find it on the Walk tab, in '
-        'Settings, or from a reading.',
+        'Your journal is private. Find it on the Walk tab, in Settings, '
+        'or by writing under a reading.',
     place: 'My journal',
     destination: HelpDestination.journal,
     keywords: <String>[
@@ -74,8 +76,9 @@ const List<HelpTopic> helpTopics = <HelpTopic>[
     id: 'new-entry',
     title: 'Write a journal entry',
     answer:
-        'Tap New entry in My journal, or the pen in Today’s header, to '
-        'write. You can also write about a finished workout from its page.',
+        'Tap New entry in My journal, or the journal button in Today’s header, '
+        'to write. You can also write about a finished workout from its '
+        'summary.',
     place: 'A new journal entry',
     destination: HelpDestination.newJournalEntry,
     keywords: <String>['journal', 'new', 'entry', 'write', 'pen', 'notes'],
@@ -84,9 +87,11 @@ const List<HelpTopic> helpTopics = <HelpTopic>[
     id: 'rest-timer',
     title: 'Rest timer',
     answer:
-        'Each exercise on a workout page has its own rest timer. Log a set, '
-        'then rest. If this app may send notifications on your phone, it '
-        'alerts you when the rest is over.',
+        'Most exercises on a workout page have a rest timer. Tap Start when '
+        'you begin resting. Logging a set does not start it. The first '
+        'exercise of a superset has no rest timer. If you allow this app’s '
+        'notifications on your phone, it can alert you when a running rest '
+        'is over.',
     place: 'Train',
     destination: HelpDestination.train,
     keywords: <String>[
@@ -103,7 +108,7 @@ const List<HelpTopic> helpTopics = <HelpTopic>[
     id: 'train',
     title: 'Train',
     answer:
-        'Train shows today’s session and your week, Monday to Sunday. Open '
+        'Train shows today’s workout and your week. Open '
         'a day to see its workout and log your sets.',
     place: 'Train',
     destination: HelpDestination.train,
@@ -123,9 +128,10 @@ const List<HelpTopic> helpTopics = <HelpTopic>[
     id: 'finish-workout',
     title: 'Finish or discard a workout',
     answer:
-        'Tap Finish workout on the workout page when you are done. A '
-        'workout still in progress shows a card on Train with Finish now '
-        'and Discard. Discard asks you first.',
+        'Tap Finish workout on the workout page when you are done. A workout '
+        'from an earlier day that was never finished shows a Workout in '
+        'progress card on Train with Finish now and Discard. Discard asks you '
+        'first.',
     place: 'Train',
     destination: HelpDestination.train,
     keywords: <String>[

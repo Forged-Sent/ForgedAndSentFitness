@@ -18,6 +18,20 @@ final Finder _query = find.byKey(HelpSearchPage.queryKey);
 /// The "Take me there" buttons. The button draws its label in capitals.
 final Finder _goButtons = find.text('TAKE ME THERE');
 
+bool _keyStarts(Widget widget, String prefix) {
+  final key = widget.key;
+  return key is ValueKey<String> && key.value.startsWith(prefix);
+}
+
+/// Every answer card and every go button, found by key so that a change of
+/// capitalisation in a label cannot hide one.
+final Finder _answerCards = find.byWidgetPredicate(
+  (Widget widget) => _keyStarts(widget, 'fs-help-answer-'),
+);
+final Finder _goKeys = find.byWidgetPredicate(
+  (Widget widget) => _keyStarts(widget, 'fs-help-go-'),
+);
+
 Future<void> _open(WidgetTester tester) async {
   await tester.tap(heroButton(FsHeroActionKind.search));
   await tester.pumpAndSettle();
@@ -153,7 +167,8 @@ void main() {
     await _ask(tester, 'xyzzy');
     expect(_goButtons, findsNothing);
     expect(find.byKey(HelpSearchPage.noneKey), findsOneWidget);
-    expect(find.text('Take me there'), findsNothing);
+    expect(_answerCards, findsNothing);
+    expect(_goKeys, findsNothing);
 
     await _ask(tester, '   ');
     expect(find.byKey(HelpSearchPage.noneKey), findsNothing);
@@ -164,16 +179,23 @@ void main() {
 
     await _ask(tester, '');
     expect(_goButtons, findsNothing);
-    expect(find.text('Take me there'), findsNothing);
+    expect(_answerCards, findsNothing);
+    expect(_goKeys, findsNothing);
   });
 
-  testWidgets('no more than six answers are shown', (tester) async {
-    await pumpApp(tester);
+  testWidgets('a broad word shows only its real answers', (tester) async {
+    // Give every answer room to mount in the lazy list before counting.
+    await pumpApp(tester, size: const Size(390, 1800));
     await _open(tester);
-    await _ask(tester, 'e');
     await _ask(tester, 'workout');
-    expect(_goButtons, findsAtLeastNWidgets(1));
-    expect(_goButtons.evaluate().length, lessThanOrEqualTo(6));
+    // Few real answers match, so this checks the page shows exactly what the
+    // search finds. The six-answer cap is proved in the domain test.
+    final real = HelpSearch.search('workout');
+    expect(real, isNotEmpty);
+    expect(_answerCards, findsNWidgets(real.length));
+    expect(_goKeys, findsNWidgets(real.length));
+    expect(_goButtons, findsNWidgets(real.length));
+    expect(real.length, lessThanOrEqualTo(HelpSearch.maxResults));
   });
 
   testWidgets('system Back closes, and the next opening is empty', (

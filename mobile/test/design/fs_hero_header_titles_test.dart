@@ -118,6 +118,52 @@ void _expectWholeWords(
 void main() {
   setUpAll(loadAppFonts);
 
+  testWidgets('visible hero actions have 48 point tap targets', (tester) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final tapped = <FsHeroActionKind>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: FsTheme.dark,
+        home: FsHeroActionScope(
+          onSearch: (_) => tapped.add(FsHeroActionKind.search),
+          child: Scaffold(
+            body: FsHeroHeader(
+              title: 'Today',
+              kicker: 'Kicker',
+              actions: [
+                const FsHeroAction(FsHeroActionKind.search, label: 'Search'),
+                for (final kind in FsHeroActionKind.values.skip(1))
+                  FsHeroAction(
+                    kind,
+                    label: kind.name,
+                    onPressed: () => tapped.add(kind),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    final semantics = tester.ensureSemantics();
+    try {
+      expect(tester, meetsGuideline(androidTapTargetGuideline));
+      for (final kind in FsHeroActionKind.values) {
+        final target = find.byKey(ValueKey<String>('fs-hero-${kind.name}'));
+        final rect = tester.getRect(target);
+        await tester.tapAt(rect.topLeft + const Offset(1, 1));
+        expect(tapped.last, kind);
+        await tester.tapAt(rect.bottomRight - const Offset(1, 1));
+        expect(tapped.last, kind);
+      }
+      expect(tapped, hasLength(FsHeroActionKind.values.length * 2));
+      expect(tester.takeException(), isNull);
+    } finally {
+      semantics.dispose();
+    }
+  });
+
   for (final (phone, size) in _phones) {
     for (final (title, large) in _titles) {
       testWidgets('"$title" stays in whole words at 3.12 times on $phone', (
