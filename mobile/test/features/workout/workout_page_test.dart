@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:forged_and_sent/src/app/local_store.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
 import 'package:flutter_test/flutter_test.dart';
@@ -28,6 +31,26 @@ import '../../support/event_ids.dart';
 import '../../support/fs_test_support.dart';
 import 'workout_repository_contract.dart'
     show AskedOfAWeek, exercise, newSession;
+
+class _SlowSessionFeed extends TestWorkoutRepository {
+  _SlowSessionFeed(super.days);
+
+  Completer<void>? pending;
+
+  Stream<WorkoutSession?> _lag(Stream<WorkoutSession?> source) =>
+      source.asyncMap((session) async {
+        await pending?.future;
+        return session;
+      });
+
+  @override
+  Stream<WorkoutSession?> watchSession(String ownerId, LocalDate day) =>
+      _lag(super.watchSession(ownerId, day));
+
+  @override
+  Stream<WorkoutSession?> watchSessionById(String sessionId) =>
+      _lag(super.watchSessionById(sessionId));
+}
 
 const LocalDate _monday = LocalDate(2026, 11, 9);
 
@@ -3379,6 +3402,322 @@ void main() {
       );
       expect((app.store.days as TestDayRepository).saveAttempts, 1);
     });
+
+    testWidgets(
+      'Fix it reveals the first required field without opening the keyboard',
+      (tester) async {
+        final app = await pumpApp(tester, clock: TestClock(liftingEvening));
+        await openTodaysWorkout(tester);
+        await startWorkout(tester);
+        await typeNumber(tester, repsField(0, 0), '5');
+        await typeNumber(tester, repsField(0, 1), '8');
+        await _tapOnPage(tester, finishWorkoutButton);
+        expect(weightField(0, 0).hitTestable(), findsNothing);
+        await tester.tap(find.byKey(const ValueKey<String>('fs-finish-fix')));
+        await tester.pumpAndSettle();
+
+        expect(weightField(0, 0).hitTestable(), findsOneWidget);
+        expect(tester.widget<FsNumberField>(weightField(0, 0)).invalid, isTrue);
+        expect(tester.widget<FsNumberField>(weightField(0, 1)).invalid, isTrue);
+        expect(tester.testTextInput.isVisible, isFalse);
+        final saved = (await app.savedSession(tester, _monday))!;
+        expect(saved.finished, isFalse);
+        expect(saved.exercises.first.sets.first.weightLb, isNull);
+        expect(saved.exercises.first.sets.first.reps, 5);
+      },
+    );
+
+    testWidgets('dismissing a required correction keeps Finish in view', (
+      tester,
+    ) async {
+      final app = await pumpApp(tester, clock: TestClock(liftingEvening));
+      await openTodaysWorkout(tester);
+      await startWorkout(tester);
+      await typeNumber(tester, repsField(0, 0), '5');
+      await _tapOnPage(tester, finishWorkoutButton);
+      expect(find.text('FIX THIS SET FIRST'), findsOneWidget);
+      await systemBack(tester);
+      await tester.pumpAndSettle();
+      expect(finishWorkoutButton.hitTestable(), findsOneWidget);
+      expect(weightField(0, 0).hitTestable(), findsNothing);
+      expect((await app.savedSession(tester, _monday))!.finished, isFalse);
+    });
+
+    testWidgets(
+      'Fix it reveals the warm-up and then the superset at large text',
+      (tester) async {
+        final app = await pumpApp(
+          tester,
+          clock: TestClock(liftingEvening),
+          size: const Size(375, 667),
+          textScale: 3.12,
+        );
+        await openTodaysWorkout(tester);
+        await showOnWorkoutPage(tester, startWorkoutButton);
+        await startWorkout(tester);
+        await _tapOnPage(
+          tester,
+          find.byKey(const ValueKey<String>('fs-warm-up-0')),
+        );
+        await typeNumber(tester, repsField(0, 0), '4');
+        await typeNumber(tester, repsField(5, 0), '10');
+
+        for (final (exercise, weight) in [(0, '45'), (5, '20')]) {
+          // At 3.12× this workout exceeds the default test scroll limit.
+          await tester.scrollUntilVisible(
+            finishWorkoutButton,
+            380,
+            scrollable: workoutScrollable,
+            maxScrolls: 120,
+          );
+          await tapVisible(tester, finishWorkoutButton);
+          await tapVisible(
+            tester,
+            find.byKey(const ValueKey<String>('fs-finish-fix')),
+          );
+          final target = weightField(exercise, 0);
+          expect(target.hitTestable(), findsOneWidget);
+          expect(tester.widget<FsNumberField>(target).invalid, isTrue);
+          expect(tester.testTextInput.isVisible, isFalse);
+          await typeNumber(tester, target, weight);
+        }
+        final session = (await app.savedSession(tester, _monday))!;
+        expect(session.exercises.first.sets.first.isWarmUp, isTrue);
+        expect(session.exercises.first.sets.first.weightLb, 45);
+        expect(session.exercises[5].sets.first.weightLb, 20);
+        expect(session.finished, isFalse);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets('Fix it does not override a user who takes over the scroll', (
+      tester,
+    ) async {
+      await pumpApp(tester, clock: TestClock(liftingEvening));
+      await openTodaysWorkout(tester);
+      await startWorkout(tester);
+      await typeNumber(tester, repsField(0, 0), '6');
+      await _tapOnPage(tester, finishWorkoutButton);
+      await tester.tap(find.byKey(const ValueKey<String>('fs-finish-fix')));
+      await tester.pump();
+      final position = tester
+          .state<ScrollableState>(workoutScrollable)
+          .position;
+      expect(position.extentBefore, greaterThan(100));
+      position.jumpTo(position.pixels - 80);
+      final desired = position.pixels;
+      await tester.pumpAndSettle();
+      expect(position.pixels, closeTo(desired, 1));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets(
+      'leaving during Fix it cancels the reveal when the app returns',
+      (tester) async {
+        await pumpApp(tester, clock: TestClock(liftingEvening));
+        await openTodaysWorkout(tester);
+        await startWorkout(tester);
+        await typeNumber(tester, repsField(0, 0), '5');
+        await _tapOnPage(tester, finishWorkoutButton);
+        await tester.tap(find.byKey(const ValueKey<String>('fs-finish-fix')));
+        await tester.pump();
+        final position = tester
+            .state<ScrollableState>(workoutScrollable)
+            .position;
+        final before = position.pixels;
+        expect(position.extentBefore, greaterThan(100));
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.inactive,
+        );
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        );
+        await tester.pumpAndSettle();
+        expect(position.pixels, closeTo(before, 1));
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets('Fix it can seek the other side after the workout moved', (
+      tester,
+    ) async {
+      await pumpApp(
+        tester,
+        clock: TestClock(liftingEvening),
+        size: const Size(375, 667),
+        textScale: 2,
+      );
+      await openTodaysWorkout(tester);
+      await showOnWorkoutPage(tester, startWorkoutButton);
+      await startWorkout(tester);
+      await typeNumber(tester, repsField(0, 0), '5');
+      final position = tester
+          .state<ScrollableState>(workoutScrollable)
+          .position;
+      await _tapOnPage(tester, finishWorkoutButton);
+      // A slow read can finish after he has left the end of the list.
+      position.jumpTo(position.maxScrollExtent * .38);
+      await tester.pumpAndSettle();
+      expect(position.extentBefore, lessThan(position.extentAfter));
+      expect(weightField(0, 0), findsNothing);
+      await tapVisible(
+        tester,
+        find.byKey(const ValueKey<String>('fs-finish-fix')),
+      );
+      expect(weightField(0, 0).hitTestable(), findsOneWidget);
+    });
+
+    testWidgets(
+      'a retained Finish action cannot open a question in another store',
+      (tester) async {
+        final first = testStore();
+        final second = testStore();
+        await tester.runAsync(() async {
+          for (final store in [first, second]) {
+            await store.workouts.seedSession(
+              newSession('same', liftingEvening, owner: store.ownerId),
+            );
+          }
+        });
+        await pumpApp(tester, store: first, clock: TestClock(liftingEvening));
+        await openTodaysWorkout(tester);
+        await showOnWorkoutPage(tester, finishWorkoutButton);
+        final stale = tester.widget<FsButton>(finishWorkoutButton).onPressed!;
+        final replacement = await pumpApp(
+          tester,
+          store: second,
+          clock: TestClock(liftingEvening),
+        );
+        await showOnWorkoutPage(tester, finishWorkoutButton);
+        stale();
+        await tester.pumpAndSettle();
+        expect(find.byType(FsDialog), findsNothing);
+        expect(
+          (await replacement.savedSession(tester, _monday))!.finished,
+          isFalse,
+        );
+        expect(await replacement.savedDoneDays(tester), isEmpty);
+        await _tapOnPage(tester, finishWorkoutButton);
+        expect(find.byType(FsDialog), findsOneWidget);
+      },
+    );
+
+    testWidgets('old workout disappears while the next store is loading', (
+      tester,
+    ) async {
+      final first = testStore();
+      await pumpApp(tester, store: first, clock: TestClock(liftingEvening));
+      await openTodaysWorkout(tester);
+      await startWorkout(tester);
+      await typeNumber(tester, repsField(0, 0), '9');
+      expect(weightField(0, 0), findsOneWidget);
+      final days = TestDayRepository();
+      final second = testStore(days: days);
+      final slow = _SlowSessionFeed(days)..pending = Completer<void>();
+      await pumpApp(
+        tester,
+        store: LocalStore(
+          ownerId: second.ownerId,
+          days: days,
+          workouts: slow,
+          journal: second.journal,
+          settings: second.settings,
+          close: second.close,
+        ),
+        clock: TestClock(liftingEvening),
+      );
+      expect(weightField(0, 0), findsNothing);
+      expect(find.text('9'), findsNothing);
+      slow.pending!.complete();
+      slow.pending = null;
+      await tester.pumpAndSettle();
+      expect(startWorkoutButton, findsOneWidget);
+    });
+
+    for (final leave in [false, true]) {
+      testWidgets(
+        'Fix it follows a stored edit ahead of the workout feed (left screen: $leave)',
+        (tester) async {
+          final days = TestDayRepository();
+          final slow = _SlowSessionFeed(days);
+          final first = testStore(days: days);
+          final app = await pumpApp(
+            tester,
+            store: LocalStore(
+              ownerId: first.ownerId,
+              days: days,
+              workouts: slow,
+              journal: first.journal,
+              settings: first.settings,
+              close: first.close,
+            ),
+            clock: TestClock(liftingEvening),
+          );
+          await openTodaysWorkout(tester);
+          await startWorkout(tester);
+          slow.pending = Completer<void>();
+          await typeNumber(tester, repsField(0, 0), '5');
+          await _tapOnPage(tester, finishWorkoutButton);
+          expect(weightField(0, 0).hitTestable(), findsNothing);
+          await tester.tap(find.byKey(const ValueKey<String>('fs-finish-fix')));
+          await tester.pumpAndSettle();
+          if (leave) {
+            await openTab(tester, 'Today');
+            await openTab(tester, 'Train');
+            expect(finishWorkoutButton.hitTestable(), findsOneWidget);
+          }
+          slow.pending!.complete();
+          slow.pending = null;
+          await tester.pumpAndSettle();
+          if (leave) {
+            expect(finishWorkoutButton.hitTestable(), findsOneWidget);
+            expect(weightField(0, 0).hitTestable(), findsNothing);
+          } else {
+            expect(weightField(0, 0).hitTestable(), findsOneWidget);
+            expect(
+              tester.widget<FsNumberField>(weightField(0, 0)).invalid,
+              isTrue,
+            );
+          }
+          expect(tester.testTextInput.isVisible, isFalse);
+          expect((await app.savedSession(tester, _monday))!.finished, isFalse);
+        },
+      );
+    }
+
+    for (final correction in [true, false]) {
+      testWidgets(
+        'Finish question is removed when another store opens the same workout ID (correction: $correction)',
+        (tester) async {
+          final first = testStore();
+          final second = testStore();
+          await tester.runAsync(() async {
+            for (final store in [first, second]) {
+              await store.workouts.seedSession(
+                newSession('same', liftingEvening, owner: store.ownerId),
+              );
+            }
+            if (correction) await first.workouts.setReps('same-squat-s0', 5);
+          });
+          await pumpApp(tester, store: first, clock: TestClock(liftingEvening));
+          await openTodaysWorkout(tester);
+          await _tapOnPage(tester, finishWorkoutButton);
+          expect(find.byType(FsDialog), findsOneWidget);
+          final replacement = await pumpApp(
+            tester,
+            store: second,
+            clock: TestClock(liftingEvening),
+          );
+          expect(find.byType(FsDialog), findsNothing);
+          expect(
+            (await replacement.savedSession(tester, _monday))!.finished,
+            isFalse,
+          );
+          expect(await replacement.savedDoneDays(tester), isEmpty);
+          expect(tester.takeException(), isNull);
+        },
+      );
+    }
 
     testWidgets('a set with reps and no weight has to be fixed first', (
       tester,

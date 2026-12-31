@@ -519,6 +519,7 @@ void main() {
       );
       expect(find.byType(FsDialog), findsNothing);
       expect(find.byType(WorkoutPage), findsOneWidget);
+      expect(weightField(0, 0).hitTestable(), findsOneWidget);
       expect(lockedSummary, findsNothing);
       expect((await app.savedSession(tester, _monday))!.finished, isFalse);
       expect(await app.savedDoneDays(tester), isEmpty);

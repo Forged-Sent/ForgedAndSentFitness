@@ -201,6 +201,7 @@ class _LiveExercise extends StatelessWidget {
     required this.index,
     required this.exercise,
     required this.lastTime,
+    required this.target,
     required this.needsFixing,
     this.supersetLabel,
     required this.removing,
@@ -226,6 +227,7 @@ class _LiveExercise extends StatelessWidget {
   /// What was logged the last time this movement was done, if ever.
   final LastTime? lastTime;
 
+  final _SetTarget? target;
   final Set<String> needsFixing;
 
   /// The rows being removed, by set id: they take no typing.
@@ -349,6 +351,9 @@ class _LiveExercise extends StatelessWidget {
                 // keyboard focus and no screen-reader action.
                 removing: removing.contains(exercise.sets[i].id),
                 child: _SetRow(
+                  marker: target?.id == exercise.sets[i].id
+                      ? target?.label
+                      : null,
                   exerciseIndex: index,
                   setIndex: i,
                   exercise: exercise,
@@ -572,8 +577,15 @@ class _LastTimeLine extends StatelessWidget {
 /// One set: its number with last time's value under it, a box for reps or
 /// seconds, a box for the weight where the lift takes one, and a mark that
 /// fills once the set is logged. The prototype's `.setrow`.
+class _SetTarget {
+  _SetTarget(this.id);
+  final String id;
+  final GlobalKey label = GlobalKey();
+}
+
 class _SetRow extends StatelessWidget {
   const _SetRow({
+    required this.marker,
     required this.exerciseIndex,
     required this.setIndex,
     required this.exercise,
@@ -592,6 +604,7 @@ class _SetRow extends StatelessWidget {
   /// The same set the last time this movement was done.
   final LastSet? previous;
 
+  final GlobalKey? marker;
   final bool needsFixing;
   final ValueChanged<double?> onReps;
   final ValueChanged<double?> onWeight;
@@ -611,6 +624,7 @@ class _SetRow extends StatelessWidget {
       child: Row(
         children: <Widget>[
           SizedBox(
+            key: marker,
             width: _labelWidth,
             // The set's number and last time's value are one stop for a
             // screen reader; the two boxes after it name the set again.
