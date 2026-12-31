@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../app/local_store.dart';
 
 import '../../../design/fs_button.dart';
 import '../../../design/fs_colors.dart';
@@ -12,14 +15,40 @@ import '../../devotional/presentation/verse_in_two_translations.dart';
 /// once, when the dialog has come up whole.
 Future<void> showFullDayDialog(
   BuildContext context, {
+  required LocalStore store,
   required String line,
   required Devotional? verse,
   required VoidCallback onShown,
-}) => showFsDialog<void>(
-  context,
-  builder: (BuildContext context) =>
-      _FullDayDialog(line: line, verse: verse, onShown: onShown),
-);
+}) {
+  // Keep listening through the exit animation, after the dialog's Future
+  // has resolved. A replacement invalidates this offer even if A returns.
+  var obsolete = false;
+  return showFsDialog<void>(
+    context,
+    builder: (context) => Consumer(
+      builder: (context, ref, child) {
+        void retire() {
+          if (obsolete) return;
+          obsolete = true;
+          final route = ModalRoute.of(context);
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (route != null && route.isActive) {
+              route.navigator?.removeRoute(route);
+            }
+          });
+        }
+
+        ref.listen(localStoreProvider, (_, next) {
+          if (!identical(store, next)) retire();
+        });
+        if (!identical(store, ref.watch(localStoreProvider))) retire();
+        return obsolete
+            ? const SizedBox.shrink()
+            : _FullDayDialog(line: line, verse: verse, onShown: onShown);
+      },
+    ),
+  );
+}
 
 class _FullDayDialog extends StatefulWidget {
   const _FullDayDialog({

@@ -2,12 +2,15 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:forged_and_sent/src/app/local_store.dart';
 import 'package:forged_and_sent/src/core/date_text.dart';
 import 'package:forged_and_sent/src/core/local_date.dart';
 import 'package:forged_and_sent/src/design/fs_box_row.dart';
+import 'package:forged_and_sent/src/design/fs_button.dart';
 import 'package:forged_and_sent/src/design/fs_hero_header.dart';
 import 'package:forged_and_sent/src/design/fs_progress_ring.dart';
 import 'package:forged_and_sent/src/features/devotional/presentation/devotional_page.dart';
+import 'package:forged_and_sent/src/features/settings/data/settings_repository.dart';
 import 'package:forged_and_sent/src/features/today/domain/completion_event.dart';
 import 'package:forged_and_sent/src/features/today/presentation/today_page.dart';
 import 'package:forged_and_sent/src/features/workout/domain/workout_plan.dart';
@@ -30,10 +33,166 @@ FsBoxRow _row(WidgetTester tester, String id) =>
 FsProgressRing _ring(WidgetTester tester) =>
     tester.widget<FsProgressRing>(find.byType(FsProgressRing));
 
+class _HeldTodayRepository extends TestDayRepository {
+  final ready = Completer<void>();
+  bool fail = false;
+
+  @override
+  Stream<DayRecord> watchDay(String ownerId, LocalDate day) async* {
+    if (!ready.isCompleted) await ready.future;
+    if (fail) throw StateError('Synthetic Today read failure');
+    yield* super.watchDay(ownerId, day);
+  }
+}
+
 void main() {
   setUpAll(loadAppFonts);
 
   final reading = loadBundledLibrary().forDate(const LocalDate(2026, 11, 10))!;
+
+  for (final sameOwner in [false, true]) {
+    testWidgets('Today clears retained data and controls on store replacement '
+        '(same owner: $sameOwner)', (tester) async {
+      final first = await pumpApp(tester);
+      await completeDevotional(tester);
+      await first.store.settings.setShowPreviewPoints(true);
+      await tester.pumpAndSettle();
+      await scrollTodayToTop(tester);
+      expect(_ring(tester).done, 1);
+      expect(find.text('STREAK: 1 DAY'), findsOneWidget);
+      final devotional = _row(tester, 't_devo');
+      expect(devotional.checked, isTrue);
+      expect(devotional.points, '+2 pts');
+      final oldDevotional = devotional.onTap!;
+      final oldWorkout = _row(tester, 't_workout').onTap!;
+
+      final held = _HeldTodayRepository()..fail = sameOwner;
+      final fixture = testStore(days: held);
+      final replacement = LocalStore(
+        ownerId: sameOwner ? first.ownerId : 'replacement-owner',
+        days: fixture.days,
+        journal: fixture.journal,
+        settings: fixture.settings,
+        workouts: fixture.workouts,
+        close: fixture.close,
+      );
+      await tester.runAsync(
+        () => replacement.workouts.ensurePlan(
+          replacement.ownerId,
+          () => WorkoutPlan.startingFor(const LocalDate(2026, 11, 14)),
+        ),
+      );
+      try {
+        await pumpApp(tester, store: replacement);
+        expect(find.text('Loading today…'), findsOneWidget);
+        expect(find.text('STREAK: 1 DAY'), findsNothing);
+        expect(find.byType(FsProgressRing), findsNothing);
+        expect(find.byType(FsBoxRow), findsNothing);
+        oldWorkout();
+        oldDevotional();
+        await tester.pumpAndSettle();
+        expect(find.byType(TodayPage), findsOneWidget);
+        expect(find.byType(DevotionalPage), findsNothing);
+        expect(find.byType(TrainPage), findsNothing);
+
+        held.ready.complete();
+        await tester.pumpAndSettle();
+        if (sameOwner) {
+          expect(find.text('Today could not be loaded.'), findsOneWidget);
+          expect(find.byType(FsBoxRow), findsNothing);
+          held.fail = false;
+          await tapVisible(tester, find.text('TRY AGAIN'));
+        }
+
+        expect(_ring(tester).done, 0);
+        expect(_row(tester, 't_devo').checked, isFalse);
+        expect(_row(tester, 't_devo').points, isNull);
+        expect(_row(tester, 't_workout').onTap, isNull);
+        oldWorkout();
+        oldDevotional();
+        await tester.pumpAndSettle();
+        expect(find.byType(TodayPage), findsOneWidget);
+        expect(find.byType(DevotionalPage), findsNothing);
+        expect(find.byType(TrainPage), findsNothing);
+
+        await tapVisible(tester, box('t_devo'));
+        expect(find.byType(DevotionalPage), findsOneWidget);
+      } finally {
+        if (!held.ready.isCompleted) held.ready.complete();
+      }
+    });
+  }
+
+  testWidgets('retained First Orders cannot act on the replacement store', (
+    tester,
+  ) async {
+    final old = await pumpApp(
+      tester,
+      store: testStore(settings: MemorySettingsRepository()),
+    );
+    final step = find.byKey(const ValueKey('fs-first-order-devotional'));
+    final close = find.byKey(const ValueKey('fs-first-orders-close'));
+    final oldStep = tester.widget<FsBoxRow>(step).onTap!;
+    final oldClose = tester.widget<FsButton>(close).onPressed!;
+
+    final replacement = await pumpApp(
+      tester,
+      store: testStore(settings: MemorySettingsRepository()),
+    );
+    expect(replacement.ownerId, old.ownerId);
+    oldClose();
+    await tester.pumpAndSettle();
+    expect(
+      await tester.runAsync(
+        () => replacement.store.settings.watchFirstOrdersGone().first,
+      ),
+      isFalse,
+    );
+    expect(close, findsOneWidget);
+    oldStep();
+    await tester.pumpAndSettle();
+    expect(find.byType(DevotionalPage), findsNothing);
+    await tapVisible(tester, step);
+    expect(find.byType(DevotionalPage), findsOneWidget);
+  });
+
+  testWidgets('a day error cannot cross a store replacement', (tester) async {
+    await pumpApp(tester, store: testStore(days: _UnreadableDays()));
+    final error = find.text('Today could not be loaded.');
+    final retry = find.ancestor(
+      of: find.text('TRY AGAIN'),
+      matching: find.byType(FsButton),
+    );
+    expect(error, findsOneWidget);
+    final oldRetry = tester.widget<FsButton>(retry).onPressed!;
+    final held = _HeldTodayRepository()..fail = true;
+    try {
+      await pumpApp(tester, store: testStore(days: held));
+      expect(find.text('Loading today…'), findsOneWidget);
+      expect(error, findsNothing);
+      expect(retry, findsNothing);
+      oldRetry();
+      await tester.pumpAndSettle();
+      expect(find.text('Loading today…'), findsOneWidget);
+
+      held.ready.complete();
+      await tester.pumpAndSettle();
+      expect(error, findsOneWidget);
+      final retryFromB = tester.widget<FsButton>(retry).onPressed!;
+      held.fail = false;
+      await tapVisible(tester, retry);
+      expect(_ring(tester).done, 0);
+      expect(error, findsNothing);
+
+      held.fail = true;
+      retryFromB();
+      await tester.pumpAndSettle();
+      expect(error, findsNothing);
+      expect(_ring(tester).done, 0);
+    } finally {
+      if (!held.ready.isCompleted) held.ready.complete();
+    }
+  });
 
   testWidgets('the mission line breaks where the prototype breaks it', (
     tester,
