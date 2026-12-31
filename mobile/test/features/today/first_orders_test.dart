@@ -18,6 +18,7 @@ import 'package:forged_and_sent/src/features/workout/presentation/train_page.dar
 import 'package:forged_and_sent/src/features/workout/presentation/workout_view_model.dart'
     show canTrainTodayProvider, storedPlanProvider;
 
+import '../../support/event_ids.dart';
 import '../../support/fs_test_support.dart';
 
 final Finder _card = find.byKey(
@@ -115,7 +116,7 @@ void main() {
       await tester.runAsync(
         () => app.store.days.record(
           CompletionEvent.complete(
-            id: id,
+            id: eid(id),
             ownerId: app.ownerId,
             item: item,
             tappedAt: at,
@@ -192,7 +193,7 @@ void main() {
       await tester.runAsync(
         () => store.days.record(
           CompletionEvent.complete(
-            id: 'monday',
+            id: eid('monday'),
             ownerId: store.ownerId,
             item: DayItems.devotional,
             tappedAt: clock.time,
@@ -346,7 +347,7 @@ void main() {
       await tester.runAsync(
         () => store.days.record(
           CompletionEvent.complete(
-            id: 'long-ago',
+            id: eid('long-ago'),
             ownerId: store.ownerId,
             item: DayItems.devotional,
             tappedAt: DateTime(2026, 10, 4, 9),
@@ -451,7 +452,7 @@ void main() {
 
       CompletionEvent done(String item, DateTime at, {LocalDate? day}) =>
           CompletionEvent(
-            id: '$item-$at',
+            id: eid('${item[0]}-${at.day}-${at.hour}'),
             ownerId: 'local-test',
             day: day ?? LocalDate.of(at),
             item: item,
@@ -617,7 +618,7 @@ void main() {
         for (final item in <String>[DayItems.devotional, DayItems.workout]) {
           await store.days.record(
             CompletionEvent.complete(
-              id: item,
+              id: eid(item),
               ownerId: store.ownerId,
               item: item,
               tappedAt: DateTime(2026, 11, 4, 9),

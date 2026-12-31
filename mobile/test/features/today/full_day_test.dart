@@ -10,6 +10,7 @@ import 'package:forged_and_sent/src/features/today/domain/full_day.dart';
 import 'package:forged_and_sent/src/features/today/presentation/today_page.dart';
 import 'package:forged_and_sent/src/features/workout/domain/workout_plan.dart';
 
+import '../../support/event_ids.dart';
 import '../../support/fs_test_support.dart';
 
 final Finder _dialog = find.byKey(const ValueKey<String>('fs-full-day-dialog'));
@@ -178,7 +179,7 @@ void main() {
       await tester.runAsync(
         () => again.store.days.record(
           CompletionEvent.complete(
-            id: 'next-sunday',
+            id: eid('next-sunday'),
             ownerId: again.ownerId,
             item: DayItems.devotional,
             tappedAt: again.clock.time,
@@ -200,7 +201,7 @@ void main() {
       await tester.runAsync(
         () => app.store.days.record(
           CompletionEvent.complete(
-            id: 'next-sunday',
+            id: eid('next-sunday'),
             ownerId: app.ownerId,
             item: DayItems.devotional,
             tappedAt: next,
@@ -271,7 +272,7 @@ void main() {
       await tester.runAsync(
         () => app.store.days.record(
           CompletionEvent.complete(
-            id: 'amen',
+            id: eid('amen'),
             ownerId: app.ownerId,
             item: DayItems.devotional,
             tappedAt: sunday,
@@ -301,7 +302,7 @@ void main() {
       await tester.runAsync(
         () => app.store.days.record(
           CompletionEvent.complete(
-            id: 'amen',
+            id: eid('amen'),
             ownerId: app.ownerId,
             item: DayItems.devotional,
             tappedAt: sunday,
@@ -329,7 +330,7 @@ void main() {
         await tester.runAsync(
           () => app.store.days.record(
             CompletionEvent.complete(
-              id: 'amen-${time.day}',
+              id: eid('amen-${time.day}'),
               ownerId: app.ownerId,
               item: DayItems.devotional,
               tappedAt: time,
@@ -391,7 +392,7 @@ void main() {
       }
 
       CompletionEvent amen(String id) => CompletionEvent.complete(
-        id: id,
+        id: eid(id),
         ownerId: app.ownerId,
         item: DayItems.devotional,
         tappedAt: sunday,
@@ -406,7 +407,7 @@ void main() {
       days.gate = Completer<void>();
       await store(
         CompletionEvent.undo(
-          id: 'undo',
+          id: eid('undo'),
           ownerId: app.ownerId,
           item: DayItems.devotional,
           day: day,
@@ -437,7 +438,7 @@ void main() {
       await tester.runAsync(
         () => app.store.days.record(
           CompletionEvent.complete(
-            id: 'amen',
+            id: eid('amen'),
             ownerId: app.ownerId,
             item: DayItems.devotional,
             tappedAt: sunday,
@@ -494,7 +495,7 @@ void main() {
       await tester.runAsync(
         () => app.store.days.record(
           CompletionEvent.complete(
-            id: 'amen',
+            id: eid('amen'),
             ownerId: app.ownerId,
             item: DayItems.devotional,
             tappedAt: sunday,

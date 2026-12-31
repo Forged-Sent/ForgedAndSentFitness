@@ -1,0 +1,32 @@
+{
+  "permissions": {
+    "defaultMode": "dontAsk",
+    "allow": [
+      "Edit(/mobile/lib/**)",
+      "Write(/mobile/lib/**)",
+      "Edit(/mobile/test/**)",
+      "Write(/mobile/test/**)",
+      "Edit(/mobile/integration_test/**)",
+      "Write(/mobile/integration_test/**)",
+      "Edit(/docs/knowledge/batch/**)",
+      "Write(/docs/knowledge/batch/**)",
+      "Bash(git status --short)",
+      "Bash(git diff --check)",
+      "Bash(flutter analyze --no-pub)",
+      "Bash(flutter test --no-pub)",
+      "Bash(dart format --output=none --set-exit-if-changed lib test)",
+      "Bash(python3 tooling/knowledge/check.py)",
+      "Bash(python3 tooling/architecture/generate.py --check)",
+      "Bash(python3 tooling/architecture/build_explorer.py --check)",
+      "Bash(python3 tooling/site/decisions.py)",
+      "Bash(python3 tooling/ci/overnight.py)"
+    ],
+    "deny": [
+      "Bash(git push *)",
+      "Bash(gh pr create *)",
+      "Bash(gh pr merge *)",
+      "Bash(gh pr review *)",
+      "Bash(firebase deploy*)"
+    ]
+  }
+}

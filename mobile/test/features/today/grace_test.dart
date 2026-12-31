@@ -10,6 +10,7 @@ import 'package:forged_and_sent/src/features/today/domain/grace.dart';
 import 'package:forged_and_sent/src/features/today/domain/streak.dart';
 import 'package:forged_and_sent/src/features/today/presentation/today_page.dart';
 
+import '../../support/event_ids.dart';
 import '../../support/fs_test_support.dart';
 
 const LocalDate _today = LocalDate(2026, 11, 10);
@@ -75,7 +76,7 @@ void main() {
       '2026-12-06-today-grace-reset)', () {
     Future<void> read(AppHarness app, int daysAgo) => app.store.days.record(
       CompletionEvent.complete(
-        id: 'read-$daysAgo',
+        id: eid('read-$daysAgo'),
         ownerId: app.ownerId,
         item: DayItems.devotional,
         tappedAt: referenceTime.subtract(Duration(days: daysAgo)),

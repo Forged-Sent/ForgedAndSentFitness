@@ -114,8 +114,46 @@ def evaluate(root: Path) -> list[str]:
         if google.get("headers", {}).get("X-Goog-Api-Key") != expected_key:
             fail(".vscode/mcp-optional.example.json", "Google API key must be the runtime input placeholder, never a literal")
 
+    # Opt-in only, loaded by --settings. Pin the entire object so a change cannot
+    # silently widen permissions, add a hook, or drop an overnight denial.
+    overnight = {
+        "permissions": {
+            "defaultMode": "dontAsk",
+            "allow": [
+                "Edit(/mobile/lib/**)",
+                "Write(/mobile/lib/**)",
+                "Edit(/mobile/test/**)",
+                "Write(/mobile/test/**)",
+                "Edit(/mobile/integration_test/**)",
+                "Write(/mobile/integration_test/**)",
+                "Edit(/docs/knowledge/batch/**)",
+                "Write(/docs/knowledge/batch/**)",
+                "Bash(git status --short)",
+                "Bash(git diff --check)",
+                "Bash(flutter analyze --no-pub)",
+                "Bash(flutter test --no-pub)",
+                "Bash(dart format --output=none --set-exit-if-changed lib test)",
+                "Bash(python3 tooling/knowledge/check.py)",
+                "Bash(python3 tooling/architecture/generate.py --check)",
+                "Bash(python3 tooling/architecture/build_explorer.py --check)",
+                "Bash(python3 tooling/site/decisions.py)",
+                "Bash(python3 tooling/ci/overnight.py)"
+            ],
+            "deny": [
+                "Bash(git push *)",
+                "Bash(gh pr create *)",
+                "Bash(gh pr merge *)",
+                "Bash(gh pr review *)",
+                "Bash(firebase deploy*)"
+            ]
+        }
+    }
     for settings in (root / ".claude").glob("settings*.json"):
         obj = get_json(str(settings.relative_to(root)))
+        if settings.name == "settings.overnight.json":
+            if obj != overnight:
+                fail(str(settings.relative_to(root)), "Unexpected overnight permissions")
+            continue
         if isinstance(obj, dict) and ("mcpServers" in obj or "servers" in obj):
             fail(str(settings.relative_to(root)), "MCP declarations belong in audited config files")
         if isinstance(obj, dict) and "hooks" in obj:

@@ -13,6 +13,7 @@ code: Workout-Q4
 option: A
 proposed_by: Chadillac12
 answer_number: 192
+updated: FNS-004, FNS-007, FNS-005, P07, docs/knowledge/WORK.md
 ---
 
 ## Question

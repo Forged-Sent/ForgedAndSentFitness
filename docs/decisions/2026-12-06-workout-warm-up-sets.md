@@ -2,14 +2,17 @@
 kind: decision
 decision_id: 2026-12-06-workout-warm-up-sets
 title: Can he log warm-up sets on a lift, and do they count?
-status: open
-decided_on:
+status: decided
+decided_on: 2026-12-26
 decided_by: maintainer
 recorded_from: the overnight run of 2026-12-06, drafting the rest of the workout page as a proposed section of FNS-004, from the Codex review of pull request 132
 affects: FNS-004
 supersedes: none
 atlas_item: c-workout-warmup-sets
 code: Workout-Q19
+option: C
+proposed_by: sfcsmithc-afk
+answer_number: 252
 ---
 
 ## Question
@@ -42,7 +45,9 @@ An exercise's rows are the plan's sets and any he added, up to twelve, and every
 
 ## Answer
 
-Not answered yet.
+**C.** Yes, as rows above the working sets, counted like any other set toward pounds moved and sets logged, and never toward a PR or last time.
+
+Proposed by sfcsmithc-afk in [answer 252](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/252). Accepted by the maintainer on 2026-12-26.
 
 ## Consequences
 
@@ -53,3 +58,5 @@ This record does not decide the warm-up text or a timer for warm-up holds (FNS-0
 ## Source
 
 FNS-004 (rule U3, decision 6, the summary) and its proposed addition "add or remove a set"; `seed/workout-themes.json` (`warmup`); the prototype v254 (`+ Warm-up set` in `drawWorkoutPageNow`, `liftStatsOf`, `liftSessions` in `versions/app-v254.html` on branch `app/v241-bold`), described here and not decided. Found by the Codex review of pull request #132 and written as an open record by the overnight run of 2026-12-06 (decisions D1 and D4 of 2026-12-05), branch `claude/contract-workout-area`.
+
+Recorded on 2026-12-26 by the workflow `decision-record.yml` from [answer 252](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/252), which sfcsmithc-afk posted and the maintainer accepted. It is decided only once the pull request that carries this change is merged.

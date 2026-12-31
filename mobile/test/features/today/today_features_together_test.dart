@@ -6,6 +6,7 @@ import 'package:forged_and_sent/src/features/settings/data/settings_repository.d
 import 'package:forged_and_sent/src/features/today/domain/completion_event.dart';
 import 'package:forged_and_sent/src/features/workout/domain/workout_plan.dart';
 
+import '../../support/event_ids.dart';
 import '../../support/fs_test_support.dart';
 
 // First orders, the line of grace and the full-day dialog on one Today.
@@ -73,7 +74,7 @@ void main() {
       await tester.runAsync(() async {
         await store.days.record(
           CompletionEvent.complete(
-            id: 'monday',
+            id: eid('monday'),
             ownerId: store.ownerId,
             item: DayItems.devotional,
             tappedAt: wednesday.subtract(const Duration(days: 2)),
@@ -130,7 +131,7 @@ void main() {
       );
       await store.days.record(
         CompletionEvent.complete(
-          id: 'friday',
+          id: eid('friday'),
           ownerId: store.ownerId,
           item: DayItems.devotional,
           tappedAt: _sunday.subtract(const Duration(days: 2)),
