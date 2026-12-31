@@ -45,6 +45,30 @@ Finder _box(int i) => find.descendant(
 /// November 9.
 final DateTime _sunday = DateTime(2026, 11, 15, 20);
 
+class _HeldEntryJournal extends TestJournalRepository {
+  final entryGate = Completer<void>();
+  int reads = 0;
+  bool failRead = false;
+  @override
+  Future<JournalEntry?> entry(String ownerId, String entryId) async {
+    reads++;
+    await entryGate.future;
+    if (failRead) throw StateError('private database detail');
+    return super.entry(ownerId, entryId);
+  }
+}
+
+class _QueuedEntryJournal extends TestJournalRepository {
+  final gates = <Completer<void>>[];
+  @override
+  Future<JournalEntry?> entry(String ownerId, String entryId) async {
+    final gate = Completer<void>();
+    gates.add(gate);
+    await gate.future;
+    return super.entry(ownerId, entryId);
+  }
+}
+
 /// A local view of one instant whose civil fields follow a changing zone.
 class _MovingLocalTime implements DateTime {
   _MovingLocalTime(this.instant, this.offset);
@@ -134,6 +158,304 @@ void main() {
       return app;
     }
 
+    testWidgets('a retained Cancel after closing the journal is harmless', (
+      tester,
+    ) async {
+      final journal = _QueuedEntryJournal();
+      await open(tester, _sunday, journal: journal);
+      await tapVisible(tester, _start);
+      await typeInto(tester, _box(0), 'Synthetic test');
+      await tapVisible(tester, _save);
+      await tapVisible(
+        tester,
+        find.byKey(const ValueKey<String>('fs-self-check-read')),
+      );
+      final cancel = tester
+          .widget<FsButton>(
+            find.byKey(const ValueKey<String>('fs-self-check-cancel-read')),
+          )
+          .onPressed!;
+      await tester.pumpWidget(const SizedBox.shrink());
+      expect(cancel, returnsNormally);
+      journal.gates.single.complete();
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets(
+      'cancel a held read and retry without accepting the old result',
+      (tester) async {
+        final journal = _QueuedEntryJournal();
+        await open(tester, _sunday, journal: journal);
+        await tapVisible(tester, _start);
+        await typeInto(tester, _box(0), 'Private synthetic answer');
+        await tapVisible(tester, _save);
+        final read = find.byKey(const ValueKey<String>('fs-self-check-read'));
+        final cancel = find.byKey(
+          const ValueKey<String>('fs-self-check-cancel-read'),
+        );
+        await tapVisible(tester, read);
+        expect(find.text('Opening your saved answers…'), findsOneWidget);
+        final staleCancel = tester.widget<FsButton>(cancel).onPressed!;
+        await tapVisible(tester, cancel);
+        await tapVisible(tester, read);
+        expect(journal.gates, hasLength(2));
+        staleCancel();
+        await tester.pump();
+        expect(cancel, findsOneWidget);
+        journal.gates.first.complete();
+        await tester.pumpAndSettle();
+        expect(find.byType(JournalEntryPage), findsNothing);
+        expect(cancel, findsOneWidget);
+        journal.gates.last.complete();
+        await tester.pumpAndSettle();
+        expect(find.byType(JournalEntryPage), findsOneWidget);
+      },
+    );
+
+    testWidgets('leaving and returning while a read is pending retires it', (
+      tester,
+    ) async {
+      final journal = _HeldEntryJournal();
+      await open(tester, _sunday, journal: journal);
+      await tapVisible(tester, _start);
+      await typeInto(tester, _box(0), 'Private synthetic answer');
+      await tapVisible(tester, _save);
+      await tapVisible(
+        tester,
+        find.byKey(const ValueKey<String>('fs-self-check-read')),
+      );
+      await openTab(tester, 'Train');
+      await openTab(tester, 'Walk');
+      journal.entryGate.complete();
+      await tester.pumpAndSettle();
+      expect(find.byType(JournalEntryPage), findsNothing);
+    });
+
+    testWidgets('leaving Entries while a read is pending retires it', (
+      tester,
+    ) async {
+      final journal = _HeldEntryJournal();
+      await open(tester, _sunday, journal: journal);
+      await tapVisible(tester, _start);
+      await typeInto(tester, _box(0), 'Private synthetic answer');
+      await tapVisible(tester, _save);
+      await tapVisible(
+        tester,
+        find.byKey(const ValueKey<String>('fs-self-check-read')),
+      );
+      await tapVisible(tester, find.text('Answered'));
+      await tapVisible(tester, find.text('Entries'));
+      journal.entryGate.complete();
+      await tester.pumpAndSettle();
+      expect(find.byType(JournalEntryPage), findsNothing);
+    });
+
+    testWidgets('failed read says to retry without exposing the error', (
+      tester,
+    ) async {
+      final journal = _HeldEntryJournal()..failRead = true;
+      await open(tester, _sunday, journal: journal);
+      await tapVisible(tester, _start);
+      await typeInto(tester, _box(0), 'Private synthetic answer');
+      await tapVisible(tester, _save);
+      await tapVisible(
+        tester,
+        find.byKey(const ValueKey<String>('fs-self-check-read')),
+      );
+      journal.entryGate.complete();
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Could not open your saved answers. Try again.'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('private database detail'), findsNothing);
+      journal.failRead = false;
+      await tapVisible(
+        tester,
+        find.byKey(const ValueKey<String>('fs-self-check-read')),
+      );
+      expect(find.byType(JournalEntryPage), findsOneWidget);
+    });
+
+    testWidgets(
+      'a newer check arriving during a read does not open the older one',
+      (tester) async {
+        final journal = _HeldEntryJournal();
+        final app = await open(tester, _sunday, journal: journal);
+        await tapVisible(tester, _start);
+        await typeInto(tester, _box(0), 'First synthetic answer');
+        await tapVisible(tester, _save);
+        await tapVisible(
+          tester,
+          find.byKey(const ValueKey<String>('fs-self-check-read')),
+        );
+        await tester.runAsync(
+          () => app.store.journal.apply(
+            JournalChange.save(
+              id: 'new-check-change',
+              ownerId: app.store.ownerId,
+              entryId: 'new-check-entry',
+              text: 'New synthetic answer',
+              source: JournalSource.watch,
+              prompt: SelfCheck.prompt,
+              at: _sunday.add(const Duration(minutes: 1)),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        journal.entryGate.complete();
+        await tester.pumpAndSettle();
+        expect(find.byType(JournalEntryPage), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'when two checks exist, Read answers opens the newest and leaves both intact',
+      (tester) async {
+        final app = await open(tester, _sunday);
+        for (var i = 0; i < 2; i++) {
+          await tester.runAsync(
+            () => app.store.journal.apply(
+              JournalChange.save(
+                id: 'duplicate-change-$i',
+                ownerId: app.store.ownerId,
+                entryId: 'duplicate-entry-$i',
+                text: 'Synthetic answer $i',
+                source: JournalSource.watch,
+                prompt: SelfCheck.prompt,
+                at: _sunday.add(Duration(minutes: i)),
+              ),
+            ),
+          );
+        }
+        await tester.pumpAndSettle();
+        await tapVisible(
+          tester,
+          find.byKey(const ValueKey<String>('fs-self-check-read')),
+        );
+        expect(find.byType(JournalEntryPage), findsOneWidget);
+        expect(
+          tester.widget<TextField>(entryBox).controller!.text,
+          'Synthetic answer 1',
+        );
+        expect(await app.savedJournal(tester), hasLength(2));
+      },
+    );
+
+    testWidgets(
+      'stale Read answers callbacks do not open a deleted entry or another day',
+      (tester) async {
+        final app = await open(tester, _sunday);
+        await tapVisible(tester, _start);
+        await typeInto(tester, _box(0), 'A private synthetic answer');
+        await tapVisible(tester, _save);
+        final key = find.byKey(const ValueKey<String>('fs-self-check-read'));
+        final captured = tester.widget<FsButton>(key).onPressed!;
+        final entry = (await app.savedJournal(tester)).single;
+        await tester.runAsync(
+          () => app.store.journal.apply(
+            JournalChange.delete(
+              id: 'deleted-check',
+              ownerId: app.store.ownerId,
+              entryId: entry.id,
+              at: _sunday,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        captured();
+        await tester.pumpAndSettle();
+        expect(find.byType(JournalEntryPage), findsNothing);
+        expect(_start, findsOneWidget);
+        await tapVisible(tester, _start);
+        await typeInto(tester, _box(0), 'Another synthetic answer');
+        await tapVisible(tester, _save);
+        final oldDay = tester.widget<FsButton>(key).onPressed!;
+        app.clock.time = _sunday.add(const Duration(days: 1));
+        oldDay();
+        await tester.pumpAndSettle();
+        expect(find.byType(JournalEntryPage), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'read answers opens safely at large text and Back returns to the card',
+      (tester) async {
+        await open(
+          tester,
+          _sunday,
+          size: const Size(320, 568),
+          textScale: 3.12,
+        );
+        await tapVisible(tester, _start);
+        await typeInto(tester, _box(1), 'Private synthetic text');
+        await tapVisible(tester, _save);
+        final card = find.byKey(const ValueKey<String>('fs-self-check-card'));
+        expect(
+          find.descendant(
+            of: card,
+            matching: find.textContaining('Private synthetic text'),
+          ),
+          findsNothing,
+        );
+        await tapVisible(
+          tester,
+          find.byKey(const ValueKey<String>('fs-self-check-read')),
+        );
+        expect(find.byType(JournalEntryPage), findsOneWidget);
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey<String>('fs-self-check-read')),
+          findsOneWidget,
+        );
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'duplicate taps and a day change during the entry read open nothing',
+      (tester) async {
+        final journal = _HeldEntryJournal();
+        final app = await open(tester, _sunday, journal: journal);
+        await tapVisible(tester, _start);
+        await typeInto(tester, _box(0), 'Private synthetic answer');
+        await tapVisible(tester, _save);
+        final key = find.byKey(const ValueKey<String>('fs-self-check-read'));
+        final captured = tester.widget<FsButton>(key).onPressed!;
+        captured();
+        captured();
+        expect(journal.reads, 1);
+        app.clock.time = _sunday.add(const Duration(days: 1));
+        journal.entryGate.complete();
+        await tester.pumpAndSettle();
+        expect(find.byType(JournalEntryPage), findsNothing);
+      },
+    );
+
+    testWidgets('a late read from a replaced store cannot open an entry', (
+      tester,
+    ) async {
+      final journal = _HeldEntryJournal();
+      await open(tester, _sunday, journal: journal);
+      await tapVisible(tester, _start);
+      await typeInto(tester, _box(0), 'Private old store answer');
+      await tapVisible(tester, _save);
+      final oldTap = tester
+          .widget<FsButton>(
+            find.byKey(const ValueKey<String>('fs-self-check-read')),
+          )
+          .onPressed!;
+      oldTap();
+      expect(journal.reads, 1);
+      await pumpApp(tester, store: testStore(), clock: TestClock(_sunday));
+      journal.entryGate.complete();
+      await tester.pumpAndSettle();
+      expect(find.byType(JournalEntryPage), findsNothing);
+      expect(find.textContaining('Private old store answer'), findsNothing);
+    });
+
     testWidgets('the card opens three questions; his answers are one private '
         'entry, and the card then says it is done', (tester) async {
       final app = await open(tester, _sunday);
@@ -182,7 +504,7 @@ void main() {
       expect(_start, findsNothing);
       await tapVisible(
         tester,
-        find.byKey(ValueKey<String>('fs-journal-entry-${entry.id}')),
+        find.byKey(const ValueKey<String>('fs-self-check-read')),
       );
       expect(find.byType(JournalEntryPage), findsOneWidget);
       expect(find.text(SelfCheck.prompt), findsOneWidget);

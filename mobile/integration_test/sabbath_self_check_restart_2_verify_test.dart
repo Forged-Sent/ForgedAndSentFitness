@@ -29,6 +29,29 @@ void main() {
       'Done today. Saved to your journal.',
     );
     expect(selfCheckStart, findsNothing);
+    // Read the same private entry from the completed card and its row.
+    await showAndTap(
+      tester,
+      find.byKey(const ValueKey<String>('fs-self-check-read')),
+    );
+    await waitFor(
+      tester,
+      () => fieldIn('fs-entry-box').evaluate().isNotEmpty,
+      what: 'the saved Sabbath answers',
+    );
+    expect(
+      tester.widget<EditableText>(fieldIn('fs-entry-box')).controller.text,
+      '${SelfCheck.questions.first}\n$selfCheckAnswer',
+    );
+    await showAndTap(
+      tester,
+      find.byKey(const ValueKey<String>('fs-entry-close')),
+    );
+    await waitFor(
+      tester,
+      () => journalRows.evaluate().isNotEmpty,
+      what: 'the journal after Close',
+    );
     await showAndTap(tester, journalRows);
     expect(
       tester.widget<EditableText>(fieldIn('fs-entry-box')).controller.text,
