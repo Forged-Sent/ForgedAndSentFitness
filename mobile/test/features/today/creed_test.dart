@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:forged_and_sent/src/app/local_store.dart';
 import 'package:forged_and_sent/src/core/local_date.dart';
 import 'package:forged_and_sent/src/design/fs_box_row.dart';
 import 'package:forged_and_sent/src/design/fs_button.dart';
@@ -15,6 +16,7 @@ import 'package:forged_and_sent/src/features/today/presentation/creed_page.dart'
 import 'package:forged_and_sent/src/features/today/presentation/today_page.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../support/event_ids.dart';
 import '../../support/fs_test_support.dart';
 
 /// The My Mission box and his creed (record `2026-12-06-today-my-creed`,
@@ -132,6 +134,148 @@ Future<AppHarness> _withCreed(
 
 void main() {
   setUpAll(loadAppFonts);
+
+  for (final sameId in [false, true]) {
+    testWidgets('store replacement drops a private draft and its callback '
+        '(same ID: $sameId)', (tester) async {
+      const draft = 'Synthetic draft for store A.';
+      const other = 'Synthetic creed for store B.';
+      final first = await _withCreed(
+        tester,
+        settings: _Settings(creed: sameId ? null : _creed),
+      );
+      await _open(tester);
+      if (!sameId) await tapVisible(tester, _key('change'));
+      await typeInto(tester, _box, draft);
+      final oldSave = tester.widget<FsButton>(_key('save')).onPressed!;
+      final settings = _Settings(creed: other);
+      final backing = testStore(settings: settings);
+      final second = LocalStore(
+        ownerId: sameId ? first.ownerId : 'other-owner',
+        days: backing.days,
+        journal: backing.journal,
+        settings: settings,
+        workouts: backing.workouts,
+        close: backing.close,
+      );
+
+      await pumpApp(tester, store: second);
+      oldSave();
+      await tester.pumpAndSettle();
+      expect(await tester.runAsync(() => settings.watchCreed().first), other);
+      expect(find.textContaining(draft), findsNothing);
+      expect(find.text('“$other”'), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      final restarted = await pumpApp(tester, store: second);
+      await _open(tester);
+      expect(find.text('“$other”'), findsOneWidget);
+      await tapVisible(tester, _key('change'));
+      await typeInto(tester, _box, 'Store B can change its creed.');
+      await tapVisible(tester, _key('save'));
+      await tapVisible(tester, _key('complete'));
+      expect(
+        (await restarted.savedDay(tester, _today)).isDone(DayItems.creed),
+        isTrue,
+      );
+    });
+  }
+
+  testWidgets('a retained Mark complete callback cannot check another store', (
+    tester,
+  ) async {
+    await _withCreed(tester);
+    await _open(tester);
+    final oldMark = tester.widget<FsButton>(_key('complete')).onPressed!;
+    final nextDays = _HardToRead()..gate = Completer<void>();
+    try {
+      final next = await _withCreed(
+        tester,
+        days: nextDays,
+        settings: _Settings(creed: 'Only store B has these words.'),
+      );
+      expect(_key('complete'), findsNothing);
+      oldMark();
+      await tester.pumpAndSettle();
+      expect(await next.savedEvents(tester, _today, DayItems.creed), isEmpty);
+      nextDays.gate!.complete();
+      await tester.pumpAndSettle();
+      expect(_key('complete'), findsOneWidget);
+    } finally {
+      if (!nextDays.gate!.isCompleted) nextDays.gate!.complete();
+    }
+  });
+
+  testWidgets(
+    'a held old save cannot display its words in a replacement store',
+    (tester) async {
+      final settingsA = _Settings(creed: _creed)..gate = Completer<void>();
+      const other = 'Synthetic replacement creed.';
+      await _withCreed(tester, settings: settingsA);
+      await _open(tester);
+      await tapVisible(tester, _key('change'));
+      await typeInto(tester, _box, 'Synthetic held draft.');
+      await tapVisible(tester, _key('save'));
+      expect(settingsA.attempts, 1);
+      try {
+        final settingsB = _Settings(creed: other);
+        await _withCreed(tester, settings: settingsB);
+        settingsA.gate!.complete();
+        await tester.pumpAndSettle();
+        expect(find.textContaining('Synthetic held draft.'), findsNothing);
+        expect(find.text('“$other”'), findsOneWidget);
+        expect(
+          await tester.runAsync(() => settingsB.watchCreed().first),
+          other,
+        );
+      } finally {
+        if (!settingsA.gate!.isCompleted) settingsA.gate!.complete();
+      }
+    },
+  );
+
+  testWidgets('a retained Undo cannot clear a replacement store check', (
+    tester,
+  ) async {
+    await _withCreed(tester);
+    await _open(tester);
+    await tapVisible(tester, _key('complete'));
+    await _open(tester);
+    final oldUndo = tester.widget<FsButton>(_key('undo')).onPressed!;
+
+    final nextDays = _HardToRead()..gate = Completer<void>();
+    final replacement = testStore(
+      days: nextDays,
+      settings: _Settings(creed: _creed),
+    );
+    await nextDays.record(
+      CompletionEvent.complete(
+        id: eid('B-creed'),
+        ownerId: replacement.ownerId,
+        item: DayItems.creed,
+        tappedAt: DateTime(2026, 11, 10, 8),
+      ),
+    );
+    try {
+      final next = await pumpApp(tester, store: replacement);
+      expect(_key('undo'), findsNothing);
+      oldUndo();
+      await tester.pumpAndSettle();
+      nextDays.gate!.complete();
+      await tester.pumpAndSettle();
+      expect(
+        (await next.savedDay(tester, _today)).isDone(DayItems.creed),
+        isTrue,
+      );
+      expect(
+        await next.savedEvents(tester, _today, DayItems.creed),
+        hasLength(1),
+      );
+      expect(_key('undo'), findsOneWidget);
+    } finally {
+      if (!nextDays.gate!.isCompleted) nextDays.gate!.complete();
+    }
+  });
 
   test('a creed is one line of at most eighty, without blank space around '
       'it', () {
@@ -504,6 +648,144 @@ void main() {
     expect(find.text('0/7'), findsOneWidget);
     expect(find.text('WEDNESDAY, NOVEMBER 11'), findsOneWidget);
   });
+
+  testWidgets(
+    'Today hides the previous store during replacement reads and retry',
+    (tester) async {
+      final settings = _Settings(creed: _creed);
+      await settings.setShowPreviewPoints(true);
+      final first = await _withCreed(tester, settings: settings);
+      await _open(tester);
+      await tapVisible(tester, _key('complete'));
+      await completeDevotional(tester);
+      await scrollTodayToTop(tester);
+      expect(find.text('2/7'), findsOneWidget);
+      expect(find.text('STREAK: 1 DAY'), findsWidgets);
+      await showBox(tester, 't_motto');
+      expect(_row(tester).checked, isTrue);
+      expect(_row(tester).points, isNotNull);
+
+      final nextDays = _HardToRead()
+        ..gate = Completer<void>()
+        ..failReads = true;
+      try {
+        final second = await _withCreed(tester, days: nextDays);
+        expect(second.ownerId, first.ownerId);
+        await scrollTodayToTop(tester);
+        expect(find.text('Loading today…'), findsOneWidget);
+        expect(find.text('2/7'), findsNothing);
+        expect(find.text('STREAK: 1 DAY'), findsNothing);
+        expect(box('t_motto'), findsNothing);
+        expect(box('t_devo'), findsNothing);
+        expect(box('t_workout'), findsNothing);
+
+        nextDays.gate!.complete();
+        await tester.pumpAndSettle();
+        expect(find.text('TRY AGAIN'), findsOneWidget);
+        expect(find.text('2/7'), findsNothing);
+        expect(box('t_motto'), findsNothing);
+
+        nextDays
+          ..gate = null
+          ..failReads = false;
+        await tapVisible(tester, find.text('TRY AGAIN'));
+        expect(find.text('0/7'), findsOneWidget);
+        await showBox(tester, 't_motto');
+        expect(_row(tester).checked, isFalse);
+        expect(_row(tester).points, isNull);
+        await _open(tester);
+        await tapVisible(tester, _key('complete'));
+        expect(
+          (await second.savedDay(tester, _today)).isDone(DayItems.creed),
+          isTrue,
+        );
+      } finally {
+        final pending = nextDays.gate;
+        if (pending != null && !pending.isCompleted) pending.complete();
+      }
+    },
+  );
+
+  for (final id in ['t_motto', 't_devo', 't_workout']) {
+    testWidgets('Today ignores a retained $id action after store replacement', (
+      tester,
+    ) async {
+      final first = await _withCreed(tester);
+      await showBox(tester, id);
+      final open = tester.widget<FsBoxRow>(box(id)).onTap!;
+      final second = await _withCreed(tester);
+      expect(second.ownerId, first.ownerId);
+      open();
+      await tester.pumpAndSettle();
+      expect(find.byType(TodayPage), findsOneWidget);
+      expect(await second.savedEvents(tester, _today, DayItems.creed), isEmpty);
+    });
+  }
+
+  for (final inCreed in [false, true]) {
+    testWidgets('a retained day error stays off the replacement store '
+        '(Creed: $inCreed)', (tester) async {
+      final oldDays = _HardToRead()..failReads = !inCreed;
+      final first = await _withCreed(tester, days: oldDays);
+      if (inCreed) {
+        await _open(tester);
+        oldDays.breakNow.complete();
+      }
+      await tester.pumpAndSettle();
+      final failure = find.text(
+        inCreed ? CreedText.dayUnreadable : 'Today could not be loaded.',
+      );
+      final loading = find.text(inCreed ? CreedText.loading : 'Loading today…');
+      final retry = inCreed
+          ? _key('retry')
+          : find.ancestor(
+              of: find.text('TRY AGAIN'),
+              matching: find.byType(FsButton),
+            );
+      expect(failure, findsOneWidget);
+      final retryFromA = tester.widget<FsButton>(retry).onPressed!;
+      final nextDays = _HardToRead()
+        ..failReads = true
+        ..gate = Completer<void>();
+      try {
+        final second = await _withCreed(tester, days: nextDays);
+        expect(second.ownerId, first.ownerId);
+        expect(loading, findsOneWidget);
+        expect(failure, findsNothing);
+        expect(retry, findsNothing);
+        retryFromA();
+        await tester.pumpAndSettle();
+        expect(loading, findsOneWidget);
+
+        nextDays.gate!.complete();
+        await tester.pumpAndSettle();
+        expect(loading, findsNothing);
+        expect(failure, findsOneWidget);
+        final retryFromB = tester.widget<FsButton>(retry).onPressed!;
+
+        nextDays
+          ..gate = null
+          ..failReads = false;
+        await tapVisible(tester, retry);
+        expect(failure, findsNothing);
+        expect(retry, findsNothing);
+        if (inCreed) {
+          expect(_key('complete'), findsOneWidget);
+        } else {
+          expect(find.text('0/7'), findsOneWidget);
+        }
+
+        // A retained retry should not reload a result that has since loaded.
+        nextDays.failReads = true;
+        retryFromB();
+        await tester.pumpAndSettle();
+        expect(failure, findsNothing);
+      } finally {
+        final pending = nextDays.gate;
+        if (pending != null && !pending.isCompleted) pending.complete();
+      }
+    });
+  }
 
   testWidgets('Back in the same moment as a save fails does not take the '
       'sentence away before he is told', (tester) async {

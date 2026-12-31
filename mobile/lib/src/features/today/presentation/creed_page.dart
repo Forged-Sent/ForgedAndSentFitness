@@ -50,8 +50,8 @@ abstract final class CreedText {
 /// His creed, straight from the store: null until he has written one.
 ///
 /// Riverpod's automatic retry is off, so a failure shows at once.
-final creedProvider = StreamProvider<String?>(
-  (ref) => ref.watch(localStoreProvider).settings.watchCreed(),
+final _creedProvider = StreamProvider.autoDispose.family<String?, LocalStore>(
+  (ref, store) => store.settings.watchCreed(),
   retry: (retryCount, error) => null,
 );
 
@@ -62,17 +62,33 @@ final creedProvider = StreamProvider<String?>(
 /// profile's motto, which other members see; here he writes it on this page,
 /// it is kept on his phone, and nothing passes to a profile (record
 /// `2026-12-06-today-my-creed`, choice A).
-class CreedPage extends ConsumerStatefulWidget {
+class CreedPage extends ConsumerWidget {
   const CreedPage({super.key, required this.onBack});
 
   /// Returns to Today.
   final VoidCallback onBack;
 
   @override
-  ConsumerState<CreedPage> createState() => _CreedPageState();
+  Widget build(BuildContext context, WidgetRef ref) {
+    final store = ref.watch(localStoreProvider);
+    return _CreedEditor(key: ObjectKey(store), store: store, onBack: onBack);
+  }
 }
 
-class _CreedPageState extends ConsumerState<CreedPage> {
+class _CreedEditor extends ConsumerStatefulWidget {
+  const _CreedEditor({super.key, required this.store, required this.onBack});
+
+  final LocalStore store;
+  final VoidCallback onBack;
+
+  @override
+  ConsumerState<_CreedEditor> createState() => _CreedEditorState();
+}
+
+class _CreedEditorState extends ConsumerState<_CreedEditor> {
+  bool get _active =>
+      mounted && identical(widget.store, ref.read(localStoreProvider));
+
   final TextEditingController _text = TextEditingController();
 
   /// He is changing a sentence that is already there.
@@ -116,7 +132,7 @@ class _CreedPageState extends ConsumerState<CreedPage> {
   }
 
   Future<void> _save() async {
-    if (_busy) return;
+    if (!_active || _busy) return;
     final creed = Creed.clean(_text.text);
     if (creed == null) {
       setState(() => _message = CreedText.empty);
@@ -129,7 +145,7 @@ class _CreedPageState extends ConsumerState<CreedPage> {
     final saved = await ref
         .read(todayViewModelProvider.notifier)
         .saveCreed(creed);
-    if (!mounted) return;
+    if (!_active) return;
     if (!saved) {
       _failed();
       return;
@@ -147,18 +163,18 @@ class _CreedPageState extends ConsumerState<CreedPage> {
   void _failed() {
     setState(() => _message = CreedText.failed);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) setState(() => _busy = false);
+      if (_active) setState(() => _busy = false);
     });
   }
 
   Future<void> _mark(Future<bool> Function(TodayViewModel model) change) async {
-    if (_busy) return;
+    if (!_active || _busy) return;
     setState(() {
       _busy = true;
       _message = null;
     });
     final saved = await change(ref.read(todayViewModelProvider.notifier));
-    if (!mounted) return;
+    if (!_active) return;
     if (saved) {
       setState(() => _leaving = true);
     } else {
@@ -166,11 +182,14 @@ class _CreedPageState extends ConsumerState<CreedPage> {
     }
   }
 
-  void _change(String creed) => setState(() {
-    _text.text = creed;
-    _changing = true;
-    _message = null;
-  });
+  void _change(String creed) {
+    if (!_active || _busy) return;
+    setState(() {
+      _text.text = creed;
+      _changing = true;
+      _message = null;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -178,23 +197,28 @@ class _CreedPageState extends ConsumerState<CreedPage> {
     if (TickerMode.valuesOf(context).enabled && _leaving) {
       _leaving = false;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) widget.onBack();
+        if (_active) widget.onBack();
       });
     }
     final colors = FsColors.of(context);
-    final stored = ref.watch(creedProvider);
+    final stored = ref.watch(_creedProvider(widget.store));
     final date = ref.watch(todayDateProvider);
     final today = ref.watch(todayViewModelProvider);
+    final dayFailed = !today.isLoading && today.hasError;
     // The model keeps what it had while a new day is read, or if a read
     // fails. The day before's check is not this day's, and after a failed
     // read nothing here says what is stored.
     final kept = today.value;
-    final view = kept != null && kept.date == date && !today.hasError
+    final view =
+        kept != null &&
+            identical(kept.store, widget.store) &&
+            kept.date == date &&
+            !today.hasError
         ? kept
         : null;
 
     final List<Widget> body;
-    if (stored.hasError) {
+    if (!stored.isLoading && stored.hasError) {
       body = <Widget>[
         Text(
           CreedText.unreadable,
@@ -204,7 +228,7 @@ class _CreedPageState extends ConsumerState<CreedPage> {
         const SizedBox(height: 14),
         _retry(),
       ];
-    } else if (!stored.hasValue) {
+    } else if (!stored.hasValue || stored.hasError) {
       body = <Widget>[
         Text(
           CreedText.loading,
@@ -219,7 +243,7 @@ class _CreedPageState extends ConsumerState<CreedPage> {
       final creed = saved != null && Creed.isBlank(saved) ? null : saved;
       body = creed == null || _changing
           ? _writing(colors, isNew: creed == null)
-          : _reading(colors, creed, view, dayFailed: today.hasError);
+          : _reading(colors, creed, view, dayFailed: dayFailed);
     }
 
     // Not a lazy list: the page is short, and every control on it should
@@ -236,7 +260,7 @@ class _CreedPageState extends ConsumerState<CreedPage> {
         children: <Widget>[
           FsPageBar(
             onBack: () {
-              if (!_busy) widget.onBack();
+              if (_active && !_busy) widget.onBack();
             },
             trailing: heroDateLine(date),
           ),
@@ -261,7 +285,7 @@ class _CreedPageState extends ConsumerState<CreedPage> {
                     ),
                   ),
           ),
-          if (!ref.watch(localStoreProvider).days.durable) ...<Widget>[
+          if (!widget.store.days.durable) ...<Widget>[
             const SizedBox(height: 12),
             Text(
               CreedText.notKept,
@@ -273,11 +297,16 @@ class _CreedPageState extends ConsumerState<CreedPage> {
     );
   }
 
-  Widget _retry() => FsButton.ghost(
+  Widget _retry({bool day = false}) => FsButton.ghost(
     key: const ValueKey<String>('fs-creed-retry'),
     label: 'Try again',
     onPressed: () {
-      ref.invalidate(creedProvider);
+      if (!_active) return;
+      final current = day
+          ? ref.read(todayViewModelProvider)
+          : ref.read(_creedProvider(widget.store));
+      if (current.isLoading || !current.hasError) return;
+      ref.invalidate(_creedProvider(widget.store));
       ref.read(todayViewModelProvider.notifier).retry();
     },
   );
@@ -315,7 +344,7 @@ class _CreedPageState extends ConsumerState<CreedPage> {
             : () {
                 // A tap in the same moment as Save comes here before the
                 // button is drawn as off.
-                if (_busy) return;
+                if (!_active || _busy) return;
                 setState(() {
                   _changing = false;
                   _message = null;
@@ -351,7 +380,10 @@ class _CreedPageState extends ConsumerState<CreedPage> {
           key: const ValueKey<String>('fs-creed-state'),
           style: FsText.body.copyWith(color: colors.textMuted),
         ),
-        if (dayFailed) ...<Widget>[const SizedBox(height: 14), _retry()],
+        if (dayFailed) ...<Widget>[
+          const SizedBox(height: 14),
+          _retry(day: true),
+        ],
       ] else if (view.record.isDone(DayItems.creed)) ...<Widget>[
         FsLabelCaps(
           CreedText.done,

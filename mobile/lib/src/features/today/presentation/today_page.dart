@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../app/local_store.dart';
 import '../../../core/clock.dart';
 import '../../../core/date_text.dart';
 import '../../../design/fs_box_row.dart';
@@ -65,17 +66,38 @@ class TodayPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final today = ref.watch(todayDateProvider);
+    final store = ref.watch(localStoreProvider);
     final state = ref.watch(todayViewModelProvider);
-    // While a new value is on its way (a box was just checked, or midnight
-    // passed) the last one stays on screen instead of a loading card, under
-    // the date it belongs to: yesterday's checks never stand under today's
-    // date. If the new day cannot be read, yesterday's boxes go and the card
-    // that lets him try again is there.
-    final kept = state.value;
-    final view = kept != null && kept.date != today && state.hasError
-        ? null
-        : kept;
+    final dayFailed = !state.isLoading && state.hasError;
+    // Keep a same-store view during a refresh, under its own date. Drop it
+    // when the store changes or when a new day cannot be read.
+    final retained = state.value;
+    final view =
+        retained != null &&
+            retained.belongsTo(store) &&
+            (retained.date == today || !state.hasError)
+        ? retained
+        : null;
     final date = view?.date ?? today;
+
+    void openBox(TodayView shown, VoidCallback open) {
+      if (!context.mounted ||
+          !shown.belongsTo(ref.read(localStoreProvider)) ||
+          !identical(shown, ref.read(todayViewModelProvider).value)) {
+        return;
+      }
+      open();
+    }
+
+    void retry() {
+      if (!context.mounted || !identical(store, ref.read(localStoreProvider))) {
+        return;
+      }
+      final current = ref.read(todayViewModelProvider);
+      if (!current.isLoading && current.hasError) {
+        ref.read(todayViewModelProvider.notifier).retry();
+      }
+    }
 
     return ListView(
       padding: EdgeInsets.zero,
@@ -119,15 +141,12 @@ class TodayPage extends ConsumerWidget {
           child: view != null
               ? _BoxesCard(
                   view: view,
-                  onOpenDevotional: onOpenDevotional,
-                  onOpenCreed: onOpenCreed,
-                  onOpenTrain: onOpenTrain,
+                  onOpenDevotional: () => openBox(view, onOpenDevotional),
+                  onOpenCreed: () => openBox(view, onOpenCreed),
+                  onOpenTrain: () => openBox(view, onOpenTrain),
                 )
-              : state.hasError
-              ? _LoadFailedCard(
-                  onRetry: () =>
-                      ref.read(todayViewModelProvider.notifier).retry(),
-                )
+              : dayFailed
+              ? _LoadFailedCard(onRetry: retry)
               : const _LoadingCard(),
         ),
       ],

@@ -36,6 +36,7 @@ class BoxView {
 /// Everything Today and the devotional reader show for one local day.
 class TodayView {
   const TodayView({
+    required this.store,
     required this.date,
     required this.missionLine,
     required this.boxes,
@@ -46,6 +47,7 @@ class TodayView {
     required this.durable,
   });
 
+  final LocalStore store;
   final LocalDate date;
   final String missionLine;
   final List<BoxView> boxes;
@@ -73,6 +75,11 @@ class TodayView {
   int get doneCount => boxes.where((b) => b.done).length;
 
   bool get devotionalDone => record.isDone(DayItems.devotional);
+
+  bool belongsTo(LocalStore currentStore) =>
+      identical(store, currentStore) &&
+      record.ownerId == currentStore.ownerId &&
+      record.day == date;
 
   /// Done and total for one group of boxes.
   ({int done, int total}) countsFor(BoxCategory category) {
@@ -138,6 +145,7 @@ class TodayViewModel extends AsyncNotifier<TodayView> {
     bool isDone(DayBox box) => box.item != null && record.isDone(box.item!);
 
     return TodayView(
+      store: store,
       date: date,
       missionLine: content.missionFor(date),
       boxes: <BoxView>[
@@ -237,7 +245,10 @@ class TodayViewModel extends AsyncNotifier<TodayView> {
 
   /// Records an undo of the creed's completion in [shown], the day the
   /// button he tapped was drawn from, by the same rule as [undoDevotional].
-  Future<bool> undoCreed(TodayView shown) => _undo(DayItems.creed, shown);
+  Future<bool> undoCreed(TodayView shown) async {
+    if (!identical(shown.store, ref.read(localStoreProvider))) return false;
+    return _undo(DayItems.creed, shown);
+  }
 
   /// Records an undo of the completion on screen. It clears the box on the
   /// day that completion was recorded, also when the clock has moved to
