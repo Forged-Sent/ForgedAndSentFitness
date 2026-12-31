@@ -215,15 +215,17 @@ class DevotionalReminderKeeper {
     final ahead = _clockAhead();
     final today = LocalDate.of(now);
     final before = await _settings.remindersGiven();
-    // Reminded today: the phone was given one for today as it is set now, its
-    // moment is over, and it no longer waits. While the phone shows none he
-    // has seen none.
+    // A past schedule that no longer waits is evidence only when allowed.
+    // Remember that observation separately from pending schedules so turning
+    // off the channel later cannot erase it.
     final todays = before[today];
-    final reminded =
+    final observed = await _settings.observedReminderDay();
+    final justReminded =
         allowed &&
         todays != null &&
         !todays.isAfter(now.toUtc()) &&
         !waiting.containsKey(numberOf(today));
+    final reminded = observed == today || justReminded;
     final row = _row(reminder, now, reminded: reminded);
 
     final taken = <LocalDate, DateTime>{};
@@ -255,7 +257,8 @@ class DevotionalReminderKeeper {
     // already and not given yet, is left to come: the phone may be late.
     final wanted = <int>{for (final (:day, at: _) in row) numberOf(day)};
     final due = _timeOn(today, reminder.hour, reminder.minute).subtract(ahead);
-    final late = waiting[numberOf(today)] == due && !row.any(_isOn(today));
+    final late =
+        !reminded && waiting[numberOf(today)] == due && !row.any(_isOn(today));
     final stale = <int>[
       for (final id in waiting.keys)
         if (!wanted.contains(id) && !(late && id == numberOf(today))) id,
@@ -263,6 +266,9 @@ class DevotionalReminderKeeper {
     if (!await _takeBack(stale)) failed = true;
 
     try {
+      if (justReminded && observed != today) {
+        await _settings.setObservedReminderDay(today);
+      }
       await _settings.setRemindersGiven(<LocalDate, DateTime>{
         if (todays != null && (reminded || late)) today: todays,
         ...taken,
