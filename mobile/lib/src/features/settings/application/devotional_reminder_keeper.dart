@@ -196,7 +196,7 @@ class DevotionalReminderKeeper {
     }
     var failed = false;
     // A phone that does not answer one of these is still given the reminders.
-    Future<bool> ask(Future<bool> Function() question, bool otherwise) async {
+    Future<T> ask<T>(Future<T> Function() question, T otherwise) async {
       try {
         return await question();
       } on Object {
@@ -205,7 +205,7 @@ class DevotionalReminderKeeper {
       }
     }
 
-    final allowed = await ask(_reminders.allowed, true);
+    final allowed = await ask<bool?>(_reminders.allowed, null);
     // An alarm the phone may give late is set again once it can be exact.
     final onTime = await ask(_reminders.onTime, _givenOnTime ?? false);
     if (onTime != _givenOnTime) _given.clear();
@@ -221,12 +221,16 @@ class DevotionalReminderKeeper {
     final todays = before[today];
     final observed = await _settings.observedReminderDay();
     final justReminded =
-        allowed &&
+        allowed == true &&
         todays != null &&
         !todays.isAfter(now.toUtc()) &&
         !waiting.containsKey(numberOf(today));
     final reminded = observed == today || justReminded;
-    final row = _row(reminder, now, reminded: reminded);
+    final row = _row(
+      reminder,
+      now,
+      observedDay: justReminded ? today : observed,
+    );
 
     final taken = <LocalDate, DateTime>{};
     for (final (:day, :at) in row) {
@@ -256,9 +260,16 @@ class DevotionalReminderKeeper {
     // Everything else that waits is of an earlier row. Only today's own, due
     // already and not given yet, is left to come: the phone may be late.
     final wanted = <int>{for (final (:day, at: _) in row) numberOf(day)};
-    final due = _timeOn(today, reminder.hour, reminder.minute).subtract(ahead);
+    // Verify the pending alarm against the saved schedule for this setting,
+    // not a moment recalculated in the destination zone. Keep it only if
+    // that original moment still falls on today's local calendar date.
     final late =
-        !reminded && waiting[numberOf(today)] == due && !row.any(_isOn(today));
+        !reminded &&
+        todays != null &&
+        waiting[numberOf(today)] == todays.subtract(ahead) &&
+        !todays.isBefore(_timeOn(today, 0, 0)) &&
+        todays.isBefore(_timeOn(today.addDays(1), 0, 0)) &&
+        !row.any(_isOn(today));
     final stale = <int>[
       for (final id in waiting.keys)
         if (!wanted.contains(id) && !(late && id == numberOf(today))) id,
@@ -279,7 +290,7 @@ class DevotionalReminderKeeper {
     // They are set even while the phone shows none: if he allows them in the
     // phone's settings they come, without the app being opened first.
     _say(
-      !allowed
+      allowed == false
           ? ReminderTrouble.notAllowed
           : failed
           ? ReminderTrouble.phoneFailed
@@ -290,21 +301,18 @@ class DevotionalReminderKeeper {
   static bool Function(({LocalDate day, DateTime at})) _isOn(LocalDate day) =>
       (one) => one.day == day;
 
-  /// The next [days] days on which he is to be reminded, each with its
-  /// moment. Today is one of them if its moment is still to come and he was
-  /// not [reminded] today, so a man who travels west after his reminder is
-  /// not reminded twice on one day. A time he has set since is new: it comes
-  /// today too.
+  /// The next [days] reminders. Skip the observed calendar day even if
+  /// moving west put it ahead of the current date.
   List<({LocalDate day, DateTime at})> _row(
     DevotionalReminder reminder,
     DateTime now, {
-    required bool reminded,
+    required LocalDate? observedDay,
   }) {
     final row = <({LocalDate day, DateTime at})>[];
     for (var n = 0; row.length < days; n++) {
       final day = LocalDate.of(now).addDays(n);
       final at = _timeOn(day, reminder.hour, reminder.minute);
-      if (!at.isAfter(now.toUtc()) || (n == 0 && reminded)) continue;
+      if (!at.isAfter(now.toUtc()) || day == observedDay) continue;
       row.add((day: day, at: at));
     }
     return row;
