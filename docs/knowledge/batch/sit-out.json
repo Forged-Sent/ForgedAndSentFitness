@@ -1,6 +1,6 @@
 {
   "row": "Today's remaining cards and boxes: proposed section of FNS-002",
   "change": "Today-Q7 B adds a private seven-day sit-out and early return on Today. Missed protected dates hold the devotional streak. A completed devotional still counts. Limit two starts in the last 90 calendar dates and one ordinary day between spans. No points, group visibility or sent events.",
-  "evidence": "sit_out_test.dart, sit_out_repository_test.dart and sit_out_today_test.dart cover inclusive dates, quota, early return, rollback, owner change, SQLite reopen, unchanged events and retry. The 285 focused Today, Settings and privacy tests and both Today boxes comparisons passed on Windows. A further 38 targeted tests passed after adding malformed history checks. Android and iOS device use and spoken output remain unverified.",
+  "evidence": "sit_out_test.dart, sit_out_repository_test.dart and sit_out_today_test.dart cover inclusive dates, quota, early return, rollback, owner change, SQLite reopen, unchanged events, and stale action and Retry callbacks. The 285 focused Today, Settings and privacy tests and both Today boxes comparisons passed on Windows. A further 38 targeted tests passed after adding malformed history checks. Android and iOS device use and spoken output remain unverified.",
   "next": "Reconcile the Today row, parity and Atlas c-today-sitout after the First orders and sit-out branches land. Check the combined Today and grace cards and review both footer snapshots."
 }

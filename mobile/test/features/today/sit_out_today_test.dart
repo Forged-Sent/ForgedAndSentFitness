@@ -108,6 +108,95 @@ class _SitOutSettings extends MemorySettingsRepository {
 void main() {
   setUpAll(loadAppFonts);
 
+  testWidgets('old Start cannot open over the replacement before repaint', (
+    tester,
+  ) async {
+    final clock = TestClock(_morning(_date));
+    await pumpApp(tester, clock: clock);
+    await _showControl(tester, _start);
+    final callback = tester.widget<FsButton>(_start).onPressed!;
+    final scope = tester.widget<ProviderScope>(find.byType(ProviderScope));
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(TodayPage)),
+    );
+    container.updateOverrides([
+      localStoreProvider.overrideWithValue(testStore()),
+      ...scope.overrides.skip(1),
+    ]);
+    callback();
+    await tester.pumpAndSettle();
+    expect(find.byType(FsDialog), findsNothing);
+    await _tapControl(tester, _start);
+    expect(_startConfirm, findsOneWidget);
+  });
+
+  testWidgets('captured Retry cannot restart a recovered read', (tester) async {
+    final settings = _SitOutSettings()..failRead = true;
+    final clock = TestClock(_morning(_date));
+    await pumpApp(
+      tester,
+      store: testStore(settings: settings),
+      clock: clock,
+    );
+    await _showControl(tester, _retry);
+    final callback = tester.widget<FsButton>(_retry).onPressed!;
+    settings.failRead = false;
+    await tapVisible(tester, _retry);
+    await _showControl(tester, _start);
+    settings.failRead = true;
+    callback();
+    await tester.pumpAndSettle();
+    expect(_retry, findsNothing);
+    expect(_start, findsOneWidget);
+  });
+
+  testWidgets('old confirmation cannot dismiss a dialog above its route', (
+    tester,
+  ) async {
+    final clock = TestClock(_morning(_date));
+    await pumpApp(tester, clock: clock);
+    await _tapControl(tester, _start);
+    final confirm = tester.widget<FsButton>(_startConfirm).onPressed!;
+    final context = tester.element(find.byType(TodayPage));
+    unawaited(
+      showDialog<void>(
+        context: context,
+        builder: (_) => const AlertDialog(title: Text('Other dialog')),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await pumpApp(tester, store: testStore(), clock: clock);
+    confirm();
+    await tester.pumpAndSettle();
+    expect(find.text('Other dialog').hitTestable(), findsOneWidget);
+  });
+
+  for (final action in ['start', 'return', 'retry']) {
+    testWidgets('captured $action is inert after same-owner replacement', (
+      tester,
+    ) async {
+      final settings = _SitOutSettings()..failRead = action == 'retry';
+      final clock = TestClock(_morning(_date));
+      await pumpApp(
+        tester,
+        store: testStore(settings: settings),
+        clock: clock,
+      );
+      if (action == 'return') await _startSitOut(tester);
+      final button = switch (action) {
+        'retry' => _retry,
+        'return' => _return,
+        _ => _start,
+      };
+      await _showControl(tester, button);
+      final callback = tester.widget<FsButton>(button).onPressed!;
+      await pumpApp(tester, store: testStore(), clock: clock);
+      callback();
+      await tester.pumpAndSettle();
+      expect(find.byType(FsDialog), findsNothing);
+    });
+  }
+
   testWidgets(
     'confirm seven dates, miss two readings, reopen Today and keep checking boxes',
     (tester) async {

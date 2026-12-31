@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/local_store.dart';
+import '../../../core/clock.dart';
 import '../../../core/date_text.dart';
 import '../../../core/local_date.dart';
 import '../../../design/fs_button.dart';
@@ -28,9 +29,25 @@ class _SitOutControlState extends ConsumerState<SitOutControl> {
   bool _busy = false;
   String? _error;
 
-  Future<void> _confirmChange({SitOutSpan? active}) async {
-    if (_busy) return;
-    final shown = widget.view;
+  bool _isCurrent(TodayView shown) =>
+      mounted &&
+      identical(shown.store, ref.read(localStoreProvider)) &&
+      identical(shown, ref.read(todayViewModelProvider).value);
+
+  void _retry(TodayView shown) {
+    if (!_isCurrent(shown)) return;
+    final provider = sitOutHistoryProvider(shown.store);
+    final state = ref.read(provider);
+    if (!state.isLoading && state.hasError) ref.invalidate(provider);
+  }
+
+  Future<void> _confirmChange(TodayView shown, {SitOutSpan? active}) async {
+    if (!_isCurrent(shown) ||
+        _busy ||
+        shown.date != LocalDate.of(ref.read(clockProvider).now())) {
+      return;
+    }
+
     final day = shown.date;
     setState(() {
       _busy = true;
@@ -46,7 +63,11 @@ class _SitOutControlState extends ConsumerState<SitOutControl> {
           durable: shown.durable,
         ),
       );
-      if (!mounted || confirmed != true) return;
+      if (!mounted ||
+          confirmed != true ||
+          !identical(shown.store, ref.read(localStoreProvider))) {
+        return;
+      }
       final result = await ref
           .read(todayViewModelProvider.notifier)
           .saveSitOut(
@@ -110,8 +131,7 @@ class _SitOutControlState extends ConsumerState<SitOutControl> {
                   key: const ValueKey<String>('fs-sit-out-retry'),
                   label: 'Try again',
                   semanticLabel: 'Retry loading sit-out dates',
-                  onPressed: () =>
-                      ref.invalidate(sitOutHistoryProvider(view.store)),
+                  onPressed: () => _retry(view),
                 ),
               ],
             ),
@@ -131,7 +151,7 @@ class _SitOutControlState extends ConsumerState<SitOutControl> {
                   label: 'I’m back',
                   onPressed: _busy || updatingDay
                       ? null
-                      : () => _confirmChange(active: active),
+                      : () => _confirmChange(view, active: active),
                 ),
               ],
             ),
@@ -142,7 +162,7 @@ class _SitOutControlState extends ConsumerState<SitOutControl> {
             label: 'Sit out a week',
             onPressed: _busy || updatingDay || blocked != null
                 ? null
-                : _confirmChange,
+                : () => _confirmChange(view),
           ),
         if (message != null) ...[
           const SizedBox(height: FsSpacing.block),
@@ -176,17 +196,18 @@ class _SitOutConfirmation extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    void answer(bool confirmed) {
+      if (!context.mounted || ModalRoute.isCurrentOf(context) != true) return;
+      if (confirmed && !identical(store, ref.read(localStoreProvider))) return;
+      Navigator.of(context).pop(confirmed);
+    }
+
     // This route can outlive the Today page that opened it.
     if (!identical(ref.watch(localStoreProvider), store)) {
       return FsDialog(
         title: 'Page changed',
         children: const [],
-        actions: [
-          FsButton(
-            label: 'Close',
-            onPressed: () => Navigator.of(context).pop(false),
-          ),
-        ],
+        actions: [FsButton(label: 'Close', onPressed: () => answer(false))],
       );
     }
     final body = FsText.body.copyWith(color: FsColors.of(context).text);
@@ -230,12 +251,12 @@ class _SitOutConfirmation extends ConsumerWidget {
             start == null ? 'fs-sit-out-confirm' : 'fs-sit-out-back-confirm',
           ),
           label: start == null ? 'Sit out 7 days' : 'I’m back',
-          onPressed: () => Navigator.of(context).pop(true),
+          onPressed: () => answer(true),
         ),
         FsButton.ghost(
           key: const ValueKey<String>('fs-sit-out-cancel'),
           label: 'Cancel',
-          onPressed: () => Navigator.of(context).pop(false),
+          onPressed: () => answer(false),
         ),
       ],
     );
