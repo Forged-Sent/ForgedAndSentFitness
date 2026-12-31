@@ -1,6 +1,6 @@
 {
   "row": "The rest of the journal: proposed section of FNS-003",
   "change": "Journal-Q7 A adds eight manual tags, Praying for and Answered to the private Journal. Mark answered, Reopen and Undo retain words and the original answer date. Tags and the local date share the versioned body and delete transaction. No database migration, sync or score changes.",
-  "evidence": "Journal editor and page. journal_prayer_page_test.dart covers picking tags, retry, stale changes, account switching, 2× RTL and SQLite reopen. journal_privacy_test.dart checks selected tags and dates on channels and logs. journal_body_codec_test.dart covers legacy and malformed records. Ten Journal goldens compared on Windows. Physical Android and iPhone behavior and spoken output remain unverified.",
+  "evidence": "Journal editor and page. journal_prayer_page_test.dart covers picking tags, retry, stale changes, a held read, same-ID account replacement, stale prayer and retry actions, 2× RTL and SQLite reopen. journal_privacy_test.dart checks selected tags and dates on channels and logs. journal_body_codec_test.dart covers legacy and malformed records. Ten Journal goldens compared on Windows. Physical Android and iPhone behavior and spoken output remain unverified.",
   "next": "Reconcile WORK, parity and Atlas c-journal-tags for Tags, Praying for, Answered and Tags on an entry. Keep search, export and Sabbath self-check separate. Review the six changed Journal images, two Walk tab images and two new Answered examples."
 }
