@@ -948,8 +948,11 @@ void main() {
     Future<AppHarness> deletedOnTheOtherTab(
       WidgetTester tester, {
       required String? typed,
+      bool tagOnly = false,
+      bool saveInFlight = false,
     }) async {
-      final app = await pumpApp(tester);
+      final journal = TestJournalRepository();
+      final app = await pumpApp(tester, store: testStore(journal: journal));
       await _seed(
         tester,
         app.store,
@@ -962,6 +965,16 @@ void main() {
       await tester.pumpAndSettle();
       if (typed != null) await typeInto(tester, entryBox, typed);
 
+      if (tagOnly) {
+        await tapVisible(tester, find.widgetWithText(FilterChip, 'Family'));
+      }
+      Completer<void>? gate;
+      if (saveInFlight) {
+        gate = journal.gate = Completer<void>();
+        await tapVisible(tester, entrySave);
+        journal.gate = null;
+      }
+
       // Open under Today as well, and deleted there.
       await openTab(tester, 'Today');
       await openJournal(tester);
@@ -972,7 +985,27 @@ void main() {
       expect(await app.savedJournal(tester), isEmpty);
 
       await openTab(tester, 'Walk');
+      gate?.complete();
+      await tester.pumpAndSettle();
       return app;
+    }
+
+    for (final saveInFlight in [false, true]) {
+      testWidgets(
+        'tag edits cannot recover deleted words (pending save: $saveInFlight)',
+        (tester) async {
+          final app = await deletedOnTheOtherTab(
+            tester,
+            typed: null,
+            tagOnly: true,
+            saveInFlight: saveInFlight,
+          );
+          expect(find.text(JournalEntryText.gone), findsOneWidget);
+          expect(entryBox, findsNothing);
+          expect(entrySave, findsNothing);
+          expect(await app.savedJournal(tester), isEmpty);
+        },
+      );
     }
 
     testWidgets('an entry deleted on the other tab while he was changing it '

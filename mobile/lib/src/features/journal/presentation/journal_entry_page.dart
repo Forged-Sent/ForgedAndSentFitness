@@ -110,7 +110,7 @@ class _JournalEntryPageState extends ConsumerState<JournalEntryPage> {
   /// these is his, typed here and not yet saved.
   String? _filledText;
   Set<JournalTag> _tags = const <JournalTag>{};
-  Set<JournalTag> _filledTags = const <JournalTag>{};
+  bool _requiresReopen = false;
   LocalStore? _store;
   bool _storeExpired = false;
 
@@ -226,7 +226,13 @@ class _JournalEntryPageState extends ConsumerState<JournalEntryPage> {
         _notStored(() => _message = JournalEntryText.failed);
       case EntrySave.separate:
         // Nothing was written over the entry as it now stands.
-        _notStored(_goOnAsNewEntry);
+        _notStored(() {
+          if (!_filled || _hasEditedWords) {
+            _goOnAsNewEntry();
+          } else {
+            _requiresReopen = true;
+          }
+        });
     }
   }
 
@@ -252,12 +258,11 @@ class _JournalEntryPageState extends ConsumerState<JournalEntryPage> {
     _message = JournalEntryText.separate;
   }
 
-  /// Whether a deleted entry still has changes in the editor.
-  bool get _hasUnsavedChanges {
-    final typed = _text.text.trim();
-    return _filled &&
-        ((typed.isNotEmpty && typed != _filledText) ||
-            !setEquals(_tags, _filledTags));
+  /// Only independently edited words may become a new entry after a
+  /// conflict. Changing tags alone does not make a copy of the old words.
+  bool get _hasEditedWords {
+    final text = JournalText.clean(_text.text);
+    return text != null && text != _filledText;
   }
 
   Future<void> _delete(JournalEntry entry) async {
@@ -297,7 +302,7 @@ class _JournalEntryPageState extends ConsumerState<JournalEntryPage> {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
         _text.clear();
-        _tags = _filledTags = const <JournalTag>{};
+        _tags = const <JournalTag>{};
         _filledText = null;
         _attempt = null;
         _busy = false;
@@ -333,15 +338,17 @@ class _JournalEntryPageState extends ConsumerState<JournalEntryPage> {
         if (_busy) return _plain('');
         // Gone, and not from this page: deleted somewhere else, or never
         // here. With nothing of his in the box there is nothing to keep.
-        if (!_hasUnsavedChanges) return _plain(JournalEntryText.gone);
+        if (!_hasEditedWords) return _plain(JournalEntryText.gone);
         // Deleted somewhere else while he was changing it here. The box
         // and what he typed stay; the page goes on as a new entry.
         _goOnAsNewEntry();
+      } else if (_requiresReopen) {
+        return _plain('This entry changed. Reopen it from your journal.');
       } else if (!_filled) {
         _filled = true;
         _filledRevision = editing.revision;
         _filledText = editing.text;
-        _filledTags = _tags = editing.tags;
+        _tags = editing.tags;
         _text.text = editing.text;
       }
     }
