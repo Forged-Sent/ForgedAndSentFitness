@@ -8,11 +8,9 @@ import '../../support/fs_test_support.dart';
 /// Golden images of Train and the workout page at 390x844, the size of the
 /// prototype reference screenshots in `docs/design/reference/s3-train-workout/`.
 ///
-/// Which of these the maintainer has approved is listed in
-/// `docs/design/DESIGN-SYSTEM.md`. The four of "Write about this workout"
-/// (`workout_locked_foot_*` and `workout_write_about_*`, 2026-12-26) are NOT
-/// APPROVED. An image he has not approved records what the screen looks
-/// like, not what it should look like.
+/// See `docs/design/DESIGN-SYSTEM.md` for the S3 approvals. Later
+/// revisions, including the four journal images, await visual review.
+/// These baselines record the current rendering.
 ///
 /// A Flutter render cannot match a browser render pixel for pixel. The
 /// maintainer approves each image by eye beside the prototype; after that
@@ -65,6 +63,42 @@ void main() {
       await expectLater(
         find.byType(MaterialApp),
         matchesGoldenFile('goldens/train_week_$name.png'),
+      );
+    }, skip: skip);
+
+    testWidgets('the days he can trade with, $name', (tester) async {
+      await pumpApp(tester, themeMode: themeMode, clock: clock());
+      await openTab(tester, 'Train');
+      await tapVisible(
+        tester,
+        find.byKey(const ValueKey<String>('fs-move-2026-11-13')),
+      );
+      await tester.pumpAndSettle();
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('goldens/train_move_day_$name.png'),
+      );
+    }, skip: skip);
+
+    testWidgets('a week with two days traded, $name', (tester) async {
+      await pumpApp(tester, themeMode: themeMode, clock: clock());
+      await openTab(tester, 'Train');
+      await tapVisible(
+        tester,
+        find.byKey(const ValueKey<String>('fs-move-2026-11-13')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const ValueKey<String>('fs-move-to-2026-11-14')),
+      );
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(
+        find.byKey(const ValueKey<String>('fs-reset-week')),
+      );
+      await tester.pumpAndSettle();
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('goldens/train_week_traded_$name.png'),
       );
     }, skip: skip);
 

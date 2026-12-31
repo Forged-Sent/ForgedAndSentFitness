@@ -142,9 +142,16 @@ GoRouter buildFsRouter({
                       return TrainPage(
                         onOpenWorkout: (LocalDate day) =>
                             context.go(ShellDestinations.workoutPath(day.iso)),
+                        onOpenSession: (LocalDate day, String sessionId) =>
+                            context.go(
+                              ShellDestinations.sessionPath(day, sessionId),
+                            ),
                         onFinishWorkout: (FinishNowRequest request) =>
                             context.go(
-                              ShellDestinations.workoutPath(request.day.iso),
+                              ShellDestinations.sessionPath(
+                                request.day,
+                                request.sessionId,
+                              ),
                               extra: request,
                             ),
                       );
@@ -165,11 +172,17 @@ GoRouter buildFsRouter({
                           final day = LocalDate.parse(
                             state.pathParameters['day']!,
                           );
+                          final sessionId =
+                              state.uri.queryParameters['session'];
                           return WorkoutPage(
-                            // One page per day: its state never carries over
-                            // to another day's workout.
-                            key: ValueKey<String>('workout-${day.iso}'),
+                            // One page per day and workout: its state never
+                            // carries over to another workout.
+                            key: ValueKey<(String, String?)>((
+                              day.iso,
+                              sessionId,
+                            )),
                             day: day,
+                            sessionId: sessionId,
                             onBack: () =>
                                 context.go(ShellDestinations.trainPath),
                             // "Finish now" on Train's card, and only that.
@@ -178,7 +191,10 @@ GoRouter buildFsRouter({
                               _ => null,
                             },
                             onWriteAbout: (AboutWorkout about) => context.go(
-                              ShellDestinations.writeAboutPath(day.iso),
+                              ShellDestinations.writeAboutPath(
+                                day.iso,
+                                sessionId: sessionId,
+                              ),
                               extra: about,
                             ),
                             wroteAboutIt: switch (state.extra) {
@@ -202,14 +218,10 @@ GoRouter buildFsRouter({
                                 (BuildContext context, GoRouterState state) =>
                                     state.extra is AboutWorkout
                                     ? null
-                                    : ShellDestinations.workoutPath(
-                                        state.pathParameters['day']!,
-                                      ),
+                                    : _workoutLocation(state),
                             builder:
                                 (BuildContext context, GoRouterState state) {
-                                  final workout = ShellDestinations.workoutPath(
-                                    state.pathParameters['day']!,
-                                  );
+                                  final workout = _workoutLocation(state);
                                   return JournalEntryPage(
                                     about: state.extra! as AboutWorkout,
                                     onDone: () => context.go(workout),
@@ -266,6 +278,11 @@ bool _topPageHoldsHim(GlobalKey<NavigatorState> tab) {
   });
   return top?.popDisposition == RoutePopDisposition.doNotPop;
 }
+
+String _workoutLocation(GoRouterState state) => ShellDestinations.workoutPath(
+  state.pathParameters['day']!,
+  sessionId: state.uri.queryParameters['session'],
+);
 
 /// The page of a new journal entry about a finished workout, under it.
 const String _writePath = 'write';
