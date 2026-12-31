@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:drift/drift.dart';
 
+import '../../../core/local_date.dart';
 import '../../../storage/app_database.dart';
 import '../domain/personal_habit.dart';
 import 'personal_habits_repository.dart';
@@ -25,8 +26,10 @@ class DriftPersonalHabitsRepository extends PersonalHabitsRepository {
   Stream<PersonalHabits> watch() async* {
     try {
       await for (final row in _query().watchSingleOrNull()) {
-        yield _decode(row?.read<String>('value'));
+        yield _decode(row);
       }
+    } on PersonalHabitsUnreadable {
+      rethrow;
     } catch (_) {
       throw const PersonalHabitStoreFailure();
     }
@@ -37,7 +40,7 @@ class DriftPersonalHabitsRepository extends PersonalHabitsRepository {
     try {
       await _db.transaction(() async {
         final row = await _query().getSingleOrNull();
-        final current = _decode(row?.read<String>('value'));
+        final current = _decode(row);
         final next = change(current);
         if (identical(next, current)) return;
         // Bind the text directly, avoiding generated settings objects whose
@@ -49,28 +52,55 @@ class DriftPersonalHabitsRepository extends PersonalHabitsRepository {
           updates: {_db.appSettings},
         );
       });
+    } on PersonalHabitsUnreadable {
+      rethrow;
     } catch (_) {
       // SQLite errors may quote the statement's private bound values.
       throw const PersonalHabitStoreFailure();
     }
   }
 
-  static PersonalHabits _decode(String? value) {
-    if (value == null) return const PersonalHabits.empty();
-    final data = jsonDecode(value) as Map<String, dynamic>;
-    return PersonalHabits.fromSlots({
-      for (final slot in HabitSlot.values)
-        if (data.containsKey(slot.name))
-          slot: _decodeHabit(data[slot.name] as Map<String, dynamic>),
-    });
+  static PersonalHabits _decode(QueryRow? row) {
+    if (row == null) return const PersonalHabits.empty();
+    try {
+      final raw = row.read<String>('value');
+      final data = jsonDecode(raw) as Map<String, dynamic>;
+      final habits = <HabitSlot, PersonalHabit>{
+        for (final slot in HabitSlot.values)
+          if (data.containsKey(slot.name))
+            slot: _decodeHabit(data[slot.name] as Map<String, dynamic>),
+      };
+      // Recognize only the format the app has written. A round trip also
+      // catches duplicate JSON keys, which jsonDecode would silently collapse.
+      final decoded = PersonalHabits.fromSlots(habits);
+      if (_encode(decoded) != raw ||
+          habits.values.map((habit) => habit.id).toSet().length !=
+              habits.length) {
+        throw const PersonalHabitsUnreadable();
+      }
+      return decoded;
+    } catch (_) {
+      // FormatException can include the full private document as its source.
+      throw const PersonalHabitsUnreadable();
+    }
   }
 
-  static PersonalHabit _decodeHabit(Map<String, dynamic> record) =>
-      PersonalHabit(
-        id: record['id'] as String,
-        name: record['name'] as String,
-        checkedDays: (record['days'] as List<dynamic>).cast<String>(),
-      );
+  static PersonalHabit _decodeHabit(Map<String, dynamic> record) {
+    final id = record['id'] as String;
+    final name = record['name'] as String;
+    final dates = (record['days'] as List<dynamic>).cast<String>();
+    if (record.length != 3 ||
+        id.isEmpty ||
+        name.trim().isEmpty ||
+        name.length > maxHabitNameLength) {
+      throw const PersonalHabitsUnreadable();
+    }
+    final checkedDays = dates.map((date) => LocalDate.parse(date).iso).toSet();
+    if (checkedDays.length != dates.length) {
+      throw const PersonalHabitsUnreadable();
+    }
+    return PersonalHabit(id: id, name: name, checkedDays: checkedDays);
+  }
 
   static String _encode(PersonalHabits habits) => jsonEncode({
     for (final slot in HabitSlot.values)

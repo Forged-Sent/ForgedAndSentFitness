@@ -15,11 +15,14 @@ import '../domain/personal_habit.dart';
 import 'personal_habits_model.dart';
 
 const _saveFailure = 'That did not save. Try again.';
+const _unreadableHabits = 'Your saved habits could not be read.';
+const _dayChanged = 'The day changed. Tap the habit again.';
 
 class YourTwoCard extends ConsumerStatefulWidget {
-  const YourTwoCard({super.key, required this.day});
+  const YourTwoCard({super.key, required this.day, required this.model});
 
   final LocalDate day;
+  final PersonalHabitsModel model;
 
   @override
   ConsumerState<YourTwoCard> createState() => _YourTwoCardState();
@@ -27,7 +30,17 @@ class YourTwoCard extends ConsumerStatefulWidget {
 
 class _YourTwoCardState extends ConsumerState<YourTwoCard> {
   bool _checking = false;
-  bool _failed = false;
+  ({String habitId, LocalDate day, String message})? _failedCheck;
+  LocalDate? _tapAgainOn;
+
+  @override
+  void didUpdateWidget(YourTwoCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.day != widget.day) {
+      _failedCheck = null;
+      if (_tapAgainOn != widget.day) _tapAgainOn = null;
+    }
+  }
 
   Future<void> _check(
     HabitSlot slot,
@@ -36,29 +49,40 @@ class _YourTwoCardState extends ConsumerState<YourTwoCard> {
   }) async {
     if (_checking) return;
     final day = widget.day;
-    if (LocalDate.of(ref.read(clockProvider).now()) != day) {
+    final now = LocalDate.of(ref.read(clockProvider).now());
+    if (now != day) {
+      setState(() => _tapAgainOn = now);
       ref.read(todayDateProvider.notifier).refresh();
       return;
     }
     setState(() {
       _checking = true;
-      _failed = false;
+      _tapAgainOn = null;
+      if (_failedCheck?.habitId == habit.id) _failedCheck = null;
     });
     try {
-      await ref
-          .read(personalHabitsModelProvider)
-          .setChecked(slot, habit, day, checked: checked);
-    } on PersonalHabitStoreFailure {
-      if (mounted) setState(() => _failed = true);
+      await widget.model.setChecked(slot, habit, day, checked: checked);
+    } on PersonalHabitStoreFailure catch (error) {
+      if (mounted && widget.day == day) {
+        setState(() {
+          _failedCheck = (
+            habitId: habit.id,
+            day: day,
+            message: error is PersonalHabitsUnreadable
+                ? _unreadableHabits
+                : _saveFailure,
+          );
+        });
+      }
     } finally {
       if (mounted) setState(() => _checking = false);
     }
   }
 
-  void _openEditor(HabitSlot slot, PersonalHabit? habit) {
-    final model = ref.read(personalHabitsModelProvider);
+  Future<void> _openEditor(HabitSlot slot, PersonalHabit? habit) async {
+    final model = widget.model;
     final saveName = model.nameEditor(slot, habit);
-    showFsDialog<void>(
+    final saved = await showFsDialog<bool>(
       context,
       builder: (_) => _HabitEditor(
         habit: habit,
@@ -66,12 +90,19 @@ class _YourTwoCardState extends ConsumerState<YourTwoCard> {
         onRemove: habit == null ? null : () => model.remove(slot, habit),
       ),
     );
+    if (mounted &&
+        saved == true &&
+        habit != null &&
+        _failedCheck?.habitId == habit.id) {
+      setState(() => _failedCheck = null);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final state = ref.watch(personalHabitsProvider);
-    final habits = state.asData?.value;
+    final provider = personalHabitsProvider(widget.model);
+    final state = ref.watch(provider);
+    final habits = state.isLoading ? null : state.asData?.value;
     final colors = FsColors.of(context);
     return FsCard(
       child: Column(
@@ -87,8 +118,8 @@ class _YourTwoCardState extends ConsumerState<YourTwoCard> {
               ),
               const SizedBox(height: FsSectionSpacing.rows),
             ],
-            if (_failed) ...[
-              const _HabitError(message: _saveFailure),
+            if (_tapAgainOn == widget.day) ...[
+              const _HabitError(message: _dayChanged),
               const SizedBox(height: FsSectionSpacing.rows),
             ],
             for (final slot in HabitSlot.values) ...[
@@ -104,12 +135,16 @@ class _YourTwoCardState extends ConsumerState<YourTwoCard> {
                   onPressed: _checking ? null : () => _openEditor(slot, null),
                 ),
             ],
-          ] else if (state.hasError) ...[
-            const _HabitError(message: 'Your habits could not be loaded.'),
+          ] else if (state.hasError && !state.isLoading) ...[
+            _HabitError(
+              message: state.error is PersonalHabitsUnreadable
+                  ? _unreadableHabits
+                  : 'Your habits could not be loaded.',
+            ),
             const SizedBox(height: FsSectionSpacing.rows),
             FsButton.ghost(
               label: 'Try again',
-              onPressed: () => ref.invalidate(personalHabitsProvider),
+              onPressed: () => ref.invalidate(provider),
             ),
           ] else
             const Text('Loading habits…'),
@@ -120,6 +155,7 @@ class _YourTwoCardState extends ConsumerState<YourTwoCard> {
 
   Widget _habitRow(HabitSlot slot, PersonalHabit habit) {
     final checked = habit.checkedOn(widget.day);
+    final failed = _failedCheck;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -133,6 +169,12 @@ class _YourTwoCardState extends ConsumerState<YourTwoCard> {
               ? null
               : () => _check(slot, habit, checked: !checked),
         ),
+        if (failed != null &&
+            failed.habitId == habit.id &&
+            failed.day == widget.day) ...[
+          const SizedBox(height: FsSectionSpacing.rows),
+          _HabitError(message: failed.message),
+        ],
         const SizedBox(height: FsSectionSpacing.rows),
         Align(
           alignment: Alignment.centerRight,
@@ -166,7 +208,7 @@ class _HabitEditor extends StatefulWidget {
 class _HabitEditorState extends State<_HabitEditor> {
   late final _name = TextEditingController(text: widget.habit?.name);
   bool _saving = false;
-  bool _failed = false;
+  String? _failure;
   bool _confirmRemove = false;
 
   @override
@@ -179,16 +221,18 @@ class _HabitEditorState extends State<_HabitEditor> {
     if (_saving) return;
     setState(() {
       _saving = true;
-      _failed = false;
+      _failure = null;
     });
     try {
       await action();
-      if (mounted) Navigator.of(context).pop();
-    } on PersonalHabitStoreFailure {
+      if (mounted) Navigator.of(context).pop(true);
+    } on PersonalHabitStoreFailure catch (error) {
       if (!mounted) return;
       setState(() {
         _saving = false;
-        _failed = true;
+        _failure = error is PersonalHabitsUnreadable
+            ? _unreadableHabits
+            : _saveFailure;
       });
     }
   }
@@ -223,9 +267,9 @@ class _HabitEditorState extends State<_HabitEditor> {
                 enabled: !_saving,
                 onChanged: (_) => setState(() {}),
               ),
-            if (_failed) ...[
+            if (_failure case final message?) ...[
               const SizedBox(height: FsSectionSpacing.rows),
-              const _HabitError(message: _saveFailure),
+              _HabitError(message: message),
             ],
           ],
           actions: [
@@ -250,7 +294,7 @@ class _HabitEditorState extends State<_HabitEditor> {
                   : _confirmRemove
                   ? () => setState(() {
                       _confirmRemove = false;
-                      _failed = false;
+                      _failure = null;
                     })
                   : () => Navigator.of(context).pop(),
             ),
@@ -262,7 +306,7 @@ class _HabitEditorState extends State<_HabitEditor> {
                     ? null
                     : () => setState(() {
                         _confirmRemove = true;
-                        _failed = false;
+                        _failure = null;
                       }),
               ),
           ],
@@ -279,6 +323,7 @@ class _HabitError extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Semantics(
+    container: true,
     liveRegion: true,
     child: Text(
       message,

@@ -14,10 +14,13 @@ final personalHabitsModelProvider = Provider<PersonalHabitsModel>((ref) {
   );
 });
 
-final personalHabitsProvider = StreamProvider.autoDispose<PersonalHabits>(
-  (ref) => ref.watch(personalHabitsModelProvider).watch(),
-  retry: (_, _) => null,
-);
+// A refreshed read may keep its last value. The model key keeps that value
+// scoped to the store it came from, including across owner changes.
+final personalHabitsProvider = StreamProvider.autoDispose
+    .family<PersonalHabits, PersonalHabitsModel>(
+      (_, model) => model.watch(),
+      retry: (_, _) => null,
+    );
 
 class PersonalHabitsModel {
   const PersonalHabitsModel(this._repository, this._newId);

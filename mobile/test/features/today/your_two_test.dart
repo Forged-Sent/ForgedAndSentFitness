@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forged_and_sent/src/app/local_store.dart';
 import 'package:forged_and_sent/src/app/open_local_store_native.dart';
@@ -14,6 +15,8 @@ import 'package:forged_and_sent/src/design/fs_section_head.dart';
 import 'package:forged_and_sent/src/features/today/data/drift_personal_habits_repository.dart';
 import 'package:forged_and_sent/src/features/today/data/personal_habits_repository.dart';
 import 'package:forged_and_sent/src/features/today/domain/personal_habit.dart';
+import 'package:forged_and_sent/src/features/today/presentation/personal_habits_model.dart';
+import 'package:forged_and_sent/src/features/today/presentation/today_page.dart';
 import 'package:forged_and_sent/src/storage/app_database.dart';
 
 import '../../support/fs_test_support.dart';
@@ -34,10 +37,16 @@ Finder get _nameField => find.descendant(
 );
 
 Future<void> _showAndTap(WidgetTester tester, Finder target) async {
+  await _show(tester, target);
+  await tapVisible(tester, target);
+}
+
+Future<void> _show(WidgetTester tester, Finder target) async {
   if (target.evaluate().isEmpty) {
     await tester.scrollUntilVisible(target, 140, scrollable: todayScrollable);
   }
-  await tapVisible(tester, target);
+  await tester.ensureVisible(target);
+  await tester.pumpAndSettle();
 }
 
 Future<void> _add(WidgetTester tester, HabitSlot slot, String name) async {
@@ -54,10 +63,11 @@ Future<FsBoxRow> _habit(WidgetTester tester, HabitSlot slot) async {
   return tester.widget<FsBoxRow>(row);
 }
 
-(int, int) _ring(WidgetTester tester) {
-  final ring = tester.widget<FsProgressRing>(find.byType(FsProgressRing));
-  return (ring.done, ring.total);
-}
+FsProgressRing _ringWidget(WidgetTester tester) =>
+    tester.widget<FsProgressRing>(find.byType(FsProgressRing));
+
+(int, int) _ring(WidgetTester tester) =>
+    (_ringWidget(tester).done, _ringWidget(tester).total);
 
 (int, int) _programTally(WidgetTester tester) {
   final tally = tester.widget<FsTally>(find.byType(FsTally));
@@ -72,6 +82,28 @@ class _FailingHabits extends MemoryPersonalHabitsRepository {
     if (fail) return Future<void>.error(const PersonalHabitStoreFailure());
     return super.update(change);
   }
+}
+
+class _ReloadingHabits extends MemoryPersonalHabitsRepository {
+  Completer<void>? opening;
+
+  @override
+  Stream<PersonalHabits> watch() =>
+      opening?.future.asStream().asyncExpand((_) => super.watch()) ??
+      super.watch();
+}
+
+LocalStore _storeWith(PersonalHabitsRepository habits, {String? owner}) {
+  final base = testStore();
+  return LocalStore(
+    ownerId: owner ?? base.ownerId,
+    days: base.days,
+    journal: base.journal,
+    settings: base.settings,
+    workouts: base.workouts,
+    personalHabits: habits,
+    close: base.close,
+  );
 }
 
 void main() {
@@ -151,21 +183,12 @@ void main() {
   testWidgets('failed naming and checking keep the committed state for retry', (
     tester,
   ) async {
-    final base = testStore();
     final habits = _FailingHabits();
     await pumpApp(
       tester,
       size: const Size(320, 568),
       textScale: 1.3,
-      store: LocalStore(
-        ownerId: base.ownerId,
-        days: base.days,
-        journal: base.journal,
-        settings: base.settings,
-        workouts: base.workouts,
-        personalHabits: habits,
-        close: base.close,
-      ),
+      store: _storeWith(habits),
     );
     await _add(tester, _first, _name);
     expect(find.text('That did not save. Try again.'), findsOneWidget);
@@ -186,6 +209,135 @@ void main() {
     expect(find.text('That did not save. Try again.'), findsNothing);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'a tap across midnight asks for a fresh tap and changes neither day',
+    (tester) async {
+      final clock = TestClock(DateTime(2026, 11, 10, 23, 59));
+      final habits = MemoryPersonalHabitsRepository();
+      await pumpApp(tester, clock: clock, store: _storeWith(habits));
+      await _add(tester, _first, _name);
+      final box = _key('fs-habit-box-first');
+      await _show(tester, box);
+      clock.time = DateTime(2026, 11, 11);
+      await tester.tap(box);
+      await tester.pumpAndSettle();
+      const message = 'The day changed. Tap the habit again.';
+      final notice = find.text(message);
+      expect(
+        tester.getSemantics(notice),
+        isSemantics(label: message, isLiveRegion: true),
+      );
+      final refused = await tester.runAsync(() => habits.watch().first);
+      expect(refused![_first]!.checkedOn(_day), isFalse);
+      expect(refused[_first]!.checkedOn(_nextDay), isFalse);
+      expect((await _habit(tester, _first)).checked, isFalse);
+
+      await _showAndTap(tester, box);
+      final retried = await tester.runAsync(() => habits.watch().first);
+      expect(retried![_first]!.checkedOn(_day), isFalse);
+      expect(retried[_first]!.checkedOn(_nextDay), isTrue);
+      expect(notice, findsNothing);
+      expect((await _habit(tester, _first)).checked, isTrue);
+    },
+  );
+
+  testWidgets('a failed check clears after editing, removal or a new day', (
+    tester,
+  ) async {
+    final clock = TestClock(DateTime(2026, 11, 10, 8));
+    final habits = _FailingHabits()..fail = false;
+    await pumpApp(tester, clock: clock, store: _storeWith(habits));
+    await _add(tester, _first, _name);
+    final banner = find.text('That did not save. Try again.');
+    Future<void> failCheck() async {
+      habits.fail = true;
+      await _showAndTap(tester, _key('fs-habit-box-first'));
+      expect(banner, findsOneWidget);
+      habits.fail = false;
+    }
+
+    await failCheck();
+    await _showAndTap(tester, _key('fs-edit-habit-first'));
+    await typeInto(tester, _nameField, _renamed);
+    await tapVisible(tester, _key('fs-save-habit'));
+    expect(banner, findsNothing);
+
+    await failCheck();
+    clock.time = DateTime(2026, 11, 11, 8);
+    await tester.pump(const Duration(minutes: 1));
+    await tester.pumpAndSettle();
+    expect(banner, findsNothing);
+
+    await failCheck();
+    await _showAndTap(tester, _key('fs-edit-habit-first'));
+    await tapVisible(tester, _key('fs-remove-habit'));
+    await tapVisible(tester, _key('fs-confirm-remove-habit'));
+    expect(_key('fs-add-habit-first'), findsOneWidget);
+    expect(banner, findsNothing);
+    await _add(tester, _first, _replacement);
+    expect((await _habit(tester, _first)).checked, isFalse);
+    expect(banner, findsNothing);
+  });
+
+  testWidgets(
+    'the ring retains same-owner counts on reload and labels read failures',
+    (tester) async {
+      final habits = _ReloadingHabits();
+      final clock = TestClock(DateTime(2026, 11, 10, 8));
+      await pumpApp(tester, clock: clock, store: _storeWith(habits));
+      final program = _ring(tester);
+      await _add(tester, _first, _name);
+      await _showAndTap(tester, _key('fs-habit-box-first'));
+      await scrollTodayToTop(tester);
+      final withHabit = (program.$1 + 1, program.$2 + 1);
+      expect(_ring(tester), withHabit);
+
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(TodayPage)),
+      );
+      final provider = personalHabitsProvider(
+        container.read(personalHabitsModelProvider),
+      );
+      final brokenRead = habits.opening = Completer<void>();
+      container.invalidate(provider);
+      await tester.pumpAndSettle();
+      expect(_ring(tester), withHabit);
+      brokenRead.completeError(const PersonalHabitsUnreadable());
+      await tester.pumpAndSettle();
+      expect(_ring(tester), program);
+      expect(_ringWidget(tester).caption, 'Program');
+      expect(_ringWidget(tester).semanticLabel, contains('Habits unavailable'));
+      final retry = find.text('TRY AGAIN');
+      await _show(tester, retry);
+      expect(find.text('Your saved habits could not be read.'), findsOneWidget);
+
+      final temporary = habits.opening = Completer<void>();
+      await tapVisible(tester, retry);
+      temporary.completeError(const PersonalHabitStoreFailure());
+      await tester.pumpAndSettle();
+      await _show(tester, retry);
+      expect(find.text('Your habits could not be loaded.'), findsOneWidget);
+      expect(find.text('Your saved habits could not be read.'), findsNothing);
+      habits.opening = null;
+      await tapVisible(tester, retry);
+      await scrollTodayToTop(tester);
+      expect(_ring(tester), withHabit);
+      expect(_ringWidget(tester).caption, 'Boxes');
+
+      // A different owner has no previous private totals while its file loads.
+      final second = _ReloadingHabits()..opening = Completer<void>();
+      await pumpApp(
+        tester,
+        clock: clock,
+        store: _storeWith(second, owner: 'other'),
+      );
+      expect(_ring(tester), program);
+      second.opening!.complete();
+      await tester.pumpAndSettle();
+      expect(_ring(tester), program);
+    },
+  );
 
   testWidgets(
     'a narrow habit editor and checked row work at double text size',
@@ -314,6 +466,72 @@ void main() {
         name: _renamed,
       );
       expect((await habits.watch().first)[_first]?.name, _renamed);
+    },
+  );
+
+  test(
+    'unknown or corrupt data keeps its bytes and leaves the other owner usable',
+    () async {
+      final db = AppDatabase(NativeDatabase.memory());
+      addTearDown(db.close);
+      final unreadable = DriftPersonalHabitsRepository(db, 'local-a');
+      final other = DriftPersonalHabitsRepository(db, 'local-b');
+      await other.saveName(
+        _first,
+        expectedId: null,
+        newId: 'other',
+        name: _name,
+      );
+      const key = 'today.personal_habits:local-a';
+      Future<String> bytes() async =>
+          (await db
+                  .customSelect(
+                    "SELECT hex(value) AS bytes FROM app_settings WHERE key = 'today.personal_habits:local-a'",
+                  )
+                  .getSingle())
+              .read<String>('bytes');
+
+      final error = throwsA(
+        isA<PersonalHabitsUnreadable>().having(
+          (failure) => failure.toString(),
+          'message',
+          isNot(contains('private sentinel')),
+        ),
+      );
+      for (final json in <String>[
+        '{"first":"private sentinel"',
+        '{"version":2,"slots":["private sentinel"]}',
+        '{"first":null}',
+        '{"first":null,"first":{"id":"old","name":"private sentinel","days":[]}}',
+        '{"first":{"id":"old","name":"private sentinel","days":[],"newField":true}}',
+        '{"first":{"id":"old","name":"private sentinel","days":["2026-02-31"]}}',
+      ]) {
+        await db.customStatement(
+          'INSERT INTO app_settings (key, value) VALUES (?, ?) '
+          'ON CONFLICT (key) DO UPDATE SET value = excluded.value',
+          [key, json],
+        );
+        final original = await bytes();
+        await expectLater(unreadable.watch().first, error);
+        await expectLater(
+          unreadable.saveName(
+            _first,
+            expectedId: null,
+            newId: 'new',
+            name: _replacement,
+          ),
+          error,
+        );
+        await expectLater(unreadable.remove(_first, 'old'), error);
+        await expectLater(
+          unreadable.setChecked(_first, 'old', _day, checked: true),
+          error,
+        );
+        expect(await bytes(), original);
+        expect((await other.watch().first)[_first]?.name, _name);
+      }
+      await other.setChecked(_first, 'other', _day, checked: true);
+      expect((await other.watch().first)[_first]?.checkedOn(_day), isTrue);
     },
   );
 }

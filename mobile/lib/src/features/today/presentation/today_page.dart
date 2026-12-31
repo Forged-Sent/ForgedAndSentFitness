@@ -64,7 +64,9 @@ class TodayPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final date = ref.watch(todayDateProvider);
     final state = ref.watch(todayViewModelProvider);
-    final habits = ref.watch(personalHabitsProvider).asData?.value;
+    final habitsModel = ref.watch(personalHabitsModelProvider);
+    final habitState = ref.watch(personalHabitsProvider(habitsModel));
+    final habits = habitState.hasError ? null : habitState.value;
     // While a new value is on its way (a box was just checked, or midnight
     // passed) the last one stays on screen instead of a loading card.
     final view = state.value;
@@ -105,6 +107,7 @@ class TodayPage extends ConsumerWidget {
             view: view,
             personalDone: habits?.checkedOn(date) ?? 0,
             personalTotal: habits?.count ?? 0,
+            habitsUnavailable: habitState.hasError,
           ),
         Padding(
           padding: const EdgeInsets.fromLTRB(
@@ -134,7 +137,11 @@ class TodayPage extends ConsumerWidget {
               FsSpacing.page,
               FsSpacing.pageBottom,
             ),
-            child: YourTwoCard(day: date),
+            child: YourTwoCard(
+              key: ObjectKey(habitsModel),
+              day: date,
+              model: habitsModel,
+            ),
           ),
       ],
     );
@@ -149,11 +156,13 @@ class _ProgressPanel extends StatelessWidget {
     required this.view,
     required this.personalDone,
     required this.personalTotal,
+    required this.habitsUnavailable,
   });
 
   final TodayView view;
   final int personalDone;
   final int personalTotal;
+  final bool habitsUnavailable;
 
   @override
   Widget build(BuildContext context) {
@@ -181,8 +190,11 @@ class _ProgressPanel extends StatelessWidget {
             FsProgressRing(
               done: ringDone,
               total: ringTotal,
-              caption: 'Boxes',
-              semanticLabel: '$ringDone of $ringTotal boxes done today',
+              caption: habitsUnavailable ? 'Program' : 'Boxes',
+              semanticLabel: habitsUnavailable
+                  ? '$ringDone of $ringTotal program boxes done today. '
+                        'Habits unavailable.'
+                  : '$ringDone of $ringTotal boxes done today',
             ),
             const SizedBox(width: 16),
             Expanded(

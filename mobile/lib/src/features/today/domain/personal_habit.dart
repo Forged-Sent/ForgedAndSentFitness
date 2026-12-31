@@ -76,3 +76,11 @@ class PersonalHabitStoreFailure implements Exception {
   @override
   String toString() => 'The personal habit change could not be stored.';
 }
+
+/// The row exists, but this build cannot safely interpret it.
+final class PersonalHabitsUnreadable extends PersonalHabitStoreFailure {
+  const PersonalHabitsUnreadable();
+
+  @override
+  String toString() => 'The stored personal habits are unreadable.';
+}
