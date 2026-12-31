@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forged_and_sent/src/app/local_store.dart';
 import 'package:forged_and_sent/src/core/local_date.dart';
+import 'package:forged_and_sent/src/design/fs_button.dart';
 import 'package:forged_and_sent/src/design/fs_theme.dart';
 import 'package:forged_and_sent/src/features/challenges/application/challenge_guide_provider.dart';
 import 'package:forged_and_sent/src/features/challenges/data/challenge_guide_loader.dart';
@@ -70,6 +71,189 @@ Future<void> _search(WidgetTester tester, String text) async {
 
 void main() {
   setUpAll(loadAppFonts);
+
+  final type = find.byKey(const ValueKey('fs-guide-type'));
+  final gear = find.byKey(const ValueKey('fs-guide-equipment'));
+  final reset = find.byKey(const ValueKey('fs-guide-reset'));
+
+  Future<void> choose(WidgetTester tester, Finder control, String label) async {
+    await tapVisible(tester, control);
+    await tapVisible(tester, find.text(label).last);
+  }
+
+  testWidgets(
+    'browse equipment and type together, narrow by week, then read the right card',
+    (tester) async {
+      await _open(tester);
+      await choose(tester, gear, 'Backpack');
+      expect(find.text('11 matching challenges'), findsOneWidget);
+      await choose(tester, type, 'Endure');
+      expect(find.text('10 matching challenges'), findsOneWidget);
+      expect(_hit(3, 'endure'), findsOneWidget);
+      await _search(tester, 'week 3');
+      expect(find.text('1 matching challenge'), findsOneWidget);
+      await tapVisible(tester, _hit(3, 'endure'));
+      expect(_detail(3, 'endure').hitTestable(), findsOneWidget);
+      expect(find.text('Ruck for a Vet'), findsOneWidget);
+      await tapVisible(tester, _openFinder);
+      expect(reset, findsNothing);
+      expect(tester.widget<TextField>(_query).controller!.text, isEmpty);
+    },
+  );
+
+  testWidgets(
+    'reset filters keeps typed words, clear query keeps filters, cancel does not commit',
+    (tester) async {
+      await _open(tester);
+      await _search(tester, 'pray');
+      await choose(tester, type, 'Family');
+      await choose(tester, gear, 'Backpack');
+      expect(find.text('No matching challenges.'), findsOneWidget);
+      await tapVisible(tester, reset);
+      expect(tester.widget<TextField>(_query).controller!.text, 'pray');
+      expect(_hit(1, 'family'), findsOneWidget);
+      await choose(tester, gear, 'None');
+      await tapVisible(tester, _clear);
+      expect(find.text('88 matching challenges'), findsOneWidget);
+      await tapVisible(tester, gear);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.text('88 matching challenges'), findsOneWidget);
+      await tapVisible(tester, _cancel);
+      await tapVisible(tester, _openFinder);
+      expect(reset, findsNothing);
+      expect(
+        find.text('Search by week, challenge or equipment.'),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets(
+    'type and equipment remain usable with a keyboard and large text on a small phone',
+    (tester) async {
+      await _open(tester, size: const Size(320, 568), scale: 3.12);
+      tester.view.viewInsets = const FakeViewPadding(bottom: 236);
+      addTearDown(tester.view.resetViewInsets);
+      await tester.pumpAndSettle();
+      await choose(tester, type, 'Iron');
+      await choose(tester, gear, 'Backpack');
+      expect(find.text('1 matching challenge'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tapVisible(tester, reset);
+      expect(
+        find.text('Search by week, challenge or equipment.'),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'reopening long equipment choices brings keyboard focus on screen',
+    (tester) async {
+      await _open(tester, size: const Size(320, 568), scale: 3.12);
+      await choose(tester, gear, 'Wall');
+      expect(find.text('1 matching challenge'), findsOneWidget);
+      await tapVisible(tester, gear);
+      final selected = find.descendant(
+        of: find.byType(ListTile),
+        matching: find.text('Wall'),
+      );
+      expect(selected, findsOneWidget);
+      expect(Focus.of(tester.element(selected)).hasFocus, isTrue);
+      expect(selected.hitTestable(), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(find.text('Listed equipment'), findsNothing);
+      expect(find.text('1 matching challenge'), findsOneWidget);
+    },
+  );
+
+  for (final input in ['result', 'search', 'cancel']) {
+    testWidgets(
+      'an old $input callback cannot dismiss a filter or a different page',
+      (tester) async {
+        await _open(tester);
+        await _search(tester, 'endure 52');
+        final pick = tester.widget<ListTile>(_hit(52, 'endure')).onTap!;
+        final submit = tester.widget<TextField>(_query).onSubmitted!;
+        final cancel = tester.widget<IconButton>(_cancel).onPressed!;
+        final old = switch (input) {
+          'result' => pick,
+          'search' => () => submit('endure 52'),
+          _ => cancel,
+        };
+        await tapVisible(tester, gear);
+        old();
+        await tester.pumpAndSettle();
+        expect(find.text('Listed equipment'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.pumpAndSettle();
+        await _search(tester, 'iron 2');
+        if (input != 'cancel') {
+          old();
+          await tester.pumpAndSettle();
+          expect(_hit(2, 'iron'), findsOneWidget);
+        }
+        await tapVisible(tester, _cancel);
+        old();
+        await tester.pumpAndSettle();
+        expect(find.byType(ChallengeGuideSheet), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
+  testWidgets(
+    'a retained Reset cannot change the filter underneath its chooser',
+    (tester) async {
+      await _open(tester);
+      await choose(tester, type, 'Endure');
+      final clearFilters = tester.widget<FsButton>(reset).onPressed!;
+      await tapVisible(tester, gear);
+      clearFilters();
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      await _search(tester, 'week 3');
+      expect(find.text('1 matching challenge'), findsOneWidget);
+      expect(_hit(3, 'endure'), findsOneWidget);
+      expect(reset, findsOneWidget);
+    },
+  );
+
+  for (final action in ['filter', 'option', 'close']) {
+    testWidgets('a disposed $action action keeps the guide intact', (
+      tester,
+    ) async {
+      await _open(tester);
+      final pick = tester.widget<FsButton>(type).onPressed!;
+      await tapVisible(tester, type);
+      final option = tester
+          .widget<ListTile>(find.widgetWithText(ListTile, 'Family'))
+          .onTap!;
+      final close = tester
+          .widget<FsButton>(
+            find.byWidgetPredicate(
+              (widget) => widget is FsButton && widget.label == 'Cancel',
+            ),
+          )
+          .onPressed!;
+      final retained = switch (action) {
+        'filter' => pick,
+        'option' => option,
+        _ => close,
+      };
+      close();
+      await tester.pumpAndSettle();
+      await tapVisible(tester, _cancel);
+      retained();
+      await tester.pumpAndSettle();
+      expect(find.byType(ChallengeGuideSheet), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets('finder remains usable while the Train plan is loading', (
     tester,

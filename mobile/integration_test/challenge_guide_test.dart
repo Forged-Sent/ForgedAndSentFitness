@@ -46,6 +46,25 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('Gauntlet: Year-End Ruck'), findsOneWidget);
+      await showAndTap(tester, find.byKey(const ValueKey('fs-find-challenge')));
+      await showAndTap(tester, find.byKey(const ValueKey('fs-guide-type')));
+      await showAndTap(tester, find.text('Endure').last);
+      await showAndTap(
+        tester,
+        find.byKey(const ValueKey('fs-guide-equipment')),
+      );
+      await showAndTap(tester, find.text('Backpack').last);
+      expect(find.text('10 matching challenges'), findsOneWidget);
+      await showAndTap(
+        tester,
+        find.byKey(const ValueKey('fs-guide-hit-3-endure')),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('fs-guide-detail-3-endure')).hitTestable(),
+        findsOneWidget,
+      );
+      expect(find.text('Ruck for a Vet'), findsOneWidget);
       await showAndTap(tester, buttonLabelled('Back to Train'));
       expect(find.byType(ChallengeGuideSheet), findsNothing);
       expect(find.byType(TrainPage), findsOneWidget);

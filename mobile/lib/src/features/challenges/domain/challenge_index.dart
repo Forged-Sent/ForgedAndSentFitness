@@ -36,9 +36,18 @@ class ChallengeIndex {
       .split(_separator)
       .where((term) => term.isNotEmpty);
 
-  List<ChallengeHit> search(String query) {
+  /// Keep each listed alternative intact. "None" and "Dumbbells or none"
+  /// describe different equipment in the guide.
+  late final List<String> equipment = List.unmodifiable(
+    _entries.map((entry) => entry.hit.challenge.equipment).toSet().toList()
+      ..sort(),
+  );
+
+  List<ChallengeHit> search(String query, {String? slot, String? equipment}) {
     final tokens = _terms(query).toList();
-    if (tokens.isEmpty) return const [];
+    final browsing =
+        query.trim().isEmpty && (slot != null || equipment != null);
+    if (tokens.isEmpty && !browsing) return const [];
     final phrase = tokens.join(' ');
     final words = tokens.toSet();
     const slots = {'family', 'iron', 'endure'};
@@ -52,7 +61,9 @@ class ChallengeIndex {
         : null;
     return [
       for (final entry in _entries)
-        if ((week == null || week == entry.hit.week.toString()) &&
+        if ((slot == null || entry.hit.challenge.slot == slot) &&
+            (equipment == null || entry.hit.challenge.equipment == equipment) &&
+            (week == null || week == entry.hit.week.toString()) &&
             (phrase == entry.title.join(' ') ||
                 words.every((word) {
                   if (_digits.hasMatch(word)) {

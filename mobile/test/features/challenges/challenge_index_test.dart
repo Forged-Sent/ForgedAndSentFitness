@@ -8,6 +8,67 @@ void main() {
     File(ChallengeGuideLoader.asset).readAsStringSync(),
   );
   final index = ChallengeIndex(guide);
+  test('browse exactly the type and listed equipment across all weeks', () {
+    final all = [
+      for (final week in guide.weeks)
+        for (final challenge in week.challenges)
+          (week: week.number, challenge: challenge),
+    ];
+    final labels = all.map((hit) => hit.challenge.equipment).toSet().toList()
+      ..sort();
+    expect(index.equipment, labels);
+    for (final slot in [null, 'family', 'iron', 'endure']) {
+      for (final label in [null, ...labels]) {
+        if (slot == null && label == null) continue;
+        final selected = all.where(
+          (hit) =>
+              (slot == null || hit.challenge.slot == slot) &&
+              (label == null || hit.challenge.equipment == label),
+        );
+        expect(
+          index.search('', slot: slot, equipment: label),
+          selected,
+          reason: '$slot / $label',
+        );
+        expect(index.search('  ', slot: slot, equipment: label), selected);
+      }
+    }
+    expect(index.search('', equipment: 'None'), hasLength(88));
+    expect(index.search('', slot: 'iron', equipment: 'Backpack'), hasLength(1));
+    expect(index.search('', slot: 'family', equipment: 'Backpack'), isEmpty);
+  });
+
+  test(
+    'filters always narrow existing search including numbers and punctuation',
+    () {
+      for (final query in [
+        'iron',
+        'week 2',
+        'pull',
+        'Iron Sharpens Iron',
+        'found 50',
+        '---',
+        'week 52',
+      ]) {
+        final plain = index.search(query);
+        for (final slot in ['family', 'iron', 'endure']) {
+          expect(
+            index.search(query, slot: slot),
+            plain.where((item) => item.challenge.slot == slot),
+            reason: '$slot / $query',
+          );
+          expect(
+            index.search(query, slot: slot, equipment: 'None'),
+            plain.where(
+              (item) =>
+                  item.challenge.slot == slot &&
+                  item.challenge.equipment == 'None',
+            ),
+          );
+        }
+      }
+    },
+  );
   test('numbered titles work with partial words and equipment', () {
     expect(index.search('found 50').single.week, 1);
     expect(index.search('Pull-Up 10 bar').single.week, 2);

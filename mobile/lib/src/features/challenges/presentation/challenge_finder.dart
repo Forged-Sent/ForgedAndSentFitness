@@ -4,6 +4,7 @@ import '../../../design/fs_colors.dart';
 import '../../../design/fs_typography.dart';
 import '../domain/challenge_guide.dart';
 import '../domain/challenge_index.dart';
+import 'challenge_filters.dart';
 
 /// The caller receives only a selection from the built-in guide.
 Future<ChallengeHit?> findChallenge(
@@ -28,6 +29,8 @@ class _ChallengeFinderState extends State<_ChallengeFinder> {
   final _focus = FocusNode();
   final _results = ScrollController();
   List<ChallengeHit> _hits = const [];
+  String? _type;
+  String? _gear;
 
   @override
   void dispose() {
@@ -37,20 +40,48 @@ class _ChallengeFinderState extends State<_ChallengeFinder> {
     super.dispose();
   }
 
+  // A filter dialog can cover the finder while a submission from its
+  // keyboard or a tap on a previous result is still being delivered.
+  bool get _current => mounted && ModalRoute.of(context)?.isCurrent == true;
+
+  void _cancel() {
+    if (_current) Navigator.of(context).pop();
+  }
+
+  void _choose(ChallengeHit hit) {
+    if (_current && _hits.contains(hit)) Navigator.of(context).pop(hit);
+  }
+
   void _update(String query) {
+    if (!_current || query != _ctl.text) return;
     if (_results.hasClients) _results.jumpTo(0);
-    setState(() => _hits = _index.search(query));
+    setState(
+      () => _hits = _index.search(
+        query,
+        slot: _type?.toLowerCase(),
+        equipment: _gear,
+      ),
+    );
+  }
+
+  void _filter(String? type, String? gear) {
+    if (!_current) return;
+    _type = type;
+    _gear = gear;
+    _update(_ctl.text);
   }
 
   void _clear() {
+    if (!_current) return;
     _ctl.clear();
     _update('');
     _focus.requestFocus();
   }
 
-  void _submit(String _) {
+  void _submit(String value) {
+    if (!_current || value != _ctl.text) return;
     if (_hits.length == 1) {
-      Navigator.of(context).pop(_hits.single);
+      _choose(_hits.single);
     } else {
       _focus.unfocus();
     }
@@ -60,7 +91,7 @@ class _ChallengeFinderState extends State<_ChallengeFinder> {
   Widget build(BuildContext context) {
     final colors = FsColors.of(context);
     final count = _hits.length;
-    final message = _ctl.text.trim().isEmpty
+    final message = _ctl.text.trim().isEmpty && _type == null && _gear == null
         ? 'Search by week, challenge or equipment.'
         : count == 0
         ? 'No matching challenges.'
@@ -84,7 +115,7 @@ class _ChallengeFinderState extends State<_ChallengeFinder> {
                       IconButton(
                         key: const ValueKey('fs-cancel-guide-query'),
                         tooltip: 'Cancel search',
-                        onPressed: () => Navigator.of(context).pop(),
+                        onPressed: _cancel,
                         icon: const BackButtonIcon(),
                       ),
                       Expanded(
@@ -122,42 +153,57 @@ class _ChallengeFinderState extends State<_ChallengeFinder> {
               ),
             ),
             SliverToBoxAdapter(
-              child: Semantics(
-                liveRegion: true,
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Text(
-                    message,
-                    style: FsText.body.copyWith(color: colors.textMuted),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  ChallengeFilters(
+                    type: _type,
+                    gear: _gear,
+                    equipment: _index.equipment,
+                    onChanged: _filter,
                   ),
-                ),
+                  Semantics(
+                    liveRegion: true,
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Text(
+                        message,
+                        style: FsText.body.copyWith(color: colors.textMuted),
+                      ),
+                    ),
+                  ),
+                  // Keep a unique match with the header so it remains a
+                  // keyboard and accessibility target on small displays.
+                  if (count == 1) _result(context, 0),
+                ],
               ),
             ),
-            SliverList.builder(
-              itemCount: count,
-              itemBuilder: (context, i) {
-                final hit = _hits[i];
-                final c = hit.challenge;
-                final slot = '${c.slot[0].toUpperCase()}${c.slot.substring(1)}';
-                return ListTile(
-                  key: ValueKey('fs-guide-hit-${hit.week}-${c.slot}'),
-                  minTileHeight: 56,
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 16),
-                  title: Text(
-                    c.name,
-                    style: FsText.sectionTitle.copyWith(color: colors.text),
-                  ),
-                  subtitle: Text(
-                    'Week ${hit.week} · $slot',
-                    style: FsText.bodySmall.copyWith(color: colors.highlight),
-                  ),
-                  onTap: () => Navigator.of(context).pop(hit),
-                );
-              },
-            ),
+            if (count > 1)
+              SliverList.builder(itemCount: count, itemBuilder: _result),
           ],
         ),
       ),
+    );
+  }
+
+  Widget _result(BuildContext context, int i) {
+    final colors = FsColors.of(context);
+    final hit = _hits[i];
+    final c = hit.challenge;
+    final slot = '${c.slot[0].toUpperCase()}${c.slot.substring(1)}';
+    return ListTile(
+      key: ValueKey('fs-guide-hit-${hit.week}-${c.slot}'),
+      minTileHeight: 56,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+      title: Text(
+        c.name,
+        style: FsText.sectionTitle.copyWith(color: colors.text),
+      ),
+      subtitle: Text(
+        'Week ${hit.week} · $slot',
+        style: FsText.bodySmall.copyWith(color: colors.highlight),
+      ),
+      onTap: () => _choose(hit),
     );
   }
 }
