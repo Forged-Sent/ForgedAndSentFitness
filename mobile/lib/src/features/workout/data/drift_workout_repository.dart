@@ -12,6 +12,7 @@ import '../domain/exercise_order.dart';
 import '../domain/prescription.dart';
 import '../domain/week_order.dart';
 import '../domain/workout_plan.dart';
+import '../domain/personal_record.dart';
 import '../domain/workout_session.dart';
 import '../domain/workout_swap.dart';
 import 'workout_repository.dart';
@@ -391,6 +392,7 @@ class DriftWorkoutRepository implements WorkoutRepository {
                 id: set.id,
                 exerciseId: exercise.id,
                 position: set.position,
+                isWarmUp: Value(set.isWarmUp),
                 target: set.target,
                 reps: Value(set.reps),
                 weightLb: Value(set.weightLb),
@@ -430,7 +432,8 @@ class DriftWorkoutRepository implements WorkoutRepository {
   }
 
   @override
-  Future<WorkoutSession> startSession(NewSession session) {
+  Future<WorkoutSession> startSession(NewSession session) async {
+    final exercises = storableExercises(session.exercises);
     return _db.transaction(() async {
       // The check that keeps one start per owner per day, with no key of
       // the database behind it since schema version 6: SQLite runs one
@@ -480,7 +483,7 @@ class DriftWorkoutRepository implements WorkoutRepository {
           );
       await _db.batch((batch) {
         batch.insertAll(_db.workoutExercises, <WorkoutExercisesCompanion>[
-          for (final exercise in session.exercises)
+          for (final exercise in exercises)
             WorkoutExercisesCompanion.insert(
               id: exercise.id,
               sessionId: session.id,
@@ -494,12 +497,13 @@ class DriftWorkoutRepository implements WorkoutRepository {
             ),
         ]);
         batch.insertAll(_db.workoutSets, <WorkoutSetsCompanion>[
-          for (final exercise in session.exercises)
+          for (final exercise in exercises)
             for (final set in exercise.sets)
               WorkoutSetsCompanion.insert(
                 id: set.id,
                 exerciseId: exercise.id,
                 position: set.position,
+                isWarmUp: Value(set.isWarmUp),
                 target: set.target,
               ),
         ]);
@@ -554,7 +558,11 @@ class DriftWorkoutRepository implements WorkoutRepository {
   }
 
   @override
-  Future<bool> addSet(String exerciseId, {required String setId}) {
+  Future<bool> addSet(
+    String exerciseId, {
+    required String setId,
+    bool warmUp = false,
+  }) {
     return _db.transaction(() async {
       final exercise = await _exerciseInOpenSession(exerciseId);
       if (exercise == null || exercise.measure == SetMeasure.tick.name) {
@@ -565,7 +573,10 @@ class DriftWorkoutRepository implements WorkoutRepository {
                 ..where((t) => t.exerciseId.equals(exerciseId))
                 ..orderBy([(t) => OrderingTerm.asc(t.position)]))
               .get();
-      if (sets.isEmpty || sets.length >= maxSets) return false;
+      final working = sets.where((s) => !s.isWarmUp).toList();
+      final count = warmUp ? sets.length - working.length : working.length;
+      if (working.isEmpty || count >= (warmUp ? maxWarmUpSets : maxSets))
+        return false;
       // An id is a set's only key: one already in use is not used again.
       final taken = await (_db.select(
         _db.workoutSets,
@@ -577,8 +588,9 @@ class DriftWorkoutRepository implements WorkoutRepository {
             WorkoutSetsCompanion.insert(
               id: setId,
               exerciseId: exerciseId,
-              position: sets.last.position + 1,
-              target: sets.last.target,
+              isWarmUp: Value(warmUp),
+              position: count,
+              target: warmUp ? working.first.target : working.last.target,
             ),
           );
       return true;
@@ -601,7 +613,8 @@ class DriftWorkoutRepository implements WorkoutRepository {
       final exercise = await _exerciseInOpenSession(set.exerciseId);
       if (exercise == null ||
           exercise.measure == SetMeasure.tick.name ||
-          set.position < plannedSetCount(exercise.prescription)) {
+          (!set.isWarmUp &&
+              set.position < plannedSetCount(exercise.prescription))) {
         return false;
       }
       await (_db.delete(
@@ -611,9 +624,10 @@ class DriftWorkoutRepository implements WorkoutRepository {
       // gap and "last time" lines up with what he sees.
       await _db.customUpdate(
         'UPDATE workout_sets SET position = position - 1 '
-        'WHERE exercise_id = ? AND position > ?',
+        'WHERE exercise_id = ? AND is_warm_up = ? AND position > ?',
         variables: <Variable<Object>>[
           Variable<String>(set.exerciseId),
+          Variable<bool>(set.isWarmUp),
           Variable<int>(set.position),
         ],
         updates: {_db.workoutSets},
@@ -879,6 +893,7 @@ class DriftWorkoutRepository implements WorkoutRepository {
                 sessions.day.isSmallerThanValue(before.iso) &
                 exercises.movementId.isIn(ids) &
                 exercises.measure.equals(SetMeasure.reps.name) &
+                sets.isWarmUp.equals(false) &
                 sets.reps.isBiggerThanValue(0),
           )
           ..orderBy(<OrderingTerm>[
@@ -927,37 +942,49 @@ class DriftWorkoutRepository implements WorkoutRepository {
   }
 
   @override
-  Future<Map<String, double>> heaviestBefore(
+  Future<RecordHistory> recordHistory(
     String ownerId, {
-    required LocalDate before,
+    required LocalDate day,
     required Iterable<String> movementIds,
   }) async {
     final ids = movementIds.toSet();
-    if (ids.isEmpty) return const <String, double>{};
+    if (ids.isEmpty) return RecordHistory(const [], day.iso);
     final sets = _db.workoutSets;
     final exercises = _db.workoutExercises;
     final sessions = _db.workoutSessions;
     final heaviest = sets.weightLb.max();
+    final volume = (sets.weightLb * sets.reps.cast<double>()).sum();
     final query =
         _db.selectOnly(sets).join(<Join>[
             innerJoin(exercises, exercises.id.equalsExp(sets.exerciseId)),
             innerJoin(sessions, sessions.id.equalsExp(exercises.sessionId)),
           ])
-          ..addColumns(<Expression<Object>>[exercises.movementId, heaviest])
+          ..addColumns(<Expression<Object>>[
+            exercises.movementId,
+            sessions.day,
+            heaviest,
+            volume,
+          ])
           ..where(
             sessions.ownerId.equals(ownerId) &
                 sessions.finishedAtUtcMs.isNotNull() &
-                sessions.day.isSmallerThanValue(before.iso) &
+                sessions.day.isSmallerOrEqualValue(day.iso) &
+                sets.isWarmUp.equals(false) &
                 exercises.movementId.isIn(ids) &
                 exercises.measure.equals(SetMeasure.reps.name) &
                 sets.reps.isBiggerThanValue(0) &
                 sets.weightLb.isBiggerThanValue(0),
           )
-          ..groupBy(<Expression<Object>>[exercises.movementId]);
-    return <String, double>{
+          ..groupBy(<Expression<Object>>[exercises.movementId, sessions.day]);
+    return RecordHistory([
       for (final row in await query.get())
-        row.read(exercises.movementId)!: row.read(heaviest)!,
-    };
+        (
+          movement: row.read(exercises.movementId)!,
+          day: row.read(sessions.day)!,
+          weight: row.read(heaviest)!,
+          volume: row.read(volume)!,
+        ),
+    ], day.iso);
   }
 
   static WorkoutSummary _summary(WorkoutSessionRow row) => WorkoutSummary(
@@ -1021,7 +1048,10 @@ class DriftWorkoutRepository implements WorkoutRepository {
     final setRows =
         await (_db.select(_db.workoutSets)
               ..where((t) => t.exerciseId.isIn(exerciseRows.map((e) => e.id)))
-              ..orderBy([(t) => OrderingTerm.asc(t.position)]))
+              ..orderBy([
+                (t) => OrderingTerm.desc(t.isWarmUp),
+                (t) => OrderingTerm.asc(t.position),
+              ]))
             .get();
     final setsByExercise = <String, List<SessionSet>>{};
     for (final set in setRows) {
@@ -1032,6 +1062,7 @@ class DriftWorkoutRepository implements WorkoutRepository {
               id: set.id,
               position: set.position,
               target: set.target,
+              kind: set.isWarmUp ? SetKind.warmUp : SetKind.working,
               reps: set.reps,
               weightLb: set.weightLb,
               ticked: set.ticked,

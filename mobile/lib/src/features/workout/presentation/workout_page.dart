@@ -1681,7 +1681,7 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
 /// A finished workout: when it was finished, what was done, and every
 /// logged set as text. Nothing here can be edited. The prototype's
 /// `drawLockedSummary`, without its PR count and share button, which are
-/// later build steps, and without warm-up sets, which are not logged.
+/// later build steps. Warm-ups retain their W labels.
 ///
 /// Its one button opens a new journal entry about the workout (record
 /// `2026-12-06-journal-write-about-a-workout`, choice A). It changes
@@ -1717,6 +1717,7 @@ class _LockedSummary extends ConsumerWidget {
     final wroteAboutIt =
         wrote != null && ref.watch(journalHasEntryProvider(wrote));
     final totals = session.totals;
+    final hasWarmUps = session.exercises.any((e) => e.warmUpSets.isNotEmpty);
     final finishedAt = session.finishedAtWallClock;
 
     return Column(
@@ -1760,7 +1761,11 @@ class _LockedSummary extends ConsumerWidget {
                 Expanded(
                   child: _Stat(
                     value: '${totals.loggedSets}',
-                    label: totals.loggedSets == 1 ? 'work set' : 'work sets',
+                    label: hasWarmUps
+                        ? (totals.loggedSets == 1
+                              ? 'set logged'
+                              : 'sets logged')
+                        : (totals.loggedSets == 1 ? 'work set' : 'work sets'),
                   ),
                 ),
               ],
@@ -1771,8 +1776,8 @@ class _LockedSummary extends ConsumerWidget {
         Semantics(
           header: true,
           child: Text(
-            'WORK SETS',
-            semanticsLabel: 'Work sets',
+            hasWarmUps ? 'WARM-UP AND WORK SETS' : 'WORK SETS',
+            semanticsLabel: hasWarmUps ? 'Warm-up and work sets' : 'Work sets',
             style: FsWorkoutText.summaryHead.copyWith(color: colors.highlight),
           ),
         ),
@@ -1914,7 +1919,8 @@ class _SummaryExercise extends StatelessWidget {
       final set = exercise.sets[i];
       if (!exercise.isLogged(set)) {
         final notCounted = _notCounted(set);
-        if (notCounted != null) lines.add(('Set ${i + 1}', notCounted, false));
+        if (notCounted != null)
+          lines.add((exercise.labelOf(set), notCounted, false));
         continue;
       }
       final String value;
@@ -1946,7 +1952,7 @@ class _SummaryExercise extends StatelessWidget {
             value = '${set.reps} reps (bodyweight)';
           }
       }
-      lines.add(('Set ${i + 1}', value, true));
+      lines.add((exercise.labelOf(set), value, true));
     }
 
     return DecoratedBox(
@@ -2141,10 +2147,7 @@ class _FinishCheckDialog extends StatelessWidget {
   }
 }
 
-/// The head of a summary exercise that holds a personal record: the name,
-/// "PR" beside it, and under them the new weight and the old one. Where the
-/// name leaves no room beside it, "PR" goes onto a line of its own; no word
-/// is broken.
+/// A lift can beat the earlier weight, the earlier daily volume, or both.
 class _RecordHead extends StatelessWidget {
   const _RecordHead({
     required this.exercise,
@@ -2161,48 +2164,57 @@ class _RecordHead extends StatelessWidget {
     final colors = FsColors.of(context);
     // "+25 lb" for load added to a bodyweight lift, as in a set's row.
     final added = exercise.weightMode == WeightMode.required ? '' : '+';
-    final now = '$added${FsNumberField.format(record.weightLb)} lb';
-    final before = '$added${FsNumberField.format(record.beforeLb)} lb';
-    // One stop for a screen reader: the lift, then its record in words.
+    String lb(double n) => '${FsNumberField.format(n)} lb';
+    Widget badge(String label, String key) => ExcludeSemantics(
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          border: Border.all(color: colors.highlight),
+          borderRadius: BorderRadius.circular(FsRadius.base),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+          child: Text(
+            label,
+            key: ValueKey<String>('fs-$key-${exercise.position}'),
+            style: FsWorkoutText.summaryLabel.copyWith(color: colors.highlight),
+          ),
+        ),
+      ),
+    );
+    Widget line(String label, String key, String message) => Text(
+      message,
+      key: ValueKey<String>('fs-$key-line-${exercise.position}'),
+      semanticsLabel: '$label. $message',
+      style: FsText.bodySmall.copyWith(color: colors.textMuted),
+    );
     return Semantics(
       container: true,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
+        children: [
           Wrap(
             spacing: 8,
             runSpacing: 4,
             crossAxisAlignment: WrapCrossAlignment.center,
-            children: <Widget>[
+            children: [
               name,
-              // The line under it says it in words to a screen reader.
-              ExcludeSemantics(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    border: Border.all(color: colors.highlight),
-                    borderRadius: BorderRadius.circular(FsRadius.base),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 6),
-                    child: Text(
-                      'PR',
-                      key: ValueKey<String>('fs-pr-${exercise.position}'),
-                      style: FsWorkoutText.summaryLabel.copyWith(
-                        color: colors.highlight,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
+              if (record.weight != null) badge('PR', 'pr'),
+              if (record.volume != null) badge('Volume PR', 'volume-pr'),
             ],
           ),
-          Text(
-            'Heaviest set $now, was $before',
-            key: ValueKey<String>('fs-pr-line-${exercise.position}'),
-            semanticsLabel: 'Personal record. Heaviest set $now, was $before',
-            style: FsText.bodySmall.copyWith(color: colors.textMuted),
-          ),
+          if (record.weight case final w?)
+            line(
+              'Personal record',
+              'pr',
+              'Heaviest set $added${lb(w.now)}, was $added${lb(w.before)}',
+            ),
+          if (record.volume case final v?)
+            line(
+              'Volume record',
+              'volume-pr',
+              'Day total ${lb(v.now)}, was ${lb(v.before)}',
+            ),
         ],
       ),
     );

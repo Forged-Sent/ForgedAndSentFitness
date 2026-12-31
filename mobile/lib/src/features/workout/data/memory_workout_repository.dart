@@ -170,35 +170,38 @@ class MemoryWorkoutRepository implements WorkoutRepository {
   });
 
   @override
-  Future<WorkoutSession> startSession(NewSession session) => _inTurn(() async {
-    final existing = _find(session.ownerId, session.day);
-    if (existing != null) return existing;
-    if (_seenNow(session.ownerId, mondayOf(session.day)) != session.seen) {
-      throw const WeekChanged();
-    }
-    if (_sessions.any(session.isHeldBy)) {
-      throw StateError('Another day of the week holds this session.');
-    }
-    final started = WorkoutSession(
-      id: session.id,
-      ownerId: session.ownerId,
-      day: session.day,
-      program: session.program,
-      planDay: session.planDay,
-      planWeek: session.planWeek,
-      title: session.title,
-      sessionType: session.sessionType,
-      minutes: session.minutes,
-      startedAtUtc: session.startedAt.toUtc(),
-      startUtcOffset: session.startedAt.timeZoneOffset,
-      finishEventId: session.finishEventId,
-      superset: List<int>.unmodifiable(session.superset),
-      exercises: List<SessionExercise>.unmodifiable(session.exercises),
-    );
-    _sessions.add(started);
-    _changes.add(null);
-    return started;
-  });
+  Future<WorkoutSession> startSession(NewSession session) async {
+    final exercises = storableExercises(session.exercises);
+    return _inTurn(() async {
+      final existing = _find(session.ownerId, session.day);
+      if (existing != null) return existing;
+      if (_seenNow(session.ownerId, mondayOf(session.day)) != session.seen) {
+        throw const WeekChanged();
+      }
+      if (_sessions.any(session.isHeldBy)) {
+        throw StateError('Another day of the week holds this session.');
+      }
+      final started = WorkoutSession(
+        id: session.id,
+        ownerId: session.ownerId,
+        day: session.day,
+        program: session.program,
+        planDay: session.planDay,
+        planWeek: session.planWeek,
+        title: session.title,
+        sessionType: session.sessionType,
+        minutes: session.minutes,
+        startedAtUtc: session.startedAt.toUtc(),
+        startUtcOffset: session.startedAt.timeZoneOffset,
+        finishEventId: session.finishEventId,
+        superset: List<int>.unmodifiable(session.superset),
+        exercises: exercises,
+      );
+      _sessions.add(started);
+      _changes.add(null);
+      return started;
+    });
+  }
 
   @override
   Future<void> setReps(String setId, int? reps) => _inTurn(
@@ -206,6 +209,7 @@ class MemoryWorkoutRepository implements WorkoutRepository {
       setId,
       (set) => SessionSet(
         id: set.id,
+        kind: set.kind,
         position: set.position,
         target: set.target,
         reps: reps,
@@ -221,6 +225,7 @@ class MemoryWorkoutRepository implements WorkoutRepository {
       setId,
       (set) => SessionSet(
         id: set.id,
+        kind: set.kind,
         position: set.position,
         target: set.target,
         reps: set.reps,
@@ -236,6 +241,7 @@ class MemoryWorkoutRepository implements WorkoutRepository {
       setId,
       (set) => SessionSet(
         id: set.id,
+        kind: set.kind,
         position: set.position,
         target: set.target,
         reps: set.reps,
@@ -246,34 +252,44 @@ class MemoryWorkoutRepository implements WorkoutRepository {
   );
 
   @override
-  Future<bool> addSet(String exerciseId, {required String setId}) =>
-      _inTurn(() async {
-        // An id is a set's only key: one already in use is not used again.
-        final taken = _sessions.any(
-          (s) => s.exercises.any((e) => e.sets.any((set) => set.id == setId)),
-        );
-        if (taken) return false;
-        for (var i = 0; i < _sessions.length; i++) {
-          final session = _sessions[i];
-          // A finished session is locked.
-          if (session.finished) continue;
-          final found = session.exercises.where((e) => e.id == exerciseId);
-          if (found.isEmpty) continue;
-          final exercise = found.first;
-          if (!exercise.canAddSet) return false;
-          final last = exercise.sets.last;
-          _replaceSets(i, exerciseId, <SessionSet>[
-            ...exercise.sets,
-            SessionSet(
-              id: setId,
-              position: last.position + 1,
-              target: last.target,
-            ),
-          ]);
-          return true;
-        }
+  Future<bool> addSet(
+    String exerciseId, {
+    required String setId,
+    bool warmUp = false,
+  }) => _inTurn(() async {
+    // An id is a set's only key: one already in use is not used again.
+    final taken = _sessions.any(
+      (s) => s.exercises.any((e) => e.sets.any((set) => set.id == setId)),
+    );
+    if (taken) return false;
+    for (var i = 0; i < _sessions.length; i++) {
+      final session = _sessions[i];
+      // A finished session is locked.
+      if (session.finished) continue;
+      final found = session.exercises.where((e) => e.id == exerciseId);
+      if (found.isEmpty) continue;
+      final exercise = found.first;
+      if (warmUp ? !exercise.canAddWarmUpSet : !exercise.canAddSet) {
         return false;
-      });
+      }
+      final working = exercise.workingSets;
+      final warm = exercise.warmUpSets;
+      final row = SessionSet(
+        id: setId,
+        kind: warmUp ? SetKind.warmUp : SetKind.working,
+        position: warmUp ? warm.length : working.length,
+        target: warmUp ? working.first.target : working.last.target,
+      );
+      _replaceSets(i, exerciseId, <SessionSet>[
+        ...warm,
+        if (warmUp) row,
+        ...working,
+        if (!warmUp) row,
+      ]);
+      return true;
+    }
+    return false;
+  });
 
   @override
   Future<bool> removeSet(String setId) => _inTurn(() async {
@@ -290,9 +306,10 @@ class MemoryWorkoutRepository implements WorkoutRepository {
           for (final other in exercise.sets)
             if (other.id != setId)
               // The rows after it move up.
-              other.position > set.position
+              other.kind == set.kind && other.position > set.position
                   ? SessionSet(
                       id: other.id,
+                      kind: other.kind,
                       position: other.position - 1,
                       target: other.target,
                       reps: other.reps,
@@ -344,6 +361,7 @@ class MemoryWorkoutRepository implements WorkoutRepository {
                     for (final set in exercise.sets)
                       SessionSet(
                         id: newId(),
+                        kind: set.kind,
                         position: set.position,
                         target: set.target,
                       ),
@@ -550,20 +568,12 @@ class MemoryWorkoutRepository implements WorkoutRepository {
       for (final exercise in session.exercises) {
         if (!wanted.contains(exercise.movementId)) continue;
         if (found.containsKey(exercise.movementId)) continue;
-        if (exercise.measure != SetMeasure.reps) continue;
-        for (final set in exercise.sets) {
-          if ((set.reps ?? 0) <= 0) continue;
-          names.putIfAbsent(exercise.movementId, () => exercise.name);
-          onThisDay
-              .putIfAbsent(exercise.movementId, () => <LastSet>[])
-              .add(
-                LastSet(
-                  position: set.position,
-                  reps: set.reps!,
-                  weightLb: set.weightLb,
-                ),
-              );
-        }
+        final done = exercise.lastSets;
+        if (done.isEmpty) continue;
+        names.putIfAbsent(exercise.movementId, () => exercise.name);
+        onThisDay
+            .putIfAbsent(exercise.movementId, () => <LastSet>[])
+            .addAll(done);
       }
       for (final entry in onThisDay.entries) {
         found[entry.key] = LastTime(
@@ -577,28 +587,35 @@ class MemoryWorkoutRepository implements WorkoutRepository {
   }
 
   @override
-  Future<Map<String, double>> heaviestBefore(
+  Future<RecordHistory> recordHistory(
     String ownerId, {
-    required LocalDate before,
+    required LocalDate day,
     required Iterable<String> movementIds,
   }) async {
     final wanted = movementIds.toSet();
-    final heaviest = <String, double>{};
-    for (final session in _sessions) {
-      if (session.ownerId != ownerId ||
-          !session.finished ||
-          session.day.compareTo(before) >= 0) {
+    final days = <(String, String), LiftDay>{};
+    for (final s in _sessions) {
+      if (s.ownerId != ownerId || !s.finished || s.day.compareTo(day) > 0)
         continue;
-      }
-      for (final MapEntry(key: movement, value: weight) in heaviestWorkingSets(
-        session,
-      ).entries) {
-        if (!wanted.contains(movement)) continue;
-        final best = heaviest[movement];
-        if (best == null || weight > best) heaviest[movement] = weight;
+      for (final exercise in s.exercises) {
+        final movement = exercise.movementId;
+        if (exercise.measure != SetMeasure.reps || !wanted.contains(movement))
+          continue;
+        final key = (s.day.iso, movement);
+        for (final set in exercise.recordSets) {
+          final weight = set.weightLb ?? 0;
+          if (weight <= 0) continue;
+          final was = days[key];
+          days[key] = (
+            day: s.day.iso,
+            movement: movement,
+            weight: was == null || weight > was.weight ? weight : was.weight,
+            volume: (was?.volume ?? 0) + weight * set.reps!,
+          );
+        }
       }
     }
-    return heaviest;
+    return RecordHistory(days.values, day.iso);
   }
 
   /// The workout a day shows: the one in progress, the one started last

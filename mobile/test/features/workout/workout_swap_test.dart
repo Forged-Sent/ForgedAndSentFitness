@@ -624,6 +624,24 @@ void main() {
       });
     }
 
+    testWidgets('warm-ups above the lift keep their labels on Finish', (
+      tester,
+    ) async {
+      final app = await started(tester);
+      await _tapOnPage(
+        tester,
+        find.byKey(const ValueKey<String>('fs-warm-up-0')),
+      );
+      await typeNumber(tester, repsField(0, 0), '8');
+      await typeNumber(tester, weightField(0, 0), '45');
+      expect((await _first(tester, app)).warmUpSets.single.reps, 8);
+      expect((await _first(tester, app)).workingSets.first.reps, isNull);
+      await _finishAnyway(tester);
+      expect(find.text('W1'), findsOneWidget);
+      expect(find.text('WARM-UP AND WORK SETS'), findsOneWidget);
+      expect((await app.savedSession(tester, _monday))!.totals.volumeLb, 360);
+    });
+
     testWidgets('a row added while the list is being read, with an entry that '
         'does not save, keeps the lift and the row', (tester) async {
       final app = await started(tester);

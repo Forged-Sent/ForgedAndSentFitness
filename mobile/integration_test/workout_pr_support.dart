@@ -6,7 +6,7 @@ import 'device_walk_support.dart';
 import 'workout_restart_support.dart';
 
 /// Shared by the three parts of the device test for the "PR" mark on a
-/// finished workout's summary (built on choice A of the open record
+/// finished workout's summary (choice B of the accepted record
 /// `2026-12-06-workout-personal-records`). Run them in order, on the same
 /// real day, starting with the app not installed:
 ///
@@ -64,6 +64,7 @@ Future<void> expectRecordShown(WidgetTester tester) async {
   await tester.pumpAndSettle();
   expect(prMark, findsOneWidget);
   expect(tester.widget<Text>(prLine).data, 'Heaviest set 140 lb, was 135 lb');
-  // Only the lift he logged heavier has one.
+  expect(find.text('Volume PR', skipOffstage: false), findsOneWidget);
+  expect(find.text('Day total 700 lb, was 675 lb'), findsOneWidget);
   expect(find.text('PR', skipOffstage: false), findsOneWidget);
 }

@@ -380,9 +380,9 @@ final personalRecordsProvider = FutureProvider.autoDispose
       }
       return personalRecords(
         session,
-        await store.workouts.heaviestBefore(
+        await store.workouts.recordHistory(
           store.ownerId,
-          before: session.day,
+          day: session.day,
           movementIds: session.exercises.map((e) => e.movementId),
         ),
       );
@@ -1243,11 +1243,11 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
   ///
   /// It takes its turn behind every change already made, like a change to
   /// a set.
-  Future<bool> addSet(SessionExercise exercise) {
+  Future<bool> addSet(SessionExercise exercise, {bool warmUp = false}) {
     final workouts = _workouts;
     final setId = ref.read(eventIdProvider)();
     return _write(
-      () => workouts.addSet(exercise.id, setId: setId),
+      () => workouts.addSet(exercise.id, setId: setId, warmUp: warmUp),
       change: rowsChange(exercise.id),
     );
   }

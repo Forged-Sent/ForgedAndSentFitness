@@ -528,6 +528,75 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
     });
   });
 
+  test(
+    'warm-ups have separate positions, limits and last-time history',
+    () async {
+      final started = DateTime(2026, 11, 12, 18, 10);
+      await workouts.startSession(newSession('s1', started));
+      Future<bool> add(String id) =>
+          workouts.addSet('s1-squat', setId: id, warmUp: true);
+      for (var i = 0; i < 4; i++) {
+        expect(await add('warm-$i'), isTrue);
+      }
+      expect(await add('too-many'), isFalse);
+      expect(await workouts.addSet('s1-squat', setId: 'extra'), isTrue);
+      await workouts.setReps('warm-1', 8);
+      await workouts.setWeight('warm-1', 45);
+      await workouts.setReps('s1-squat-s0', 5);
+      await workouts.setWeight('s1-squat-s0', 135);
+      expect(await workouts.removeSet('warm-1'), isFalse);
+      expect(await workouts.removeSet('warm-0'), isTrue);
+      expect(await add('warm-1'), isFalse);
+      final stored = (await session(nov12))!;
+      final squat = stored.exercises.first;
+      expect(squat.sets.first.id, 'warm-1');
+      expect(squat.warmUpSets.map((s) => s.position), [0, 1, 2]);
+      expect(squat.workingSets.first.position, 0);
+      expect(squat.workingSets.last.id, 'extra');
+      expect(stored.totals.volumeLb, 1035);
+      expect(stored.totals.loggedSets, 2);
+      await workouts.finishSession(
+        's1',
+        started.add(const Duration(minutes: 30)),
+      );
+      expect(await add('late'), isFalse);
+      final last = (await workouts.lastTimes(
+        ownerA,
+        before: nov13,
+        movementIds: ['Back Squat'],
+      ))['Back Squat']!;
+      expect(last.sets.single.weightLb, 135);
+    },
+  );
+
+  test('what is stored is a copy: a row put in the list it was started with '
+      'does not reach the store', () async {
+    final squat = exercise('squat', position: 0, movementId: 'Back Squat');
+    final sets = squat.sets.toList();
+    final starting = workouts.startSession(
+      newSession(
+        's1',
+        DateTime(2026, 11, 12, 18, 10),
+        exercises: <SessionExercise>[squat.withSets(sets)],
+      ),
+    );
+    const warmUp = SessionSet(
+      id: 'w1',
+      position: 0,
+      target: '5',
+      kind: SetKind.warmUp,
+    );
+    sets.insert(0, warmUp);
+    await starting;
+    sets.insert(0, warmUp);
+
+    final stored = (await session(nov12))!;
+    expect(
+      stored.exercises.single.sets.map((set) => set.id),
+      squat.sets.map((set) => set.id),
+    );
+  });
+
   group('the order of a week\'s days', () {
     final plan = WorkoutPlan.startingFor(nov12);
     final traded = WeekOrder.planned(
@@ -2261,6 +2330,43 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
     }
 
     test(
+      'volume groups finished sessions per local day and ignores warm-ups',
+      () async {
+        for (final day in [9, 11, 12]) {
+          final at = DateTime(2026, 11, day, 8);
+          final id = 'lift-$day';
+          await workouts.seedSession(newSession(id, at));
+          await workouts.addSet('$id-squat', setId: '$id-w', warmUp: true);
+          await workouts.setReps('$id-w', 10);
+          await workouts.setWeight('$id-w', 500);
+          await workouts.setReps('$id-squat-s0', 5);
+          await workouts.setWeight('$id-squat-s0', day == 11 ? 200 : 100);
+          await workouts.finishSession(id, at.add(const Duration(minutes: 20)));
+          if (day != 11) {
+            await workouts.storeOtherWorkout(
+              other(
+                'also-$day',
+                DateTime(2026, 11, day, 15),
+                finish: DateTime(2026, 11, day, 16),
+              ),
+            );
+          }
+        }
+        await workouts.storeOtherWorkout(
+          other('unfinished', DateTime(2026, 11, 12, 17)),
+        );
+        final history = await workouts.recordHistory(
+          ownerA,
+          day: nov12,
+          movementIds: ['Back Squat'],
+        );
+        expect(history.heaviestBefore, {'Back Squat': 200});
+        expect(history.volumeBefore, {'Back Squat': 2525});
+        expect(history.volumeToday, {'Back Squat': 2525});
+      },
+    );
+
+    test(
       'every workout before a day, oldest day first and in the order '
       'they were started, his own only and not that day\'s (F39, D12)',
       () async {
@@ -2843,7 +2949,11 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
       LocalDate day, {
       String owner = ownerA,
       List<String> movements = const <String>['Back Squat'],
-    }) => workouts.heaviestBefore(owner, before: day, movementIds: movements);
+    }) async => (await workouts.recordHistory(
+      owner,
+      day: day,
+      movementIds: movements,
+    )).heaviestBefore;
 
     /// A workout of one squat with [sets], finished unless [finish] is off.
     Future<void> squats(

@@ -37,6 +37,7 @@ void main() {
     await tester.pumpAndSettle();
     checked.close();
     expect(find.text('PR', skipOffstage: false), findsNothing);
+    expect(find.text('Volume PR', skipOffstage: false), findsNothing);
     expect(find.text(personalRecordsNotChecked), findsNothing);
     expect(stored.finished, isTrue);
     expect(stored.exercises.first.sets.first.weightLb, 135);

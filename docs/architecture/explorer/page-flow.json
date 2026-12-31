@@ -966,7 +966,7 @@
       "type": "decision",
       "label": "Whether a finished workout marks a personal record, and what counts",
       "waitingOn": "maintainer-decision",
-      "detail": "Three choices: a heavier working set than ever; that and a volume PR as the prototype; or none until S4b. No points in any choice.",
+      "detail": "Decided 2026-12-26, B. A heavier working set and a higher daily volume earn separate local marks without points.",
       "prompts": [
         "p17"
       ],
@@ -1136,7 +1136,7 @@
       "type": "decision",
       "label": "Whether he can log warm-up sets, and whether they count",
       "waitingOn": "maintainer-decision",
-      "detail": "Three choices: warm-up rows kept apart and never counted; no warm-up rows; or warm-up rows counted like other sets.",
+      "detail": "Decided 2026-12-26, C. Logged warm-up sets count toward total pounds and sets, never records or last time.",
       "prompts": [
         "p17"
       ],
@@ -1145,6 +1145,23 @@
       "evidence": [
         {
           "path": "docs/decisions/2026-12-06-workout-warm-up-sets.md"
+        }
+      ]
+    },
+    {
+      "id": "c-workout-warmup-version",
+      "type": "decision",
+      "label": "Which version of the phone's database adds the mark for warm-up sets?",
+      "waitingOn": "maintainer-decision",
+      "detail": "Open version-order discussion. #176 landed as version 6. The patch tests version 7 after it and preserves the version 6 schema.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-15-which-database-version-holds-warm-up-sets.md",
+      "family": "Workout area (FNS-004 sections, FNS-020): questions open in the proposal",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-15-which-database-version-holds-warm-up-sets.md"
         }
       ]
     },
@@ -4085,7 +4102,7 @@
           "blockedBy": [
             "c-workout-prs"
           ],
-          "note": "Built ahead on choice A of the open record, Claude's pick; not decided. No points.",
+          "note": "Decision B covers heaviest working set and daily volume. The device restart sequence awaits verification.",
           "work": [
             "A personal record marked on the finish summary"
           ],
@@ -4416,11 +4433,16 @@
         },
         {
           "label": "Warm-up sets",
-          "state": "remaining",
+          "state": "built",
+          "work": [
+            "Warm-up sets"
+          ],
           "blockedBy": [
             "c-workout",
-            "c-workout-warmup-sets"
-          ]
+            "c-workout-warmup-sets",
+            "c-workout-warmup-version"
+          ],
+          "note": "The warm-up rows and totals follow C. The version-order discussion is preserved for review after #176."
         },
         {
           "label": "Auto-fill",

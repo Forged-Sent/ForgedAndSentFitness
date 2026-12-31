@@ -4462,7 +4462,7 @@ void main() {
     });
   });
 
-  group('a personal record on the summary (built on choice A of the open '
+  group('a personal record on the summary (choice B of the accepted '
       'record 2026-12-06-workout-personal-records)', () {
     /// A workout of the week before, finished, with one squat set at 135.
     Future<void> lastWeek(WidgetTester tester, AppHarness app) =>
@@ -4496,6 +4496,22 @@ void main() {
       expect(lockedSummary, findsOneWidget);
     }
 
+    testWidgets('more reps with less weight can beat the daily volume alone', (
+      tester,
+    ) async {
+      final app = await pumpApp(tester, clock: TestClock(liftingEvening));
+      await lastWeek(tester, app);
+      await openTodaysWorkout(tester);
+      await startWorkout(tester);
+      await typeNumber(tester, repsField(0, 0), '6');
+      await typeNumber(tester, weightField(0, 0), '120');
+      await _finish(tester);
+      final volume = find.byKey(const ValueKey<String>('fs-volume-pr-line-0'));
+      await showOnWorkoutPage(tester, volume);
+      expect(_text(tester, volume), 'Day total 720 lb, was 675 lb');
+      expect(mark, findsNothing);
+    });
+
     testWidgets('a heavier set than on any earlier day is marked PR, with '
         'the new weight and the old, and is there after closing the app', (
       tester,
@@ -4508,6 +4524,8 @@ void main() {
       await showOnWorkoutPage(tester, mark);
       expect(mark, findsOneWidget);
       expect(_text(tester, line), 'Heaviest set 140 lb, was 135 lb');
+      expect(find.text('Volume PR'), findsOneWidget);
+      expect(find.text('Day total 700 lb, was 675 lb'), findsOneWidget);
       // Beside the name, on its line.
       final name = find.text('Barbell Back Squat');
       expect(tester.getCenter(mark).dy, closeTo(tester.getCenter(name).dy, 2));
@@ -4518,7 +4536,8 @@ void main() {
       expect(
         find.bySemanticsLabel(
           'Barbell Back Squat\n'
-          'Personal record. Heaviest set 140 lb, was 135 lb',
+          'Personal record. Heaviest set 140 lb, was 135 lb\n'
+          'Volume record. Day total 700 lb, was 675 lb',
         ),
         findsOneWidget,
         reason: 'one stop: the lift, then its record in words, not "PR"',

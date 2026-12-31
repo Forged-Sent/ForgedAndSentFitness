@@ -1,6 +1,7 @@
 import '../../../core/local_date.dart';
 import '../domain/week_order.dart';
 import '../domain/workout_plan.dart';
+import '../domain/personal_record.dart';
 import '../domain/workout_session.dart';
 import '../domain/workout_swap.dart';
 
@@ -148,14 +149,14 @@ abstract interface class WorkoutRepository {
   Future<void> setWeight(String setId, double? weightLb);
   Future<void> setTicked(String setId, {required bool ticked});
 
-  /// Adds one set to the end of an exercise's rows, with the id [setId]
-  /// and the same target as the set before it. True if it was added.
-  ///
-  /// Nothing is added, and the answer is false, when the exercise already
-  /// has [maxSets] rows, when it is only marked done, when its session is
-  /// finished or does not exist, or when a set already has the id [setId]:
-  /// an add asked for twice adds one row.
-  Future<bool> addSet(String exerciseId, {required String setId});
+  /// Append a warm-up above the working sets or append a working set.
+  /// Each kind has its own limit and numbering. Requires a fresh id and
+  /// an open, non-tick exercise. Returns false when no row was added.
+  Future<bool> addSet(
+    String exerciseId, {
+    required String setId,
+    bool warmUp = false,
+  });
 
   /// Removes a set he added during the workout, and moves the rows after
   /// it up by one. True if it was removed.
@@ -270,14 +271,11 @@ abstract interface class WorkoutRepository {
     required Iterable<String> movementIds,
   });
 
-  /// For each of [movementIds], the weight in pounds of the heaviest
-  /// working set the owner logged in a finished workout of a day before
-  /// [before], as `heaviestWorkingSets` counts them: done for reps, with a
-  /// weight above zero. Matched by movement id. A movement with none has no
-  /// entry. A workout he never finished does not count.
-  Future<Map<String, double>> heaviestBefore(
+  /// Finished working loads through [day], grouped by owner, local day
+  /// and movement. Warm-ups and timed sets are ineligible for both marks.
+  Future<RecordHistory> recordHistory(
     String ownerId, {
-    required LocalDate before,
+    required LocalDate day,
     required Iterable<String> movementIds,
   });
 }

@@ -2,14 +2,17 @@
 kind: decision
 decision_id: 2026-12-06-workout-add-exercise-and-own-workouts
 title: Can he add an exercise to his workout, and can he log a workout of his own beside his plan?
-status: open
-decided_on:
+status: decided
+decided_on: 2026-12-26
 decided_by: maintainer
 recorded_from: the overnight run of 2026-12-06, drafting the rest of the workout page and of Train as proposed sections of FNS-004
 affects: FNS-004
 supersedes: none
 atlas_item: c-workout-add
 code: Workout-Q10
+option: B
+proposed_by: sfcsmithc-afk
+answer_number: 260
 ---
 
 ## Question
@@ -42,7 +45,15 @@ A session holds the plan's exercises and nothing else, and there is one session 
 
 ## Answer
 
-Not answered yet.
+**B.** As A, and on Train he can also log a workout of his own with a name he gives it, built from the library or typed, on any day, beside the plan.
+
+Proposed by sfcsmithc-afk in [answer 260](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/260). Accepted by the maintainer on 2026-12-26.
+
+The note sfcsmithc-afk wrote with it, as typed:
+
+```
+> The man should be able to have their own custom workout that they built that is not one of current four options that have been built. More workout options may be added over time.
+```
 
 ## Consequences
 
@@ -53,3 +64,5 @@ This record does not decide whether anything checks Today's box on a rest day (r
 ## Source
 
 FNS-004's session rules ("one session per day"); the work-board row "Movements have stable ids"; the prototype v254 (`openExPicker`, `drawExPicker`, `addExtraExercise`, `removeExtraExercise`, `drawOwnWorkouts`, `newOwnWorkout` in `versions/app-v254.html` on branch `app/v241-bold`), described here and not decided. Written as an open record by the overnight run of 2026-12-06 (decisions D1 and D4 of 2026-12-05), branch `claude/contract-workout-area`.
+
+Recorded on 2026-12-26 by the workflow `decision-record.yml` from [answer 260](https://github.com/Forged-Sent/ForgedAndSentFitness/issues/260), which sfcsmithc-afk posted and the maintainer accepted. It is decided only once the pull request that carries this change is merged.

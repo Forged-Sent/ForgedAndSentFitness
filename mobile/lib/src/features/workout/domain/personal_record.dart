@@ -1,68 +1,71 @@
 import 'prescription.dart';
 import 'workout_session.dart';
 
-/// A lift whose heaviest working set beats every earlier day's: the new
-/// weight and the one it beat, both in pounds.
-class PersonalRecord {
-  const PersonalRecord({required this.weightLb, required this.beforeLb});
+typedef RecordGain = ({double now, double before});
+typedef PersonalRecord = ({RecordGain? weight, RecordGain? volume});
 
-  final double weightLb;
-  final double beforeLb;
-}
+/// One finished day's working sets for one movement, across all sessions.
+typedef LiftDay = ({String day, String movement, double weight, double volume});
 
-/// The heaviest working set of each movement in [session], in pounds, by
-/// movement id.
-///
-/// A working set here is one that counts as logged on a lift done for reps,
-/// with a weight above zero. Left out: a timed set, an exercise only marked
-/// done, a set entered halfway, and a set with no weight, so a movement
-/// done with body weight alone has no entry. A movement that stands twice
-/// in the session has one entry, its heaviest.
-Map<String, double> heaviestWorkingSets(WorkoutSession session) {
-  final heaviest = <String, double>{};
-  for (final exercise in session.exercises) {
-    if (exercise.measure != SetMeasure.reps) continue;
-    for (final set in exercise.sets) {
-      final weight = set.weightLb ?? 0;
-      if (weight <= 0 || !exercise.isLogged(set)) continue;
-      final best = heaviest[exercise.movementId];
-      if (best == null || weight > best) {
-        heaviest[exercise.movementId] = weight;
+/// The best earlier day is compared to this day, never to a lifetime sum.
+/// Round once per day to the precision of the weight entry field so that
+/// grouping fractional loads in a different order cannot break a tie.
+class RecordHistory {
+  RecordHistory(Iterable<LiftDay> days, String on) {
+    for (final row in days) {
+      final movement = row.movement;
+      final volume = (row.volume * 10).round() / 10;
+      if (row.day == on) {
+        volumeToday[movement] = volume;
+      } else if (row.day.compareTo(on) < 0) {
+        if (row.weight > (heaviestBefore[movement] ?? 0)) {
+          heaviestBefore[movement] = row.weight;
+        }
+        if (volume > (volumeBefore[movement] ?? 0)) {
+          volumeBefore[movement] = volume;
+        }
       }
     }
   }
-  return heaviest;
+
+  final heaviestBefore = <String, double>{};
+  final volumeBefore = <String, double>{};
+  final volumeToday = <String, double>{};
 }
 
-/// The personal records of [session], by the id of the exercise the record
-/// was made in: each movement whose heaviest working set is heavier than
-/// [earlier] holds for it. Where a movement stands twice in the session,
-/// the first exercise that holds the heaviest set has the record.
-///
-/// [earlier] is the heaviest working set of each movement over the finished
-/// workouts of every earlier day. A movement with none there has nothing to
-/// beat, so the first time he does a lift is no record; the same weight
-/// again is none either. A workout still in progress has no records yet.
+/// Show both marks once per movement, beside the heaviest contributing
+/// exercise on this summary. Only a session with a logged working load
+/// can show a mark, even if a different session set a record that day.
 Map<String, PersonalRecord> personalRecords(
   WorkoutSession session,
-  Map<String, double> earlier,
+  RecordHistory history,
 ) {
   if (!session.finished) return const <String, PersonalRecord>{};
-  final heaviest = heaviestWorkingSets(session);
-  final marked = <String>{};
-  final records = <String, PersonalRecord>{};
+  final best = <String, ({String id, double load})>{};
   for (final exercise in session.exercises) {
+    if (exercise.measure != SetMeasure.reps) continue;
     final movement = exercise.movementId;
-    final weight = heaviest[movement];
-    final before = earlier[movement];
-    if (weight == null || before == null || weight <= before) continue;
-    final here =
-        exercise.measure == SetMeasure.reps &&
-        exercise.sets.any(
-          (set) => set.weightLb == weight && exercise.isLogged(set),
-        );
-    if (!here || !marked.add(movement)) continue;
-    records[exercise.id] = PersonalRecord(weightLb: weight, beforeLb: before);
+    for (final set in exercise.recordSets) {
+      final load = set.weightLb ?? 0;
+      if (load > (best[movement]?.load ?? 0)) {
+        best[movement] = (id: exercise.id, load: load);
+      }
+    }
+  }
+  RecordGain? gain(double? now, double? before) =>
+      now != null && before != null && now > before
+      ? (now: now, before: before)
+      : null;
+  final records = <String, PersonalRecord>{};
+  for (final MapEntry(key: movement, value: lift) in best.entries) {
+    final weight = gain(lift.load, history.heaviestBefore[movement]);
+    final volume = gain(
+      history.volumeToday[movement],
+      history.volumeBefore[movement],
+    );
+    if (weight != null || volume != null) {
+      records[lift.id] = (weight: weight, volume: volume);
+    }
   }
   return records;
 }

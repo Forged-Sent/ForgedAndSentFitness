@@ -28,6 +28,7 @@ import 'package:forged_and_sent/src/features/workout/data/memory_workout_reposit
 import 'package:forged_and_sent/src/features/workout/data/workout_library.dart';
 import 'package:forged_and_sent/src/features/workout/domain/week_order.dart';
 import 'package:forged_and_sent/src/features/workout/domain/workout_plan.dart';
+import 'package:forged_and_sent/src/features/workout/domain/personal_record.dart';
 import 'package:forged_and_sent/src/features/workout/domain/workout_session.dart';
 import 'package:forged_and_sent/src/features/workout/domain/workout_swap.dart';
 import 'package:forged_and_sent/src/features/workout/presentation/workout_page.dart';
@@ -291,18 +292,14 @@ class TestWorkoutRepository extends MemoryWorkoutRepository {
   }
 
   @override
-  Future<Map<String, double>> heaviestBefore(
+  Future<RecordHistory> recordHistory(
     String ownerId, {
-    required LocalDate before,
+    required LocalDate day,
     required Iterable<String> movementIds,
   }) async {
     await historyGate?.future;
     if (failHistoryReads) throw StateError('The test refused this read.');
-    return super.heaviestBefore(
-      ownerId,
-      before: before,
-      movementIds: movementIds,
-    );
+    return super.recordHistory(ownerId, day: day, movementIds: movementIds);
   }
 
   @override
@@ -407,10 +404,14 @@ class TestWorkoutRepository extends MemoryWorkoutRepository {
   }
 
   @override
-  Future<bool> addSet(String exerciseId, {required String setId}) async {
+  Future<bool> addSet(
+    String exerciseId, {
+    required String setId,
+    bool warmUp = false,
+  }) async {
     await _held?.future;
     _refuse();
-    return super.addSet(exerciseId, setId: setId);
+    return super.addSet(exerciseId, setId: setId, warmUp: warmUp);
   }
 
   @override

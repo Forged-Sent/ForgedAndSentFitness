@@ -61,13 +61,66 @@ Map<String, (double, double)> records(
 }) => <String, (double, double)>{
   for (final entry in personalRecords(
     session(exercises, done: done),
-    earlier,
+    RecordHistory(const [], nov13.iso)..heaviestBefore.addAll(earlier),
   ).entries)
-    entry.key: (entry.value.weightLb, entry.value.beforeLb),
+    entry.key: (entry.value.weight!.now, entry.value.weight!.before),
 };
 
 void main() {
-  group('a personal record (choice A of the open record '
+  test(
+    'both records ignore a heavier warm-up and ties, including decimal ties',
+    () {
+      final history = RecordHistory([
+        (day: '2026-11-09', movement: 'lift', weight: 100.0, volume: 501.3),
+        (
+          day: nov13.iso,
+          movement: 'lift',
+          weight: 100.0,
+          volume: 501.3000000000001,
+        ),
+      ], nov13.iso);
+      final e = lift('lift', [(5, 100)]);
+      final warmed = e.withSets([
+        const SessionSet(
+          id: 'w',
+          position: 0,
+          target: '5',
+          kind: SetKind.warmUp,
+          reps: 10,
+          weightLb: 500,
+        ),
+        ...e.sets,
+      ]);
+      expect(personalRecords(session([warmed]), history), isEmpty);
+      expect(
+        personalRecords(
+          session([
+            lift('lift', [(1, 110)]),
+          ]),
+          history,
+        )['lift']!.weight!.now,
+        110,
+      );
+    },
+  );
+
+  test('a lift repeated in one session shows its daily record only once', () {
+    final history = RecordHistory([
+      (day: '2026-11-09', movement: 'lift', weight: 150.0, volume: 500.0),
+      (day: nov13.iso, movement: 'lift', weight: 130.0, volume: 750.0),
+    ], nov13.iso);
+    final rows = [
+      lift('lift', [(3, 120)], id: 'a'),
+      lift('lift', [(3, 130)], id: 'b'),
+    ];
+    final result = personalRecords(session(rows), history);
+    expect(result.keys, ['b']);
+    expect(result['b']!.weight, isNull);
+    expect(result['b']!.volume, (now: 750.0, before: 500.0));
+    expect(personalRecords(session(rows, done: false), history), isEmpty);
+  });
+
+  group('a personal record (choice B of the accepted record '
       '2026-12-06-workout-personal-records)', () {
     test('is a heaviest working set that beats every earlier day, with the '
         'new and the old weight', () {
