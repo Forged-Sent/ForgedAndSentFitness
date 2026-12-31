@@ -68,6 +68,8 @@ class DevotionalPage extends ConsumerStatefulWidget {
   ConsumerState<DevotionalPage> createState() => _DevotionalPageState();
 }
 
+enum _SaveFailure { amen, undo }
+
 class _DevotionalPageState extends ConsumerState<DevotionalPage> {
   final ScrollController _scroll = ScrollController();
 
@@ -80,8 +82,8 @@ class _DevotionalPageState extends ConsumerState<DevotionalPage> {
   /// Decision Q7: the verse opens in the BSB every time.
   Translation _translation = Translation.bsb;
 
-  bool _saveFailed = false;
-  bool _saving = false;
+  _SaveFailure? _saveFailure;
+  Object? _saveRequest;
 
   /// True once the reading changed under him because the day did, so the
   /// page can say why it is back at the top with Amen locked.
@@ -94,8 +96,8 @@ class _DevotionalPageState extends ConsumerState<DevotionalPage> {
   }
 
   /// [shown] is the date of the reading on screen when he scrolled.
-  void _onMetrics(ScrollMetrics metrics, LocalDate shown) {
-    if (_endReachedOn == shown) return;
+  void _onMetrics(ScrollMetrics metrics, TodayView shown) {
+    if (_endReachedOn == shown.date) return;
     if (metrics.maxScrollExtent <= 0 ||
         metrics.pixels >= metrics.maxScrollExtent - _endMargin) {
       // Scroll notifications arrive during layout; change state after it.
@@ -103,9 +105,9 @@ class _DevotionalPageState extends ConsumerState<DevotionalPage> {
       // only if the reading he scrolled is still the one on screen. It is
       // kept with that reading's date, so it never unlocks another one.
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted || _endReachedOn == shown) return;
-        if (ref.read(todayViewModelProvider).value?.date != shown) return;
-        setState(() => _endReachedOn = shown);
+        if (!mounted || _endReachedOn == shown.date) return;
+        if (!_isShownReading(shown)) return;
+        setState(() => _endReachedOn = shown.date);
       });
     }
   }
@@ -117,7 +119,7 @@ class _DevotionalPageState extends ConsumerState<DevotionalPage> {
     setState(() {
       _endReachedOn = null;
       _translation = Translation.bsb;
-      _saveFailed = false;
+      if (_saveFailure == _SaveFailure.amen) _saveFailure = null;
       _newDay = true;
     });
     if (_scroll.hasClients) _scroll.jumpTo(0);
@@ -131,24 +133,33 @@ class _DevotionalPageState extends ConsumerState<DevotionalPage> {
     setState(() {
       _endReachedOn = null;
       _translation = Translation.bsb;
+      _saveFailure = null;
     });
     if (_scroll.hasClients) _scroll.jumpTo(0);
   }
 
-  Future<void> _amen(LocalDate shownDay) async {
-    if (_saving) return;
-    final store = ref.read(localStoreProvider);
-    setState(() => _saving = true);
-    final outcome = await ref
-        .read(todayViewModelProvider.notifier)
-        .completeDevotional(shownDay: shownDay);
-    if (!mounted) return;
+  Future<void> _amen(TodayView shown) async {
+    if (!mounted || _saveRequest != null) return;
+    final model = ref.read(todayViewModelProvider.notifier);
+    if (!model.canActOnDevotional(shown)) return;
+    final request = _saveRequest = Object();
+    final outcome = await model.completeDevotional(shown);
+    if (!mounted || !identical(_saveRequest, request)) return;
     // The result belongs to the reading he tapped, even if the clock or
     // the displayed reading has moved to another day while it saved.
-    final sameReading = _sameReading(store, shownDay);
+    final sameReading =
+        LocalDate.of(ref.read(clockProvider).now()) == shown.date &&
+        _isShownReading(shown);
     setState(() {
-      _saving = false;
-      _saveFailed = sameReading && outcome == AmenOutcome.failed;
+      _saveRequest = null;
+      _saveFailure =
+          sameReading &&
+              outcome == AmenOutcome.failed &&
+              ref
+                  .read(todayViewModelProvider.notifier)
+                  .canActOnDevotional(shown)
+          ? _SaveFailure.amen
+          : null;
     });
     // A refused tap needs nothing more here: the day on screen has already
     // been moved on, and [_onNewDay] resets the page and says why.
@@ -161,45 +172,75 @@ class _DevotionalPageState extends ConsumerState<DevotionalPage> {
     }
   }
 
-  bool _sameReading(LocalStore store, LocalDate shownDay) =>
-      identical(store, ref.read(localStoreProvider)) &&
-      shownDay == LocalDate.of(ref.read(clockProvider).now()) &&
-      shownDay == ref.read(todayViewModelProvider).value?.date;
-
-  Future<void> _undo(LocalDate shownDay) async {
-    if (_saving) return;
+  bool _isShownReading(TodayView shown) {
     final store = ref.read(localStoreProvider);
-    setState(() => _saving = true);
-    final saved = await ref
-        .read(todayViewModelProvider.notifier)
-        .undoDevotional();
-    if (!mounted) return;
+    final current = ref.read(todayViewModelProvider).value;
+    return shown.belongsTo(store) &&
+        current != null &&
+        current.belongsTo(store) &&
+        shown.date == current.date;
+  }
+
+  Future<void> _undo(TodayView shown) async {
+    if (!mounted || _saveRequest != null) return;
+    final model = ref.read(todayViewModelProvider.notifier);
+    if (!model.canActOnDevotional(shown)) return;
+    final request = _saveRequest = Object();
+    final saved = await model.undoDevotional(shown);
+    if (!mounted || !identical(_saveRequest, request)) return;
     setState(() {
-      _saving = false;
-      _saveFailed = !saved && _sameReading(store, shownDay);
+      _saveRequest = null;
+      // Undo still applies to a completed reading left on screen at midnight.
+      _saveFailure =
+          !saved &&
+              ref
+                  .read(todayViewModelProvider.notifier)
+                  .canActOnDevotional(shown)
+          ? _SaveFailure.undo
+          : null;
     });
   }
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<LocalStore>(localStoreProvider, (previous, next) {
+      if (identical(previous, next)) return;
+      setState(() {
+        _endReachedOn = null;
+        _translation = Translation.bsb;
+        _saveFailure = null;
+        _saveRequest = null;
+        _newDay = false;
+      });
+      if (_scroll.hasClients) _scroll.jumpTo(0);
+    });
     ref.listen<LocalDate>(todayDateProvider, _onNewDay);
     ref.listen<LocalDate?>(
       todayViewModelProvider.select((state) => state.value?.date),
       _onShownDay,
     );
     final today = ref.watch(todayDateProvider);
+    final store = ref.watch(localStoreProvider);
     final state = ref.watch(todayViewModelProvider);
-    final view = state.value;
+    final retained = state.value;
+    final view = retained != null && retained.belongsTo(store)
+        ? retained
+        : null;
     final colors = FsColors.of(context);
 
     if (view == null) {
+      final failed = !state.isLoading && state.hasError;
       return _Plain(
         onBack: widget.onBack,
-        message: state.hasError
+        message: failed
             ? 'Today’s reading could not be loaded.'
             : 'Loading today’s reading…',
-        onRetry: state.hasError
-            ? () => ref.read(todayViewModelProvider.notifier).retry()
+        onRetry: failed
+            ? () {
+                if (mounted && identical(store, ref.read(localStoreProvider))) {
+                  ref.read(todayViewModelProvider.notifier).retry();
+                }
+              }
             : null,
       );
     }
@@ -223,14 +264,14 @@ class _DevotionalPageState extends ConsumerState<DevotionalPage> {
             // Depth 0 is the reading itself. The journal box under it
             // scrolls too, and its end is not the reading's.
             if (notification.depth == 0) {
-              _onMetrics(notification.metrics, view.date);
+              _onMetrics(notification.metrics, view);
             }
             return false;
           },
           child: NotificationListener<ScrollNotification>(
             onNotification: (ScrollNotification notification) {
               if (notification.depth == 0) {
-                _onMetrics(notification.metrics, view.date);
+                _onMetrics(notification.metrics, view);
               }
               return false;
             },
@@ -414,10 +455,10 @@ class _DevotionalPageState extends ConsumerState<DevotionalPage> {
                         child: _End(
                           done: done,
                           reachedEnd: reachedEnd,
-                          saveFailed: _saveFailed,
+                          saveFailed: _saveFailure != null,
                           durable: view.durable,
-                          onAmen: () => _amen(view.date),
-                          onUndo: () => _undo(view.date),
+                          onAmen: () => _amen(view),
+                          onUndo: () => _undo(view),
                         ),
                       ),
                     ],

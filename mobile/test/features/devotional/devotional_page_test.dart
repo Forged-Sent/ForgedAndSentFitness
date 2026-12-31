@@ -107,6 +107,43 @@ class _IdTakenRepository extends TestDayRepository {
       : await super.record(event, alsoInState: alsoInState);
 }
 
+class _HeldOwnerDayRepository extends TestDayRepository {
+  final ready = Completer<void>();
+  int reads = 0;
+  bool fail = false;
+
+  @override
+  Stream<DayRecord> watchDay(String ownerId, LocalDate date) async* {
+    reads++;
+    if (!ready.isCompleted) await ready.future;
+    if (fail) throw StateError('Synthetic day read failure');
+    yield* super.watchDay(ownerId, date);
+  }
+}
+
+class _HeldNextDayRepository extends TestDayRepository {
+  final nextDayReady = Completer<void>();
+  bool _refusedUndo = false;
+
+  @override
+  Stream<DayRecord> watchDay(String ownerId, LocalDate date) async* {
+    if (date == _nov11) await nextDayReady.future;
+    yield* super.watchDay(ownerId, date);
+  }
+
+  @override
+  Future<RecordOutcome> record(
+    CompletionEvent event, {
+    bool alsoInState = false,
+  }) async {
+    if (!event.done && !_refusedUndo) {
+      _refusedUndo = true;
+      return RecordOutcome.idNamed;
+    }
+    return super.record(event, alsoInState: alsoInState);
+  }
+}
+
 class _HeldAmenRepository extends DriftDayRepository {
   _HeldAmenRepository(
     super.database, {
@@ -242,6 +279,230 @@ void main() {
       expect(await second.savedEvents(tester, _nov10, _devotional), isEmpty);
     } finally {
       if (!days.release.isCompleted) days.release.complete();
+    }
+  });
+
+  for (final reader in [false, true]) {
+    testWidgets(
+      'a failed ${reader ? 'reader' : 'Today'} read does not follow a store switch',
+      (tester) async {
+        if (reader) {
+          await pumpApp(tester);
+          await openDevotional(tester);
+        }
+        final failed = _HeldOwnerDayRepository()..fail = true;
+        failed.ready.complete();
+        await pumpApp(tester, store: testStore(days: failed));
+        final error = find.text(
+          reader
+              ? 'Today’s reading could not be loaded.'
+              : 'Today could not be loaded.',
+        );
+        final loading = find.text(
+          reader ? 'Loading today’s reading…' : 'Loading today…',
+        );
+        final retry = find.ancestor(
+          of: find.text('TRY AGAIN'),
+          matching: find.byType(FsButton),
+        );
+        expect(error, findsOneWidget);
+        final oldRetry = tester.widget<FsButton>(retry).onPressed!;
+
+        final held = _HeldOwnerDayRepository()..fail = true;
+        try {
+          await pumpApp(tester, store: testStore(days: held));
+          final wasLoading = loading.evaluate().isNotEmpty;
+          final reads = held.reads;
+          expect(reads, 1);
+          oldRetry();
+          await tester.pumpAndSettle();
+          expect(
+            (loading: wasLoading, restarted: held.reads != reads),
+            (loading: true, restarted: false),
+          );
+          expect(error, findsNothing);
+          expect(retry, findsNothing);
+
+          held.ready.complete();
+          await tester.pumpAndSettle();
+          expect(error, findsOneWidget);
+          held.fail = false;
+          await tapVisible(tester, retry);
+          expect(error, findsNothing);
+          if (reader) {
+            expect(_verse(tester), reading.bsbText);
+          } else {
+            expect(box('t_devo'), findsOneWidget);
+          }
+        } finally {
+          if (!held.ready.isCompleted) {
+            held.fail = false;
+            held.ready.complete();
+          }
+        }
+      },
+    );
+  }
+
+  for (final undo in [true, false]) {
+    for (final sameOwner in [false, true]) {
+      testWidgets(
+        'a retained ${undo ? 'Undo' : 'Amen'} cannot act on a replacement '
+        'store (same owner: $sameOwner)',
+        (tester) async {
+          final firstStore = testStore();
+          final replacementDays = _HeldOwnerDayRepository();
+          final fixture = testStore(days: replacementDays);
+          final secondStore = LocalStore(
+            ownerId: sameOwner ? firstStore.ownerId : 'replacement-owner',
+            days: replacementDays,
+            journal: fixture.journal,
+            settings: fixture.settings,
+            workouts: fixture.workouts,
+            close: fixture.close,
+          );
+          Future<void> seedCompletion(LocalStore store) async {
+            await store.days.record(
+              CompletionEvent.complete(
+                id: eid('checked'),
+                ownerId: store.ownerId,
+                item: _devotional,
+                tappedAt: DateTime(2026, 11, 10, 7),
+              ),
+            );
+          }
+
+          if (undo) {
+            await seedCompletion(firstStore);
+            await seedCompletion(secondStore);
+          }
+          final first = await pumpApp(tester, store: firstStore);
+          await openDevotional(tester);
+          await scrollReaderToEnd(tester);
+          final captured = _amen(tester).onPressed!;
+
+          try {
+            final second = await pumpApp(tester, store: secondStore);
+            if (amenButton.hitTestable().evaluate().isNotEmpty) {
+              await tester.tap(amenButton);
+              await tester.pumpAndSettle();
+            }
+            captured();
+            await tester.pumpAndSettle();
+            expect(
+              await second.savedEvents(tester, _nov10, _devotional),
+              hasLength(undo ? 1 : 0),
+            );
+            expect(find.byType(FsScripture), findsNothing);
+            expect(amenButton, findsNothing);
+
+            replacementDays.ready.complete();
+            await tester.pumpAndSettle();
+            if (!undo) expect(_amen(tester).onPressed, isNull);
+            await scrollReaderToEnd(tester);
+            expect(_amen(tester).label, undo ? 'Amen. Undo' : 'Amen');
+
+            captured();
+            await tester.pumpAndSettle();
+            expect(find.byType(DevotionalPage), findsOneWidget);
+            expect(
+              await first.savedEvents(tester, _nov10, _devotional),
+              hasLength(undo ? 1 : 0),
+            );
+            expect(
+              await second.savedEvents(tester, _nov10, _devotional),
+              hasLength(undo ? 1 : 0),
+            );
+
+            await tapVisible(tester, amenButton);
+            expect(
+              await second.savedEvents(tester, _nov10, _devotional),
+              hasLength(undo ? 2 : 1),
+            );
+            expect(
+              (await second.savedDay(tester, _nov10)).isDone(_devotional),
+              !undo,
+            );
+          } finally {
+            if (!replacementDays.ready.isCompleted) {
+              replacementDays.ready.complete();
+            }
+          }
+        },
+      );
+    }
+  }
+
+  testWidgets('a captured Undo cannot clear a newer completion', (
+    tester,
+  ) async {
+    final store = testStore();
+    final app = await pumpApp(tester, store: store);
+    await completeDevotional(tester);
+    await openDevotional(tester);
+    final oldUndo = _amen(tester).onPressed!;
+    final original = await app.savedDay(tester, _nov10);
+
+    await store.days.record(
+      CompletionEvent.undo(
+        id: eid('other-undo'),
+        ownerId: store.ownerId,
+        day: _nov10,
+        item: _devotional,
+        completion: original.items[_devotional]!,
+        tappedAt: DateTime(2026, 11, 10, 7, 31),
+      ),
+    );
+    await store.days.record(
+      CompletionEvent.complete(
+        id: eid('fresh-amen'),
+        ownerId: store.ownerId,
+        item: _devotional,
+        tappedAt: DateTime(2026, 11, 10, 7, 32),
+      ),
+    );
+    await tester.pumpAndSettle();
+    oldUndo();
+    await tester.pumpAndSettle();
+    expect(await app.savedEvents(tester, _nov10, _devotional), hasLength(3));
+    expect(_amen(tester).label, 'Amen. Undo');
+
+    await tapVisible(tester, amenButton);
+    expect(await app.savedEvents(tester, _nov10, _devotional), hasLength(4));
+    expect((await app.savedDay(tester, _nov10)).isDone(_devotional), isFalse);
+  });
+
+  testWidgets('refused Undo can retry while yesterday is still displayed', (
+    tester,
+  ) async {
+    final days = _HeldNextDayRepository();
+    final app = await pumpApp(tester, store: testStore(days: days));
+    try {
+      await completeDevotional(tester);
+      await openDevotional(tester);
+      app.clock.time = DateTime(2026, 11, 11, 0, 5);
+      await backgroundAndResume(tester);
+      expect(_verse(tester), reading.bsbText);
+      expect(_amen(tester).label, 'Amen. Undo');
+
+      await tapVisible(tester, amenButton);
+      expect(find.text('That did not save. Try again.'), findsOneWidget);
+      expect(_amen(tester).label, 'Amen. Undo');
+      expect((await app.savedDay(tester, _nov10)).isDone(_devotional), isTrue);
+      expect(await app.savedEvents(tester, _nov10, _devotional), hasLength(1));
+
+      await tapVisible(tester, amenButton);
+      expect(find.text('That did not save. Try again.'), findsNothing);
+      expect((await app.savedDay(tester, _nov10)).isDone(_devotional), isFalse);
+      expect(await app.savedEvents(tester, _nov10, _devotional), hasLength(2));
+      expect(await app.savedEvents(tester, _nov11, _devotional), isEmpty);
+
+      days.nextDayReady.complete();
+      await tester.pumpAndSettle();
+      expect(_verse(tester), nextReading.bsbText);
+      expect(find.text('That did not save. Try again.'), findsNothing);
+    } finally {
+      if (!days.nextDayReady.isCompleted) days.nextDayReady.complete();
     }
   });
 
