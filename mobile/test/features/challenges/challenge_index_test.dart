@@ -69,6 +69,30 @@ void main() {
       }
     },
   );
+  test('explicit weeks preserve title words that also name a slot', () {
+    for (final week in guide.weeks) {
+      for (final entry in week.challenges) {
+        for (final query in [
+          'week ${week.number} ${entry.name}',
+          '${entry.name} week ${week.number}',
+        ]) {
+          expect(
+            index.search(query).map((hit) => hit.challenge),
+            contains(same(entry)),
+            reason: query,
+          );
+        }
+      }
+    }
+    for (final query in ['week 34 Iron Sharpens Iron', 'iron sharp week 34']) {
+      expect(index.search(query).single.challenge.slot, 'family');
+      expect(index.search(query, slot: 'iron'), isEmpty);
+    }
+    expect(index.search('week 35 Iron Sharpens Iron'), isEmpty);
+    expect(index.search('week 34 iron').single.challenge.slot, 'iron');
+    expect(index.search('iron 34').single.challenge.slot, 'iron');
+  });
+
   test('numbered titles work with partial words and equipment', () {
     expect(index.search('found 50').single.week, 1);
     expect(index.search('Pull-Up 10 bar').single.week, 2);

@@ -59,6 +59,16 @@ class ChallengeIndex {
         at >= 0 && at + 1 < tokens.length && _digits.hasMatch(tokens[at + 1])
         ? tokens[at + 1]
         : null;
+    // A title word can distinguish a slot name from part of the title,
+    // or a number in the title from the week number.
+    bool hasTitleWord(List<String> title) => words.any(
+      (term) =>
+          !_digits.hasMatch(term) &&
+          !slots.contains(term) &&
+          term != 'week' &&
+          title.any((token) => token.startsWith(term)),
+    );
+
     return [
       for (final entry in _entries)
         if ((slot == null || entry.hit.challenge.slot == slot) &&
@@ -71,20 +81,16 @@ class ChallengeIndex {
                     // A prefix like “found” can qualify a number from the name,
                     // even if equipment or season words are also supplied.
                     return entry.title.contains(word) &&
-                        words.any(
-                          (term) =>
-                              !_digits.hasMatch(term) &&
-                              !slots.contains(term) &&
-                              term != 'week' &&
-                              entry.title.any(
-                                (token) => token.startsWith(term),
-                              ),
-                        );
+                        hasTitleWord(entry.title);
                   }
-                  // Iron Sharpens Iron is a Family challenge. “iron 34”
-                  // still means the Iron slot of week 34.
-                  if (numbered && slots.contains(word))
-                    return word == entry.hit.challenge.slot;
+                  // “iron 34” means the Iron slot. In “week 34 Iron
+                  // Sharpens Iron”, “Sharpens” identifies the Family title.
+                  if (numbered && slots.contains(word)) {
+                    return word == entry.hit.challenge.slot ||
+                        (week != null &&
+                            entry.title.contains(word) &&
+                            hasTitleWord(entry.title));
+                  }
                   return entry.terms.any((token) => token.startsWith(word));
                 })))
           entry.hit,
