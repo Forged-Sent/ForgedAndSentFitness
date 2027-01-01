@@ -1,4 +1,5 @@
 import '../../../core/local_date.dart';
+import '../domain/prescription.dart' show maxSets;
 import '../domain/week_order.dart';
 import '../domain/workout_plan.dart';
 import '../domain/workout_session.dart';
@@ -70,6 +71,7 @@ abstract interface class WorkoutRepository {
     required WeekSeen seen,
   });
 
+  /// Own workouts are opened separately by id and never take a plan slot.
   /// The workout of [day] the phone shows for that day, with its exercises
   /// and sets: the current value at once, then again after every change.
   /// Null if the day has none. A day can hold more than one (W1: one
@@ -80,6 +82,13 @@ abstract interface class WorkoutRepository {
 
   /// Every workout of [day], in the order they were started.
   Stream<List<WorkoutSession>> watchSessionsOn(String ownerId, LocalDate day);
+
+  /// The owner's personal workouts of [today] and any still in progress
+  /// on other dates, ordered by day and then by when they were started.
+  Stream<List<WorkoutSummary>> watchPersonalWorkouts(
+    String ownerId,
+    LocalDate today,
+  );
 
   /// A summary of every workout of [ownerId] on a day before [day], with
   /// no exercise or set, oldest day first and,
@@ -132,7 +141,8 @@ abstract interface class WorkoutRepository {
 
   /// Stores [session] with every exercise and set, in one transaction.
   ///
-  /// One start per owner per day: if the owner already has a workout on
+  /// Own workouts are independent. For the plan, one start per owner
+  /// per day: if the owner already has a planned workout on
   /// that day, nothing is stored and the one shown for that day is
   /// returned, so a double tap on Amen starts one workout. The check and
   /// the insert are one transaction; no key of the database keeps it since
@@ -165,6 +175,29 @@ abstract interface class WorkoutRepository {
   /// (it stands after the rows the plan asked for), nothing is entered in
   /// it, and its session is not finished.
   Future<bool> removeSet(String setId);
+
+  /// Adds [exercise] after the last exercise of the session [sessionId],
+  /// marked as one he added. True if it was added.
+  ///
+  /// The store gives it its place: [SessionExercise.position] is not read.
+  /// Its sets start empty and its rest timer at its full length.
+  ///
+  /// Nothing is added, and the answer is false, when the session is
+  /// finished or does not exist, when it already has an exercise of the
+  /// same movement (so a double tap adds one, and "last time" never has two
+  /// to choose from), when the exercise has no sets or more than
+  /// [maxSets], or when the id of the exercise or of one of its sets is
+  /// already in use.
+  Future<bool> addExercise(String sessionId, SessionExercise exercise);
+
+  /// Removes an exercise he added, with its sets and its rest timer. True
+  /// if it was removed.
+  ///
+  /// Nothing is removed, and the answer is false, unless all of this is
+  /// so, as the store holds it at that moment: he added the exercise,
+  /// nothing is entered in any of its sets, and its session is not
+  /// finished. The other exercises keep their places.
+  Future<bool> removeExercise(String exerciseId);
 
   /// Puts another movement in an exercise's place, for this session only:
   /// its id, its name and whether a set of it needs a weight. The exercise
@@ -228,6 +261,7 @@ abstract interface class WorkoutRepository {
   /// Workout box of the day the session was started on, in one
   /// transaction.
   ///
+  /// Own workouts stay local, with no completion event or outbox entry.
   /// With [restDay], his plan gives that day to rest, and the box is left
   /// as it is: no completion is recorded (record
   /// `2026-12-05-rest-day-activity`, choice A). The caller knows whether
@@ -242,12 +276,14 @@ abstract interface class WorkoutRepository {
     bool restDay = false,
   });
 
-  /// Deletes a session that is not finished, with every exercise and set
-  /// of it, in one transaction. This is "Discard" on Train's "Workout in
-  /// progress" card (decision 2026-12-05-workout-never-finished, choice A).
+  /// Deletes an unfinished session belonging to [ownerId], with its
+  /// exercises and sets in one transaction. This is "Discard" on Train's
+  /// "Workout in progress" card (decision 2026-12-05-workout-never-finished,
+  /// choice A).
   ///
   /// A finished workout is locked: it is not deleted, and its Workout box
-  /// stays checked. Nor is anything deleted unless the store still holds
+  /// stays checked. Own workouts have no week order to preserve. A
+  /// planned workout can be deleted only if the store still holds
   /// [seen], the plan, the order and the workouts of the session's week:
   /// that order may
   /// be all that keeps the days of the week as he traded them once the
@@ -256,6 +292,7 @@ abstract interface class WorkoutRepository {
   /// session in progress has checked none.
   Future<DiscardOutcome> discardSession(
     String sessionId, {
+    required String ownerId,
     required WeekSeen? seen,
   });
 

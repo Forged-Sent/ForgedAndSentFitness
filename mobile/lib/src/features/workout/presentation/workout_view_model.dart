@@ -13,6 +13,7 @@ import '../data/seed_alternates.dart' show swapAlternates;
 import '../data/workout_alternates.dart';
 import '../data/workout_library.dart';
 import '../data/workout_repository.dart';
+import '../domain/exercise_choice.dart';
 import '../domain/exercise_order.dart';
 import '../domain/prescription.dart';
 import '../domain/week_order.dart';
@@ -749,6 +750,42 @@ final workoutWritesProvider = Provider<WorkoutWrites>((ref) {
   return WorkoutWrites();
 });
 
+/// The exercises and sets he has asked to remove, by id, from the tap until
+/// the answer is that they stay. One that was removed keeps its place here:
+/// its id is never used again.
+///
+/// Like [WorkoutWrites] it outlives the workout page. He can leave the page
+/// and open it again while the removal is still waiting its turn, and what
+/// he typed into the exercise then would go to one that is about to be gone.
+class ExercisesLeaving extends Notifier<Set<String>> {
+  @override
+  Set<String> build() {
+    ref.watch(localStoreProvider);
+    return const <String>{};
+  }
+
+  void _add(String id) => state = <String>{...state, id};
+
+  void _stays(String id) => state = <String>{
+    for (final other in state)
+      if (other != id) other,
+  };
+}
+
+final exercisesLeavingProvider =
+    NotifierProvider<ExercisesLeaving, Set<String>>(ExercisesLeaving.new);
+
+/// The sessions he has confirmed Finish for, by id, from then until the
+/// answer is that one was not finished: [WorkoutWrites.finishing], for the
+/// screens that read providers. Train's card reads it.
+final workoutsFinishingProvider = Provider<Set<String>>((ref) {
+  final finishing = ref.watch(workoutWritesProvider).finishing;
+  void changed() => ref.invalidateSelf();
+  finishing.addListener(changed);
+  ref.onDispose(() => finishing.removeListener(changed));
+  return finishing.value;
+});
+
 /// What asking the store to remove a set did.
 enum SetRemoval {
   /// The row is gone from the store.
@@ -760,6 +797,33 @@ enum SetRemoval {
   kept,
 
   /// The store could not be reached. The row is still there.
+  failed,
+}
+
+/// What asking the store to add an exercise did.
+enum ExerciseAdd {
+  /// The exercise is in the workout, and stored.
+  added,
+
+  /// The store was reached and did not take it: the workout has that
+  /// movement already, or is finished.
+  refused,
+
+  /// It could not be stored. Nothing was added.
+  failed,
+}
+
+/// What asking the store to remove an exercise he added did.
+enum ExerciseRemoval {
+  /// The exercise is gone from the store.
+  removed,
+
+  /// The store was reached and kept it: it was not one he added, or
+  /// something is entered in it, or the workout is finished.
+  kept,
+
+  /// The store could not be reached, or could not store what he had just
+  /// typed in the exercise. The exercise is still there.
   failed,
 }
 
@@ -783,6 +847,9 @@ enum StartOutcome {
 /// Said when a trade, a reset or a start was made on a week that is not the stored
 /// one any more. The page has drawn the week again by then.
 const String weekChangedNotice = 'Your week has changed. Look at it again.';
+
+const String ownNameTooLongNotice =
+    'Use at most $ownNameLimit characters. Some symbols count more than once.';
 
 /// Presentation state for one day's workout page.
 ///
@@ -868,7 +935,7 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
         _lastTimes = await store.workouts.lastTimes(
           store.ownerId,
           before: session.day,
-          movementIds: session.exercises.map((e) => e.movementId),
+          movementIds: session.exercises.map((e) => e.movementId).toSet(),
         );
         _lastTimesFor = lastTimesFor;
       }
@@ -1257,6 +1324,131 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
     }
     if (!reached) return SetRemoval.failed;
     return removed ? SetRemoval.removed : SetRemoval.kept;
+  }
+
+  /// The exercises he can add to [session], named for the equipment of his
+  /// plan. Throws if the library or the plan cannot be read.
+  Future<List<ExerciseChoice>> exercisesToAdd(WorkoutSession session) async {
+    final store = ref.read(localStoreProvider);
+    // A private workout uses the stored equipment preference when it can.
+    // Its picker does not create a plan.
+    final (library, plan) = await (
+      ref.read(workoutLibraryProvider.future),
+      session.isOwn
+          ? store.workouts.readPlan(store.ownerId)
+          : ref.read(workoutPlanProvider.future),
+    ).wait;
+    final equipment = plan?.equipment ?? WorkoutPlan.defaultEquipment;
+    return exerciseChoices(
+      <ListedMovement>[
+        for (final movement in library.movements)
+          (
+            id: movement.id,
+            name: library.nameFor(movement.id, equipment),
+            pattern: movement.pattern,
+            muscles: movement.muscles,
+            weightMode: library.weightModeOf(movement.id, equipment),
+          ),
+      ],
+      inProgram: movementsOf(library.days),
+      inWorkout: notOffered(library, session),
+    );
+  }
+
+  /// Adds one exercise under the last one of [session], with the sets, reps
+  /// and rest he picked, and says what became of it.
+  ///
+  /// The session takes its own copy of the exercise, as it does of the
+  /// plan's when it is started: the name and whether a set needs a weight,
+  /// both as [choice] showed them to him, and a prescription written as the
+  /// program writes one.
+  ///
+  /// It takes its turn behind every change already made.
+  Future<ExerciseAdd> addExercise(
+    WorkoutSession session, {
+    required ExerciseChoice choice,
+    required int sets,
+    required int reps,
+    required int restSeconds,
+  }) async {
+    // All of it taken from the ref before the first wait: see [_write].
+    final workouts = _workouts;
+    final newId = ref.read(eventIdProvider);
+    final prescription = addedPrescription(
+      sets: sets,
+      reps: reps,
+      restSeconds: restSeconds,
+    );
+    final asked = parseSets(prescription)!;
+    final exercise = SessionExercise(
+      id: newId(),
+      // The store gives it its place.
+      position: session.exercises.length,
+      movementId: choice.movementId,
+      name: choice.name,
+      prescription: prescription,
+      measure: asked.measure,
+      weightMode: choice.weightMode,
+      restBaseSeconds: restBaseFor(prescription),
+      sets: <SessionSet>[
+        for (var i = 0; i < asked.count; i++)
+          SessionSet(id: newId(), position: i, target: asked.targets[i]),
+      ],
+      added: true,
+    );
+    var added = false;
+    final reached = await _write(() async {
+      added = await workouts.addExercise(session.id, exercise);
+    });
+    if (!reached) return ExerciseAdd.failed;
+    return added ? ExerciseAdd.added : ExerciseAdd.refused;
+  }
+
+  /// Removes an exercise he added, if nothing is entered in it, and says
+  /// what became of it. Like [removeSet], it takes its turn behind every
+  /// change already made.
+  ///
+  /// It is in the queue from the tap, so it has its turn also if he leaves
+  /// the page first. What the store cannot know is that something he typed
+  /// in the exercise could not be stored: it would find it empty and take
+  /// away the place for it. So [nothingUnsaved] is asked when the turn
+  /// comes, and if it says no the exercise is kept.
+  ///
+  /// The page forgets what he typed when he leaves it, so a change made on
+  /// an earlier opening is asked after here ([WorkoutWrites.failed]): if it
+  /// could not be stored, the exercise is kept and the answer is
+  /// [ExerciseRemoval.failed], so that he is told.
+  Future<ExerciseRemoval> removeExercise(
+    SessionExercise exercise, {
+    required Future<bool> Function() nothingUnsaved,
+  }) async {
+    final workouts = _workouts;
+    final alerts = _alerts;
+    final leaving = ref.read(exercisesLeavingProvider.notifier);
+    leaving._add(exercise.id);
+    final writes = _writes;
+    final sessionId = state.value?.session?.id;
+    final changes = <String>{
+      for (final set in exercise.sets) ...<String>[
+        SetChange.reps(set.id),
+        SetChange.weight(set.id),
+        SetChange.tick(set.id),
+      ],
+    };
+    var removed = false;
+    var lost = false;
+    final reached = await _write(() async {
+      if (!await nothingUnsaved()) return;
+      lost = writes.failed(sessionId).any(changes.contains);
+      if (!lost) removed = await workouts.removeExercise(exercise.id);
+    });
+    if (!removed) leaving._stays(exercise.id);
+    if (!reached || lost) return ExerciseRemoval.failed;
+    if (!removed) return ExerciseRemoval.kept;
+    _rest.remove(exercise.id);
+    // A rest that was running for it goes with it, and its alert too.
+    unawaited(alerts.sync());
+    return ExerciseRemoval.removed;
   }
 
   /// What he can put in [exercise]'s place: the seed's alternates for it,

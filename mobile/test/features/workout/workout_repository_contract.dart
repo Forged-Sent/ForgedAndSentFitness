@@ -37,8 +37,10 @@ SessionExercise exercise(
   SetMeasure measure = SetMeasure.reps,
   WeightMode weightMode = WeightMode.required,
   int sets = 3,
+  bool added = false,
 }) => SessionExercise(
   id: tag,
+  added: added,
   position: position,
   movementId: movementId,
   name: name ?? movementId,
@@ -145,7 +147,8 @@ extension AskedOfAWeek on WorkoutRepository {
     String sessionId, {
     String owner = ownerA,
     LocalDate day = nov12,
-  }) async => discardSession(sessionId, seen: await seen(owner, day));
+  }) async =>
+      discardSession(sessionId, ownerId: owner, seen: await seen(owner, day));
 }
 
 /// The rules every store of workout plans and sessions must follow. Run
@@ -166,6 +169,231 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
 
   Future<bool> workoutBox(LocalDate day, {String owner = ownerA}) async =>
       (await days.watchDay(owner, day).first).isDone(DayItems.workout);
+
+  group('a private workout beside the plan', () {
+    final at = DateTime(2026, 11, 12, 8);
+    NewSession own(String id, {DateTime? startedAt, String owner = ownerA}) =>
+        NewSession.own(
+          id: id,
+          ownerId: owner,
+          name: '  My   session ',
+          startedAt: startedAt ?? at,
+          finishEventId: eid('$id-finish'),
+        );
+
+    test(
+      'the personal list shows today and unfinished sessions across dates',
+      () async {
+        final past = at.subtract(const Duration(days: 8));
+        await workouts.startSession(own('old-open', startedAt: past));
+        await workouts.startSession(own('old-finished', startedAt: past));
+        await workouts.finishSession(
+          'old-finished',
+          past.add(const Duration(minutes: 1)),
+        );
+        await workouts.startSession(own('today-finished'));
+        await workouts.finishSession(
+          'today-finished',
+          at.add(const Duration(minutes: 1)),
+        );
+        await workouts.startSession(
+          own('today-open', startedAt: at.add(const Duration(hours: 1))),
+        );
+        await workouts.startSession(
+          own('future-open', startedAt: at.add(const Duration(days: 8))),
+        );
+        await workouts.startSession(own('other-owner', owner: ownerB));
+        await workouts.seedSession(newSession('planned', at));
+
+        final personal = workouts.watchPersonalWorkouts(ownerA, nov12);
+        expect((await personal.first).map((session) => session.id), [
+          'old-open',
+          'today-finished',
+          'today-open',
+          'future-open',
+        ]);
+        final afterDiscard = personal.firstWhere(
+          (sessions) => sessions.every((session) => session.id != 'old-open'),
+        );
+        expect(
+          await workouts.discardSession(
+            'old-open',
+            ownerId: ownerA,
+            seen: null,
+          ),
+          DiscardOutcome.discarded,
+        );
+        expect((await afterDiscard).map((session) => session.id), [
+          'today-finished',
+          'today-open',
+          'future-open',
+        ]);
+      },
+    );
+
+    test('a typed exercise name must already be normalized', () async {
+      final mine = await workouts.startSession(own('mine'));
+      const movementId = 'own:sled pull';
+      final unnormalized = exercise(
+        'typed',
+        position: 0,
+        movementId: movementId,
+        name: '  Sled   pull ',
+      );
+      expect(await workouts.addExercise(mine.id, unnormalized), isFalse);
+      expect((await workouts.readSessionById(mine.id))!.exercises, isEmpty);
+
+      final normalized = exercise(
+        'typed',
+        position: 0,
+        movementId: movementId,
+        name: 'Sled pull',
+      );
+      expect(await workouts.addExercise(mine.id, normalized), isTrue);
+      final stored = (await workouts.readSessionById(
+        mine.id,
+      ))!.exercises.single;
+      expect(stored.movementId, movementId);
+      expect(stored.name, 'Sled pull');
+    });
+
+    test(
+      'a private workout leaves the plan startable and creates no completion or outbox item',
+      () async {
+        final mine = await workouts.startSession(own('mine'));
+        expect(mine.title, 'My session');
+        expect(mine.isOwn, isTrue);
+        expect(await session(nov12), isNull);
+        expect(await workouts.watchSessionsOn(ownerB, nov12).first, isEmpty);
+        final planned = await workouts.startSession(newSession('plan', at));
+        final typed = exercise(
+          'typed',
+          position: 0,
+          movementId: privateMovementId('Sled pull'),
+          name: 'Sled pull',
+        );
+        expect(await workouts.addExercise(planned.id, typed), isFalse);
+        expect(await workouts.addExercise(mine.id, typed), isTrue);
+        expect(
+          await workouts.addSet(typed.id, setId: 'warm', warmUp: true),
+          isTrue,
+        );
+        await workouts.setReps('warm', 5);
+        await workouts.setWeight('warm', 20);
+        await workouts.setReps('typed-s0', 6);
+        await workouts.setWeight('typed-s0', 80);
+        await workouts.finishSession(
+          mine.id,
+          at.add(const Duration(minutes: 15)),
+        );
+        final done = (await workouts.readSessionById(mine.id))!;
+        expect(done.totals.volumeLb, 580);
+        expect(done.exercises.single.added, isTrue);
+        expect(done.exercises.single.warmUpSets.single.weightLb, 20);
+        expect(done.sendState, isNull);
+        expect(await workoutBox(nov12), isFalse);
+        expect(
+          await workouts.discardSession(mine.id, ownerId: ownerA, seen: null),
+          DiscardOutcome.finished,
+        );
+        expect((await session(nov12))!.id, planned.id);
+        expect(
+          (await workouts.watchSessionsOn(ownerA, nov12).first),
+          hasLength(2),
+        );
+        await workouts.finishSession(
+          planned.id,
+          at.add(const Duration(minutes: 30)),
+        );
+        expect(await workoutBox(nov12), isTrue);
+        expect(
+          (await workouts.readSessionById(planned.id))!.sendState,
+          SendState.pending,
+        );
+      },
+    );
+
+    test(
+      'Finish already in flight wins over a later discard, even across midnight',
+      () async {
+        final start = DateTime(2026, 11, 12, 23, 55);
+        final end = start.add(const Duration(minutes: 10));
+        final mine = await workouts.startSession(
+          NewSession.own(
+            id: 'overnight',
+            ownerId: ownerA,
+            name: 'Night workout',
+            startedAt: start,
+            finishEventId: eid('overnight-finish'),
+          ),
+        );
+        await workouts.addExercise(
+          mine.id,
+          exercise('leg', position: 0, movementId: 'Back Squat'),
+        );
+        await workouts.setReps('leg-s0', 3);
+        await workouts.setWeight('leg-s0', 100);
+        final finish = workouts.finishSession(mine.id, end);
+        final discard = workouts.discardSession(
+          mine.id,
+          ownerId: ownerA,
+          seen: null,
+        );
+        expect(await finish, FinishOutcome.finished);
+        expect(await discard, DiscardOutcome.finished);
+        final locked = (await workouts.readSessionById(mine.id))!;
+        expect(locked.elapsedAt(end), const Duration(minutes: 10));
+        expect(locked.day, nov12);
+        expect(locked.sendState, isNull);
+        expect(locked.totals.volumeLb, 300);
+        expect(await workouts.watchSessionsOn(ownerA, nov13).first, isEmpty);
+        expect(await workoutBox(nov12), isFalse);
+        expect(await workoutBox(nov13), isFalse);
+      },
+    );
+
+    test('discard removes only the named unfinished session', () async {
+      final planned = await workouts.startSession(newSession('plan', at));
+      await workouts.startSession(own('mine'));
+      await workouts.startSession(own('second'));
+      expect(
+        await workouts.discardSession('mine', ownerId: ownerA, seen: null),
+        DiscardOutcome.discarded,
+      );
+      expect(await workouts.readSessionById('mine'), isNull);
+      expect((await session(nov12))!.id, planned.id);
+      expect((await workouts.readSessionById('second'))!.isOwn, isTrue);
+      expect(await workoutBox(nov12), isFalse);
+    });
+
+    test('discarding requires the owner of the unfinished session', () async {
+      final mine = await workouts.startSession(own('mine'));
+      await workouts.addExercise(
+        mine.id,
+        exercise('lift', position: 0, movementId: 'Back Squat'),
+      );
+      await workouts.setReps('lift-s0', 3);
+      await workouts.setWeight('lift-s0', 100);
+
+      expect(
+        await workouts.discardSession(mine.id, ownerId: ownerB, seen: null),
+        DiscardOutcome.gone,
+      );
+      final kept = (await workouts.readSessionById(mine.id))!;
+      expect(kept.ownerId, ownerA);
+      expect(kept.finished, isFalse);
+      final lift = kept.exercises.single;
+      expect(lift.id, 'lift');
+      expect(lift.sets.first.reps, 3);
+      expect(lift.sets.first.weightLb, 100);
+
+      expect(
+        await workouts.discardSession(mine.id, ownerId: ownerA, seen: null),
+        DiscardOutcome.discarded,
+      );
+      expect(await workouts.readSessionById(mine.id), isNull);
+    });
+  });
 
   group('the plan', () {
     test('a new member has none', () async {
@@ -878,7 +1106,7 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
         );
         expect(asked, isFalse, reason: reason);
         expect(
-          await workouts.discardSession('mon', seen: seen),
+          await workouts.discardSession('mon', ownerId: ownerA, seen: seen),
           DiscardOutcome.weekChanged,
           reason: reason,
         );
@@ -902,6 +1130,7 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
       expect(
         await workouts.discardSession(
           'mon',
+          ownerId: ownerA,
           seen: now(<LocalDate, String>{nov9: 'mon', wednesday: 'wed'}),
         ),
         DiscardOutcome.discarded,
@@ -959,7 +1188,7 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
           );
           expect(asked, isFalse, reason: '$started');
           expect(
-            await workouts.discardSession('mon', seen: seen),
+            await workouts.discardSession('mon', ownerId: ownerA, seen: seen),
             DiscardOutcome.weekChanged,
             reason: '$started',
           );
@@ -977,6 +1206,7 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
         expect(
           await workouts.discardSession(
             'mon',
+            ownerId: ownerA,
             seen: WeekSeen(
               null,
               null,
@@ -1041,7 +1271,7 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
             isFalse,
           );
           expect(
-            await workouts.discardSession('mon', seen: seen),
+            await workouts.discardSession('mon', ownerId: ownerA, seen: seen),
             DiscardOutcome.weekChanged,
           );
         }
@@ -1346,6 +1576,319 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
       expect(last.at(3)!.reps, 3);
       expect(last.at(3)!.weightLb, 150);
       expect(last.at(4), isNull);
+    });
+  });
+
+  group('adding and removing an exercise', () {
+    setUp(
+      () => workouts.seedSession(
+        newSession('s1', DateTime(2026, 11, 12, 18, 10)),
+      ),
+    );
+
+    SessionExercise curl(String id, {int sets = 3}) => exercise(
+      id,
+      // Not read: the store gives an added exercise its place.
+      position: 0,
+      movementId: 'Barbell Curl',
+      prescription: addedPrescription(sets: sets, reps: 10, restSeconds: 90),
+      sets: sets,
+    );
+
+    test(
+      'moving an added lift before a superset and removing it keeps the pair together',
+      () async {
+        await workouts.seedSession(
+          newSession(
+            'pair',
+            DateTime(2026, 11, 13, 18),
+            superset: const [0, 1],
+          ),
+        );
+        expect(await workouts.addExercise('pair', curl('extra')), isTrue);
+        expect(
+          await workouts.reorderExercises('pair', [
+            'extra',
+            'pair-squat',
+            'pair-plank',
+          ]),
+          isTrue,
+        );
+        final moved = (await session(nov13))!;
+        expect(moved.superset, [1, 2]);
+        expect(moved.supersetLabels, [null, 'A1', 'A2']);
+        expect(moved.exercises.first.added, isTrue);
+        expect(await workouts.removeExercise('extra'), isTrue);
+        final remaining = (await session(nov13))!;
+        expect(remaining.superset, [0, 1]);
+        expect(remaining.supersetLabels, ['A1', 'A2']);
+        expect(remaining.exercises.map((e) => e.id), [
+          'pair-squat',
+          'pair-plank',
+        ]);
+      },
+    );
+
+    test('it stands after the last exercise, marked as added, with its own '
+        'empty sets; the plan\'s exercises are not marked', () async {
+      expect(await workouts.addExercise('s1', curl('curl')), isTrue);
+
+      final exercises = (await session(nov12))!.exercises;
+      expect(exercises.map((e) => e.id), <String>[
+        's1-squat',
+        's1-plank',
+        'curl',
+      ]);
+      expect(exercises.map((e) => e.position), <int>[0, 1, 2]);
+      expect(exercises.map((e) => e.added), <bool>[false, false, true]);
+      final added = exercises.last;
+      expect(added.movementId, 'Barbell Curl');
+      expect(added.prescription, '3 x 10 (rest 90 sec)');
+      expect(added.restBaseSeconds, 90);
+      expect(added.plannedSets, 3);
+      expect(added.sets.map((s) => (s.id, s.position, s.isBlank)), [
+        ('curl-s0', 0, true),
+        ('curl-s1', 1, true),
+        ('curl-s2', 2, true),
+      ]);
+      expect(added.canBeRemoved, isTrue);
+      expect(exercises.first.canBeRemoved, isFalse);
+    });
+
+    test('it is logged, rested, given more sets and finished like any '
+        'other, and stays marked', () async {
+      await workouts.addExercise('s1', curl('curl'));
+      await workouts.setReps('curl-s0', 10);
+      await workouts.setWeight('curl-s0', 60);
+      expect(await workouts.addSet('curl', setId: 'extra'), isTrue);
+      final ends = DateTime.utc(2026, 11, 13, 1, 30);
+      await workouts.setRest('curl', baseSeconds: 90, endsAtUtc: ends);
+      expect(await workouts.restEnds(ownerA), <String, DateTime>{'curl': ends});
+
+      await workouts.finishSession('s1', DateTime(2026, 11, 12, 18, 50));
+
+      final done = (await session(nov12))!;
+      expect(done.exercises.last.added, isTrue);
+      expect(done.exercises.last.sets, hasLength(4));
+      expect(done.totals.loggedSets, 1);
+      expect(done.totals.volumeLb, 600);
+      // And "last time" finds it by its movement.
+      final last = await workouts.lastTimes(
+        ownerA,
+        before: nov13,
+        movementIds: <String>['Barbell Curl'],
+      );
+      expect(last['Barbell Curl']!.sets.single.weightLb, 60);
+    });
+
+    test('a movement already in the workout is not added again: a double '
+        'tap adds one', () async {
+      expect(await workouts.addExercise('s1', curl('curl')), isTrue);
+      expect(await workouts.addExercise('s1', curl('curl-again')), isFalse);
+      expect(
+        await workouts.addExercise(
+          's1',
+          exercise('squat-2', position: 0, movementId: 'Back Squat'),
+        ),
+        isFalse,
+      );
+      expect((await session(nov12))!.exercises, hasLength(3));
+    });
+
+    test('two adds asked for at the same moment give one exercise', () async {
+      final answers = await Future.wait(<Future<bool>>[
+        workouts.addExercise('s1', curl('curl')),
+        workouts.addExercise('s1', curl('curl-again')),
+      ]);
+      expect(answers, <bool>[true, false]);
+      expect((await session(nov12))!.exercises, hasLength(3));
+    });
+
+    test('nothing is added with an id already in use, with no sets, with '
+        'more than twelve, or to a session that is not there', () async {
+      Future<bool> add(SessionExercise e, {String to = 's1'}) =>
+          workouts.addExercise(to, e);
+      expect(await add(curl('s1-squat')), isFalse);
+      final base = curl('curl');
+      expect(
+        await add(
+          SessionExercise(
+            id: 'curl',
+            position: 0,
+            movementId: base.movementId,
+            name: base.name,
+            prescription: base.prescription,
+            measure: base.measure,
+            weightMode: base.weightMode,
+            restBaseSeconds: base.restBaseSeconds,
+            sets: const <SessionSet>[
+              SessionSet(id: 's1-squat-s0', position: 0, target: '10'),
+            ],
+          ),
+        ),
+        isFalse,
+      );
+      expect(await add(curl('curl', sets: 0)), isFalse);
+      expect(await add(curl('curl', sets: maxSets + 1)), isFalse);
+      expect(await add(curl('curl'), to: 'no-such-session'), isFalse);
+      final exercises = (await session(nov12))!.exercises;
+      expect(exercises, hasLength(2));
+      expect(exercises.first.sets, hasLength(3));
+    });
+
+    test('one he added is removed while nothing is entered in it, with its '
+        'sets and its rest', () async {
+      await workouts.addExercise('s1', curl('curl'));
+      await workouts.addSet('curl', setId: 'extra');
+      await workouts.setRest(
+        'curl',
+        baseSeconds: 90,
+        endsAtUtc: DateTime.utc(2026, 11, 13, 1, 30),
+      );
+
+      expect(await workouts.removeExercise('curl'), isTrue);
+
+      expect((await session(nov12))!.exercises, hasLength(2));
+      expect(await workouts.restEnds(ownerA), isEmpty);
+      expect(await workouts.removeExercise('curl'), isFalse);
+      // Nothing of it is left behind: the same ids can be used again.
+      expect(await workouts.addExercise('s1', curl('curl')), isTrue);
+      expect((await session(nov12))!.exercises.last.sets, hasLength(3));
+    });
+
+    test('it stays while anything is entered in it, also in a set he added '
+        'to it', () async {
+      await workouts.addExercise('s1', curl('curl'));
+      await workouts.setWeight('curl-s1', 60);
+      expect(await workouts.removeExercise('curl'), isFalse);
+      await workouts.setWeight('curl-s1', null);
+      await workouts.addSet('curl', setId: 'extra');
+      await workouts.setReps('extra', 8);
+      expect(await workouts.removeExercise('curl'), isFalse);
+      expect((await session(nov12))!.exercises.last.sets.last.reps, 8);
+      await workouts.setReps('extra', null);
+      expect(await workouts.removeExercise('curl'), isTrue);
+    });
+
+    test('what a session is started with is the plan\'s, also if the caller '
+        'says it was added', () async {
+      final claimed = exercise(
+        'claimed',
+        position: 0,
+        movementId: 'Barbell Curl',
+        added: true,
+      );
+      expect(claimed.canBeRemoved, isTrue);
+      await workouts.seedSession(
+        newSession('s2', DateTime(2026, 11, 13, 18), exercises: [claimed]),
+      );
+      final stored = (await session(nov13))!.exercises.single;
+      expect(stored.added, isFalse);
+      expect(await workouts.removeExercise('claimed'), isFalse);
+    });
+
+    test('an exercise he adds does not make a superset mark fit that did '
+        'not', () async {
+      await workouts.seedSession(
+        newSession(
+          's2',
+          DateTime(2026, 11, 13, 18),
+          exercises: <SessionExercise>[
+            exercise('a', position: 0, movementId: 'Back Squat'),
+            exercise('b', position: 1, movementId: 'Barbell Row'),
+          ],
+          superset: const <int>[1, 2],
+        ),
+      );
+      expect(await workouts.addExercise('s2', curl('curl')), isTrue);
+      expect((await session(nov13))!.supersetLabels, <String?>[
+        null,
+        null,
+        null,
+      ]);
+      expect(await workouts.reorderExercises('s2', ['b', 'a', 'curl']), isTrue);
+      expect((await session(nov13))!.superset, [1, 2]);
+      expect(await workouts.reorderExercises('s2', ['curl', 'a', 'b']), isTrue);
+      final moved = (await session(nov13))!;
+      expect(moved.superset, isEmpty);
+      expect(moved.supersetLabels, everyElement(isNull));
+    });
+
+    test('an exercise of the plan is never removed, empty or not', () async {
+      expect(await workouts.removeExercise('s1-squat'), isFalse);
+      expect(await workouts.removeExercise('no-such-exercise'), isFalse);
+      await workouts.setReps('s1-squat-s0', 5);
+      expect(await workouts.removeExercise('s1-squat'), isFalse);
+      final exercises = (await session(nov12))!.exercises;
+      expect(exercises, hasLength(2));
+      expect(exercises.first.sets.first.reps, 5);
+    });
+
+    test('removing the first of two leaves the other in its place, and the '
+        'next one added stands last', () async {
+      await workouts.addExercise('s1', curl('curl'));
+      await workouts.addExercise(
+        's1',
+        exercise('dips', position: 0, movementId: 'Dips'),
+      );
+      await workouts.setReps('dips-s0', 9);
+      await workouts.removeExercise('curl');
+      await workouts.addExercise('s1', curl('curl-2'));
+      final exercises = (await session(nov12))!.exercises;
+      expect(exercises.map((e) => e.id), <String>[
+        's1-squat',
+        's1-plank',
+        'dips',
+        'curl-2',
+      ]);
+      expect(exercises[2].sets.first.reps, 9);
+      expect(exercises.map((e) => e.position), <int>[0, 1, 3, 4]);
+    });
+
+    test('a finished session takes no exercise and gives none up', () async {
+      await workouts.addExercise('s1', curl('curl'));
+      await workouts.finishSession('s1', DateTime(2026, 11, 12, 19));
+      expect(await workouts.removeExercise('curl'), isFalse);
+      expect(
+        await workouts.addExercise(
+          's1',
+          exercise('dips', position: 0, movementId: 'Dips'),
+        ),
+        isFalse,
+      );
+      expect((await session(nov12))!.exercises, hasLength(3));
+    });
+
+    test('the superset mark still names the same exercises', () async {
+      await workouts.seedSession(
+        newSession(
+          'ss',
+          DateTime(2026, 11, 13, 7),
+          superset: const <int>[0, 1],
+        ),
+      );
+      await workouts.addExercise('ss', curl('curl'));
+      expect((await session(nov13))!.supersetLabels, <String?>[
+        'A1',
+        'A2',
+        null,
+      ]);
+    });
+
+    test('whoever is watching hears of it', () async {
+      final counts = <int>[];
+      final watching = workouts
+          .watchSession(ownerA, nov12)
+          .listen((s) => counts.add(s!.exercises.length));
+      addTearDown(watching.cancel);
+      await pumpEventQueue();
+      await workouts.addExercise('s1', curl('curl'));
+      await pumpEventQueue();
+      await workouts.removeExercise('curl');
+      await pumpEventQueue();
+      expect(counts.first, 2);
+      expect(counts, contains(3));
+      expect(counts.last, 2);
     });
   });
 
@@ -2630,7 +3173,7 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
         final seen = await workouts.seen(ownerA, nov12);
         expect(seen.started[nov12], 'open');
         expect(
-          await workouts.discardSession('open', seen: seen),
+          await workouts.discardSession('open', ownerId: ownerA, seen: seen),
           DiscardOutcome.discarded,
         );
         expect(await workouts.readSessionById('open'), isNull);

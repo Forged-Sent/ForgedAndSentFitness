@@ -1827,6 +1827,7 @@ void main() {
       expect(
         await workouts.discardSession(
           session.id,
+          ownerId: app.ownerId,
           seen: WeekSeen(
             plan,
             null,

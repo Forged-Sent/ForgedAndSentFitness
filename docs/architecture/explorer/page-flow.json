@@ -330,7 +330,7 @@
       "type": "decision",
       "label": "Whether he may change how long a workout lasted, and within what limits",
       "waitingOn": "maintainer-decision",
-      "detail": "Asked with the answer to never-finished. In an open record: A: no, Amen to Finish. B: before it is locked, he may make it shorter, never under one minute a set (Claude's pick). C: at any time on the locked summary.",
+      "detail": "Decided 2026-12-26, A. Duration stays fixed from Amen to Finish.",
       "prompts": [
         "p17"
       ],
@@ -898,7 +898,7 @@
       "type": "decision",
       "label": "Whether he can add an exercise, and log a workout of his own",
       "waitingOn": "maintainer-decision",
-      "detail": "Three choices: add an exercise from the library to today's workout; that and his own named workouts beside the plan, against the one-session-a-day rule; or neither.",
+      "detail": "Decided 2026-12-26, B. Add library exercises to a workout or start an independent private workout with library or typed movements.",
       "prompts": [
         "p17"
       ],
@@ -907,6 +907,23 @@
       "evidence": [
         {
           "path": "docs/decisions/2026-12-06-workout-add-exercise-and-own-workouts.md"
+        }
+      ]
+    },
+    {
+      "id": "c-workout-add-seconds",
+      "type": "decision",
+      "label": "When he adds an exercise, can he count its sets in seconds as well as in reps?",
+      "waitingOn": "maintainer-decision",
+      "detail": "In an open record: A: he chooses Reps or Seconds, as in the prototype (Claude's pick). B: reps only, as built ahead. C: reps only, and the list leaves out held and timed movements.",
+      "prompts": [
+        "p17"
+      ],
+      "record": "docs/decisions/2026-12-15-added-exercise-counted-in-seconds.md",
+      "family": "Workout area (FNS-004 sections, FNS-020): questions open in the proposal",
+      "evidence": [
+        {
+          "path": "docs/decisions/2026-12-15-added-exercise-counted-in-seconds.md"
         }
       ]
     },
@@ -3691,7 +3708,8 @@
         },
         {
           "label": "Own workouts",
-          "state": "remaining",
+          "state": "built",
+          "note": "Choice B keeps personal workouts local and separate from the plan. Device checks remain.",
           "blockedBy": [
             "c-train",
             "c-workout-add"
@@ -4209,8 +4227,9 @@
           ]
         },
         {
-          "label": "Change how long a workout lasted",
-          "state": "remaining",
+          "label": "Duration from Amen to Finish",
+          "state": "built",
+          "note": "Choice A keeps the existing clock. No editing control is planned.",
           "blockedBy": [
             "workout-length"
           ]
@@ -4321,10 +4340,22 @@
         },
         {
           "label": "Add exercise",
-          "state": "remaining",
+          "state": "built",
+          "note": "The library picker logs reps. Counting a new exercise in seconds awaits its own decision.",
+          "work": [
+            "Add an exercise to today's workout"
+          ],
           "blockedBy": [
             "c-workout",
             "c-workout-add"
+          ]
+        },
+        {
+          "label": "Added exercise counted in seconds",
+          "state": "remaining",
+          "blockedBy": [
+            "c-workout-add",
+            "c-workout-add-seconds"
           ]
         },
         {
