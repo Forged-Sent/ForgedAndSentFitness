@@ -14,6 +14,7 @@ import '../../../design/fs_progress_ring.dart';
 import '../../../design/fs_section_head.dart';
 import '../../../design/fs_tokens.dart';
 import '../../../design/fs_typography.dart';
+import '../../settings/application/preview_points_provider.dart';
 import '../domain/completion_event.dart';
 import '../domain/day_box.dart';
 import 'today_view_model.dart';
@@ -227,7 +228,7 @@ class _ProgressPanel extends StatelessWidget {
   }
 }
 
-class _BoxesCard extends StatelessWidget {
+class _BoxesCard extends ConsumerWidget {
   const _BoxesCard({
     required this.view,
     required this.onOpenDevotional,
@@ -241,7 +242,13 @@ class _BoxesCard extends StatelessWidget {
   final VoidCallback onOpenTrain;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final store = ref.watch(localStoreProvider);
+    final preference = ref.watch(previewPointsProvider(store));
+    final showPoints =
+        !preference.isLoading &&
+        !preference.hasError &&
+        preference.value == true;
     final colors = FsColors.of(context);
     final reading = view.reading;
 
@@ -267,7 +274,7 @@ class _BoxesCard extends StatelessWidget {
             ),
             const SizedBox(height: FsSectionSpacing.rows),
           ],
-          if (view.showPreviewPoints) ...<Widget>[
+          if (showPoints) ...<Widget>[
             FsLabelCaps(
               previewPointsNotice,
               style: FsText.kicker,
@@ -277,18 +284,16 @@ class _BoxesCard extends StatelessWidget {
           ],
           for (var i = 0; i < view.boxes.length; i++) ...<Widget>[
             if (i > 0) const SizedBox(height: FsSectionSpacing.rows),
-            _row(view.boxes[i], reading?.reference),
+            _row(view.boxes[i], reading?.reference, showPoints),
           ],
         ],
       ),
     );
   }
 
-  Widget _row(BoxView boxView, String? reference) {
+  Widget _row(BoxView boxView, String? reference, bool showPoints) {
     final box = boxView.box;
-    final points = view.showPreviewPoints
-        ? pointsLabel(box.previewPoints)
-        : null;
+    final points = showPoints ? pointsLabel(box.previewPoints) : null;
     if (!box.active) {
       return FsBoxRow(
         key: ValueKey<String>('fs-box-${box.id}'),
