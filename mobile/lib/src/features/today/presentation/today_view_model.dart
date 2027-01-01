@@ -43,7 +43,6 @@ class TodayView {
     required this.record,
     required this.reading,
     required this.streakDays,
-    required this.showPreviewPoints,
     required this.durable,
   });
 
@@ -63,9 +62,6 @@ class TodayView {
 
   /// Decision Q6: consecutive days with the devotional done.
   final int streakDays;
-
-  /// Decision Q5: false unless the member turned the preview switch on.
-  final bool showPreviewPoints;
 
   /// False where nothing is kept after the app closes (the web preview).
   final bool durable;
@@ -120,10 +116,6 @@ final doneByDayProvider = StreamProvider<Map<LocalDate, Set<String>>>((ref) {
   return store.days.watchDoneByDay(store.ownerId);
 });
 
-final showPreviewPointsProvider = StreamProvider<bool>(
-  (ref) => ref.watch(localStoreProvider).settings.watchShowPreviewPoints(),
-);
-
 /// Presentation state for Today and the reader: loading, an error, or the
 /// day's view.
 ///
@@ -143,7 +135,6 @@ class TodayViewModel extends AsyncNotifier<TodayView> {
     final library = await ref.watch(devotionalLibraryProvider.future);
     final record = await ref.watch(dayRecordProvider(date).future);
     final doneByDay = await ref.watch(doneByDayProvider.future);
-    final showPoints = await ref.watch(showPreviewPointsProvider.future);
     final noWorkout = await ref.watch(dayWithoutWorkoutProvider.future);
 
     bool isDone(DayBox box) => box.item != null && record.isDone(box.item!);
@@ -168,7 +159,6 @@ class TodayViewModel extends AsyncNotifier<TodayView> {
         doneByDay: doneByDay,
         today: date,
       ),
-      showPreviewPoints: showPoints,
       durable: store.days.durable,
     );
   }
@@ -179,7 +169,6 @@ class TodayViewModel extends AsyncNotifier<TodayView> {
     ref.invalidate(devotionalLibraryProvider);
     ref.invalidate(dayRecordProvider);
     ref.invalidate(doneByDayProvider);
-    ref.invalidate(showPreviewPointsProvider);
     ref.invalidate(storedPlanProvider);
     ref.invalidate(dayWithoutWorkoutProvider);
     ref.invalidateSelf();
@@ -267,7 +256,3 @@ class TodayViewModel extends AsyncNotifier<TodayView> {
     return true;
   }
 }
-
-/// Turns the preview point values on or off (decision Q5).
-Future<void> setShowPreviewPoints(WidgetRef ref, bool show) =>
-    ref.read(localStoreProvider).settings.setShowPreviewPoints(show);

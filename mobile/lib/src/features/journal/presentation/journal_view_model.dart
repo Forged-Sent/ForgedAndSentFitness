@@ -308,6 +308,8 @@ enum EntrySave {
   separate,
 }
 
+enum EntryDelete { deleted, changed, failed }
+
 /// Saves and deletes from the entry page.
 class JournalActions {
   JournalActions(this._ref);
@@ -363,22 +365,31 @@ class JournalActions {
     }
   }
 
-  /// Deletes the entry. True only when the transaction committed.
-  Future<bool> delete(String entryId) async {
+  /// Deletes the entry only if it still matches the editor's version.
+  Future<EntryDelete> delete({
+    required String changeId,
+    required String entryId,
+    required int baseRevision,
+    required Set<String> knownChanges,
+  }) async {
     final store = _ref.read(localStoreProvider);
     try {
-      await store.journal.apply(
+      final outcome = await store.journal.apply(
         JournalChange.delete(
-          id: _ref.read(eventIdProvider)(),
+          id: changeId,
           ownerId: store.ownerId,
           entryId: entryId,
           at: _ref.read(clockProvider).now(),
+          baseRevision: baseRevision,
+          knownChanges: knownChanges,
         ),
       );
       // Already gone is as good as deleted.
-      return true;
+      return outcome == JournalOutcome.changedElsewhere
+          ? EntryDelete.changed
+          : EntryDelete.deleted;
     } catch (_) {
-      return false;
+      return EntryDelete.failed;
     }
   }
 }

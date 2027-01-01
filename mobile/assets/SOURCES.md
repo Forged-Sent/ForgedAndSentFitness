@@ -70,6 +70,7 @@ Added in build step S3, each written by a script and never by hand:
 
 | File (under `content/`) | Source | Kept in step by |
 |---|---|---|
+| `challenge_guide.json` | Display fields of `seed/weekly-challenges.json`, all 52 weeks. Omit the final scoring or ranking sentence in the standard and alternate versions of weeks 17, 25 and 52. No scoring, proof, deadline, ranking, record instructions or injury labels | `test/features/challenges/challenge_guide_data_test.dart` |
 | `workouts_forged.json` | The `Forged` list of `seed/workouts.json`: 365 plan days, one per line. The other three programs are not bundled | `test/features/workout/workout_library_test.dart` fails if the copy says anything else |
 | `movements.json` | A copy of `seed/movements.json`: 218 movements. The app reads only each movement's name per equipment setup; the video links and how-to text are carried along unread | The same test |
 | `workout_prayer.json` | The six lines of the `WORKOUT_PRAYER` list inside `index.html` (identical on `main` and in `versions/app-v254.html` at `3ff4a6f`). They exist nowhere else in the repository | The same test reads the list out of `index.html` and compares |
