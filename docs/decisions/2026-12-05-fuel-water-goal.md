@@ -13,6 +13,7 @@ code: Fuel-Q6
 option: B
 proposed_by: sfcsmithc-afk
 answer_number: 227
+updated: FNS-011, FNS-002, P05
 ---
 
 ## Question
