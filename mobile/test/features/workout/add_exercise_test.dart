@@ -66,6 +66,16 @@ class _FailingPlanRepository extends TestWorkoutRepository {
 
 class _HeldOwnStart extends TestWorkoutRepository {
   _HeldOwnStart(super.days);
+
+  Completer<void>? nextPlanRead;
+  @override
+  Future<WorkoutPlan?> readPlan(String ownerId) async {
+    final pending = nextPlanRead;
+    nextPlanRead = null;
+    if (pending != null) await pending.future;
+    return super.readPlan(ownerId);
+  }
+
   Completer<void>? gate;
   bool fail = false;
   int attempts = 0;
@@ -190,6 +200,68 @@ void main() {
       tester.widget<TextField>(entryBox).controller!.text,
       'A private unsaved draft',
     );
+  }
+
+  for (final detour in ['journal', 'return', 'dialog']) {
+    testWidgets('a pending exercise picker retires on a $detour detour', (
+      tester,
+    ) async {
+      final days = TestDayRepository();
+      final workouts = _HeldOwnStart(days);
+      final store = _heldStartStore(workouts, days);
+      final session = (await tester.runAsync(
+        () => _seedOwn(store, 'garage', 'Garage session', liftingEvening),
+      ))!;
+      await pumpApp(tester, store: store, clock: TestClock(liftingEvening));
+      await openTab(tester, 'Train');
+      await tapVisible(tester, _key('fs-own-${session.id}'));
+      final gate = Completer<void>();
+      final retry = Completer<void>();
+      workouts.nextPlanRead = gate;
+      try {
+        await _openSheet(tester);
+        expect(workouts.nextPlanRead, isNull);
+        expect(_sheet, findsNothing);
+        if (detour == 'journal') {
+          await draftOnToday(tester);
+        } else if (detour == 'return') {
+          await openTab(tester, 'Today');
+          await openTab(tester, 'Train');
+          // A retry can start while the first read is still pending.
+          workouts.nextPlanRead = retry;
+          await _openSheet(tester);
+          expect(workouts.nextPlanRead, isNull);
+        } else {
+          unawaited(
+            showDialog<void>(
+              context: tester.element(_open),
+              builder: (_) => const AlertDialog(title: Text('Covering dialog')),
+            ),
+          );
+          await tester.pumpAndSettle();
+          await systemBack(tester);
+          await tester.pumpAndSettle();
+        }
+        gate.complete();
+        await tester.pumpAndSettle();
+        expect(_sheet, findsNothing);
+        if (detour == 'journal') {
+          expectDraft(tester);
+        } else {
+          if (detour == 'return') {
+            expect(tester.widget<FsButton>(_open).onPressed, isNull);
+            retry.complete();
+            await tester.pumpAndSettle();
+          } else {
+            await _openSheet(tester);
+          }
+          expect(_sheet, findsOneWidget);
+        }
+      } finally {
+        if (!retry.isCompleted) retry.complete();
+        if (!gate.isCompleted) gate.complete();
+      }
+    });
   }
 
   testWidgets('a slow library cannot open prayer after a tab detour', (

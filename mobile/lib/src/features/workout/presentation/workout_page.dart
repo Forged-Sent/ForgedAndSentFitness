@@ -7,6 +7,7 @@ import 'package:flutter/rendering.dart'
 import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../app/local_store.dart';
 import '../../../core/clock.dart';
 import '../../../core/date_text.dart';
 import '../../../core/local_date.dart';
@@ -922,9 +923,43 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
   /// True while the list of swaps is being read or is open.
   bool _choosing = false;
 
+  Object? _pendingPicker;
+
+  bool _canOpenPicker(WorkoutSession session) =>
+      mounted &&
+      TickerMode.valuesOf(context).enabled &&
+      ModalRoute.of(context)?.isCurrent == true &&
+      ModalRoute.of(Navigator.of(context).context)?.isCurrent != false &&
+      _session?.id == session.id &&
+      _session?.finished == false &&
+      !_boxesClosed(session);
+
   /// Opens the list he adds an exercise from.
   Future<void> _openAddExercise(WorkoutSession session) async {
-    if (_busy) return;
+    if (_busy || !_canOpenPicker(session)) return;
+    final owner = ref.read(localStoreProvider);
+    final request = _pendingPicker = Object();
+    bool current() =>
+        identical(_pendingPicker, request) &&
+        _canOpenPicker(session) &&
+        identical(ref.read(localStoreProvider), owner);
+
+    // The tab stays mounted. Retire the read on the first covered frame,
+    // even if he returns before it completes. Don't schedule extra frames.
+    void watchPicker(Duration _) {
+      if (!mounted || !identical(_pendingPicker, request)) return;
+      if (!current()) {
+        setState(() {
+          _pendingPicker = null;
+          _busy = false;
+        });
+        return;
+      }
+      WidgetsBinding.instance.addPostFrameCallback(watchPicker);
+    }
+
+    WidgetsBinding.instance.addPostFrameCallback(watchPicker);
+    var opened = false;
     FocusManager.instance.primaryFocus?.unfocus();
     // Finish waits too: the sheet is over the page, and what he adds there
     // belongs to the workout before it is locked.
@@ -936,14 +971,16 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
         choices = await model.exercisesToAdd(session);
       } catch (_) {
         if (!session.isOwn) {
-          if (mounted) {
+          if (current()) {
             setState(() => _mark(_listChange, saved: false));
             _toTop();
           }
           return;
         }
       }
-      if (!mounted) return;
+      if (!mounted || !current()) return;
+      opened = true;
+      _pendingPicker = null;
       setState(() => _mark(_listChange, saved: true));
       await showAddExerciseSheet(
         context,
@@ -966,7 +1003,13 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
             ),
       );
     } finally {
-      if (mounted) setState(() => _busy = false);
+      // A new picker can already own the busy state after a tab change.
+      if (mounted && (opened || identical(_pendingPicker, request))) {
+        setState(() {
+          _pendingPicker = null;
+          _busy = false;
+        });
+      }
     }
   }
 
