@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forged_and_sent/src/app/local_store.dart';
@@ -302,6 +303,54 @@ void main() {
       (await app.savedDay(tester, _saturday)).isDone(DayItems.workout),
       isFalse,
     );
+  });
+
+  testWidgets('the week keeps today a rest day after the optional workout', (
+    tester,
+  ) async {
+    final app = await _pumpOn(tester, DateTime(2026, 11, 14, 9));
+    await openTab(tester, 'Train');
+    final week = find.byKey(const ValueKey<String>('fs-week-2026-11-14'));
+    final handle = tester.ensureSemantics();
+    try {
+      final restLabel = tester.getSemantics(week).label;
+      expect(restLabel, contains('Rest day'));
+      await tester.tap(_optionalButton);
+      await tester.pumpAndSettle();
+      await startWorkout(tester);
+      await _finish(tester);
+      await tester.tap(find.text('‹ BACK'));
+      await tester.pumpAndSettle();
+
+      final todayRow = tester.widget<FsChevronRow>(week);
+      expect(todayRow.title, 'Rest day');
+      expect(todayRow.dim, isTrue);
+      expect(todayRow.mark, FsRowMark.none);
+      expect(todayRow.onTap, isNull);
+      expect(tester.getSemantics(week).label, restLabel);
+      expect(
+        tester
+            .getSemantics(week)
+            .getSemanticsData()
+            .hasAction(SemanticsAction.tap),
+        isFalse,
+      );
+      expect(tester.widget<FsChevronRow>(trainTodayRow).title, _optionalTitle);
+      await tapVisible(tester, trainTodayRow);
+      expect(lockedSummary, findsOneWidget);
+
+      app.clock.time = DateTime(2026, 11, 15, 9);
+      await relaunchApp(tester, app);
+      await openTab(tester, 'Train');
+      final pastRow = tester.widget<FsChevronRow>(week);
+      expect(pastRow.title, _optionalTitle);
+      expect(pastRow.mark, FsRowMark.chevron);
+      expect(tester.getSemantics(week).label, contains(_optionalTitle));
+      await tapVisible(tester, week);
+      expect(lockedSummary, findsOneWidget);
+    } finally {
+      handle.dispose();
+    }
   });
 
   testWidgets('an earlier off day with no saved workout stays closed', (
