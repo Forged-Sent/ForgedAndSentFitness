@@ -34,12 +34,40 @@ class ChallengeGuideSheet extends ConsumerStatefulWidget {
 }
 
 class _ChallengeGuideSheetState extends ConsumerState<ChallengeGuideSheet> {
+  final _scroll = ScrollController();
+  final _heading = FocusNode(skipTraversal: true);
   int _page = 0;
+
+  @override
+  void dispose() {
+    _heading.dispose();
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _showWeek(int page) {
+    setState(() => _page = page);
+    if (_scroll.hasClients) _scroll.jumpTo(0);
+    _heading.requestFocus();
+    // At large text sizes the introduction can fill the viewport.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final heading = _heading.context;
+      if (!mounted ||
+          heading == null ||
+          ModalRoute.of(context)?.isCurrent != true) {
+        return;
+      }
+      Scrollable.ensureVisible(
+        heading,
+        alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+      );
+    });
+  }
 
   Future<void> _chooseWeek(ChallengeGuide guide) async {
     final number = await pickGuideWeek(context, guide, _page + 1);
     if (!mounted || number == null) return;
-    setState(() => _page = number - 1);
+    _showWeek(number - 1);
   }
 
   @override
@@ -53,7 +81,7 @@ class _ChallengeGuideSheetState extends ConsumerState<ChallengeGuideSheet> {
       child: SafeArea(
         top: false,
         child: SingleChildScrollView(
-          key: ValueKey<int>(_page),
+          controller: _scroll,
           primary: false,
           padding: const EdgeInsets.fromLTRB(
             FsSpacing.page,
@@ -83,12 +111,15 @@ class _ChallengeGuideSheetState extends ConsumerState<ChallengeGuideSheet> {
                   style: FsText.bodySmall.copyWith(color: colors.textMuted),
                 ),
                 const SizedBox(height: 16),
-                Semantics(
-                  liveRegion: true,
-                  header: true,
-                  child: FsLabelCaps(
-                    'Week ${_page + 1} of ${guide.weeks.length}  ·  ${guide.weeks[_page].seasonName}',
-                    color: colors.accent,
+                Focus(
+                  focusNode: _heading,
+                  child: Semantics(
+                    liveRegion: true,
+                    header: true,
+                    child: FsLabelCaps(
+                      'Week ${_page + 1} of ${guide.weeks.length}  ·  ${guide.weeks[_page].seasonName}',
+                      color: colors.accent,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -105,13 +136,13 @@ class _ChallengeGuideSheetState extends ConsumerState<ChallengeGuideSheet> {
                 if (_page + 1 < guide.weeks.length)
                   FsButton(
                     label: 'Next week',
-                    onPressed: () => setState(() => _page++),
+                    onPressed: () => _showWeek(_page + 1),
                   ),
                 if (_page > 0) ...[
                   const SizedBox(height: 10),
                   FsButton.ghost(
                     label: 'Previous week',
-                    onPressed: () => setState(() => _page--),
+                    onPressed: () => _showWeek(_page - 1),
                   ),
                 ],
                 const SizedBox(height: 10),
