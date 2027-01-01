@@ -263,6 +263,83 @@ void main() {
     });
   });
 
+  for (final sameOwner in [false, true]) {
+    testWidgets(
+      'an armed editor cannot show or submit a draft to a replacement store (same owner $sameOwner)',
+      (tester) async {
+        final first = testStore();
+        final other = testStore();
+        final second = LocalStore(
+          ownerId: sameOwner ? first.ownerId : 'other-member',
+          days: other.days,
+          journal: other.journal,
+          settings: other.settings,
+          workouts: other.workouts,
+          close: other.close,
+        );
+        await pumpApp(tester, store: first);
+        final at = DateTime(2026, 11, 9, 18);
+        await _seed(tester, first, 'j1', 'Original entry.', at: at);
+        await _seed(tester, second, 'j1', 'Other entry.', at: at);
+        await openJournal(tester);
+        await tapVisible(tester, _row('j1'));
+        await typeInto(tester, entryBox, 'First store draft.');
+        await tapVisible(tester, entryDelete);
+        final confirm = tester.widget<FsButton>(entryDelete).onPressed!;
+        final save = tester.widget<FsButton>(entrySave).onPressed!;
+        final next = await pumpApp(tester, store: second);
+        expect(find.text('First store draft.'), findsNothing);
+        expect(entryDelete, findsNothing);
+        expect(entrySave, findsNothing);
+        confirm();
+        save();
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect((await next.savedJournal(tester)).single.text, 'Other entry.');
+      },
+    );
+  }
+
+  for (final deleting in [false, true]) {
+    testWidgets(
+      'a late ${deleting ? "delete" : "save"} cannot close another store’s journal',
+      (tester) async {
+        final pending = Completer<void>();
+        final journal = TestJournalRepository();
+        final first = testStore(journal: journal);
+        await pumpApp(tester, store: first);
+        await _seed(
+          tester,
+          first,
+          'j1',
+          'Original entry.',
+          at: DateTime(2026, 11, 9, 18),
+        );
+        await openJournal(tester);
+        await tapVisible(tester, _row('j1'));
+        journal.answerGate = pending;
+        if (deleting) {
+          await tapVisible(tester, entryDelete);
+          await tapVisible(tester, entryDelete);
+        } else {
+          await typeInto(tester, entryBox, 'Draft awaiting reply.');
+          await tapVisible(tester, entrySave);
+        }
+        expect(journal.attempts, 2);
+        final next = await pumpApp(tester, store: testStore());
+        expect(entryBox, findsNothing);
+        await tapVisible(tester, find.text('‹ BACK'));
+        await tapVisible(tester, _newEntry);
+        await typeInto(tester, entryBox, 'Another store draft.');
+        pending.complete();
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(_typed(tester), 'Another store draft.');
+        expect(await next.savedJournal(tester), isEmpty);
+      },
+    );
+  }
+
   group('the same entry open on the Walk tab and under Today', () {
     testWidgets('old delete confirmation keeps the newer revision and draft', (
       tester,
