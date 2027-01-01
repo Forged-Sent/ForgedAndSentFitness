@@ -105,14 +105,24 @@ class _DevotionalPageState extends ConsumerState<DevotionalPage> {
     super.dispose();
   }
 
+  // The Today navigator can still have this page on top while a dialog
+  // covers the whole tab shell on the root navigator.
+  bool get _readingIsVisible {
+    if (!TickerMode.valuesOf(context).enabled ||
+        ModalRoute.isCurrentOf(context) != true) {
+      return false;
+    }
+    final shell = ModalRoute.of(Navigator.of(context).context);
+    return shell == null || shell.isCurrent;
+  }
+
   void _navigateReading(TodayView shown, {required bool toVerse}) {
     if (!mounted ||
         !_isShownReading(shown) ||
         LocalDate.of(ref.read(clockProvider).now()) != shown.date ||
         _endReachedOn != shown.date ||
         (!toVerse && !_returnToReflect) ||
-        !TickerMode.valuesOf(context).enabled ||
-        ModalRoute.isCurrentOf(context) != true)
+        !_readingIsVisible)
       return;
     final request = Object();
     _navigation = request;
@@ -124,8 +134,7 @@ class _DevotionalPageState extends ConsumerState<DevotionalPage> {
           !_isShownReading(shown) ||
           LocalDate.of(ref.read(clockProvider).now()) != shown.date ||
           _endReachedOn != shown.date ||
-          !TickerMode.valuesOf(context).enabled ||
-          ModalRoute.isCurrentOf(context) != true)
+          !_readingIsVisible)
         return;
       final target =
           (toVerse ? _readingHeading : _reflectHeading).currentContext;
@@ -143,8 +152,7 @@ class _DevotionalPageState extends ConsumerState<DevotionalPage> {
               _isShownReading(shown) &&
               LocalDate.of(ref.read(clockProvider).now()) == shown.date &&
               _endReachedOn == shown.date &&
-              TickerMode.valuesOf(context).enabled &&
-              ModalRoute.isCurrentOf(context) == true &&
+              _readingIsVisible &&
               focus.hasPrimaryFocus &&
               marker != null &&
               marker.attached) {
@@ -228,10 +236,7 @@ class _DevotionalPageState extends ConsumerState<DevotionalPage> {
     // A refused tap needs nothing more here: the day on screen has already
     // been moved on, and [_onNewDay] resets the page and says why.
     // A branch can still be mounted after he switches tabs.
-    if (sameReading &&
-        outcome == AmenOutcome.saved &&
-        TickerMode.valuesOf(context).enabled &&
-        (ModalRoute.isCurrentOf(context) ?? true)) {
+    if (sameReading && outcome == AmenOutcome.saved && _readingIsVisible) {
       widget.onBack();
     }
   }

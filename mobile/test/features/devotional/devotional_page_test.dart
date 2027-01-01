@@ -253,6 +253,52 @@ void main() {
     }
   });
 
+  testWidgets('a late Amen saves beneath a root dialog without navigating', (
+    tester,
+  ) async {
+    final database = AppDatabase(NativeDatabase.memory());
+    addTearDown(database.close);
+    final days = _HeldAmenRepository(database);
+    final app = await pumpApp(tester, store: _withHeldAmen(days, database));
+    await openDevotional(tester);
+    await scrollReaderToEnd(tester);
+    await tester.tap(amenButton);
+    await tester.pump();
+    expect(days.started.isCompleted, isTrue);
+    final reader = find.byType(DevotionalPage);
+    final context = tester.element(reader);
+    try {
+      unawaited(
+        showDialog<void>(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: const Text('In front of the reading'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Dismiss dialog'),
+              ),
+            ],
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(ModalRoute.of(context)!.isCurrent, isTrue);
+      expect(find.text('In front of the reading'), findsOneWidget);
+      days.release.complete();
+      await tester.pumpAndSettle();
+      expect(await app.savedEvents(tester, _nov10, _devotional), hasLength(1));
+      expect(find.text('In front of the reading'), findsOneWidget);
+      await tester.tap(find.text('Dismiss dialog'));
+      await tester.pumpAndSettle();
+      expect(reader, findsOneWidget);
+    } finally {
+      if (!days.release.isCompleted) days.release.complete();
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+    }
+  });
+
   testWidgets('an Amen from the previous store cannot navigate the reading', (
     tester,
   ) async {
