@@ -198,7 +198,7 @@ class _PreviewPointsCardState extends ConsumerState<_PreviewPointsCard> {
               child: FsButton.ghost(
                 key: const ValueKey<String>('fs-preview-points-retry'),
                 label: 'Try again',
-                semanticLabel: 'Retry loading point preference',
+                semanticLabel: 'Try again to load point preference',
                 onPressed: () => ref.invalidate(provider),
               ),
             ),

@@ -168,7 +168,7 @@ void main() {
       ),
     );
     expect(
-      find.bySemanticsLabel('Retry loading point preference'),
+      find.bySemanticsLabel('Try again to load point preference'),
       findsOneWidget,
     );
     semantics.dispose();
