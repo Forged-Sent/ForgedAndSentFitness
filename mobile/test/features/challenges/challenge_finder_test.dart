@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -80,6 +81,58 @@ void main() {
     await tapVisible(tester, control);
     await tapVisible(tester, find.text(label).last);
   }
+
+  testWidgets('a retained search button cannot stack a second finder', (
+    tester,
+  ) async {
+    await _open(tester);
+    final openAgain = tester.widget<FsButton>(_openFinder).onPressed!;
+    openAgain();
+    await tester.pumpAndSettle();
+    expect(_query, findsOneWidget);
+    await tapVisible(tester, _cancel);
+    expect(_query, findsNothing);
+  });
+
+  testWidgets('search sends accessibility focus to the selected title', (
+    tester,
+  ) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    final handle = tester.ensureSemantics();
+    final events = <dynamic>[];
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockDecodedMessageHandler<dynamic>(
+      SystemChannels.accessibility,
+      (message) async {
+        events.add(message);
+        return null;
+      },
+    );
+    try {
+      await _open(tester);
+      await _search(tester, 'endure 3');
+      events.clear();
+      await tapVisible(tester, _hit(3, 'endure'));
+      final title = tester.getSemantics(find.text('Ruck for a Vet'));
+      expect(title.label, 'Ruck for a Vet');
+      expect(
+        events,
+        contains(
+          allOf(
+            containsPair('nodeId', title.id),
+            containsPair('type', 'focus'),
+          ),
+        ),
+      );
+    } finally {
+      messenger.setMockDecodedMessageHandler<dynamic>(
+        SystemChannels.accessibility,
+        null,
+      );
+      handle.dispose();
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
 
   testWidgets('search focuses the result and week navigation clears it', (
     tester,

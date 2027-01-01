@@ -1,4 +1,6 @@
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart' show FocusSemanticEvent;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../design/fs_button.dart';
@@ -42,6 +44,7 @@ class _ChallengeGuideSheetState extends ConsumerState<ChallengeGuideSheet> {
   String? _selectedSlot;
 
   Future<void> _find(ChallengeGuide guide) async {
+    if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
     final result = await findChallenge(context, guide);
     if (!mounted ||
         result == null ||
@@ -61,8 +64,29 @@ class _ChallengeGuideSheetState extends ConsumerState<ChallengeGuideSheet> {
           ModalRoute.of(context)?.isCurrent != true) {
         return;
       }
-      Focus.of(target).requestFocus();
+      final focus = Focus.of(target);
+      focus.requestFocus();
       Scrollable.ensureVisible(target, alignment: 0.15);
+      // The native accessibility cursor follows the heading after layout.
+      if (!kIsWeb &&
+          (defaultTargetPlatform == TargetPlatform.android ||
+              defaultTargetPlatform == TargetPlatform.iOS)) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted ||
+              !target.mounted ||
+              _resultHeading.currentContext != target ||
+              _page != result.week - 1 ||
+              _selectedSlot != result.challenge.slot ||
+              ModalRoute.of(context)?.isCurrent != true ||
+              !focus.hasPrimaryFocus) {
+            return;
+          }
+          final marker = target.findRenderObject();
+          if (marker != null && marker.attached) {
+            marker.sendSemanticsEvent(const FocusSemanticEvent());
+          }
+        });
+      }
     });
   }
 
@@ -240,7 +264,11 @@ class _ChallengeCard extends StatelessWidget {
                 ? FsSectionHead(title: challenge.name)
                 : Focus(
                     skipTraversal: true,
-                    child: FsSectionHead(key: anchor, title: challenge.name),
+                    child: Semantics(
+                      key: anchor,
+                      container: true,
+                      child: FsSectionHead(title: challenge.name),
+                    ),
                   ),
           ),
           const SizedBox(height: 10),

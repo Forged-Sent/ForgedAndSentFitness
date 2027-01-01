@@ -10,11 +10,19 @@ import 'challenge_filters.dart';
 Future<ChallengeHit?> findChallenge(
   BuildContext context,
   ChallengeGuide guide,
-) => showDialog<ChallengeHit>(
-  context: context,
-  useSafeArea: false,
-  builder: (_) => _ChallengeFinder(guide: guide),
-);
+) async {
+  final navigator = Navigator.of(context, rootNavigator: true);
+  final route = DialogRoute<ChallengeHit>(
+    context: context,
+    themes: InheritedTheme.capture(from: context, to: navigator.context),
+    useSafeArea: false,
+    builder: (_) => _ChallengeFinder(guide: guide),
+  );
+  final selection = await navigator.push(route);
+  // A fading dialog still blocks the guide's accessibility tree.
+  await route.completed;
+  return selection;
+}
 
 class _ChallengeFinder extends StatefulWidget {
   const _ChallengeFinder({required this.guide});
