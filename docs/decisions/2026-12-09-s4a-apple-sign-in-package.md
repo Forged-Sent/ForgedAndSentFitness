@@ -37,4 +37,6 @@ Choice A: "Continue with Apple" will use Firebase Authentication's own Apple flo
 
 ## Source
 
-The [maintainer’s comment on pull request 172](https://github.com/Forged-Sent/ForgedAndSentFitness/pull/172#issuecomment-7575654200) is quoted above. The original record is on `claude/s4a-slice-02-session`. The later [D15 decision](2026-12-16-d15-fns-005-approved-k85-to-k99-fixed-in-the-slices.md) approved FNS-005. Preserving this answer leaves that approval in place. Slice 2 still needs separate review.
+The [maintainer’s comment on pull request 172](https://github.com/Forged-Sent/ForgedAndSentFitness/pull/172#issuecomment-7575654200) is quoted above. The original record is on `claude/s4a-slice-02-session`.
+
+**Preservation note, 2026-12-31.** On 2026-12-16 the maintainer [approved FNS-005 in D15](2026-12-16-d15-fns-005-approved-k85-to-k99-fixed-in-the-slices.md), with K85 through K99 to be fixed in the implementation slices.
