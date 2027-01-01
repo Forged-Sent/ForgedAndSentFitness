@@ -86,6 +86,53 @@ Brightness _look(WidgetTester tester) =>
 void main() {
   setUpAll(loadAppFonts);
 
+  for (final waiting in [true, false]) {
+    testWidgets(
+      'a replaced store cannot keep the appearance or take new writes (waiting $waiting)',
+      (tester) async {
+        final old = _Settings();
+        await pumpApp(
+          tester,
+          store: _storeWith(old),
+          themeMode: ThemeMode.system,
+        );
+        await openSettings(tester);
+        final stale = tester
+            .widget<FsButton>(_choice(Appearance.phone))
+            .onPressed!;
+        if (waiting) {
+          old.held = Completer<void>();
+          old.failWrites = true;
+        }
+        await tapVisible(tester, _choice(Appearance.dark));
+        expect(_look(tester), Brightness.dark);
+        expect(old.saves, 1);
+
+        final next = _Settings(appearance: Appearance.light);
+        await pumpApp(
+          tester,
+          store: _storeWith(next),
+          themeMode: ThemeMode.system,
+        );
+        expect(_look(tester), Brightness.light);
+        stale();
+        await tester.pumpAndSettle();
+        expect(next.saves, 0);
+        await tapVisible(tester, _choice(Appearance.dark));
+        expect(next.saves, 1);
+        expect(await tester.runAsync(() => next.stored), Appearance.dark);
+
+        old.held?.complete();
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(old.saves, 1);
+        expect(next.saves, 1);
+        expect(_look(tester), Brightness.dark);
+        expect(find.text('That did not save. Try again.'), findsNothing);
+      },
+    );
+  }
+
   for (final phoneLook in Brightness.values) {
     testWidgets('on a ${phoneLook.name} phone: dark, light and the phone\'s '
         'own look, immediately and on an in-memory relaunch', (tester) async {

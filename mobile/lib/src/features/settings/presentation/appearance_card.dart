@@ -10,10 +10,11 @@ import '../../../design/fs_typography.dart';
 import '../domain/appearance.dart';
 
 /// His choice as the store holds it.
-final appearanceProvider = StreamProvider<Appearance>(
-  (ref) => ref.watch(localStoreProvider).settings.watchAppearance(),
-  retry: (retryCount, error) => null,
-);
+final appearanceProvider = StreamProvider.autoDispose
+    .family<Appearance, LocalStore>(
+      (ref, store) => store.settings.watchAppearance(),
+      retry: (retryCount, error) => null,
+    );
 
 /// What the app was started with, read from the store before the first
 /// frame, so it never opens in the other look for a moment. `main` supplies
@@ -27,12 +28,13 @@ final startAppearanceProvider = Provider<Appearance>((ref) => Appearance.phone);
 /// answer that was on its way when he chose. Until he chooses it is the
 /// stored one, and until that is read, or if it cannot be, what the app was
 /// started with.
-final shownAppearanceProvider = Provider<Appearance>(
-  (ref) =>
-      ref.watch(appearanceChoiceProvider.select((choice) => choice.chosen)) ??
-      ref.watch(appearanceProvider).value ??
-      ref.watch(startAppearanceProvider),
-);
+final shownAppearanceProvider = Provider<Appearance>((ref) {
+  final store = ref.watch(localStoreProvider);
+  final choice = appearanceChoiceProvider(store);
+  return ref.watch(choice.select((value) => value.chosen)) ??
+      ref.watch(appearanceProvider(store)).value ??
+      ref.watch(startAppearanceProvider);
+});
 
 /// What he chose since the app was opened, null for nothing yet, and, after
 /// a save that failed, the number of that failure.
@@ -44,12 +46,18 @@ typedef AppearanceChoice = ({Appearance? chosen, int? failure});
 /// keeps its place before the next one, and its failure is told when he is
 /// back. A choice that is saved after one that failed is what he asked for
 /// last, so nothing is left to tell.
-final appearanceChoiceProvider =
-    NotifierProvider<AppearanceChooser, AppearanceChoice>(
+final appearanceChoiceProvider = NotifierProvider.autoDispose
+    .family<AppearanceChooser, AppearanceChoice, LocalStore>(
       AppearanceChooser.new,
     );
 
 class AppearanceChooser extends Notifier<AppearanceChoice> {
+  AppearanceChooser(this._store);
+
+  // The app watches this queue even with Settings closed. A different
+  // local store gets its own queue, saved choice and failure notice.
+  final LocalStore _store;
+
   /// The choice being stored now, and the one after it. While one is being
   /// saved the last tap waits, so what he tapped last is what he gets.
   Appearance? _now;
@@ -66,10 +74,10 @@ class AppearanceChooser extends Notifier<AppearanceChoice> {
 
   @override
   AppearanceChoice build() {
-    ref.listen(appearanceProvider, (_, read) {
+    ref.listen(appearanceProvider(_store), (_, read) {
       if (!_readAgainIfItFails || read.isLoading) return;
       _readAgainIfItFails = false;
-      if (read.hasError) ref.invalidate(appearanceProvider);
+      if (read.hasError) ref.invalidate(appearanceProvider(_store));
     });
     return (chosen: null, failure: null);
   }
@@ -83,7 +91,7 @@ class AppearanceChooser extends Notifier<AppearanceChoice> {
       _next = appearance == _now ? null : appearance;
       return;
     }
-    final settings = ref.read(localStoreProvider).settings;
+    final settings = _store.settings;
     var failed = false;
     _now = appearance;
     while (_now != null) {
@@ -97,16 +105,20 @@ class AppearanceChooser extends Notifier<AppearanceChoice> {
       _now = _next;
       _next = null;
     }
-    if (!failed || !ref.mounted) return;
+    if (!failed ||
+        !ref.mounted ||
+        !identical(ref.read(localStoreProvider), _store)) {
+      return;
+    }
     state = (chosen: _saved, failure: ++_failures);
     // Nothing was saved to go back to. If what is stored could not be read
     // either, it is asked for once more.
     if (_saved != null) return;
-    final read = ref.read(appearanceProvider);
+    final read = ref.read(appearanceProvider(_store));
     if (read.isLoading) {
       _readAgainIfItFails = true;
     } else if (read.hasError) {
-      ref.invalidate(appearanceProvider);
+      ref.invalidate(appearanceProvider(_store));
     }
   }
 }
@@ -129,8 +141,10 @@ class AppearanceCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = FsColors.of(context);
     final chosen = ref.watch(shownAppearanceProvider);
-    final failure = ref.watch(appearanceChoiceProvider).failure;
-    final kept = ref.watch(localStoreProvider).settings.durable;
+    final store = ref.watch(localStoreProvider);
+    final choice = appearanceChoiceProvider(store);
+    final failure = ref.watch(choice).failure;
+    final kept = store.settings.durable;
     return FsCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -146,8 +160,13 @@ class AppearanceCard extends ConsumerWidget {
                   key: ValueKey<String>('fs-appearance-${value.name}'),
                   label: label,
                   selected: value == chosen,
-                  onPressed: () =>
-                      ref.read(appearanceChoiceProvider.notifier).choose(value),
+                  onPressed: () {
+                    if (!context.mounted ||
+                        !identical(ref.read(localStoreProvider), store)) {
+                      return;
+                    }
+                    ref.read(choice.notifier).choose(value);
+                  },
                 ),
             ],
           ),

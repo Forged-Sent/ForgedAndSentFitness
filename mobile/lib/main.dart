@@ -82,7 +82,11 @@ Future<void> startApp({
       ProviderScope(
         overrides: [
           localStoreProvider.overrideWithValue(store),
-          startAppearanceProvider.overrideWithValue(appearance),
+          startAppearanceProvider.overrideWith(
+            (ref) => identical(ref.watch(localStoreProvider), store)
+                ? appearance
+                : Appearance.phone,
+          ),
           restAlertsProvider.overrideWithValue(restAlerts),
           if (clock != null) ...[
             clockProvider.overrideWithValue(clock),
