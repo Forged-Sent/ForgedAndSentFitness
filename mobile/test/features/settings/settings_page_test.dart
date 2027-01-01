@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:forged_and_sent/src/app/forged_sent_app.dart';
 import 'package:forged_and_sent/src/app/local_store.dart';
 import 'package:forged_and_sent/src/design/fs_box_row.dart';
+import 'package:forged_and_sent/src/design/fs_button.dart';
 import 'package:forged_and_sent/src/design/fs_hero_header.dart';
 import 'package:forged_and_sent/src/features/devotional/domain/devotional.dart';
 import 'package:forged_and_sent/src/features/settings/data/settings_repository.dart';
@@ -49,9 +50,26 @@ class _TestSettings extends MemorySettingsRepository {
 
   Completer<void>? heldRead;
   bool failReads = false;
+  int activeReads = 0;
 
   @override
-  Stream<bool> watchShowPreviewPoints() async* {
+  Stream<bool> watchShowPreviewPoints() => Stream<bool>.multi((controller) {
+    // Count subscriptions, not async generators waiting on an unfinished read.
+    activeReads++;
+    final sub = _read().listen(
+      controller.add,
+      onError: controller.addError,
+      onDone: controller.close,
+    );
+    controller.onPause = sub.pause;
+    controller.onResume = sub.resume;
+    controller.onCancel = () {
+      activeReads--;
+      return sub.cancel();
+    };
+  });
+
+  Stream<bool> _read() async* {
     await heldRead?.future;
     if (failReads) throw StateError('The test refused this read.');
     yield* super.watchShowPreviewPoints();
@@ -99,6 +117,16 @@ Future<void> _expectAmenAndUndo(WidgetTester tester) async {
   expect(tester.widget<FsBoxRow>(box('t_devo')).checked, isFalse);
 }
 
+// testWidgets supplies a scoped semantics handle, including on failure.
+void _expectRetryLabel(WidgetTester tester) {
+  final caption = find.descendant(of: _retryRead, matching: find.byType(Text));
+  final visible = tester.widget<Text>(caption).data!;
+  expect(visible.trim(), isNotEmpty);
+  final spoken = tester.getSemantics(_retryRead).label;
+  expect(spoken, 'Try again to load point preference');
+  expect(spoken.toLowerCase(), contains(visible.toLowerCase()));
+}
+
 void main() {
   setUpAll(loadAppFonts);
 
@@ -135,6 +163,7 @@ void main() {
     expect(_switch, findsNothing);
     expect(find.text('Loading point preference…'), findsOneWidget);
     expect(_retryRead, findsOneWidget);
+    _expectRetryLabel(tester);
     await _backToToday(tester);
 
     await _expectAmenAndUndo(tester);
@@ -150,7 +179,6 @@ void main() {
   testWidgets('failed points read hides the switch until retry succeeds', (
     tester,
   ) async {
-    final semantics = tester.ensureSemantics();
     final settings = _TestSettings(showPreviewPoints: true)..failReads = true;
     await pumpApp(tester, store: _storeWith(settings));
     expect(_pointsNotice, findsNothing);
@@ -167,11 +195,7 @@ void main() {
         isLiveRegion: true,
       ),
     );
-    expect(
-      find.bySemanticsLabel('Try again to load point preference'),
-      findsOneWidget,
-    );
-    semantics.dispose();
+    _expectRetryLabel(tester);
     expect(settings.saveAttempts, 0);
 
     settings.failReads = false;
@@ -194,11 +218,15 @@ void main() {
       await openSettings(tester);
       expect(_switch, findsNothing);
 
+      expect(first.activeReads, 1);
       final nextRead = Completer<void>();
       final next = _TestSettings()..heldRead = nextRead;
       await pumpApp(tester, store: _storeWith(next, owner: 'replacement'));
       oldRead.complete();
       await tester.pumpAndSettle();
+
+      expect(first.activeReads, 0);
+      expect(next.activeReads, 1);
 
       expect(find.byType(SettingsPage), findsOneWidget);
       expect(_switch, findsNothing);
@@ -239,6 +267,36 @@ void main() {
       expect(await _stored(tester, next), isTrue);
     },
   );
+
+  for (final failed in [false, true]) {
+    testWidgets(
+      'a retained ${failed ? "retry" : "switch"} cannot act after store replacement',
+      (tester) async {
+        final old = _TestSettings()..failReads = failed;
+        await pumpApp(tester, store: _storeWith(old));
+        await openSettings(tester);
+        final retry = failed
+            ? tester.widget<FsButton>(_retryRead).onPressed!
+            : null;
+        final change = failed
+            ? null
+            : tester.widget<Switch>(_switch).onChanged!;
+        final next = _TestSettings();
+        await pumpApp(tester, store: _storeWith(next, owner: 'replacement'));
+        expect(_switchOn(tester), isFalse);
+
+        retry?.call();
+        change?.call(true);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(old.saveAttempts, 0);
+        expect(next.saveAttempts, 0);
+        expect(old.activeReads, 0);
+        expect(next.activeReads, 1);
+        expect(_switchOn(tester), isFalse);
+      },
+    );
+  }
 
   group('the preview points switch (decision Q5)', () {
     testWidgets('is off by default, and Today shows no point values', (

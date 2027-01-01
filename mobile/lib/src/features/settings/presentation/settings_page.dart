@@ -137,16 +137,27 @@ class _PreviewPointsCardState extends ConsumerState<_PreviewPointsCard> {
   /// the change.
   bool _saveFailed = false;
 
+  bool get _active =>
+      mounted && identical(widget.store, ref.read(localStoreProvider));
+
+  void _retry() {
+    if (!_active) return;
+    final provider = previewPointsProvider(widget.store);
+    final current = ref.read(provider);
+    if (current.isLoading || current.hasError || !current.hasValue) {
+      ref.invalidate(provider);
+    }
+  }
+
   /// Asks the store to turn the preview point values on or off.
   ///
   /// The switch itself is never moved here. It shows what the store holds,
   /// so it moves when the store has the change, and stays where it is when
   /// the store refuses it; the page then says so.
   Future<void> _setShowPoints(bool show) async {
+    if (!_active || _saving) return;
     final current = ref.read(previewPointsProvider(widget.store));
-    if (_saving ||
-        !identical(widget.store, ref.read(localStoreProvider)) ||
-        current.isLoading ||
+    if (current.isLoading ||
         current.hasError ||
         !current.hasValue ||
         current.value == show) {
@@ -159,7 +170,7 @@ class _PreviewPointsCardState extends ConsumerState<_PreviewPointsCard> {
     } catch (_) {
       saved = false;
     }
-    if (!mounted) return;
+    if (!_active) return;
     setState(() {
       _saving = false;
       _saveFailed = !saved;
@@ -199,7 +210,7 @@ class _PreviewPointsCardState extends ConsumerState<_PreviewPointsCard> {
                 key: const ValueKey<String>('fs-preview-points-retry'),
                 label: 'Try again',
                 semanticLabel: 'Try again to load point preference',
-                onPressed: () => ref.invalidate(provider),
+                onPressed: _retry,
               ),
             ),
           ] else
