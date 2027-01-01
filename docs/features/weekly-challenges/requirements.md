@@ -9,13 +9,13 @@ source_sha: 4f26f6e301be26dc37a7162fbe8d34181a47e719
 approved_by: none
 test_plan: rules tests in the emulator for a member, another member, a man of another group and a signed-out client reading and writing attempts and proof; the server refuses an attempt after the cutoff the deadline record sets, tested just before and just after it and through the server function as well as by a direct write; proof visible only to those the viewer record names; scores written only by the server; account deletion removes his attempts and proof; widget tests for each result type, a failed upload, offline and a closed week; text scale 1.3 and 390 by 844 golden images in dark and light
 verified_tests: mobile/test/features/challenges/challenge_finder_test.dart, mobile/test/features/challenges/challenge_index_test.dart, mobile/test/features/challenges/challenge_guide_sheet_test.dart, mobile/test/features/challenges/challenge_guide_data_test.dart, mobile/integration_test/challenge_guide_test.dart
-implementation_paths: mobile/lib/src/features/challenges
-verification: offline reference guide and search only. See design.md for their checks. Group participation remains proposed.
+implementation_paths: mobile/lib/src/features/challenges, mobile/assets/content/challenge_guide.json, mobile/lib/src/features/workout/presentation/train_page.dart
+verification: Pull requests 411 and 414 cover the offline guide, its link on Train and challenge search. Group participation and standings remain proposed.
 ---
 
 # Weekly challenges
 
-**Proposed. Group participation is awaiting approval.** Drafted by Claude in the overnight run of 2026-12-05 with prompt P08's method, as the maintainer's decision D4 of that day asks: a proposal whose open questions are decision records. Companion pages: [design](design.md) and [tasks](tasks.md). Nothing here is decided until the maintainer approves this contract; each open question is decided only by its record.
+**The offline guide is built. Group participation is proposed and awaits approval.** Drafted by Claude in the overnight run of 2026-12-05 with prompt P08's method, as the maintainer's decision D4 of that day asks: a proposal whose open questions are decision records. Companion pages: [design](design.md) and [tasks](tasks.md). The existing decisions below cover the guide. Each open question about participation needs its own decision record.
 
 This contract covers the Atlas item `c-challenges`: the challenge page reached from Train's challenge buttons, its versions and standards, attempts and results, proof, standings and the weekly deadline. Anything that scores waits on S4b (FNS-006) and the Board.
 
@@ -73,7 +73,8 @@ Proposed acceptance:
 
 - The Atlas: screen `challenges` and Train's "Weekly challenge buttons"; the parity row "Weekly challenges"; review finding L1 (scores computed on the phone; "never port client totals").
 - `seed/weekly-challenges.json` (content, and scoring marked proposed); the prototype v254 (`versions/app-v254.html` on branch `app/v241-bold`): `drawChallengePage`, `chalIsOpen`, `chalStandings`, `openChalProof`, `openChalShare`. Described, not decided; see the design page for what not to copy.
-- NOT VERIFIED: nothing here is built or run.
+- The offline guide tests compare all 156 challenges with the source. They exercise week selection, keyboard focus, return to Train, large text and light and dark images. Physical phone and screen reader behavior remain unverified.
+- Group attempts, proof, deadlines, scoring and standings are unbuilt. Their rules and server behavior remain unverified.
 
 ## Open questions
 

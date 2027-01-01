@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forged_and_sent/src/app/local_store.dart';
@@ -99,6 +100,90 @@ void main() {
       expect(_link.hitTestable(), findsOneWidget);
     },
   );
+
+  testWidgets(
+    'week navigation focuses the new heading and restores the opener',
+    (tester) async {
+      await pumpApp(tester);
+      await openTab(tester, 'Train');
+      await tester.ensureVisible(_link);
+      await tester.pumpAndSettle();
+      final opener = Focus.of(tester.element(find.text('Weekly challenges')));
+      opener.requestFocus();
+      await tester.pump();
+      expect(opener.hasPrimaryFocus, isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+
+      void expectHeading(int week) {
+        final label = find.textContaining('WEEK $week OF 52');
+        expect(Focus.of(tester.element(label)).hasPrimaryFocus, isTrue);
+        expect(label.hitTestable(), findsOneWidget);
+      }
+
+      for (final pair in [('Next week', 2), ('Previous week', 1)]) {
+        final button = _button(pair.$1);
+        await tester.ensureVisible(button);
+        final caption = find.descendant(
+          of: button,
+          matching: find.byType(Text),
+        );
+        final focus = Focus.of(tester.element(caption));
+        focus.requestFocus();
+        await tester.pumpAndSettle();
+        expect(focus.hasPrimaryFocus, isTrue);
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.pumpAndSettle();
+        expectHeading(pair.$2);
+      }
+      await tapVisible(tester, _choose);
+      await tapVisible(
+        tester,
+        find.byKey(const ValueKey<String>('fs-guide-week-52')),
+      );
+      expectHeading(52);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(opener.hasPrimaryFocus, isTrue);
+      expect(_link.hitTestable(), findsOneWidget);
+    },
+  );
+
+  for (final root in [false, true]) {
+    testWidgets(
+      'closing a guide behind a ${root ? "root" : "Train"} route leaves Train in place',
+      (tester) async {
+        await pumpApp(tester);
+        await openTab(tester, 'Train');
+        final link = tester.element(_link);
+        final tab = Navigator.of(link);
+        final app = Navigator.of(link, rootNavigator: true);
+        expect(tab, isNot(same(app)));
+        final scroll = Scrollable.of(link).position;
+        await tapVisible(tester, _link);
+        final sheet = ModalRoute.of(
+          tester.element(find.byType(ChallengeGuideSheet)),
+        )!;
+        expect(sheet.navigator, same(app));
+        // The link can move below the viewport while the user is reading.
+        scroll.jumpTo(0);
+        await tester.pumpAndSettle();
+        final next = root ? app : tab;
+        final cover = PageRouteBuilder<void>(
+          opaque: false,
+          pageBuilder: (_, _, _) => const Scaffold(body: Text('Another page')),
+        );
+        unawaited(next.push(cover));
+        await tester.pumpAndSettle();
+        app.removeRoute(sheet);
+        await tester.pumpAndSettle();
+        expect(find.text('Another page'), findsOneWidget);
+        expect(scroll.pixels, 0);
+        next.pop();
+        await tester.pumpAndSettle();
+      },
+    );
+  }
 
   testWidgets('consulting the guide keeps an open workout through relaunch', (
     tester,
@@ -265,6 +350,9 @@ void main() {
         await tapVisible(tester, _choose);
         final last = find.byKey(const ValueKey<String>('fs-guide-week-52'));
         await tapVisible(tester, last);
+        final heading = find.textContaining('WEEK 52 OF 52');
+        expect(Focus.of(tester.element(heading)).hasPrimaryFocus, isTrue);
+        expect(heading.hitTestable(), findsOneWidget);
         expect(find.text('Gauntlet: Commissioned'), findsOneWidget);
         expect(find.text('Gauntlet: Forged Test'), findsOneWidget);
         expect(find.text('Gauntlet: Year-End Ruck'), findsOneWidget);

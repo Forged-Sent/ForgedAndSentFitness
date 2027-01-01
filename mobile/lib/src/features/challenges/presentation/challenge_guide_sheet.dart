@@ -35,27 +35,72 @@ class ChallengeGuideSheet extends ConsumerStatefulWidget {
 }
 
 class _ChallengeGuideSheetState extends ConsumerState<ChallengeGuideSheet> {
+  final _scroll = ScrollController();
+  final _heading = FocusNode(skipTraversal: true);
   int _page = 0;
-  final _heading = GlobalKey();
+  final _resultHeading = GlobalKey();
   String? _selectedSlot;
 
   Future<void> _find(ChallengeGuide guide) async {
     final result = await findChallenge(context, guide);
-    if (!mounted || result == null) return;
+    if (!mounted ||
+        result == null ||
+        ModalRoute.of(context)?.isCurrent != true) {
+      return;
+    }
     setState(() {
       _page = result.week - 1;
       _selectedSlot = result.challenge.slot;
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      final target = _heading.currentContext;
-      if (target != null) Scrollable.ensureVisible(target, alignment: 0.15);
+      final target = _resultHeading.currentContext;
+      if (!mounted ||
+          target == null ||
+          _page != result.week - 1 ||
+          _selectedSlot != result.challenge.slot ||
+          ModalRoute.of(context)?.isCurrent != true) {
+        return;
+      }
+      Focus.of(target).requestFocus();
+      Scrollable.ensureVisible(target, alignment: 0.15);
+    });
+  }
+
+  @override
+  void dispose() {
+    _heading.dispose();
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _showWeek(int page) {
+    setState(() {
+      _selectedSlot = null;
+      _page = page;
+    });
+    if (_scroll.hasClients) _scroll.jumpTo(0);
+    _heading.requestFocus();
+    // At large text sizes the introduction can fill the viewport.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final heading = _heading.context;
+      if (!mounted ||
+          heading == null ||
+          _page != page ||
+          _selectedSlot != null ||
+          ModalRoute.of(context)?.isCurrent != true) {
+        return;
+      }
+      Scrollable.ensureVisible(
+        heading,
+        alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+      );
     });
   }
 
   Future<void> _chooseWeek(ChallengeGuide guide) async {
     final number = await pickGuideWeek(context, guide, _page + 1);
     if (!mounted || number == null) return;
-    setState(() => _page = number - 1);
+    _showWeek(number - 1);
   }
 
   @override
@@ -69,7 +114,7 @@ class _ChallengeGuideSheetState extends ConsumerState<ChallengeGuideSheet> {
       child: SafeArea(
         top: false,
         child: SingleChildScrollView(
-          key: ValueKey<int>(_page),
+          controller: _scroll,
           primary: false,
           padding: const EdgeInsets.fromLTRB(
             FsSpacing.page,
@@ -99,12 +144,15 @@ class _ChallengeGuideSheetState extends ConsumerState<ChallengeGuideSheet> {
                   style: FsText.bodySmall.copyWith(color: colors.textMuted),
                 ),
                 const SizedBox(height: 16),
-                Semantics(
-                  liveRegion: true,
-                  header: true,
-                  child: FsLabelCaps(
-                    'Week ${_page + 1} of ${guide.weeks.length}  ·  ${guide.weeks[_page].seasonName}',
-                    color: colors.accent,
+                Focus(
+                  focusNode: _heading,
+                  child: Semantics(
+                    liveRegion: true,
+                    header: true,
+                    child: FsLabelCaps(
+                      'Week ${_page + 1} of ${guide.weeks.length}  ·  ${guide.weeks[_page].seasonName}',
+                      color: colors.accent,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -124,20 +172,22 @@ class _ChallengeGuideSheetState extends ConsumerState<ChallengeGuideSheet> {
                   _ChallengeCard(
                     challenge,
                     week: _page + 1,
-                    anchor: challenge.slot == _selectedSlot ? _heading : null,
+                    anchor: challenge.slot == _selectedSlot
+                        ? _resultHeading
+                        : null,
                   ),
                 ],
                 const SizedBox(height: 16),
                 if (_page + 1 < guide.weeks.length)
                   FsButton(
                     label: 'Next week',
-                    onPressed: () => setState(() => _page++),
+                    onPressed: () => _showWeek(_page + 1),
                   ),
                 if (_page > 0) ...[
                   const SizedBox(height: 10),
                   FsButton.ghost(
                     label: 'Previous week',
-                    onPressed: () => setState(() => _page--),
+                    onPressed: () => _showWeek(_page - 1),
                   ),
                 ],
                 const SizedBox(height: 10),
@@ -186,10 +236,12 @@ class _ChallengeCard extends StatelessWidget {
           const SizedBox(height: 4),
           KeyedSubtree(
             key: ValueKey('fs-guide-detail-$week-${challenge.slot}'),
-            child: KeyedSubtree(
-              key: anchor,
-              child: FsSectionHead(title: challenge.name),
-            ),
+            child: anchor == null
+                ? FsSectionHead(title: challenge.name)
+                : Focus(
+                    skipTraversal: true,
+                    child: FsSectionHead(key: anchor, title: challenge.name),
+                  ),
           ),
           const SizedBox(height: 10),
           Text(challenge.description, style: body),

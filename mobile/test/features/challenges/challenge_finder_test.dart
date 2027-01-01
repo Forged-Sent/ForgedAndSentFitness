@@ -81,6 +81,32 @@ void main() {
     await tapVisible(tester, find.text(label).last);
   }
 
+  testWidgets('search focuses the result and week navigation clears it', (
+    tester,
+  ) async {
+    await _open(tester, scale: 1.3);
+    await _search(tester, 'endure 3');
+    await tapVisible(tester, _hit(3, 'endure'));
+    final title = find.text('Ruck for a Vet');
+    expect(title.hitTestable(), findsOneWidget);
+    expect(Focus.of(tester.element(title)).hasPrimaryFocus, isTrue);
+
+    final next = find.byWidgetPredicate(
+      (widget) => widget is FsButton && widget.label == 'Next week',
+    );
+    await tester.ensureVisible(next);
+    await tester.pumpAndSettle();
+    final caption = find.descendant(of: next, matching: find.byType(Text));
+    Focus.of(tester.element(caption)).requestFocus();
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    final heading = find.textContaining('WEEK 4 OF 52');
+    expect(heading.hitTestable(), findsOneWidget);
+    expect(Focus.of(tester.element(heading)).hasPrimaryFocus, isTrue);
+    expect(title, findsNothing);
+  });
+
   testWidgets(
     'browse equipment and type together, narrow by week, then read the right card',
     (tester) async {
