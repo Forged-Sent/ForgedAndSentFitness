@@ -12,14 +12,15 @@ import '../../../design/fs_tokens.dart';
 import '../../../design/fs_typography.dart';
 import '../../devotional/domain/devotional.dart';
 import '../application/preview_points_provider.dart';
+import 'appearance_card.dart';
 
 /// What Settings says when a change to a setting could not be saved. The
 /// reading says the same when Amen could not be saved.
 const String settingNotSavedNotice = 'That did not save. Try again.';
 
 /// Settings, as far as build step S1 needs them: the switch that shows
-/// preview point values (decision Q5), the scripture credits, and the way
-/// to the developer's build status page.
+/// preview point values (decision Q5), light or dark, the scripture credits,
+/// and the way to the developer's build status page.
 class SettingsPage extends ConsumerWidget {
   const SettingsPage({
     super.key,
@@ -63,6 +64,8 @@ class SettingsPage extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
+              const AppearanceCard(),
+              const SizedBox(height: FsSpacing.block),
               _PreviewPointsCard(key: ObjectKey(store), store: store),
               const SizedBox(height: FsSpacing.block),
               FsCard(
