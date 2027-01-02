@@ -1312,12 +1312,13 @@ class _WorkoutPageState extends ConsumerState<_StoredWorkoutPage> {
       });
       return;
     }
-    if (check.uncounted.isNotEmpty) {
+    final emptyWorkout = session.isOwn && session.exercises.isEmpty;
+    if (emptyWorkout || check.uncounted.isNotEmpty) {
       final anyway = await showFsDialog<bool>(
         context,
         builder: (BuildContext context) => StoreBoundWorkoutRoute(
           store: openingStore,
-          child: _FinishCheckDialog(check: check),
+          child: _FinishCheckDialog(check: check, emptyWorkout: emptyWorkout),
         ),
       );
       if (!mounted || tappedOn != _shown) return;
@@ -2303,7 +2304,9 @@ class _NotSwappedDialog extends StatelessWidget {
 ///
 /// Pops with true for "Finish anyway"; anything else means go back.
 class _FinishCheckDialog extends StatelessWidget {
-  const _FinishCheckDialog({required this.check});
+  const _FinishCheckDialog({required this.check, this.emptyWorkout = false});
+
+  final bool emptyWorkout;
 
   final FinishCheck check;
 
@@ -2321,6 +2324,10 @@ class _FinishCheckDialog extends StatelessWidget {
       body =
           'A set with reps needs its weight before you finish. The sets to '
           'fix are outlined in red.';
+    } else if (emptyWorkout) {
+      title = 'Finish an empty workout?';
+      body =
+          'You have not added any exercises. Once finished, this workout cannot be changed or discarded.';
     } else if (check.onlyBlanks) {
       title = 'Some sets are blank';
       body =

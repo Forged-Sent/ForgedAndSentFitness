@@ -965,6 +965,33 @@ void main() {
     });
   }
 
+  testWidgets('an empty personal workout stays open until he confirms Finish', (
+    tester,
+  ) async {
+    final app = await namedWorkout(tester);
+    Future<WorkoutSession> stored() async => (await tester.runAsync(
+      () => app.store.workouts.watchSessionsOn(app.ownerId, _monday).first,
+    ))!.single;
+    Future<void> ask() async {
+      await showOnWorkoutPage(tester, finishWorkoutButton);
+      await tapVisible(tester, finishWorkoutButton);
+      expect(find.text('FINISH AN EMPTY WORKOUT?'), findsOneWidget);
+    }
+
+    await ask();
+    await tapVisible(tester, _key('fs-finish-back'));
+    expect((await stored()).finished, isFalse);
+    expect(_open, findsOneWidget);
+    await ask();
+    await tapVisible(tester, _key('fs-finish-anyway'));
+    expect(lockedSummary, findsOneWidget);
+    final saved = await stored();
+    expect(saved.finished, isTrue);
+    expect(saved.exercises, isEmpty);
+    expect(saved.sendState, isNull);
+    expect(await app.savedSession(tester, _monday), isNull);
+  });
+
   testWidgets(
     'a named workout accepts a private lift and leaves the plan available',
     (tester) async {

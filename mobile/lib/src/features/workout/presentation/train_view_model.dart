@@ -275,13 +275,14 @@ class DiscardedSessions extends Notifier<Set<String>> {
   void add(String sessionId) => state = <String>{...state, sessionId};
 }
 
-/// Presentation state for the Train tab: loading, an error, or the view.
+/// Today's personal workouts and earlier unfinished ones in this store.
 final trainPersonalWorkoutsProvider = StreamProvider.autoDispose
     .family<List<WorkoutSummary>, LocalStore>((ref, store) {
       final today = ref.watch(todayDateProvider);
       return store.workouts.watchPersonalWorkouts(store.ownerId, today);
     }, retry: (retryCount, error) => null);
 
+/// Presentation state for the Train tab: loading, an error, or the view.
 final trainViewModelProvider = AsyncNotifierProvider<TrainViewModel, TrainView>(
   TrainViewModel.new,
   retry: (retryCount, error) => null,
