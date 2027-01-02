@@ -63,10 +63,28 @@ class TodayPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final date = ref.watch(todayDateProvider);
+    final store = ref.watch(localStoreProvider);
     final state = ref.watch(todayViewModelProvider);
-    // While a new value is on its way (a box was just checked, or midnight
-    // passed) the last one stays on screen instead of a loading card.
-    final view = state.value;
+    // A same-store refresh can retain the last view while it loads.
+    final retained = state.value;
+    final view = retained != null && retained.belongsTo(store)
+        ? retained
+        : null;
+
+    void openBox(TodayView shown, VoidCallback open) {
+      if (!context.mounted ||
+          !shown.belongsTo(ref.read(localStoreProvider)) ||
+          !identical(shown, ref.read(todayViewModelProvider).value)) {
+        return;
+      }
+      open();
+    }
+
+    void retry() {
+      if (context.mounted && identical(store, ref.read(localStoreProvider))) {
+        ref.read(todayViewModelProvider.notifier).retry();
+      }
+    }
 
     return ListView(
       padding: EdgeInsets.zero,
@@ -110,14 +128,11 @@ class TodayPage extends ConsumerWidget {
           child: view != null
               ? _BoxesCard(
                   view: view,
-                  onOpenDevotional: onOpenDevotional,
-                  onOpenTrain: onOpenTrain,
+                  onOpenDevotional: () => openBox(view, onOpenDevotional),
+                  onOpenTrain: () => openBox(view, onOpenTrain),
                 )
-              : state.hasError
-              ? _LoadFailedCard(
-                  onRetry: () =>
-                      ref.read(todayViewModelProvider.notifier).retry(),
-                )
+              : !state.isLoading && state.hasError
+              ? _LoadFailedCard(onRetry: retry)
               : const _LoadingCard(),
         ),
       ],
