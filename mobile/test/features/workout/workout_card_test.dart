@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:forged_and_sent/src/app/local_store.dart';
@@ -291,8 +292,177 @@ void main() {
       await tester.pumpAndSettle();
       expect(second, findsOneWidget);
       expect(tester.widget<Slider>(find.byType(Slider)).value, 2);
+      // An open list of lifts must not outlive the store it was read from.
+      await tester.tap(find.byTooltip('Jump to lift'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('7. Barbell Back Squat'), findsOneWidget);
+      container.updateOverrides([
+        localStoreProvider.overrideWithValue(testStore()),
+        workoutLibraryProvider.overrideWith((ref) async => library),
+        workoutCardCatalogProvider.overrideWith((ref) async => catalog),
+      ]);
+      await tester.pumpAndSettle();
+      expect(find.text('Jump to lift'), findsNothing);
+      expect(find.textContaining('Barbell Back Squat'), findsNothing);
+      expect(find.text('This workout is no longer available.'), findsOneWidget);
     },
   );
+
+  testWidgets('jump to the start of any lift, with duplicates and large text', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 480);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    tester.platformDispatcher.textScaleFactorTestValue = 3.12;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final card = project(
+      _session([
+        for (final (i, (movement, count)) in [
+          ('Back Squat', 3),
+          ('own:secret-a', 30),
+          ('own:secret-b', 3),
+          ('Back Squat', 3),
+        ].indexed)
+          _exercise('private-$i', movement, [
+            for (var s = 0; s < count; s++)
+              _set(s, amount: (i + 1) * 100 + s + 1, weight: 85),
+          ]),
+      ]),
+    )!;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: WorkoutCardImage(card: card)),
+      ),
+    );
+    final read = find.ancestor(
+      of: find.byKey(const ValueKey('fs-card-image')),
+      matching: find.byWidgetPredicate(
+        (w) => w is Semantics && w.properties.image == true,
+      ),
+    );
+    final pages = <int>[];
+    // Last first, so jumps go both forwards and backwards.
+    for (final (i, name) in [
+      (3, 'Barbell Back Squat'),
+      (0, 'Barbell Back Squat'),
+      (2, 'Another exercise'),
+      (1, 'Another exercise'),
+    ]) {
+      tester.widget<Slider>(find.byType(Slider)).onChanged!(2);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Jump to lift'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Private'), findsNothing);
+      expect(find.textContaining('secret'), findsNothing);
+      final entry = find.textContaining('${i + 1}. $name · Page ');
+      expect(entry, findsOneWidget);
+      final page = int.parse(
+        tester.widget<Text>(entry).data!.split('Page ').last,
+      );
+      pages.add(page);
+      await tester.ensureVisible(entry);
+      await tester.pumpAndSettle();
+      await tester.tap(entry);
+      await tester.pumpAndSettle();
+      expect(find.text('Jump to lift'), findsNothing);
+      expect(find.textContaining(RegExp('^$page / ')), findsOneWidget);
+      expect(
+        tester.widget<Semantics>(read).properties.label,
+        contains('$name\n${(i + 1) * 100 + 1} reps × 85 lb'),
+      );
+      expect(tester.widget<Slider>(find.byType(Slider)).value, 1);
+      expect(tester.takeException(), isNull);
+    }
+    // The second lift spans pages, so the third starts after its start.
+    expect(pages[2], greaterThan(pages[3]));
+  });
+
+  testWidgets('the list of lifts works from the keyboard', (tester) async {
+    final card = project(
+      _session([
+        _exercise('l1', 'Back Squat', [
+          for (var s = 0; s < 30; s++) _set(s, amount: s + 1, weight: 85),
+        ]),
+      ]),
+    )!;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: WorkoutCardImage(card: card)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final first = find.textContaining(RegExp(r'^1 / '));
+    final second = find.textContaining(RegExp(r'^2 / '));
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pumpAndSettle();
+    expect(second, findsOneWidget);
+    await tester.tap(find.byTooltip('Jump to lift'));
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.text('Jump to lift'), findsNothing);
+    expect(second, findsOneWidget);
+    await tester.tap(find.byTooltip('Jump to lift'));
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(first, findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pumpAndSettle();
+    expect(second, findsOneWidget);
+  });
+
+  testWidgets('an old list of lifts retires when its card does', (
+    tester,
+  ) async {
+    WorkoutCard card(String movement) => project(
+      _session([
+        _exercise('l1', movement, [
+          for (var s = 0; s < 30; s++) _set(s, amount: s + 1, weight: 85),
+        ]),
+      ]),
+    )!;
+    Future<void> show(Widget image) async {
+      await tester.pumpWidget(MaterialApp(home: Scaffold(body: image)));
+      await tester.pump();
+    }
+
+    final entry = find.textContaining('1. Barbell Back Squat');
+    Future<void> open() async {
+      await tester.tap(find.byTooltip('Jump to lift'));
+      await tester.pumpAndSettle();
+      expect(entry, findsOneWidget);
+    }
+
+    await show(WorkoutCardImage(card: card('Back Squat')));
+    await open();
+    final staleJump = tester
+        .widget<TextButton>(
+          find.ancestor(of: entry, matching: find.byType(TextButton)),
+        )
+        .onPressed!;
+    // The same content read again is not a change.
+    await show(WorkoutCardImage(card: card('Back Squat')));
+    expect(entry, findsOneWidget);
+    await show(WorkoutCardImage(card: card('Goblet Squat')));
+    expect(find.text('Jump to lift'), findsNothing);
+    expect(entry, findsNothing);
+
+    await show(WorkoutCardImage(card: card('Back Squat')));
+    await open();
+    // A queued choice cannot close a newly opened picker.
+    staleJump();
+    await tester.pumpAndSettle();
+    expect(entry, findsOneWidget);
+    await show(const WorkoutCardImage.loading());
+    expect(find.text('Jump to lift'), findsNothing);
+    expect(entry, findsNothing);
+    await show(WorkoutCardImage(card: card('Back Squat')));
+    expect(find.text('Jump to lift'), findsNothing);
+    expect(entry, findsNothing);
+    expect(tester.takeException(), isNull);
+  });
 
   for (final source in ['plan', 'catalog', 'history']) {
     testWidgets(

@@ -50,6 +50,9 @@ TextPainter _layout(String s, TextStyle style) => TextPainter(
 /// page with their lift name repeated. Nothing is ellipsized.
 class _Page {
   final lines = <_Line>[];
+
+  /// Positions in the card of the lifts whose first set is on this page.
+  final starts = <int>[];
   double y = _inset;
   bool hasSets = false;
   double get height => (y + _inset).clamp(360.0, double.infinity);
@@ -95,7 +98,8 @@ List<_Page> _pages(WorkoutCard card, FsColors colors) {
   }
 
   var page = start();
-  for (final lift in card.exercises) {
+  for (final (i, lift) in card.exercises.indexed) {
+    var started = false;
     final name = [
       lift.name,
       if (lift.weightPr) 'Weight PR',
@@ -115,6 +119,10 @@ List<_Page> _pages(WorkoutCard card, FsColors colors) {
         page.y += 14;
         page.add(name, label);
         heading = false;
+        if (!started) {
+          page.starts.add(i);
+          started = true;
+        }
       }
       page.add(text, body);
       page.hasSets = true;
@@ -155,6 +163,10 @@ class _WorkoutCardImageState extends State<WorkoutCardImage> {
   late List<_Page> _pagesOfCard;
   int _index = 0;
   Size _size = Size.zero;
+  bool _picking = false;
+  int _pickerGeneration = 0;
+  final _focus = FocusNode();
+  final _firstLift = FocusNode();
 
   @override
   void didChangeDependencies() {
@@ -169,6 +181,7 @@ class _WorkoutCardImageState extends State<WorkoutCardImage> {
     final card = widget.card;
     if (card == null) {
       _pagesOfCard = const [];
+      _picking = false;
       return;
     }
     if (old.card != card) {
@@ -182,11 +195,14 @@ class _WorkoutCardImageState extends State<WorkoutCardImage> {
       final same =
           next.length == _pagesOfCard.length &&
           next.asMap().entries.every(
-            (p) => listEquals(p.value.lines, _pagesOfCard[p.key].lines),
+            (p) =>
+                listEquals(p.value.lines, _pagesOfCard[p.key].lines) &&
+                listEquals(p.value.starts, _pagesOfCard[p.key].starts),
           );
       _pagesOfCard = next;
       if (!same) {
         _index = 0;
+        _picking = false;
         _tc.value = Matrix4.identity();
       }
     }
@@ -195,6 +211,8 @@ class _WorkoutCardImageState extends State<WorkoutCardImage> {
   @override
   void dispose() {
     _tc.dispose();
+    _focus.dispose();
+    _firstLift.dispose();
     super.dispose();
   }
 
@@ -203,6 +221,66 @@ class _WorkoutCardImageState extends State<WorkoutCardImage> {
     if (next < 0 || next >= _pagesOfCard.length) return;
     _tc.value = Matrix4.identity();
     setState(() => _index = next);
+  }
+
+  void _openPicker() {
+    if (!mounted || _picking || _pagesOfCard.length < 2) return;
+    final generation = ++_pickerGeneration;
+    setState(() => _picking = true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _picking && generation == _pickerGeneration) {
+        _firstLift.requestFocus();
+      }
+    });
+  }
+
+  void _closePicker() {
+    if (!mounted || !_picking) return;
+    setState(() => _picking = false);
+    _focus.requestFocus();
+  }
+
+  void _jump(int page, int generation) {
+    if (!mounted || !_picking || generation != _pickerGeneration) return;
+    _tc.value = Matrix4.identity();
+    _index = page;
+    _closePicker();
+  }
+
+  /// Only the approved names of the current card. The ordinal tells
+  /// repeated lifts apart.
+  Widget _liftPicker(WorkoutCard card, FsColors colors) {
+    final generation = _pickerGeneration;
+    final style = TextButton.styleFrom(foregroundColor: colors.text);
+    return SingleChildScrollView(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Semantics(
+            header: true,
+            child: Text(
+              'Jump to lift',
+              style: FsText.sectionTitle.copyWith(color: colors.text),
+            ),
+          ),
+          for (final (start, page) in _pagesOfCard.indexed)
+            for (final i in page.starts)
+              TextButton(
+                focusNode: i == 0 ? _firstLift : null,
+                style: style,
+                onPressed: () => _jump(start, generation),
+                child: Text(
+                  '${i + 1}. ${card.exercises[i].name} · Page ${start + 1}',
+                ),
+              ),
+          TextButton(
+            style: style,
+            onPressed: _closePicker,
+            child: const Text('Back to card'),
+          ),
+        ],
+      ),
+    );
   }
 
   void _zoom(double scale) {
@@ -229,98 +307,126 @@ class _WorkoutCardImageState extends State<WorkoutCardImage> {
     final colors = FsColors.of(context);
     return CallbackShortcuts(
       bindings: {
-        const SingleActivator(LogicalKeyboardKey.arrowLeft): () => _go(-1),
-        const SingleActivator(LogicalKeyboardKey.arrowRight): () => _go(1),
-        const SingleActivator(LogicalKeyboardKey.equal): () =>
-            _zoom(_tc.value.getMaxScaleOnAxis() + 0.5),
-        const SingleActivator(LogicalKeyboardKey.minus): () =>
-            _zoom(_tc.value.getMaxScaleOnAxis() - 0.5),
-        const SingleActivator(LogicalKeyboardKey.digit0): () => _zoom(1),
+        if (_picking)
+          const SingleActivator(LogicalKeyboardKey.escape): _closePicker,
+        if (!_picking) ...{
+          const SingleActivator(LogicalKeyboardKey.arrowLeft): () => _go(-1),
+          const SingleActivator(LogicalKeyboardKey.arrowRight): () => _go(1),
+          const SingleActivator(LogicalKeyboardKey.equal): () =>
+              _zoom(_tc.value.getMaxScaleOnAxis() + 0.5),
+          const SingleActivator(LogicalKeyboardKey.minus): () =>
+              _zoom(_tc.value.getMaxScaleOnAxis() - 0.5),
+          const SingleActivator(LogicalKeyboardKey.digit0): () => _zoom(1),
+        },
       },
       child: Focus(
+        focusNode: _focus,
         autofocus: true,
-        child: Column(
-          children: [
-            Expanded(
-              child: LayoutBuilder(
-                builder: (context, c) {
-                  _size = c.biggest;
-                  return Semantics(
-                    container: true,
-                    image: true,
-                    label: page.lines.map((l) => l.text).join('\n'),
-                    child: InteractiveViewer(
-                      key: ValueKey(_index),
-                      transformationController: _tc,
-                      maxScale: 4,
-                      child: SizedBox.expand(
-                        child: FittedBox(
-                          child: RepaintBoundary(
-                            key: const ValueKey('fs-card-image'),
-                            child: CustomPaint(
-                              size: Size(_width, page.height),
-                              painter: _CardPainter(page, colors),
+        child: _picking
+            ? _liftPicker(widget.card!, colors)
+            : Column(
+                children: [
+                  Expanded(
+                    child: LayoutBuilder(
+                      builder: (context, c) {
+                        _size = c.biggest;
+                        return Semantics(
+                          container: true,
+                          image: true,
+                          label: page.lines.map((l) => l.text).join('\n'),
+                          child: InteractiveViewer(
+                            key: ValueKey(_index),
+                            transformationController: _tc,
+                            maxScale: 4,
+                            child: SizedBox.expand(
+                              child: FittedBox(
+                                child: RepaintBoundary(
+                                  key: const ValueKey('fs-card-image'),
+                                  child: CustomPaint(
+                                    size: Size(_width, page.height),
+                                    painter: _CardPainter(page, colors),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                  if (n > 1)
+                    Row(
+                      children: [
+                        IconButton(
+                          tooltip: 'Previous page',
+                          icon: const Icon(Icons.chevron_left),
+                          onPressed: _index > 0 ? () => _go(-1) : null,
+                        ),
+                        Expanded(
+                          child: Tooltip(
+                            message: 'Jump to lift',
+                            child: TextButton(
+                              style: TextButton.styleFrom(
+                                foregroundColor: colors.text,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 4,
+                                ),
+                              ),
+                              onPressed: _openPicker,
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Flexible(
+                                    child: Semantics(
+                                      liveRegion: true,
+                                      child: Text(
+                                        '${_index + 1} / $n',
+                                        semanticsLabel:
+                                            'Page ${_index + 1} of $n',
+                                        textAlign: TextAlign.center,
+                                      ),
+                                    ),
+                                  ),
+                                  const Icon(Icons.arrow_drop_down),
+                                ],
+                              ),
                             ),
                           ),
                         ),
-                      ),
+                        IconButton(
+                          tooltip: 'Next page',
+                          icon: const Icon(Icons.chevron_right),
+                          onPressed: _index + 1 < n ? () => _go(1) : null,
+                        ),
+                      ],
                     ),
-                  );
-                },
-              ),
-            ),
-            if (n > 1)
-              Row(
-                children: [
-                  IconButton(
-                    tooltip: 'Previous page',
-                    icon: const Icon(Icons.chevron_left),
-                    onPressed: _index > 0 ? () => _go(-1) : null,
-                  ),
-                  Expanded(
-                    child: Semantics(
-                      liveRegion: true,
-                      child: Text(
-                        '${_index + 1} / $n',
-                        semanticsLabel: 'Page ${_index + 1} of $n',
-                        textAlign: TextAlign.center,
+                  Row(
+                    children: [
+                      Icon(Icons.zoom_in, color: colors.textMuted),
+                      Expanded(
+                        child: ValueListenableBuilder<Matrix4>(
+                          valueListenable: _tc,
+                          builder: (context, m, _) => Slider(
+                            min: 1,
+                            max: 4,
+                            divisions: 6,
+                            activeColor: colors.highlight,
+                            value: m.getMaxScaleOnAxis().clamp(1.0, 4.0),
+                            semanticFormatterCallback: (v) =>
+                                'Zoom ${(v * 100).round()} percent',
+                            onChanged: _zoom,
+                          ),
+                        ),
                       ),
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: 'Next page',
-                    icon: const Icon(Icons.chevron_right),
-                    onPressed: _index + 1 < n ? () => _go(1) : null,
+                      IconButton(
+                        tooltip: 'Reset zoom',
+                        icon: const Icon(Icons.zoom_out_map),
+                        onPressed: () => _zoom(1),
+                      ),
+                    ],
                   ),
                 ],
               ),
-            Row(
-              children: [
-                Icon(Icons.zoom_in, color: colors.textMuted),
-                Expanded(
-                  child: ValueListenableBuilder<Matrix4>(
-                    valueListenable: _tc,
-                    builder: (context, m, _) => Slider(
-                      min: 1,
-                      max: 4,
-                      divisions: 6,
-                      activeColor: colors.highlight,
-                      value: m.getMaxScaleOnAxis().clamp(1.0, 4.0),
-                      semanticFormatterCallback: (v) =>
-                          'Zoom ${(v * 100).round()} percent',
-                      onChanged: _zoom,
-                    ),
-                  ),
-                ),
-                IconButton(
-                  tooltip: 'Reset zoom',
-                  icon: const Icon(Icons.zoom_out_map),
-                  onPressed: () => _zoom(1),
-                ),
-              ],
-            ),
-          ],
-        ),
       ),
     );
   }
