@@ -1,0 +1,6 @@
+{
+  "row": "Workout area: proposed sections and FNS-020",
+  "change": "The Workout brief button opens Coach Gideon’s mission, why and focus above the planned and live exercise list. The text stays tied to the original plan, including days moved within the week.",
+  "evidence": "coach_brief_test.dart checks the bundled program against seed/workout-themes.json on all 365 days. workout_brief_test.dart covers a traded workout, opening during edits, returning, locked sessions and both themes. The beginner guide and workout brief share the recorded G shield and existing scripture notices.",
+  "next": "Check spoken navigation and keyboard recovery on physical devices. Other workout notes, warm-up and cool-down text, movement instructions and the separate assessment decisions remain on the pilot plan."
+}

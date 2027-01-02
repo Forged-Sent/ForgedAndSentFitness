@@ -10,21 +10,33 @@ import '../../../design/fs_tokens.dart';
 import '../../../design/fs_typography.dart';
 import '../../devotional/data/devotional_library.dart';
 import '../../devotional/domain/devotional.dart';
+import '../data/coach_brief.dart';
 import '../data/gym_basics.dart';
 
 /// The program's notes for someone new to the gym. Read-only: nothing is
 /// stored or tracked, and everything shown is bundled with the app.
-Future<void> showGymBasics(BuildContext context) => showModalBottomSheet<void>(
-  context: context,
-  useSafeArea: true,
-  useRootNavigator: true,
-  isScrollControlled: true,
-  backgroundColor: FsColors.of(context).background,
-  builder: (_) => const GymBasicsSheet(),
-);
+Future<void> showGymBasics(BuildContext context) =>
+    _showCoachSheet(context, const GymBasicsSheet());
+
+/// The original plan's brief for one workout, in the same read-only sheet.
+Future<void> showWorkoutBrief(BuildContext context, CoachBrief brief) =>
+    _showCoachSheet(context, GymBasicsSheet(brief: brief));
+
+Future<void> _showCoachSheet(BuildContext context, GymBasicsSheet sheet) =>
+    showModalBottomSheet<void>(
+      context: context,
+      useSafeArea: true,
+      useRootNavigator: true,
+      isScrollControlled: true,
+      backgroundColor: FsColors.of(context).background,
+      builder: (_) => sheet,
+    );
 
 class GymBasicsSheet extends ConsumerStatefulWidget {
-  const GymBasicsSheet({super.key});
+  const GymBasicsSheet({super.key, this.brief});
+
+  /// A workout's brief, or null for the notes for someone new to the gym.
+  final CoachBrief? brief;
 
   @override
   ConsumerState<GymBasicsSheet> createState() => _GymBasicsSheetState();
@@ -45,6 +57,7 @@ class _GymBasicsSheetState extends ConsumerState<GymBasicsSheet> {
   Widget build(BuildContext context) {
     final colors = FsColors.of(context);
     final body = FsText.body.copyWith(color: colors.text);
+    final brief = widget.brief;
 
     return FractionallySizedBox(
       heightFactor: 0.96,
@@ -68,12 +81,14 @@ class _GymBasicsSheetState extends ConsumerState<GymBasicsSheet> {
               const SizedBox(height: 12),
               Semantics(
                 header: true,
-                child: const FsSectionHead(title: 'New to the gym?'),
+                child: FsSectionHead(
+                  title: brief == null ? 'New to the gym?' : 'Workout brief',
+                ),
               ),
               const SizedBox(height: 16),
               Row(
                 children: [
-                  const _GideonShield(),
+                  const GideonShield(),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
@@ -85,10 +100,13 @@ class _GymBasicsSheetState extends ConsumerState<GymBasicsSheet> {
               ),
               const SizedBox(height: 16),
               ..._scripture(colors),
-              for (final paragraph in gymBasicsParagraphs) ...[
-                const SizedBox(height: 12),
-                Text(paragraph, style: body),
-              ],
+              if (brief == null)
+                for (final paragraph in gymBasicsParagraphs) ...[
+                  const SizedBox(height: 12),
+                  Text(paragraph, style: body),
+                ]
+              else
+                ..._briefNotes(brief, colors),
               const SizedBox(height: 16),
               FsButton(label: 'Got it', onPressed: _close),
             ],
@@ -96,6 +114,46 @@ class _GymBasicsSheetState extends ConsumerState<GymBasicsSheet> {
         ),
       ),
     );
+  }
+
+  /// Mission, why and focus, in that order, as the original plan has them.
+  List<Widget> _briefNotes(CoachBrief brief, FsColors colors) {
+    final body = FsText.body.copyWith(color: colors.text);
+    final muted = FsText.bodySmall.copyWith(color: colors.textMuted);
+    Widget heading(String text) => Padding(
+      padding: const EdgeInsets.only(top: 16),
+      child: Semantics(
+        header: true,
+        child: Text(
+          text,
+          style: FsText.sectionTitle.copyWith(color: colors.text),
+        ),
+      ),
+    );
+    Widget line(String text) => Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Text(text, style: body),
+    );
+
+    return [
+      const SizedBox(height: 16),
+      Text(
+        'From the original plan for this workout. It does not change when '
+        'you swap a lift.',
+        style: muted,
+      ),
+      const SizedBox(height: 8),
+      Text(
+        'Written program guidance. No one is watching your workout.',
+        style: muted,
+      ),
+      heading('Mission'),
+      line(brief.mission),
+      heading('Why'),
+      for (final text in brief.why) line(text),
+      heading('Focus'),
+      for (final text in brief.focus) line(text),
+    ];
   }
 
   /// Judges 6:12 from the bundled readings. The notes below do not wait for
@@ -173,9 +231,36 @@ class _GymBasicsSheetState extends ConsumerState<GymBasicsSheet> {
   }
 }
 
+/// The coach's badge beside a small button that opens a workout's brief.
+class WorkoutBriefButton extends StatelessWidget {
+  const WorkoutBriefButton({super.key, required this.onPressed});
+
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      const SizedBox(
+        width: 30,
+        height: 35,
+        child: FittedBox(child: GideonShield()),
+      ),
+      const SizedBox(width: 10),
+      Flexible(
+        child: FsButton.mini(
+          key: const ValueKey<String>('fs-workout-brief'),
+          label: 'Workout brief',
+          onPressed: onPressed,
+        ),
+      ),
+    ],
+  );
+}
+
 /// A plain shield with a G, drawn here. Decoration only.
-class _GideonShield extends StatelessWidget {
-  const _GideonShield();
+class GideonShield extends StatelessWidget {
+  const GideonShield({super.key});
 
   @override
   Widget build(BuildContext context) {

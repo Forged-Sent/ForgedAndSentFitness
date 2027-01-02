@@ -7,6 +7,7 @@ import 'package:flutter/rendering.dart'
 import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../app/local_store.dart' show LocalStore, localStoreProvider;
 import '../../../core/clock.dart';
 import '../../../core/date_text.dart';
 import '../../../core/local_date.dart';
@@ -28,12 +29,15 @@ import '../../journal/presentation/journal_view_model.dart'
 import '../../journal/presentation/write_it_down.dart' show WriteItDownText;
 import '../../today/presentation/today_page.dart' show notSavedNotice;
 import '../application/rest_alert_keeper.dart';
+import '../data/coach_brief.dart';
 import '../data/workout_alternates.dart';
 import '../data/workout_library.dart';
 import '../domain/exercise_order.dart';
 import '../domain/prescription.dart';
+import '../domain/workout_plan.dart' show WorkoutPlan;
 import '../domain/workout_session.dart';
 import '../domain/workout_swap.dart';
+import 'gym_basics_sheet.dart' show WorkoutBriefButton, showWorkoutBrief;
 import 'swap_dialog.dart';
 import 'workout_prayer_dialog.dart';
 import 'workout_save_barrier.dart';
@@ -183,6 +187,15 @@ class FinishNowRequest {
   bool claim() => _unused.remove(_token);
 }
 
+/// What a 'Workout brief' button was drawn for. A tap opens the brief only
+/// while the page still shows exactly this.
+typedef _BriefAt = ({
+  LocalStore store,
+  LocalDate day,
+  String? sessionId,
+  CoachBrief brief,
+});
+
 /// One day's workout: the plan before it is started, the set rows while it
 /// is in progress, and a locked summary once it is finished. The
 /// prototype's `drawWorkoutPageNow`.
@@ -249,6 +262,12 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
   WorkoutView? _drawn;
 
   bool _busy = false;
+
+  /// What the page now offers a brief for, or null.
+  _BriefAt? _briefAt;
+
+  /// True while the brief is open, so two taps open one sheet.
+  bool _briefOpen = false;
 
   /// The summary says that an entry about the workout was saved. Said until
   /// he goes to another tab or page: he can delete the entry there.
@@ -1208,6 +1227,31 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
     });
   }
 
+  /// True if no route covers this page, in its own navigator or in one
+  /// around it, such as the root navigator's dialogs and sheets.
+  bool get _uncovered {
+    var at = context;
+    while (true) {
+      final route = ModalRoute.of(at);
+      if (route == null) return true;
+      final navigator = route.navigator;
+      if (!route.isCurrent || navigator == null) return false;
+      at = navigator.context;
+    }
+  }
+
+  Future<void> _openBrief(_BriefAt asked) async {
+    if (!mounted || _briefOpen || _busy || _briefAt != asked) return;
+    if (!identical(ref.read(localStoreProvider), asked.store)) return;
+    if (!TickerMode.valuesOf(context).enabled || !_uncovered) return;
+    _briefOpen = true;
+    try {
+      await showWorkoutBrief(context, asked.brief);
+    } finally {
+      _briefOpen = false;
+    }
+  }
+
   @override
   void didUpdateWidget(WorkoutPage oldWidget) {
     super.didUpdateWidget(oldWidget);
@@ -1218,6 +1262,8 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
 
   @override
   Widget build(BuildContext context) {
+    _briefAt = null;
+    final store = ref.watch(localStoreProvider);
     var state = ref.watch(workoutViewModelProvider(_key));
     if (_shown != null && _shownIsGone(state)) {
       // Discarded, on Train: the page shows what the day shows.
@@ -1322,6 +1368,32 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
     final session = view.session;
     final planDay = view.planDay;
     final workout = planDay?.workout;
+    // From the workout on screen, never from the date. A started one is read
+    // from its own copy.
+    final CoachBrief? brief;
+    if (session != null) {
+      brief = session.finished
+          ? null
+          : coachBriefFor(
+              program: session.program,
+              day: session.planDay,
+              week: session.planWeek,
+              sessionType: session.sessionType,
+            );
+    } else if (planDay != null && planDay.startable && workout != null) {
+      brief = coachBriefFor(
+        program: WorkoutPlan.defaultProgram,
+        day: workout.day,
+        week: workout.week,
+        sessionType: workout.sessionType,
+      );
+    } else {
+      brief = null;
+    }
+    final _BriefAt? briefAt = brief == null
+        ? null
+        : (store: store, day: view.day, sessionId: session?.id, brief: brief);
+    _briefAt = briefAt;
     final String? meta;
     final String title;
     if (session != null) {
@@ -1494,6 +1566,20 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
         key: ValueKey<String>('fs-workout-row-exercises-gap'),
         height: 12,
       ),
+      if (briefAt != null &&
+          (session == null || blocks.length < 2)) ...<Widget>[
+        Align(
+          key: const ValueKey<String>('fs-workout-row-brief'),
+          alignment: AlignmentDirectional.centerStart,
+          child: WorkoutBriefButton(
+            onPressed: _busy ? null : () => _openBrief(briefAt),
+          ),
+        ),
+        const SizedBox(
+          key: ValueKey<String>('fs-workout-row-brief-gap'),
+          height: 12,
+        ),
+      ],
       if (session == null)
         ..._withSupersets(
           <Widget>[
@@ -1516,21 +1602,32 @@ class _WorkoutPageState extends ConsumerState<WorkoutPage> {
         )
       else ...<Widget>[
         if (blocks.length > 1) ...<Widget>[
-          Align(
+          Wrap(
             key: const ValueKey<String>('fs-workout-row-reorder'),
-            alignment: AlignmentDirectional.centerEnd,
-            child: FsButton.mini(
-              key: ValueKey<String>(
-                reordering ? 'fs-reorder-done' : 'fs-reorder-exercises',
+            alignment: briefAt == null
+                ? WrapAlignment.end
+                : WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 12,
+            runSpacing: 8,
+            children: [
+              if (briefAt != null)
+                WorkoutBriefButton(
+                  onPressed: _busy ? null : () => _openBrief(briefAt),
+                ),
+              FsButton.mini(
+                key: ValueKey<String>(
+                  reordering ? 'fs-reorder-done' : 'fs-reorder-exercises',
+                ),
+                label: reordering ? 'Done' : 'Reorder',
+                semanticLabel: reordering
+                    ? 'Done, back to the sets'
+                    : 'Reorder the exercises',
+                onPressed: _boxesClosed(session) || (!reordering && _setUnsaved)
+                    ? null
+                    : _toggleReorder,
               ),
-              label: reordering ? 'Done' : 'Reorder',
-              semanticLabel: reordering
-                  ? 'Done, back to the sets'
-                  : 'Reorder the exercises',
-              onPressed: _boxesClosed(session) || (!reordering && _setUnsaved)
-                  ? null
-                  : _toggleReorder,
-            ),
+            ],
           ),
           const SizedBox(
             key: ValueKey<String>('fs-workout-row-reorder-gap'),
