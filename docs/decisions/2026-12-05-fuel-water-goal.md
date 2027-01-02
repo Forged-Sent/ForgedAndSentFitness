@@ -52,7 +52,7 @@ Proposed by sfcsmithc-afk in [answer 227](https://github.com/Forged-Sent/ForgedA
 
 ## Consequences
 
-What waits on it: the water bar of the proposed contract FNS-011 (`docs/features/fuel/requirements.md`), which marks this BLOCKED, and, through the boxes record, when Hydrate can check. It does not approve FNS-011.
+This decision sets the goal for the water bar in the proposed contract FNS-011 (`docs/features/fuel/requirements.md`). Fuel-Q5 still governs when Hydrate can check. It does not approve FNS-011.
 
 ## Source
 
