@@ -595,12 +595,14 @@ class MemoryWorkoutRepository implements WorkoutRepository {
     final wanted = movementIds.toSet();
     final days = <(String, String), LiftDay>{};
     for (final s in _sessions) {
-      if (s.ownerId != ownerId || !s.finished || s.day.compareTo(day) > 0)
+      if (s.ownerId != ownerId || !s.finished || s.day.compareTo(day) > 0) {
         continue;
+      }
       for (final exercise in s.exercises) {
         final movement = exercise.movementId;
-        if (exercise.measure != SetMeasure.reps || !wanted.contains(movement))
+        if (exercise.measure != SetMeasure.reps || !wanted.contains(movement)) {
           continue;
+        }
         final key = (s.day.iso, movement);
         for (final set in exercise.recordSets) {
           final weight = set.weightLb ?? 0;
