@@ -100,7 +100,8 @@ This section is what the maintainer was asked to approve, and approved with the 
 - Any sync of the journal or of body data (Q8). Nothing about his body syncs. Households and youth. A cloud deployment.
 - Per-device sign-out (decided 2026-11-19: later). A deletion receipt on the server (decided 2026-11-28: not before a cloud project is looked at again).
 - A workout in progress on his other phones: nothing in progress leaves the phone (decided 2026-12-06, W1), so a workout he discards is never on his account (decided 2026-12-12, record `2026-12-05-workout-never-finished`, A). Rest-timer state: it never leaves the phone (decided 2026-12-07, W2).
-- The phone's own settings (the preview-points switch, whether he has been asked to allow rest alerts) never leave the phone (proposed).
+- [Appearance](../../decisions/2026-12-06-settings-appearance.md) stays on this phone under Settings-Q1 B.
+- The proposal also keeps the preview-points switch and whether he has been asked to allow rest alerts on the phone.
 
 **Acceptance**
 
@@ -148,9 +149,11 @@ Written from what `main` stores today (`mobile/lib/src/storage/app_database.dart
 | The server's decision on each deletion request id (the id, a time and a reason) | The server, about him | Stored on the server, each in a document of its own that no client can read or write; the Function answers his phone from it. An id more than five minutes ahead of the server's time, and a malformed id, are refused with no decision stored (D9, K48, K55, K75); a kept decision is never changed (K70) |
 | Day state (what each box shows) | The man | **No.** Each device works it out from his events with rule R2 |
 | Journal entries and their changes (Q8) | The man | **No** |
+| [Personal habit names and daily checks](../../decisions/2026-12-06-today-your-two-habits.md) | The man | **No.** Owner-specific local settings only. No program completion or pending send is created. |
 | Fasting (Q3) | The man | **No** |
 | Weight, body measurements, injuries, nutrition | The man | **No.** None of them is stored on `main`. The only weight the workout tables hold is the weight on the bar, or the load added to a bodyweight lift; the box for it says not to enter body weight (FNS-004, "Nothing about the body") |
-| The phone's settings (the preview-points switch; whether he was asked to allow rest alerts) | The man | **No** (proposed) |
+| [Appearance](../../decisions/2026-12-06-settings-appearance.md) | The man | **No** (Settings-Q1 B) |
+| The preview-points switch and whether he was asked to allow rest alerts | The man | **No** (proposed) |
 
 ### Rules that follow from decisions
 

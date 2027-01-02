@@ -1,0 +1,6 @@
+{
+  "row": "An optional or extra activity on a rest day",
+  "change": "Train keeps the same Rest day label in Your week after the optional workout is finished today. Today's card opens the saved workout. On a later day the week row shows its saved title and opens its summary.",
+  "evidence": "mobile/lib/src/features/workout/presentation/train_page.dart and mobile/test/features/workout/rest_day_workout_test.dart. The new Windows widget regression reproduced the wrong title and passed after the fix. It checks the accessible label, absent tap and mark, and summary links on both days. All 99 focused Windows Train tests passed. All three original Android restart steps passed on the combined API 36 preview. The test scrolls the card back into view after inspecting Saturday and verifies it can be tapped. All saved set and locked summary assertions remain.",
+  "next": "Repeat on iOS and physical devices. The separate rest-day note still needs its storage decision."
+}

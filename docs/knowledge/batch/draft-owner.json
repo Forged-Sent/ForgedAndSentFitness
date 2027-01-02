@@ -1,0 +1,6 @@
+{
+  "row": "S2 Private journal",
+  "change": "Write it down resets when its local store changes. Pending saves and retained controls cannot change the replacement draft.",
+  "evidence": "write_it_down_test.dart covers delayed success and failure in a replacement store and existing same-store retry behavior.",
+  "next": "Physical-device behavior remains unverified."
+}

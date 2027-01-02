@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -19,11 +20,14 @@ import '../../../design/fs_tokens.dart';
 import '../../../design/fs_typography.dart';
 import '../../devotional/domain/devotional.dart';
 import '../../devotional/presentation/verse_in_two_translations.dart';
+import '../../settings/application/preview_points_provider.dart';
 import '../domain/completion_event.dart';
 import '../domain/day_box.dart';
 import '../domain/first_orders.dart';
 import 'full_day_dialog.dart';
+import 'personal_habits_model.dart';
 import 'today_view_model.dart';
+import 'your_two_card.dart';
 
 /// What every screen says where nothing is kept after the app closes: the
 /// web preview, or a phone whose storage could not be opened.
@@ -94,6 +98,19 @@ class _TodayPageState extends ConsumerState<TodayPage> {
   /// false while another tab is open, or a page or a dialog over this one.
   /// Either change builds the page again.
   bool _onScreen = false;
+  final _scroll = ScrollController();
+  final _pointers = <int>{};
+  FocusNode? _rolloverFocus;
+  FocusNode? _rolloverFallbackFocus;
+  double? _rolloverOffset;
+  LocalStore? _rolloverStore;
+  LocalDate? _rolloverDate;
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
 
   /// Shows the full-day dialog, once a day, while he is looking at Today: he
   /// checks the last box on another page, the reading or a workout, and the
@@ -193,10 +210,17 @@ class _TodayPageState extends ConsumerState<TodayPage> {
       _fullDaysOn.clear();
       _fullDayOffer = null;
       _anotherFullDay = false;
+      _rolloverFocus = null;
+      _rolloverOffset = null;
+      _rolloverStore = null;
+      _rolloverDate = null;
     });
     final today = ref.watch(todayDateProvider);
     final store = ref.watch(localStoreProvider);
     final state = ref.watch(todayViewModelProvider);
+    final habitsModel = ref.watch(personalHabitsModelProvider);
+    final habitState = ref.watch(personalHabitsProvider(habitsModel));
+    final habits = habitState.hasError ? null : habitState.value;
     final wasOnScreen = _onScreen;
     _onScreen =
         TickerMode.valuesOf(context).enabled &&
@@ -207,22 +231,85 @@ class _TodayPageState extends ConsumerState<TodayPage> {
         ref.read(todayViewModelProvider.notifier).askAgainForFirstOrders();
       });
     }
-    // While a new value is on its way (a box was just checked, or midnight
-    // passed) the last one stays on screen instead of a loading card, and
-    // under its own date: yesterday's checks never stand under the new one.
-    // The page then turns to the new day as a whole, where he was on it. If
-    // the new day cannot be read, nothing of yesterday stays.
+    // Retain a same-day view during refresh; on a day change show loading
+    // until the new program and the personal counts share the same date.
     final failed = !state.isLoading && state.hasError;
     final last = state.value;
-    final view =
-        last != null &&
-            last.belongsTo(store) &&
-            (last.date == today || !state.hasError)
+    final view = last != null && last.belongsTo(store) && last.date == today
         ? last
         : null;
+    final held =
+        view == null &&
+        state.isLoading &&
+        last != null &&
+        last.belongsTo(store) &&
+        last.date != today;
+    final snapshot = view ?? (held ? last : null);
+    if (held && _rolloverDate != today) {
+      _rolloverDate = today;
+      _rolloverStore = store;
+      _rolloverOffset = _scroll.hasClients ? _scroll.offset : null;
+      final focused = FocusManager.instance.primaryFocus;
+      final focusContext = focused?.context;
+      _rolloverFocus =
+          _onScreen &&
+              focusContext != null &&
+              focusContext.findAncestorWidgetOfExactType<TodayPage>() != null
+          ? focused
+          : null;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted &&
+            _rolloverDate == today &&
+            identical(_rolloverStore, store)) {
+          _rolloverFallbackFocus = FocusManager.instance.primaryFocus;
+        }
+      });
+      for (final pointer in _pointers.toList()) {
+        GestureBinding.instance.cancelPointer(pointer);
+      }
+    }
+    if (view != null &&
+        _rolloverDate == today &&
+        identical(_rolloverStore, store)) {
+      final offset = _rolloverOffset;
+      final focus = _rolloverFocus;
+      final fallbackFocus = _rolloverFallbackFocus;
+      _rolloverFallbackFocus = null;
+      _rolloverDate = null;
+      _rolloverStore = null;
+      _rolloverOffset = null;
+      _rolloverFocus = null;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted ||
+            !_onScreen ||
+            !identical(store, ref.read(localStoreProvider)) ||
+            ref.read(todayDateProvider) != today ||
+            !identical(view, ref.read(todayViewModelProvider).value))
+          return;
+        if (offset != null && _scroll.hasClients) {
+          _scroll.jumpTo(offset.clamp(0.0, _scroll.position.maxScrollExtent));
+        }
+        if (focus != null &&
+            focus.context != null &&
+            focus.canRequestFocus &&
+            (identical(FocusManager.instance.primaryFocus, fallbackFocus) ||
+                identical(FocusManager.instance.primaryFocus, focus) ||
+                focus.ancestors.contains(FocusManager.instance.primaryFocus))) {
+          focus.requestFocus();
+        }
+      });
+    }
+    if (failed) {
+      _rolloverDate = null;
+      _rolloverStore = null;
+      _rolloverFocus = null;
+      _rolloverOffset = null;
+    }
+
     bool isCurrentView(TodayView shown) =>
         mounted &&
         shown.belongsTo(ref.read(localStoreProvider)) &&
+        shown.date == ref.read(todayDateProvider) &&
         identical(shown, ref.read(todayViewModelProvider).value);
 
     void openBox(TodayView shown, VoidCallback open) {
@@ -244,88 +331,164 @@ class _TodayPageState extends ConsumerState<TodayPage> {
       });
     }
 
-    return ListView(
-      padding: EdgeInsets.zero,
-      children: <Widget>[
-        FsHeroHeader(
-          large: true,
-          kicker: heroDateLine(date),
-          note: view == null ? null : streakLine(view.streakDays),
-          title: 'Today’s Mission',
-          subtitle: view?.missionLine,
-          actions: <FsHeroAction>[
-            const FsHeroAction(
-              FsHeroActionKind.search,
-              label: 'Search how the app works',
-            ),
-            const FsHeroAction(
-              FsHeroActionKind.help,
-              label: 'How this page works',
-            ),
-            FsHeroAction(
-              FsHeroActionKind.journal,
-              label: 'New journal entry',
-              onPressed: widget.onNewJournalEntry,
-            ),
-            const FsHeroAction(FsHeroActionKind.tags, label: 'Tags'),
-            FsHeroAction(
-              FsHeroActionKind.profile,
-              label: 'Settings',
-              onPressed: widget.onOpenSettings,
-            ),
-          ],
-        ),
-        if (view != null) _ProgressPanel(view: view),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            FsSpacing.page,
-            FsSpacing.block,
-            FsSpacing.page,
-            FsSpacing.pageBottom,
+    return Listener(
+      onPointerDown: (event) {
+        if (_rolloverDate != null) {
+          _rolloverFocus = null;
+          _rolloverOffset = null;
+        }
+        _pointers.add(event.pointer);
+      },
+      onPointerUp: (event) => _pointers.remove(event.pointer),
+      onPointerCancel: (event) => _pointers.remove(event.pointer),
+      child: ListView(
+        controller: _scroll,
+        padding: EdgeInsets.zero,
+        children: <Widget>[
+          FsHeroHeader(
+            large: true,
+            kicker: heroDateLine(date),
+            note: view == null ? null : streakLine(view.streakDays),
+            title: 'Today’s Mission',
+            subtitle: view?.missionLine,
+            actions: <FsHeroAction>[
+              const FsHeroAction(
+                FsHeroActionKind.search,
+                label: 'Search how the app works',
+              ),
+              const FsHeroAction(
+                FsHeroActionKind.help,
+                label: 'How this page works',
+              ),
+              FsHeroAction(
+                FsHeroActionKind.journal,
+                label: 'New journal entry',
+                onPressed: widget.onNewJournalEntry,
+              ),
+              const FsHeroAction(FsHeroActionKind.tags, label: 'Tags'),
+              FsHeroAction(
+                FsHeroActionKind.profile,
+                label: 'Settings',
+                onPressed: widget.onOpenSettings,
+              ),
+            ],
           ),
-          child: view != null
-              ? Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: <Widget>[
-                    if (view.graceVerse case final verse?) ...<Widget>[
-                      // A new day's card is a new one: its verse opens in
-                      // the BSB again.
-                      KeyedSubtree(
-                        key: ValueKey<LocalDate>(view.date),
-                        child: _GraceCard(verse: verse),
-                      ),
-                      const SizedBox(height: FsSpacing.block),
-                    ],
-                    if (view.firstOrders.isNotEmpty) ...<Widget>[
-                      _FirstOrdersCard(
-                        key: ObjectKey(store),
-                        steps: view.firstOrders,
-                        onOpenDevotional: () =>
-                            openBox(view, widget.onOpenDevotional),
-                        onOpenTrain: () => openBox(view, widget.onOpenTrain),
-                        onClose: () async {
-                          if (!isCurrentView(view)) return true;
-                          return ref
-                              .read(todayViewModelProvider.notifier)
-                              .closeFirstOrders(store);
-                        },
-                      ),
-                      const SizedBox(height: FsSpacing.block),
-                    ],
-                    _BoxesCard(
-                      view: view,
-                      onOpenDevotional: () =>
-                          openBox(view, widget.onOpenDevotional),
-                      onOpenTrain: () => openBox(view, widget.onOpenTrain),
-                    ),
-                  ],
-                )
-              : failed
-              ? _LoadFailedCard(onRetry: retry)
-              : const _LoadingCard(),
-        ),
-      ],
+          if (snapshot != null)
+            Visibility(
+              visible: !held,
+              maintainState: true,
+              child: _ProgressPanel(
+                view: snapshot,
+                personalDone: habits?.checkedOn(snapshot.date) ?? 0,
+                personalTotal: habits?.count ?? 0,
+                habitsUnavailable: habitState.hasError,
+              ),
+            ),
+          _KeepTodayContent(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(
+                FsSpacing.page,
+                FsSpacing.block,
+                FsSpacing.page,
+                FsSpacing.pageBottom,
+              ),
+              child: snapshot != null
+                  ? Stack(
+                      children: [
+                        Visibility(
+                          visible: !held,
+                          maintainState: true,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: <Widget>[
+                              if (snapshot.graceVerse
+                                  case final verse?) ...<Widget>[
+                                // A new day's card is a new one: its verse opens in
+                                // the BSB again.
+                                KeyedSubtree(
+                                  key: ValueKey<LocalDate>(snapshot.date),
+                                  child: _GraceCard(verse: verse),
+                                ),
+                                const SizedBox(height: FsSpacing.block),
+                              ],
+                              if (snapshot.firstOrders.isNotEmpty) ...<Widget>[
+                                _FirstOrdersCard(
+                                  key: ObjectKey(store),
+                                  steps: snapshot.firstOrders,
+                                  onOpenDevotional: () => openBox(
+                                    snapshot,
+                                    widget.onOpenDevotional,
+                                  ),
+                                  onOpenTrain: () =>
+                                      openBox(snapshot, widget.onOpenTrain),
+                                  onClose: () async {
+                                    if (!isCurrentView(snapshot)) return true;
+                                    return ref
+                                        .read(todayViewModelProvider.notifier)
+                                        .closeFirstOrders(store);
+                                  },
+                                ),
+                                const SizedBox(height: FsSpacing.block),
+                              ],
+                              _BoxesCard(
+                                view: snapshot,
+                                onOpenDevotional: () =>
+                                    openBox(snapshot, widget.onOpenDevotional),
+                                onOpenTrain: () =>
+                                    openBox(snapshot, widget.onOpenTrain),
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (held) const _LoadingCard(),
+                      ],
+                    )
+                  : failed
+                  ? _LoadFailedCard(onRetry: retry)
+                  : const _LoadingCard(),
+            ),
+          ),
+          // Retain the day-change notice while the new program is loading.
+          // Hidden habit controls must also leave keyboard traversal.
+          Visibility(
+            key: ObjectKey(habitsModel),
+            visible: view != null,
+            maintainState: true,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(
+                FsSpacing.page,
+                0,
+                FsSpacing.page,
+                FsSpacing.pageBottom,
+              ),
+              child: YourTwoCard(
+                key: ObjectKey(habitsModel),
+                day: date,
+                model: habitsModel,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
+  }
+}
+
+class _KeepTodayContent extends StatefulWidget {
+  const _KeepTodayContent({required this.child});
+  final Widget child;
+  @override
+  State<_KeepTodayContent> createState() => _KeepTodayContentState();
+}
+
+class _KeepTodayContentState extends State<_KeepTodayContent>
+    with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    return widget.child;
   }
 }
 
@@ -333,12 +496,22 @@ class _TodayPageState extends ConsumerState<TodayPage> {
 /// boxes and the streak. The prototype's `.ready`, without its week-points
 /// line: the app computes no totals (decision Q5).
 class _ProgressPanel extends StatelessWidget {
-  const _ProgressPanel({required this.view});
+  const _ProgressPanel({
+    required this.view,
+    required this.personalDone,
+    required this.personalTotal,
+    required this.habitsUnavailable,
+  });
 
   final TodayView view;
+  final int personalDone;
+  final int personalTotal;
+  final bool habitsUnavailable;
 
   @override
   Widget build(BuildContext context) {
+    final ringDone = view.doneCount + personalDone;
+    final ringTotal = view.total + personalTotal;
     final rows = <(String, String)>[
       for (final category in BoxCategory.values)
         (
@@ -359,11 +532,13 @@ class _ProgressPanel extends StatelessWidget {
         child: Row(
           children: <Widget>[
             FsProgressRing(
-              done: view.doneCount,
-              total: view.total,
-              caption: 'Boxes',
-              semanticLabel:
-                  '${view.doneCount} of ${view.total} boxes done today',
+              done: ringDone,
+              total: ringTotal,
+              caption: habitsUnavailable ? 'Program' : 'Boxes',
+              semanticLabel: habitsUnavailable
+                  ? '$ringDone of $ringTotal program boxes done today. '
+                        'Habits unavailable.'
+                  : '$ringDone of $ringTotal boxes done today',
             ),
             const SizedBox(width: 16),
             Expanded(
@@ -522,7 +697,7 @@ class _FirstOrdersCardState extends State<_FirstOrdersCard> {
   }
 }
 
-class _BoxesCard extends StatelessWidget {
+class _BoxesCard extends ConsumerWidget {
   const _BoxesCard({
     required this.view,
     required this.onOpenDevotional,
@@ -534,7 +709,13 @@ class _BoxesCard extends StatelessWidget {
   final VoidCallback onOpenTrain;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final store = ref.watch(localStoreProvider);
+    final preference = ref.watch(previewPointsProvider(store));
+    final showPoints =
+        !preference.isLoading &&
+        !preference.hasError &&
+        preference.value == true;
     final colors = FsColors.of(context);
     final reading = view.reading;
 
@@ -560,7 +741,7 @@ class _BoxesCard extends StatelessWidget {
             ),
             const SizedBox(height: FsSectionSpacing.rows),
           ],
-          if (view.showPreviewPoints) ...<Widget>[
+          if (showPoints) ...<Widget>[
             FsLabelCaps(
               previewPointsNotice,
               style: FsText.kicker,
@@ -570,7 +751,7 @@ class _BoxesCard extends StatelessWidget {
           ],
           for (var i = 0; i < view.boxes.length; i++) ...<Widget>[
             if (i > 0) const SizedBox(height: FsSectionSpacing.rows),
-            _row(view.boxes[i], reading?.reference),
+            _row(view.boxes[i], reading?.reference, showPoints),
           ],
           if (view.fullDay) ...<Widget>[
             const SizedBox(height: FsSectionSpacing.rows),
@@ -585,11 +766,9 @@ class _BoxesCard extends StatelessWidget {
     );
   }
 
-  Widget _row(BoxView boxView, String? reference) {
+  Widget _row(BoxView boxView, String? reference, bool showPoints) {
     final box = boxView.box;
-    final points = view.showPreviewPoints
-        ? pointsLabel(box.previewPoints)
-        : null;
+    final points = showPoints ? pointsLabel(box.previewPoints) : null;
     if (!box.active) {
       return FsBoxRow(
         key: ValueKey<String>('fs-box-${box.id}'),

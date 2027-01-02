@@ -345,6 +345,7 @@ void main() {
       await pumpOn(tester, sunday);
       await completeDevotional(tester);
       await tapVisible(tester, _close);
+      await scrollTodayToTop(tester);
       expect(find.text('1/6'), findsOneWidget);
       expect(find.text('1 DAY'), findsOneWidget);
     });
