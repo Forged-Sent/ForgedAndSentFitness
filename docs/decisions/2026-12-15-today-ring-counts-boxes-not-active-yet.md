@@ -13,21 +13,25 @@ atlas_item: today-ring-not-active
 
 ## Question
 
-Today lists seven boxes. Two can be checked, the devotional and the workout; the other five say "Not active yet". The ring and the tally count all seven, less the Workout box on a rest day, so the best a man can reach today is "2/7". Record `2026-12-06-today-mission-complete` (choice A, decided on 2026-12-26) was written as if the ring counted only the boxes that are active, and marks a full day when every active box is checked. Built as it says, Today says "Every box checked today." beside a ring that reads "2/7". While some boxes are not active yet, what does the ring count?
+Today lists seven program boxes. Two can be checked on a lifting day, the devotional and the workout. The other five say "Not active yet". The ring counts all seven program boxes on a lifting day and leaves out Workout on a rest day.
 
-- **A.** The ring counts only the boxes he can check that day, so a full day reads "2/2". Claude's pick.
-- **B.** The ring goes on counting all seven, and a full day is still marked when every active box is checked.
-- **C.** The ring goes on counting all seven, and no day is marked full until all seven are active.
+All examples below assume no named personal habits unless stated otherwise. Under [Today-Q9 A](2026-12-06-today-your-two-habits.md), each named habit adds one to the personal ring total and each checked habit adds one to the completed count. This stays the same in all three choices. Personal habits have no effect on whether the app marks a full day.
 
-**Why A:** the ring and the words under it then say the same thing, and he is never shown five boxes he cannot do as undone.
+On a lifting day without named habits the current maximum is "2/7". Record `2026-12-06-today-mission-complete` (choice A, decided on 2026-12-26) was written as if the ring counted only the boxes that are active, and marks a full day when every active box is checked. Built as it says, Today says "Every box checked today." beside a ring that reads "2/7". While some boxes are not active yet, what does the ring count?
+
+- **A.** Count active program boxes and named habits. Checking both active boxes gives "2/2" without habits. With two named habits the ring reads "2/4" until he also checks them, then "4/4". Claude's pick.
+- **B.** Keep all seven program boxes on a lifting day, plus named habits. Mark a full day when every active program box is checked.
+- **C.** Keep the same count as B, including named habits. Wait until all seven program boxes are active before marking a day full.
+
+**Why A:** the ring would stop showing five unavailable program boxes as undone. If he has unchecked personal habits, the app could still mark his program day full before the ring fills.
 
 **A in full.** What he sees: "0/2" on a lifting day and "0/1" on a rest day, with Spirit, Body and Brotherhood counted the same way; a group with no active box reads "0 of 0" or is left out. To build: one rule in the counts, their tests, and the golden images of Today remade. Makes harder later: each box that becomes active moves the total, so a man's ring grows over the pilot. It changes the approved Today (FNS-002), which shows seven. No privacy, safety, scoring or licence consequence.
 
-**Pros of A:** The ring and the full-day line agree · He can fill the ring.
+**Pros of A:** He can fill the ring by completing his active program boxes and named habits.
 
 **Cons of A:** Changes the approved ring and its pictures · The total grows as boxes become active.
 
-**B in full.** What he sees: the ring as it is, at most "2/7", and on a full day "Every box checked today." under the boxes, with the dialog once. To build: nothing more; the app does this now. Makes harder later: nothing. No privacy, safety, scoring or licence consequence.
+**B in full.** What he sees: the ring as it is, at most "2/7" on a lifting day without named habits or "4/9" with two, and on a full day "Every box checked today." under the boxes, with the dialog once. To build: nothing more; the app does this now. Makes harder later: nothing. No privacy, safety, scoring or licence consequence.
 
 **Pros of B:** Nothing approved changes · Already built this way.
 
