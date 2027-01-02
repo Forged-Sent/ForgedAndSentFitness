@@ -32,12 +32,14 @@ import '../../journal/presentation/journal_view_model.dart'
 import '../../journal/presentation/write_it_down.dart' show WriteItDownText;
 import '../../today/presentation/today_page.dart' show notSavedNotice;
 import '../application/rest_alert_keeper.dart';
+import '../data/coach_brief.dart';
 import '../data/workout_alternates.dart';
 import '../data/workout_library.dart';
 import '../domain/exercise_order.dart';
 import '../domain/prescription.dart';
 import '../domain/workout_session.dart';
 import '../domain/workout_swap.dart';
+import 'gym_basics_sheet.dart' show WorkoutBriefButton, showWorkoutBrief;
 import 'swap_dialog.dart';
 import 'workout_prayer_dialog.dart';
 import 'workout_save_barrier.dart';
@@ -99,12 +101,19 @@ String _restChange(SessionExercise exercise) => 'rest:${exercise.id}';
 /// The rows of "Go to lift" under an optional search by name or by exact
 /// lift number. What is typed lives only as long as the dialog does.
 class _LiftSearch extends StatefulWidget {
-  const _LiftSearch({required this.lifts, required this.rowBuilder});
+  const _LiftSearch({
+    required this.lifts,
+    required this.canInteract,
+    required this.canSelect,
+    required this.rowBuilder,
+  });
 
   final List<SessionExercise> lifts;
+  final bool Function() canInteract;
+  final bool Function(String id, bool unfinishedOnly) canSelect;
 
   /// The row of the lift at this index of [lifts], filtered or not.
-  final Widget Function(int index) rowBuilder;
+  final Widget Function(int index, bool Function() stillVisible) rowBuilder;
 
   @override
   State<_LiftSearch> createState() => _LiftSearchState();
@@ -112,6 +121,35 @@ class _LiftSearch extends StatefulWidget {
 
 class _LiftSearchState extends State<_LiftSearch> {
   final TextEditingController _search = TextEditingController();
+  bool _unfinishedOnly = false;
+
+  bool get _active =>
+      mounted &&
+      ModalRoute.isCurrentOf(context) == true &&
+      widget.canInteract();
+
+  bool _matches(SessionExercise lift, int index) {
+    final query = _search.text.trim().toLowerCase();
+    final searched =
+        query.isEmpty ||
+        query == '${index + 1}' ||
+        lift.name.toLowerCase().contains(query);
+    return searched &&
+        (!_unfinishedOnly || lift.sets.any((set) => !lift.isLogged(set)));
+  }
+
+  bool _canSelect(String id) {
+    if (!_active) return false;
+    final index = widget.lifts.indexWhere((lift) => lift.id == id);
+    return index >= 0 &&
+        _matches(widget.lifts[index], index) &&
+        widget.canSelect(id, _unfinishedOnly);
+  }
+
+  Widget _row(int index) {
+    final id = widget.lifts[index].id;
+    return widget.rowBuilder(index, () => _canSelect(id));
+  }
 
   @override
   void dispose() {
@@ -123,13 +161,20 @@ class _LiftSearchState extends State<_LiftSearch> {
   Widget build(BuildContext context) {
     final colors = FsColors.of(context);
     final style = FsText.bodySmall.copyWith(color: colors.text);
+    // The chip's built-in check takes the label's full height as its width.
+    // With wrapped text that leaves too little room for the words.
+    final large = MediaQuery.textScalerOf(context).scale(10) > 13;
+    final label = Text(
+      'Unfinished only',
+      softWrap: true,
+      maxLines: 3,
+      overflow: TextOverflow.clip,
+      style: _unfinishedOnly ? style.copyWith(color: colors.onAccent) : style,
+    );
     final query = _search.text.trim().toLowerCase();
     final matches = <int>[
       for (var i = 0; i < widget.lifts.length; i++)
-        if (query.isEmpty ||
-            query == '${i + 1}' ||
-            widget.lifts[i].name.toLowerCase().contains(query))
-          i,
+        if (_matches(widget.lifts[i], i)) i,
     ];
     OutlineInputBorder border(Color color, double width) => OutlineInputBorder(
       borderRadius: BorderRadius.circular(FsRadius.base),
@@ -164,9 +209,35 @@ class _LiftSearchState extends State<_LiftSearch> {
                   enabledBorder: border(colors.hairline, 1),
                   focusedBorder: border(colors.accent, 2),
                 ),
-                onChanged: (_) => setState(() {}),
+                onChanged: (_) {
+                  if (_active) setState(() {});
+                },
               ),
             ],
+          ),
+        ),
+        const SizedBox(height: 8),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: FilterChip(
+            key: const ValueKey<String>('fs-lift-unfinished'),
+            showCheckmark: !large,
+            label: large && _unfinishedOnly
+                ? Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      FsCheckMark(color: colors.onAccent, size: 20),
+                      const SizedBox(width: 4),
+                      Flexible(child: label),
+                    ],
+                  )
+                : label,
+            selectedColor: colors.accent,
+            checkmarkColor: colors.onAccent,
+            selected: _unfinishedOnly,
+            onSelected: (value) {
+              if (_active) setState(() => _unfinishedOnly = value);
+            },
           ),
         ),
         if (_search.text.isNotEmpty)
@@ -175,19 +246,28 @@ class _LiftSearchState extends State<_LiftSearch> {
             child: FsButton.ghost(
               key: const ValueKey<String>('fs-lift-search-clear'),
               label: 'Clear search',
-              onPressed: () => setState(_search.clear),
+              onPressed: () {
+                if (_active) setState(_search.clear);
+              },
             ),
           ),
         const SizedBox(height: 8),
-        if (matches.isEmpty && query.isNotEmpty)
+        if (matches.isEmpty && (query.isNotEmpty || _unfinishedOnly))
           Semantics(
             liveRegion: true,
             child: Text(
-              'No lifts match. Clear the search to see every lift.',
+              _unfinishedOnly
+                  ? query.isEmpty
+                        ? 'All lifts are logged.'
+                        : 'No unfinished lifts match. Clear the search or show all lifts.'
+                  : 'No lifts match. Clear the search to see every lift.',
               style: style,
             ),
           ),
-        for (final i in matches) widget.rowBuilder(i),
+        for (final i in matches) ...[
+          if (i != matches.first) const SizedBox(height: 6),
+          _row(i),
+        ],
       ],
     );
   }
@@ -272,6 +352,16 @@ class FinishNowRequest {
     return _belongsTo(store);
   }
 }
+
+/// What a 'Workout brief' button was drawn for. A tap opens the brief only
+/// while the page still shows exactly this.
+typedef _BriefAt = ({
+  LocalStore store,
+  LocalDate day,
+  String? sessionId,
+  int planDay,
+  CoachBrief brief,
+});
 
 /// One day's workout: the plan before it is started, the set rows while it
 /// is in progress, and a locked summary once it is finished. The
@@ -366,6 +456,28 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
       state.isLoading || state.hasError ? null : state.asData?.value;
 
   bool _busy = false;
+
+  /// What the page now offers a brief for, or null.
+  _BriefAt? _briefAt;
+
+  // A sheet on the root navigator can outlive the workout that opened it.
+  _BriefAt? _reading;
+  ModalRoute<void>? _briefRoute;
+
+  void _retireBrief() {
+    _reading = null;
+    final route = _briefRoute;
+    _briefRoute = null;
+    if (route != null) _removeBrief(route);
+  }
+
+  void _removeBrief(ModalRoute<void> route) {
+    WidgetsBinding.instance
+      ..addPostFrameCallback((_) {
+        if (route.isActive) route.navigator?.removeRoute(route);
+      })
+      ..ensureVisualUpdate();
+  }
 
   /// The summary says that an entry about the workout was saved. Said until
   /// he goes to another tab or page: he can delete the entry there.
@@ -652,9 +764,31 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
     if (_pickingLift || !_onScreen || !_canJump(session)) return;
     _pickingLift = true;
     _cancelReveal();
-    FocusManager.instance.primaryFocus?.unfocus();
+    // Dismiss a set's keyboard while keeping a keyboard-focused Go to lift
+    // button available for the navigator to restore on Cancel or Back.
+    if (_typing) FocusManager.instance.primaryFocus?.unfocus();
     final store = widget.store;
     final provider = workoutViewModelProvider(_key);
+    // New controls such as Clear search belong before the results, even if
+    // their focus nodes were created later.
+    final traversal = ReadingOrderTraversalPolicy(
+      requestFocusCallback:
+          (node, {alignmentPolicy, alignment, duration, curve}) {
+            final target = node.context;
+            if (target == null) return;
+            node.requestFocus();
+            // Search results can move either way. On a wrap the next control
+            // is at the opposite end of the dialog from the direction of Tab.
+            Scrollable.ensureVisible(
+              target,
+              alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+            );
+            Scrollable.ensureVisible(
+              target,
+              alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+            );
+          },
+    );
     int? selectedAt;
     final target = await showFsDialog<_WorkoutTarget>(
       context,
@@ -700,7 +834,7 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
             builder: (context, _) {
               final lifts = _writes.inOrderAsked(current!).exercises;
               // The dialog scrolls in the room the search keyboard leaves.
-              return Padding(
+              final content = Padding(
                 padding: EdgeInsets.only(
                   bottom: MediaQuery.viewInsetsOf(dialog).bottom,
                 ),
@@ -717,32 +851,72 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
                     ),
                     _LiftSearch(
                       lifts: lifts,
-                      rowBuilder: (i) => FsChevronRow(
+                      canInteract: () =>
+                          _pickingLift &&
+                          _canJump(session) &&
+                          TickerMode.valuesOf(this.context).enabled,
+                      canSelect: (id, unfinishedOnly) {
+                        if (!_pickingLift ||
+                            !_canJump(session) ||
+                            !TickerMode.valuesOf(this.context).enabled) {
+                          return false;
+                        }
+                        final latest = _orderSession;
+                        if (latest == null || latest.id != session.id) {
+                          return false;
+                        }
+                        for (final lift in latest.exercises) {
+                          if (lift.id == id) {
+                            return !unfinishedOnly ||
+                                lift.sets.any((set) => !lift.isLogged(set));
+                          }
+                        }
+                        return false;
+                      },
+                      rowBuilder: (i, stillVisible) => FsChevronRow(
                         key: ValueKey('fs-jump-lift-${lifts[i].id}'),
                         title: lifts[i].name,
-                        subtitle: 'Lift ${i + 1} of ${lifts.length}',
+                        subtitle:
+                            'Lift ${i + 1} of ${lifts.length} · '
+                            '${lifts[i].sets.where((set) => !lifts[i].isLogged(set)).length} of '
+                            '${lifts[i].sets.length} ${lifts[i].sets.length == 1 ? 'set' : 'sets'} unlogged',
                         mark: FsRowMark.chevron,
-                        onTap: () => answer(
-                          _WorkoutTarget(
-                            lifts[i].id,
-                            destination: _Destination.lift,
-                          ),
-                        ),
+                        onTap: () {
+                          if (!stillVisible()) return;
+                          answer(
+                            _WorkoutTarget(
+                              lifts[i].id,
+                              destination: _Destination.lift,
+                            ),
+                          );
+                        },
                         action: _canFindRest(lifts[i])
                             ? _FindRest(
                                 exercise: lifts[i],
                                 number: i + 1,
-                                onPressed: () => answer(
-                                  _WorkoutTarget(
-                                    lifts[i].id,
-                                    destination: _Destination.rest,
-                                  ),
-                                ),
+                                onPressed: () {
+                                  if (!stillVisible()) return;
+                                  answer(
+                                    _WorkoutTarget(
+                                      lifts[i].id,
+                                      destination: _Destination.rest,
+                                    ),
+                                  );
+                                },
                               )
                             : null,
                       ),
                     ),
                   ],
+                ),
+              );
+              return FocusTraversalGroup(
+                policy: traversal,
+                child: Focus(
+                  autofocus: true,
+                  skipTraversal: true,
+                  includeSemantics: false,
+                  child: content,
                 ),
               );
             },
@@ -904,6 +1078,7 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
   /// The workout the page showed is gone, and everything the page knew of it
   /// goes with it: another takes its place with nothing of it to say.
   void _releaseSession() {
+    _retireBrief();
     _retireLiftPicker();
     _shown = null;
     _drawn = null;
@@ -1097,6 +1272,7 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
 
   @override
   void dispose() {
+    _retireBrief();
     _retireLiftPicker();
     // What this page said did not save is forgotten as he leaves it. What
     // failed in the moment he left, or while the line that says so was out
@@ -1901,6 +2077,60 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
     WidgetsBinding.instance.addPostFrameCallback(reveal);
   }
 
+  /// True if no route covers this page, in its own navigator or in one
+  /// around it, such as the root navigator's dialogs and sheets.
+  bool get _uncovered {
+    var at = context;
+    while (true) {
+      final route = ModalRoute.of(at);
+      if (route == null) return true;
+      final navigator = route.navigator;
+      if (!route.isCurrent || navigator == null) return false;
+      at = navigator.context;
+    }
+  }
+
+  Future<void> _openBrief(_BriefAt asked) async {
+    if (!mounted || _reading != null || _busy || _briefAt != asked) return;
+    if (!identical(ref.read(localStoreProvider), asked.store)) return;
+    if (!TickerMode.valuesOf(context).enabled || !_uncovered) return;
+    final origin = ModalRoute.of(context);
+    final root = Navigator.of(context, rootNavigator: true);
+    _reading = asked;
+    try {
+      await showWorkoutBrief(
+        context,
+        asked.brief,
+        attach: (route, sheetRef) {
+          // The page may be deactivated but still mounted. Only the
+          // sheet's own ref is safe here, even on the first frame.
+          final store = sheetRef.watch(localStoreProvider);
+          if (!mounted ||
+              !identical(store, asked.store) ||
+              origin?.isActive == false ||
+              (origin?.navigator != root && origin?.isCurrent == false)) {
+            _removeBrief(route);
+            return false;
+          }
+          // A normal pop completes before the closing animation. Keep
+          // its contents until the sheet is off screen.
+          if (!route.isActive) return true;
+          if (_reading != asked) {
+            _removeBrief(route);
+            return false;
+          }
+          _briefRoute = route;
+          return true;
+        },
+      );
+    } finally {
+      if (_reading == asked) {
+        _reading = null;
+        _briefRoute = null;
+      }
+    }
+  }
+
   @override
   void didUpdateWidget(_StoreWorkout oldWidget) {
     super.didUpdateWidget(oldWidget);
@@ -1917,6 +2147,8 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
 
   @override
   Widget build(BuildContext context) {
+    _briefAt = null;
+    final store = ref.watch(localStoreProvider);
     var state = ref.watch(workoutViewModelProvider(_key));
     if (_shown != null && _shownIsGone(state)) {
       // Discarded, on Train: the page shows what the day shows.
@@ -1986,6 +2218,7 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
 
     // Loading, a failed load and a workout not on this phone scroll, as the
     // rest of the page does, so the largest text never cuts them off.
+    if (view == null || view.notFound) _retireBrief();
     if (view == null || (view.notFound && state.hasError)) {
       return SingleChildScrollView(
         child: Column(
@@ -2038,6 +2271,45 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
     final supersetLabels = session?.supersetLabels ?? view.supersetLabels;
     final planDay = view.planDay;
     final workout = planDay?.workout;
+    // From the workout on screen, never from the date. A started one is read
+    // from its own copy.
+    final CoachBrief? brief;
+    if (session != null) {
+      brief = session.finished
+          ? null
+          : coachBriefFor(
+              program: session.program,
+              day: session.planDay,
+              week: session.planWeek,
+              sessionType: session.sessionType,
+            );
+    } else if (planDay != null && planDay.startable && workout != null) {
+      brief = coachBriefFor(
+        program: view.seen?.plan?.program ?? '',
+        day: workout.day,
+        week: workout.week,
+        sessionType: workout.sessionType,
+      );
+    } else {
+      brief = null;
+    }
+    final _BriefAt? briefAt = brief == null
+        ? null
+        : (
+            store: store,
+            day: view.day,
+            sessionId: session?.id,
+            planDay: session?.planDay ?? workout!.day,
+            brief: brief,
+          );
+    _briefAt = briefAt;
+    if (_reading != briefAt ||
+        !_branchActive ||
+        (!_onScreen &&
+            Navigator.of(context) !=
+                Navigator.of(context, rootNavigator: true))) {
+      _retireBrief();
+    }
     final String? meta;
     final String title;
     if (session != null) {
@@ -2258,6 +2530,20 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
         key: ValueKey<String>('fs-workout-row-exercises-gap'),
         height: 12,
       ),
+      if (briefAt != null &&
+          (session == null || blocks.length < 2)) ...<Widget>[
+        Align(
+          key: const ValueKey<String>('fs-workout-row-brief'),
+          alignment: AlignmentDirectional.centerStart,
+          child: WorkoutBriefButton(
+            onPressed: _busy ? null : () => _openBrief(briefAt),
+          ),
+        ),
+        const SizedBox(
+          key: ValueKey<String>('fs-workout-row-brief-gap'),
+          height: 12,
+        ),
+      ],
       if (session == null)
         ..._withSupersets(
           <Widget>[
@@ -2292,21 +2578,32 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
         )
       else ...<Widget>[
         if (blocks.length > 1) ...<Widget>[
-          Align(
+          Wrap(
             key: const ValueKey<String>('fs-workout-row-reorder'),
-            alignment: AlignmentDirectional.centerEnd,
-            child: FsButton.mini(
-              key: ValueKey<String>(
-                reordering ? 'fs-reorder-done' : 'fs-reorder-exercises',
+            alignment: briefAt == null
+                ? WrapAlignment.end
+                : WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 12,
+            runSpacing: 8,
+            children: [
+              if (briefAt != null)
+                WorkoutBriefButton(
+                  onPressed: _busy ? null : () => _openBrief(briefAt),
+                ),
+              FsButton.mini(
+                key: ValueKey<String>(
+                  reordering ? 'fs-reorder-done' : 'fs-reorder-exercises',
+                ),
+                label: reordering ? 'Done' : 'Reorder',
+                semanticLabel: reordering
+                    ? 'Done, back to the sets'
+                    : 'Reorder the exercises',
+                onPressed: _boxesClosed(session) || (!reordering && _setUnsaved)
+                    ? null
+                    : _toggleReorder,
               ),
-              label: reordering ? 'Done' : 'Reorder',
-              semanticLabel: reordering
-                  ? 'Done, back to the sets'
-                  : 'Reorder the exercises',
-              onPressed: _boxesClosed(session) || (!reordering && _setUnsaved)
-                  ? null
-                  : _toggleReorder,
-            ),
+            ],
           ),
           const SizedBox(
             key: ValueKey<String>('fs-workout-row-reorder-gap'),

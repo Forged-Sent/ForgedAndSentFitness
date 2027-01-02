@@ -679,7 +679,10 @@ void main() {
     final go = find.byKey(const ValueKey<String>('fs-go-to-lift'));
     await tapVisible(tester, go);
     final choice = find.byKey(const ValueKey<String>('fs-jump-lift-jump-5'));
-    expect(tester.widget<FsChevronRow>(choice).subtitle, 'Lift 7 of 7');
+    expect(
+      tester.widget<FsChevronRow>(choice).subtitle,
+      'Lift 7 of 7 · 3 of 3 sets unlogged',
+    );
     await tapVisible(tester, choice);
     expect(
       find.byKey(const ValueKey<String>('fs-jump-lift-jump-5')),
@@ -820,7 +823,10 @@ void main() {
 
     await type('bAcK sQ');
     expectRows({0, 2});
-    expect(tester.widget<FsChevronRow>(row(2)).subtitle, 'Lift 3 of 11');
+    expect(
+      tester.widget<FsChevronRow>(row(2)).subtitle,
+      'Lift 3 of 11 · 3 of 3 sets unlogged',
+    );
     await type('1');
     expectRows({0});
     await type('11');
@@ -6674,7 +6680,10 @@ void main() {
             matching: find.byType(FsChevronRow),
           );
           expect(
-            find.descendant(of: row, matching: find.text('Lift 1 of 7')),
+            find.descendant(
+              of: row,
+              matching: find.text('Lift 1 of 7 · 3 of 3 sets unlogged'),
+            ),
             findsOneWidget,
           );
           await tapVisible(tester, find.text('CANCEL'));

@@ -1,0 +1,6 @@
+{
+  "row": "S3 Workout logging",
+  "change": "On an open workout use Go to lift, then Unfinished only, to find lifts with sets still to log. Filtered rows keep their original lift number and any rest shortcut.",
+  "evidence": "mobile/test/features/workout/unfinished_lifts_test.dart covers different set types, live changes, search, stale choices, timer access and clearing the filter on close. No write or stored preference.",
+  "next": "Check the picker on a physical phone with spoken feedback."
+}
