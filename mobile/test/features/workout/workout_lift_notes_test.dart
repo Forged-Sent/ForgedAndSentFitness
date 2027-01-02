@@ -82,6 +82,23 @@ WorkoutSession _otherSession(String id, DateTime at, String owner) {
   );
 }
 
+// Another movement's save can make the database watch repeat an empty
+// result while this lift's Add button is already on screen.
+class _RepeatingEmptyNotes extends TestWorkoutRepository {
+  _RepeatingEmptyNotes(super.days);
+
+  final refresh = StreamController<void>.broadcast(sync: true);
+
+  @override
+  Stream<LiftNote?> watchLiftNoteRevision(
+    String ownerId,
+    String movementId,
+  ) async* {
+    yield null;
+    yield* refresh.stream.map<LiftNote?>((_) => null);
+  }
+}
+
 class _RefusingNotes extends TestWorkoutRepository {
   _RefusingNotes(super.days);
 
@@ -226,6 +243,40 @@ LocalStore _failedNoteStore() {
 }
 
 void main() {
+  testWidgets(
+    'a repeated empty note read keeps the visible Add button usable',
+    (tester) async {
+      final days = TestDayRepository();
+      final workouts = _RepeatingEmptyNotes(days);
+      addTearDown(workouts.refresh.close);
+      final base = testStore(days: days);
+      await pumpApp(
+        tester,
+        store: LocalStore(
+          ownerId: base.ownerId,
+          days: days,
+          journal: base.journal,
+          settings: base.settings,
+          workouts: workouts,
+          close: base.close,
+        ),
+        clock: TestClock(liftingEvening),
+      );
+      await openTodaysWorkout(tester);
+      await startWorkout(tester);
+      final button = _noteButton(1);
+      await showOnWorkoutPage(tester, button);
+      expect(tester.widget<FsButton>(button).onPressed, isNotNull);
+      expect(workouts.refresh.hasListener, isTrue);
+      workouts.refresh.add(null);
+      await tester.pumpAndSettle();
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      expect(_field, findsOneWidget);
+      expect(tester.widget<TextField>(_field).controller!.text, isEmpty);
+    },
+  );
+
   for (final updated in ['', 'Updated reminder']) {
     testWidgets('retired note action cannot reopen stale words after a '
         '${updated.isEmpty ? 'clear' : 'replacement'} on the same row', (

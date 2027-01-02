@@ -322,8 +322,21 @@ class _LiveExercise extends ConsumerWidget {
           ModalRoute.isCurrentOf(context) != true ||
           ModalRoute.isCurrentOf(Navigator.of(context).context) == false ||
           !identical(noteStore, ref.read(localStoreProvider)) ||
-          !identical(note, ref.read(noteProvider)) ||
           !identical(storedOrder, ref.read(orderProvider))) {
+        return false;
+      }
+      // Saving a different lift can repeat the same read without redrawing
+      // this row. A fresh stream wrapper is safe only for the exact same
+      // revision (including no note). A clear leaves a new revision.
+      final latest = ref.read(noteProvider);
+      if (!identical(note, latest) &&
+          (note.isLoading ||
+              latest.isLoading ||
+              note.hasError ||
+              latest.hasError ||
+              !note.hasValue ||
+              !latest.hasValue ||
+              !identical(note.value, latest.value))) {
         return false;
       }
       final session = ref
