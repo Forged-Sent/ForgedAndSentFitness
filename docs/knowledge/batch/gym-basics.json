@@ -1,0 +1,6 @@
+{
+  "row": "Workout area: proposed sections and FNS-020",
+  "change": "Train opens the offline beginner guide from the program notes. Workout-Q13 B chose Coach Gideon and Judges 6:12. The guide offers no calculated weight, score or logging action.",
+  "evidence": "Badge provenance and licence. The reference is the repository’s inline G shield in index.html, GIDEON_BADGE, introduced in f0d169df. The Flutter rendering uses original drawing code for this project and the existing bundled typeface under its recorded OFL. No copied vector path, external artwork or new third-party licence is involved. The wording comes from seed/workout-themes.json, Forged|1, only the beginner paragraphs before the day-specific rest notes. The verse uses the existing Q7 sources and notices. All 160 guide, Train, challenge and large-text checks passed. Both themes were inspected. The dismissal regression failed before the fix and passed after it.",
+  "next": "Verify spoken reading, navigation and text scaling on devices. Keep the remaining workout and exercise guidance separate."
+}

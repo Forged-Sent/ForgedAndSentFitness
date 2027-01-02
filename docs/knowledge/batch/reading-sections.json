@@ -1,0 +1,6 @@
+{
+  "row": "S1 Today and Devotional",
+  "change": "After scrolling to the end of today's reading, choose Revisit a section to focus an existing heading, including Write it down. Keep the translation, unchecked Amen and unsaved draft. No reading history is stored.",
+  "evidence": "mobile/test/features/devotional/reading_sections_test.dart covers the end gate, draft and translation, variable headings, narrow layouts, large text, midnight, store changes, navigation before first layout and both themes. Existing reading, Today and private journal tests still pass.",
+  "next": "Verify section focus and spoken navigation on physical Android and iOS devices."
+}
