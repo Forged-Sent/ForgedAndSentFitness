@@ -56,6 +56,31 @@ class _SlowSessionFeed extends TestWorkoutRepository {
       _lag(super.watchSessionById(sessionId));
 }
 
+class _SlowWorkoutHistory extends TestWorkoutRepository {
+  _SlowWorkoutHistory(super.days);
+
+  final reading = Completer<void>();
+  final releaseHistory = Completer<void>();
+  final historyReturned = Completer<void>();
+
+  @override
+  Future<Map<String, LastTime>> lastTimes(
+    String ownerId, {
+    required LocalDate before,
+    required Iterable<String> movementIds,
+  }) async {
+    if (!reading.isCompleted) reading.complete();
+    await releaseHistory.future;
+    final history = await super.lastTimes(
+      ownerId,
+      before: before,
+      movementIds: movementIds,
+    );
+    if (!historyReturned.isCompleted) historyReturned.complete();
+    return history;
+  }
+}
+
 const LocalDate _monday = LocalDate(2026, 11, 9);
 
 String _text(WidgetTester tester, Finder finder) =>
@@ -4055,6 +4080,97 @@ void main() {
   });
 
   group('last time\'s values (review finding U3)', () {
+    for (final holdHistory in [false, true]) {
+      testWidgets(
+        holdHistory
+            ? 'a late last time read cannot overwrite the replacement store history'
+            : 'last time uses the replacement store for matching workout IDs',
+        (tester) async {
+          final days = TestDayRepository();
+          final base = testStore(days: days);
+          final slow = holdHistory ? _SlowWorkoutHistory(days) : null;
+          final first = slow == null
+              ? base
+              : LocalStore(
+                  ownerId: base.ownerId,
+                  days: days,
+                  workouts: slow,
+                  journal: base.journal,
+                  settings: base.settings,
+                  close: base.close,
+                );
+          final second = testStore();
+          await tester.runAsync(() async {
+            for (final (store, weight, reps) in [
+              (first, 135.0, 5),
+              (second, 95.0, 8),
+            ]) {
+              final workouts = store.workouts;
+              await workouts.seedSession(
+                newSession(
+                  'same',
+                  liftingEvening,
+                  owner: store.ownerId,
+                  exercises: [
+                    exercise('current', position: 0, movementId: 'Back Squat'),
+                  ],
+                ),
+              );
+              await workouts.seedSession(
+                newSession(
+                  'earlier',
+                  DateTime(2026, 11, 4, 18),
+                  owner: store.ownerId,
+                  exercises: [
+                    exercise('prior', position: 0, movementId: 'Back Squat'),
+                  ],
+                ),
+              );
+              await workouts.setReps('prior-s0', reps);
+              await workouts.setWeight('prior-s0', weight);
+            }
+          });
+
+          await pumpApp(tester, store: first, clock: TestClock(liftingEvening));
+          await openTodaysWorkout(tester);
+          final last = find.byKey(const ValueKey('fs-last-0-0'));
+          if (slow == null) {
+            expect(_text(tester, last), '135×5');
+          } else {
+            expect(slow.reading.isCompleted, isTrue);
+            expect(last, findsNothing);
+          }
+          final page = tester.element(find.byType(WorkoutPage));
+          final container = ProviderScope.containerOf(page, listen: false);
+          final scope = tester.widget<ProviderScope>(
+            find.byType(ProviderScope),
+          );
+          final model = workoutViewModelProvider(const WorkoutKey(_monday));
+          // Keep the provider observed while the store-keyed page remounts.
+          final subscription = container.listen(model, (_, _) {});
+          addTearDown(subscription.close);
+          final notifier = container.read(model.notifier);
+          container.updateOverrides([
+            localStoreProvider.overrideWithValue(second),
+            ...scope.overrides.skip(1),
+          ]);
+          await tester.pumpAndSettle();
+          expect(container.read(model.notifier), same(notifier));
+          expect(_text(tester, last), '95×8');
+
+          if (slow != null) {
+            slow.releaseHistory.complete();
+            await tester.pumpAndSettle();
+            expect(slow.historyReturned.isCompleted, isTrue);
+            expect(_text(tester, last), '95×8');
+            container.invalidate(model);
+            await tester.pumpAndSettle();
+            expect(_text(tester, last), '95×8');
+          }
+        },
+      );
+    }
+
     testWidgets('stand beside each set, found by movement, not by position', (
       tester,
     ) async {

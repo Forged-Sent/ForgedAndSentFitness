@@ -816,10 +816,14 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
   /// page or on two openings of it, while a change is still waiting.
   Map<String, _TimerWrites> get _rest => _writes._rests;
 
-  /// What [_lastTimes] was looked up for: the session and its movements. A
-  /// swap puts another movement in, whose last time is then its own.
-  String? _lastTimesFor;
-  Map<String, LastTime> _lastTimes = const <String, LastTime>{};
+  /// History belongs to one open store, session and set of movements.
+  /// The same IDs can appear in a replacement store.
+  ({
+    LocalStore store,
+    String sessionAndMovements,
+    Map<String, LastTime> values,
+  })?
+  _lastTimes;
 
   /// Build and optimistic updates must always read the same workout.
   StreamProvider<WorkoutSession?> get _selectedSession {
@@ -829,17 +833,26 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
 
   @override
   Future<WorkoutView> build() async {
-    final writes = _writes = ref.watch(workoutWritesProvider);
-    writes.orders.addListener(_orderChanged);
-    ref.onDispose(() => writes.orders.removeListener(_orderChanged));
-    _alerts = ref.watch(restAlertKeeperProvider);
-    final today = ref.watch(todayDateProvider);
-    final store = ref.watch(localStoreProvider);
+    final buildRef = ref;
+    final writes = _writes = buildRef.watch(workoutWritesProvider);
+    _alerts = buildRef.watch(restAlertKeeperProvider);
+    final today = buildRef.watch(todayDateProvider);
+    final store = buildRef.watch(localStoreProvider);
+    if (!identical(_lastTimes?.store, store)) _lastTimes = null;
+
+    bool currentStore() =>
+        buildRef.mounted && identical(buildRef.read(localStoreProvider), store);
+    void orderChanged() {
+      if (currentStore()) _orderChanged(writes);
+    }
+
+    writes.orders.addListener(orderChanged);
+    buildRef.onDispose(() => writes.orders.removeListener(orderChanged));
     // The stored session comes first. A started workout holds its own copy
     // of what the plan prescribed, so it is drawn from that copy alone and
     // opens even when the plan or the program cannot be read.
     final id = key.sessionId;
-    final session = await ref.watch(_selectedSession.future);
+    final session = await buildRef.watch(_selectedSession.future);
     // A workout asked for by its id is shown only if it is this owner's and
     // of this page's day. Otherwise the page says it is not on this phone,
     // and shows no other workout under that link (F39's fix, D12).
@@ -859,34 +872,49 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
       );
     }
     if (session != null) {
-      final lastTimesFor = <String>[
+      final sessionAndMovements = <String>[
         session.id,
         for (final exercise in session.exercises) exercise.movementId,
       ].join('\n');
-      if (lastTimesFor != _lastTimesFor) {
+      final cached = _lastTimes;
+      final Map<String, LastTime> lastTimes;
+      if (cached != null &&
+          identical(cached.store, store) &&
+          cached.sessionAndMovements == sessionAndMovements) {
+        lastTimes = cached.values;
+      } else {
         // Looked up once for the session's movements, by movement id.
-        _lastTimes = await store.workouts.lastTimes(
+        lastTimes = await store.workouts.lastTimes(
           store.ownerId,
           before: session.day,
           movementIds: session.exercises.map((e) => e.movementId),
         );
-        _lastTimesFor = lastTimesFor;
+        // The notifier can outlive this build. An old read may finish
+        // after another store or another snapshot has supplied its own.
+        if (currentStore()) {
+          _lastTimes = (
+            store: store,
+            sessionAndMovements: sessionAndMovements,
+            values: lastTimes,
+          );
+        }
       }
       return _viewOf(
-        _inOrderAsked(session),
+        _inOrderAsked(session, writes),
         today: today,
         durable: store.workouts.durable,
+        lastTimes: lastTimes,
       );
     }
 
-    final library = await ref.watch(workoutLibraryProvider.future);
-    final plan = await ref.watch(workoutPlanProvider.future);
-    final stored = await ref.watch(
+    final library = await buildRef.watch(workoutLibraryProvider.future);
+    final plan = await buildRef.watch(workoutPlanProvider.future);
+    final stored = await buildRef.watch(
       storedWeekOrderProvider(mondayOf(day)).future,
     );
     final sessions = await Future.wait(
       weekSessionsOf(
-        (LocalDate day) => ref.watch(sessionForDayProvider(day).future),
+        (LocalDate day) => buildRef.watch(sessionForDayProvider(day).future),
         mondayOf(day),
       ),
     );
@@ -937,21 +965,22 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
     WorkoutSession session, {
     required LocalDate today,
     required bool durable,
+    required Map<String, LastTime> lastTimes,
   }) => WorkoutView(
     day: day,
     today: today,
     planDay: null,
     planned: const <PlannedLine>[],
     session: session,
-    lastTimes: _lastTimes,
+    lastTimes: lastTimes,
     durable: durable,
     // From the mark the session holds, not from the program.
     supersetLabels: session.supersetLabels,
   );
 
   /// [session] as the store holds it, in the order he last asked for.
-  WorkoutSession _inOrderAsked(WorkoutSession session) {
-    final asked = _writes.orders.value[session.id];
+  WorkoutSession _inOrderAsked(WorkoutSession session, WorkoutWrites writes) {
+    final asked = writes.orders.value[session.id];
     return asked == null || session.finished || !isExerciseOrder(session, asked)
         ? session
         : sessionInOrder(session, asked);
@@ -959,8 +988,9 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
 
   /// He asked for another order, or one he asked for could not be stored,
   /// on this opening of the page or an earlier one: the page shows it now.
-  void _orderChanged() {
-    final view = state.value;
+  void _orderChanged(WorkoutWrites writes) {
+    if (state.isLoading || state.hasError) return;
+    final view = state.asData?.value;
     final shown = view?.session;
     if (shown == null) return;
     final held = ref.read(_selectedSession).value;
@@ -970,7 +1000,12 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
         held.ownerId != shown.ownerId)
       return;
     state = AsyncData<WorkoutView>(
-      _viewOf(_inOrderAsked(held), today: view!.today, durable: view.durable),
+      _viewOf(
+        _inOrderAsked(held, writes),
+        today: view!.today,
+        durable: view.durable,
+        lastTimes: view.lastTimes,
+      ),
     );
   }
 
