@@ -1382,6 +1382,19 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
   /// plan. Throws if the library or the plan cannot be read.
   Future<List<ExerciseChoice>> exercisesToAdd(WorkoutSession session) async {
     final store = ref.read(localStoreProvider);
+    // A previous failure can still be cached after storage recovers.
+    // A new Add exercise tap retries just the failed reads. Leave any
+    // in-flight lookup alone and never create a plan for a private workout.
+    final libraryState = ref.read(workoutLibraryProvider);
+    if (libraryState.hasError && !libraryState.isLoading) {
+      ref.invalidate(workoutLibraryProvider);
+    }
+    if (!session.isOwn) {
+      final planState = ref.read(workoutPlanProvider);
+      if (planState.hasError && !planState.isLoading) {
+        ref.invalidate(workoutPlanProvider);
+      }
+    }
     // A private workout uses the stored equipment preference when it can.
     // Its picker does not create a plan.
     final (library, plan) = await (

@@ -1373,9 +1373,9 @@ void main() {
     expect(_saveFailed, findsNothing);
     await _openSheet(tester);
     expect(error, findsOneWidget);
+    // A new tap must recover without any external refresh of the failed plan.
     (app.store.workouts as _FailingPlanRepository).failPlanReads = false;
-    container.invalidate(workoutPlanProvider);
-    await tester.pumpAndSettle();
+    expect(container.read(workoutPlanProvider).hasError, isTrue);
     await _openSheet(tester);
     expect(_sheet, findsOneWidget);
     expect(error, findsNothing);
