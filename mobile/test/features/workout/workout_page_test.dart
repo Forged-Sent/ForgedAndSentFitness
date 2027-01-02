@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:forged_and_sent/src/app/local_store.dart';
+import 'package:forged_and_sent/src/app/shell_destinations.dart';
 import 'package:forged_and_sent/src/core/clock.dart' show clockCheckInterval;
 import 'package:forged_and_sent/src/core/local_date.dart';
 import 'package:forged_and_sent/src/design/fs_box_row.dart';
@@ -390,6 +391,115 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(TrainPage), findsOneWidget);
     expect(find.byType(FsDialog), findsNothing);
+  });
+
+  testWidgets('retained workout controls cannot write across a store change', (
+    tester,
+  ) async {
+    final app = await pumpApp(tester, clock: TestClock(liftingEvening));
+    final other = testStore();
+    await tester.runAsync(() async {
+      for (final store in [app.store, other]) {
+        await store.workouts.seedSession(
+          newSession('same', liftingEvening, owner: store.ownerId),
+        );
+      }
+    });
+    await openTodaysWorkout(tester);
+    final active = (await app.savedSession(tester, _monday))!;
+
+    final reps = tester.widget<FsNumberField>(repsField(0, 0)).onChanged;
+    final weight = tester.widget<FsNumberField>(weightField(0, 0)).onChanged;
+    final add = tester
+        .widget<FsButton>(find.byKey(const ValueKey('fs-add-set-0')))
+        .onPressed!;
+    final longer = tester
+        .widget<FsButton>(find.byKey(const ValueKey('fs-rest-more-0')))
+        .onPressed!;
+
+    final scope = tester.widget<ProviderScope>(find.byType(ProviderScope));
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(WorkoutPage)),
+      listen: false,
+    );
+    container.updateOverrides([
+      localStoreProvider.overrideWithValue(other),
+      ...scope.overrides.skip(1),
+    ]);
+    // A keyboard edit or tap can arrive after the store changes but
+    // before the old rows have been replaced.
+    reps(8);
+    weight(85);
+    add();
+    longer();
+    await tester.pumpAndSettle();
+    // A retained callback must also be harmless once disposed.
+    reps(9);
+    await tester.pumpAndSettle();
+    for (final store in [other, app.store]) {
+      final saved = await tester.runAsync(
+        () => store.workouts.readSessionById(active.id),
+      );
+      final row = saved!.exercises.first;
+      expect(row.sets.first.reps, active.exercises.first.sets.first.reps);
+      expect(
+        row.sets.first.weightLb,
+        active.exercises.first.sets.first.weightLb,
+      );
+      expect(row.sets.length, active.exercises.first.sets.length);
+      expect(row.restBaseSeconds, active.exercises.first.restBaseSeconds);
+    }
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Go to lift is retired when its retained tab is left', (
+    tester,
+  ) async {
+    final app = await pumpApp(tester, clock: TestClock(liftingEvening));
+    await openTodaysWorkout(tester);
+    await startWorkout(tester);
+    final session = (await app.savedSession(tester, _monday))!;
+    final go = find.byKey(const ValueKey('fs-go-to-lift'));
+    final row = find.byKey(
+      ValueKey('fs-jump-lift-${session.exercises.first.id}'),
+    );
+
+    Future<void> switchTo(ShellDestination destination) async {
+      tester
+          .widget<StatefulNavigationShell>(find.byType(StatefulNavigationShell))
+          .goBranch(ShellDestinations.all.indexOf(destination));
+      await tester.pumpAndSettle();
+    }
+
+    for (final beforeLayout in <bool>[false, true]) {
+      if (beforeLayout) {
+        // No frame between opening the picker and leaving the tab.
+        tester.widget<FsButton>(go).onPressed!();
+      } else {
+        await tapVisible(tester, go);
+        expect(find.byType(FsDialog), findsOneWidget);
+      }
+
+      await switchTo(ShellDestinations.today);
+      expect(find.byType(FsDialog, skipOffstage: false), findsNothing);
+      // The page was retained offstage, not disposed.
+      expect(find.byType(WorkoutPage, skipOffstage: false), findsOneWidget);
+      expect(find.byType(WorkoutPage), findsNothing);
+
+      await switchTo(ShellDestinations.train);
+      expect(find.byType(WorkoutPage), findsOneWidget);
+      expect(find.byType(FsDialog), findsNothing);
+    }
+
+    // The picker opens, stays open through its own transition, and answers.
+    await tapVisible(tester, go);
+    expect(find.byType(FsDialog), findsOneWidget);
+    expect(row, findsOneWidget);
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+    expect(find.byType(FsDialog), findsNothing);
+    expect(find.byType(WorkoutPage), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('Go to lift selection takes over existing movement', (

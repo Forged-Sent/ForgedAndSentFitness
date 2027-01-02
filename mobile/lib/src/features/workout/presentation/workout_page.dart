@@ -533,6 +533,10 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
   ModalRoute<dynamic>? _liftPickerRoute;
   bool _pickingLift = false;
 
+  /// False while the page's tab is offstage. Unlike [_onScreen], a route
+  /// over the page, such as the picker itself, does not change it.
+  bool _branchActive = true;
+
   void _retireLiftPicker() {
     final route = _liftPickerRoute;
     if (route == null) return;
@@ -546,6 +550,7 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
 
   bool _canJump(WorkoutSession session) =>
       mounted &&
+      _branchActive &&
       identical(widget.store, ref.read(localStoreProvider)) &&
       _shown == session.id &&
       _session?.id == session.id &&
@@ -628,8 +633,11 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
           _liftPickerRoute = ModalRoute.of(dialog);
           final currentStore = dialogRef.watch(localStoreProvider);
           final current = dialogRef.watch(provider).value?.session;
+          // The tab can be left before the picker is first laid out, when
+          // the page has no route to retire yet.
           if (!mounted ||
               !_pickingLift ||
+              !_branchActive ||
               _shown != session.id ||
               !identical(store, currentStore) ||
               current?.id != session.id ||
@@ -1067,6 +1075,16 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
   bool _mark(String change, {required bool saved}) =>
       saved ? _unsaved.remove(change) : _unsaved.add(change);
 
+  // The notifier is shared by workout key. A replacement store can have
+  // the very same set IDs. Check the rendered store before starting a
+  // write, including an edit delivered before the old rows are disposed.
+  bool get _ownsStore =>
+      mounted && identical(widget.store, ref.read(localStoreProvider));
+
+  void _writeRow(String change, Future<bool> Function() start) {
+    if (_ownsStore) _track(change, start());
+  }
+
   /// Follows one write of [change]: if it could not be stored, the page
   /// says so. Writes are stored in the order they were made, so the last
   /// answer for a change is the answer for what he entered last.
@@ -1155,7 +1173,7 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
   /// Removes a row he added. From the tap until it is gone, or the answer is
   /// that it stays, it takes no typing: see [WorkoutWrites.removing].
   Future<void> _removeSet(SessionExercise exercise, SessionSet set) async {
-    if (_writes.removing.value.contains(set.id)) return;
+    if (!_ownsStore || _writes.removing.value.contains(set.id)) return;
     // Every box goes back to showing what is stored: the rows after this
     // one move up.
     FocusManager.instance.primaryFocus?.unfocus();
@@ -1371,6 +1389,7 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
   /// back to the last order that was. A block that stands there already is not
   /// moved: nothing is stored, so nothing is said to be.
   void _moveRow(String id, int to) {
+    if (!_ownsStore) return;
     final session = _session;
     if (session == null || _placeOf(session, id) == to) return;
     _track(orderChange, _model.moveBlock(id, to));
@@ -1409,7 +1428,7 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
   /// Shows what he can do in place of [exercise], and puts what he picks
   /// there, for this session only.
   Future<void> _swap(WorkoutSession session, SessionExercise exercise) async {
-    if (_choosing) return;
+    if (!_ownsStore || _choosing) return;
     _choosing = true;
     final SwapLift? lift;
     try {
@@ -1421,14 +1440,14 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
       } catch (_) {
         // The list says it could not be loaded.
       }
-      if (!mounted || _boxesClosed(session)) return;
+      if (!_ownsStore || _boxesClosed(session)) return;
       lift = await showSwapDialog(context, exercise.name, groups);
     } finally {
       // Release only this picker. A later picker may be reading its list
       // by the time the store answers the first swap.
       _choosing = false;
     }
-    if (!mounted || lift == null || _boxesClosed(session)) return;
+    if (!_ownsStore || lift == null || _boxesClosed(session)) return;
     await _model.swap(exercise, lift);
     if (mounted) _takeEarlierFailures();
   }
@@ -1457,7 +1476,7 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
 
   /// [seen] is the week the Start button was drawn from.
   Future<void> _start(WeekSeen seen) async {
-    if (_busy) return;
+    if (!_ownsStore || _busy) return;
     setState(() {
       _busy = true;
       _weekChanged = false;
@@ -1474,16 +1493,16 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
       }
       return;
     }
-    if (!mounted) return;
+    if (!_ownsStore) return;
     // Decision Q11: the prayer comes first, and "Not now" starts nothing.
     final amen = await showWorkoutPrayer(context, library.prayerLines);
-    if (!mounted) return;
+    if (!_ownsStore) return;
     if (!amen || _shown != null) {
       setState(() => _busy = false);
       return;
     }
     final outcome = await _model.start(seen);
-    if (!mounted) return;
+    if (!_ownsStore) return;
     setState(() {
       _busy = false;
       if (_shown != null) return;
@@ -1520,8 +1539,7 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
   ///
   /// [at] is when he tapped, where that was elsewhere; else it is now.
   Future<void> _finish(String tappedOn, {DateTime? at}) async {
-    if (!mounted || !identical(widget.store, ref.read(localStoreProvider)))
-      return;
+    if (!_ownsStore) return;
     _target = null;
     _afterFeed = null;
     // When he tapped: the time the workout is finished at, however long
@@ -1788,10 +1806,14 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
     }
     if (state.asData?.value.session != null) _drawn = state.asData!.value;
     final view = state.asData?.value ?? (state.hasError ? null : _drawn);
-    if (!TickerMode.valuesOf(context).enabled) _sayWrote = false;
-    _onScreen =
-        TickerMode.valuesOf(context).enabled &&
-        (ModalRoute.isCurrentOf(context) ?? true);
+    _branchActive = TickerMode.valuesOf(context).enabled;
+    if (!_branchActive) {
+      _sayWrote = false;
+      // The picker is on the root navigator, so it would stay over the
+      // other tab.
+      _retireLiftPicker();
+    }
+    _onScreen = _branchActive && (ModalRoute.isCurrentOf(context) ?? true);
     if (!_onScreen) {
       _target = null;
       _afterFeed = null;
@@ -2160,11 +2182,13 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
                     ? () => _swap(session, session.exercises[i])
                     : null,
                 notMade: _notMade(session.exercises[i]),
-                onKeep: () => _writes.keepLift(session.exercises[i].id),
+                onKeep: () {
+                  if (_ownsStore) _writes.keepLift(session.exercises[i].id);
+                },
                 closed:
                     _boxesClosed(session) || _swapPending(session.exercises[i]),
                 model: _model,
-                track: _track,
+                track: _writeRow,
               ),
           ], view.supersetLabels),
         if (!reordering) ...<Widget>[

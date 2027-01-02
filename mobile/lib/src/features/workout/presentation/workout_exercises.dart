@@ -272,7 +272,7 @@ class _LiveExercise extends StatelessWidget {
   final String sessionId;
 
   /// Follows one write, named by what it changes.
-  final void Function(String change, Future<bool> write) track;
+  final void Function(String change, Future<bool> Function() start) track;
 
   /// Whether Remove is offered for [set]: a row he added, with nothing
   /// entered in it as the store holds it, nothing he typed in it still
@@ -352,7 +352,7 @@ class _LiveExercise extends StatelessWidget {
               exercise: exercise,
               onChanged: (bool ticked) => track(
                 _tickChange(exercise.sets.first),
-                model.setTicked(
+                () => model.setTicked(
                   exercise.sets.first.id,
                   ticked: ticked,
                   sessionId: sessionId,
@@ -392,7 +392,7 @@ class _LiveExercise extends StatelessWidget {
                   needsFixing: needsFixing.contains(exercise.sets[i].id),
                   onReps: (double? reps) => track(
                     _repsChange(exercise.sets[i]),
-                    model.setReps(
+                    () => model.setReps(
                       exercise.sets[i].id,
                       reps?.round(),
                       sessionId: sessionId,
@@ -400,7 +400,7 @@ class _LiveExercise extends StatelessWidget {
                   ),
                   onWeight: (double? weight) => track(
                     _weightChange(exercise.sets[i]),
-                    model.setWeight(
+                    () => model.setWeight(
                       exercise.sets[i].id,
                       weight,
                       sessionId: sessionId,
@@ -453,8 +453,10 @@ class _LiveExercise extends StatelessWidget {
                       key: ValueKey<String>('fs-add-set-$index'),
                       label: 'Add set',
                       semanticLabel: 'Add a set to ${exercise.name}',
-                      onPressed: () =>
-                          track(_rowsChange(exercise), model.addSet(exercise)),
+                      onPressed: () => track(
+                        _rowsChange(exercise),
+                        () => model.addSet(exercise),
+                      ),
                     ),
                   if (exercise.canAddWarmUpSet)
                     FsButton.mini(
@@ -463,7 +465,7 @@ class _LiveExercise extends StatelessWidget {
                       semanticLabel: 'Add a warm-up set to ${exercise.name}',
                       onPressed: () => track(
                         _rowsChange(exercise),
-                        model.addSet(exercise, warmUp: true),
+                        () => model.addSet(exercise, warmUp: true),
                       ),
                     ),
                   if (onSwap != null)
@@ -995,7 +997,7 @@ class _RestBar extends StatelessWidget {
   final int index;
   final SessionExercise exercise;
   final WorkoutViewModel model;
-  final void Function(String change, Future<bool> write) track;
+  final void Function(String change, Future<bool> Function() start) track;
 
   final GlobalKey? marker;
   Widget _timerLabel(RestState rest, Widget child) {
@@ -1081,7 +1083,7 @@ class _RestBar extends StatelessWidget {
                     semanticLabel: 'Subtract 15 seconds',
                     onPressed: () => track(
                       change,
-                      model.adjustRest(exercise, -restStepSeconds),
+                      () => model.adjustRest(exercise, -restStepSeconds),
                     ),
                   ),
                   FsButton.mini(
@@ -1090,7 +1092,7 @@ class _RestBar extends StatelessWidget {
                     semanticLabel: 'Add 15 seconds',
                     onPressed: () => track(
                       change,
-                      model.adjustRest(exercise, restStepSeconds),
+                      () => model.adjustRest(exercise, restStepSeconds),
                     ),
                   ),
                   FsButton.mini(
@@ -1108,7 +1110,7 @@ class _RestBar extends StatelessWidget {
                     selected: rest.running,
                     onPressed: () => track(
                       change,
-                      rest.running
+                      () => rest.running
                           ? model.pauseRest(exercise)
                           : model.startRest(exercise),
                     ),
@@ -1117,7 +1119,8 @@ class _RestBar extends StatelessWidget {
                     key: ValueKey<String>('fs-rest-reset-$index'),
                     label: 'Reset',
                     semanticLabel: 'Reset the rest timer',
-                    onPressed: () => track(change, model.resetRest(exercise)),
+                    onPressed: () =>
+                        track(change, () => model.resetRest(exercise)),
                   ),
                 ],
               );
