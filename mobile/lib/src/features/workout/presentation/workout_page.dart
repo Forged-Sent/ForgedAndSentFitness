@@ -858,6 +858,7 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
     _writes.picks.addListener(_picksChanged);
     _writes.finishing.addListener(_finishingChanged);
     _writes.removing.addListener(_removingChanged);
+    _writes.orders.addListener(_retainedOrderChanged);
     _scroll.addListener(() {
       _scrollRevision++;
       _checkTold();
@@ -935,6 +936,37 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
   WorkoutSession? get _session =>
       ref.read(workoutViewModelProvider(_key)).value?.session;
 
+  /// Order actions work from the same session the rows draw. During a
+  /// reload, project just the order onto this page's own same-store read.
+  WorkoutSession? get _retainedOrder {
+    final session = _drawn?.session;
+    return session == null ? null : _writes.inOrderAsked(session);
+  }
+
+  WorkoutSession? get _orderSession {
+    final state = ref.read(workoutViewModelProvider(_key));
+    final completed = _completedView(state);
+    return completed == null ? _retainedOrder : completed.session;
+  }
+
+  void _retainedOrderChanged() {
+    if (!_ownsStore ||
+        _completedView(ref.read(workoutViewModelProvider(_key))) != null) {
+      return;
+    }
+    final session = _retainedOrder;
+    if (session == null || session.finished) return;
+    _updatePlaces(session);
+    setState(() {});
+  }
+
+  void _updatePlaces(WorkoutSession session) {
+    final blocks = exerciseBlocks(session);
+    _places.value = <String, int>{
+      for (var i = 0; i < blocks.length; i++) blocks[i].first.id: i,
+    };
+  }
+
   StreamProvider<WorkoutSession?> get _storedWorkout => _key.sessionId == null
       ? sessionForDayProvider(_key.day)
       : sessionByIdProvider(_key.sessionId!);
@@ -949,12 +981,7 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
     // workout of the day: the page stays on its own, and takes nothing of
     // the other.
     if (session != null && session.id != (_shown ??= session.id)) return;
-    if (session != null) {
-      final blocks = exerciseBlocks(session);
-      _places.value = <String, int>{
-        for (var i = 0; i < blocks.length; i++) blocks[i].first.id: i,
-      };
-    }
+    if (session != null) _updatePlaces(session);
     if ((session?.finished ?? false) && _unsaved.remove(_finishChange)) {
       // Finished after all, perhaps from an earlier opening.
       if (_opened && mounted) setState(() {});
@@ -1072,6 +1099,7 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
       ..picks.removeListener(_picksChanged)
       ..finishing.removeListener(_finishingChanged)
       ..removing.removeListener(_removingChanged)
+      ..orders.removeListener(_retainedOrderChanged)
       ..forgetTold(_told);
     _lifecycle.dispose();
     _scroll.dispose();
@@ -1249,7 +1277,7 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
       setState(() => _reordering = false);
       return;
     }
-    final session = _session;
+    final session = _orderSession;
     if (_setUnsaved ||
         _busy ||
         session == null ||
@@ -1282,7 +1310,7 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
   /// the list. The move is made now, so it is kept whatever he does next.
   void _letGo(int insertAt) {
     final picked = _pickedUp;
-    final session = _session;
+    final session = _orderSession;
     final isDown = _isDown;
     _pickedUp = null;
     _isDown = false;
@@ -1384,7 +1412,7 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
   /// A picker may be open through a failed save, and a screen reader may
   /// act while the drawn order still shows a dropped row coming down.
   void _moveBy(String id, _Move move) {
-    final session = _session;
+    final session = _orderSession;
     if (session == null) return;
     final place = _placeOf(session, id);
     if (place < 0) return;
@@ -1407,9 +1435,13 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
   /// moved: nothing is stored, so nothing is said to be.
   void _moveRow(String id, int to) {
     if (!_ownsStore) return;
-    final session = _session;
-    if (session == null || _placeOf(session, id) == to) return;
-    _track(orderChange, _model.moveBlock(id, to));
+    final session = _orderSession;
+    if (session == null ||
+        session.id != _shown ||
+        _placeOf(session, id) == to) {
+      return;
+    }
+    _track(orderChange, _model.moveBlock(session, id, to));
   }
 
   /// Whether "Alt" is offered on [exercise]: nothing is entered in it, also
@@ -1997,7 +2029,8 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
       );
     }
 
-    final session = view.session;
+    final session = completed == null ? _retainedOrder : view.session;
+    final supersetLabels = session?.supersetLabels ?? view.supersetLabels;
     final planDay = view.planDay;
     final workout = planDay?.workout;
     final String? meta;
@@ -2237,7 +2270,19 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
         _LockedSummary(
           key: const ValueKey<String>('fs-workout-row-summary'),
           session: session,
-          onWriteAbout: widget.page.onWriteAbout,
+          onWriteAbout: switch (widget.page.onWriteAbout) {
+            final open? => () {
+              if (!_ownsStore || _shown != session.id) return;
+              open(
+                AboutWorkout.fromStore(
+                  store: widget.store,
+                  day: session.day,
+                  title: session.title,
+                ),
+              );
+            },
+            null => null,
+          },
           wroteAboutEntry: _sayWrote ? widget.page.wroteAboutIt?.entryId : null,
         )
       else ...<Widget>[
@@ -2287,8 +2332,8 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
                 ),
                 index: i,
                 exercise: session.exercises[i],
-                supersetLabel: i < view.supersetLabels.length
-                    ? view.supersetLabels[i]
+                supersetLabel: i < supersetLabels.length
+                    ? supersetLabels[i]
                     : null,
                 lastTime: view.lastTimes[session.exercises[i].movementId],
                 needsFixing: _needsFixing,
@@ -2310,7 +2355,7 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
                 model: _model,
                 track: _writeRow,
               ),
-          ], view.supersetLabels),
+          ], supersetLabels),
         if (!reordering) ...<Widget>[
           const SizedBox(
             key: ValueKey<String>('fs-workout-row-finish-gap'),
@@ -2566,7 +2611,7 @@ class _LockedSummary extends ConsumerWidget {
   });
 
   final WorkoutSession session;
-  final void Function(AboutWorkout about)? onWriteAbout;
+  final VoidCallback? onWriteAbout;
 
   /// The entry he has just saved about it, or null.
   final String? wroteAboutEntry;
@@ -2649,8 +2694,7 @@ class _LockedSummary extends ConsumerWidget {
             child: FsButton.ghost(
               key: const ValueKey<String>('fs-workout-write-about'),
               label: writeAboutWorkout,
-              onPressed: () =>
-                  open(AboutWorkout(day: session.day, title: session.title)),
+              onPressed: open,
             ),
           ),
           Semantics(

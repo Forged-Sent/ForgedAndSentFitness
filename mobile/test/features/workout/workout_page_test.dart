@@ -6611,6 +6611,71 @@ void main() {
       },
     );
 
+    testWidgets('a workout reload error keeps moves visible and rolls back '
+        'a move that did not save', (tester) async {
+      final app = await pumpApp(tester, clock: TestClock(liftingEvening));
+      await openTodaysWorkout(tester);
+      await startWorkout(tester);
+      final workouts = app.store.workouts as TestWorkoutRepository;
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(WorkoutPage)),
+      );
+      final model = workoutViewModelProvider(const WorkoutKey(_monday));
+      await typeNumber(tester, repsField(0, 0), '8');
+      await _openReorder(tester);
+
+      workouts.failSessionReads = true;
+      container.invalidate(sessionForDayProvider(_monday));
+      await tester.pumpAndSettle();
+      expect(container.read(model).hasError, isTrue);
+
+      workouts.hold();
+      workouts.failNextWrite = true;
+      await _screenReader(tester, _orderBlock(0), 'Move down');
+      expect(
+        tester.getSemantics(_orderBlock(1)).label,
+        'Barbell Back Squat, 2 of 6',
+      );
+      workouts.release();
+      await tester.pumpAndSettle();
+      expect(
+        tester.getSemantics(_orderBlock(0)).label,
+        'Barbell Back Squat, 1 of 6',
+      );
+      await showOnWorkoutPage(tester, _saveFailedNotice);
+      expect(_saveFailedNotice, findsOneWidget);
+
+      await _screenReader(tester, _orderBlock(0), 'Move down');
+      expect(
+        tester.getSemantics(_orderBlock(1)).label,
+        'Barbell Back Squat, 2 of 6',
+      );
+      workouts.failSessionReads = false;
+      expect(await _storedOrder(tester, app), <String>[
+        _mondayOrder[1],
+        _mondayOrder[0],
+        ..._mondayOrder.skip(2),
+      ]);
+      expect(container.read(model).hasError, isTrue);
+
+      await _tapOnPage(tester, _reorderDone);
+      final movedField = repsField(1, 0);
+      await showOnWorkoutPage(tester, movedField);
+      _expectCard(movedField, 'Barbell Back Squat');
+      expect(_typed(tester, movedField), '8');
+
+      final retry = find.byWidgetPredicate(
+        (widget) => widget is FsButton && widget.label == 'Try again',
+      );
+      await showOnWorkoutPage(tester, retry);
+      expect(find.text('This workout could not be loaded.'), findsOneWidget);
+      await _tapOnPage(tester, retry);
+      expect(retry, findsNothing);
+      await showOnWorkoutPage(tester, movedField);
+      _expectCard(movedField, 'Barbell Back Squat');
+      expect(_typed(tester, movedField), '8');
+    });
+
     testWidgets('if the workout cannot be read by its id once a later one of '
         'the day has arrived, "Try again" brings it back, with the set to fix '
         'outlined', (tester) async {

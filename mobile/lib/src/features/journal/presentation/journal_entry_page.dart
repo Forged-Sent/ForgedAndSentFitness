@@ -49,10 +49,21 @@ abstract final class JournalEntryText {
 /// no set, no weight and no id, so nothing written here can find its way
 /// back to the workout.
 class AboutWorkout {
-  const AboutWorkout({required this.day, required this.title});
+  const AboutWorkout({required this.day, required this.title}) : _store = null;
+
+  AboutWorkout.fromStore({
+    required LocalStore store,
+    required this.day,
+    required this.title,
+  }) : _store = WeakReference(store);
 
   final LocalDate day;
   final String title;
+
+  // Route history may keep the extra after its store closes.
+  final WeakReference<LocalStore>? _store;
+
+  bool belongsTo(LocalStore store) => identical(_store?.target, store);
 
   /// The entry's question line: "Workout, Tue, Dec 8: Full Body A".
   String get question => 'Workout, ${shortDate(day)}: $title';
@@ -102,7 +113,8 @@ class _JournalEntryPageState extends ConsumerState<JournalEntryPage> {
   @override
   Widget build(BuildContext context) {
     final store = ref.watch(localStoreProvider);
-    if (!identical(store, _openedWith)) {
+    if (!identical(store, _openedWith) ||
+        widget.about?.belongsTo(store) == false) {
       // Drop the controller, pending confirmation and route hold together.
       // A matching owner or entry id does not identify a local store.
       return _EntryNotice(

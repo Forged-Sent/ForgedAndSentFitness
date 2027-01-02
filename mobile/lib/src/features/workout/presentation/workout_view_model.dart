@@ -620,11 +620,12 @@ class WorkoutWrites {
   /// be stored was taken back.
   int ordersAsked(String sessionId) => _ordersAsked[sessionId] ?? 0;
 
-  /// The last order that was stored, by session id.
+  /// The last stored order, including the order read before the first move.
   final Map<String, List<String>> _storedOrders = <String, List<String>>{};
 
   /// He asks for [order] in [sessionId].
-  void askOrder(String sessionId, List<String> order) {
+  void askOrder(String sessionId, List<String> order, List<String> previous) {
+    _storedOrders.putIfAbsent(sessionId, () => previous);
     _ordersAsked[sessionId] = ordersAsked(sessionId) + 1;
     orders.value = <String, List<String>>{...orders.value, sessionId: order};
   }
@@ -646,6 +647,17 @@ class WorkoutWrites {
         if (key != sessionId) key: value,
       sessionId: ?_storedOrders[sessionId],
     };
+  }
+
+  /// Apply only the order, preserving the session's exercises and set values.
+  WorkoutSession inOrderAsked(WorkoutSession session) {
+    final asked = orders.value[session.id];
+    return asked == null ||
+            session.finished ||
+            listEquals(asked, session.exercises.map((e) => e.id).toList()) ||
+            !isExerciseOrder(session, asked)
+        ? session
+        : sessionInOrder(session, asked);
   }
 
   /// The rows he has tapped Remove on, by set id, from the tap until the
@@ -900,7 +912,7 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
         }
       }
       return _viewOf(
-        _inOrderAsked(session, writes),
+        writes.inOrderAsked(session),
         today: today,
         durable: store.workouts.durable,
         lastTimes: lastTimes,
@@ -978,14 +990,6 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
     supersetLabels: session.supersetLabels,
   );
 
-  /// [session] as the store holds it, in the order he last asked for.
-  WorkoutSession _inOrderAsked(WorkoutSession session, WorkoutWrites writes) {
-    final asked = writes.orders.value[session.id];
-    return asked == null || session.finished || !isExerciseOrder(session, asked)
-        ? session
-        : sessionInOrder(session, asked);
-  }
-
   /// He asked for another order, or one he asked for could not be stored,
   /// on this opening of the page or an earlier one: the page shows it now.
   void _orderChanged(WorkoutWrites writes) {
@@ -1001,7 +1005,7 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
       return;
     state = AsyncData<WorkoutView>(
       _viewOf(
-        _inOrderAsked(held, writes),
+        writes.inOrderAsked(held),
         today: view!.today,
         durable: view.durable,
         lastTimes: view.lastTimes,
@@ -1417,19 +1421,24 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
   /// The page shows the new order at once ([WorkoutWrites.orders]). It takes
   /// its turn behind every change already made, like a change to a set. If it
   /// cannot be stored, the page goes back to the last order that was.
-  Future<bool> moveBlock(String id, int to) {
-    final session = state.value?.session;
-    if (session == null || session.finished) return Future<bool>.value(false);
+  Future<bool> moveBlock(WorkoutSession session, String id, int to) {
+    if (session.finished ||
+        session.day != day ||
+        session.ownerId != ref.read(localStoreProvider).ownerId ||
+        (key.sessionId != null && session.id != key.sessionId)) {
+      return Future<bool>.value(false);
+    }
     final from = exerciseBlocks(
       session,
     ).indexWhere((block) => block.any((e) => e.id == id));
     if (from < 0) return Future<bool>.value(false);
     final order = orderWithBlockMoved(session, from, to);
-    if (listEquals(order, _idsOf(session))) return Future<bool>.value(true);
+    final previous = _idsOf(session);
+    if (listEquals(order, previous)) return Future<bool>.value(true);
     final workouts = _workouts;
     final writes = _writes;
     final sessionId = session.id;
-    writes.askOrder(sessionId, order);
+    writes.askOrder(sessionId, order, previous);
     return _write(
       () async {
         if (!await workouts.reorderExercises(sessionId, order)) {
