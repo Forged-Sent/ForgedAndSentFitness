@@ -46,7 +46,9 @@ class TodayView {
     required this.durable,
   });
 
+  /// Identifies the repository instance that produced this view.
   final LocalStore store;
+
   final LocalDate date;
   final String missionLine;
   final List<BoxView> boxes;
@@ -70,7 +72,9 @@ class TodayView {
   int get total => boxes.where((b) => b.toDo).length;
   int get doneCount => boxes.where((b) => b.done).length;
 
-  bool get devotionalDone => record.isDone(DayItems.devotional);
+  ItemState? get devotionalCompletion => record.items[DayItems.devotional];
+
+  bool get devotionalDone => devotionalCompletion?.done ?? false;
 
   bool belongsTo(LocalStore currentStore) =>
       identical(store, currentStore) &&
@@ -171,31 +175,40 @@ class TodayViewModel extends AsyncNotifier<TodayView> {
     await future.then<void>((_) {}, onError: (Object _) {});
   }
 
-  /// Records "Amen" for the reading of [shownDay], the one on screen.
+  /// A retained button may only act on the same stored devotional state.
+  bool canActOnDevotional(TodayView shown) {
+    final store = ref.read(localStoreProvider);
+    final current = state.value;
+    return shown.belongsTo(store) &&
+        current != null &&
+        current.belongsTo(store) &&
+        current.date == shown.date &&
+        current.devotionalCompletion == shown.devotionalCompletion;
+  }
+
+  /// Records "Amen" for the reading on screen.
   ///
   /// A completion belongs to the local day of the tap (decision Q9). If
-  /// that is no longer [shownDay], because midnight passed while the reading
+  /// that is no longer the shown day because midnight passed while the reading
   /// was open, the tap is refused and nothing is saved: he has not read
   /// today's reading, and yesterday's box is not checked late. The screen
   /// moves to today instead. Decided by the maintainer on 2026-11-12.
-  Future<AmenOutcome> completeDevotional({required LocalDate shownDay}) async {
-    final store = ref.read(localStoreProvider);
+  Future<AmenOutcome> completeDevotional(TodayView shown) async {
+    if (!canActOnDevotional(shown)) return AmenOutcome.failed;
+    final store = shown.store;
     final now = ref.read(clockProvider).now();
-    if (LocalDate.of(now) != shownDay) {
+    if (LocalDate.of(now) != shown.date) {
       ref.read(todayDateProvider.notifier).refresh();
       return AmenOutcome.newDay;
     }
-    final view = state.value;
-    final current = view != null && view.date == shownDay
-        ? view.record.items[DayItems.devotional]
-        : null;
     final saved = await _record(
+      store,
       CompletionEvent.complete(
         id: ref.read(eventIdProvider)(),
         ownerId: store.ownerId,
         item: DayItems.devotional,
         tappedAt: now,
-        replacesEventId: current?.latestEventId,
+        replacesEventId: shown.devotionalCompletion?.latestEventId,
       ),
     );
     return saved ? AmenOutcome.saved : AmenOutcome.failed;
@@ -216,15 +229,18 @@ class TodayViewModel extends AsyncNotifier<TodayView> {
   /// the tap (decision Q9). Unlike the reading, his creed is the same on
   /// every day, so a tap just after midnight checks the new day's box.
   Future<bool> completeCreed() {
+    final store = ref.read(localStoreProvider);
     final now = ref.read(clockProvider).now();
     final view = state.value;
-    final current = view != null && view.date == LocalDate.of(now)
+    final current =
+        view != null && view.belongsTo(store) && view.date == LocalDate.of(now)
         ? view.record.items[DayItems.creed]
         : null;
     return _record(
+      store,
       CompletionEvent.complete(
         id: ref.read(eventIdProvider)(),
-        ownerId: ref.read(localStoreProvider).ownerId,
+        ownerId: store.ownerId,
         item: DayItems.creed,
         tappedAt: now,
         replacesEventId: current?.latestEventId,
@@ -242,27 +258,31 @@ class TodayViewModel extends AsyncNotifier<TodayView> {
   /// Records an undo of the completion on screen. It clears the box on the
   /// day that completion was recorded, also when the clock has moved to
   /// another day since. Returns false if it could not be saved.
-  Future<bool> undoDevotional() => _undo(DayItems.devotional, state.value);
+  Future<bool> undoDevotional(TodayView shown) async {
+    if (!canActOnDevotional(shown)) return false;
+    return _undo(DayItems.devotional, shown);
+  }
 
-  Future<bool> _undo(String item, TodayView? view) async {
-    final completion = view?.record.items[item];
-    if (view == null || completion == null || !completion.done) return true;
-    final store = ref.read(localStoreProvider);
+  Future<bool> _undo(String item, TodayView shown) async {
+    final completion = shown.record.items[item];
+    if (completion == null || !completion.done) return true;
+    final store = shown.store;
     return _record(
+      store,
       CompletionEvent.undo(
         id: ref.read(eventIdProvider)(),
         ownerId: store.ownerId,
         item: item,
-        day: view.record.day,
+        day: shown.record.day,
         completion: completion,
         tappedAt: ref.read(clockProvider).now(),
       ),
     );
   }
 
-  Future<bool> _record(CompletionEvent event) async {
+  Future<bool> _record(LocalStore store, CompletionEvent event) async {
     try {
-      final outcome = await ref.read(localStoreProvider).days.record(event);
+      final outcome = await store.days.record(event);
       // Each tap has an id of its own, so one that is stored or named
       // already is another event's: this tap is not stored. He is told, and
       // his next tap has another id.
@@ -273,7 +293,9 @@ class TodayViewModel extends AsyncNotifier<TodayView> {
     } catch (_) {
       return false;
     }
-    if (!ref.mounted) return true;
+    if (!ref.mounted || !identical(store, ref.read(localStoreProvider))) {
+      return true;
+    }
     // The tap read the clock; make the day on screen agree with it.
     ref.read(todayDateProvider.notifier).refresh();
     return true;

@@ -1,0 +1,6 @@
+{
+  "row": "S1 Today and Devotional",
+  "change": "After reaching the end of today's reading, return to its verse and then to the reflection while keeping an unsaved Write it down draft.",
+  "evidence": "mobile/test/features/devotional/devotional_page_test.dart covers the original end gate, translation selection, retained draft, large text and stale navigation callbacks. The shortcut uses the existing reading and reflection sections.",
+  "next": "Verify keyboard dismissal and screen reader navigation on Android and iPhone."
+}

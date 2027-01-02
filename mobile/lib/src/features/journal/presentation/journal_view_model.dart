@@ -218,7 +218,7 @@ class DevotionalDraftNotifier extends Notifier<DevotionalDraft> {
     // Recorded before the answer comes: a save can be stored and its
     // answer lost.
     final sent = <String>{...draft.sent, attempt.changeId};
-    state = DevotionalDraft(
+    final pending = DevotionalDraft(
       text: draft.text,
       status: DraftStatus.saving,
       prompt: answered,
@@ -228,6 +228,8 @@ class DevotionalDraftNotifier extends Notifier<DevotionalDraft> {
       sent: sent,
       clears: draft.clears,
     );
+
+    state = pending;
 
     JournalOutcome? outcome;
     try {
@@ -249,7 +251,13 @@ class DevotionalDraftNotifier extends Notifier<DevotionalDraft> {
       // Nothing about the failure is logged: the message could carry text.
       outcome = null;
     }
-    if (!ref.mounted) return;
+    // The notifier can survive a store replacement. Only the draft that
+    // started this write can receive its answer.
+    if (!ref.mounted ||
+        !identical(store, ref.read(localStoreProvider)) ||
+        !identical(state, pending)) {
+      return;
+    }
 
     if (outcome == JournalOutcome.applied ||
         outcome == JournalOutcome.duplicate) {
