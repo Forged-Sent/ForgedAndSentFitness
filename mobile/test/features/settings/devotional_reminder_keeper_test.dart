@@ -126,6 +126,33 @@ void main() {
     },
   );
 
+  test('date-line travel preserves a late alarm until it fires', () async {
+    final east = tz.getLocation('Pacific/Kiritimati');
+    final west = tz.getLocation('Pacific/Pago_Pago');
+    clock.time = tz.TZDateTime(east, 2026, 11, 11, 7);
+    final eastern = keeper(timeOn: _in('Pacific/Kiritimati'));
+    await eastern.change(_atSix);
+    clock.time = tz.TZDateTime(east, 2026, 11, 12, 6);
+    expect(phone.deliver(clock.time), DateTime.utc(2026, 11, 11, 16));
+    await eastern.sync();
+
+    clock.time = tz.TZDateTime.from(clock.time, west);
+    final western = keeper(timeOn: _in('Pacific/Pago_Pago'));
+    await western.sync();
+    expect(phone.moments.first, DateTime.utc(2026, 11, 11, 17));
+    clock.time = tz.TZDateTime(west, 2026, 11, 11, 6, 1);
+    await western.sync();
+    final late = DateTime.utc(2026, 11, 11, 17);
+    expect(phone.moments.first, late);
+    expect(phone.moments.toSet().length, phone.moments.length);
+    expect(phone.moments, isNot(contains(DateTime.utc(2026, 11, 12, 17))));
+    expect(phone.deliver(clock.time), late);
+    await western.sync();
+    expect(phone.moments.first, DateTime.utc(2026, 11, 13, 17));
+    expect(phone.moments.length, DevotionalReminderKeeper.days);
+    expect(phone.moments.last, DateTime.utc(2026, 12, 12, 17));
+  });
+
   test('a muted earlier date is not counted from a later delivery', () async {
     final east = tz.getLocation('Pacific/Kiritimati');
     final west = tz.getLocation('Pacific/Pago_Pago');
@@ -790,6 +817,41 @@ void main() {
     expect(phone.moments.first, DateTime.utc(2026, 11, 11, 11));
   });
 
+  test('sync during a clock jump cannot displace the next alarms', () async {
+    final kept = keeper();
+    await kept.change(_atSix);
+    clock.time = DateTime(2026, 11, 30, 7);
+    while (phone.deliver(clock.time) != null) {}
+    await kept.sync();
+    clock.time = DateTime(2026, 11, 10, 8);
+    await kept.sync();
+    expect(phone.moments.take(2), [
+      DateTime(2026, 11, 11, 6).toUtc(),
+      DateTime(2026, 11, 12, 6).toUtc(),
+    ]);
+    final scheduled = await settings.remindersGiven();
+    final ids = scheduled.keys.map(DevotionalReminderKeeper.numberOf);
+    expect(ids.toSet().length, ids.length);
+    expect(phone.waitingAt.keys, unorderedEquals(ids));
+  });
+
+  test(
+    'an unread permission still schedules and clears the status on retry',
+    () async {
+      final probe = _PermissionProbeReminders();
+      phone = probe;
+      final kept = keeper();
+      await kept.change(_atSix);
+      probe.permissionQueryFails = true;
+      await kept.sync();
+      expect(phone.waitingAt, hasLength(30));
+      expect(await kept.watchTrouble().first, ReminderTrouble.statusUnknown);
+      probe.permissionQueryFails = false;
+      await kept.sync();
+      expect(await kept.watchTrouble().first, ReminderTrouble.none);
+    },
+  );
+
   test('the clock ran ahead for some days and is put right: the days whose '
       'reminders are used up are given again', () async {
     final kept = keeper();
@@ -816,7 +878,7 @@ void main() {
       phone.moments,
       everyElement(predicate<DateTime>((at) => at.toLocal().hour == 7)),
     );
-    expect(await kept.watchTrouble().first, ReminderTrouble.phoneFailed);
+    expect(await kept.watchTrouble().first, ReminderTrouble.statusUnknown);
   });
 
   test('the phone\'s own time is his clock\'s', () {

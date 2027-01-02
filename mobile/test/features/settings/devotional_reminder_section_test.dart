@@ -32,6 +32,15 @@ class _RefusingSettings extends MemorySettingsRepository {
   }
 }
 
+class _CountingReminderSettings extends MemorySettingsRepository {
+  int writes = 0;
+  @override
+  Future<void> setDevotionalReminder(DevotionalReminder reminder) async {
+    writes++;
+    await super.setDevotionalReminder(reminder);
+  }
+}
+
 class _HandoffPhone extends FakeReminders {
   Completer<void>? waitingGate;
   Completer<void>? scheduleGate;
@@ -73,6 +82,103 @@ Future<DevotionalReminder> _stored(WidgetTester tester, AppHarness app) async =>
 
 void main() {
   setUpAll(loadAppFonts);
+
+  testWidgets(
+    'unknown reminder read blocks retained switch and picker writes',
+    (tester) async {
+      await pumpApp(tester);
+      final shell = tester.widget<MaterialApp>(find.byType(MaterialApp));
+      await tester.pumpWidget(const SizedBox.shrink());
+      final settings = _CountingReminderSettings();
+      const saved = DevotionalReminder(on: true, hour: 18, minute: 30);
+      await settings.setDevotionalReminder(saved);
+      final phone = FakeReminders();
+      final keeper = DevotionalReminderKeeper(
+        reminders: phone,
+        settings: settings,
+        clock: TestClock(),
+      );
+      addTearDown(keeper.dispose);
+      final stream = StreamController<DevotionalReminder>.broadcast();
+      addTearDown(stream.close);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            devotionalReminderKeeperProvider.overrideWithValue(keeper),
+            devotionalReminderProvider.overrideWith((ref) => stream.stream),
+          ],
+          child: MaterialApp(
+            theme: shell.theme,
+            home: const Scaffold(body: DevotionalReminderSection()),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(find.text(ReminderText.loading), findsOneWidget);
+      expect(_switch, findsNothing);
+      expect(_time, findsNothing);
+      stream.add(saved);
+      await tester.pumpAndSettle();
+      final oldSwitch = tester.widget<Switch>(_switch).onChanged!;
+      final container = ProviderScope.containerOf(tester.element(_switch));
+      container.invalidate(devotionalReminderProvider);
+      await tester.pump();
+      expect(find.text(ReminderText.loading), findsOneWidget);
+      expect(_switch, findsNothing);
+      oldSwitch(false);
+      expect(settings.writes, 1);
+      stream.add(saved);
+      await tester.pumpAndSettle();
+      await tester.tap(_time);
+      await tester.pumpAndSettle();
+      expect(find.byType(TimePickerDialog), findsOneWidget);
+      stream.addError(StateError('unavailable'));
+      await tester.pump();
+      oldSwitch(false);
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+      expect(find.text(ReminderText.settingsUnreadable), findsOneWidget);
+      expect(_switch, findsNothing);
+      expect(settings.writes, 1);
+      expect(await settings.devotionalReminder(), saved);
+      expect(phone.scheduled, 0);
+    },
+  );
+
+  testWidgets('unknown phone status is neutral and does not say refused', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    final shell = tester.widget<MaterialApp>(find.byType(MaterialApp));
+    await tester.pumpWidget(const SizedBox.shrink());
+    final keeper = DevotionalReminderKeeper(
+      reminders: FakeReminders(),
+      settings: MemorySettingsRepository(),
+      clock: TestClock(),
+    );
+    addTearDown(keeper.dispose);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          devotionalReminderKeeperProvider.overrideWithValue(keeper),
+          devotionalReminderProvider.overrideWith(
+            (ref) => Stream.value(const DevotionalReminder(on: true)),
+          ),
+          reminderTroubleProvider.overrideWith(
+            (ref) => Stream.value(ReminderTrouble.statusUnknown),
+          ),
+        ],
+        child: MaterialApp(
+          theme: shell.theme,
+          home: const Scaffold(body: DevotionalReminderSection()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text(ReminderText.statusUnknown), findsOneWidget);
+    expect(find.text(ReminderText.refused), findsNothing);
+    expect(find.text(ReminderText.notAllowed), findsNothing);
+  });
 
   for (final paused in ['idle', 'waiting', 'schedule']) {
     testWidgets('same-owner store replacement reconciles reminders ($paused)', (

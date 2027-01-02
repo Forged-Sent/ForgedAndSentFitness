@@ -29,6 +29,9 @@ abstract final class ReminderText {
       'so none comes.';
   static const String phoneFailed =
       'Your phone did not take this change. Close the app and open it again.';
+  static const String loading = 'Loading reminder settings…';
+  static const String statusUnknown =
+      'Your phone’s reminder status could not be checked. Try again later.';
   static const String settingsUnreadable =
       'Your reminder settings could not be loaded. Close the app and open it again.';
 }
@@ -46,52 +49,89 @@ class DevotionalReminderSection extends ConsumerStatefulWidget {
 class _DevotionalReminderSectionState
     extends ConsumerState<DevotionalReminderSection> {
   bool _busy = false;
+  int _revision = 0;
 
   /// What became of his last change on this page.
   ReminderChange _last = ReminderChange.done;
 
   /// The switch and the time show what the store holds, so they move when
   /// the store has the change.
-  Future<void> _change(DevotionalReminder reminder) async {
-    if (_busy) return;
+  bool _valid(
+    DevotionalReminder shown,
+    DevotionalReminderKeeper keeper,
+    int revision,
+  ) {
+    if (!mounted ||
+        _busy ||
+        revision != _revision ||
+        !identical(keeper, ref.read(devotionalReminderKeeperProvider)))
+      return false;
+    final state = ref.read(devotionalReminderProvider);
+    return !state.isLoading && !state.hasError && state.value == shown;
+  }
+
+  Future<void> _change(
+    DevotionalReminder reminder,
+    DevotionalReminder shown,
+    DevotionalReminderKeeper keeper,
+    int revision,
+  ) async {
+    if (!_valid(shown, keeper, revision)) return;
     setState(() => _busy = true);
-    final result = await ref
-        .read(devotionalReminderKeeperProvider)
-        .change(reminder);
+    final result = await keeper.change(reminder);
     if (!mounted) return;
+    if (!identical(keeper, ref.read(devotionalReminderKeeperProvider))) {
+      setState(() => _busy = false);
+      return;
+    }
     setState(() {
       _busy = false;
       _last = result;
     });
   }
 
-  Future<void> _pickTime(DevotionalReminder reminder) async {
+  Future<void> _pickTime(
+    DevotionalReminder reminder,
+    DevotionalReminderKeeper keeper,
+    int revision,
+  ) async {
+    if (!_valid(reminder, keeper, revision)) return;
     final picked = await showTimePicker(
       context: context,
       initialTime: TimeOfDay(hour: reminder.hour, minute: reminder.minute),
     );
     if (picked == null || !mounted) return;
-    await _change(reminder.copyWith(hour: picked.hour, minute: picked.minute));
+    await _change(
+      reminder.copyWith(hour: picked.hour, minute: picked.minute),
+      reminder,
+      keeper,
+      revision,
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final colors = FsColors.of(context);
-    final reminder =
-        ref.watch(devotionalReminderProvider).value ??
-        const DevotionalReminder();
+    ref.listen(devotionalReminderProvider, (_, _) => _revision++);
+    final state = ref.watch(devotionalReminderProvider);
+    final reminder = !state.isLoading && !state.hasError ? state.value : null;
     final trouble =
         ref.watch(reminderTroubleProvider).value ?? ReminderTrouble.none;
     final keeper = ref.watch(devotionalReminderKeeperProvider);
     final note = FsText.bodySmall.copyWith(color: colors.textMuted);
-    final at = clockTime(DateTime(2000, 1, 1, reminder.hour, reminder.minute));
+    final at = reminder == null
+        ? null
+        : clockTime(DateTime(2000, 1, 1, reminder.hour, reminder.minute));
+    final revision = _revision;
     final notice = switch (_last) {
       ReminderChange.notSaved => settingNotSavedNotice,
-      ReminderChange.refused when !reminder.on => ReminderText.refused,
+      ReminderChange.refused when reminder != null && !reminder.on =>
+        ReminderText.refused,
       _ => switch (trouble) {
         ReminderTrouble.none => null,
         ReminderTrouble.notAllowed =>
-          reminder.on ? ReminderText.notAllowed : null,
+          reminder?.on == true ? ReminderText.notAllowed : null,
+        ReminderTrouble.statusUnknown => ReminderText.statusUnknown,
         ReminderTrouble.phoneFailed => ReminderText.phoneFailed,
         ReminderTrouble.settingsUnreadable => ReminderText.settingsUnreadable,
       },
@@ -103,39 +143,58 @@ class _DevotionalReminderSectionState
         children: <Widget>[
           const FsSectionHead(title: ReminderText.title),
           const SizedBox(height: 4),
-          MergeSemantics(
-            child: Row(
-              children: <Widget>[
-                Expanded(
-                  child: Text(
-                    ReminderText.remindMe,
-                    style: FsText.body.copyWith(color: colors.text),
+          if (reminder == null)
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                state.hasError && !state.isLoading
+                    ? ReminderText.settingsUnreadable
+                    : ReminderText.loading,
+                style: note,
+              ),
+            )
+          else ...[
+            MergeSemantics(
+              child: Row(
+                children: <Widget>[
+                  Expanded(
+                    child: Text(
+                      ReminderText.remindMe,
+                      style: FsText.body.copyWith(color: colors.text),
+                    ),
                   ),
-                ),
-                Switch(
-                  key: const ValueKey<String>('fs-reminder'),
-                  value: reminder.on,
-                  activeThumbColor: colors.onAccent,
-                  activeTrackColor: colors.accent,
-                  onChanged: _busy
-                      ? null
-                      : (bool on) => _change(reminder.copyWith(on: on)),
-                ),
-              ],
-            ),
-          ),
-          if (reminder.on) ...<Widget>[
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: FsButton.ghost(
-                key: const ValueKey<String>('fs-reminder-time'),
-                label: 'At $at',
-                onPressed: _busy ? null : () => _pickTime(reminder),
+                  Switch(
+                    key: const ValueKey<String>('fs-reminder'),
+                    value: reminder.on,
+                    activeThumbColor: colors.onAccent,
+                    activeTrackColor: colors.accent,
+                    onChanged: _busy
+                        ? null
+                        : (bool on) => _change(
+                            reminder.copyWith(on: on),
+                            reminder,
+                            keeper,
+                            revision,
+                          ),
+                  ),
+                ],
               ),
             ),
-            const SizedBox(height: 8),
+            if (reminder.on) ...<Widget>[
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: FsButton.ghost(
+                  key: const ValueKey<String>('fs-reminder-time'),
+                  label: 'At $at',
+                  onPressed: _busy
+                      ? null
+                      : () => _pickTime(reminder, keeper, revision),
+                ),
+              ),
+              const SizedBox(height: 8),
+            ],
           ],
-          if (notice != null) ...<Widget>[
+          if (notice != null && reminder != null) ...<Widget>[
             Semantics(
               container: true,
               liveRegion: true,
@@ -148,7 +207,7 @@ class _DevotionalReminderSectionState
             const SizedBox(height: 4),
           ],
           Text(ReminderText.about, style: note),
-          if (reminder.on && !keeper.outlivesRestart) ...<Widget>[
+          if (reminder?.on == true && !keeper.outlivesRestart) ...<Widget>[
             const SizedBox(height: 4),
             Text(ReminderText.afterRestart, style: note),
           ],

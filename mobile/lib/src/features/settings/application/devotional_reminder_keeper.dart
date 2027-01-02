@@ -40,6 +40,9 @@ enum ReminderTrouble {
   /// The stored reminder or its delivery history could not be read.
   settingsUnreadable,
 
+  /// The phone could not confirm permission or exact alarm support.
+  statusUnknown,
+
   /// The phone did not take a reminder, or did not take one back.
   phoneFailed,
 }
@@ -239,12 +242,13 @@ class DevotionalReminderKeeper {
       return;
     }
     var failed = false;
+    var statusUnknown = false;
     // A phone that does not answer one of these is still given the reminders.
     Future<T> ask<T>(Future<T> Function() question, T otherwise) async {
       try {
         return await question();
       } on Object {
-        failed = true;
+        statusUnknown = true;
         return otherwise;
       }
     }
@@ -294,7 +298,23 @@ class DevotionalReminderKeeper {
         if (allowed == null || observedDays.contains(day)) day: at,
     };
     final reminded = observedDays.contains(today);
-    final row = _row(reminder, now, skipDays: {...observedDays, ...kept.keys});
+    final skip = {...observedDays, ...kept.keys};
+    // Verify the pending alarm against the saved schedule for this setting,
+    // not a moment recalculated in the destination zone. Keep it only if
+    // that original moment still falls on today's local calendar date.
+    final late =
+        !reminded &&
+        todays != null &&
+        waiting[numberOf(today)] == todays.subtract(ahead) &&
+        !todays.isBefore(_timeOn(today, 0, 0)) &&
+        todays.isBefore(_timeOn(today.addDays(1), 0, 0)) &&
+        (skip.contains(today) ||
+            !_timeOn(
+              today,
+              reminder.hour,
+              reminder.minute,
+            ).isAfter(now.toUtc()));
+    final row = _row(reminder, now, skipDays: skip, late: late);
 
     final taken = <LocalDate, DateTime>{};
     for (final (:day, :at) in row) {
@@ -330,16 +350,6 @@ class DevotionalReminderKeeper {
     // Everything else that waits is of an earlier row. Only today's own, due
     // already and not given yet, is left to come: the phone may be late.
     final wanted = <int>{for (final (:day, at: _) in row) numberOf(day)};
-    // Verify the pending alarm against the saved schedule for this setting,
-    // not a moment recalculated in the destination zone. Keep it only if
-    // that original moment still falls on today's local calendar date.
-    final late =
-        !reminded &&
-        todays != null &&
-        waiting[numberOf(today)] == todays.subtract(ahead) &&
-        !todays.isBefore(_timeOn(today, 0, 0)) &&
-        todays.isBefore(_timeOn(today.addDays(1), 0, 0)) &&
-        !row.any(_isOn(today));
     final stale = <int>[
       for (final id in waiting.keys)
         if (!wanted.contains(id) && !(late && id == numberOf(today))) id,
@@ -368,24 +378,28 @@ class DevotionalReminderKeeper {
           ? ReminderTrouble.notAllowed
           : failed
           ? ReminderTrouble.phoneFailed
+          : statusUnknown
+          ? ReminderTrouble.statusUnknown
           : ReminderTrouble.none,
     );
   }
 
-  static bool Function(({LocalDate day, DateTime at})) _isOn(LocalDate day) =>
-      (one) => one.day == day;
-
-  /// The next [days] reminders, excluding delivered or unresolved dates.
+  /// A date already delivered across the date line can leave a gap.
+  /// Fill that gap only if the extra day has an unused alarm number.
   List<({LocalDate day, DateTime at})> _row(
     DevotionalReminder reminder,
     DateTime now, {
     required Set<LocalDate> skipDays,
+    required bool late,
   }) {
     final row = <({LocalDate day, DateTime at})>[];
-    for (var n = 0; row.length < days; n++) {
-      final day = LocalDate.of(now).addDays(n);
+    final today = LocalDate.of(now);
+    final reserved = <int>{if (late) numberOf(today)};
+    for (var n = 0; row.length < days && n <= days + 1; n++) {
+      final day = today.addDays(n);
       final at = _timeOn(day, reminder.hour, reminder.minute);
       if (!at.isAfter(now.toUtc()) || skipDays.contains(day)) continue;
+      if (!reserved.add(numberOf(day))) continue;
       row.add((day: day, at: at));
     }
     return row;
