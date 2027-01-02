@@ -28,6 +28,10 @@ const List<String> _months = <String>[
 /// "Thursday".
 String weekdayName(LocalDate date) => _weekdays[date.weekday - 1];
 
+/// Month and year as they appeared on the recorded local day.
+String monthAndYear(LocalDate date) =>
+    '${_months[date.month - 1]} ${date.year}';
+
 /// "November 12": the title of a reading.
 String monthAndDay(LocalDate date) => '${_months[date.month - 1]} ${date.day}';
 

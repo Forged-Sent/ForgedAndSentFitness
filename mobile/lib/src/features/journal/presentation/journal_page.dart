@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -13,6 +15,7 @@ import '../../../design/fs_page_bar.dart';
 import '../../../design/fs_tokens.dart';
 import '../../../design/fs_typography.dart';
 import '../domain/journal_entry.dart';
+import 'journal_review_reader.dart';
 import 'journal_view_model.dart';
 
 /// How many characters of an entry the list shows before "…". The
@@ -180,6 +183,11 @@ class _JournalPageState extends ConsumerState<JournalPage> {
         key: ObjectKey(store),
         store: store,
         onClose: () => _setReviewing(store, false),
+        onOpenEntry: (id) {
+          if (!_reviewing) return false;
+          widget.onOpenEntry(id);
+          return true;
+        },
       );
     }
     final entries = ref.watch(journalEntriesProvider);
@@ -353,171 +361,193 @@ class _JournalPageState extends ConsumerState<JournalPage> {
 }
 
 /// A fresh subscription for the active store, with no copied file or handoff.
-class _JournalTextReview extends StatefulWidget {
+class _JournalTextReview extends ConsumerStatefulWidget {
   const _JournalTextReview({
     super.key,
     required this.store,
     required this.onClose,
+    required this.onOpenEntry,
   });
 
   final LocalStore store;
   final VoidCallback onClose;
+  final bool Function(String id) onOpenEntry;
 
   @override
-  State<_JournalTextReview> createState() => _JournalTextReviewState();
+  ConsumerState<_JournalTextReview> createState() => _JournalTextReviewState();
 }
 
-class _JournalTextReviewState extends State<_JournalTextReview> {
-  late Stream<List<JournalEntry>> _entries = widget.store.journal.watchEntries(
-    widget.store.ownerId,
-  );
+class _JournalTextReviewState extends ConsumerState<_JournalTextReview> {
+  StreamSubscription<List<JournalEntry>>? _subscription;
+  List<JournalEntry>? _entries;
+  bool _failed = false;
   int _generation = 0;
 
-  void _retry() => setState(() {
-    _generation++;
-    _entries = widget.store.journal.watchEntries(widget.store.ownerId);
-  });
+  @override
+  void initState() {
+    super.initState();
+    _subscribe();
+  }
+
+  @override
+  void dispose() {
+    unawaited(_subscription?.cancel());
+    super.dispose();
+  }
+
+  bool _isCurrentRead(int generation) =>
+      mounted &&
+      generation == _generation &&
+      identical(widget.store, ref.read(localStoreProvider));
+
+  void _subscribe() {
+    final generation = ++_generation;
+    unawaited(_subscription?.cancel());
+    final store = widget.store;
+    _subscription = store.journal
+        .watchEntries(store.ownerId)
+        .listen(
+          (entries) {
+            if (!_isCurrentRead(generation)) return;
+            setState(() {
+              _failed = false;
+              _entries =
+                  entries
+                      .where((entry) => entry.ownerId == store.ownerId)
+                      .toList()
+                    ..sort((a, b) {
+                      final time = a.createdAtUtc.compareTo(b.createdAtUtc);
+                      return time != 0 ? time : a.id.compareTo(b.id);
+                    });
+            });
+          },
+          onError: (Object _) => _readFailed(generation),
+          onDone: () => _readFailed(generation),
+        );
+  }
+
+  void _readFailed(int generation) {
+    if (!_isCurrentRead(generation)) return;
+    setState(() {
+      _failed = true;
+      _entries = null;
+    });
+  }
+
+  void _retry(int generation) {
+    if (!_isCurrentRead(generation) || !_failed) return;
+    setState(() => _failed = false);
+    _subscribe();
+  }
+
+  bool _openEntry(int generation, JournalEntry entry) {
+    if (!_isCurrentRead(generation)) return false;
+    // A deletion, edit or read failure can arrive before the old button
+    // disappears. Check the live read rather than the row that was rendered.
+    final current = _entries?.any(
+      (candidate) =>
+          candidate.id == entry.id && candidate.revision == entry.revision,
+    );
+    return current == true && widget.onOpenEntry(entry.id);
+  }
 
   @override
   Widget build(BuildContext context) {
     final colors = FsColors.of(context);
-    return PopScope(
-      canPop: false,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) widget.onClose();
-      },
-      child: StreamBuilder<List<JournalEntry>>(
-        key: ValueKey(_generation),
-        stream: _entries,
-        builder: (context, snapshot) {
-          final failed =
-              snapshot.hasError ||
-              snapshot.connectionState == ConnectionState.done;
-          final loading =
-              snapshot.connectionState == ConnectionState.waiting ||
-              !snapshot.hasData;
-          final entries = failed || loading
-              ? <JournalEntry>[]
-              : (snapshot.data!
-                    .where((entry) => entry.ownerId == widget.store.ownerId)
-                    .toList()
-                  ..sort((a, b) {
-                    final time = a.createdAtUtc.compareTo(b.createdAtUtc);
-                    return time != 0 ? time : a.id.compareTo(b.id);
-                  }));
-          return CustomScrollView(
-            key: const ValueKey<String>('fs-journal-text-review'),
-            slivers: [
-              SliverPadding(
-                padding: const EdgeInsets.all(FsSpacing.page),
-                sliver: SliverToBoxAdapter(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      FsPageBar(
-                        onBack: widget.onClose,
-                        trailing: 'Journal text',
-                      ),
-                      const SizedBox(height: FsSpacing.block),
-                      Semantics(
-                        header: true,
-                        child: Text(
-                          'Private journal review',
-                          style: FsText.sectionTitle.copyWith(
-                            color: colors.text,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        'This is a private on-device review. A text file would be unprotected.',
-                        style: FsText.bodySmall.copyWith(
-                          color: colors.textMuted,
-                        ),
-                      ),
-                      const SizedBox(height: FsSpacing.block),
-                      if (!widget.store.journal.durable)
-                        Text(
-                          journalNotSavedNotice,
-                          style: FsText.bodySmall.copyWith(
-                            color: colors.danger,
-                          ),
-                        ),
-                      if (failed) ...[
-                        const Text('Could not load journal text.'),
-                        Align(
-                          alignment: Alignment.centerLeft,
-                          child: FsButton.ghost(
-                            label: 'Try again',
-                            onPressed: _retry,
-                          ),
-                        ),
-                      ] else if (loading)
-                        const Text('Loading journal text…')
-                      else if (entries.isEmpty)
-                        const Text('No saved entries yet.'),
-                    ],
-                  ),
+    final generation = _generation;
+    final entries = _entries ?? const <JournalEntry>[];
+    return JournalReviewReader(
+      key: ValueKey(generation),
+      entries: entries,
+      onClose: widget.onClose,
+      onOpenEntry: (entry) => _openEntry(generation, entry),
+      header: Padding(
+        padding: const EdgeInsets.all(FsSpacing.page),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            FsPageBar(onBack: widget.onClose, trailing: 'Journal text'),
+            const SizedBox(height: FsSpacing.block),
+            Semantics(
+              header: true,
+              child: Text(
+                'Private journal review',
+                style: FsText.sectionTitle.copyWith(color: colors.text),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'This is a private on-device review. A text file would be unprotected.',
+              style: FsText.bodySmall.copyWith(color: colors.textMuted),
+            ),
+            const SizedBox(height: FsSpacing.block),
+            if (!widget.store.journal.durable)
+              Text(
+                journalNotSavedNotice,
+                style: FsText.bodySmall.copyWith(color: colors.danger),
+              ),
+            if (_failed) ...[
+              const Text('Could not load journal text.'),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: FsButton.ghost(
+                  label: 'Try again',
+                  onPressed: () => _retry(generation),
                 ),
               ),
-              SliverPadding(
-                padding: const EdgeInsets.symmetric(horizontal: FsSpacing.page),
-                sliver: SliverList(
-                  delegate: SliverChildBuilderDelegate((context, index) {
-                    final entry = entries[index];
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Text(
-                          '${shortDate(entry.day)}, ${entry.day.year} · ${clockTime(entry.createdAtLocal)}',
-                          style: FsText.heroSubtitle.copyWith(
-                            color: colors.highlight,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        if (entry.prompt.isNotEmpty) ...[
-                          Text(
-                            entry.prompt,
-                            style: FsText.bodySmall.copyWith(
-                              color: colors.textMuted,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                        ],
-                        if (entry.tags.isNotEmpty)
-                          Text(
-                            'Tags: ${entry.tags.map((tag) => tag.label).join(', ')}',
-                            style: FsText.bodySmall.copyWith(
-                              color: colors.textMuted,
-                            ),
-                          ),
-                        Text(
-                          entry.text,
-                          style: FsText.body.copyWith(color: colors.text),
-                        ),
-                        if (index + 1 < entries.length)
-                          Divider(
-                            height: FsSpacing.block * 1.5,
-                            color: colors.hairline,
-                          ),
-                      ],
-                    );
-                  }, childCount: entries.length),
-                ),
-              ),
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.all(FsSpacing.page),
-                  child: FsButton.ghost(
-                    label: 'Close',
-                    onPressed: widget.onClose,
-                  ),
-                ),
-              ),
-            ],
-          );
-        },
+            ] else if (_entries == null)
+              const Text('Loading journal text…')
+            else if (entries.isEmpty)
+              const Text('No saved entries yet.'),
+          ],
+        ),
       ),
+      buildEntry: (entry, last, edit) {
+        final date =
+            '${shortDate(entry.day)}, ${entry.day.year} · ${clockTime(entry.createdAtLocal)}';
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: FsSpacing.heroGap,
+              runSpacing: 6,
+              children: [
+                Text(
+                  date,
+                  style: FsText.heroSubtitle.copyWith(color: colors.highlight),
+                ),
+                Semantics(
+                  container: true,
+                  child: FsButton.ghost(
+                    key: ValueKey<String>('fs-review-edit-${entry.id}'),
+                    label: 'Edit entry',
+                    semanticLabel: 'Edit entry from $date',
+                    onPressed: edit,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            if (entry.prompt.isNotEmpty) ...[
+              Text(
+                entry.prompt,
+                style: FsText.bodySmall.copyWith(color: colors.textMuted),
+              ),
+              const SizedBox(height: 4),
+            ],
+            if (entry.tags.isNotEmpty)
+              Text(
+                'Tags: ${entry.tags.map((tag) => tag.label).join(', ')}',
+                style: FsText.bodySmall.copyWith(color: colors.textMuted),
+              ),
+            Text(entry.text, style: FsText.body.copyWith(color: colors.text)),
+            if (!last)
+              Divider(height: FsSpacing.block * 1.5, color: colors.hairline),
+          ],
+        );
+      },
     );
   }
 }

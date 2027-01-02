@@ -1,0 +1,6 @@
+{
+  "row": "Journal editor and page",
+  "change": "Walk → Review journal text → Go to month jumps within the full oldest-first review. Edit entry opens the private editor and returns to the reading position or a nearby entry if the opened month anchor was deleted. Earlier and later entries stay available. Back to start returns to the warning.",
+  "evidence": "journal_text_review_test.dart covers 1,100 rows at 320 × 568 and 3.12×, keyboard focus when a newer month arrives, correction, deletion and Back from the editor, date and tag preservation, and stale edit actions after a read failure or store change.",
+  "next": "Verify spoken navigation on physical phones. File handoff stays separate."
+}
