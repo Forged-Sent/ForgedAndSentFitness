@@ -1,0 +1,230 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../design/fs_button.dart';
+import '../../../design/fs_colors.dart';
+import '../../../design/fs_scripture.dart';
+import '../../../design/fs_section_head.dart';
+import '../../../design/fs_segmented.dart';
+import '../../../design/fs_tokens.dart';
+import '../../../design/fs_typography.dart';
+import '../../devotional/data/devotional_library.dart';
+import '../../devotional/domain/devotional.dart';
+import '../data/gym_basics.dart';
+
+/// The program's notes for someone new to the gym. Read-only: nothing is
+/// stored or tracked, and everything shown is bundled with the app.
+Future<void> showGymBasics(BuildContext context) => showModalBottomSheet<void>(
+  context: context,
+  useSafeArea: true,
+  useRootNavigator: true,
+  isScrollControlled: true,
+  backgroundColor: FsColors.of(context).background,
+  builder: (_) => const GymBasicsSheet(),
+);
+
+class GymBasicsSheet extends ConsumerStatefulWidget {
+  const GymBasicsSheet({super.key});
+
+  @override
+  ConsumerState<GymBasicsSheet> createState() => _GymBasicsSheetState();
+}
+
+class _GymBasicsSheetState extends ConsumerState<GymBasicsSheet> {
+  // Held by the sheet alone, so every opening starts at the BSB.
+  Translation _translation = Translation.bsb;
+
+  bool get _current => mounted && ModalRoute.isCurrentOf(context) == true;
+
+  void _close() {
+    // Two taps can arrive before the outgoing sheet is disposed.
+    if (_current) Navigator.of(context).pop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = FsColors.of(context);
+    final body = FsText.body.copyWith(color: colors.text);
+
+    return FractionallySizedBox(
+      heightFactor: 0.96,
+      child: SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          primary: false,
+          padding: const EdgeInsets.fromLTRB(
+            FsSpacing.page,
+            12,
+            FsSpacing.page,
+            FsSpacing.pageBottom,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Align(
+                alignment: Alignment.centerRight,
+                child: FsButton.mini(label: 'Close', onPressed: _close),
+              ),
+              const SizedBox(height: 12),
+              Semantics(
+                header: true,
+                child: const FsSectionHead(title: 'New to the gym?'),
+              ),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  const _GideonShield(),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      'Coach Gideon',
+                      style: FsText.sectionTitle.copyWith(color: colors.text),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              ..._scripture(colors),
+              for (final paragraph in gymBasicsParagraphs) ...[
+                const SizedBox(height: 12),
+                Text(paragraph, style: body),
+              ],
+              const SizedBox(height: 16),
+              FsButton(label: 'Got it', onPressed: _close),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Judges 6:12 from the bundled readings. The notes below do not wait for
+  /// it.
+  List<Widget> _scripture(FsColors colors) {
+    final library = ref.watch(devotionalLibraryProvider);
+    final muted = FsText.bodySmall.copyWith(color: colors.textMuted);
+    Devotional? reading;
+    for (final day in library.value?.all ?? const <Devotional>[]) {
+      if (day.reference == 'Judges 6:12') {
+        reading = day;
+        break;
+      }
+    }
+
+    if (reading == null) {
+      if (library.value == null && !library.hasError) {
+        return [Text('Opening the verse…', style: muted)];
+      }
+      return [
+        Text('The verse could not be opened.', style: muted),
+        const SizedBox(height: 8),
+        FsButton.ghost(
+          label: 'Try again',
+          onPressed: () {
+            if (!_current || ref.read(devotionalLibraryProvider).isLoading)
+              return;
+            // The bundle may hold on to a read that failed.
+            ref.read(assetBundleProvider)
+              ..evict(DevotionalLibrary.devotionalsAsset)
+              ..evict(DevotionalLibrary.esvAsset);
+            ref.invalidate(devotionalLibraryProvider);
+          },
+        ),
+      ];
+    }
+
+    final verse = reading.textIn(_translation);
+    return [
+      Align(
+        alignment: Alignment.centerLeft,
+        child: FsSegmented<Translation>(
+          selected: _translation,
+          onChanged: (value) {
+            if (_current) setState(() => _translation = value);
+          },
+          segments: const [
+            FsSegment<Translation>(
+              value: Translation.bsb,
+              label: 'BSB',
+              hint: 'Berean Standard Bible',
+            ),
+            FsSegment<Translation>(
+              value: Translation.esv,
+              label: 'ESV',
+              hint: 'English Standard Version',
+            ),
+          ],
+        ),
+      ),
+      const SizedBox(height: 12),
+      if (verse == null)
+        Text(ScriptureNotices.esvLimitReached, style: muted)
+      else ...[
+        FsScripture(
+          text: verse,
+          reference: reading.reference,
+          translation: _translation.label,
+        ),
+        const SizedBox(height: 8),
+        Text(ScriptureNotices.of(_translation), style: muted),
+      ],
+    ];
+  }
+}
+
+/// A plain shield with a G, drawn here. Decoration only.
+class _GideonShield extends StatelessWidget {
+  const _GideonShield();
+
+  @override
+  Widget build(BuildContext context) {
+    final color = FsColors.of(context).highlight;
+    return ExcludeSemantics(
+      child: SizedBox(
+        width: 48,
+        height: 56,
+        child: CustomPaint(
+          painter: _ShieldPainter(color),
+          child: Center(
+            // The letter is part of the drawing, so it keeps its size.
+            child: Text(
+              'G',
+              textScaler: TextScaler.noScaling,
+              style: FsText.tally.copyWith(color: color),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ShieldPainter extends CustomPainter {
+  const _ShieldPainter(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final width = size.width;
+    final height = size.height;
+    final outline = Path()
+      ..moveTo(width / 2, 1)
+      ..lineTo(width - 1, height * 0.18)
+      ..lineTo(width - 1, height * 0.55)
+      ..quadraticBezierTo(width - 1, height * 0.8, width / 2, height - 1)
+      ..quadraticBezierTo(1, height * 0.8, 1, height * 0.55)
+      ..lineTo(1, height * 0.18)
+      ..close();
+    canvas.drawPath(
+      outline,
+      Paint()
+        ..color = color
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_ShieldPainter oldDelegate) => oldDelegate.color != color;
+}

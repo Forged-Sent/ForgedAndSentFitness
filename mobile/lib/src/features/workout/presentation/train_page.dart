@@ -20,6 +20,7 @@ import '../../../design/fs_typography_workout.dart';
 import '../../challenges/presentation/challenge_guide_sheet.dart';
 import '../../today/presentation/today_page.dart' show notSavedNotice;
 import '../domain/workout_session.dart';
+import 'gym_basics_sheet.dart';
 import 'move_day_dialog.dart';
 import 'train_view_model.dart';
 import 'workout_view_model.dart' show sessionForDayProvider, weekChangedNotice;
@@ -37,6 +38,25 @@ String trainDiscardFailedNoticeOf(LocalDate day) =>
 /// What Train says when the workout was finished before the discard.
 const String trainDiscardFinishedNotice =
     'This workout was finished first, so it was kept.';
+
+/// Brings the control that opened a sheet back into view once it closes.
+/// A slow plan read may have inserted the whole week above the control while
+/// the sheet was open.
+Future<void> _showOpenerAgain(BuildContext anchor) async {
+  if (!anchor.mounted ||
+      !TickerMode.valuesOf(anchor).enabled ||
+      ModalRoute.of(anchor)?.isCurrent != true) {
+    return;
+  }
+  // Train has its own navigator. A root route can cover the entire shell
+  // while Train is still current inside its tab.
+  final shell = ModalRoute.of(Navigator.of(anchor).context);
+  if (shell != null && !shell.isCurrent) return;
+  await Scrollable.ensureVisible(
+    anchor,
+    alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+  );
+}
 
 /// Train: today's session and this week, Monday to Sunday.
 ///
@@ -67,32 +87,39 @@ class TrainPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final discarding = ref.watch(workoutBeingDiscardedProvider);
     // The bundled program stays readable even while the plan is unavailable.
-    final guide = Builder(
-      key: const ValueKey<String>('fs-challenge-link'),
-      builder: (anchor) => FsChevronRow(
-        key: const ValueKey<String>('fs-challenge-guide'),
-        title: 'Weekly challenges',
-        subtitle: 'Browse Family, Iron and Endure by week',
-        mark: FsRowMark.chevron,
-        onTap: () async {
-          await showChallengeGuide(anchor);
-          // A slow plan read may have inserted the whole week above the
-          // link while the guide was open. Return to the control he used.
-          if (!anchor.mounted ||
-              !TickerMode.valuesOf(anchor).enabled ||
-              ModalRoute.of(anchor)?.isCurrent != true) {
-            return;
-          }
-          // Train has its own navigator. A root route can cover the
-          // entire shell while Train is still current inside its tab.
-          final shell = ModalRoute.of(Navigator.of(anchor).context);
-          if (shell != null && !shell.isCurrent) return;
-          await Scrollable.ensureVisible(
-            anchor,
-            alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
-          );
-        },
-      ),
+    final guide = Column(
+      key: const ValueKey<String>('fs-train-guides'),
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        Builder(
+          key: const ValueKey<String>('fs-challenge-link'),
+          builder: (anchor) => FsChevronRow(
+            key: const ValueKey<String>('fs-challenge-guide'),
+            title: 'Weekly challenges',
+            subtitle: 'Browse Family, Iron and Endure by week',
+            mark: FsRowMark.chevron,
+            onTap: () async {
+              await showChallengeGuide(anchor);
+              if (anchor.mounted) await _showOpenerAgain(anchor);
+            },
+          ),
+        ),
+        const SizedBox(height: FsSpacing.block),
+        Builder(
+          key: const ValueKey<String>('fs-gym-basics-link'),
+          builder: (anchor) => FsChevronRow(
+            key: const ValueKey<String>('fs-gym-basics'),
+            title: 'New to the gym? Start here',
+            subtitle: 'How to read your workout',
+            mark: FsRowMark.chevron,
+            onTap: () async {
+              await showGymBasics(anchor);
+              if (anchor.mounted) await _showOpenerAgain(anchor);
+            },
+          ),
+        ),
+      ],
     );
     final state = ref.watch(trainViewModelProvider);
     // While a new value is on its way the last one stays on screen.
