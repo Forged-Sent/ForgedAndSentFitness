@@ -1044,6 +1044,22 @@ void main() {
     },
   );
 
+  test('an idle SQLite reminder watch cancels without another write', () async {
+    final db = AppDatabase(NativeDatabase.memory());
+    addTearDown(db.close);
+    final workouts = DriftWorkoutRepository(db, DriftDayRepository(db));
+    final ready = Completer<void>();
+    final subscription = workouts
+        .watchLiftNoteRevision(ownerA, _movement)
+        .listen((note) {
+          if (!ready.isCompleted) ready.complete();
+        });
+    await ready.future.timeout(const Duration(seconds: 8));
+    // Let the watcher return to waiting for the next database update.
+    await Future<void>.delayed(Duration.zero);
+    await subscription.cancel().timeout(const Duration(seconds: 3));
+  });
+
   test(
     'a clear survives closing the store, stale edits and a replay',
     () async {

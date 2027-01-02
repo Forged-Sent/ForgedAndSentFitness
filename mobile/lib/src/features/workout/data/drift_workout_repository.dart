@@ -571,19 +571,15 @@ class DriftWorkoutRepository implements WorkoutRepository {
       ).map((note) => note == null || note.cleared ? null : note);
 
   @override
-  Stream<LiftNote?> watchLiftNoteRevision(
-    String ownerId,
-    String movementId,
-  ) async* {
+  Stream<LiftNote?> watchLiftNoteRevision(String ownerId, String movementId) {
     try {
-      await for (final note in _liftNote(
-        ownerId,
-        movementId,
-      ).watchSingleOrNull()) {
-        yield note;
-      }
+      // A disposed movement row must be able to cancel its database watch
+      // even when no other note is written. Keep private query errors out.
+      return _liftNote(ownerId, movementId).watchSingleOrNull().handleError(
+        (Object _) => throw const LiftNoteStoreFailure(),
+      );
     } catch (_) {
-      throw const LiftNoteStoreFailure();
+      return Stream<LiftNote?>.error(const LiftNoteStoreFailure());
     }
   }
 
