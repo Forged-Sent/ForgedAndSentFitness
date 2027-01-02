@@ -13,6 +13,7 @@ code: Workout-Q13
 option: B
 proposed_by: Chadillac12
 answer_number: 205
+updated: FNS-004, FNS-020, P07
 ---
 
 ## Question
@@ -51,7 +52,7 @@ The maintainer's own answer, [answer 205](https://github.com/Forged-Sent/ForgedA
 
 ## Consequences
 
-What waits on it: the "Coach's guidance" and "Warm-up and cool-down" items of the workout page and "New to the gym" on Train, in the proposed sections of FNS-004 (`docs/features/workout-logging/feature.md`), and the coach tab of the exercise page in the proposed contract FNS-020 (`docs/features/exercise-detail/feature.md`), which mark them BLOCKED; and the Atlas item `c-workout-coach`.
+This decision covers the "Coach's guidance" and "Warm-up and cool-down" items of the workout page and "New to the gym" on Train, in the proposed sections of FNS-004 (`docs/features/workout-logging/feature.md`), and the coach tab of the exercise page in the proposed contract FNS-020 (`docs/features/exercise-detail/feature.md`). It also applies to the Atlas item `c-workout-coach`.
 
 This record does not decide weight advice (record `2026-12-06-workout-weight-advice`), scripture licensing (Q7), or which guidance text the program has (the seed), and it does not approve the sections or FNS-020.
 

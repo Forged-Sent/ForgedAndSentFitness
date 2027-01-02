@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:forged_and_sent/src/app/local_store.dart';
 import 'package:forged_and_sent/src/app/open_local_store_native.dart';
 import 'package:forged_and_sent/src/core/local_date.dart';
+import 'package:forged_and_sent/src/features/journal/data/drift_journal_repository.dart';
 import 'package:forged_and_sent/src/features/journal/data/journal_repository.dart';
 import 'package:forged_and_sent/src/features/journal/domain/journal_entry.dart';
 import 'package:forged_and_sent/src/storage/native_storage.dart';
@@ -58,6 +59,16 @@ bool _marked(Directory folder, String ownerId) {
   ]);
   file.close();
   return rows.isNotEmpty;
+}
+
+/// A number SQLite raises each time it rewrites the whole file. Nothing else
+/// in these tests changes it once the tables are made.
+int _rewrites(Directory folder, String ownerId) {
+  final file = sqlite3.open(databaseFileFor(folder, ownerId).path);
+  final version =
+      file.select('PRAGMA schema_version').single['schema_version'] as int;
+  file.close();
+  return version;
 }
 
 /// Turns [folder]'s file into one of an app from before this build: space
@@ -136,43 +147,46 @@ void main() {
     gone();
   });
 
-  test('so are the words of the longest entry the app takes, in letters of '
-      'more than one byte, which does not fit in one page of the file', () async {
-    final folder = await temporaryFolder();
-    final store = await open(folder);
-    final owner = store.ownerId;
-    // Ten characters, four of them of two bytes or three. No piece of it can
-    // stand in an id, which holds only 0 to 9, a to f and hyphens.
-    const piece = 'é—ñ zqx€w.';
-    final longest = piece * (JournalText.maxLength ~/ piece.length);
-    expect(longest.length, JournalText.maxLength);
-    // As the bytes stand in the file, one character for each.
-    final asStored = latin1.decode(utf8.encode(piece));
-    expect(
-      await store.journal.apply(saveOf('c1', 'j1', longest, ownerId: owner)),
-      JournalOutcome.applied,
-    );
-    // The entry alone is longer than one of the file's pages, so it
-    // cannot stand in one.
-    final header = databaseFileFor(folder, owner).readAsBytesSync();
-    final pageSize = header[16] << 8 | header[17];
-    expect(pageSize, inInclusiveRange(512, 32768));
-    expect(utf8.encode(longest).length, greaterThan(pageSize));
-    // Whole in the file, but for a piece here and there cut by a page's end.
-    expect(_found(folder, asStored), greaterThan(390));
+  test(
+    'so are the words of the longest entry the app takes, in letters of '
+    'more than one byte, which does not fit in one page of the file',
+    () async {
+      final folder = await temporaryFolder();
+      final store = await open(folder);
+      final owner = store.ownerId;
+      // Ten characters, four of them of two bytes or three. No piece of it can
+      // stand in an id, which holds only 0 to 9, a to f and hyphens.
+      const piece = 'é—ñ zqx€w.';
+      final longest = piece * (JournalText.maxLength ~/ piece.length);
+      expect(longest.length, JournalText.maxLength);
+      // As the bytes stand in the file, one character for each.
+      final asStored = latin1.decode(utf8.encode(piece));
+      expect(
+        await store.journal.apply(saveOf('c1', 'j1', longest, ownerId: owner)),
+        JournalOutcome.applied,
+      );
+      // The entry alone is longer than one of the file's pages, so it
+      // cannot stand in one.
+      final header = databaseFileFor(folder, owner).readAsBytesSync();
+      final pageSize = header[16] << 8 | header[17];
+      expect(pageSize, inInclusiveRange(512, 32768));
+      expect(utf8.encode(longest).length, greaterThan(pageSize));
+      // Whole in the file, but for a piece here and there cut by a page's end.
+      expect(_found(folder, asStored), greaterThan(390));
 
-    expect(
-      await store.journal.apply(deleteOf('c2', 'j1', ownerId: owner)),
-      JournalOutcome.applied,
-    );
+      expect(
+        await store.journal.apply(deleteOf('c2', 'j1', ownerId: owner)),
+        JournalOutcome.applied,
+      );
 
-    expect(_found(folder, asStored), 0);
-    // Nor a piece of one, as where it went on from one page to the next.
-    for (final part in <String>['zqx', 'é—', '—ñ', '€w']) {
-      expect(_found(folder, latin1.decode(utf8.encode(part))), 0);
-    }
-    await store.close();
-  });
+      expect(_found(folder, asStored), 0);
+      // Nor a piece of one, as where it went on from one page to the next.
+      for (final part in <String>['zqx', 'é—', '—ñ', '€w']) {
+        expect(_found(folder, latin1.decode(utf8.encode(part))), 0);
+      }
+      await store.close();
+    },
+  );
 
   test('so are the words of entries of many lengths, written, changed and '
       'deleted among each other', () async {
@@ -349,6 +363,145 @@ void main() {
     await (await open(folder)).close();
     expect(_marked(folder, owner), isTrue);
     expect(_everything(folder, owner), before);
+  });
+
+  /// A folder whose file is one of an earlier build, where a long entry was
+  /// made shorter: words it still says are also in the space that freed.
+  Future<(Directory, String)> withOldCopiesOfLiveWords() async {
+    final folder = await temporaryFolder();
+    final store = await open(folder);
+    final owner = store.ownerId;
+    // Letters of three bytes among them, so the entry is longer than a page.
+    const piece = 'still-said-words-4402 ———— ';
+    final long = piece * (JournalText.maxLength ~/ piece.length);
+    for (final change in <JournalChange>[
+      saveOf('c1', 'keep', 'kept-words-1182', ownerId: owner),
+      saveOf('c2', 'other', 'other-words-6618', ownerId: owner),
+      saveOf('c3', 'gone', long, ownerId: owner),
+    ]) {
+      expect(await store.journal.apply(change), JournalOutcome.applied);
+    }
+    await store.close();
+    await _asBeforeThisBuild(
+      folder,
+      owner,
+      (file) => file.execute(
+        "UPDATE journal_entries SET body = 'still-said-words-4402, shorter' "
+        "WHERE id = 'gone'",
+      ),
+    );
+    // Where the entry says it now, and older copies.
+    expect(_found(folder, 'still-said-words-4402'), greaterThan(1));
+    expect(_marked(folder, owner), isFalse);
+    return (folder, owner);
+  }
+
+  test('if the file could not be rewritten at the start, deleting an entry '
+      'rewrites it, so older copies of its words go too; the delete after '
+      'that does not rewrite it again', () async {
+    final (folder, owner) = await withOldCopiesOfLiveWords();
+    final reader = sqlite3.open(databaseFileFor(folder, owner).path)
+      ..execute('BEGIN')
+      ..select('SELECT * FROM journal_entries');
+    final store = await open(folder);
+    addTearDown(store.close);
+    reader
+      ..execute('COMMIT')
+      ..close();
+    expect(_marked(folder, owner), isFalse);
+    expect(_found(folder, 'still-said-words-4402'), greaterThan(1));
+    final before = _rewrites(folder, owner);
+
+    expect(
+      await store.journal.apply(deleteOf('c4', 'gone', ownerId: owner)),
+      JournalOutcome.applied,
+    );
+
+    expect(_found(folder, 'still-said-words-4402'), 0);
+    expect(_found(folder, 'kept-words-1182'), 1);
+    expect(_found(folder, 'other-words-6618'), 1);
+    expect(_marked(folder, owner), isTrue);
+    final after = _rewrites(folder, owner);
+    expect(after, greaterThan(before));
+
+    expect(
+      await store.journal.apply(deleteOf('c5', 'other', ownerId: owner)),
+      JournalOutcome.applied,
+    );
+    expect(_rewrites(folder, owner), after);
+    expect(_found(folder, 'other-words-6618'), 0);
+    final kept = (await store.journal.watchEntries(owner).first).single;
+    expect(kept.text, 'kept-words-1182');
+  });
+
+  test('if the file cannot be rewritten after a delete either, the delete is '
+      'stored all the same, and sending it again rewrites the file', () async {
+    final (folder, owner) = await withOldCopiesOfLiveWords();
+    final reader = sqlite3.open(databaseFileFor(folder, owner).path);
+    void hold() => reader
+      ..execute('BEGIN')
+      ..select('SELECT * FROM journal_entries');
+
+    hold();
+    final database = await openCheckedAppDatabase(
+      databaseFileFor(folder, owner),
+    );
+    addTearDown(database.close);
+    reader.execute('COMMIT');
+    var held = true;
+    final journal = DriftJournalRepository(
+      database,
+      afterDelete: () async {
+        // Someone reads the file just after the delete is stored.
+        if (held) hold();
+        await overwriteSpaceFreedBefore(database);
+      },
+    );
+    final delete = deleteOf('c4', 'gone', ownerId: owner);
+
+    expect(await journal.apply(delete), JournalOutcome.applied);
+    expect(await journal.entry(owner, 'gone'), isNull);
+    expect(_found(folder, 'still-said-words-4402'), isPositive);
+    expect(_marked(folder, owner), isFalse);
+
+    held = false;
+    reader
+      ..execute('COMMIT')
+      ..close();
+    expect(await journal.apply(delete), JournalOutcome.duplicate);
+    expect(_found(folder, 'still-said-words-4402'), 0);
+    expect(_found(folder, 'kept-words-1182'), 1);
+    expect(_marked(folder, owner), isTrue);
+    expect(await journal.changesFor(owner, 'gone'), hasLength(2));
+  });
+
+  test('a cleanup that throws does not make a stored delete look failed, and '
+      'only a stored delete asks for one', () async {
+    final folder = await temporaryFolder();
+    final database = await openCheckedAppDatabase(
+      File('${folder.path}/cleanup.sqlite'),
+    );
+    addTearDown(database.close);
+    var asked = 0;
+    final journal = DriftJournalRepository(
+      database,
+      afterDelete: () async {
+        asked++;
+        throw StateError('no cleanup');
+      },
+    );
+
+    expect(
+      await journal.apply(saveOf('c1', 'j1', 'some words')),
+      JournalOutcome.applied,
+    );
+    expect(
+      await journal.apply(deleteOf('c2', 'nope')),
+      JournalOutcome.entryGone,
+    );
+    expect(asked, 0);
+    expect(await journal.apply(deleteOf('c3', 'j1')), JournalOutcome.applied);
+    expect(asked, 1);
   });
 
   test('a delete that is not stored keeps the entry and its words', () async {

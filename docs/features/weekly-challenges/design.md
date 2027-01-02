@@ -1,10 +1,13 @@
 # Weekly challenges design (proposed)
 
-Design page for [FNS-013](requirements.md). **Proposed, not approved, and not built.** Everything here is a proposal for the implementing pull requests to confirm or change in review. The open questions and their records are on the requirements page.
+Design page for [FNS-013](requirements.md). **Group participation is proposed.** The offline guide is independent of that proposal. The open questions and their records are on the requirements page.
 
 ## Shape
 
-- The challenge content is read from the bundled copy of `seed/weekly-challenges.json` (L11).
+- Train → Weekly challenges opens a reference guide with a week picker. Week 1 is the first page of the guide. No device date selects a group week or opens submissions.
+- L11 and Challenges-Q3 A provide 52 weeks of Family, Iron and Endure. The bundled `challenge_guide.json` contains only display fields from `seed/weekly-challenges.json`. The loader checks week numbers and slot order. A failed read can be retried. The guide does not request permission, save a selection, record a result or read a member's profile.
+
+### Proposed group feature
 - The phone sends an attempt, with an id made on the phone, to a server function; it cannot write an accepted attempt itself, and the rules deny it. The function checks his membership and the deadline against the server's clock, and only then writes the accepted attempt under the group's path (ADR-0006). A refused attempt leaves nothing the group can read and nothing to score. Another function works out standings into the ledger (ADR-0007). The phone never computes a score. Tests: a rules test that a direct write of an accepted attempt is refused for every client; a late attempt sent through the function with a new id creates no accepted attempt and no score; an id accepted before the cutoff, replayed after it, returns the original result.
 - Proof, if the proof record keeps it, goes to Storage under the group's path with size and type rules, read rules as the viewer record decides, and removal with his account.
 - The page lives under `mobile/lib/src/features/challenges/` with a view, a view model and a repository (ADR-0005); Firebase types stay in a data adapter.

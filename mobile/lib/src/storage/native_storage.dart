@@ -106,7 +106,7 @@ Future<AppDatabase> openCheckedAppDatabase(
     }
     rethrow;
   }
-  await _overwriteSpaceFreedBefore(database);
+  await overwriteSpaceFreedBefore(database);
   return database;
 }
 
@@ -121,7 +121,11 @@ const String freedSpaceOverwritten = 'freed_space_overwritten';
 /// rewritten it is as it was. If it is rewritten and the setting that says so
 /// cannot be stored, it is rewritten once more. Either way the app starts all
 /// the same, he has everything he had, and the next start tries again.
-Future<void> _overwriteSpaceFreedBefore(AppDatabase database) async {
+///
+/// It is also asked for after each journal delete: the space freed before can
+/// hold copies of words that were still in the entry until then. Once the
+/// setting is stored this only reads it. It never throws.
+Future<void> overwriteSpaceFreedBefore(AppDatabase database) async {
   try {
     final settings = database.appSettings;
     final done = await (database.select(
@@ -135,6 +139,6 @@ Future<void> _overwriteSpaceFreedBefore(AppDatabase database) async {
           AppSettingsCompanion.insert(key: freedSpaceOverwritten, value: 'yes'),
         );
   } catch (_) {
-    // Asked again at the next start.
+    // Asked again after the next journal delete, and at the next start.
   }
 }
