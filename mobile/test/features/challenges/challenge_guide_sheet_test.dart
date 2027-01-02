@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:forged_and_sent/src/app/local_store.dart';
 import 'package:forged_and_sent/src/core/local_date.dart';
 import 'package:forged_and_sent/src/design/fs_button.dart';
+import 'package:forged_and_sent/src/design/fs_page_bar.dart';
 import 'package:forged_and_sent/src/design/fs_theme.dart';
 import 'package:forged_and_sent/src/features/challenges/application/challenge_guide_provider.dart';
 import 'package:forged_and_sent/src/features/challenges/data/challenge_guide_loader.dart';
@@ -65,8 +66,196 @@ Future<void> _open(
   expect(find.byType(ChallengeGuideSheet), findsOneWidget);
 }
 
+VoidCallback _pressed(WidgetTester tester, Finder button) =>
+    tester.widget<FsButton>(button).onPressed!;
+
+VoidCallback _back(WidgetTester tester) =>
+    tester.widget<FsPageBar>(find.byType(FsPageBar)).onBack;
+
+/// Covers the guide with a popup that holds the keyboard focus.
+Future<FocusNode> _cover(WidgetTester tester) async {
+  final focus = FocusNode();
+  addTearDown(focus.dispose);
+  unawaited(
+    showDialog<void>(
+      context: tester.element(find.byType(ChallengeGuideSheet)),
+      builder: (_) =>
+          Dialog(child: TextField(focusNode: focus, autofocus: true)),
+    ),
+  );
+  await tester.pumpAndSettle();
+  expect(focus.hasPrimaryFocus, isTrue);
+  return focus;
+}
+
 void main() {
   setUpAll(loadAppFonts);
+
+  testWidgets('retained guide actions do nothing behind another popup', (
+    tester,
+  ) async {
+    await _open(tester);
+    await tapVisible(tester, _button('Next week'));
+    final actions = [
+      _back(tester),
+      _pressed(tester, _button('Back to Train')),
+      _pressed(tester, _choose),
+      _pressed(tester, find.byKey(const ValueKey('fs-find-challenge'))),
+      _pressed(tester, _button('Next week')),
+      _pressed(tester, _button('Previous week')),
+    ];
+    final focus = await _cover(tester);
+
+    for (final action in actions) {
+      action();
+      await tester.pumpAndSettle();
+      expect(find.byType(Dialog), findsOneWidget);
+      expect(focus.hasPrimaryFocus, isTrue);
+      expect(find.byType(ChallengeGuideSheet), findsOneWidget);
+      expect(find.textContaining('WEEK 2 OF 52'), findsOneWidget);
+      expect(find.byKey(const ValueKey('fs-challenge-query')), findsNothing);
+      expect(find.byKey(const ValueKey('fs-guide-week-1')), findsNothing);
+    }
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    await tapVisible(tester, _button('Next week'));
+    expect(find.textContaining('WEEK 3 OF 52'), findsOneWidget);
+    await tapVisible(tester, _button('Back to Train'));
+    expect(find.byType(ChallengeGuideSheet), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('an old Next cannot change the week chosen later', (
+    tester,
+  ) async {
+    await _open(tester);
+    await tapVisible(tester, _button('Next week'));
+    final oldNext = _pressed(tester, _button('Next week'));
+    await tapVisible(tester, _choose);
+    await tapVisible(
+      tester,
+      find.byKey(const ValueKey<String>('fs-guide-week-50')),
+    );
+    expect(find.textContaining('WEEK 50 OF 52'), findsOneWidget);
+    oldNext();
+    await tester.pumpAndSettle();
+    expect(find.textContaining('WEEK 50 OF 52'), findsOneWidget);
+  });
+
+  testWidgets('double and late guide actions never throw or pop Train', (
+    tester,
+  ) async {
+    await _open(tester);
+    await tapVisible(tester, _choose);
+    await tapVisible(
+      tester,
+      find.byKey(const ValueKey<String>('fs-guide-week-51')),
+    );
+
+    final next = _pressed(tester, _button('Next week'));
+    next();
+    next();
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.textContaining('WEEK 52 OF 52'), findsOneWidget);
+
+    final previous = _pressed(tester, _button('Previous week'));
+    previous();
+    previous();
+    await tester.pumpAndSettle();
+    expect(find.textContaining('WEEK 51 OF 52'), findsOneWidget);
+
+    final choose = _pressed(tester, _choose);
+    choose();
+    choose();
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey<String>('fs-guide-week-1')),
+      findsOneWidget,
+    );
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey<String>('fs-guide-week-1')), findsNothing);
+
+    final back = _back(tester);
+    final actions = [
+      back,
+      _pressed(tester, _button('Back to Train')),
+      _pressed(tester, _choose),
+      _pressed(tester, find.byKey(const ValueKey('fs-find-challenge'))),
+      _pressed(tester, _button('Next week')),
+      _pressed(tester, _button('Previous week')),
+    ];
+    back();
+    back();
+    await tester.pumpAndSettle();
+    expect(find.byType(ChallengeGuideSheet), findsNothing);
+    expect(find.byType(TrainPage), findsOneWidget);
+
+    for (final action in actions) {
+      action();
+    }
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.byType(TrainPage), findsOneWidget);
+    expect(_link.hitTestable(), findsOneWidget);
+  });
+
+  testWidgets('Try again retries only the failure on screen, once', (
+    tester,
+  ) async {
+    var loads = 0;
+    final pending = Completer<ChallengeGuide>();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          challengeGuideProvider.overrideWith((ref) async {
+            loads++;
+            if (loads == 1) throw StateError('first failure');
+            if (loads == 2) return pending.future;
+            return _guide();
+          }),
+        ],
+        child: MaterialApp(
+          theme: FsTheme.light,
+          home: const Scaffold(body: ChallengeGuideSheet()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final first = _pressed(tester, _button('Try again'));
+
+    await _cover(tester);
+    first();
+    await tester.pumpAndSettle();
+    expect(loads, 1);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+
+    first();
+    first();
+    await tester.pumpAndSettle();
+    expect(loads, 2);
+    pending.completeError(StateError('second failure'));
+    await tester.pumpAndSettle();
+
+    first();
+    await tester.pumpAndSettle();
+    expect(loads, 2);
+
+    final second = _pressed(tester, _button('Try again'));
+    await tapVisible(tester, _button('Try again'));
+    expect(loads, 3);
+    expect(find.text('Foundation 50'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+    first();
+    second();
+    await tester.pump();
+    expect(loads, 3);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets(
     'Train opens three slots offline with the bundled versions and returns',

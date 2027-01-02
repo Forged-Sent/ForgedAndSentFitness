@@ -1,0 +1,6 @@
+{
+  "row": "Weekly challenges: proposed contract",
+  "change": "Search the offline guide or browse it by Family, Iron or Endure and the listed equipment. Select a result to see its full card. Reset filters keeps the query. Nothing about the search or activity is saved.",
+  "evidence": "challenge_index_test.dart and challenge_finder_test.dart cover all 156 titles, exact equipment combinations, weeks, keyboard, stale actions, delayed plan and large text. All 51 challenge tests and Flutter analysis passed. challenge_guide_test.dart passed on the combined Android API 36 preview after waiting for Train to finish layout. Physical devices, spoken output and iOS are unverified. Screenshots await visual approval.",
+  "next": "Keep search scoped to the displayed guide. The challenge participation decisions and server calendar remain separate."
+}
