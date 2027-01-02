@@ -145,6 +145,15 @@ class _EntryEditorState extends ConsumerState<_EntryEditor> {
   bool get _active =>
       mounted && identical(widget.store, ref.read(localStoreProvider));
 
+  bool get _visible {
+    if (!mounted ||
+        !TickerMode.valuesOf(context).enabled ||
+        ModalRoute.isCurrentOf(context) != true)
+      return false;
+    final shell = ModalRoute.of(Navigator.of(context).context);
+    return shell == null || shell.isCurrent;
+  }
+
   final TextEditingController _text = TextEditingController();
 
   /// The entry's text has been put in the box. Done once, so what he types
@@ -370,14 +379,19 @@ class _EntryEditorState extends ConsumerState<_EntryEditor> {
     final colors = FsColors.of(context);
     final durable = ref.watch(journalDurableProvider);
     final today = ref.watch(todayDateProvider);
-    final entries = ref.watch(journalEntriesProvider);
 
     final savedId = _savedId;
     if (savedId != null) {
       final provider = savedEntryProvider(savedId);
       final stored = ref.watch(provider);
-      final entry = !stored.isLoading && !stored.hasError ? stored.value : null;
-      final status = stored.isLoading
+      final snapshot = !stored.isLoading && !stored.hasError
+          ? stored.value
+          : null;
+      final current =
+          snapshot != null &&
+          snapshot.generation == store.journal.generation(store.ownerId);
+      final entry = current ? snapshot.entry : null;
+      final status = stored.isLoading || (snapshot != null && !current)
           ? JournalEntryText.loading
           : stored.hasError
           ? 'Your entry could not be read.'
@@ -392,7 +406,13 @@ class _EntryEditorState extends ConsumerState<_EntryEditor> {
         status: status,
         onRetry: !stored.isLoading && stored.hasError
             ? () {
-                if (_active && _savedId == savedId) {
+                if (!_active || !_visible || _savedId != savedId) return;
+                final current = ref.read(provider);
+                if (_active &&
+                    _visible &&
+                    _savedId == savedId &&
+                    current.hasError &&
+                    !current.isLoading) {
                   ref.invalidate(provider);
                 }
               }
@@ -407,20 +427,31 @@ class _EntryEditorState extends ConsumerState<_EntryEditor> {
 
     JournalEntry? editing;
     if (widget.page.entryId != null && !_separate) {
-      // Do not seed an editor from a previous store's cached list.
-      final list = entries.isLoading || entries.hasError ? null : entries.value;
-      if (list == null) {
+      // Preserve read-failure handling for the journal watch, but never use
+      // its potentially lagging contents to seed the editor.
+      final entries = ref.watch(journalEntriesProvider);
+      if (entries.isLoading || entries.hasError) {
         final failed = entries.hasError && !entries.isLoading;
         return _plain(
           failed ? 'Your journal could not be read.' : JournalEntryText.loading,
           onRetry: failed && !_busy ? _retryRead : null,
         );
       }
-      for (final entry in list) {
-        if (entry.id == widget.page.entryId && entry.ownerId == store.ownerId) {
-          editing = entry;
-        }
+      // A list watch can lag a committed edit or delete. Only seed from an
+      // owner-scoped direct read begun at the current repository generation.
+      final state = ref.watch(savedEntryProvider(widget.page.entryId!));
+      final snapshot = !state.isLoading && !state.hasError ? state.value : null;
+      final current =
+          snapshot != null &&
+          snapshot.generation == store.journal.generation(store.ownerId);
+      if (snapshot == null || !current) {
+        final failed = state.hasError && !state.isLoading;
+        return _plain(
+          failed ? 'Your journal could not be read.' : JournalEntryText.loading,
+          onRetry: failed && !_busy ? _retryRead : null,
+        );
       }
+      editing = snapshot.entry;
       if (editing == null) {
         // His own save or delete is on its way; its answer decides.
         if (_busy) return _plain('');
@@ -569,11 +600,11 @@ class _EntryEditorState extends ConsumerState<_EntryEditor> {
   }
 
   void _leaveCard(String savedId, VoidCallback destination) {
-    if (_active && _savedId == savedId) destination();
+    if (_active && _visible && _savedId == savedId) destination();
   }
 
   void _writeAnother(String savedId) {
-    if (!_active || _savedId != savedId) return;
+    if (!_active || !_visible || _savedId != savedId) return;
     setState(() {
       _savedId = null;
       _newId = null;
@@ -622,6 +653,11 @@ class _EntryEditorState extends ConsumerState<_EntryEditor> {
     if (entries.hasError && !entries.isLoading) {
       ref.invalidate(journalEntriesProvider);
     }
+    final id = widget.page.entryId;
+    if (id == null) return;
+    final provider = savedEntryProvider(id);
+    final entry = ref.read(provider);
+    if (entry.hasError && !entry.isLoading) ref.invalidate(provider);
   }
 
   Widget _plain(String message, {VoidCallback? onRetry}) =>

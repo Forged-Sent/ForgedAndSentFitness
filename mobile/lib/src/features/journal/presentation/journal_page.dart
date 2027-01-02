@@ -86,6 +86,7 @@ class _JournalPageState extends ConsumerState<JournalPage> {
   (LocalDate, String, int)? _anniversaryKey;
   Object? _openingAnniversary;
   String? _anniversaryMessage;
+  (String, int)? _suppressedEntry;
   final _statusKey = GlobalKey();
   Object? _resultMarker;
 
@@ -231,6 +232,7 @@ class _JournalPageState extends ConsumerState<JournalPage> {
       _openingAnniversary = request;
       _anniversaryMessage = null;
     });
+    final generation = store.journal.generation(store.ownerId);
     JournalEntry? current;
     var readFailed = false;
     try {
@@ -243,12 +245,38 @@ class _JournalPageState extends ConsumerState<JournalPage> {
     if (!mounted || !identical(_openingAnniversary, request)) return;
     setState(() => _openingAnniversary = null);
     if (!_canReadAnniversary(store, today)) return;
-    if (readFailed) {
+    if (readFailed && generation == store.journal.generation(store.ownerId)) {
       setState(
         () => _anniversaryMessage = 'Could not open this entry. Try again.',
       );
-    } else if (current == null || !_sameVersion(current, shown.entry)) {
-      setState(() => _anniversaryMessage = _changedPrayerMessage);
+    } else if (generation != store.journal.generation(store.ownerId) ||
+        current == null ||
+        !_sameVersion(current, shown.entry)) {
+      setState(() {
+        _suppressedEntry = (shown.entry.id, shown.entry.revision);
+        _anniversaryMessage = _changedPrayerMessage;
+      });
+      if (generation == store.journal.generation(store.ownerId)) return;
+      // An unrelated write can invalidate the first read. A single fresh
+      // read at the current generation can establish that this entry is
+      // unchanged; never open it automatically after that interruption.
+      final nextGeneration = store.journal.generation(store.ownerId);
+      try {
+        final fresh = await store.journal.entry(store.ownerId, shown.entry.id);
+        if (mounted &&
+            _canReadAnniversary(store, today) &&
+            _suppressedEntry == (shown.entry.id, shown.entry.revision) &&
+            nextGeneration == store.journal.generation(store.ownerId) &&
+            fresh != null &&
+            _sameVersion(fresh, shown.entry)) {
+          setState(() {
+            _suppressedEntry = null;
+            _anniversaryMessage = null;
+          });
+        }
+      } catch (_) {
+        // Keep the stale entry hidden if it cannot be verified.
+      }
     } else if (_watchStillShows(store, today, shown)) {
       widget.onOpenEntry(current.id);
     }
@@ -326,6 +354,7 @@ class _JournalPageState extends ConsumerState<JournalPage> {
       _openingPrayer = null;
       _message = null;
       _resultMarker = null;
+      _suppressedEntry = null;
       _cancelAnniversaryRead();
     }
     final colors = FsColors.of(context);
@@ -340,6 +369,15 @@ class _JournalPageState extends ConsumerState<JournalPage> {
         : entries.value
               ?.where((entry) => entry.ownerId == store.ownerId)
               .toList();
+    final suppressed = _suppressedEntry;
+    if (suppressed != null &&
+        owned != null &&
+        !owned.any(
+          (entry) =>
+              entry.id == suppressed.$1 && entry.revision <= suppressed.$2,
+        )) {
+      _suppressedEntry = null;
+    }
     final tags = widget.onBack == null && owned != null
         ? JournalTag.ordered(owned.expand((entry) => entry.tags))
         : const <JournalTag>{};
@@ -557,21 +595,29 @@ class _JournalPageState extends ConsumerState<JournalPage> {
                 )
               else
                 for (final entry in list)
-                  _EntryRow(
-                    entry: entry,
-                    when: journalWhen(entry, today),
-                    onOpen: () {
-                      if (mounted &&
-                          identical(store, ref.read(localStoreProvider))) {
-                        widget.onOpenEntry(entry.id);
-                      }
-                    },
-                    onUpdatePrayer:
-                        !_prayerBusy &&
-                            (retry == null || retry.change.entryId != entry.id)
-                        ? () => _setPrayerStatus(store, entry)
-                        : null,
-                  ),
+                  if (_suppressedEntry == null ||
+                      entry.id != _suppressedEntry!.$1 ||
+                      entry.revision > _suppressedEntry!.$2)
+                    _EntryRow(
+                      entry: entry,
+                      when: journalWhen(entry, today),
+                      onOpen: () {
+                        if (mounted &&
+                            _journalIsVisible &&
+                            (_suppressedEntry == null ||
+                                entry.id != _suppressedEntry!.$1 ||
+                                entry.revision > _suppressedEntry!.$2) &&
+                            identical(store, ref.read(localStoreProvider))) {
+                          widget.onOpenEntry(entry.id);
+                        }
+                      },
+                      onUpdatePrayer:
+                          !_prayerBusy &&
+                              (retry == null ||
+                                  retry.change.entryId != entry.id)
+                          ? () => _setPrayerStatus(store, entry)
+                          : null,
+                    ),
               if (list == null && failed) ...<Widget>[
                 const SizedBox(height: 14),
                 Align(

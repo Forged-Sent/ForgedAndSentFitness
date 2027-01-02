@@ -48,6 +48,25 @@ class _LaggingRead extends TestJournalRepository {
   }
 }
 
+class _HeldFailingRead extends _LaggingRead {
+  final failureGate = Completer<void>();
+  @override
+  Future<JournalEntry?> entry(String ownerId, String entryId) async {
+    await failureGate.future;
+    throw StateError('synthetic read failure');
+  }
+}
+
+class _HeldEditorRead extends _LaggingRead {
+  final editorGate = Completer<void>();
+  @override
+  Future<JournalEntry?> entry(String ownerId, String entryId) async {
+    final snapshot = await super.entry(ownerId, entryId);
+    if (entryReads == 2) await editorGate.future;
+    return snapshot;
+  }
+}
+
 /// An entry from one month before the test's today.
 Future<void> _seedAnniversary(LocalStore store) async {
   await store.journal.apply(
@@ -1554,6 +1573,79 @@ void main() {
   });
 
   group('Read it confirms the entry before opening it', () {
+    testWidgets(
+      'a held direct snapshot cannot expose an entry deleted while the watch is held',
+      (tester) async {
+        final journal = _LaggingRead();
+        final store = testStore(journal: journal);
+        await _seedAnniversary(store);
+        await pumpApp(tester, store: store);
+        await openTab(tester, 'Walk');
+        final watch = Completer<void>();
+        final entry = Completer<void>();
+        addTearDown(() {
+          if (!watch.isCompleted) watch.complete();
+          if (!entry.isCompleted) entry.complete();
+        });
+        journal.watchGate = watch.future;
+        journal.entryGate = entry.future;
+        await tapVisible(tester, _readIt);
+        await journal.apply(_changeAnniversary(store, delete: true));
+        entry.complete();
+        await tester.pumpAndSettle();
+        expect(find.text('Private old words.'), findsNothing);
+        expect(entryBox, findsNothing);
+        expect(find.byType(JournalEntryPage), findsNothing);
+      },
+    );
+
+    testWidgets('a failed held read hides a deleted stale entry', (
+      tester,
+    ) async {
+      final journal = _HeldFailingRead();
+      final store = testStore(journal: journal);
+      await _seedAnniversary(store);
+      await pumpApp(tester, store: store);
+      await openTab(tester, 'Walk');
+      final watch = Completer<void>();
+      addTearDown(() {
+        if (!watch.isCompleted) watch.complete();
+        if (!journal.failureGate.isCompleted) journal.failureGate.complete();
+      });
+      journal.watchGate = watch.future;
+      await tapVisible(tester, _readIt);
+      await journal.apply(_changeAnniversary(store, delete: true));
+      journal.failureGate.complete();
+      await tester.pumpAndSettle();
+      expect(find.byType(JournalEntryPage), findsNothing);
+      expect(find.text('Private old words.'), findsNothing);
+      expect(find.text(_changedText), findsOneWidget);
+    });
+
+    testWidgets('a delete during editor read cannot seed stale words', (
+      tester,
+    ) async {
+      final journal = _HeldEditorRead();
+      final store = testStore(journal: journal);
+      await _seedAnniversary(store);
+      await pumpApp(tester, store: store);
+      await openTab(tester, 'Walk');
+      final watch = Completer<void>();
+      addTearDown(() {
+        if (!watch.isCompleted) watch.complete();
+        if (!journal.editorGate.isCompleted) journal.editorGate.complete();
+      });
+      journal.watchGate = watch.future;
+      await tapVisible(tester, _readIt);
+      expect(find.byType(JournalEntryPage), findsOneWidget);
+      expect(entryBox, findsNothing);
+      await journal.apply(_changeAnniversary(store, delete: true));
+      journal.editorGate.complete();
+      await tester.pumpAndSettle();
+      expect(entryBox, findsNothing);
+      expect(find.text('Private old words.'), findsNothing);
+    });
+
     for (final delete in [false, true]) {
       testWidgets('a committed write the list has not heard of does not open '
           'the editor (delete: $delete)', (tester) async {

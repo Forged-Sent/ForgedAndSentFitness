@@ -165,6 +165,13 @@ class TestJournalRepository extends MemoryJournalRepository {
   }
 
   @override
+  Future<JournalEntry?> entry(String ownerId, String entryId) async {
+    if (failReads) throw StateError('The test refused this read.');
+    await readGate?.future;
+    return super.entry(ownerId, entryId);
+  }
+
+  @override
   bool get durable => true;
 
   @override
