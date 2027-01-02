@@ -15,6 +15,8 @@ import 'package:forged_and_sent/src/core/event_id.dart';
 import 'package:forged_and_sent/src/core/local_date.dart';
 import 'package:forged_and_sent/src/design/fs_hero_header.dart';
 import 'package:forged_and_sent/src/design/fs_number_field.dart';
+import 'package:forged_and_sent/src/features/challenges/application/challenge_guide_provider.dart';
+import 'package:forged_and_sent/src/features/challenges/data/challenge_guide_loader.dart';
 import 'package:forged_and_sent/src/features/devotional/data/devotional_library.dart';
 import 'package:forged_and_sent/src/features/devotional/presentation/devotional_page.dart';
 import 'package:forged_and_sent/src/features/journal/data/memory_journal_repository.dart';
@@ -141,6 +143,26 @@ class TestJournalRepository extends MemoryJournalRepository {
 
   /// When set, a change is stored at once and its answer waits here.
   Completer<void>? answerGate;
+
+  /// When true, the entries cannot be read from now on.
+  bool failReads = false;
+
+  /// When set, entries asked for from now on come once it completes.
+  Completer<void>? readGate;
+
+  @override
+  Stream<List<JournalEntry>> watchEntries(String ownerId) {
+    if (failReads) {
+      return Stream<List<JournalEntry>>.error(
+        StateError('The test refused this read.'),
+      );
+    }
+    final gate = readGate;
+    if (gate == null) return super.watchEntries(ownerId);
+    return Stream<void>.fromFuture(
+      gate.future,
+    ).asyncExpand((_) => super.watchEntries(ownerId));
+  }
 
   @override
   bool get durable => true;
@@ -472,6 +494,18 @@ final Finder entryDelete = find.byKey(
 final Finder entryMessage = find.byKey(
   const ValueKey<String>('fs-entry-message'),
 );
+
+/// The saved card's "My journal", after a new entry is saved.
+final Finder savedOpenJournal = find.byKey(
+  const ValueKey<String>('fs-entry-saved-journal'),
+);
+
+/// Saves the open new entry, and goes on from its saved card to the Journal
+/// page.
+Future<void> saveNewEntry(WidgetTester tester) async {
+  await tapVisible(tester, entrySave);
+  await tapVisible(tester, savedOpenJournal);
+}
 
 /// Types [text] into [field], scrolling it into view first.
 Future<void> typeInto(WidgetTester tester, Finder field, String text) async {
@@ -847,6 +881,11 @@ Future<AppHarness> pumpApp(
         ),
         todayContentProvider.overrideWith(
           (ref) async => loadBundledTodayContent(),
+        ),
+        challengeGuideProvider.overrideWith(
+          (ref) async => const ChallengeGuideLoader().fromJson(
+            _asset(ChallengeGuideLoader.asset),
+          ),
         ),
         workoutLibraryProvider.overrideWith(
           (ref) async => loadBundledWorkoutLibrary(),

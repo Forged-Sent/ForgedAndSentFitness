@@ -85,7 +85,7 @@ GoRouter buildFsRouter({
                         context.go(ShellDestinations.settingsPath),
                     onOpenTrain: () => _openTrain(context),
                     onNewJournalEntry: () =>
-                        context.go(ShellDestinations.journalNewPath),
+                        context.go(ShellDestinations.journalPenPath),
                   );
                 },
                 routes: <RouteBase>[
@@ -98,6 +98,13 @@ GoRouter buildFsRouter({
                             context.go(ShellDestinations.journalPath),
                       );
                     },
+                  ),
+                  GoRoute(
+                    path: 'journal-new',
+                    builder: (context, state) => JournalEntryPage(
+                      onDone: () => context.go(ShellDestinations.journalPath),
+                      onFinished: () => context.go(ShellDestinations.todayPath),
+                    ),
                   ),
                   _journalRoute(
                     path: 'journal',
@@ -320,7 +327,11 @@ GoRoute _journalRoute({
     builder: (BuildContext context, GoRouterState state) {
       return JournalPage(
         onBack: backTo == null ? null : () => context.go(backTo),
-        onNewEntry: () => context.go('$location/new'),
+        onNewEntry: () => context.go(
+          location == ShellDestinations.journalPath
+              ? ShellDestinations.journalNewPath
+              : '$location/new',
+        ),
         onOpenEntry: (String entryId) =>
             context.go('$location/entry/${Uri.encodeComponent(entryId)}'),
       );

@@ -19,12 +19,19 @@ class DriftJournalRepository implements JournalRepository {
   DriftJournalRepository(
     this._db, {
     JournalBodyCodec codec = const PlainJournalBodyCodec(),
+    Future<void> Function()? afterDelete,
   }) : _codec = codec,
-       _content = JournalContentCodec(codec);
+       _content = JournalContentCodec(codec),
+       _afterDelete = afterDelete;
 
   final AppDatabase _db;
   final JournalBodyCodec _codec;
   final JournalContentCodec _content;
+
+  /// Cleans up what the file may still hold of a deleted entry. Runs once
+  /// the delete is stored, outside its transaction. Null where there is
+  /// nothing to clean.
+  final Future<void> Function()? _afterDelete;
 
   @override
   bool get durable => true;
@@ -51,13 +58,25 @@ class DriftJournalRepository implements JournalRepository {
 
   @override
   Future<JournalOutcome> apply(JournalChange change) async {
+    final JournalOutcome outcome;
     try {
-      return await _apply(change);
+      outcome = await _apply(change);
     } catch (_) {
       // SQLite's error text can quote the values of the statement that
       // failed, his words among them. It goes no further than here.
       throw const JournalStoreFailure();
     }
+    // A delete sent again is stored too, and its cleanup may have failed.
+    if (change.kind == JournalChangeKind.delete &&
+        (outcome == JournalOutcome.applied ||
+            outcome == JournalOutcome.duplicate)) {
+      try {
+        await _afterDelete?.call();
+      } catch (_) {
+        // The delete is stored, whatever became of the cleanup.
+      }
+    }
+    return outcome;
   }
 
   Future<JournalOutcome> _apply(JournalChange change) {
@@ -94,8 +113,7 @@ class DriftJournalRepository implements JournalRepository {
       // or both. If the entry is not at that revision and its latest
       // change is not one of those, it was changed somewhere else since,
       // and those words are not replaced.
-      if (change.kind == JournalChangeKind.save &&
-          change.guarded &&
+      if (change.guarded &&
           current != null &&
           current.revision != change.baseRevision) {
         final known = change.knownChanges ?? const <String>{};

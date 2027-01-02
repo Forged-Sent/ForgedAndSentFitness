@@ -5,10 +5,10 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forged_and_sent/src/app/local_store.dart';
+import 'package:forged_and_sent/src/core/local_date.dart';
 import 'package:forged_and_sent/src/design/fs_button.dart';
 import 'package:forged_and_sent/src/features/journal/domain/journal_entry.dart';
 import 'package:forged_and_sent/src/features/journal/presentation/journal_page.dart';
-import 'package:forged_and_sent/src/core/local_date.dart';
 
 import '../../support/fs_test_support.dart';
 
@@ -29,6 +29,29 @@ void main() {
 
   Finder editReviewEntry(String id) =>
       find.byKey(ValueKey<String>('fs-review-edit-$id'));
+
+  final openReview = find.byKey(const ValueKey('fs-journal-review-text'));
+  final chooseMonth = find.byKey(const ValueKey('fs-choose-review-month'));
+
+  Future<void> saveFixture(
+    LocalStore store,
+    String id,
+    DateTime at,
+    String text,
+    Set<JournalTag> tags,
+  ) async {
+    await store.journal.apply(
+      JournalChange.save(
+        id: 'fixture-$id',
+        ownerId: store.ownerId,
+        entryId: id,
+        text: text,
+        source: JournalSource.pen,
+        at: at,
+        tags: tags,
+      ),
+    );
+  }
 
   testWidgets('edit from a month returns to the same place on Walk', (
     tester,
@@ -122,6 +145,130 @@ void main() {
       isTrue,
     );
   });
+
+  testWidgets(
+    'review includes all entries and returns to the Walk tag filter',
+    (tester) async {
+      final store = testStore();
+      await saveFixture(
+        store,
+        'memory',
+        DateTime(2025, 11, 10, 12),
+        'Synthetic anniversary entry.',
+        {JournalTag.work},
+      );
+      await saveFixture(
+        store,
+        'family',
+        DateTime(2026, 2, 3, 12),
+        'Synthetic family entry.',
+        {JournalTag.family},
+      );
+      await pumpApp(tester, store: store);
+      await openTab(tester, 'Walk');
+      final read = find.byKey(const ValueKey('fs-journal-on-this-day-read'));
+      final oldRead = tester.widget<FsButton>(read).onPressed!;
+      final filter = find.widgetWithText(ChoiceChip, 'Family');
+      await tapVisible(tester, filter);
+      expect(read, findsNothing);
+      oldRead();
+      await tester.pumpAndSettle();
+      expect(entryBox, findsNothing);
+      expect(find.text('Synthetic anniversary entry.'), findsNothing);
+
+      await tapVisible(tester, openReview);
+      await tapVisible(tester, chooseMonth);
+      await tapVisible(tester, find.text('November 2025'));
+      await tapVisible(tester, editReviewEntry('memory'));
+      await typeInto(
+        tester,
+        entryBox,
+        'Corrected synthetic anniversary entry.',
+      );
+      await tapVisible(tester, entrySave);
+      expect(
+        find.text('Corrected synthetic anniversary entry.').hitTestable(),
+        findsOneWidget,
+      );
+      await tapVisible(tester, find.byTooltip('Close journal review'));
+      expect(tester.widget<ChoiceChip>(filter).selected, isTrue);
+      expect(read, findsNothing);
+      expect(find.text('Corrected synthetic anniversary entry.'), findsNothing);
+      expect(find.text('Synthetic family entry.'), findsOneWidget);
+
+      await tapVisible(tester, find.bySemanticsLabel('Clear tag filter'));
+      await tapVisible(tester, read);
+      expect(
+        tester.widget<TextField>(entryBox).controller!.text,
+        'Corrected synthetic anniversary entry.',
+      );
+    },
+  );
+
+  testWidgets(
+    'replacing the store while editing from review clears both views',
+    (tester) async {
+      final first = testStore();
+      final second = LocalStore.inMemory(ownerId: 'second-owner');
+      await saveFixture(
+        first,
+        'same-id',
+        DateTime(2025, 1, 3, 12),
+        'Old owner private entry.',
+        {JournalTag.family},
+      );
+      await saveFixture(
+        first,
+        'later',
+        DateTime(2025, 2, 3, 12),
+        'Old owner later entry.',
+        {},
+      );
+      await saveFixture(
+        second,
+        'same-id',
+        DateTime(2025, 1, 3, 12),
+        'Current owner private entry.',
+        {},
+      );
+      await pumpApp(tester, store: first);
+      await openTab(tester, 'Walk');
+      final filter = find.widgetWithText(ChoiceChip, 'Family');
+      await tapVisible(tester, filter);
+      await tapVisible(tester, openReview);
+      await tapVisible(tester, chooseMonth);
+      await tapVisible(tester, find.text('January 2025'));
+      await tapVisible(tester, editReviewEntry('same-id'));
+      await typeInto(tester, entryBox, 'Unsaved old owner draft.');
+
+      await pumpApp(tester, store: second);
+      expect(entryBox, findsNothing);
+      expect(
+        find.text('Your journal changed. Go back to open it again.'),
+        findsOneWidget,
+      );
+      expect(
+        find.text('Old owner private entry.', skipOffstage: false),
+        findsNothing,
+      );
+      expect(
+        find.text('Unsaved old owner draft.', skipOffstage: false),
+        findsNothing,
+      );
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('Private journal review'), findsNothing);
+      expect(filter, findsNothing);
+      expect(find.text('Current owner private entry.'), findsOneWidget);
+      await tapVisible(tester, openReview);
+      expect(find.text('Current owner private entry.'), findsOneWidget);
+      expect(chooseMonth, findsNothing);
+      expect(
+        find.text('Old owner later entry.', skipOffstage: false),
+        findsNothing,
+      );
+    },
+  );
 
   testWidgets('web review retains the warning about unsaved entries', (
     tester,

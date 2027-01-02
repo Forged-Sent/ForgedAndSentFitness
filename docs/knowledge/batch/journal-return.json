@@ -1,0 +1,6 @@
+{
+  "row": "The rest of the journal: proposed section of FNS-003",
+  "change": "Apply Journal-Q5 A and Q2 A to Walk and Today. Read it opens the entry from a year or month ago without quoting it in the reminder. After a new entry, read the stored version and choose Done, My journal or Write another. Only unanswered prayers mention Praying for.",
+  "evidence": "journal_page.dart, journal_entry_page.dart, on_this_day_test.dart and saved_card_test.dart. Reopened a real SQLite file after a simulated month and year. Failed read and stale excerpt tests reproduced both problems before the correction. All 17 saved-card tests passed afterward. Device restart pairs added. Physical phone and spoken output remain unverified.",
+  "next": "Reconcile Journal parity and Atlas c-journal-otd and c-journal-saved after #403. Add the Today pen path /today/journal-new (journalPenPath in shell_destinations.dart) alongside /today/journal/new from the list. Sabbath and OS handoff are separate."
+}

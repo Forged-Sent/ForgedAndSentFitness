@@ -32,6 +32,15 @@ final Finder _discard = find.byKey(
   const ValueKey<String>('fs-journal-discard'),
 );
 
+class _ConflictingJournal extends TestJournalRepository {
+  @override
+  Future<JournalOutcome> apply(JournalChange change) async {
+    attempts++;
+    await gate!.future;
+    return JournalOutcome.changedElsewhere;
+  }
+}
+
 void main() {
   setUpAll(loadAppFonts);
 
@@ -79,6 +88,59 @@ void main() {
       );
     });
   });
+
+  for (final (fail, conflict) in [
+    (false, false),
+    (true, false),
+    (false, true),
+  ]) {
+    testWidgets(
+      'late devotional save cannot change a replacement draft ($fail, $conflict)',
+      (tester) async {
+        final journal =
+            (conflict ? _ConflictingJournal() : TestJournalRepository())
+              ..gate = Completer<void>()
+              ..failWrites = fail;
+        final first = await pumpApp(tester, store: testStore(journal: journal));
+        await openDevotional(tester);
+        await typeInto(tester, journalBox, 'Private original draft.');
+        final oldSave = _save(tester).onPressed!;
+        await tester.ensureVisible(journalSave);
+        await tester.pumpAndSettle();
+        await tester.tap(journalSave);
+        await tester.pump();
+        expect(journal.attempts, 1);
+
+        try {
+          final next = await pumpApp(
+            tester,
+            store: conflict
+                ? LocalStore.inMemory(ownerId: 'replacement')
+                : testStore(),
+          );
+          expect(next.ownerId == first.ownerId, !conflict);
+          expect(_typed(tester), isEmpty);
+          if (!fail) await typeInto(tester, journalBox, 'New store draft.');
+          journal.gate!.complete();
+          await tester.pumpAndSettle();
+          expect(_message(tester), isNull);
+          expect(_typed(tester), fail ? '' : 'New store draft.');
+
+          oldSave();
+          await tester.pumpAndSettle();
+          expect(await next.savedJournal(tester), isEmpty);
+          if (fail) await typeInto(tester, journalBox, 'New store draft.');
+          await tapVisible(tester, journalSave);
+          expect(
+            (await next.savedJournal(tester)).single.text,
+            'New store draft.',
+          );
+        } finally {
+          if (!journal.gate!.isCompleted) journal.gate!.complete();
+        }
+      },
+    );
+  }
 
   testWidgets('the box starts from the reading\'s reflection question', (
     tester,
