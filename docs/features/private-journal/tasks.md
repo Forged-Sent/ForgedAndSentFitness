@@ -64,7 +64,7 @@ Part of [FNS-003](requirements.md). Approved by the maintainer on 2026-11-19; th
 | Run on a phone | Not run on a phone. On an Android emulator: `integration_test/journal_restart_1_write_test.dart` and `journal_restart_2_verify_test.dart` write an entry under the reading, stop the app's process, start it again and find the entry in the journal with every word. Both passed on 2026-11-19 on `FS_S1_Restart_API_36` (Android 16, API 36) on the maintainer's Windows workstation, after the S1 restart pair passed on the same build. On one iPhone 17 simulator (iOS 27.2) the same was done once by hand on 2026-11-19; the committed pair has not been run on iOS. No CI lane has an emulator |
 | Text scaling at 1.3x | Covered by widget tests at 1.3 and 2.0, not by eye |
 | Keyboard over the box, safe areas | Not checked on a device |
-| Phone backups, sign-out, secure delete, export | Open decisions; see [requirements.md](requirements.md) |
+| Phone backups, sign-out, export | Decided since, or open; see [requirements.md](requirements.md) |
 
 ## Rollback
 
@@ -74,14 +74,14 @@ The step adds two tables and changes none. Removing the feature's screens leaves
 
 ## Proposed addition, written after the approval: the rest of the journal
 
-**Tasks 3 and 7 are implemented under their individual decisions.** The proposed section in [requirements.md](requirements.md) remains separate from the original approval of 2026-11-19.
+**Tasks 3, 5 and 7 are implemented under their individual decisions.** The proposed section in [requirements.md](requirements.md) remains separate from the original approval of 2026-11-19.
 
 1. Search: the Journal page reading what it holds; widget tests with deleted entries left out; screen reader and text scale 1.3.
 2. "On this day", as record `2026-12-06-journal-on-this-day` says.
 2a. The landing after a save from the pen, as record `2026-12-06-journal-after-a-save` says.
 3. **Implemented.** Tags and prayer lists under `2026-12-06-journal-tags-and-prayers` use the existing body format column. Check both stores, legacy rows, owner isolation, SQLite reopen, retries and the S2 privacy boundary. Hardware and spoken output remain unverified.
 4. Export, as record `2026-12-06-journal-export` says.
-5. Deleted words, as record `2026-12-06-journal-deleted-words` says.
+5. Deleted words, as record `2026-12-06-journal-deleted-words` says. **Built** on branch `claude/journal-deleted-words`.
 6. The Sabbath self-check, as record `2026-12-06-journal-sabbath-self-check` says.
 7. "Write about this workout", as record `2026-12-06-journal-write-about-a-workout` says. **Built**: see [requirements.md](requirements.md).
 8. Each task updates the parity row, this contract's status fields and the Atlas items in the same pull request.
