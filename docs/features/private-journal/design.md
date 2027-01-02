@@ -77,7 +77,7 @@ The shared box is `FsTextArea` in the design system. Its length limit and the sa
 | Empty-state text names "New entry" and today's reading, not "the pen at the top of any page" | The pen works only on Today so far |
 | Tags, prayer tabs, search, "On this day", sharing | Out of scope in P06 |
 
-**Rollback restriction:** A single saved v2 entry, even without tags, can make the entire journal stream unreadable to an older app. Never release an older reader over this change. The data remains intact and is readable again with the current app.
+**Rollback restriction:** A single saved v2 entry, even without tags, can make the entire journal stream unreadable to an older app. Never roll back to a reader without v2 support. After the first Sabbath self-check is saved, even a build that reads v2 bodies must also recognize the `watch` journal source. A reader that rejects that source can fail to load the whole journal. Never roll back to a build without both capabilities after a self-check has been saved. The data remains intact and is readable again with the current app.
 
 ## Journal additions after the original approval
 

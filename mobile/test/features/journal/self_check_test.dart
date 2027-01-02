@@ -883,6 +883,97 @@ void main() {
       expect(await app.savedJournal(tester), hasLength(2));
     });
 
+    for (final refreshed in [false, true]) {
+      testWidgets(
+        'a Sabbath draft cleared after midnight can be rewritten and saved (refreshed: $refreshed)',
+        (tester) async {
+          final app = await open(tester, DateTime(2026, 11, 15, 23, 58));
+          await tapVisible(tester, _start);
+          await typeInto(tester, _box(0), 'An earlier answer.');
+          app.clock.time = DateTime(2026, 11, 16, 0, 4);
+          if (refreshed) await backgroundAndResume(tester);
+          await typeInto(tester, _box(0), '');
+          await backgroundAndResume(tester);
+          expect(_save, findsOneWidget);
+          await tapVisible(tester, _save);
+          expect(tester.widget<Text>(_message).data, SelfCheckText.empty);
+          await typeInto(tester, _box(1), 'A rewritten answer.');
+          final savedAt = app.clock.time = DateTime(2026, 11, 16, 0, 8);
+          await tapVisible(tester, _save);
+          final entry = (await app.savedJournal(tester)).single;
+          expect(entry.text, contains('A rewritten answer.'));
+          expect(entry.text, isNot(contains('An earlier answer.')));
+          expect(entry.day, const LocalDate(2026, 11, 16));
+          expect(entry.createdAtUtc, savedAt.toUtc());
+          expect(entry.utcOffset, savedAt.timeZoneOffset);
+        },
+      );
+    }
+
+    testWidgets(
+      'first input after midnight on the still-rendered Sabbath form is not stranded',
+      (tester) async {
+        final app = await open(tester, DateTime(2026, 11, 15, 23, 58));
+        await tapVisible(tester, _start);
+        // Midnight passes before the date provider or form has refreshed.
+        app.clock.time = DateTime(2026, 11, 16, 0, 4);
+        await typeInto(tester, _box(0), 'Written on the visible form.');
+        await backgroundAndResume(tester);
+        expect(
+          tester.widget<TextField>(_box(0)).controller!.text,
+          'Written on the visible form.',
+        );
+        final savedAt = app.clock.time = DateTime(2026, 11, 16, 0, 6);
+        await tapVisible(tester, _save);
+        final entry = (await app.savedJournal(tester)).single;
+        expect(entry.text, contains('Written on the visible form.'));
+        expect(entry.day, const LocalDate(2026, 11, 16));
+        expect(entry.createdAtUtc, savedAt.toUtc());
+      },
+    );
+
+    testWidgets(
+      'a draft cleared on Sabbath does not keep an unstarted form open',
+      (tester) async {
+        final app = await open(tester, DateTime(2026, 11, 15, 23, 58));
+        await tapVisible(tester, _start);
+        await typeInto(tester, _box(0), 'Removed before midnight.');
+        await typeInto(tester, _box(0), '');
+        app.clock.time = DateTime(2026, 11, 16, 0, 4);
+        await backgroundAndResume(tester);
+        expect(_save, findsNothing);
+        expect(find.text(SelfCheckText.notToday), findsOneWidget);
+        expect(await app.savedJournal(tester), isEmpty);
+      },
+    );
+
+    testWidgets(
+      'rewriting after a failed save keeps its first valid tap time',
+      (tester) async {
+        final journal = TestJournalRepository()..failWrites = true;
+        final app = await open(
+          tester,
+          DateTime(2026, 11, 15, 23, 58),
+          journal: journal,
+        );
+        await tapVisible(tester, _start);
+        await typeInto(tester, _box(0), 'First answer.');
+        final tappedAt = app.clock.time = DateTime(2026, 11, 16, 0, 4);
+        await backgroundAndResume(tester);
+        await tapVisible(tester, _save);
+        expect(tester.widget<Text>(_message).data, SelfCheckText.failed);
+        await typeInto(tester, _box(0), '');
+        await typeInto(tester, _box(0), 'Changed after failure.');
+        app.clock.time = DateTime(2026, 11, 16, 0, 9);
+        journal.failWrites = false;
+        await tapVisible(tester, _save);
+        final entry = (await app.savedJournal(tester)).single;
+        expect(entry.text, contains('Changed after failure.'));
+        expect(entry.createdAtUtc, tappedAt.toUtc());
+        expect(entry.day, const LocalDate(2026, 11, 16));
+      },
+    );
+
     testWidgets('boxes he never touched are gone once his Sabbath is over', (
       tester,
     ) async {
@@ -1146,6 +1237,51 @@ void main() {
         expect(separate.day, const LocalDate(2026, 11, 16));
         expect(separate.createdAtUtc, separateTap.toUtc());
         expect(separate.utcOffset, separateTap.timeZoneOffset);
+      },
+    );
+
+    testWidgets(
+      'rewriting an obsolete failed save creates a new entry at its new tap',
+      (tester) async {
+        final journal = TestJournalRepository()..throwAfterStoring = true;
+        final app = await open(
+          tester,
+          DateTime(2026, 11, 15, 23, 58),
+          journal: journal,
+        );
+        await tapVisible(tester, _start);
+        await typeInto(tester, _box(0), 'Original answer.');
+        await tapVisible(tester, _save);
+        expect(tester.widget<Text>(_message).data, SelfCheckText.failed);
+        final original = (await app.savedJournal(tester)).single;
+        journal.throwAfterStoring = false;
+        app.clock.time = DateTime(2026, 11, 16, 0, 4);
+        await backgroundAndResume(tester);
+        await journal.apply(
+          JournalChange.delete(
+            id: 'remove-obsolete',
+            ownerId: app.ownerId,
+            entryId: original.id,
+            at: app.clock.time,
+          ),
+        );
+        await tapVisible(tester, _save);
+        expect(tester.widget<Text>(_message).data, contains('Save again'));
+        expect(
+          tester.widget<TextField>(_box(0)).controller!.text,
+          'Original answer.',
+        );
+        await typeInto(tester, _box(0), '');
+        await typeInto(tester, _box(0), 'A separate answer.');
+        final tappedAt = app.clock.time = DateTime(2026, 11, 16, 0, 11, 20);
+        await tapVisible(tester, _save);
+        final separate = (await app.savedJournal(tester)).single;
+        expect(separate.id, isNot(original.id));
+        expect(separate.text, contains('A separate answer.'));
+        expect(separate.text, isNot(contains('Original answer.')));
+        expect(separate.day, const LocalDate(2026, 11, 16));
+        expect(separate.createdAtUtc, tappedAt.toUtc());
+        expect(separate.utcOffset, tappedAt.timeZoneOffset);
       },
     );
 

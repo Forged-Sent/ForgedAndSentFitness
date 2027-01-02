@@ -74,6 +74,7 @@ class _SelfCheckPageState extends ConsumerState<SelfCheckPage> {
 
   /// Eligibility stays with the draft. It does not date the entry.
   LocalDate? _draftSabbath;
+  Object? _formToken;
   LocalStore? _store;
   bool _expired = false;
 
@@ -95,6 +96,7 @@ class _SelfCheckPageState extends ConsumerState<SelfCheckPage> {
   bool get _begun =>
       _busy ||
       _attempt != null ||
+      _draftSabbath != null ||
       _answers.any((answer) => answer.text.trim().isNotEmpty);
 
   final StayWhileBusy _stay = StayWhileBusy();
@@ -122,13 +124,18 @@ class _SelfCheckPageState extends ConsumerState<SelfCheckPage> {
   bool _isCurrent(LocalStore store) =>
       mounted && !_expired && identical(store, ref.read(localStoreProvider));
 
-  void _rememberDraftDay(String _) {
-    if (_at != null) return;
+  void _rememberDraftDay(LocalStore store, Object form, LocalDate? shownDay) {
+    if (!_isCurrent(store) || !identical(_formToken, form) || _at != null)
+      return;
+    final day = LocalDate.of(ref.read(clockProvider).now());
     if (_answers.every((answer) => answer.text.trim().isEmpty)) {
-      _draftSabbath = null;
-    } else {
-      final day = LocalDate.of(ref.read(clockProvider).now());
-      if (ref.read(sabbathOnProvider(day))) _draftSabbath ??= day;
+      // Erasing on the Sabbath abandons an unstarted draft. After midnight,
+      // keep an already-started draft's eligibility while he rewrites it.
+      if (_draftSabbath == day) _draftSabbath = null;
+    } else if (_draftSabbath == null) {
+      // The clock can cross midnight before this still-visible form rebuilds.
+      _draftSabbath =
+          shownDay ?? (ref.read(sabbathOnProvider(day)) ? day : null);
     }
   }
 
@@ -217,6 +224,7 @@ class _SelfCheckPageState extends ConsumerState<SelfCheckPage> {
 
   @override
   Widget build(BuildContext context) {
+    _formToken = null;
     final store = ref.watch(localStoreProvider);
     _store ??= store;
     final durable = ref.watch(journalDurableProvider);
@@ -300,6 +308,8 @@ class _SelfCheckPageState extends ConsumerState<SelfCheckPage> {
       }
     }
 
+    final form = _formToken = Object();
+    final shownDay = _draftSabbath ?? (sabbath ? today : null);
     // Not a lazy list, as on the entry page: every control exists for a
     // screen reader, and a box keeps its words, whether or not it is on
     // screen.
@@ -335,7 +345,7 @@ class _SelfCheckPageState extends ConsumerState<SelfCheckPage> {
               maxLength: SelfCheck.answerLength,
               minLines: 3,
               enabled: !_busy,
-              onChanged: _rememberDraftDay,
+              onChanged: (_) => _rememberDraftDay(store, form, shownDay),
             ),
           ],
           const SizedBox(height: FsSpacing.block),
