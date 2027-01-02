@@ -1573,6 +1573,103 @@ void main() {
   });
 
   group('Read it confirms the entry before opening it', () {
+    testWidgets('an unverified row can recover after midnight', (tester) async {
+      final journal = _LaggingRead()..failEntryRead = true;
+      final store = testStore(journal: journal);
+      final clock = TestClock();
+      await _seedAnniversary(store);
+      await pumpApp(tester, store: store, clock: clock);
+      await openTab(tester, 'Walk');
+      await tapVisible(tester, _readIt);
+      expect(_row('old'), findsNothing);
+
+      journal.failEntryRead = false;
+      clock.time = DateTime(2026, 11, 11, 8);
+      ProviderScope.containerOf(
+        tester.element(find.byType(JournalPage)),
+      ).read(todayDateProvider.notifier).refresh();
+      await tester.pumpAndSettle();
+      expect(_readIt, findsNothing);
+      expect(_row('old'), findsOneWidget);
+      expect(find.byType(JournalEntryPage), findsNothing);
+    });
+
+    for (final filter in ['Family', 'Praying for']) {
+      testWidgets('an unverified row has a retry in the $filter view', (
+        tester,
+      ) async {
+        final journal = _LaggingRead()..failEntryRead = true;
+        final store = testStore(journal: journal);
+        await store.journal.apply(
+          JournalChange.save(
+            id: 'seed-old',
+            ownerId: store.ownerId,
+            entryId: 'old',
+            text: 'Private old words.',
+            source: JournalSource.pen,
+            at: DateTime(2026, 10, 10, 9),
+            tags: const {JournalTag.family, JournalTag.prayer},
+          ),
+        );
+        await _seed(tester, store, 'plain', 'Plain entry.', at: referenceTime);
+        await pumpApp(tester, store: store);
+        await openTab(tester, 'Walk');
+        await tapVisible(tester, _readIt);
+        await tapVisible(tester, find.widgetWithText(ChoiceChip, filter));
+        expect(_readIt, findsNothing);
+        expect(_row('old'), findsNothing);
+        final retry = find.widgetWithText(FsButton, 'RETRY ENTRIES');
+        expect(retry, findsOneWidget);
+
+        journal.failEntryRead = false;
+        await tapVisible(tester, retry);
+        expect(_row('old'), findsOneWidget);
+        expect(retry, findsNothing);
+        expect(find.byType(JournalEntryPage), findsNothing);
+      });
+    }
+
+    testWidgets('a second anniversary cannot expose the first deleted row', (
+      tester,
+    ) async {
+      final journal = _LaggingRead();
+      final store = testStore(journal: journal);
+      final clock = TestClock();
+      await _seedAnniversary(store);
+      await _seed(
+        tester,
+        store,
+        'next',
+        'A different private entry.',
+        at: DateTime(2026, 10, 11, 9),
+      );
+      await pumpApp(tester, store: store, clock: clock);
+      await openTab(tester, 'Walk');
+      final watch = Completer<void>();
+      addTearDown(watch.complete);
+      journal.watchGate = watch.future;
+      await journal.apply(_changeAnniversary(store, delete: true));
+      await tapVisible(tester, _readIt);
+      expect(_row('old'), findsNothing);
+
+      clock.time = DateTime(2026, 11, 11, 8);
+      ProviderScope.containerOf(
+        tester.element(find.byType(JournalPage)),
+      ).read(todayDateProvider.notifier).refresh();
+      await tester.pumpAndSettle();
+      journal.failEntryRead = true;
+      await tapVisible(tester, _readIt);
+      expect(_row('old'), findsNothing);
+      expect(_row('next'), findsNothing);
+
+      journal.failEntryRead = false;
+      await tapVisible(tester, _readIt);
+      expect(_typed(tester), 'A different private entry.');
+      await openTab(tester, 'Today');
+      await openTab(tester, 'Walk');
+      expect(find.text('Private old words.'), findsNothing);
+    });
+
     testWidgets('failed read hides a deletion already committed before tap', (
       tester,
     ) async {

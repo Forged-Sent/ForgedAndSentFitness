@@ -54,6 +54,11 @@ enum _JournalView {
   final String emptyMessage;
 }
 
+final _journalChangesProvider = StreamProvider.autoDispose
+    .family<int, LocalStore>(
+      (ref, store) => store.journal.watchGeneration(store.ownerId),
+    );
+
 /// "My journal": his entries, including the two views for his prayers.
 class JournalPage extends ConsumerStatefulWidget {
   const JournalPage({
@@ -88,11 +93,8 @@ class _JournalPageState extends ConsumerState<JournalPage> {
   (LocalDate, String, int)? _anniversaryKey;
   Object? _openingAnniversary;
   String? _anniversaryMessage;
-  (String, int)? _suppressedEntry;
-  (LocalStore, LocalDate, OnThisDay)? _suppression;
-  StreamSubscription<int>? _suppressionChanges;
-  Object? _suppressionVerification;
-  bool _wasJournalVisible = false;
+  final _unverifiedRows = <String, int>{};
+  (LocalDate, _JournalView, JournalTag?)? _verificationView;
   final _statusKey = GlobalKey();
   Object? _resultMarker;
 
@@ -216,62 +218,61 @@ class _JournalPageState extends ConsumerState<JournalPage> {
         _sameVersion(live.entry, shown.entry);
   }
 
-  @override
-  void dispose() {
-    _suppressionChanges?.cancel();
-    super.dispose();
+  bool _isCurrentStore(LocalStore store) =>
+      mounted &&
+      identical(_store, store) &&
+      identical(store, ref.read(localStoreProvider));
+
+  bool _needsVerification(JournalEntry entry) {
+    final revision = _unverifiedRows[entry.id];
+    return revision != null && entry.revision <= revision;
   }
 
-  void _clearSuppression() {
-    _suppressionChanges?.cancel();
-    _suppressionChanges = null;
-    _suppressionVerification = null;
-    _suppression = null;
-    _suppressedEntry = null;
-  }
-
-  void _suppress(LocalStore store, LocalDate today, OnThisDay shown) {
-    _clearSuppression();
-    _suppressedEntry = (shown.entry.id, shown.entry.revision);
-    _suppression = (store, today, shown);
-    var last = store.journal.generation(store.ownerId);
-    _suppressionChanges = store.journal.watchGeneration(store.ownerId).listen((
-      next,
-    ) {
-      if (next == last) return;
-      last = next;
-      _verifySuppression();
-    });
-  }
-
-  Future<void> _verifySuppression() async {
-    final suppression = _suppression;
-    if (suppression == null || _openingAnniversary != null) return;
-    final (store, today, shown) = suppression;
-    if (!_canReadAnniversary(store, today)) return;
-    final request = _suppressionVerification = Object();
+  void _verifyRows(LocalStore store) {
+    if (!_isCurrentStore(store) || _unverifiedRows.isEmpty) return;
+    final entries = ref.read(journalEntriesProvider);
+    if (entries.isLoading || entries.hasError) return;
     final generation = store.journal.generation(store.ownerId);
-    try {
-      final fresh = await store.journal.entry(store.ownerId, shown.entry.id);
-      if (!mounted ||
-          !identical(_suppressionVerification, request) ||
-          _suppression != suppression ||
-          !_canReadAnniversary(store, today) ||
-          generation != store.journal.generation(store.ownerId))
-        return;
-      if (fresh != null && _sameVersion(fresh, shown.entry)) {
-        setState(() {
-          _clearSuppression();
-          _anniversaryMessage = null;
-        });
+    for (final entry in entries.requireValue) {
+      if (entry.ownerId == store.ownerId && _needsVerification(entry)) {
+        unawaited(_verifyRow(store, entry, generation));
       }
-    } catch (_) {
-      // Keep the row hidden; a later generation, return, or tap can retry.
     }
   }
 
+  Future<void> _verifyRow(
+    LocalStore store,
+    JournalEntry shown,
+    int generation,
+  ) async {
+    try {
+      final fresh = await store.journal.entry(store.ownerId, shown.id);
+      if (_isCurrentStore(store) &&
+          generation == store.journal.generation(store.ownerId) &&
+          fresh != null &&
+          _sameVersion(fresh, shown)) {
+        _restoreRow(shown);
+      }
+    } catch (_) {
+      // Keep the row hidden until the list updates or verification succeeds.
+    }
+  }
+
+  void _restoreRow(JournalEntry entry) {
+    if (_unverifiedRows[entry.id] != entry.revision) return;
+    setState(() {
+      _unverifiedRows.remove(entry.id);
+      if (_anniversaryKey case (
+        _,
+        final id,
+        final revision,
+      ) when id == entry.id && revision == entry.revision) {
+        _anniversaryMessage = null;
+      }
+    });
+  }
+
   void _cancelAnniversaryRead() {
-    _suppressionVerification = null;
     _openingAnniversary = null;
     _anniversaryMessage = null;
   }
@@ -303,30 +304,36 @@ class _JournalPageState extends ConsumerState<JournalPage> {
       readFailed = true;
     }
 
-    if (!mounted || !identical(_openingAnniversary, request)) return;
-    setState(() => _openingAnniversary = null);
-    if (!_canReadAnniversary(store, today)) return;
-    if (readFailed) {
+    if (!_isCurrentStore(store)) return;
+    final isOpening = identical(_openingAnniversary, request);
+    final canNavigate = isOpening && _canReadAnniversary(store, today);
+    if (isOpening) setState(() => _openingAnniversary = null);
+    final changedDuringRead =
+        generation != store.journal.generation(store.ownerId);
+    final entry = shown.entry;
+    if (changedDuringRead || current == null || !_sameVersion(current, entry)) {
+      // The list may already have replaced this revision while the read ran.
+      final listed = ref.read(journalEntriesProvider).value;
+      if (listed != null && !listed.any((row) => _sameVersion(row, entry))) {
+        return;
+      }
       setState(() {
-        _suppress(store, today, shown);
-        _anniversaryMessage =
-            generation != store.journal.generation(store.ownerId)
-            ? _changedPrayerMessage
-            : 'Could not open this entry. Try again.';
+        final pending = _unverifiedRows[entry.id];
+        if (pending == null || pending < entry.revision) {
+          _unverifiedRows[entry.id] = entry.revision;
+        }
+        if (canNavigate) {
+          _anniversaryMessage = readFailed && !changedDuringRead
+              ? 'Could not open this entry. Try again.'
+              : _changedPrayerMessage;
+        }
       });
-    } else if (generation != store.journal.generation(store.ownerId) ||
-        current == null ||
-        !_sameVersion(current, shown.entry)) {
-      final changedDuringRead =
-          generation != store.journal.generation(store.ownerId);
-      setState(() {
-        _suppress(store, today, shown);
-        _anniversaryMessage = _changedPrayerMessage;
-      });
-      if (changedDuringRead) unawaited(_verifySuppression());
-    } else if (_watchStillShows(store, today, shown)) {
-      _clearSuppression();
-      widget.onOpenEntry(current.id);
+      if (changedDuringRead && !readFailed) _verifyRows(store);
+    } else {
+      _restoreRow(entry);
+      if (canNavigate && _watchStillShows(store, today, shown)) {
+        widget.onOpenEntry(current.id);
+      }
     }
   }
 
@@ -402,14 +409,17 @@ class _JournalPageState extends ConsumerState<JournalPage> {
       _openingPrayer = null;
       _message = null;
       _resultMarker = null;
-      _clearSuppression();
-      _wasJournalVisible = false;
+      _unverifiedRows.clear();
+      _verificationView = null;
       _cancelAnniversaryRead();
     }
     final colors = FsColors.of(context);
     ref.listen(journalEntriesProvider, (_, next) {
-      if (!next.isLoading && !next.hasError && _suppression != null) {
-        unawaited(_verifySuppression());
+      if (!next.isLoading && !next.hasError) _verifyRows(store);
+    });
+    ref.listen(_journalChangesProvider(store), (previous, next) {
+      if (previous?.value != null && next.value != previous?.value) {
+        _verifyRows(store);
       }
     });
     final entries = ref.watch(journalEntriesProvider);
@@ -423,27 +433,25 @@ class _JournalPageState extends ConsumerState<JournalPage> {
         : entries.value
               ?.where((entry) => entry.ownerId == store.ownerId)
               .toList();
-    final suppressed = _suppressedEntry;
-    if (suppressed != null &&
-        owned != null &&
-        !owned.any(
-          (entry) =>
-              entry.id == suppressed.$1 && entry.revision <= suppressed.$2,
-        )) {
-      _clearSuppression();
+    if (_unverifiedRows.isNotEmpty && owned != null) {
+      final pending = {
+        for (final entry in owned)
+          if (_needsVerification(entry)) entry.id,
+      };
+      _unverifiedRows.removeWhere((id, _) => !pending.contains(id));
     }
-    final visible = _journalIsVisible;
-    if (visible && !_wasJournalVisible && _suppression != null) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) unawaited(_verifySuppression());
-      });
-    }
-    _wasJournalVisible = visible;
     final tags = widget.onBack == null && owned != null
         ? JournalTag.ordered(owned.expand((entry) => entry.tags))
         : const <JournalTag>{};
     if (owned != null && !tags.contains(_tagFilter)) _tagFilter = null;
     final filter = _tagFilter;
+    final view = _journalIsVisible ? (today, _view, filter) : null;
+    if (view != _verificationView) {
+      _verificationView = view;
+      if (view != null && _unverifiedRows.isNotEmpty) {
+        WidgetsBinding.instance.addPostFrameCallback((_) => _verifyRows(store));
+      }
+    }
     final options = [
       for (final tag in tags)
         if (tag == filter || owned!.any((entry) => !entry.tags.contains(tag)))
@@ -656,18 +664,14 @@ class _JournalPageState extends ConsumerState<JournalPage> {
                 )
               else
                 for (final entry in list)
-                  if (_suppressedEntry == null ||
-                      entry.id != _suppressedEntry!.$1 ||
-                      entry.revision > _suppressedEntry!.$2)
+                  if (!_needsVerification(entry))
                     _EntryRow(
                       entry: entry,
                       when: journalWhen(entry, today),
                       onOpen: () {
                         if (mounted &&
                             _journalIsVisible &&
-                            (_suppressedEntry == null ||
-                                entry.id != _suppressedEntry!.$1 ||
-                                entry.revision > _suppressedEntry!.$2) &&
+                            !_needsVerification(entry) &&
                             identical(store, ref.read(localStoreProvider))) {
                           widget.onOpenEntry(entry.id);
                         }
@@ -679,6 +683,22 @@ class _JournalPageState extends ConsumerState<JournalPage> {
                           ? () => _setPrayerStatus(store, entry)
                           : null,
                     ),
+              if (list?.any(_needsVerification) ?? false) ...<Widget>[
+                Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    'Some entries could not be verified.',
+                    style: FsText.bodySmall.copyWith(color: colors.text),
+                  ),
+                ),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: FsButton.ghost(
+                    label: 'Retry entries',
+                    onPressed: () => _verifyRows(store),
+                  ),
+                ),
+              ],
               if (list == null && failed) ...<Widget>[
                 const SizedBox(height: 14),
                 Align(
