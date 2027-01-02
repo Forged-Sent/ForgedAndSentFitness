@@ -1,0 +1,6 @@
+{
+  "row": "S3 Workout logging",
+  "change": "Workout-Q17 B. From a finished summary, inspect a private workout card with the workout date, plan title or generic title, elapsed time, pounds, counted sets, library names or a generic fallback and both earned record marks. It supports zoom and multiple pages. No copy is saved or sent.",
+  "evidence": "The workload, redaction, SQLite reopen and independent failure paths are covered in mobile/test/features/workout/workout_card_test.dart. The third workout PR restart check also reads the two marks in the image. Physical phones are NOT VERIFIED.",
+  "next": "Check the preview on phones. Keep export separate pending an approved OS handoff. Rally remains dependent on FNS-012. Approval of the image does not decide the rest of the proposed section."
+}
