@@ -1,0 +1,6 @@
+{
+  "row": "A setting that cannot be saved says so",
+  "change": "Today and its devotional work while the optional preview points preference is loading or unavailable. Settings offers an accessible read retry and shows the switch when the saved choice is known.",
+  "evidence": "Tests in mobile/test/features/settings/settings_page_test.dart cover held and failed reads, Amen and Undo, relaunch, a store replacement that releases the old listener, and matching the visible Try again caption to its accessible name in both states. The read provider is in mobile/lib/src/features/settings/application/preview_points_provider.dart.",
+  "next": "Verify voice control on a phone."
+}
