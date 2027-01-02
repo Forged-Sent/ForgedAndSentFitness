@@ -133,68 +133,81 @@ class _Picker extends StatelessWidget {
         namesRoute: true,
         explicitChildNodes: true,
         label: title,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Flexible(
-              // Build every option so keyboard focus can land on the current
-              // selection even at the bottom of the list.
-              child: SingleChildScrollView(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                      child: Semantics(
-                        header: true,
-                        child: Text(
-                          title,
-                          style: FsText.sectionTitle.copyWith(
-                            color: colors.text,
+        child: FocusTraversalGroup(
+          policy: WidgetOrderTraversalPolicy(
+            requestFocusCallback:
+                (node, {alignment, alignmentPolicy, duration, curve}) {
+                  node.requestFocus();
+                  final target = node.context;
+                  if (target != null)
+                    Scrollable.ensureVisible(target, alignment: 0.5);
+                },
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Flexible(
+                // Build every option so keyboard focus can land on the current
+                // selection even at the bottom of the list.
+                child: SingleChildScrollView(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                        child: Semantics(
+                          header: true,
+                          child: Text(
+                            title,
+                            style: FsText.sectionTitle.copyWith(
+                              color: colors.text,
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                    for (final value in <String?>[null, ...options])
-                      ListTile(
-                        key: value == selected ? active : null,
-                        autofocus: value == selected,
-                        selected: value == selected,
-                        selectedColor: colors.highlight,
-                        title: Text(
-                          value ?? all,
-                          style: FsText.body.copyWith(
-                            color: value == selected
-                                ? colors.highlight
-                                : colors.text,
+                      for (final value in <String?>[null, ...options])
+                        ListTile(
+                          key: value == selected ? active : null,
+                          autofocus: value == selected,
+                          selected: value == selected,
+                          selectedColor: colors.highlight,
+                          title: Text(
+                            value ?? all,
+                            style: FsText.body.copyWith(
+                              color: value == selected
+                                  ? colors.highlight
+                                  : colors.text,
+                            ),
                           ),
+                          trailing: value == selected
+                              ? const Icon(Icons.check)
+                              : null,
+                          onTap: () {
+                            if (context.mounted &&
+                                ModalRoute.of(context)?.isCurrent == true)
+                              Navigator.of(
+                                context,
+                              ).pop<_Choice>((label: value));
+                          },
                         ),
-                        trailing: value == selected
-                            ? const Icon(Icons.check)
-                            : null,
-                        onTap: () {
-                          if (context.mounted &&
-                              ModalRoute.of(context)?.isCurrent == true)
-                            Navigator.of(context).pop<_Choice>((label: value));
-                        },
-                      ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
-            ),
-            Padding(
-              padding: const EdgeInsets.all(8),
-              child: FsButton.ghost(
-                onPressed: () {
-                  if (context.mounted &&
-                      ModalRoute.of(context)?.isCurrent == true)
-                    Navigator.of(context).pop();
-                },
-                label: 'Cancel',
+              Padding(
+                padding: const EdgeInsets.all(8),
+                child: FsButton.ghost(
+                  onPressed: () {
+                    if (context.mounted &&
+                        ModalRoute.of(context)?.isCurrent == true)
+                      Navigator.of(context).pop();
+                  },
+                  label: 'Cancel',
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

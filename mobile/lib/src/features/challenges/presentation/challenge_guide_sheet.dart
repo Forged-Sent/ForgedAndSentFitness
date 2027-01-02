@@ -42,16 +42,34 @@ class _ChallengeGuideSheetState extends ConsumerState<ChallengeGuideSheet> {
   int _page = 0;
   final _resultHeading = GlobalKey();
   String? _selectedSlot;
+  Object _selection = Object();
 
-  Future<void> _find(ChallengeGuide guide) async {
-    if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
+  // A callback can outlive its frame: delivered under a popup, while the
+  // sheet is closing, or after it has gone.
+  bool get _current => mounted && ModalRoute.of(context)?.isCurrent == true;
+
+  void _close() {
+    if (_current) Navigator.of(context).pop();
+  }
+
+  void _retry(AsyncValue<ChallengeGuide> failure) {
+    if (!_current) return;
+    final latest = ref.read(challengeGuideProvider);
+    if (latest.isLoading || !identical(latest, failure)) return;
+    ref.invalidate(challengeGuideProvider);
+  }
+
+  Future<void> _find(ChallengeGuide guide, Object selection) async {
+    if (!_current || !identical(_selection, selection)) return;
     final result = await findChallenge(context, guide);
     if (!mounted ||
         result == null ||
+        !identical(_selection, selection) ||
         ModalRoute.of(context)?.isCurrent != true) {
       return;
     }
     setState(() {
+      _selection = Object();
       _page = result.week - 1;
       _selectedSlot = result.challenge.slot;
     });
@@ -97,8 +115,10 @@ class _ChallengeGuideSheetState extends ConsumerState<ChallengeGuideSheet> {
     super.dispose();
   }
 
-  void _showWeek(int page) {
+  void _showWeek(int page, Object selection) {
+    if (!_current || !identical(_selection, selection)) return;
     setState(() {
+      _selection = Object();
       _selectedSlot = null;
       _page = page;
     });
@@ -121,15 +141,19 @@ class _ChallengeGuideSheetState extends ConsumerState<ChallengeGuideSheet> {
     });
   }
 
-  Future<void> _chooseWeek(ChallengeGuide guide) async {
+  Future<void> _chooseWeek(ChallengeGuide guide, Object selection) async {
+    if (!_current || !identical(_selection, selection)) return;
     final number = await pickGuideWeek(context, guide, _page + 1);
     if (!mounted || number == null) return;
-    _showWeek(number - 1);
+    _showWeek(number - 1, selection);
   }
 
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(challengeGuideProvider);
+    // Previous and Next aim from the week that was on screen.
+    final page = _page;
+    final selection = _selection;
     final colors = FsColors.of(context);
     final text = FsText.body.copyWith(color: colors.text);
 
@@ -149,7 +173,7 @@ class _ChallengeGuideSheetState extends ConsumerState<ChallengeGuideSheet> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              FsPageBar(onBack: () => Navigator.of(context).pop()),
+              FsPageBar(onBack: _close),
               const SizedBox(height: 12),
               const FsSectionHead(title: 'Weekly challenges'),
               const SizedBox(height: 8),
@@ -160,7 +184,7 @@ class _ChallengeGuideSheetState extends ConsumerState<ChallengeGuideSheet> {
                 const SizedBox(height: 12),
                 FsButton.ghost(
                   label: 'Try again',
-                  onPressed: () => ref.invalidate(challengeGuideProvider),
+                  onPressed: () => _retry(state),
                 ),
               ] else if (state.value case final guide?) ...[
                 Text(
@@ -183,13 +207,13 @@ class _ChallengeGuideSheetState extends ConsumerState<ChallengeGuideSheet> {
                 FsButton.ghost(
                   key: const ValueKey<String>('fs-choose-week'),
                   label: 'Choose a week',
-                  onPressed: () => _chooseWeek(guide),
+                  onPressed: () => _chooseWeek(guide, selection),
                 ),
                 const SizedBox(height: 8),
                 FsButton.ghost(
                   key: const ValueKey('fs-find-challenge'),
                   label: 'Find a challenge',
-                  onPressed: () => _find(guide),
+                  onPressed: () => _find(guide, selection),
                 ),
                 for (final challenge in guide.weeks[_page].challenges) ...[
                   const SizedBox(height: 16),
@@ -205,20 +229,17 @@ class _ChallengeGuideSheetState extends ConsumerState<ChallengeGuideSheet> {
                 if (_page + 1 < guide.weeks.length)
                   FsButton(
                     label: 'Next week',
-                    onPressed: () => _showWeek(_page + 1),
+                    onPressed: () => _showWeek(page + 1, selection),
                   ),
                 if (_page > 0) ...[
                   const SizedBox(height: 10),
                   FsButton.ghost(
                     label: 'Previous week',
-                    onPressed: () => _showWeek(_page - 1),
+                    onPressed: () => _showWeek(page - 1, selection),
                   ),
                 ],
                 const SizedBox(height: 10),
-                FsButton.ghost(
-                  label: 'Back to Train',
-                  onPressed: () => Navigator.of(context).pop(),
-                ),
+                FsButton.ghost(label: 'Back to Train', onPressed: _close),
               ],
             ],
           ),

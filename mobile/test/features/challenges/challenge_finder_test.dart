@@ -249,6 +249,55 @@ void main() {
     },
   );
 
+  testWidgets(
+    'keyboard wraps through the equipment list and reveals focused options',
+    (tester) async {
+      await _open(tester, size: const Size(320, 568), scale: 3.12);
+      await tapVisible(tester, gear);
+      final tiles = find.descendant(
+        of: find.byType(Dialog),
+        matching: find.byType(ListTile),
+      );
+      final first = tiles.first;
+      final last = tiles.last;
+      Future<void> backwards() async {
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+        await tester.pumpAndSettle();
+      }
+
+      expect(
+        Focus.of(tester.element(find.text('All equipment'))).hasFocus,
+        isTrue,
+      );
+      await backwards();
+      await backwards();
+      expect(
+        Focus.of(
+          tester.element(
+            find.descendant(of: last, matching: find.byType(Text)).first,
+          ),
+        ).hasFocus,
+        isTrue,
+      );
+      expect(last.hitTestable(), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+      expect(
+        Focus.of(
+          tester.element(
+            find.descendant(of: first, matching: find.byType(Text)).first,
+          ),
+        ).hasFocus,
+        isTrue,
+      );
+      expect(first.hitTestable(), findsOneWidget);
+    },
+  );
+
   for (final input in ['result', 'search', 'cancel']) {
     testWidgets(
       'an old $input callback cannot dismiss a filter or a different page',
