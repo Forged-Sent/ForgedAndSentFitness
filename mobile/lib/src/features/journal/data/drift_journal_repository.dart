@@ -17,10 +17,17 @@ class DriftJournalRepository implements JournalRepository {
   DriftJournalRepository(
     this._db, {
     JournalBodyCodec codec = const PlainJournalBodyCodec(),
-  }) : _codec = codec;
+    Future<void> Function()? afterDelete,
+  }) : _codec = codec,
+       _afterDelete = afterDelete;
 
   final AppDatabase _db;
   final JournalBodyCodec _codec;
+
+  /// Cleans up what the file may still hold of a deleted entry. Runs once
+  /// the delete is stored, outside its transaction. Null where there is
+  /// nothing to clean.
+  final Future<void> Function()? _afterDelete;
 
   @override
   bool get durable => true;
@@ -47,13 +54,25 @@ class DriftJournalRepository implements JournalRepository {
 
   @override
   Future<JournalOutcome> apply(JournalChange change) async {
+    final JournalOutcome outcome;
     try {
-      return await _apply(change);
+      outcome = await _apply(change);
     } catch (_) {
       // SQLite's error text can quote the values of the statement that
       // failed, his words among them. It goes no further than here.
       throw const JournalStoreFailure();
     }
+    // A delete sent again is stored too, and its cleanup may have failed.
+    if (change.kind == JournalChangeKind.delete &&
+        (outcome == JournalOutcome.applied ||
+            outcome == JournalOutcome.duplicate)) {
+      try {
+        await _afterDelete?.call();
+      } catch (_) {
+        // The delete is stored, whatever became of the cleanup.
+      }
+    }
+    return outcome;
   }
 
   Future<JournalOutcome> _apply(JournalChange change) {
