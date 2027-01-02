@@ -70,6 +70,8 @@ Part of [FNS-003](requirements.md). Approved by the maintainer on 2026-11-19; th
 
 The step adds two tables and changes none. Removing the feature's screens leaves the tables unused. A build older than this one was written for a version 1 database and has no rule for a version 2 file: it cannot open one, and it leaves the file as it was, so this build opens it again with everything in it (`schema_migration_test.dart`). On a phone that older build would start without storage and say nothing is saved. Do not ship an older build over this one.
 
+**Rollback restriction:** A single saved v2 entry, even without tags, can make the entire journal stream unreadable to an older app. Never release an older reader over this change. The data remains intact and is readable again with the current app.
+
 ## Proposed addition, written after the approval: the rest of the journal
 
 **Tasks 3 and 7 are implemented under their individual decisions.** The proposed section in [requirements.md](requirements.md) remains separate from the original approval of 2026-11-19.

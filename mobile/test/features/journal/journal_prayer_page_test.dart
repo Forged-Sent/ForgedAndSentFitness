@@ -95,6 +95,90 @@ class _LaggingPrayerRead extends TestJournalRepository {
 void main() {
   setUpAll(loadAppFonts);
 
+  for (final fail in [false, true]) {
+    for (final reopen in [false, true]) {
+      testWidgets(
+        'lower prayer result is visible (fail: $fail, reopen: $reopen)',
+        (tester) async {
+          final journal = TestJournalRepository();
+          final store = testStore(journal: journal);
+          for (var i = 0; i < 12; i++) {
+            await _seedPrayer(
+              store,
+              entryId: 'prayer-$i',
+              text: 'Prayer number $i',
+            );
+            if (reopen) {
+              final entry = (await journal.entry(store.ownerId, 'prayer-$i'))!;
+              await journal.apply(
+                JournalChange.markAnswered(
+                  id: 'mark-$i',
+                  ownerId: store.ownerId,
+                  entryId: entry.id,
+                  baseRevision: entry.revision,
+                  at: referenceTime,
+                  answeredOn: const LocalDate(2026, 11, 10),
+                ),
+              );
+            }
+          }
+          await pumpApp(tester, store: store, size: const Size(320, 480));
+          await openTab(tester, 'Walk');
+          if (reopen) await tapVisible(tester, _answered);
+          final action = find.text(reopen ? 'REOPEN' : 'MARK ANSWERED').last;
+          await tester.ensureVisible(action);
+          await tester.pumpAndSettle();
+          journal.failWrites = fail;
+          await tester.tap(action);
+          await tester.pumpAndSettle();
+          expect(
+            find
+                .text(
+                  fail
+                      ? 'Could not confirm the prayer update. Try again.'
+                      : reopen
+                      ? 'Prayer moved to Praying for.'
+                      : 'Prayer moved to Answered.',
+                )
+                .hitTestable(),
+            findsOneWidget,
+          );
+          expect(
+            find.text(fail ? 'RETRY PRAYER UPDATE' : 'UNDO').hitTestable(),
+            findsOneWidget,
+          );
+          if (!fail)
+            expect(find.text('OPEN PRAYER').hitTestable(), findsOneWidget);
+        },
+      );
+    }
+  }
+
+  testWidgets('a completed lower prayer update does not scroll a hidden tab', (
+    tester,
+  ) async {
+    final journal = TestJournalRepository();
+    final store = testStore(journal: journal);
+    for (var i = 0; i < 12; i++) {
+      await _seedPrayer(store, entryId: 'prayer-$i', text: 'Prayer number $i');
+    }
+    await pumpApp(tester, store: store, size: const Size(320, 480));
+    await openTab(tester, 'Walk');
+    final action = find.text('MARK ANSWERED').last;
+    await tester.ensureVisible(action);
+    await tester.pumpAndSettle();
+    final position = Scrollable.of(tester.element(action)).position;
+    journal.gate = Completer<void>();
+    await tester.tap(action);
+    await tester.pump();
+    await openTab(tester, 'Today');
+    final hiddenOffset = position.pixels;
+    journal.gate!.complete();
+    await tester.pumpAndSettle();
+    expect(position.pixels, hiddenOffset);
+    expect(find.byType(JournalPage), findsNothing);
+  });
+
   testWidgets('Walk filters assigned tags only and clears the filter', (
     tester,
   ) async {

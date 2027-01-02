@@ -75,6 +75,8 @@ The shared box is `FsTextArea` in the design system. Its length limit and the sa
 | Empty-state text names "New entry" and today's reading, not "the pen at the top of any page" | The pen works only on Today so far |
 | Tags, prayer tabs, search, "On this day", sharing | Out of scope in P06 |
 
+**Rollback restriction:** A single saved v2 entry, even without tags, can make the entire journal stream unreadable to an older app. Never release an older reader over this change. The data remains intact and is readable again with the current app.
+
 ## Proposed addition, written after the approval: the rest of the journal
 
 **The original approval of 2026-11-19 predates this section. The tag and prayer changes below implement Journal-Q7 A.** The design side of the proposed section in [requirements.md](requirements.md); each open question is decided only by its record.
