@@ -683,7 +683,7 @@ The [reminder for a workout left open](../../decisions/2026-12-12-reminder-for-a
 
 **This section is not part of what the maintainer approved on 2026-11-22.** It says what was built on his decision of 2026-12-26 (record [`2026-12-06-journal-write-about-a-workout`](../../decisions/2026-12-06-journal-write-about-a-workout.md), choice A).
 
-The locked summary has one button, at its foot: "Write about this workout". It opens a new private journal entry whose question line is the workout's date and title. It changes nothing of the workout: the summary stays locked, the store writes nothing to the session, and nothing of the entry comes back. After a save the summary says, under the button and on screen only, "Saved to your journal. Only you can read it." What the entry is, what is copied into it, and the tests are in the journal contract, [FNS-003](../private-journal/requirements.md), section "Built after the approval: 'Write about this workout'".
+The locked summary has one button, at its foot: "Write about this workout". It opens a new private journal entry whose question line gives the date and the planned workout title. For a personal workout it uses “My own workout” and keeps the name he typed in Train. It changes nothing of the workout: the summary stays locked, the store writes nothing to the session, and nothing of the entry comes back. After a save the summary says, under the button and on screen only, "Saved to your journal. Only you can read it." What the entry is, what is copied into it, and the tests are in the journal contract, [FNS-003](../private-journal/requirements.md), section "Built after the approval: 'Write about this workout'".
 
 ## Boundaries and evidence
 

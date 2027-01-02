@@ -967,6 +967,31 @@ void main() {
     });
   }
 
+  testWidgets('a journal prompt does not copy a personal workout name', (
+    tester,
+  ) async {
+    final app = await namedWorkout(tester);
+    await showOnWorkoutPage(tester, finishWorkoutButton);
+    await tapVisible(tester, finishWorkoutButton);
+    await tapVisible(tester, _key('fs-finish-anyway'));
+    final write = _key('fs-workout-write-about');
+    await showOnWorkoutPage(tester, write);
+    await tapVisible(tester, write);
+
+    const prompt = 'Workout, Mon, Nov 9: My own workout';
+    expect(find.text(prompt), findsOneWidget);
+    expect(find.textContaining('Garage session'), findsNothing);
+    await typeInto(tester, entryBox, 'Kept a steady pace.');
+    await tapVisible(tester, entrySave);
+    final entry = (await app.savedJournal(tester)).single;
+    expect(entry.prompt, prompt);
+    expect(entry.text, 'Kept a steady pace.');
+    final saved = await tester.runAsync(
+      () => app.store.workouts.watchSessionsOn(app.ownerId, _monday).first,
+    );
+    expect(saved!.single.title, 'Garage session');
+  });
+
   testWidgets('an empty personal workout stays open until he confirms Finish', (
     tester,
   ) async {

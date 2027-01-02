@@ -104,7 +104,7 @@ The decision it rests on is the maintainer's Q8 answer on the [Decisions](../../
 
 **It is an ordinary private entry.** Everything on this page holds for it: where it is kept, the failed save that keeps his words, the retry that never makes a second entry, changing it, and the delete that empties its words and its question.
 
-**What passes between the two.** To the journal: the workout's date and title, copied on the phone at the tap, and nothing else of the workout, not even its id. Back to the workout: nothing of the entry. The summary holds the entry's id while the line is on screen, to ask the journal whether the entry is still there, and never stores it. The date and title travel beside the page's address and never in it; the address holds the date alone, as the workout page's own does.
+**What passes between the two.** The journal receives the date and the title of a planned workout. For a personal workout, the prompt shows and saves “My own workout” in place of his private title. The workout id stays in Train. Back to the workout: nothing of the entry. The summary holds the entry's id while the line is on screen, to ask the journal whether the entry is still there, and never stores it. The date and title travel beside the page's address and never in it; the address holds the date alone, as the workout page's own does.
 
 **What is stored.** A third value of the existing `source` column, `workout`, and the question in the existing `prompt` column. No schema change and no migration. A build from before this change does not know the value: its journal would say "Your journal could not be read." and change nothing. Do not ship an older build over this one.
 

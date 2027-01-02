@@ -2863,7 +2863,7 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
                 AboutWorkout.fromStore(
                   store: widget.store,
                   day: session.day,
-                  title: session.title,
+                  title: session.isOwn ? 'My own workout' : session.title,
                 ),
               );
             },
