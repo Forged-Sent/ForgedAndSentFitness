@@ -4,7 +4,7 @@ import 'package:flutter/foundation.dart'
     show ValueListenable, defaultTargetPlatform, kIsWeb, listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart'
-    show RenderAbstractViewport, RenderProxyBox;
+    show RenderAbstractViewport, RenderProxyBox, RenderSliverMultiBoxAdaptor;
 import 'package:flutter/semantics.dart'
     show CustomSemanticsAction, FocusSemanticEvent;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -829,6 +829,9 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
   /// Whether the top scrolls with the list in the frame last built, in
   /// place of standing fixed above it.
   bool _topScrolls = false;
+
+  double _keyboardInset = 0;
+  double _jumpHeightWithoutKeyboard = 0;
 
   /// When the phone puts the app in the background it may stop it at any
   /// moment. Every change is already on its way to the store; this waits
@@ -1767,24 +1770,80 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
     }
   }
 
-  /// After a top that stood fixed has begun to scroll with the list:
-  /// brings the box he is typing in into view. The box does this itself
-  /// when the keyboard comes up; this is for a top that moved a frame
-  /// after it. It can do nothing for a box the list no longer lays out,
-  /// as after a change of text size, when every row has a new height:
-  /// that box keeps the keyboard and what he typed, and he scrolls to it.
+  /// The text field keeps its caret above the keyboard. After the workout
+  /// viewport changes, also bring the whole number box into view.
   void _showTheBoxHeTypesIn() {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      final focused = FocusManager.instance.primaryFocus?.context;
+    final focus = FocusManager.instance.primaryFocus;
+    var remaining = 300;
+    int? expectedScroll;
+    void reveal(Duration _) {
+      if (!mounted || !_onScreen || !_scroll.hasClients || remaining-- <= 0) {
+        return;
+      }
+      final focused = focus?.context;
       if (focused == null ||
+          focus?.hasPrimaryFocus != true ||
           focused.findAncestorStateOfType<_WorkoutPageState>() != this) {
         return;
       }
-      final box = focused.findRenderObject();
-      // The same margin a text field keeps around its own cursor.
-      box?.showOnScreen(rect: box.paintBounds.inflate(20));
-    });
+      RenderObject? field;
+      focused.visitAncestorElements((ancestor) {
+        if (ancestor.widget is! FsNumberField) return true;
+        field = ancestor.findRenderObject();
+        return false;
+      });
+      final box = field;
+      if (box is! RenderBox || !box.attached || !box.hasSize) return;
+      final RenderObject? viewport = RenderAbstractViewport.maybeOf(box);
+      if (viewport is! RenderBox || !viewport.hasSize) return;
+      final top = box.localToGlobal(Offset.zero, ancestor: viewport).dy;
+      final position = _scroll.position;
+      final previous = position.pixels;
+      // Flutter can scroll the caret before this callback runs. Keep that
+      // adjustment on the first frame, and yield to scrolling thereafter.
+      if (expectedScroll != null && expectedScroll != _scrollRevision) return;
+      if (!top.isFinite) {
+        // After a text resize the sliver can keep the focused row alive
+        // outside its layout window. Its index still tells us which way
+        // to scroll until the box has a usable position again.
+        RenderObject row = box;
+        while (row.parent != null &&
+            row.parent is! RenderSliverMultiBoxAdaptor) {
+          row = row.parent!;
+        }
+        final sliver = row.parent;
+        if (sliver is! RenderSliverMultiBoxAdaptor || row is! RenderBox) return;
+        final first = sliver.firstChild;
+        final forward =
+            first == null || sliver.indexOf(row) >= sliver.indexOf(first);
+        final delta = position.viewportDimension * (forward ? 0.9 : -0.9);
+        final next = (previous + delta)
+            .clamp(position.minScrollExtent, position.maxScrollExtent)
+            .toDouble();
+        if (next != previous) position.jumpTo(next);
+      } else if (top < 0) {
+        unawaited(
+          position.ensureVisible(
+            box,
+            alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+          ),
+        );
+      } else if (top + box.size.height > viewport.size.height) {
+        unawaited(
+          position.ensureVisible(
+            box,
+            alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+          ),
+        );
+      }
+      if (position.pixels == previous) return;
+      expectedScroll = _scrollRevision;
+      WidgetsBinding.instance
+        ..addPostFrameCallback(reveal)
+        ..ensureVisualUpdate();
+    }
+
+    WidgetsBinding.instance.addPostFrameCallback(reveal);
   }
 
   @override
@@ -2270,7 +2329,8 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
         session != null &&
         session.exercises.length > 1 &&
         !reordering;
-    final action = hasJump && MediaQuery.viewInsetsOf(context).bottom == 0
+    final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
+    final action = hasJump && keyboardInset == 0
         ? FsButton.mini(
             key: const ValueKey<String>('fs-go-to-lift'),
             label: 'Go to lift',
@@ -2307,13 +2367,19 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
               ),
             ),
         ];
-        final jumpHeight = hasJump && !inline
+        final naturalJumpHeight = hasJump && !inline
             ? (scaler.scale(FsText.buttonMini.fontSize!) *
                           FsText.buttonMini.height! +
                       16)
                   .clamp(FsSizes.miniButtonHeight + 4, double.infinity)
                   .ceilToDouble()
             : 0.0;
+        if (keyboardInset == 0) _jumpHeightWithoutKeyboard = naturalJumpHeight;
+        // The hidden shortcut keeps its previous space while he types.
+        // Changing text size under the keyboard cannot add a new slot.
+        final jumpHeight = naturalJumpHeight > _jumpHeightWithoutKeyboard
+            ? _jumpHeightWithoutKeyboard
+            : naturalJumpHeight;
         final jump = jumpHeight > 0
             ? SizedBox(
                 height: jumpHeight,
@@ -2340,16 +2406,20 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
         final known = _topMeasuredFor == measuredFor && _topHeight != null;
         final topScrolls =
             !known || page.maxHeight - _topHeight! - jumpHeight < boxHeight;
-        // Only a page that had its top fixed and now has too little room,
-        // not one that does not know its top's height yet.
-        if (known && topScrolls && !_topScrolls) _showTheBoxHeTypesIn();
+        // A growing keyboard or newly measured top can clip the box even
+        // when Flutter has already scrolled its caret into view.
+        if ((known && topScrolls && !_topScrolls) ||
+            keyboardInset > _keyboardInset ||
+            (keyboardInset > 0 && !known)) {
+          _showTheBoxHeTypesIn();
+        }
+        _keyboardInset = keyboardInset;
         _topScrolls = topScrolls;
         // In a short window the controls and rows share the viewport. Keep
         // the shortcut reachable on its own when there is still room for a set.
         final jumpScrolls =
             topScrolls &&
-            (MediaQuery.viewInsetsOf(context).bottom > 0 ||
-                page.maxHeight - jumpHeight < boxHeight);
+            (keyboardInset > 0 || page.maxHeight - jumpHeight < boxHeight);
 
         final measuredTop = _ReportsHeight(
           key: const ValueKey<String>('fs-workout-top'),

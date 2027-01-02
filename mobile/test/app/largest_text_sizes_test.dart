@@ -438,6 +438,8 @@ void main() {
         await tapTheFirstBox(tester, size: _iphoneSe, statusBar: seStatusBar);
         await openKeyboard(tester, keyboard);
         expect(topScrolls(tester), isFalse);
+        tester.testTextInput.enterText('7');
+        await tester.pumpAndSettle();
 
         tester.platformDispatcher.textScaleFactorTestValue = _largest;
         for (var frame = 1; frame <= 6; frame++) {
@@ -457,9 +459,18 @@ void main() {
         await tester.pumpAndSettle();
         expect(topScrolls(tester), isTrue);
         expect(tester.takeException(), isNull);
-        // The box keeps the keyboard. Every row now has a new height, so
-        // where the list shows it is another matter: he may scroll to it.
+        // The same field stays in reach and can still take input.
         expect(hasKeyboard(tester), isTrue);
+        expect(typed(tester), '7');
+        expect(
+          _within(tester.getRect(box), list(tester)),
+          isTrue,
+          reason:
+              'box ${tester.getRect(box)} list ${list(tester)} offset ${position(tester).pixels}',
+        );
+        tester.testTextInput.enterText('8');
+        await tester.pumpAndSettle();
+        expect(typed(tester), '8');
       });
     }
 
