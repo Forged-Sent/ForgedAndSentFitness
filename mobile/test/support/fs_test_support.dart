@@ -30,6 +30,7 @@ import 'package:forged_and_sent/src/features/workout/data/memory_workout_reposit
 import 'package:forged_and_sent/src/features/workout/data/workout_library.dart';
 import 'package:forged_and_sent/src/features/workout/domain/week_order.dart';
 import 'package:forged_and_sent/src/features/workout/domain/workout_plan.dart';
+import 'package:forged_and_sent/src/features/workout/domain/personal_record.dart';
 import 'package:forged_and_sent/src/features/workout/domain/workout_session.dart';
 import 'package:forged_and_sent/src/features/workout/domain/workout_swap.dart';
 import 'package:forged_and_sent/src/features/workout/presentation/workout_page.dart';
@@ -274,6 +275,33 @@ class TestWorkoutRepository extends MemoryWorkoutRepository {
       throw StateError('The test refused this read.');
     }
     return super.readSession(ownerId, day);
+  }
+
+  /// When true, the weights of earlier workouts cannot be read.
+  bool failHistoryReads = false;
+
+  /// When set, reading the weights of earlier workouts waits for it.
+  Completer<void>? historyGate;
+
+  @override
+  Future<Map<String, LastTime>> lastTimes(
+    String ownerId, {
+    required LocalDate before,
+    required Iterable<String> movementIds,
+  }) async {
+    if (failHistoryReads) throw StateError('The test refused this read.');
+    return super.lastTimes(ownerId, before: before, movementIds: movementIds);
+  }
+
+  @override
+  Future<RecordHistory> recordHistory(
+    String ownerId, {
+    required LocalDate day,
+    required Iterable<String> movementIds,
+  }) async {
+    await historyGate?.future;
+    if (failHistoryReads) throw StateError('The test refused this read.');
+    return super.recordHistory(ownerId, day: day, movementIds: movementIds);
   }
 
   @override

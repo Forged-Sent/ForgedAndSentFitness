@@ -14,6 +14,7 @@ import '../data/workout_alternates.dart';
 import '../data/workout_library.dart';
 import '../data/workout_repository.dart';
 import '../domain/exercise_order.dart';
+import '../domain/personal_record.dart';
 import '../domain/prescription.dart';
 import '../domain/week_order.dart';
 import '../domain/workout_plan.dart';
@@ -360,6 +361,41 @@ class PlannedLine {
   /// "A1" or "A2" for an exercise of the day's superset, else null.
   final String? supersetLabel;
 }
+
+/// The personal records of the finished workout of a day, by exercise id:
+/// see [personalRecords]. Read apart from the workout itself, so the
+/// summary opens whether or not his earlier workouts can be read. Fails if
+/// they cannot.
+final personalRecordsProvider = FutureProvider.autoDispose
+    .family<Map<String, PersonalRecord>, WorkoutKey>((ref, key) async {
+      final store = ref.watch(localStoreProvider);
+      final id = key.sessionId;
+      if (id == null) return const <String, PersonalRecord>{};
+      // A different finished session can change this day's volume without
+      // changing the selected session itself.
+      final sessions = await ref.watch(sessionsOnDayProvider(key.day).future);
+      WorkoutSession? session;
+      for (final candidate in sessions) {
+        if (candidate.id == id) {
+          session = candidate;
+          break;
+        }
+      }
+      if (session == null ||
+          session.ownerId != store.ownerId ||
+          session.day != key.day ||
+          !session.finished) {
+        return const <String, PersonalRecord>{};
+      }
+      return personalRecords(
+        session,
+        await store.workouts.recordHistory(
+          store.ownerId,
+          day: session.day,
+          movementIds: session.exercises.map((e) => e.movementId),
+        ),
+      );
+    }, retry: (retryCount, error) => null);
 
 /// Everything the workout page shows for one local day.
 class WorkoutView {
@@ -890,7 +926,11 @@ class WorkoutViewModel extends AsyncNotifier<WorkoutView> {
       ].join('\n');
       final cached = _lastTimes;
       final Map<String, LastTime> lastTimes;
-      if (cached != null &&
+      if (session.finished) {
+        // The locked summary checks records separately, so a failed history
+        // read cannot prevent it from opening.
+        lastTimes = const <String, LastTime>{};
+      } else if (cached != null &&
           identical(cached.store, store) &&
           cached.sessionAndMovements == sessionAndMovements) {
         lastTimes = cached.values;

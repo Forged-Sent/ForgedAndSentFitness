@@ -966,7 +966,7 @@
       "type": "decision",
       "label": "Whether a finished workout marks a personal record, and what counts",
       "waitingOn": "maintainer-decision",
-      "detail": "Three choices: a heavier working set than ever; that and a volume PR as the prototype; or none until S4b. No points in any choice.",
+      "detail": "Decided 2026-12-26, B. A heavier working set and a higher daily volume earn separate local marks without points.",
       "prompts": [
         "p17"
       ],
@@ -4112,6 +4112,27 @@
             {
               "path": "mobile/test/features/workout/workout_golden_test.dart",
               "contains": "a superset, grouped, $name"
+            }
+          ]
+        },
+        {
+          "label": "A personal record marked on the finish summary",
+          "state": "built",
+          "blockedBy": [
+            "c-workout-prs"
+          ],
+          "note": "Decision B covers heaviest working set and daily volume. The device restart sequence awaits verification.",
+          "work": [
+            "A personal record marked on the finish summary"
+          ],
+          "tests": [
+            {
+              "path": "mobile/test/features/workout/personal_record_test.dart",
+              "contains": "is a heaviest working set that beats every earlier day"
+            },
+            {
+              "path": "mobile/test/features/workout/workout_page_test.dart",
+              "contains": "a heavier set than on any earlier day is marked PR"
             }
           ]
         },

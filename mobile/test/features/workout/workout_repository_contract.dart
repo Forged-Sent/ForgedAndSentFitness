@@ -2330,6 +2330,43 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
     }
 
     test(
+      'volume groups finished sessions per local day and ignores warm-ups',
+      () async {
+        for (final day in [9, 11, 12]) {
+          final at = DateTime(2026, 11, day, 8);
+          final id = 'lift-$day';
+          await workouts.seedSession(newSession(id, at));
+          await workouts.addSet('$id-squat', setId: '$id-w', warmUp: true);
+          await workouts.setReps('$id-w', 10);
+          await workouts.setWeight('$id-w', 500);
+          await workouts.setReps('$id-squat-s0', 5);
+          await workouts.setWeight('$id-squat-s0', day == 11 ? 200 : 100);
+          await workouts.finishSession(id, at.add(const Duration(minutes: 20)));
+          if (day != 11) {
+            await workouts.storeOtherWorkout(
+              other(
+                'also-$day',
+                DateTime(2026, 11, day, 15),
+                finish: DateTime(2026, 11, day, 16),
+              ),
+            );
+          }
+        }
+        await workouts.storeOtherWorkout(
+          other('unfinished', DateTime(2026, 11, 12, 17)),
+        );
+        final history = await workouts.recordHistory(
+          ownerA,
+          day: nov12,
+          movementIds: ['Back Squat'],
+        );
+        expect(history.heaviestBefore, {'Back Squat': 200});
+        expect(history.volumeBefore, {'Back Squat': 2525});
+        expect(history.volumeToday, {'Back Squat': 2525});
+      },
+    );
+
+    test(
       'every workout before a day, oldest day first and in the order '
       'they were started, his own only and not that day\'s (F39, D12)',
       () async {
@@ -2904,6 +2941,124 @@ void workoutRepositoryContract(Future<WorkoutStores> Function() create) {
         SendState.pending,
       );
       expect((await workouts.readSessionById('i1'))!.sendState, isNull);
+    });
+  });
+
+  group('the heaviest working set before a day', () {
+    Future<Map<String, double>> before(
+      LocalDate day, {
+      String owner = ownerA,
+      List<String> movements = const <String>['Back Squat'],
+    }) async => (await workouts.recordHistory(
+      owner,
+      day: day,
+      movementIds: movements,
+    )).heaviestBefore;
+
+    /// A workout of one squat with [sets], finished unless [finish] is off.
+    Future<void> squats(
+      String id,
+      DateTime at,
+      List<(int?, double?)> sets, {
+      String owner = ownerA,
+      bool finish = true,
+    }) async {
+      await workouts.seedSession(
+        newSession(
+          id,
+          at,
+          owner: owner,
+          exercises: <SessionExercise>[
+            exercise('$id-squat', position: 0, movementId: 'Back Squat'),
+          ],
+        ),
+      );
+      for (final (i, (reps, weight)) in sets.indexed) {
+        await workouts.setReps('$id-squat-s$i', reps);
+        await workouts.setWeight('$id-squat-s$i', weight);
+      }
+      if (finish) {
+        await workouts.finishSession(id, at.add(const Duration(hours: 1)));
+      }
+    }
+
+    test('is the heaviest of every earlier day, not of the last one', () async {
+      await squats('mon', DateTime(2026, 11, 9, 18), <(int?, double?)>[
+        (5, 135),
+        (2, 155.5),
+        (5, 140),
+      ]);
+      await squats('wed', DateTime(2026, 11, 11, 18), <(int?, double?)>[
+        (5, 145),
+      ]);
+
+      expect(await before(nov13), <String, double>{'Back Squat': 155.5});
+    });
+
+    test('is never of the day itself or a later one', () async {
+      await squats('mon', DateTime(2026, 11, 9, 18), <(int?, double?)>[
+        (5, 135),
+      ]);
+      await squats('wed', DateTime(2026, 11, 11, 18), <(int?, double?)>[
+        (5, 145),
+      ]);
+
+      expect(await before(nov11), <String, double>{'Back Squat': 135});
+      expect(await before(nov9), isEmpty);
+    });
+
+    test('leaves out a workout he never finished, and other owners', () async {
+      await squats('mon', DateTime(2026, 11, 9, 18), <(int?, double?)>[
+        (5, 200),
+      ], finish: false);
+      await squats('other', DateTime(2026, 11, 9, 18), <(int?, double?)>[
+        (5, 300),
+      ], owner: ownerB);
+
+      expect(await before(nov13), isEmpty);
+      expect(await before(nov13, owner: ownerB), <String, double>{
+        'Back Squat': 300,
+      });
+    });
+
+    test('leaves out a set entered halfway, and a timed set', () async {
+      await workouts.startSession(
+        newSession(
+          'mon',
+          DateTime(2026, 11, 9, 18),
+          exercises: <SessionExercise>[
+            exercise('mon-squat', position: 0, movementId: 'Back Squat'),
+            exercise(
+              'mon-carry',
+              position: 1,
+              movementId: 'Farmer Carry',
+              prescription: '3 x 40 sec',
+              measure: SetMeasure.seconds,
+              weightMode: WeightMode.optional,
+            ),
+          ],
+        ),
+      );
+      await workouts.setWeight('mon-squat-s0', 500); // no reps
+      await workouts.setReps('mon-squat-s1', 5);
+      await workouts.setWeight('mon-squat-s1', 135);
+      await workouts.setReps('mon-carry-s0', 40);
+      await workouts.setWeight('mon-carry-s0', 70);
+      await workouts.finishSession('mon', DateTime(2026, 11, 9, 19));
+
+      expect(
+        await before(nov13, movements: <String>['Back Squat', 'Farmer Carry']),
+        <String, double>{'Back Squat': 135},
+      );
+    });
+
+    test('answers only for the movements asked for', () async {
+      await squats('mon', DateTime(2026, 11, 9, 18), <(int?, double?)>[
+        (5, 135),
+      ]);
+
+      expect(await before(nov13, movements: <String>['Deadlift']), isEmpty);
+      expect(await before(nov13, movements: <String>[]), isEmpty);
     });
   });
 

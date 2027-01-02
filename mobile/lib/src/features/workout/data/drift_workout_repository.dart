@@ -12,6 +12,7 @@ import '../domain/exercise_order.dart';
 import '../domain/prescription.dart';
 import '../domain/week_order.dart';
 import '../domain/workout_plan.dart';
+import '../domain/personal_record.dart';
 import '../domain/workout_session.dart';
 import '../domain/workout_swap.dart';
 import 'workout_repository.dart';
@@ -938,6 +939,52 @@ class DriftWorkoutRepository implements WorkoutRepository {
           sets: List<LastSet>.unmodifiable(entry.value),
         ),
     };
+  }
+
+  @override
+  Future<RecordHistory> recordHistory(
+    String ownerId, {
+    required LocalDate day,
+    required Iterable<String> movementIds,
+  }) async {
+    final ids = movementIds.toSet();
+    if (ids.isEmpty) return RecordHistory(const [], day.iso);
+    final sets = _db.workoutSets;
+    final exercises = _db.workoutExercises;
+    final sessions = _db.workoutSessions;
+    final heaviest = sets.weightLb.max();
+    final volume = (sets.weightLb * sets.reps.cast<double>()).sum();
+    final query =
+        _db.selectOnly(sets).join(<Join>[
+            innerJoin(exercises, exercises.id.equalsExp(sets.exerciseId)),
+            innerJoin(sessions, sessions.id.equalsExp(exercises.sessionId)),
+          ])
+          ..addColumns(<Expression<Object>>[
+            exercises.movementId,
+            sessions.day,
+            heaviest,
+            volume,
+          ])
+          ..where(
+            sessions.ownerId.equals(ownerId) &
+                sessions.finishedAtUtcMs.isNotNull() &
+                sessions.day.isSmallerOrEqualValue(day.iso) &
+                sets.isWarmUp.equals(false) &
+                exercises.movementId.isIn(ids) &
+                exercises.measure.equals(SetMeasure.reps.name) &
+                sets.reps.isBiggerThanValue(0) &
+                sets.weightLb.isBiggerThanValue(0),
+          )
+          ..groupBy(<Expression<Object>>[exercises.movementId, sessions.day]);
+    return RecordHistory([
+      for (final row in await query.get())
+        (
+          movement: row.read(exercises.movementId)!,
+          day: row.read(sessions.day)!,
+          weight: row.read(heaviest)!,
+          volume: row.read(volume)!,
+        ),
+    ], day.iso);
   }
 
   static WorkoutSummary _summary(WorkoutSessionRow row) => WorkoutSummary(

@@ -1,8 +1,9 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/semantics.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart'
     show AsyncValueExtensions, ProviderScope;
 import 'package:flutter_test/flutter_test.dart';
@@ -24,6 +25,8 @@ import 'package:forged_and_sent/src/features/workout/presentation/workout_page.d
 import 'package:forged_and_sent/src/features/workout/presentation/workout_prayer_dialog.dart';
 import 'package:forged_and_sent/src/features/workout/presentation/workout_view_model.dart'
     show
+        personalRecordsProvider,
+        sessionsOnDayProvider,
         SetChange,
         WorkoutKey,
         finishChange,
@@ -6855,6 +6858,577 @@ void main() {
       expect(await app.savedDoneDays(tester), {
         _monday: {DayItems.workout},
       });
+    });
+  });
+
+  group('a personal record on the summary (choice B of the accepted '
+      'record 2026-12-06-workout-personal-records)', () {
+    /// A workout of the week before, finished, with one squat set at 135.
+    Future<void> lastWeek(WidgetTester tester, AppHarness app) =>
+        tester.runAsync(() async {
+          final workouts = app.store.workouts;
+          await workouts.startSession(
+            newSession(
+              'earlier',
+              DateTime(2026, 11, 4, 18),
+              owner: app.ownerId,
+              exercises: <SessionExercise>[
+                exercise('e-squat', position: 0, movementId: 'Back Squat'),
+              ],
+            ),
+          );
+          await workouts.setReps('e-squat-s0', 5);
+          await workouts.setWeight('e-squat-s0', 135);
+          await workouts.finishSession('earlier', DateTime(2026, 11, 4, 19));
+        });
+
+    final mark = find.byKey(const ValueKey<String>('fs-pr-0'));
+    final line = find.byKey(const ValueKey<String>('fs-pr-line-0'));
+
+    Future<void> squat(WidgetTester tester, String weight) async {
+      await openTodaysWorkout(tester);
+      await startWorkout(tester);
+      await typeNumber(tester, repsField(0, 0), '5');
+      await typeNumber(tester, weightField(0, 0), weight);
+      expect(find.text('PR'), findsNothing);
+      await _finish(tester);
+      expect(lockedSummary, findsOneWidget);
+    }
+
+    testWidgets('more reps with less weight can beat the daily volume alone', (
+      tester,
+    ) async {
+      final app = await pumpApp(tester, clock: TestClock(liftingEvening));
+      await lastWeek(tester, app);
+      await openTodaysWorkout(tester);
+      await startWorkout(tester);
+      await typeNumber(tester, repsField(0, 0), '6');
+      await typeNumber(tester, weightField(0, 0), '120');
+      await _finish(tester);
+      final volume = find.byKey(const ValueKey<String>('fs-volume-pr-line-0'));
+      await showOnWorkoutPage(tester, volume);
+      expect(_text(tester, volume), 'Day total 720 lb, was 675 lb');
+      expect(mark, findsNothing);
+    });
+
+    testWidgets('a heavier set than on any earlier day is marked PR, with '
+        'the new weight and the old, and is there after closing the app', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      final app = await pumpApp(tester, clock: TestClock(liftingEvening));
+      await lastWeek(tester, app);
+      await squat(tester, '140');
+
+      await showOnWorkoutPage(tester, mark);
+      expect(mark, findsOneWidget);
+      expect(_text(tester, line), 'Heaviest set 140 lb, was 135 lb');
+      expect(find.text('Volume PR'), findsOneWidget);
+      expect(find.text('Day total 700 lb, was 675 lb'), findsOneWidget);
+      // Beside the name, on its line.
+      final name = find.text('Barbell Back Squat');
+      expect(tester.getCenter(mark).dy, closeTo(tester.getCenter(name).dy, 2));
+      expect(
+        tester.getRect(mark).left,
+        greaterThan(tester.getRect(name).right),
+      );
+      expect(
+        find.bySemanticsLabel(
+          'Barbell Back Squat\n'
+          'Personal record. Heaviest set 140 lb, was 135 lb\n'
+          'Volume record. Day total 700 lb, was 675 lb',
+        ),
+        findsOneWidget,
+        reason: 'one stop: the lift, then its record in words, not "PR"',
+      );
+      // The other lifts have none.
+      expect(find.text('PR', skipOffstage: false), findsOneWidget);
+
+      await relaunchApp(tester, app);
+      await openTodaysWorkout(tester);
+      await showOnWorkoutPage(tester, mark);
+      expect(_text(tester, line), 'Heaviest set 140 lb, was 135 lb');
+      semantics.dispose();
+    });
+
+    testWidgets('a replacement store with the same workout never borrows '
+        'the first store’s records during a slow read', (tester) async {
+      final app = await pumpApp(tester, clock: TestClock(liftingEvening));
+      await lastWeek(tester, app);
+      await squat(tester, '140');
+      await showOnWorkoutPage(tester, mark);
+      expect(_text(tester, line), 'Heaviest set 140 lb, was 135 lb');
+      expect(find.text('Day total 700 lb, was 675 lb'), findsOneWidget);
+
+      // Same local owner and selected workout, but no earlier history.
+      final finished = (await app.savedSession(tester, _monday))!;
+      final replacement = testStore();
+      final workouts = replacement.workouts as TestWorkoutRepository;
+      await tester.runAsync(() => workouts.storeOtherWorkout(finished));
+      final gate = workouts.historyGate = Completer<void>();
+      await pumpApp(tester, store: replacement, clock: app.clock);
+      expect(lockedSummary, findsOneWidget);
+      expect(mark, findsNothing);
+      expect(find.text('Volume PR'), findsNothing);
+      expect(find.text('Heaviest set 140 lb, was 135 lb'), findsNothing);
+      expect(find.text('Day total 700 lb, was 675 lb'), findsNothing);
+
+      gate.complete();
+      await tester.pumpAndSettle();
+      expect(lockedSummary, findsOneWidget);
+      expect(mark, findsNothing);
+      expect(find.text('Volume PR'), findsNothing);
+    });
+
+    testWidgets(
+      'a second workout on the day does not move the record to another summary',
+      (tester) async {
+        final app = await pumpApp(tester, clock: TestClock(liftingEvening));
+        await lastWeek(tester, app);
+        await squat(tester, '140');
+        await showOnWorkoutPage(tester, mark);
+        final finished = (await app.savedSession(tester, _monday))!;
+        final later = finished.finishedAtUtc!.add(const Duration(minutes: 1));
+        final other = newSession(
+          'other',
+          later.toLocal(),
+          owner: app.ownerId,
+          exercises: [
+            exercise(
+              'other-squat',
+              position: 0,
+              movementId: 'Back Squat',
+            ).withSets(const [
+              SessionSet(
+                id: 'other-squat-s0',
+                position: 0,
+                target: '5',
+                reps: 5,
+                weightLb: 150,
+              ),
+            ]),
+          ],
+        );
+        final workouts = app.store.workouts as TestWorkoutRepository;
+        final gate = workouts.historyGate = Completer<void>();
+        await tester.runAsync(
+          () => workouts.storeOtherWorkout(
+            WorkoutSession(
+              id: other.id,
+              ownerId: app.ownerId,
+              day: _monday,
+              program: other.program,
+              planDay: other.planDay,
+              planWeek: other.planWeek,
+              title: 'Other workout',
+              sessionType: other.sessionType,
+              minutes: other.minutes,
+              startedAtUtc: later,
+              startUtcOffset: finished.startUtcOffset,
+              finishedAtUtc: later.add(const Duration(minutes: 10)),
+              finishUtcOffset: finished.finishUtcOffset,
+              finishEventId: other.finishEventId,
+              exercises: other.exercises,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect((await app.savedSession(tester, _monday))!.id, other.id);
+        expect(lockedSummary, findsOneWidget);
+        expect(find.text('Day total 700 lb, was 675 lb'), findsNothing);
+        gate.complete();
+        await tester.pumpAndSettle();
+        expect(_text(tester, line), 'Heaviest set 140 lb, was 135 lb');
+        final volume = find.byKey(
+          const ValueKey<String>('fs-volume-pr-line-0'),
+        );
+        expect(_text(tester, volume), 'Day total 1450 lb, was 675 lb');
+        final container = ProviderScope.containerOf(
+          tester.element(find.byType(WorkoutPage)),
+        );
+        final selected = personalRecordsProvider(
+          const WorkoutKey(_monday, 'other'),
+        );
+        final reading = container.listen(selected, (_, _) {});
+        addTearDown(reading.close);
+        await tester.pumpAndSettle();
+        final otherRecords = await container.read(selected.future);
+        expect(otherRecords['other-squat']?.weight, (
+          now: 150.0,
+          before: 135.0,
+        ));
+        expect(otherRecords['other-squat']?.volume, (
+          now: 1450.0,
+          before: 675.0,
+        ));
+        final first = personalRecordsProvider(WorkoutKey(_monday, finished.id));
+        container.invalidate(first);
+        container.invalidate(selected);
+        await tester.pumpAndSettle();
+        final firstRecords = await container.read(first.future);
+        final reopenedOther = await container.read(selected.future);
+        expect(firstRecords.values.single.weight, (now: 140.0, before: 135.0));
+        expect(firstRecords.values.single.volume, (now: 1450.0, before: 675.0));
+        expect(reopenedOther['other-squat']?.weight, (
+          now: 150.0,
+          before: 135.0,
+        ));
+        expect(reopenedOther['other-squat']?.volume, (
+          now: 1450.0,
+          before: 675.0,
+        ));
+        final router = GoRouter.of(tester.element(find.byType(WorkoutPage)));
+        for (final id in [finished.id, other.id]) {
+          router.go('/train/workout/2026-11-09?session=$id');
+          await tester.pumpAndSettle();
+          await showOnWorkoutPage(tester, volume);
+          expect(_text(tester, volume), 'Day total 1450 lb, was 675 lb');
+          expect(
+            _text(tester, line),
+            'Heaviest set ${id == finished.id ? 140 : 150} lb, was 135 lb',
+          );
+        }
+      },
+    );
+
+    testWidgets('a failed day-session read does not leave a record displayed', (
+      tester,
+    ) async {
+      final app = await pumpApp(tester, clock: TestClock(liftingEvening));
+      await lastWeek(tester, app);
+      await squat(tester, '140');
+      await showOnWorkoutPage(tester, mark);
+      final session = (await app.savedSession(tester, _monday))!;
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(WorkoutPage)),
+      );
+      final records = personalRecordsProvider(WorkoutKey(_monday, session.id));
+      (app.store.workouts as TestWorkoutRepository).failSessionReads = true;
+      container.invalidate(sessionsOnDayProvider(_monday));
+      await tester.pumpAndSettle();
+      await expectLater(container.read(records.future), throwsStateError);
+      expect(find.text('PR', skipOffstage: false), findsNothing);
+      await showOnWorkoutPage(tester, find.text(personalRecordsNotChecked));
+      expect(find.text(personalRecordsNotChecked), findsOneWidget);
+    });
+
+    final retryRecords = find.byKey(
+      const ValueKey<String>('fs-pr-check-again'),
+    );
+
+    Future<(AppHarness, VoidCallback)> failedCheck(WidgetTester tester) async {
+      final app = await pumpApp(tester, clock: TestClock(liftingEvening));
+      await lastWeek(tester, app);
+      await squat(tester, '140');
+      (app.store.workouts as TestWorkoutRepository).failHistoryReads = true;
+      ProviderScope.containerOf(
+        tester.element(lockedSummary),
+        listen: false,
+      ).invalidate(personalRecordsProvider);
+      await tester.pumpAndSettle();
+      await showOnWorkoutPage(tester, retryRecords);
+      return (app, tester.widget<FsButton>(retryRecords).onPressed!);
+    }
+
+    testWidgets('a retained record retry cannot reload a recovered summary', (
+      tester,
+    ) async {
+      final (app, stale) = await failedCheck(tester);
+      final workouts = app.store.workouts as TestWorkoutRepository;
+      workouts.failHistoryReads = false;
+      await _tapOnPage(tester, retryRecords);
+      expect(_text(tester, line), 'Heaviest set 140 lb, was 135 lb');
+      workouts.failHistoryReads = true;
+      stale();
+      await tester.pumpAndSettle();
+      expect(retryRecords, findsNothing);
+      expect(_text(tester, line), 'Heaviest set 140 lb, was 135 lb');
+    });
+
+    testWidgets('a retained record retry cannot retry another failure', (
+      tester,
+    ) async {
+      final (app, stale) = await failedCheck(tester);
+      await _tapOnPage(tester, retryRecords);
+      expect(retryRecords, findsOneWidget);
+      (app.store.workouts as TestWorkoutRepository).failHistoryReads = false;
+      stale();
+      await tester.pumpAndSettle();
+      expect(retryRecords, findsOneWidget);
+      await _tapOnPage(tester, retryRecords);
+      expect(retryRecords, findsNothing);
+    });
+
+    testWidgets('a retained record retry cannot refresh a covered workout', (
+      tester,
+    ) async {
+      final (app, stale) = await failedCheck(tester);
+      unawaited(
+        showDialog<void>(
+          context: tester.element(lockedSummary),
+          builder: (_) => const AlertDialog(title: Text('Covering dialog')),
+        ),
+      );
+      await tester.pumpAndSettle();
+      (app.store.workouts as TestWorkoutRepository).failHistoryReads = false;
+      stale();
+      await tester.pumpAndSettle();
+      expect(find.text('Covering dialog'), findsOneWidget);
+      await systemBack(tester);
+      expect(retryRecords, findsOneWidget);
+      await _tapOnPage(tester, retryRecords);
+      expect(retryRecords, findsNothing);
+    });
+
+    testWidgets('a retained record retry ignores a disposed page', (
+      tester,
+    ) async {
+      final (_, stale) = await failedCheck(tester);
+      await systemBack(tester);
+      expect(find.byType(WorkoutPage, skipOffstage: false), findsNothing);
+      expect(stale, returnsNormally);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a retained record retry cannot invalidate matching IDs in a '
+        'new store before redraw', (tester) async {
+      final (app, stale) = await failedCheck(tester);
+      final session = (await app.savedSession(tester, _monday))!;
+      final next = testStore();
+      await tester.runAsync(() => next.workouts.storeOtherWorkout(session));
+      final scope = tester.widget<ProviderScope>(find.byType(ProviderScope));
+      final container = ProviderScope.containerOf(
+        tester.element(lockedSummary),
+        listen: false,
+      );
+      container.updateOverrides([
+        localStoreProvider.overrideWithValue(next),
+        ...scope.overrides.skip(1),
+      ]);
+      // Resolve the replacement's reads before a frame disposes the old row.
+      final day = sessionsOnDayProvider(_monday);
+      final records = personalRecordsProvider(WorkoutKey(_monday, session.id));
+      container.read(day);
+      container.read(records);
+      await tester.idle();
+      expect(container.read(day).value?.single.id, session.id);
+      expect(container.read(records).value, isEmpty);
+      expect(retryRecords, findsOneWidget);
+      stale();
+      expect(container.read(day).isLoading, isFalse);
+      expect(container.read(records).isLoading, isFalse);
+      await tester.pumpAndSettle();
+      expect(retryRecords, findsNothing);
+      expect(mark, findsNothing);
+    });
+
+    testWidgets('check again recovers a failed day-session read', (
+      tester,
+    ) async {
+      final app = await pumpApp(tester, clock: TestClock(liftingEvening));
+      await lastWeek(tester, app);
+      await squat(tester, '140');
+      await showOnWorkoutPage(tester, mark);
+      final workouts = app.store.workouts as TestWorkoutRepository;
+      workouts.failSessionReads = true;
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(WorkoutPage)),
+      );
+      container.invalidate(sessionsOnDayProvider(_monday));
+      await tester.pumpAndSettle();
+      expect(lockedSummary, findsOneWidget);
+      await showOnWorkoutPage(tester, find.text(personalRecordsNotChecked));
+      expect(find.text(personalRecordsNotChecked), findsOneWidget);
+      workouts.failSessionReads = false;
+      await _tapOnPage(
+        tester,
+        find.byKey(const ValueKey<String>('fs-pr-check-again')),
+      );
+      expect(find.text(personalRecordsNotChecked), findsNothing);
+      expect(lockedSummary, findsOneWidget);
+      await showOnWorkoutPage(tester, mark);
+      expect(_text(tester, line), 'Heaviest set 140 lb, was 135 lb');
+      expect(find.text('Day total 700 lb, was 675 lb'), findsOneWidget);
+      final finished = (await app.savedSession(tester, _monday))!;
+      final later = finished.finishedAtUtc!.add(const Duration(minutes: 1));
+      final other = newSession(
+        'retry-other',
+        later.toLocal(),
+        owner: app.ownerId,
+        exercises: [
+          exercise(
+            'retry-squat',
+            position: 0,
+            movementId: 'Back Squat',
+          ).withSets(const [
+            SessionSet(
+              id: 'retry-set',
+              position: 0,
+              target: '5',
+              reps: 5,
+              weightLb: 150,
+            ),
+          ]),
+        ],
+      );
+      await tester.runAsync(
+        () => workouts.storeOtherWorkout(
+          WorkoutSession(
+            id: other.id,
+            ownerId: app.ownerId,
+            day: _monday,
+            program: other.program,
+            planDay: other.planDay,
+            planWeek: other.planWeek,
+            title: other.title,
+            sessionType: other.sessionType,
+            minutes: other.minutes,
+            startedAtUtc: later,
+            startUtcOffset: finished.startUtcOffset,
+            finishedAtUtc: later.add(const Duration(minutes: 10)),
+            finishUtcOffset: finished.finishUtcOffset,
+            finishEventId: other.finishEventId,
+            exercises: other.exercises,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Day total 1450 lb, was 675 lb'), findsOneWidget);
+      expect(_text(tester, line), 'Heaviest set 140 lb, was 135 lb');
+    });
+
+    testWidgets('the same weight again is not marked', (tester) async {
+      final app = await pumpApp(tester, clock: TestClock(liftingEvening));
+      await lastWeek(tester, app);
+      await squat(tester, '135');
+      expect(find.text('PR', skipOffstage: false), findsNothing);
+      expect(line, findsNothing);
+    });
+
+    testWidgets('the first time he does a lift is not marked', (tester) async {
+      await pumpApp(tester, clock: TestClock(liftingEvening));
+      await squat(tester, '135');
+      expect(find.text('PR', skipOffstage: false), findsNothing);
+      expect(line, findsNothing);
+    });
+
+    testWidgets('if the earlier workouts cannot be read, the summary opens, '
+        'says the records were not checked, and checks again when asked', (
+      tester,
+    ) async {
+      final app = await pumpApp(tester, clock: TestClock(liftingEvening));
+      await lastWeek(tester, app);
+      await squat(tester, '140');
+      // Opened again after the app was closed, with the history unreadable.
+      final workouts = app.store.workouts as TestWorkoutRepository;
+      workouts.failHistoryReads = true;
+      await relaunchApp(tester, app);
+      await openTodaysWorkout(tester);
+
+      expect(lockedSummary, findsOneWidget);
+      expect(find.text('PR', skipOffstage: false), findsNothing);
+      expect(find.text(personalRecordsNotChecked), findsOneWidget);
+
+      final again = find.byKey(const ValueKey<String>('fs-pr-check-again'));
+      final semantics = tester.ensureSemantics();
+      await showOnWorkoutPage(tester, again);
+      expect(
+        tester.getSemantics(again),
+        isSemantics(label: 'Check again for personal records', isButton: true),
+      );
+      semantics.dispose();
+      workouts.failHistoryReads = false;
+      await _tapOnPage(tester, again);
+      expect(find.text(personalRecordsNotChecked), findsNothing);
+      expect(_text(tester, line), 'Heaviest set 140 lb, was 135 lb');
+    });
+
+    testWidgets('a mark goes when a later look at the earlier workouts '
+        'fails', (tester) async {
+      final app = await pumpApp(tester, clock: TestClock(liftingEvening));
+      await lastWeek(tester, app);
+      await squat(tester, '140');
+      await showOnWorkoutPage(tester, mark);
+      expect(mark, findsOneWidget);
+
+      (app.store.workouts as TestWorkoutRepository).failHistoryReads = true;
+      ProviderScope.containerOf(
+        tester.element(find.byType(WorkoutPage)),
+      ).invalidate(personalRecordsProvider);
+      await tester.pumpAndSettle();
+      expect(find.text('PR', skipOffstage: false), findsNothing);
+      await showOnWorkoutPage(tester, find.text(personalRecordsNotChecked));
+      expect(find.text(personalRecordsNotChecked), findsOneWidget);
+    });
+
+    testWidgets('the summary does not wait for the earlier workouts', (
+      tester,
+    ) async {
+      final app = await pumpApp(tester, clock: TestClock(liftingEvening));
+      await lastWeek(tester, app);
+      final workouts = app.store.workouts as TestWorkoutRepository;
+      final gate = workouts.historyGate = Completer<void>();
+      await squat(tester, '140');
+      expect(lockedSummary, findsOneWidget);
+      expect(find.text('PR', skipOffstage: false), findsNothing);
+      expect(find.text(personalRecordsNotChecked), findsNothing);
+
+      gate.complete();
+      await tester.pumpAndSettle();
+      await showOnWorkoutPage(tester, mark);
+      expect(_text(tester, line), 'Heaviest set 140 lb, was 135 lb');
+    });
+
+    testWidgets('at the largest text size on the smallest iPhone the words '
+        'of the mark are whole', (tester) async {
+      final app = await pumpApp(
+        tester,
+        clock: TestClock(liftingEvening),
+        size: const Size(375, 667),
+        textScale: 3.12,
+      );
+      await lastWeek(tester, app);
+      final workouts = app.store.workouts;
+      await openTodaysWorkout(tester);
+      await tester.scrollUntilVisible(
+        startWorkoutButton,
+        100,
+        scrollable: workoutScrollable,
+      );
+      await startWorkout(tester);
+      // Logged and finished in the store: the summary is what is looked at.
+      await tester.runAsync(() async {
+        final session = (await workouts.readSession(app.ownerId, _monday))!;
+        final set = session.exercises.first.sets.first.id;
+        await workouts.setReps(set, 5);
+        await workouts.setWeight(set, 137.5);
+        await workouts.finishSession(
+          session.id,
+          liftingEvening.add(const Duration(minutes: 30)),
+        );
+      });
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(line, 100, scrollable: workoutScrollable);
+      await tester.pumpAndSettle();
+
+      for (final finder in <Finder>[mark, line]) {
+        final paragraph = tester.renderObject<RenderParagraph>(
+          find.descendant(of: finder, matching: find.byType(RichText)),
+        );
+        final text = paragraph.text.toPlainText();
+        for (final word in RegExp(r'\S+').allMatches(text)) {
+          final boxes = paragraph.getBoxesForSelection(
+            TextSelection(baseOffset: word.start, extentOffset: word.end),
+          );
+          expect(
+            boxes.map((TextBox box) => box.top.round()).toSet(),
+            hasLength(1),
+            reason: '"${word[0]}" of "$text" is on one line',
+          );
+        }
+      }
+      expect(tester.takeException(), isNull);
     });
   });
 

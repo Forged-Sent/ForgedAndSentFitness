@@ -5,6 +5,8 @@ import '../../../core/send_state.dart';
 import '../../today/data/day_repository.dart';
 import '../../today/domain/completion_event.dart';
 import '../domain/exercise_order.dart';
+import '../domain/personal_record.dart';
+import '../domain/prescription.dart';
 import '../domain/week_order.dart';
 import '../domain/workout_plan.dart';
 import '../domain/workout_session.dart';
@@ -582,6 +584,40 @@ class MemoryWorkoutRepository implements WorkoutRepository {
       }
     }
     return found;
+  }
+
+  @override
+  Future<RecordHistory> recordHistory(
+    String ownerId, {
+    required LocalDate day,
+    required Iterable<String> movementIds,
+  }) async {
+    final wanted = movementIds.toSet();
+    final days = <(String, String), LiftDay>{};
+    for (final s in _sessions) {
+      if (s.ownerId != ownerId || !s.finished || s.day.compareTo(day) > 0) {
+        continue;
+      }
+      for (final exercise in s.exercises) {
+        final movement = exercise.movementId;
+        if (exercise.measure != SetMeasure.reps || !wanted.contains(movement)) {
+          continue;
+        }
+        final key = (s.day.iso, movement);
+        for (final set in exercise.recordSets) {
+          final weight = set.weightLb ?? 0;
+          if (weight <= 0) continue;
+          final was = days[key];
+          days[key] = (
+            day: s.day.iso,
+            movement: movement,
+            weight: was == null || weight > was.weight ? weight : was.weight,
+            volume: (was?.volume ?? 0) + weight * set.reps!,
+          );
+        }
+      }
+    }
+    return RecordHistory(days.values, day.iso);
   }
 
   /// The workout a day shows: the one in progress, the one started last

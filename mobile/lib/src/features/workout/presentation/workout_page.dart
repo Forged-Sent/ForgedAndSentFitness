@@ -35,6 +35,7 @@ import '../application/rest_alert_keeper.dart';
 import '../data/workout_alternates.dart';
 import '../data/workout_library.dart';
 import '../domain/exercise_order.dart';
+import '../domain/personal_record.dart';
 import '../domain/prescription.dart';
 import '../domain/workout_session.dart';
 import '../domain/workout_swap.dart';
@@ -83,6 +84,11 @@ const String restAlertsLateNotice =
 /// The button under [restAlertsLateNotice]: the name of the phone's own
 /// setting, which it opens.
 const String restAlertsOnTimeSetting = 'Alarms & reminders';
+
+/// What the summary says where his earlier workouts could not be read, so
+/// that a missing "PR" never passes for "no record".
+const String personalRecordsNotChecked =
+    'Personal records could not be checked.';
 
 /// The one button of a finished workout's summary.
 const String writeAboutWorkout = 'Write about this workout';
@@ -2605,9 +2611,9 @@ class _WorkoutPageState extends ConsumerState<_StoreWorkout> {
 /// `drawLockedSummary`, without its PR count and share button, which are
 /// later build steps. Warm-ups retain their W labels.
 ///
-/// Its one button opens a new journal entry about the workout (record
-/// `2026-12-06-journal-write-about-a-workout`, choice A). It changes
-/// nothing of the workout.
+/// He can retry an unavailable record check or open a new journal entry
+/// about the workout (record `2026-12-06-journal-write-about-a-workout`,
+/// choice A). Neither action changes the workout.
 class _LockedSummary extends ConsumerWidget {
   const _LockedSummary({
     super.key,
@@ -2625,10 +2631,25 @@ class _LockedSummary extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = FsColors.of(context);
+    // The marks come when the earlier workouts have been read; the summary
+    // does not wait for them.
+    final store = ref.watch(localStoreProvider);
+    final check = personalRecordsProvider(WorkoutKey(session.day, session.id));
+    final checked = ref.watch(check);
+    // A refresh can retain the previous store's marks or a daily total
+    // from before another session finished. Only show the current result.
+    final records = checked.isLoading || checked.hasError
+        ? const <String, PersonalRecord>{}
+        : checked.value ?? const <String, PersonalRecord>{};
     final wrote = wroteAboutEntry;
     final wroteAboutIt =
         wrote != null && ref.watch(journalHasEntryProvider(wrote));
     final totals = session.totals;
+    final hasWarmUps = session.exercises.any(
+      (exercise) => exercise.warmUpSets.any(
+        (set) => exercise.isLogged(set) || exercise.gapOf(set) != null,
+      ),
+    );
     final finishedAt = session.finishedAtWallClock;
 
     return Column(
@@ -2672,7 +2693,11 @@ class _LockedSummary extends ConsumerWidget {
                 Expanded(
                   child: _Stat(
                     value: '${totals.loggedSets}',
-                    label: totals.loggedSets == 1 ? 'work set' : 'work sets',
+                    label: hasWarmUps
+                        ? (totals.loggedSets == 1
+                              ? 'set logged'
+                              : 'sets logged')
+                        : (totals.loggedSets == 1 ? 'work set' : 'work sets'),
                   ),
                 ),
               ],
@@ -2683,14 +2708,52 @@ class _LockedSummary extends ConsumerWidget {
         Semantics(
           header: true,
           child: Text(
-            'WORK SETS',
-            semanticsLabel: 'Work sets',
+            hasWarmUps ? 'WARM-UP AND WORK SETS' : 'WORK SETS',
+            semanticsLabel: hasWarmUps ? 'Warm-up and work sets' : 'Work sets',
             style: FsWorkoutText.summaryHead.copyWith(color: colors.highlight),
           ),
         ),
         const SizedBox(height: 4),
+        if (checked.hasError && !checked.isLoading) ...<Widget>[
+          Text(
+            personalRecordsNotChecked,
+            key: const ValueKey<String>('fs-pr-not-checked'),
+            style: FsText.bodySmall.copyWith(color: colors.textMuted),
+          ),
+          const SizedBox(height: 8),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            // A stop of its own for a screen reader, apart from the text.
+            child: Semantics(
+              container: true,
+              child: FsButton.mini(
+                key: const ValueKey<String>('fs-pr-check-again'),
+                label: 'Check again',
+                semanticLabel: 'Check again for personal records',
+                onPressed: () {
+                  // A retained tap belongs to this exact failed read. Another
+                  // store can have the same owner, day and workout IDs.
+                  if (!context.mounted ||
+                      !identical(context.widget, this) ||
+                      !TickerMode.valuesOf(context).enabled ||
+                      ModalRoute.isCurrentOf(context) != true ||
+                      ModalRoute.isCurrentOf(Navigator.of(context).context) ==
+                          false ||
+                      !identical(store, ref.read(localStoreProvider)) ||
+                      store.ownerId != session.ownerId ||
+                      !identical(checked, ref.read(check))) {
+                    return;
+                  }
+                  ref.invalidate(sessionsOnDayProvider(session.day));
+                  ref.invalidate(check);
+                },
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+        ],
         for (final exercise in session.exercises)
-          _SummaryExercise(exercise: exercise),
+          _SummaryExercise(exercise: exercise, record: records[exercise.id]),
         if (onWriteAbout case final open?) ...<Widget>[
           const SizedBox(height: FsSpacing.block),
           // Its own node: without it a screen reader joins the button to the
@@ -2772,9 +2835,13 @@ class _Stat extends StatelessWidget {
 /// it was not counted and what it is missing (the maintainer's rule of
 /// 2026-11-13); a set left empty has none.
 class _SummaryExercise extends StatelessWidget {
-  const _SummaryExercise({required this.exercise});
+  const _SummaryExercise({required this.exercise, this.record});
 
   final SessionExercise exercise;
+
+  /// His personal record on this lift, if this workout made one: marked
+  /// "PR" beside the name, with the new weight and the one it beat.
+  final PersonalRecord? record;
 
   /// "Not counted: 135 lb, no reps". Null for a set that counts and for
   /// one left empty.
@@ -2843,10 +2910,20 @@ class _SummaryExercise extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            Text(
-              exercise.name,
-              style: FsWorkoutText.summaryName.copyWith(color: colors.text),
-            ),
+            if (record case final record?)
+              _RecordHead(
+                exercise: exercise,
+                record: record,
+                name: Text(
+                  exercise.name,
+                  style: FsWorkoutText.summaryName.copyWith(color: colors.text),
+                ),
+              )
+            else
+              Text(
+                exercise.name,
+                style: FsWorkoutText.summaryName.copyWith(color: colors.text),
+              ),
             if (lines.isEmpty)
               Text(
                 'Not logged',
@@ -3042,6 +3119,80 @@ class _FinishCheckDialog extends StatelessWidget {
             ),
           ),
       ],
+    );
+  }
+}
+
+/// A lift can beat the earlier weight, the earlier daily volume, or both.
+class _RecordHead extends StatelessWidget {
+  const _RecordHead({
+    required this.exercise,
+    required this.record,
+    required this.name,
+  });
+
+  final SessionExercise exercise;
+  final PersonalRecord record;
+  final Widget name;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = FsColors.of(context);
+    // "+25 lb" for load added to a bodyweight lift, as in a set's row.
+    final added = exercise.weightMode == WeightMode.required ? '' : '+';
+    String lb(double n) => '${FsNumberField.format(n)} lb';
+    Widget badge(String label, String key) => ExcludeSemantics(
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          border: Border.all(color: colors.highlight),
+          borderRadius: BorderRadius.circular(FsRadius.base),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+          child: Text(
+            label,
+            key: ValueKey<String>('fs-$key-${exercise.position}'),
+            style: FsWorkoutText.summaryLabel.copyWith(color: colors.highlight),
+          ),
+        ),
+      ),
+    );
+    Widget line(String label, String key, String message) => Text(
+      message,
+      key: ValueKey<String>('fs-$key-line-${exercise.position}'),
+      semanticsLabel: '$label. $message',
+      style: FsText.bodySmall.copyWith(color: colors.textMuted),
+    );
+    return Semantics(
+      container: true,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              name,
+              if (record.weight != null) badge('PR', 'pr'),
+              if (record.volume != null) badge('Volume PR', 'volume-pr'),
+            ],
+          ),
+          if (record.weight case final w?)
+            line(
+              'Personal record',
+              'pr',
+              'Heaviest set $added${lb(w.now)}, was $added${lb(w.before)}',
+            ),
+          if (record.volume case final v?)
+            line(
+              'Volume record',
+              'volume-pr',
+              'Day total ${lb(v.now)}, was ${lb(v.before)}',
+            ),
+        ],
+      ),
     );
   }
 }

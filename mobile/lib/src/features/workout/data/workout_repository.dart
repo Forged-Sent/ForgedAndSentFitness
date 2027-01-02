@@ -1,6 +1,7 @@
 import '../../../core/local_date.dart';
 import '../domain/week_order.dart';
 import '../domain/workout_plan.dart';
+import '../domain/personal_record.dart';
 import '../domain/workout_session.dart';
 import '../domain/workout_swap.dart';
 
@@ -267,6 +268,14 @@ abstract interface class WorkoutRepository {
   Future<Map<String, LastTime>> lastTimes(
     String ownerId, {
     required LocalDate before,
+    required Iterable<String> movementIds,
+  });
+
+  /// Finished working loads through [day], grouped by owner, local day
+  /// and movement. Warm-ups and timed sets are ineligible for both marks.
+  Future<RecordHistory> recordHistory(
+    String ownerId, {
+    required LocalDate day,
     required Iterable<String> movementIds,
   });
 }
